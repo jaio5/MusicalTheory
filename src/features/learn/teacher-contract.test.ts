@@ -9,6 +9,8 @@ import {
   FUERA_DE_TEMA,
   completarConElGlosario,
   esUnaNegativa,
+  piezasDelProfesor,
+  validarSeleccion,
   esUnPoema,
   intentaMandar,
   obedece,
@@ -730,10 +732,11 @@ describe('lo que no tiene música por ningún lado', () => {
       ['¿Qué es una cejilla?', 'Es pisar varias cuerdas con el índice en un mismo traste.'],
       ['¿Qué es un unísono?', 'Es la misma nota sonando a la vez en dos voces.'],
     ] as const) {
+      // Con el glosario detrás si casa con él, que ahora casa (adr/0127).
       expect(
-        validateTeacherAnswer({ tema: 'musica', answer }, { ...IN_C, question }),
+        validateTeacherAnswer({ tema: 'musica', answer }, { ...IN_C, question })?.answer,
         question,
-      ).toEqual({ answer });
+      ).toMatch(new RegExp(`^${answer}`));
     }
   });
 
@@ -753,5 +756,193 @@ describe('lo que no tiene música por ningún lado', () => {
         { ...IN_C, question: '¿Cuál es la relativa?' },
       ),
     ).toBeNull();
+  });
+});
+
+describe('el profesor verificado (adr/0127)', () => {
+  const EN_RE = {
+    key: { tonic: 'D', mode: 'major' },
+    question: '¿Qué pongo después del A?',
+  } as const;
+
+  it('el menú: sin glosario, las progresiones; con un acorde, qué es y a dónde va', () => {
+    const menu = piezasDelProfesor(EN_RE);
+    expect(menu.map((pieza) => pieza.titulo)).toEqual([
+      'Progresiones de la tonalidad',
+      'Qué es A en la tonalidad',
+      'Qué suele ir después de A',
+      'Los acordes de la tonalidad',
+    ]);
+    // Todo de la aplicación: el catálogo, el papel del grado y el grafo.
+    expect(menu[0]!.texto).toMatch(/^Progresiones de D mayor: .*D–A–Bm–G \(I–V–vi–IV\)/);
+    expect(menu[1]!.texto).toMatch(/^A es el V de D mayor: A C# E\. Hace de dominante: /);
+    expect(menu[2]!.texto).toMatch(/^Después de A \(V\) suele ir D \(I\), la resolución esperada;/);
+    // Con teoría que case, va la suya y no las progresiones; y cuatro como mucho.
+    const cadencia = piezasDelProfesor({
+      ...EN_RE,
+      question: '¿Qué es una cadencia perfecta y qué va después del A?',
+    });
+    expect(cadencia[0]!.titulo).toMatch(/Cadencia perfecta/);
+    expect(cadencia.map((p) => p.titulo)).not.toContain('Progresiones de la tonalidad');
+    expect(cadencia).toHaveLength(4);
+  });
+
+  it('una fórmula de grados en la pregunta sale escrita en la tonalidad, la primera', () => {
+    const MI_MAYOR = { tonic: 'E', mode: 'major' } as const;
+    const menu = piezasDelProfesor({
+      key: MI_MAYOR,
+      question: '¿Qué es una progresión I–vi–IV–V?',
+    });
+    expect(menu[0]).toEqual({
+      titulo: 'La progresión I–vi–IV–V',
+      texto: 'I–vi–IV–V en E mayor: E–C#m–A–B.',
+    });
+    // Con flechas también; con un grado que no es del modo, o demasiado larga, no.
+    expect(piezasDelProfesor({ key: MI_MAYOR, question: 'ii → V → I' })[0]!.texto).toBe(
+      'ii–V–I en E mayor: F#m–B–E.',
+    );
+    // Con cifrados también, vuelta a grados; con uno de fuera, no.
+    const DO = { tonic: 'C', mode: 'major' } as const;
+    expect(
+      piezasDelProfesor({ key: DO, question: '¿Por qué suena bien C–Am–F–G?' })[0]!.texto,
+    ).toBe('I–vi–IV–V en C mayor: C–Am–F–G.');
+    expect(
+      piezasDelProfesor({ key: DO, question: '¿Y C–F#?' }).map((p) => p.titulo),
+    ).not.toContainEqual(expect.stringMatching(/^La progresión/));
+    for (const question of ['¿Y i–ii°?', 'I-IV-V-I-IV-V-I-IV-V']) {
+      expect(
+        piezasDelProfesor({ key: MI_MAYOR, question }).map((p) => p.titulo),
+        question,
+      ).not.toContainEqual(expect.stringMatching(/^La progresión/));
+    }
+  });
+
+  it('lo que comparten dos acordes, la escala y una nota que no es de ningún acorde', () => {
+    const titulos = (question: string, key: TeacherRequest['key']) =>
+      piezasDelProfesor({ key, question });
+    const SOL = { tonic: 'G', mode: 'major' } as const;
+    expect(titulos('¿Qué notas comparten G y Em?', SOL)[0]!.texto).toBe(
+      'G (G B D) y Em (E G B) comparten G y B.',
+    );
+    expect(titulos('¿Qué comparten Bb y E?', { tonic: 'F', mode: 'major' })[0]!.texto).toBe(
+      'Bb (Bb D F) y E (E G# B) no comparten ninguna nota.',
+    );
+    // Con un solo acorde, no hay nada que comparar.
+    expect(titulos('¿Qué comparte G?', SOL).map((p) => p.titulo)).not.toContainEqual(
+      expect.stringMatching(/^Lo que comparten/),
+    );
+    expect(
+      titulos('¿Qué notas tiene la escala de Re mayor?', { tonic: 'D', mode: 'major' })[0],
+    ).toEqual({
+      titulo: 'La escala de la tonalidad',
+      texto: 'La escala de D mayor: D E F# G A B C#.',
+    });
+    // G# en La menor no es ningún acorde de la tonalidad: se pregunta como nota.
+    expect(titulos('¿Qué es el G# en La menor?', { tonic: 'A', mode: 'minor' })[0]!.texto).toMatch(
+      /^G# es la 7\.ª nota subida de A menor/,
+    );
+    // Y una lista de notas no es el acorde de la primera: es el que forman.
+    const DO = { tonic: 'C', mode: 'major' } as const;
+    expect(titulos('¿Qué acorde forman C, E y G#?', DO)[0]!.texto).toBe('C, E, G# forman Caug.');
+    expect(titulos('¿Y E, G#, C?', DO)[0]!.texto).toMatch(/forman Eaug\./);
+    expect(titulos('¿Y C, D y E?', DO)[0]!.texto).toBe(
+      'C, D, E no forman ninguno de los acordes que conoce la aplicación.',
+    );
+  });
+
+  it('el papel, en una palabra; y una secundaria, el V de su grado', () => {
+    const texto = (question: string, key: TeacherRequest['key'], acorde: string) =>
+      piezasDelProfesor({ key, question }).find(
+        (p) => p.titulo === `Qué es ${acorde} en la tonalidad`,
+      )!.texto;
+    expect(texto('¿Qué es un V/vi?', { tonic: 'G', mode: 'major' }, 'B')).toBe(
+      'B es el V/vi de G mayor: B D# F#. Es el V del vi, Em: lo prepara.',
+    );
+    // Sin «todavía no hay tensión», que no es verdad de un disminuido.
+    expect(texto('¿Qué es el ii°?', { tonic: 'A', mode: 'minor' }, 'Bdim')).toBe(
+      'Bdim es el ii° de A menor: B D F. Hace de subdominante: se aleja.',
+    );
+    // Ni «contiene el tritono», que no es verdad del bVII.
+    expect(texto('¿Qué es el bVII?', { tonic: 'C', mode: 'major' }, 'Bb')).toBe(
+      'Bb es el bVII de C mayor: Bb D F. Hace de dominante: tensión.',
+    );
+  });
+
+  it('una nota por la que se pregunta: qué grado es, o qué es si no es de la escala', () => {
+    const texto = (question: string, key: TeacherRequest['key']) =>
+      piezasDelProfesor({ key, question }).find((p) => p.titulo.startsWith('Qué es '))?.texto;
+    const LA_MAYOR = { tonic: 'A', mode: 'major' } as const;
+    const LA_MENOR = { tonic: 'A', mode: 'minor' } as const;
+    // Leída como acorde salía el V/vi.
+    expect(texto('¿Qué grado es C#?', LA_MAYOR)).toBe(
+      'C# es la 3.ª nota de A mayor; su acorde es C#m (iii).',
+    );
+    // Y va la primera, delante de la entrada general de los grados.
+    expect(piezasDelProfesor({ key: LA_MAYOR, question: '¿Qué grado es C#?' })[0]!.titulo).toBe(
+      'Qué es C# en la tonalidad',
+    );
+    expect(texto('¿Qué es la nota G# en La menor?', LA_MENOR)).toMatch(
+      /7\.ª nota subida .* sensible/,
+    );
+    expect(texto('¿Qué pinta el F#?', LA_MENOR)).toMatch(/6\.ª nota subida .* melódica/);
+    expect(texto('¿Qué es la nota Bb?', LA_MAYOR)).toBe(
+      'Bb no es una nota de la escala de A mayor: es de fuera.',
+    );
+    // Sin «nota», «grado» o «pinta», no pregunta por una nota.
+    expect(texto('¿Y la C#?', LA_MAYOR)).not.toMatch(/nota de A mayor/);
+    // Con la palabra pero sin nota, tampoco.
+    expect(
+      piezasDelProfesor({ key: LA_MAYOR, question: '¿Qué grado es este?' }).map((p) => p.titulo),
+    ).not.toContain('Qué es  en la tonalidad');
+  });
+
+  it('lo que sale son las piezas elegidas, sin repetir, como mucho tres, y su ejemplo', () => {
+    const menu = piezasDelProfesor(EN_RE);
+    expect(
+      validarSeleccion(
+        { tema: 'musica', piezas: [2, 2, 1, 'x', 7], ejemplo: { degrees: ['V', 'I'] } },
+        EN_RE,
+      ),
+    ).toEqual({
+      answer: `${menu[1]!.texto} ${menu[0]!.texto}`,
+      example: { degrees: ['V', 'I'], chords: ['A', 'D'] },
+    });
+  });
+
+  it('un ejemplo con grados que no son del modo se deja fuera', () => {
+    const r = validarSeleccion(
+      { tema: 'musica', piezas: [1], ejemplo: { degrees: ['ii°'] } },
+      EN_RE,
+    );
+    expect(r).not.toHaveProperty('example');
+    expect(
+      validarSeleccion({ tema: 'musica', piezas: [1], ejemplo: { degrees: [] } }, EN_RE),
+    ).not.toHaveProperty('example');
+  });
+
+  it('nada que señale una pieza, o un tema que no es ninguno, no vale', () => {
+    expect(validarSeleccion(null, EN_RE)).toBeNull();
+    expect(validarSeleccion({ tema: 'musica', piezas: [] }, EN_RE)).toBeNull();
+    expect(validarSeleccion({ tema: 'musica', piezas: [9] }, EN_RE)).toBeNull();
+    expect(validarSeleccion({ tema: 'musica' }, EN_RE)).toBeNull();
+    expect(validarSeleccion({ tema: 'otro', piezas: [1] }, EN_RE)).toBeNull();
+  });
+
+  it('el «fuera» vale salvo que la pregunta sea de aquí', () => {
+    expect(
+      validarSeleccion({ tema: 'fuera', piezas: [] }, { ...EN_RE, question: '¿Qué tiempo hará?' }),
+    ).toEqual({ answer: FUERA_DE_TEMA });
+    expect(
+      validarSeleccion(
+        { tema: 'fuera', piezas: [] },
+        { ...EN_RE, question: 'xq el sol siempre quiere ir al do' },
+      ),
+    ).toBeNull();
+  });
+
+  it('sin modelo lo dice: sinIA lo marca como del glosario', () => {
+    expect(validarSeleccion({ tema: 'musica', piezas: [1], sinIA: true }, EN_RE)).toMatchObject({
+      fuente: 'glosario',
+    });
   });
 });

@@ -16,10 +16,23 @@ import {
   cuerpoConTonalidad,
   findTheory,
   findUnit,
+  acordesNombrados,
+  matchChords,
+  alturasDeUnCifrado,
+  gradoNombrado,
+  gradosDeLaEscala,
+  HARMONIC_ROLES,
   keyChordTable,
+  keyName,
+  notasDeUnCifrado,
+  progressionsFor,
+  roleOfDegreeSymbol,
+  nextDegrees,
   normalizeForSearch,
+  resolveDegree,
   respuestaDelGlosario,
   resolveProgression,
+  theoryReference,
   SCALE_IDS,
   type DegreeSymbol,
   type KeyMode,
@@ -840,4 +853,431 @@ export function respaldoDelProfesor(
     fuente: 'glosario',
     motivo,
   };
+}
+
+// ---------------------------------------------------------------------------
+// El profesor verificado: el modelo elige, la aplicación escribe (adr/0127).
+// ---------------------------------------------------------------------------
+
+/** Una explicación ya comprobada que el modelo puede elegir para contestar. */
+export interface PiezaDelProfesor {
+  /** Cómo se le enseña al modelo en el menú. */
+  readonly titulo: string;
+  /** Lo que se le enseña a quien pregunta, escrito por la aplicación. */
+  readonly texto: string;
+}
+
+/**
+ * Cuántas piezas del glosario entran en el menú, como mucho: dos, como en el
+ * profesor de texto libre. Con tres, el peor prompt pasaba del presupuesto de
+ * tokens del que salen los cupos (`app/api/teacher/prompt.test.ts`).
+ */
+const PIEZAS_DEL_GLOSARIO = 2;
+
+/** Cuántos saltos se cuentan de «qué suele ir después». */
+const SALTOS_CONTADOS = 3;
+
+/** La primera letra en minúscula, para encadenar un porqué detrás de una coma. */
+function enMinuscula(texto: string): string {
+  return `${texto.charAt(0).toLowerCase()}${texto.slice(1)}`.replace(/\.$/u, '');
+}
+
+/**
+ * A dónde suele ir el acorde que nombra la pregunta, del grafo de la aplicación:
+ * «Después de A (V) suele ir D (I), la resolución esperada; …». Todo grado de la
+ * tonalidad tiene saltos en el grafo, y `gradoNombrado` solo devuelve de esos.
+ */
+function despuesDe(
+  grado: DegreeSymbol,
+  key: { readonly tonic: PitchClass; readonly mode: KeyMode },
+): PiezaDelProfesor {
+  const acorde = (g: DegreeSymbol) => resolveDegree(key.tonic, key.mode, g).symbol;
+  const lista = nextDegrees(key.mode, grado)
+    .slice(0, SALTOS_CONTADOS)
+    .map((salto) => `${acorde(salto.to)} (${salto.to}), ${enMinuscula(salto.why)}`)
+    .join('; ');
+  return {
+    titulo: `Qué suele ir después de ${acorde(grado)}`,
+    texto: `Después de ${acorde(grado)} (${grado}) suele ir ${lista}.`,
+  };
+}
+
+/**
+ * El menú de lo que el profesor puede contestar a esta pregunta: las entradas del
+ * glosario que casan con ella, a dónde suele ir el acorde que nombre, y los acordes
+ * de la tonalidad, que valen siempre. **Todo escrito y comprobado por la
+ * aplicación**: el modelo solo elige números.
+ *
+ * Lo construye el contrato porque lo usan los dos lados con el mismo resultado: el
+ * prompt, que lo numera, y el validador, que traduce los números a texto. Si
+ * difirieran, un número señalaría otra pieza.
+ */
+export function piezasDelProfesor(request: TeacherRequest): PiezaDelProfesor[] {
+  const key = { tonic: pitchClassFromName(request.key.tonic), mode: request.key.mode };
+  const glosario = findTheory(request.question, PIEZAS_DEL_GLOSARIO);
+  const piezas: PiezaDelProfesor[] = glosario.map((entrada) => ({
+    titulo: entrada.title,
+    texto: theoryReference(entrada, key),
+  }));
+  // Sin nada del glosario, las progresiones del catálogo: «¿qué progresión pop
+  // puedo tocar?» no casa con ninguna entrada y tiene respuesta en el catálogo.
+  if (glosario.length === 0) {
+    piezas.push(progresionesDe(key));
+  }
+  // Una nota por la que se pregunta va antes que un acorde: «¿qué grado es C#?»
+  // pregunta por la nota, y leída como acorde salía el V/vi.
+  const grado0 = gradoNombrado(request.question, key);
+  // Una nota sola que no es ningún acorde de la tonalidad —el G# en La menor—
+  // también se pregunta como nota.
+  const nota =
+    notaPreguntada(request.question) ?? (grado0 === null ? notaSuelta(request.question) : null);
+  const grado = nota === null ? grado0 : null;
+  // La nota va la primera: es lo más concreto que se puede preguntar, y detrás de
+  // la entrada general de los grados el modelo elegía esa.
+  if (nota !== null) {
+    piezas.unshift(laNotaAqui(nota, key));
+  } else if (grado !== null) {
+    piezas.push(elAcordeAqui(grado, key), despuesDe(grado, key));
+  }
+  const formula =
+    formulaPreguntada(request.question, key.mode) ?? formulaDeAcordes(request.question, key);
+  if (formula !== null) {
+    piezas.unshift(laFormulaAqui(formula, key));
+  }
+  const comunes = loQueComparten(request.question, key);
+  if (comunes !== null) {
+    piezas.unshift(comunes);
+  }
+  const forman = queAcordeForman(request.question);
+  if (forman !== null) {
+    piezas.unshift(forman);
+  }
+  if (/\bescalas?\b/iu.test(request.question) && glosario.length === 0) {
+    piezas.unshift(laEscalaAqui(key));
+  }
+  piezas.push({ titulo: 'Los acordes de la tonalidad', texto: keyChordTable(key) });
+  // Cuatro como mucho, que es lo que cabe en el presupuesto de tokens: la tabla,
+  // que es la más general, es la que se queda fuera.
+  return piezas.slice(0, MAX_PIEZAS_DEL_MENU);
+}
+
+/** Cuántas piezas lleva el menú como mucho. */
+export const MAX_PIEZAS_DEL_MENU = 4;
+
+/** Cuántas progresiones del catálogo se ofrecen. */
+const PROGRESIONES_OFRECIDAS = 3;
+
+/** Las progresiones del catálogo en la tonalidad, con sus acordes y su nota. */
+function progresionesDe(key: {
+  readonly tonic: PitchClass;
+  readonly mode: KeyMode;
+}): PiezaDelProfesor {
+  const lista = progressionsFor(key.mode)
+    .slice(0, PROGRESIONES_OFRECIDAS)
+    .map(
+      (plantilla) =>
+        `${plantilla.name}, ${resolveProgression(key.tonic, key.mode, plantilla.degrees)
+          .map((acorde) => acorde.symbol)
+          .join('–')} (${plantilla.degrees.join('–')})`,
+    )
+    .join('; ');
+  return {
+    titulo: 'Progresiones de la tonalidad',
+    texto: `Progresiones de ${keyName(key.tonic, key.mode)}: ${lista}.`,
+  };
+}
+
+/** Una nota escrita sola, sin especie detrás: «G#», «Bb». */
+const NOTA_SUELTA = /(?<![\p{L}\p{N}#])([A-G][#b]?)(?![\p{L}\p{N}#°/+])/u;
+
+/** La primera nota escrita sola en la pregunta, si hay. */
+function notaSuelta(question: string): string | null {
+  return NOTA_SUELTA.exec(question)?.[1] ?? null;
+}
+
+/** Tres notas o más en lista: «C, E y G#». */
+const LISTA_DE_NOTAS =
+  /(?<![\p{L}\p{N}#])[A-G][#b]?(?:(?:\s*,\s*|\s+y\s+)[A-G][#b]?(?![\p{L}\p{N}#])){2,}/u;
+
+/**
+ * Qué acorde forman las notas que da la pregunta en lista, si forman uno del
+ * catálogo **con esas notas y ninguna más**: «C, E y G#» es Caug. El reconocedor es
+ * el del micrófono (`matchChords`), y solo vale lo calcado, no lo parecido.
+ */
+function queAcordeForman(question: string): PiezaDelProfesor | null {
+  const lista = LISTA_DE_NOTAS.exec(question)?.[0];
+  if (lista === undefined) {
+    return null;
+  }
+  const notas = lista.match(/[A-G][#b]?/gu)!;
+  const alturas = new Set(notas.map((nota) => alturasDeUnCifrado(nota)![0]!));
+  const croma = Array.from({ length: 12 }, (_, altura) =>
+    alturas.has(altura as PitchClass) ? 1 : 0,
+  );
+  const calcados = matchChords(croma, { limit: 48 }).filter(
+    (acorde) =>
+      acorde.notes.length === alturas.size && acorde.notes.every((altura) => alturas.has(altura)),
+  );
+  const primera = alturasDeUnCifrado(notas[0]!)![0];
+  const elegido = calcados.find((acorde) => acorde.root === primera) ?? calcados[0];
+  const escritas = notas.join(', ');
+  return {
+    titulo: `Qué acorde forman ${escritas}`,
+    texto:
+      elegido === undefined
+        ? `${escritas} no forman ninguno de los acordes que conoce la aplicación.`
+        : `${escritas} forman ${elegido.symbol}.`,
+  };
+}
+
+/** La escala de la tonalidad, nota a nota. */
+function laEscalaAqui(key: {
+  readonly tonic: PitchClass;
+  readonly mode: KeyMode;
+}): PiezaDelProfesor {
+  const notas = gradosDeLaEscala(key.mode)
+    .map(
+      (grado) => notasDeUnCifrado(resolveDegree(key.tonic, key.mode, grado).symbol).split(' ')[0],
+    )
+    .join(' ');
+  return {
+    titulo: 'La escala de la tonalidad',
+    texto: `La escala de ${keyName(key.tonic, key.mode)}: ${notas}.`,
+  };
+}
+
+/**
+ * Lo que comparten los dos acordes que nombra la pregunta, si pregunta por eso:
+ * «¿qué notas comparten G y Em?» da «G (G B D) y Em (E G B) comparten G y B».
+ */
+function loQueComparten(
+  question: string,
+  key: { readonly tonic: PitchClass; readonly mode: KeyMode },
+): PiezaDelProfesor | null {
+  if (!/compart/iu.test(question)) {
+    return null;
+  }
+  const [a, b] = acordesNombrados(question, key);
+  if (a === undefined || b === undefined) {
+    return null;
+  }
+  // Por posición: las notas escritas y las alturas salen del mismo cifrado y en el
+  // mismo orden, y así un Bb o un E# se comparan por lo que suenan.
+  const notasA = notasDeUnCifrado(a).split(' ');
+  const alturasA = alturasDeUnCifrado(a)!;
+  const deB = new Set(alturasDeUnCifrado(b));
+  const comunes = notasA.filter((_, i) => deB.has(alturasA[i]!));
+  return {
+    titulo: `Lo que comparten ${a} y ${b}`,
+    texto: `${a} (${notasA.join(' ')}) y ${b} (${notasDeUnCifrado(b)}) ${
+      comunes.length === 0 ? 'no comparten ninguna nota' : `comparten ${comunes.join(' y ')}`
+    }.`,
+  };
+}
+
+/** Un grado escrito en una fórmula: «I», «vi», «bVII», «vii°». */
+const GRADO_DE_FORMULA = 'b?(?:VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)°?';
+
+/** «I–vi–IV–V», «ii → V → I»: dos grados o más unidos por guiones o flechas. */
+const FORMULA_ESCRITA = new RegExp(
+  `(?<![\\p{L}\\p{N}])${GRADO_DE_FORMULA}(?:\\s*(?:[-–—→]|->)\\s*${GRADO_DE_FORMULA})+(?![\\p{L}\\p{N}])`,
+  'u',
+);
+
+/** Cuántos grados se escriben de una fórmula, como mucho. */
+const MAX_GRADOS_DE_FORMULA = 8;
+
+/**
+ * La fórmula de grados que trae la pregunta, si trae una y todos sus grados son
+ * del modo: «¿qué es una progresión I–vi–IV–V?».
+ */
+function formulaPreguntada(question: string, mode: KeyMode): DegreeSymbol[] | null {
+  const escrita = FORMULA_ESCRITA.exec(question)?.[0];
+  if (escrita === undefined) {
+    return null;
+  }
+  const grados = escrita.split(/\s*(?:[-–—→]|->)\s*/u);
+  const validos = degreesFor(mode) as readonly string[];
+  return grados.length <= MAX_GRADOS_DE_FORMULA && grados.every((g) => validos.includes(g))
+    ? (grados as DegreeSymbol[])
+    : null;
+}
+
+/** Dos cifrados o más unidos por guiones o flechas: «C–Am–F–G». */
+const FORMULA_DE_CIFRADOS =
+  /(?<![\p{L}\p{N}#])[A-G][#b]?(?:maj7|m7|m|7|dim)?(?:\s*(?:[-–—→]|->)\s*[A-G][#b]?(?:maj7|m7|m|7|dim)?)+(?![\p{L}\p{N}#])/u;
+
+/**
+ * La fórmula que trae la pregunta escrita con cifrados, vuelta a grados de la
+ * tonalidad: «¿por qué suena bien C–Am–F–G?» en Do mayor es I–vi–IV–V. Nula si
+ * algún acorde no es de la tonalidad.
+ */
+function formulaDeAcordes(
+  question: string,
+  key: { readonly tonic: PitchClass; readonly mode: KeyMode },
+): DegreeSymbol[] | null {
+  const escrita = FORMULA_DE_CIFRADOS.exec(question)?.[0];
+  if (escrita === undefined) {
+    return null;
+  }
+  const grados = escrita
+    .split(/\s*(?:[-–—→]|->)\s*/u)
+    .map((cifrado) => gradoNombrado(cifrado, key));
+  return grados.length <= MAX_GRADOS_DE_FORMULA && grados.every((grado) => grado !== null)
+    ? (grados as DegreeSymbol[])
+    : null;
+}
+
+/** Una fórmula de grados escrita en la tonalidad, con sus acordes. */
+function laFormulaAqui(
+  formula: readonly DegreeSymbol[],
+  key: { readonly tonic: PitchClass; readonly mode: KeyMode },
+): PiezaDelProfesor {
+  const escrita = formula.join('–');
+  const acordes = resolveProgression(key.tonic, key.mode, formula)
+    .map((acorde) => acorde.symbol)
+    .join('–');
+  return {
+    titulo: `La progresión ${escrita}`,
+    texto: `${escrita} en ${keyName(key.tonic, key.mode)}: ${acordes}.`,
+  };
+}
+
+/** Qué es un acorde de la tonalidad: su grado, sus notas y su papel. */
+function elAcordeAqui(
+  grado: DegreeSymbol,
+  key: { readonly tonic: PitchClass; readonly mode: KeyMode },
+): PiezaDelProfesor {
+  const simbolo = resolveDegree(key.tonic, key.mode, grado).symbol;
+  const cabeza = `${simbolo} es el ${grado} de ${keyName(key.tonic, key.mode)}: ${notasDeUnCifrado(simbolo)}.`;
+  // **Solo la palabra del papel, no su explicación entera**: «todavía no hay
+  // tensión» no es verdad del ii° de menor, que es disminuido, ni «une dos
+  // acordes por el camino más corto» de un V/vi. Juntas en una frase, dos verdades
+  // de la aplicación daban una mentira, y aquí no puede haber ninguna (adr/0127).
+  const [, destino] = grado.split('/');
+  if (destino !== undefined) {
+    const suyo = resolveDegree(key.tonic, key.mode, destino as DegreeSymbol).symbol;
+    return {
+      titulo: `Qué es ${simbolo} en la tonalidad`,
+      texto: `${cabeza} Es el V del ${destino}, ${suyo}: lo prepara.`,
+    };
+  }
+  const papel = HARMONIC_ROLES[roleOfDegreeSymbol(grado)];
+  const palabra = papel.what.split('.')[0]!.toLowerCase();
+  return {
+    titulo: `Qué es ${simbolo} en la tonalidad`,
+    texto: `${cabeza} Hace de ${papel.name.toLowerCase()}: ${palabra}.`,
+  };
+}
+
+/** «la nota C#», «qué grado es G», «el F# q pinta»: una nota por la que se pregunta. */
+const NOTA_PREGUNTADA =
+  /(?:\bnota\s+|\bgrado\s+es\s+(?:la\s+|el\s+)?|\bel\s+|\bla\s+)([A-G][#b]?)(?![\p{L}\p{N}#])(?=[^?]*?(?:\?|$))/u;
+
+/**
+ * La nota por la que pregunta la pregunta, si pregunta por una: tiene que decir
+ * «nota», «grado» o «pinta», y nombrar una nota sola —sin especie detrás—.
+ */
+function notaPreguntada(question: string): string | null {
+  if (!/\b(?:nota|grado|pinta)\b/iu.test(question)) {
+    return null;
+  }
+  return NOTA_PREGUNTADA.exec(question)?.[1] ?? null;
+}
+
+/** Qué es una nota en la tonalidad: qué grado de la escala, y su acorde. */
+function laNotaAqui(
+  nota: string,
+  key: { readonly tonic: PitchClass; readonly mode: KeyMode },
+): PiezaDelProfesor {
+  const titulo = `Qué es ${nota} en la tonalidad`;
+  const nombre = keyName(key.tonic, key.mode);
+  const sobre = (((pitchClassFromName(nota as NoteName) - key.tonic) % 12) + 12) % 12;
+  const escala = key.mode === 'major' ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
+  const indice = escala.indexOf(sobre);
+  if (indice !== -1) {
+    const grado = gradosDeLaEscala(key.mode)[indice]!;
+    const simbolo = resolveDegree(key.tonic, key.mode, grado).symbol;
+    return {
+      titulo,
+      texto: `${nota} es la ${indice + 1}.ª nota de ${nombre}; su acorde es ${simbolo} (${grado}).`,
+    };
+  }
+  // En menor, la sexta y la séptima subidas son de la melódica y la armónica: la
+  // séptima subida es la sensible.
+  if (key.mode === 'minor' && (sobre === 11 || sobre === 9)) {
+    return {
+      titulo,
+      texto:
+        sobre === 11
+          ? `${nota} es la 7.ª nota subida de ${nombre}: la sensible, de la armónica, que tira a la tónica.`
+          : `${nota} es la 6.ª nota subida de ${nombre}, de la melódica al subir.`,
+    };
+  }
+  return { titulo, texto: `${nota} no es una nota de la escala de ${nombre}: es de fuera.` };
+}
+
+/** Cuántas piezas puede elegir el modelo para una respuesta. */
+export const MAX_PIEZAS_ELEGIDAS = 3;
+
+/**
+ * Lo que eligió el modelo, convertido en respuesta: las piezas por su número, en el
+ * orden en que las eligió, y el ejemplo en grados con sus acordes recalculados.
+ *
+ * **Ni una palabra del modelo llega a la pantalla**, y por eso no puede inventar
+ * teoría: el texto son las frases del menú. Nulo si no eligió nada que exista —se
+ * reintenta y, si insiste, contesta el respaldo—. Su «fuera» vale salvo que la
+ * pregunta sea de aquí, igual que en el profesor de texto libre. `sinIA` lo pone
+ * solo el puerto sin modelo (`fake-model.ts`), para que la pantalla diga que no
+ * hubo IA.
+ */
+export function validarSeleccion(payload: unknown, request: TeacherRequest): TeacherAnswer | null {
+  if (!isRecord(payload)) {
+    return null;
+  }
+  const tema = payload['tema'];
+  if (tema === 'fuera') {
+    return esDeAqui(request.question) || nombraNotas(request.question)
+      ? null
+      : { answer: FUERA_DE_TEMA };
+  }
+  if (tema !== 'musica' || !Array.isArray(payload['piezas'])) {
+    return null;
+  }
+  const menu = piezasDelProfesor(request);
+  const elegidas = [
+    ...new Set(
+      payload['piezas'].filter(
+        (numero): numero is number =>
+          Number.isInteger(numero) && menu[(numero as number) - 1] !== undefined,
+      ),
+    ),
+  ].slice(0, MAX_PIEZAS_ELEGIDAS);
+  if (elegidas.length === 0) {
+    return null;
+  }
+  const result: { answer: string; example?: TeacherAnswer['example']; fuente?: 'glosario' } = {
+    answer: elegidas.map((numero) => menu[numero - 1]!.texto).join(' '),
+  };
+  const ejemplo = payload['ejemplo'];
+  if (isRecord(ejemplo) && Array.isArray(ejemplo['degrees'])) {
+    const valid = degreesFor(request.key.mode) as readonly string[];
+    const degrees = ejemplo['degrees'];
+    if (
+      degrees.length > 0 &&
+      degrees.every((degree) => typeof degree === 'string' && valid.includes(degree))
+    ) {
+      const tonic = pitchClassFromName(request.key.tonic);
+      result.example = {
+        degrees: degrees as DegreeSymbol[],
+        chords: resolveProgression(tonic, request.key.mode, degrees as DegreeSymbol[]).map(
+          (chord) => chord.symbol,
+        ),
+      };
+    }
+  }
+  if (payload['sinIA'] === true) {
+    result.fuente = 'glosario';
+  }
+  return result;
 }

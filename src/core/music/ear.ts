@@ -849,8 +849,8 @@ function modes(tonic: PitchClass, mode: KeyMode): EarExercise[] {
  * mayor—. Es el sitio donde alegre o triste deja de servir y hay que oír la
  * función. Si alguien falla uno de los tres, que sea ese.
  *
- * La dominante suena con su séptima. El porqué dice que «contiene el tritono», y
- * la tríada del V no lo tiene: el tritono es de la sensible a la séptima.
+ * La dominante suena con su séptima, porque el porqué habla del tritono y la
+ * tríada del V no lo tiene: el tritono es de la sensible a la séptima.
  */
 function functions(tonic: PitchClass, mode: KeyMode): EarExercise[] {
   const uno: DegreeSymbol = mode === 'major' ? 'I' : 'i';
@@ -877,7 +877,7 @@ function functions(tonic: PitchClass, mode: KeyMode): EarExercise[] {
       reference: 1,
       prompt: '¿Y este otro?',
       choices: opciones(TENSA, [REPOSA, SALE]),
-      why: `${sonidoDe(cinco, tonic, mode).symbol} es la dominante: ${enMinuscula(HARMONIC_ROLES.dominant.what)} Es ese tritono, de la sensible a la séptima, lo que se oye apretar.`,
+      why: `${sonidoDe(cinco, tonic, mode).symbol} es la dominante: ${enMinuscula(HARMONIC_ROLES.dominant.what)} Lo que se oye apretar es el tritono, de la sensible a la séptima.`,
     },
     {
       degrees: [uno, seis],

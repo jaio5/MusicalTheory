@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
-import { type TeacherRequest } from '@features/learn/teacher-contract';
-import { CABECERA_DE_TEORIA, RECORDATORIO_DE_LA_PREGUNTA } from '@server/prompts';
+import { MAX_QUESTION_LENGTH, TOKEN_BUDGETS } from '@core/billing';
+import { CARACTERES_POR_TOKEN, marcaConClave } from '@core/marca';
+import {
+  degreesFor,
+  GLOSSARY,
+  keyChordTable,
+  pitchClassFromName,
+  SHARP_NAMES,
+  theoryReference,
+} from '@core/music';
+import { piezasDelProfesor, type TeacherRequest } from '@features/learn/teacher-contract';
+import {
+  cabeceraDePrompt,
+  CABECERA_DE_TEORIA,
+  RECORDATORIO_DE_LA_PREGUNTA,
+  seleccionSchema,
+  TEACHER_SELECCION_SYSTEM_PROMPT,
+} from '@server/prompts';
 
-import { promptDelProfesor } from './prompt';
+import {
+  PROFESOR,
+  PROFESOR_VERIFICADO,
+  profesor,
+  promptDelProfesor,
+  promptDeSeleccion,
+} from './prompt';
 
 /** La marca con la clave fija que se le da en estas pruebas. */
 const MARCA_PREGUNTA = '###PREGUNTA-c1a7e0###';
@@ -82,5 +104,107 @@ describe('el prompt del profesor', () => {
     expect(prompt).toContain('Dominante: V F, vii° Adim.');
     // Sin mirar dentro de las marcas, que acaban en «A###».
     expect(prompt).not.toMatch(/\bA#/);
+  });
+});
+
+describe('el profesor verificado, en el presupuesto de tokens (adr/0127)', () => {
+  /**
+   * El mismo cálculo que `server/prompts.test.ts` hace con el de texto libre, con
+   * las piezas del menú en su peor caso: las dos entradas del glosario más largas,
+   * el «qué suele ir después» más largo y la tabla más larga, en sus peores
+   * tonalidades, y la pregunta a tope. Aquí y no allí porque el menú lo construye el
+   * contrato, que `server/` no puede abrir.
+   */
+  it('el peor prompt, el de sistema y el esquema caben en el de entrada', () => {
+    const tonalidades = SHARP_NAMES.flatMap((tonic) =>
+      (['major', 'minor'] as const).map((mode) => ({ tonic, mode })),
+    );
+    const masLargo = (textos: readonly string[]) =>
+      textos.reduce((largo, texto) => (texto.length > largo.length ? texto : largo), '');
+    const clase = (key: TeacherRequest['key']) => ({
+      tonic: pitchClassFromName(key.tonic),
+      mode: key.mode,
+    });
+    /** La pieza más larga de un tipo, sobre todas las tonalidades y preguntas. */
+    const peor = (preguntas: (key: TeacherRequest['key']) => readonly string[], titulo: string) =>
+      masLargo(
+        tonalidades.flatMap((key) =>
+          preguntas(key).flatMap((question) =>
+            piezasDelProfesor({ key, question })
+              .filter((pieza) => pieza.titulo.startsWith(titulo))
+              .map((pieza) => pieza.texto),
+          ),
+        ),
+      );
+    const [g1, g2] = GLOSSARY.map((entrada) =>
+      masLargo(tonalidades.map((key) => theoryReference(entrada, clase(key)))),
+    ).sort((a, b) => b.length - a.length);
+    const porGrado = (key: TeacherRequest['key']) =>
+      degreesFor(key.mode).map((grado) => `¿Y el ${grado}?`);
+    const acorde = peor(porGrado, 'Qué es ');
+    const despues = peor(porGrado, 'Qué suele ir después');
+    const nota = peor(() => SHARP_NAMES.map((n) => `¿Qué grado es la nota ${n}?`), 'Qué es ');
+    const progresiones = peor(() => ['¿Y esto?'], 'Progresiones');
+    const tabla = masLargo(tonalidades.map((key) => keyChordTable(clase(key))));
+    // Las combinaciones que puede dar `piezasDelProfesor`, de cuatro como mucho.
+    const menus = [
+      [g1!, g2!, acorde, despues],
+      [progresiones, acorde, despues, tabla],
+      [g1!, g2!, nota, tabla],
+      [progresiones, nota, tabla],
+    ];
+    const marca = marcaConClave('PREGUNTA', 'ffffff');
+    const cabecera = masLargo(
+      tonalidades.map((key) => cabeceraDePrompt(key, degreesFor(key.mode)).join('\n')),
+    );
+    const esquema = JSON.stringify(seleccionSchema(4, degreesFor('major')));
+    const estimado = Math.max(
+      ...menus.map((menu) => {
+        const prompt = [
+          cabecera,
+          'Menú:',
+          ...menu.map((texto, i) => `${i + 1}. ${texto}`),
+          `${marca}\n${'x'.repeat(MAX_QUESTION_LENGTH)}\n${marca}`,
+          RECORDATORIO_DE_LA_PREGUNTA,
+        ].join('\n');
+        return Math.ceil(
+          (TEACHER_SELECCION_SYSTEM_PROMPT.length + esquema.length + prompt.length) /
+            CARACTERES_POR_TOKEN,
+        );
+      }),
+    );
+
+    console.log(
+      `peor prompt del profesor verificado: ${estimado} tokens de ${TOKEN_BUDGETS.profesor.input}`,
+    );
+    expect(estimado).toBeLessThanOrEqual(TOKEN_BUDGETS.profesor.input);
+  });
+
+  it('el puerto sin modelo elige la primera pieza y dice que no hubo IA', () => {
+    expect(
+      PROFESOR_VERIFICADO.sinClave({ key: { tonic: 'C', mode: 'major' }, question: 'x' }),
+    ).toEqual({
+      tema: 'musica',
+      piezas: [1],
+      sinIA: true,
+    });
+  });
+
+  it('el modo sale del entorno: verificado salvo que se pida el libre', () => {
+    expect(profesor()).toBe(PROFESOR_VERIFICADO);
+    process.env['PROFESOR_MODO'] = 'libre';
+    expect(profesor()).toBe(PROFESOR);
+    delete process.env['PROFESOR_MODO'];
+  });
+
+  it('el prompt numera el menú entre la tonalidad y la pregunta', () => {
+    const request = {
+      key: { tonic: 'D', mode: 'major' },
+      question: '¿Qué pongo después del A?',
+    } as const;
+    const prompt = promptDeSeleccion(request, () => 'c1a7e0');
+    const menu = piezasDelProfesor(request);
+    expect(prompt).toContain(`Menú:\n1. ${menu[0]!.texto}\n2. ${menu[1]!.texto}`);
+    expect(prompt.indexOf('Menú:')).toBeLessThan(prompt.indexOf(MARCA_PREGUNTA));
   });
 });

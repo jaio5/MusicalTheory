@@ -60,7 +60,10 @@ export const HARMONIC_ROLES: Readonly<Record<HarmonicRole, HarmonicRoleInfo>> = 
     name: 'Dominante',
     short: 'D',
     word: 'tensión',
-    what: 'Tensión. Contiene el tritono y pide resolver.',
+    // Sin «contiene el tritono», que no es verdad de la tríada —G B D no lo tiene;
+    // lo pone la séptima, G7— ni del bVII, que también hace este papel. Compuesto en
+    // una frase del profesor verificado salía «Bb … contiene el tritono» (adr/0127).
+    what: 'Tensión. Pide resolver.',
     goes: 'A la tónica. Llevarla a otro sitio es el recurso, no la norma.',
   },
   approach: {

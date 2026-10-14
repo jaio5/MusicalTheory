@@ -4,7 +4,7 @@ import { parseTeacherRequest, teacherError } from '@features/learn/teacher-contr
 import { responderConModelo } from '@server/ai-route';
 import { SlidingWindowRateLimiter } from '@server/rate-limit';
 
-import { PROFESOR } from './prompt';
+import { profesor } from './prompt';
 
 /**
  * El profesor. Como el de salidas, es un route handler: el SDK de Anthropic y la
@@ -31,6 +31,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     error: teacherError,
     puerta: { feature: 'profesor', loQueEs: 'Preguntarle al profesor', plural: false },
     parse: parseTeacherRequest,
-    ...PROFESOR,
+    ...profesor(),
   });
 }

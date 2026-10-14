@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as AskModel from '@server/ask-model';
 
@@ -69,6 +69,13 @@ async function leer(res: Response) {
 beforeEach(() => {
   askModel.mockReset();
   spendAi.mockClear();
+  // Este fichero prueba el profesor de texto libre, que ya no es el de serie
+  // (adr/0127): el verificado tiene el suyo, `route.verificado.test.ts`.
+  process.env['PROFESOR_MODO'] = 'libre';
+});
+
+afterEach(() => {
+  delete process.env['PROFESOR_MODO'];
 });
 
 describe('la pregunta que se escribe', () => {

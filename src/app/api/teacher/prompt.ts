@@ -7,8 +7,10 @@ import {
 } from '@core/music';
 import { TOKEN_BUDGETS } from '@core/billing';
 import {
+  piezasDelProfesor,
   preguntaEntreMarcas,
   respaldoDelProfesor,
+  validarSeleccion,
   topicOf,
   validateTeacherAnswer,
   type TeacherAnswer,
@@ -23,8 +25,11 @@ import {
   lineaDeEscala,
   lineaDeTema,
   RECORDATORIO_DE_LA_PREGUNTA,
+  seleccionSchema,
+  TEACHER_SELECCION_SYSTEM_PROMPT,
   TEACHER_SYSTEM_PROMPT,
 } from '@server/prompts';
+import { modoDelProfesor } from '@server/ai-model';
 
 /**
  * El prompt del profesor, fuera de la ruta.
@@ -98,3 +103,45 @@ export const PROFESOR: PreguntaAlModelo<TeacherRequest, TeacherAnswer> = {
   validar: (payload, peticion) => validateTeacherAnswer(payload, peticion, TEACHER_SYSTEM_PROMPT),
   respaldo: respaldoDelProfesor,
 };
+
+/**
+ * El prompt del profesor verificado: la tonalidad, el menú numerado de piezas
+ * comprobadas y la pregunta entre marcas (adr/0127).
+ *
+ * El menú lleva el texto entero de cada pieza y no solo su título: el modelo tiene
+ * que saber qué dice cada una para elegir la que contesta. Es lo que va a leer
+ * quien pregunta, palabra por palabra.
+ */
+export function promptDeSeleccion(
+  request: TeacherRequest,
+  /** De dónde sale la clave de la marca: al azar, salvo en las pruebas. */
+  clave?: () => string,
+): string {
+  const lines = cabeceraDePrompt(request.key, degreesFor(request.key.mode));
+  lines.push('Menú:');
+  piezasDelProfesor(request).forEach((pieza, i) => lines.push(`${i + 1}. ${pieza.texto}`));
+  lines.push(preguntaEntreMarcas(request.question, clave));
+  lines.push(RECORDATORIO_DE_LA_PREGUNTA);
+  return lines.join('\n');
+}
+
+/**
+ * El profesor verificado: el modelo elige del menú y la aplicación escribe la
+ * respuesta con lo elegido (adr/0127). Sin modelo, elige el dominio la primera
+ * pieza —la que más casa— y lo dice (`sinIA`).
+ */
+export const PROFESOR_VERIFICADO: PreguntaAlModelo<TeacherRequest, TeacherAnswer> = {
+  prompt: (peticion) => promptDeSeleccion(peticion),
+  system: TEACHER_SELECCION_SYSTEM_PROMPT,
+  schema: (peticion) =>
+    seleccionSchema(piezasDelProfesor(peticion).length, degreesFor(peticion.key.mode)),
+  maxTokens: TOKEN_BUDGETS.profesor.output,
+  sinClave: () => ({ tema: 'musica', piezas: [1], sinIA: true }),
+  validar: validarSeleccion,
+  respaldo: respaldoDelProfesor,
+};
+
+/** El profesor que toca según el entorno: verificado salvo `PROFESOR_MODO=libre`. */
+export function profesor(): PreguntaAlModelo<TeacherRequest, TeacherAnswer> {
+  return modoDelProfesor() === 'libre' ? PROFESOR : PROFESOR_VERIFICADO;
+}

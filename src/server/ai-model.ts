@@ -55,6 +55,19 @@ export function openAiKey(): string | undefined {
   return entorno('OPENAI_API_KEY');
 }
 
+/** Cómo contesta el profesor: eligiendo piezas comprobadas, o escribiendo él. */
+export type ModoDelProfesor = 'verificado' | 'libre';
+
+/**
+ * El modo del profesor. **Verificado si no se dice otra cosa** (adr/0127): el
+ * modelo elige del menú y la aplicación escribe, así que no puede inventar teoría.
+ * `PROFESOR_MODO=libre` vuelve al texto libre comprobado a posteriori, que explica
+ * mejor y no lo garantiza: está para comparar.
+ */
+export function modoDelProfesor(): ModoDelProfesor {
+  return entorno('PROFESOR_MODO') === 'libre' ? 'libre' : 'verificado';
+}
+
 /**
  * Dónde está la API de OpenAI, sin la barra final: la de OpenAI si no se dice otra.
  *

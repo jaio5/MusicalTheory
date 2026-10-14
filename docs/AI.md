@@ -683,7 +683,47 @@ grados. Los cifrados del ejemplo no se creen: se recalculan desde los grados
 contra la tonalidad real, igual que en las salidas, que es la única forma de que no
 aparezca en pantalla un acorde que no existe ahí.
 
-### La teoría que se le da, y la que se le comprueba
+### De serie, el modelo elige y la aplicación escribe
+
+Desde [adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md) el
+profesor **no escribe la respuesta**. Con `PROFESOR_MODO` vacío (`modoDelProfesor()`
+en `server/ai-model.ts`):
+
+- **La aplicación construye un menú numerado** de piezas escritas y comprobadas por
+  ella (`piezasDelProfesor`, en `features/learn/teacher-contract.ts`; como mucho
+  cuatro, `MAX_PIEZAS_DEL_MENU`): hasta dos entradas del glosario resueltas en la
+  tonalidad; si no casa ninguna, tres progresiones del catálogo; los acordes que
+  forma una lista de notas, lo que comparten dos acordes, la escala de la tonalidad,
+  una fórmula de grados o de cifrados, la nota por la que se pregunta, o el acorde
+  nombrado —qué es y a dónde suele ir, con los porqués del grafo—; y la tabla de
+  acordes.
+- **El modelo solo elige números.** `seleccionSchema` ata la salida: el tema, las
+  piezas como enumerado de las que hay y un ejemplo en grados como enumerado de los
+  válidos. `validarSeleccion` compone la respuesta con las piezas elegidas, así que
+  **ninguna palabra del modelo llega a pantalla**. Un `fuera` se trata como antes,
+  salvo que la pregunta sea de aquí.
+- **Sin modelo**, `sinClave` elige la primera pieza y marca `sinIA`:
+  `fuente: 'glosario'`.
+- **Cabe en el presupuesto**: el peor prompt verificado entra en los 700 tokens de
+  `TOKEN_BUDGETS.profesor.input` y lo mide `app/api/teacher/prompt.test.ts`; por
+  eso dos entradas del glosario y cuatro piezas como mucho. Los cupos no cambian.
+- **Lo que cuesta**: las respuestas son más rígidas —frases del glosario, no
+  conversación— y la pertinencia depende de que el menú tenga la pieza. En la cola
+  larga (jazz, armonía modal, el acorde de once, el bVI en menor, la progresión
+  circular por quintas) cae en progresiones o en la tabla: verdad, pero sin
+  contestar de lleno.
+- **Una lección**: juntar dos verdades puede dar una mentira. Una pieza decía «Bb
+  (bVII)… hace de dominante: tensión. Contiene el tritono», y Bb D F no lo tiene.
+  La pieza usa ahora solo la palabra del papel, y `HARMONIC_ROLES.dominant.what` es
+  «Tensión. Pide resolver.»: la tríada del V tampoco tiene tritono, lo pone la
+  séptima.
+
+**`PROFESOR_MODO=libre` devuelve el texto libre comprobado a posteriori**, que es lo
+que sigue. Explica mejor y no lo garantiza —cinco tandas ciegas encontraron 4, 1, 0,
+0 y 2 falsedades de 40—, y está para comparar. Todo lo de abajo, hasta «Cómo se
+mide», describe ese modo.
+
+### La teoría y la comprobación del modo libre
 
 **El profesor sacaba la teoría de memoria**, y con el modelo de casa se notaba: a
 «¿qué es una cadencia perfecta?» en Do mayor contestó «C a G a C» y, a la segunda,
@@ -979,12 +1019,21 @@ que es como se comparan un antes y un después.
 | 14 oct., API real, tras las ciegas | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
 | 14 oct., API real, tras la 5.ª     | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
 | 14 oct., Ollama, tras la 5.ª       | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., verificado, API real      | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., verificado, Ollama        | 88/88    | 88/88  | 87/88           | 88/88   | 87/88 |
 
 La última fila es **la API de OpenAI de verdad, con `gpt-6-luna`**: ninguna petición
 dio error ni hizo falta la vuelta atrás, el modo estricto se aceptó, y contestó el
 modelo 85 veces y el glosario 3. Dio 87/88 al pasarla, y la que faltaba era buena —«hace
 que B tienda a resolver en C»—: el banco solo aceptaba «resuelve», y se corrigió con
 `--releer`.
+
+Las dos filas «verificado» son el modo de serie (adr/0127), con `gpt-6-luna` real y
+con `qwen3:8b`. En la API real **las 88 las eligió el modelo y ninguna cayó en el
+respaldo**; con Ollama, modelo 83, glosario 3 y aviso 2, y la que queda es el bVII
+contestado con «qué es Bb» en vez del acorde prestado: verdad, pero sin decir de
+dónde sale. Las 200 preguntas de las cinco tandas ciegas, en modo verificado contra
+Luna: **200/200 elegidas por el modelo y 0 con teoría falsa por construcción**.
 
 La fila «tras las ciegas» es el examen contra la API real con `gpt-6-luna` después de
 las cuatro primeras tandas de abajo: **88/88 en las cinco cifras**, con el modelo 87

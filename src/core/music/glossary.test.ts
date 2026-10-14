@@ -4,7 +4,11 @@ import { diatonicTriads, seventhNotes } from './chords';
 import { keySignature, relativeMajor, relativeMinor } from './circle-of-fifths';
 import {
   checkAnswerAgainstTheory,
+  acordesNombrados,
+  alturasDeUnCifrado,
   findTheory,
+  gradoNombrado,
+  notasDeUnCifrado,
   respuestaDelGlosario,
   GLOSSARY,
   keyChordTable,
@@ -85,7 +89,10 @@ describe('el glosario, resuelto en las veinticuatro tonalidades', () => {
     // dominante aparte y cinco de la aplicación. El tope no es de tokens —van dos
     // por pregunta como mucho—, es para que no crezca sin mirarlo.
     expect(GLOSSARY.length).toBeGreaterThanOrEqual(30);
-    expect(GLOSSARY.length).toBeLessThanOrEqual(70);
+    // Noventa desde el profesor verificado (adr/0127): solo contesta con lo que hay
+    // escrito, y las tandas ciegas enseñaron qué faltaba —el tresillo, la cejilla,
+    // la nota pedal, la frigia—.
+    expect(GLOSSARY.length).toBeLessThanOrEqual(90);
 
     const vistos = new Map<string, string>();
     for (const item of GLOSSARY) {
@@ -1375,6 +1382,28 @@ describe('las notas que se dice que comparten', () => {
     expect(comprueba('x', 'Am y C comparten dos notas, C y E.', LA_MENOR)).toBeNull();
     expect(comprueba('x', 'Comparten las notas C y E.')).toBeNull();
     expect(comprueba('x', 'El bVI y Am comparten las notas A y C.', LA_MENOR)).toBeNull();
+  });
+});
+
+describe('los acordes que nombra un texto', () => {
+  it('por su cifrado, y sus alturas; uno que no se lee no tiene', () => {
+    expect(acordesNombrados('¿Qué comparten G y Em?', DO_MAYOR)).toEqual(['G', 'Em']);
+    expect(alturasDeUnCifrado('Em')).toEqual([4, 7, 11]);
+    expect(alturasDeUnCifrado('Cxyz')).toBeNull();
+    expect(notasDeUnCifrado('G7')).toBe('G B D F');
+  });
+});
+
+describe('el grado que nombra una pregunta', () => {
+  it('por su acorde o por su número, y solo si es de la tonalidad', () => {
+    const enRe: TheoryKey = { tonic: 2, mode: 'major' };
+    expect(gradoNombrado('¿Qué pongo después del A?', enRe)).toBe('V');
+    expect(gradoNombrado('¿Y después del V7?', enRe)).toBe('V');
+    expect(gradoNombrado('¿Y del bIII?', enRe)).toBe('bIII');
+    expect(gradoNombrado('¿Y del ii°?', enRe)).toBeNull();
+    expect(gradoNombrado('¿Qué es una cadencia?', enRe)).toBeNull();
+    // En una lista de notas, ninguna es un acorde.
+    expect(gradoNombrado('¿Qué forman D, F# y A?', enRe)).toBeNull();
   });
 });
 

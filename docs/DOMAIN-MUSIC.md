@@ -323,8 +323,8 @@ paso.
   el iii y el vi.
 - **Subdominante (S)** — la salida. Se ha ido de casa y todavía no hay tensión.
   El ii y el IV.
-- **Dominante (D)** — tensión. Lleva el tritono dentro y pide resolver. El V y
-  el vii°.
+- **Dominante (D)** — tensión. Pide resolver. El V y el vii°; el tritono lo pone la
+  séptima (G7), no la tríada.
 - **De paso (→)** — ni reposa ni resuelve. Es el disminuido cromático que une
   dos acordes por el semitono más cercano.
 

@@ -26,7 +26,7 @@ funciona entera sin ellos. Ninguno de los tres ha hablado con su servicio.
 
 **Del de modelo, la rama de OpenAI** (`server/openai-model.ts`, [adr/0126](./adr/0126-la-ia-tambien-puede-contestar-con-openai.md))
 **se ha probado contra la API de OpenAI de verdad, con `gpt-6-luna`**, el 14 de
-octubre de 2026: el profesor 88/88 y las salidas 72/72 con 216/216 porqués verdaderos
+octubre de 2026: el profesor 88/88 (en el modo verificado de serie, adr/0127, con 0 teorías falsas en las 200 preguntas ciegas) y las salidas 72/72 con 216/216 porqués verdaderos
 en pantalla, sin ningún error ([AI.md](./AI.md)). **La vuelta atrás también se ha visto
 contestar a un modelo real**, forzando con `OPENAI_MODEL` uno que rechaza cada cosa:
 `gpt-3.5-turbo` baja los tres escalones del formato y `gpt-4.1-mini` el del

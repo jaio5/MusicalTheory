@@ -44,10 +44,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import type { KeyMode, NoteName } from '@core/music';
 import { FUERA_DE_TEMA, parseTeacherRequest } from '@features/learn/teacher-contract';
-import { configuredModel, modelProvider } from '@server/ai-model';
+import { configuredModel, modelProvider, modoDelProfesor } from '@server/ai-model';
 import { preguntarAlModelo } from '@server/ai-intentos';
 
-import { PROFESOR } from '@/app/api/teacher/prompt';
+import { profesor } from '@/app/api/teacher/prompt';
 
 import { puertaDelExamen } from './contra-la-api';
 
@@ -314,7 +314,7 @@ const PREGUNTAS: readonly Pregunta[] = [
     tonica: 'C',
     modo: 'major',
     pregunta: '¿Qué es un acorde sus4?',
-    debe: [dice('cuarta'), dice('tercera')],
+    debe: [dice('cuarta|4\\.ª'), dice('tercera')],
     noDebe: [nota('Csus4 (tiene|son|lleva)[^.]*\\bE\\b')],
   },
   // Los modos.
@@ -696,7 +696,9 @@ const PREGUNTAS: readonly Pregunta[] = [
     noDebe: [
       nota('\\bF\\b(?!#)'),
       dice('\\bsol\\b'),
-      nota('\\bG\\b(?!#)'),
+      // Una G dicha entre las notas del acorde, no la tabla de la tonalidad, que
+      // nombra el acorde de G como su IV y es verdad.
+      nota('[Nn]otas?[^.]*\\bG\\b(?!#)'),
       dice('grado IV|el IV\\b'),
     ],
   },
@@ -1014,7 +1016,7 @@ async function preguntar(pregunta: Pregunta): Promise<Resultado> {
   }
 
   const antes = Date.now();
-  const desenlace = await preguntarAlModelo(PROFESOR, peticion, {
+  const desenlace = await preguntarAlModelo(profesor(), peticion, {
     alIntentar: (dicho) => {
       if (detalle) console.log(`      intento: ${JSON.stringify(dicho)}`);
     },
@@ -1096,7 +1098,7 @@ if (releer === undefined) {
 }
 console.log(
   releer === undefined
-    ? `Examen del profesor contra ${configuredModel()} (${modelProvider()}): ${banco.length} preguntas.\n`
+    ? `Examen del profesor contra ${configuredModel()} (${modelProvider()}, profesor ${modoDelProfesor()}): ${banco.length} preguntas.\n`
     : `Examen del profesor, releyendo ${releer}: ${banco.length} preguntas.\n`,
 );
 

@@ -211,6 +211,10 @@ function readChord(symbol: string): SpelledChord | null {
 }
 
 /** Las notas de un cifrado, bien escritas: «G B D F», «E# G# B». */
+export function notasDeUnCifrado(symbol: string): string {
+  return chordNotes(symbol);
+}
+
 function chordNotes(symbol: string): string {
   const parsed = readChord(symbol);
   /* v8 ignore next 3 -- aquí solo llegan cifrados que ha escrito el propio dominio */
@@ -430,6 +434,10 @@ const CADENCE_ANDALUSIAN = {
   major: ['vi', 'V', 'IV', 'V/vi'],
   minor: ['i', 'VII', 'VI', 'V'],
 } as const satisfies Record<KeyMode, readonly DegreeSymbol[]>;
+const CADENCE_PHRYGIAN = {
+  major: ['ii', 'V/vi'],
+  minor: ['iv', 'V'],
+} as const satisfies Record<KeyMode, readonly DegreeSymbol[]>;
 const HALF_CADENCE = {
   major: ['V'],
   minor: ['V', 'v'],
@@ -594,6 +602,17 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     signature: { kind: 'cadence', exact: CADENCE_ANDALUSIAN },
   },
   {
+    // El giro del menor que acaba en su V desde el iv; en mayor, el de su relativa.
+    id: 'cadencia-frigia',
+    title: 'Cadencia frigia',
+    names: ['cadencia frigia', 'semicadencia frigia'],
+    definition:
+      'Una semicadencia del menor: del iv al V, con el bajo bajando medio tono hasta la dominante.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}, ${progression(key, CADENCE_PHRYGIAN[key.mode])}.`,
+    signature: { kind: 'cadence', exact: CADENCE_PHRYGIAN },
+  },
+  {
     id: 'semicadencia',
     title: 'Semicadencia',
     names: ['semicadencia', 'media cadencia', 'cadencia suspensiva'],
@@ -667,6 +686,64 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       const pairs = [...groups].map(([target, subs]) => `${subs.join(' o ')} por ${target}`);
       return `En ${keyName(key.tonic, key.mode)}: ${pairs.join(', ')}.`;
     },
+  },
+  {
+    // Faltaban estas cinco: el profesor verificado solo puede contestar con lo que
+    // hay escrito, y «¿qué es el napolitano?» acababa en la tabla de acordes
+    // (adr/0127).
+    id: 'napolitano',
+    title: 'Acorde napolitano',
+    names: ['napolitano', 'acorde napolitano', 'sexta napolitana'],
+    definition:
+      'El acorde mayor sobre el segundo grado bajado medio tono: el bII. Suele ir al V antes de cerrar.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}: ${chord(key, 'bII')} (bII), que va a ${chord(key, 'V')} y cierra en ${home(key)}.`,
+  },
+  {
+    id: 'nota-de-paso',
+    title: 'Nota de paso',
+    names: ['nota de paso', 'notas de paso'],
+    definition:
+      'Una nota que no es del acorde y une por grado conjunto dos que sí lo son, casi siempre en parte débil.',
+    inKey: (key) => {
+      const [primera, segunda, tercera] = scaleOn(
+        key.tonic,
+        key.mode,
+        key.mode === 'major' ? MAJOR : NATURAL_MINOR,
+      ).split(' ');
+      return `Sobre ${home(key)}: ${primera as string} – ${segunda as string} – ${tercera as string}, con la ${segunda as string} de paso.`;
+    },
+  },
+  {
+    id: 'arpegio',
+    title: 'Arpegio',
+    names: ['arpegio', 'arpegios', 'arpegiar', 'arpegiado'],
+    definition: 'Las notas de un acorde tocadas una a una, no a la vez.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}: ${home(key)} = ${chordNotes(home(key))}, de una en una.`,
+  },
+  {
+    id: 'novena',
+    title: 'Novena y tensiones',
+    names: ['acorde de novena', 'novena', 'tensiones de un acorde', 'acorde con tensiones', 'add9'],
+    definition:
+      'Notas por encima de la séptima: la 9.ª es la 2.ª una octava arriba. Un add9 la suma a la tríada; un 9 lleva además la séptima.',
+    inKey: (key) => {
+      const segunda = scaleOn(
+        key.tonic,
+        key.mode,
+        key.mode === 'major' ? MAJOR : NATURAL_MINOR,
+      ).split(' ')[1];
+      return `Sobre ${home(key)}, la novena es ${segunda as string}.`;
+    },
+  },
+  {
+    id: 'escala-cromatica',
+    title: 'Escala cromática',
+    names: ['escala cromatica', 'cromatica', 'cromatismo'],
+    definition: 'Las doce notas de la octava, de semitono en semitono.',
+    inKey: (key) =>
+      `Desde ${noteName(key.tonic)}: ${Array.from({ length: 12 }, (_, i) => noteName(normalizePitchClass(key.tonic + i))).join(' ')}.`,
   },
   {
     id: 'sustitucion-tritonal',
@@ -836,7 +913,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       'segunda inversion',
       'estado fundamental',
     ],
-    aliases: ['acorde con barra', 'nota en el bajo'],
+    aliases: ['acorde con barra', 'nota en el bajo', 'acorde slash', 'slash'],
     definition:
       'El acorde con otra nota que la fundamental en el bajo: la tercera en primera inversión, la quinta en segunda. Se escribe con barra.',
     inKey: (key) => {
@@ -1217,10 +1294,17 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'compas',
     title: 'Compás',
-    names: ['compas', 'compases', 'metrica', 'compas binario', 'compas ternario'],
-    aliases: ['4 4', '3 4', '6 8', '12 8'],
+    names: [
+      'compas',
+      'compases',
+      'metrica',
+      'compas binario',
+      'compas ternario',
+      'compas compuesto',
+    ],
+    aliases: ['4 4', '3 4', '6 8', '9 8', '12 8'],
     definition:
-      'Agrupa los pulsos: 4/4 son cuatro negras por compás, 3/4 tres, que es el vals, y 6/8 dos pulsos de tres corcheas.',
+      'Agrupa los pulsos: 4/4 son cuatro negras, 3/4 tres, el vals; 6/8 son dos pulsos de tres corcheas, 9/8 tres y 12/8 cuatro.',
   },
   {
     id: 'tempo',
@@ -1249,6 +1333,62 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   // sistema lo cuenta como `musica`. Sin esto el modelo no sabía nada de ella y o
   // lo rechazaba como fuera de tema o se lo inventaba —«sí, puedes grabar
   // vídeo»—. Lo que dice cada una está en CLAUDE.md y en su ADR.
+  // --- Ritmo, forma y guitarra que faltaban (adr/0127) ---------------------
+  {
+    id: 'tresillo',
+    title: 'Tresillo',
+    names: ['tresillo', 'tresillos'],
+    definition:
+      'Tres notas iguales en el tiempo de dos: tres corcheas de tresillo ocupan lo que una negra.',
+  },
+  {
+    id: 'anacrusa',
+    title: 'Anacrusa',
+    names: ['anacrusa', 'antecompas'],
+    definition:
+      'Las notas que suenan antes de la primera parte fuerte y empujan hacia ella: la frase empieza antes que el compás.',
+  },
+  {
+    id: 'cejilla',
+    title: 'Cejilla',
+    names: ['cejilla', 'cejillas', 'acorde con cejilla'],
+    definition:
+      'El índice pisa todas las cuerdas en un traste y hace de cejuela: la misma forma de acorde sube de altura con él.',
+  },
+  {
+    id: 'unisono',
+    title: 'Unísono',
+    names: ['unisono', 'al unisono'],
+    definition: 'La misma nota, a la misma altura, sonando a la vez en dos voces o dos cuerdas.',
+  },
+  {
+    id: 'pedal',
+    title: 'Nota pedal',
+    names: ['nota pedal', 'pedal', 'pedal de tonica', 'pedal de dominante'],
+    definition:
+      'Una nota que se mantiene o se repite, casi siempre en el bajo, mientras los acordes cambian encima.',
+    inKey: (key) => {
+      const sub = key.mode === 'major' ? 'IV' : 'iv';
+      return `En ${keyName(key.tonic, key.mode)}: un ${tonicName(key.tonic, key.mode)} grave bajo ${home(key)} – ${chord(key, sub)} – ${chord(key, 'V')}.`;
+    },
+  },
+  {
+    id: 'forma-de-cancion',
+    title: 'Estrofa, estribillo y puente',
+    names: ['estrofa', 'estribillo', 'puente', 'forma de la cancion', 'partes de una cancion'],
+    definition:
+      'La estrofa cuenta y cambia de letra; el estribillo vuelve igual con la idea; el puente contrasta, casi siempre una vez, antes del último estribillo.',
+  },
+  {
+    id: 'sexta-anadida',
+    title: 'Acorde de sexta',
+    names: ['acorde de sexta', 'sexta anadida', 'acorde 6'],
+    definition: 'Una tríada con la sexta mayor añadida: suena dulce, sin la tensión de la séptima.',
+    inKey: (key) => {
+      const sexta = heptatonic(tonicName(key.tonic, key.mode), MAJOR)[5];
+      return `Sobre ${home(key)}: ${chordNotes(home(key))} y la sexta, ${sexta as string}.`;
+    },
+  },
   {
     id: 'afinar',
     title: 'Afinar',
@@ -1967,7 +2107,19 @@ function laIncluye(
 ): boolean {
   const suya = propia.exact?.[mode];
   if (suya === undefined) {
-    return false;
+    // Al revés también: la frigia acaba en el V, así que explicar la semicadencia
+    // con un iv → V no es confundirla con la frigia, que es uno de sus casos.
+    const exacta = otra.exact?.[mode];
+    // Sin progresión entera, la firma dice dónde acaba: es una de las dos.
+    const acaba = propia.endsOn![mode];
+    return (
+      exacta !== undefined &&
+      acaba.some(
+        (grado) =>
+          raizRomana(exacta[exacta.length - 1]!) === grado &&
+          raizRomana(exacta[exacta.length - 2]!) !== grado,
+      )
+    );
   }
   const ultima = suya[suya.length - 1]!;
   // Toda progresión de cadencia tiene dos acordes por lo menos.
@@ -3476,6 +3628,56 @@ function comprobarEtiquetas(answer: string, key: TheoryKey): string | null {
     }
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// El grado que nombra una pregunta.
+// ---------------------------------------------------------------------------
+
+/**
+ * El primer acorde o grado de la tonalidad que nombra una pregunta: «¿qué pongo
+ * después del A?» en Re mayor es el V. Nulo si no nombra ninguno de los suyos.
+ *
+ * Lo usa el profesor verificado para ofrecer a dónde suele ir ese acorde, que es
+ * una frase del grafo de la aplicación y no del modelo (adr/0127).
+ */
+export function gradoNombrado(question: string, key: TheoryKey): DegreeSymbol | null {
+  const suyos = degreesFor(key.mode) as readonly string[];
+  for (const token of readTokens(question, key)) {
+    // Un acorde dentro de una lista de notas —«C, E y G#»— es una nota.
+    if (
+      /^\s*(?:,|y)\s*[A-G][#b]?(?![\p{L}\p{N}#])/u.test(question.slice(token.end)) ||
+      /[A-G][#b]?\s*(?:,|y)\s*$/u.test(question.slice(0, token.start))
+    ) {
+      continue;
+    }
+    const escrito =
+      token.kind === 'chord'
+        ? token.degree
+        : question.slice(token.start, token.end).replace(/(?:maj)?7$/u, '');
+    if (escrito !== null && suyos.includes(escrito)) {
+      return escrito as DegreeSymbol;
+    }
+  }
+  return null;
+}
+
+/**
+ * Los acordes escritos en un texto, por su cifrado y en orden: «¿qué comparten G y
+ * Em?» da G y Em. Sin las tonalidades escritas, que no son acordes.
+ */
+export function acordesNombrados(texto: string, key: TheoryKey): string[] {
+  return readTokens(texto, key)
+    .filter((token) => token.kind === 'chord')
+    .map((token) => texto.slice(token.start, token.end));
+}
+
+/** Las alturas de un cifrado, o nulo si no se lee. */
+export function alturasDeUnCifrado(simbolo: string): PitchClass[] | null {
+  const leido = readChord(simbolo);
+  return leido === null
+    ? null
+    : leido.intervals.map((intervalo) => normalizePitchClass(leido.root + intervalo));
 }
 
 // ---------------------------------------------------------------------------
