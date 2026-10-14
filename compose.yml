@@ -123,8 +123,6 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
-      # `libre` devuelve el profesor al texto libre; vacío, elige piezas (adr/0127).
-      PROFESOR_MODO: ${PROFESOR_MODO:-}
       # A qué modelo de casa hablarle, si hay alguno.
       #
       # **No sale de `OLLAMA_URL` del `.env`**, y por eso tiene otro nombre: aquella

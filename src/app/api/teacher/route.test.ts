@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as AskModel from '@server/ask-model';
+
+import type * as Prompt from './prompt';
 
 import { findUnit, UNIT_ORDER } from '@core/music';
 import { DEL_GLOSARIO, FUERA_DE_TEMA } from '@features/learn/teacher-contract';
@@ -36,6 +38,15 @@ vi.mock('@server/ask-model', async (original) => ({
   askModel: (...args: unknown[]) => askModel(...args),
 }));
 
+// **El profesor de texto libre, por la ruta.** La ruta usa siempre el verificado
+// (adr/0127), y el libre queda para el examen; aquí se le pone el libre para seguir
+// probando su camino entero —marcas, validación, respaldo— con las puertas de
+// verdad delante. El verificado tiene el suyo, `route.verificado.test.ts`.
+vi.mock('./prompt', async (original) => {
+  const modulo = await original<typeof Prompt>();
+  return { ...modulo, PROFESOR_VERIFICADO: modulo.PROFESOR };
+});
+
 const { POST } = await import('./route');
 
 let direccion = 0;
@@ -69,13 +80,6 @@ async function leer(res: Response) {
 beforeEach(() => {
   askModel.mockReset();
   spendAi.mockClear();
-  // Este fichero prueba el profesor de texto libre, que ya no es el de serie
-  // (adr/0127): el verificado tiene el suyo, `route.verificado.test.ts`.
-  process.env['PROFESOR_MODO'] = 'libre';
-});
-
-afterEach(() => {
-  delete process.env['PROFESOR_MODO'];
 });
 
 describe('la pregunta que se escribe', () => {

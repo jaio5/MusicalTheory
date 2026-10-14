@@ -127,8 +127,19 @@ describe('la prosa del modelo', () => {
     expect(version!.why).not.toBe(copia);
   });
 
-  it('un título de música se queda', () => {
-    expect(validadas('Más rock', 'Sigue con fuerza hasta el final.')[0]!.title).toBe('Más rock');
+  it('lo que no es una lista de salidas con su número no llega a ninguna parte', () => {
+    expect(SALIDAS.validar(null, salidas)).toBeNull();
+    expect(SALIDAS.validar({ versions: 'todas' }, salidas)).toBeNull();
+    expect(
+      SALIDAS.validar({ versions: [{ opcion: 'una', title: 'x', why: 'y' }] }, salidas),
+    ).toBeNull();
+  });
+
+  it('ni un título de música del modelo llega: el título es el de la aplicación', () => {
+    // Desde adr/0127 el modelo elige y la aplicación escribe, también en las salidas.
+    const [version] = validadas('Más rock', 'Sigue con fuerza hasta el final.');
+    expect(version!.title).not.toBe('Más rock');
+    expect(version!.why).not.toBe('Sigue con fuerza hasta el final.');
   });
 });
 

@@ -19,11 +19,15 @@ pantalla.
 
 ## Decisión
 
-**Por defecto, el modelo elige números de un menú y la aplicación compone la
-respuesta con lo elegido.** `PROFESOR_MODO` vacío es el modo `verificado`;
-`PROFESOR_MODO=libre` vuelve al texto libre comprobado a posteriori
-(`modoDelProfesor()` en `server/ai-model.ts`), que explica mejor y no lo garantiza:
-queda para comparar.
+**El modelo elige y la aplicación escribe, en el profesor y en las salidas de
+componer. La ruta del profesor usa siempre el modo verificado**
+(`...PROFESOR_VERIFICADO` en `app/api/teacher/route.ts`): el modelo elige números de
+un menú y la aplicación compone la respuesta con lo elegido. `PROFESOR_MODO=libre`
+**no cambia la ruta**; solo lo lee `modoDelProfesor()` (`server/ai-model.ts`), que usa
+el examen (`scripts/examen-del-profesor.ts`) para comparar el texto libre
+comprobado a posteriori, que explica mejor y no lo garantiza. A quien pregunta
+nunca le llega texto del modelo. `route.test.ts` sigue probando el libre por la
+ruta con un mock que le pone `PROFESOR` en lugar de `PROFESOR_VERIFICADO`.
 
 1. **El menú lo construye la aplicación** (`piezasDelProfesor`, en
    `features/learn/teacher-contract.ts`, como mucho `MAX_PIEZAS_DEL_MENU` = 4). Cada
@@ -56,6 +60,15 @@ queda para comparar.
    la tríada del V tampoco tiene tritono: lo pone la séptima. Eso cambia el texto en
    las sugerencias, el camino, el glosario de la dominante y el ejercicio de oído.
 
+6. **Las salidas de componer, igual.** `conElTextoDelDominio`
+   (`app/api/salidas/salidas.ts`) cambia, antes de validar, el título y el porqué del
+   modelo por los de la aplicación: `salida.nombre` y el porqué del juez
+   (`porquesDe`), o lo que hace la salida si no hay motivo que se sostenga
+   (`porqueOLoQueHace`, en `server/fake-model.ts`). La marca «Sin IA · » del dominio
+   se conserva. El modelo sigue eligiendo cuáles y en qué orden. Antes su prosa
+   pasaba por `loQueNoEsta`, que tapó todo lo falso en las tandas medidas, pero eso
+   era muestreo, no garantía.
+
 ## Consecuencias
 
 - **Garantía por construcción**: la teoría que ve quien pregunta sale de la
@@ -70,10 +83,13 @@ queda para comparar.
   En la cola larga (jazz, armonía modal, el acorde de once, el bVI en menor, la
   progresión circular por quintas) el modelo cae en progresiones o en la tabla, que
   son verdad y no contestan de lleno. Cada pieza nueva que se añade la mejora.
+- **Salidas** (14 de octubre de 2026), API real con `gpt-6-luna` tras el cambio:
+  contesta 72/72, válidas 216/216, nota 513/514 y en pantalla verdad 216/216; con
+  directrices, 8/8, 21/21, nota 53/55 y 21/21.
 - **Qué cambia en el código**: el prompt y el esquema tienen dos versiones según el
-  modo; el contrato lleva el menú, que usan el prompt (lo numera) y el validador (lo
+  modo, y la ruta fija una; el contrato lleva el menú, que usan el prompt (lo numera) y el validador (lo
   traduce): si difirieran, un número señalaría otra pieza.
-- **Las comprobaciones de `checkAnswerAgainstTheory` siguen** para el modo libre.
+- **Las comprobaciones de `checkAnswerAgainstTheory` siguen**, para el modo libre del examen.
 - El banco del examen se corrigió en tres patrones más (`sus4` acepta «4.ª»; la G
   del acorde de Re solo cuenta entre sus notas; el Bdim).
 
@@ -81,8 +97,8 @@ queda para comparar.
 
 1. **Seguir con texto libre comprobado a posteriori.** Es lo que había. Cinco tandas
    ciegas dieron 4, 1, 0, 0 y 2 falsedades de 40: se cierra lo visto y aparece lo
-   siguiente. Nunca es garantía, y la garantía era lo pedido. Queda como
-   `PROFESOR_MODO=libre`.
+   siguiente. Nunca es garantía, y la garantía era lo pedido. Queda solo como
+   `PROFESOR_MODO=libre` del examen.
 2. **Dejar que el modelo escriba conectores sin datos entre las piezas.** Una frase
    sin datos puede llevar una afirmación de concepto falsa: «la dominante es suave».
    Y el validador no tiene con qué cotejarla, que es el problema de la primera.
@@ -92,3 +108,9 @@ queda para comparar.
 4. **Un menú con todo el glosario.** No cabe en el presupuesto de tokens, y subirlo
    baja los cupos de todos los planes
    ([ADR 0067](./0067-el-cupo-se-cuenta-en-preguntas.md)).
+5. **Dejar el modo libre seleccionable en la app** (`PROFESOR_MODO` pasada a la
+   aplicación). Una variable olvidada devolvía a todos al texto libre, sin garantía
+   y sin que nadie lo notara. Por eso la ruta no la lee y `compose.yml` no la pasa.
+6. **Dejar la prosa del modelo en las salidas, comprobada por `loQueNoEsta`.** Tapó
+   todo lo falso en las tandas medidas, pero un validador solo caza lo previsto:
+   es la primera alternativa del profesor otra vez.

@@ -116,7 +116,8 @@ describe('el contexto llega al menú', () => {
     const body = (await res.json()) as { versions: { title: string }[] };
 
     expect(res.status).toBe(200);
-    expect(body.versions.map((v) => v.title)).toEqual(['Por el IV']);
+    // Con el título de la aplicación, no el suyo (adr/0127).
+    expect(body.versions.map((v) => v.title)).toEqual(['Cierre IV I']);
     // Leer, prompt, esquema y validar: cuatro veces, y las cuatro con lo mismo.
     expect(contextos().length).toBeGreaterThanOrEqual(4);
     for (const contexto of contextos()) {

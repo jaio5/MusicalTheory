@@ -4,7 +4,7 @@ import { parseTeacherRequest, teacherError } from '@features/learn/teacher-contr
 import { responderConModelo } from '@server/ai-route';
 import { SlidingWindowRateLimiter } from '@server/rate-limit';
 
-import { profesor } from './prompt';
+import { PROFESOR_VERIFICADO } from './prompt';
 
 /**
  * El profesor. Como el de salidas, es un route handler: el SDK de Anthropic y la
@@ -31,6 +31,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     error: teacherError,
     puerta: { feature: 'profesor', loQueEs: 'Preguntarle al profesor', plural: false },
     parse: parseTeacherRequest,
-    ...profesor(),
+    // Siempre el verificado: el libre solo lo usa el examen, para comparar
+    // (`PROFESOR_MODO`, adr/0127). A quien pregunta no le llega texto del modelo.
+    ...PROFESOR_VERIFICADO,
   });
 }

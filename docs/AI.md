@@ -686,8 +686,8 @@ aparezca en pantalla un acorde que no existe ahí.
 ### De serie, el modelo elige y la aplicación escribe
 
 Desde [adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md) el
-profesor **no escribe la respuesta**. Con `PROFESOR_MODO` vacío (`modoDelProfesor()`
-en `server/ai-model.ts`):
+profesor **no escribe la respuesta**. La ruta usa siempre el modo verificado
+(`PROFESOR_VERIFICADO`, en `app/api/teacher/route.ts`), sin variable que lo cambie:
 
 - **La aplicación construye un menú numerado** de piezas escritas y comprobadas por
   ella (`piezasDelProfesor`, en `features/learn/teacher-contract.ts`; como mucho
@@ -718,9 +718,11 @@ en `server/ai-model.ts`):
   «Tensión. Pide resolver.»: la tríada del V tampoco tiene tritono, lo pone la
   séptima.
 
-**`PROFESOR_MODO=libre` devuelve el texto libre comprobado a posteriori**, que es lo
-que sigue. Explica mejor y no lo garantiza —cinco tandas ciegas encontraron 4, 1, 0,
-0 y 2 falsedades de 40—, y está para comparar. Todo lo de abajo, hasta «Cómo se
+**El texto libre comprobado a posteriori vive solo en el examen**
+(`PROFESOR_MODO=libre`, que lee `modoDelProfesor()` en `server/ai-model.ts` para
+`scripts/examen-del-profesor.ts`; la aplicación no la lee). Es lo que sigue. Explica
+mejor y no lo garantiza —cinco tandas ciegas encontraron 4, 1, 0, 0 y 2 falsedades
+de 40—, y está para comparar. Todo lo de abajo, hasta «Cómo se
 mide», describe ese modo.
 
 ### La teoría y la comprobación del modo libre
@@ -1315,23 +1317,23 @@ generalización; para volver a medir hace falta un sexto corpus
 
 ([adr/0097](./adr/0097-las-salidas-se-juzgan-por-lo-que-encajan.md)).
 
-### El porqué se comprueba
+### El porqué es del juez
 
-**El título y el porqué son la única prosa del modelo que se pinta**, y al lado
-de acordes comprobados un porqué falso enseña algo falso con autoridad
+**El título y el porqué que se pintan son de la aplicación, no del modelo.** Al lado
+de acordes comprobados un porqué falso enseñaría algo falso con autoridad
 ([adr/0011](./adr/0011-versiones-verificadas-contra-el-dominio.md)). Así que
-`loQueNoEsta` (`features/salidas/contract.ts`) los lee contra la salida: los
-acordes y grados que nombran tienen que sonar en ella o haber estado en lo tuyo; un
-movimiento nombrado tiene que estar hecho —el relativo de la tónica y la cadencia
-rota valen también si suenan—, y no puede decir que cierra si no acaba en la
-tónica, ni al revés. **Lo que no se sostiene se cambia por lo que dice el
-dominio**, que construyó la salida y no se equivoca sobre ella; la salida se
-queda. Prefiere aceptar de menos a rechazar de más: «C mayor» es la tonalidad, y
-la «A» delante de una palabra es la preposición.
+`conElTextoDelDominio` (`app/api/salidas/salidas.ts`) cambia, antes de validar, lo
+que escribió el modelo por el nombre de la salida y el porqué del juez
+(`porquesDe`), o por lo que hace la salida si no hay motivo que se sostenga
+(`porqueOLoQueHace`, `server/fake-model.ts`). La marca «Sin IA · » del dominio se
+conserva. El modelo sigue eligiendo cuáles y en qué orden
+([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)).
 
-Medido: de lo que escribe `qwen3:8b`, 100 de 120 porqués son verdad; mostrados,
-119 de 120. El más repetido antes era «una cadencia que promete la tónica pero no
-la alcanza», sobre un cierre que acaba en ella.
+Antes se dejaba su prosa y `loQueNoEsta` (`features/salidas/contract.ts`) la leía
+contra la salida: tapó todo lo falso en las tandas medidas, pero eso era muestreo y
+no garantía. Sigue ahí como segunda red. Medido contra la API real con `gpt-6-luna`
+tras el cambio: contesta 72/72, válidas 216/216, nota 513/514 y en pantalla verdad
+216/216; con directrices, 8/8, 21/21, nota 53/55 y 21/21.
 
 ### Lo dudoso va marcado
 

@@ -11,7 +11,7 @@ import type { SalidasRequest } from '@features/salidas/peticion';
 import { lasTresMejores, menuDe, soloExplica } from '@features/salidas/menu';
 import { enAcordes, menuDelPrompt, promptDeSalidas } from './prompt';
 import type { FalloDelModelo, PreguntaAlModelo } from '@server/ai-intentos';
-import { salidasSinIA } from '@server/fake-model';
+import { porqueOLoQueHace, SIN_IA, salidasSinIA } from '@server/fake-model';
 import { lineaDeTonalidad, salidasSchema, SALIDAS_SYSTEM_PROMPT } from '@server/prompts';
 
 /** Lo que contesta la ruta: las salidas y, si las eligió el dominio, por qué. */
@@ -75,10 +75,62 @@ function delDominio(peticion: SalidasRequest): unknown {
   return salidasSinIA({
     menu: vistas,
     elegidas: lasTresMejores(vistas, peticion.progression).map((i) => i + 1),
-    porques: menuDe(peticion, (motivo, salida) =>
-      seSostiene(enAcordes(motivo, peticion), salida, peticion),
-    ).map(({ motivos }) => porqueDelJuez(motivos.map((motivo) => enAcordes(motivo, peticion)))),
+    porques: porquesDe(peticion),
   });
+}
+
+/**
+ * El porqué del juez de cada salida del menú, por su orden, con sus acordes y solo
+ * con los motivos que pasan el validador; vacío si ninguno pasa.
+ */
+function porquesDe(peticion: SalidasRequest): string[] {
+  return menuDe(peticion, (motivo, salida) =>
+    seSostiene(enAcordes(motivo, peticion), salida, peticion),
+  ).map(({ motivos }) => porqueDelJuez(motivos.map((motivo) => enAcordes(motivo, peticion))));
+}
+
+/**
+ * Lo que eligió el modelo, con **el título y el porqué de la aplicación** en lugar
+ * de los suyos: el nombre de la salida y el porqué del juez, o lo que hace si no
+ * hay motivo que se sostenga (adr/0127).
+ *
+ * El modelo sigue eligiendo cuáles y en qué orden, que es lo que aporta; lo que
+ * escribe ya no llega a la pantalla. Antes su prosa pasaba por `loQueNoEsta`, que
+ * caza lo que sabe leer: en las tandas medidas tapó todo lo falso, pero eso es
+ * muestreo y no garantía. Lo que no es un número del menú se deja como viene, y lo
+ * tira el validador.
+ */
+function conElTextoDelDominio(payload: unknown, peticion: SalidasRequest): unknown {
+  if (typeof payload !== 'object' || payload === null) {
+    return payload;
+  }
+  const versions = (payload as { versions?: unknown }).versions;
+  if (!Array.isArray(versions)) {
+    return payload;
+  }
+  const vistas = lasQueSeVen(peticion);
+  const porques = porquesDe(peticion);
+  return {
+    ...payload,
+    versions: versions.map((raw: unknown) => {
+      const opcion = (raw as { opcion?: unknown } | null)?.opcion;
+      const salida = typeof opcion === 'number' ? vistas[opcion - 1] : undefined;
+      if (salida === undefined) {
+        return raw;
+      }
+      // Hay un porqué por salida del menú, aunque sea vacío.
+      const porque = porques[(opcion as number) - 1]!;
+      // La marca de lo que contestó el dominio sin modelo se conserva: quien lo lee
+      // tiene que saber que no lo eligió una IA.
+      const titulo = (raw as { title?: unknown }).title;
+      const sinIA = typeof titulo === 'string' && titulo.startsWith(`${SIN_IA} · `);
+      return {
+        opcion,
+        title: sinIA ? `${SIN_IA} · ${salida.nombre}` : salida.nombre,
+        why: porqueOLoQueHace(porque, salida),
+      };
+    }),
+  };
 }
 
 /**
@@ -113,7 +165,7 @@ export const SALIDAS: PreguntaAlModelo<SalidasRequest, RespuestaDeSalidas> = {
     // los dos casos, y el contrato numera el mismo (`salidasDe`). Y con el prompt
     // de sistema, para tapar el título o el porqué que lo copie (adr/0115), como
     // hace el profesor con su respuesta.
-    const propuestas = validateSalidas(payload, peticion, {
+    const propuestas = validateSalidas(conElTextoDelDominio(payload, peticion), peticion, {
       vistas: lasQueSeVen(peticion).length,
       instrucciones: SALIDAS_SYSTEM_PROMPT,
     });

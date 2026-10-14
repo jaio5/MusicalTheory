@@ -186,7 +186,8 @@ describe('lo que ve el modelo', () => {
     expect(lineas.length).toBeGreaterThanOrEqual(3);
     expect(lineas.length).toBeLessThan(6);
     expect(enumerado).toEqual(lineas.map((_, i) => i + 1));
-    expect(body.versions.map((v) => v.title)).toEqual(['La primera']);
+    // Con el título de la aplicación, no el suyo (adr/0127).
+    expect(body.versions.map((v) => v.title)).toEqual(['Retoque 1']);
   });
 
   it('lo que no es una lista de salidas pasa tal cual al validador, que no saca nada', async () => {

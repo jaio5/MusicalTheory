@@ -82,14 +82,22 @@ export function salidasSinIA(peticion: Peticion): {
   return {
     versions: elegidas.map((numero) => {
       const salida = menu[numero - 1]!;
-      const porque = peticion.porques?.[numero - 1] ?? '';
       return {
         opcion: numero,
         title: `${SIN_IA} · ${salida.nombre}`,
-        why: porque === '' ? salida.que : porque,
+        why: porqueOLoQueHace(peticion.porques?.[numero - 1] ?? '', salida),
       };
     }),
   };
+}
+
+/**
+ * El porqué del juez de una salida, o lo que hace si ninguno se sostiene. Lo usan
+ * el respaldo sin IA y la ruta cuando contesta el modelo (`app/api/salidas`), que
+ * desde adr/0127 enseña este texto y no el suyo.
+ */
+export function porqueOLoQueHace(porque: string, salida: Pick<SalidaPosible, 'que'>): string {
+  return porque === '' ? salida.que : porque;
 }
 
 /** Lo que hace falta de una pregunta al profesor para contestarla sin modelo. */
