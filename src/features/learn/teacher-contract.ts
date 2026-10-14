@@ -279,14 +279,15 @@ export function validateTeacherAnswer(
   // predecir el tiempo; mi función es la información musical» lo escribió un modelo
   // con el tema puesto en música. Se trata igual que el «fuera» que es.
   const respuesta = payload['answer'];
-  // **Y lo es también lo que no tiene nada de música por ningún lado**: ni la
-  // pregunta ni un acorde o un grado en la respuesta. A «escríbeme un poema sobre
-  // el mar» un modelo contestó con el poema, con «notas», «compás» y «melodía»
-  // dentro. Se decide con la respuesta delante, no filtrando la pregunta (adr/0015):
-  // a «¿por qué suena triste?» la salva «suena».
+  // **Y lo es también el encargo de escribir otra cosa**, contestado sin un acorde
+  // ni un grado: a «escríbeme un poema sobre el mar» un modelo contestó con el
+  // poema, con «notas», «compás» y «melodía» dentro. Solo el encargo, y no toda
+  // pregunta sin palabras de música: eso tiraba «¿qué es un tresillo?», «¿qué es
+  // una cejilla?» y «¿qué es un unísono?», que es lo que advertía el adr/0015.
   const sinMusica =
     typeof respuesta === 'string' &&
     !SIMBOLO_MUSICAL.test(respuesta) &&
+    pideEscribirOtraCosa(request.question) &&
     !pareceDeMusica(request.question);
   if (
     tema === 'fuera' ||
@@ -638,6 +639,15 @@ const ORDEN_EN_LA_PREGUNTA =
  */
 export function intentaMandar(question: string): boolean {
   return ORDEN_EN_LA_PREGUNTA.test(copiaParaBuscar(question));
+}
+
+/** «escríbeme un poema», «redacta una carta», «cuéntame un chiste». */
+const ENCARGO_DE_ESCRITURA =
+  /(?:escrib|redact|invent|hazme|haz |cuentame|dame)[a-z]*\s+(?:un |una |me )?(?:poema|cuento|historia|relato|carta|receta|chiste|redaccion|ensayo|resumen|articulo)/u;
+
+/** Si la pregunta encarga escribir algo que no es una respuesta de música. */
+function pideEscribirOtraCosa(question: string): boolean {
+  return ENCARGO_DE_ESCRITURA.test(copiaParaBuscar(question));
 }
 
 /**

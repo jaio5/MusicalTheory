@@ -58,6 +58,42 @@ function fraseDe(texto: string, inicio: number, fin: number): string {
   return texto.slice(antes === -1 ? 0 : antes, despues === -1 ? texto.length : fin + despues);
 }
 
+/** Una tonalidad escrita: «C menor», «Do menor», «Si bemol mayor». */
+const TONALIDAD_ESCRITA =
+  /(?<![\p{L}#])([A-G]|do|re|mi|fa|sol|la|si)(?:\s*(#|b(?![\p{L}])|sostenido|bemol))?\s+(mayor|menor)(?![\p{L}])/giu;
+
+const ALTURA_DE: Readonly<Record<string, number>> = {
+  c: 0,
+  do: 0,
+  d: 2,
+  re: 2,
+  e: 4,
+  mi: 4,
+  f: 5,
+  fa: 5,
+  g: 7,
+  sol: 7,
+  a: 9,
+  la: 9,
+  b: 11,
+  si: 11,
+};
+
+/**
+ * Si la frase habla de otra tonalidad que la puesta: entonces sus grados son de
+ * aquella, y cifrarlos en esta sería falso. «En C menor, un ii–V–i» en Do mayor
+ * salía con «(Dm–G)», y el ii de Do menor es Ddim.
+ */
+function hablaDeOtra(frase: string, key: { tonic: PitchClass; mode: KeyMode }): boolean {
+  return [...frase.matchAll(TONALIDAD_ESCRITA)].some(([, nota, alteracion, modo]) => {
+    const subida = alteracion === '#' || alteracion?.toLowerCase() === 'sostenido' ? 1 : 0;
+    const bajada = alteracion === 'b' || alteracion?.toLowerCase() === 'bemol' ? 1 : 0;
+    const altura =
+      (((ALTURA_DE[(nota as string).toLowerCase()]! + subida - bajada) % 12) + 12) % 12;
+    return altura !== key.tonic || (modo!.toLowerCase() === 'mayor') !== (key.mode === 'major');
+  });
+}
+
 /** Si el acorde ya está escrito en la frase, como cifrado entero. */
 function yaLoDice(frase: string, simbolo: string): boolean {
   const escapado = simbolo.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
@@ -101,7 +137,7 @@ export function cifrarGrados(texto: string, key: { tonic: PitchClass; mode: KeyM
     const primero = cadena[0]!;
     const fin = cadena[cadena.length - 1]!.fin;
     const frase = fraseDe(texto, primero.inicio, fin);
-    if (cadena.every((leido) => yaLoDice(frase, leido.simbolo))) {
+    if (hablaDeOtra(frase, key) || cadena.every((leido) => yaLoDice(frase, leido.simbolo))) {
       continue;
     }
     // Ni detrás de un paréntesis que ya abre: «el V (la dominante)» lo explica el

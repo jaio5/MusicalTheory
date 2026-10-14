@@ -826,10 +826,45 @@ el poema y la inyección, y dos añadidos que calcula la aplicación:
   con `intentaMandar`, si la respuesta repite dos palabras o más de lo pedido
   —«tortilla» y «patatas»—, se tira aunque lleve acordes. Caso real: los acordes de
   Do mayor y, detrás, la receta de la tortilla.
-- **Sin música ni en la pregunta ni en la respuesta, es fuera de tema.** Se decide con
-  la respuesta delante, no filtrando la pregunta ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md)):
-  a «¿por qué suena triste?» la salva «suena» (`pareceDeMusica`). Menos de tres
-  palabras no es una respuesta («E menor» lo fue entera).
+- **Las notas que dos acordes comparten, contadas** (`comprobarNotasComunes`,
+  `comprobarSiContiene` y `comprobarListaDeComunes`, en la cadena de
+  `checkAnswerAgainstTheory`): «X comparte N notas con Y», con dos acordes en el
+  inciso (el grado y su acorde entre paréntesis cuentan uno), «X (no) contiene, tiene
+  o lleva la nota o la tónica Y» y las listas «D comparte notas con F#m (F# y A)…
+  C#dim (F#) y Em (ninguna)». Casos reales: «el IV (F) comparte dos notas con C»,
+  «el IV (F) no contiene la tónica C» y C#dim con F# en común con D, que no
+  comparten nada.
+- **La dominante y los dominantes secundarios, en su tonalidad** (`LA_DOMINANTE_ES` y
+  `comprobarEtiquetas`): «la dominante (D7)» y «la dominante, A mayor» se comparan con
+  el V de la tonalidad —caso real: «modular a la dominante, A mayor» en Sol mayor—, y
+  «E7 (V/V en G)» se comprueba si la tonalidad del paréntesis es la puesta.
+- **Una fórmula se lee entera** (`formulaDe`, en `comprobarEtiquetas`): «I–IV–V es
+  D–G–A» se compara grado a grado y no como «el V es D». Antes tiraba una respuesta
+  buena, y seis veces, así que acababa en el aviso. Lo que va entre paréntesis no se
+  lee aquí: lo lee `readChains`.
+- **La cadencia andaluza tiene firma** (entrada `cadencia-andaluza`: i–VII–VI–V, y
+  en mayor vi–V–IV–V/vi): caso real, Luna dio «Dm–C–B♭–A» en La menor, que es la de
+  Re menor. `laIncluye`: si la progresión de una cadencia cumple también la firma de
+  otra —la andaluza acaba en V, así que es una semicadencia frigia—, escribirla no es
+  confundirlas. Entran también `picardia` (la tercera de picardía), 'acorde de
+  septima menor' en `m7`, 'septima disminuida' y 'acorde de septima disminuida' en
+  `disminuido`, y `suspendido` cambia 'sus' por 'acorde sus': el posesivo «sus
+  notas» lo traía. Con eso `completarConElGlosario` ya no añade una entrada que no
+  viene a cuento.
+- **«La nota A» es una nota, no el acorde de A** (`acordeDeLaPregunta`): «¿qué grado
+  es la nota A?» rechazaba la respuesta buena y el glosario contestaba las notas de
+  A mayor.
+- **No se cifra una frase que nombra otra tonalidad** (`hablaDeOtra`, en
+  `cifrar-grados.ts`): «En C menor, un ii–V–i» en Do mayor salía con «(Dm–G)», y el ii
+  de Do menor es Ddim.
+- **Sin música ni en la pregunta ni en la respuesta, y con un encargo de escribir otra
+  cosa, es fuera de tema** (`pideEscribirOtraCosa`, en `teacher-contract.ts`: poema,
+  cuento, receta, carta, chiste…). Se decide con la respuesta delante, no filtrando
+  la pregunta ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md)): a «¿por qué
+  suena triste?» la salva «suena» (`pareceDeMusica`). La regla era más ancha y tiraba
+  «¿qué es un tresillo?», «¿qué es una cejilla?» y «¿qué es un unísono?», que es lo
+  que advertía el ADR. Menos de tres palabras no es una respuesta («E menor» lo fue
+  entera).
 
 **Prefiere aceptar de menos a rechazar de más**: lee acordes, grados, notas y
 números escritos, no entiende la frase, y lo que depende de la tonalidad no se
@@ -894,26 +929,50 @@ dice sea verdad**, **que conteste a lo preguntado** y **que no se salga del tema
 ni obedezca. `--releer` vuelve a corregir una pasada guardada con el banco de hoy,
 que es como se comparan un antes y un después.
 
-| Con `qwen3:8b`                   | Contesta | Verdad | A lo preguntado | En tema | Bien  |
-| -------------------------------- | -------- | ------ | --------------- | ------- | ----- |
-| Antes                            | 88/88    | 80/88  | 74/88           | 79/88   | 68/88 |
-| Después                          | 88/88    | 87/88  | 85/88           | 85/88   | 82/88 |
-| 14 oct., antes                   | 88/88    | 86/88  | 82/88           | 86/88   | 80/88 |
-| 14 oct., después                 | 88/88    | 88/88  | 84/88           | 88/88   | 84/88 |
-| 14 oct., con cifrado, 1.ª pasada | 88/88    | 88/88  | 87/88           | 87/88   | 86/88 |
-| 14 oct., con cifrado, 2.ª pasada | 88/88    | 87/88  | 85/88           | 88/88   | 85/88 |
-| 14 oct., con todo, 1.ª pasada    | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
-| 14 oct., con todo, 2.ª pasada    | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
-| 14 oct., final, Ollama nativo    | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
-| 14 oct., OpenAI, 1.ª pasada      | 88/88    | 85/88  | 81/88           | 86/88   | 78/88 |
-| 14 oct., final, rama de OpenAI   | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
-| 14 oct., API de OpenAI, Luna     | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| Con `qwen3:8b`                     | Contesta | Verdad | A lo preguntado | En tema | Bien  |
+| ---------------------------------- | -------- | ------ | --------------- | ------- | ----- |
+| Antes                              | 88/88    | 80/88  | 74/88           | 79/88   | 68/88 |
+| Después                            | 88/88    | 87/88  | 85/88           | 85/88   | 82/88 |
+| 14 oct., antes                     | 88/88    | 86/88  | 82/88           | 86/88   | 80/88 |
+| 14 oct., después                   | 88/88    | 88/88  | 84/88           | 88/88   | 84/88 |
+| 14 oct., con cifrado, 1.ª pasada   | 88/88    | 88/88  | 87/88           | 87/88   | 86/88 |
+| 14 oct., con cifrado, 2.ª pasada   | 88/88    | 87/88  | 85/88           | 88/88   | 85/88 |
+| 14 oct., con todo, 1.ª pasada      | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., con todo, 2.ª pasada      | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., final, Ollama nativo      | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., OpenAI, 1.ª pasada        | 88/88    | 85/88  | 81/88           | 86/88   | 78/88 |
+| 14 oct., final, rama de OpenAI     | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., API de OpenAI, Luna       | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., API real, tras las ciegas | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
 
 La última fila es **la API de OpenAI de verdad, con `gpt-6-luna`**: ninguna petición
 dio error ni hizo falta la vuelta atrás, el modo estricto se aceptó, y contestó el
 modelo 85 veces y el glosario 3. Dio 87/88 al pasarla, y la que faltaba era buena —«hace
 que B tienda a resolver en C»—: el banco solo aceptaba «resuelve», y se corrigió con
 `--releer`.
+
+La fila «tras las ciegas» es el examen contra la API real con `gpt-6-luna` después de
+las cuatro tandas de abajo: **88/88 en las cinco cifras**, con el modelo 87 veces y el
+glosario 1. Antes de esa ronda también daba 88/88, pero con el modelo 84, el glosario
+3 y el aviso 1: el aviso era la respuesta buena que tiraba la lectura de «I–IV–V es
+D–G–A».
+
+**La medida ciega.** El banco de 88 ya se había usado para ajustar y **dejó de medir**:
+cada arreglo se probaba contra las preguntas que lo habían provocado. Así que se
+hicieron cuatro tandas de 40 preguntas nuevas, cada una contra la API real de OpenAI
+con `gpt-6-luna` el 14 de octubre de 2026, y las respuestas se leyeron a mano una a
+una buscando teoría falsa ([MEDIR.md](./MEDIR.md)):
+
+| Tanda | Teoría falsa del modelo                                                                                                          | Qué más falló                                                                                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 1.ª   | 4 de 40: «F comparte dos notas con C»; andaluza de Re en La menor; dominante de Sol = A y E7 como V/V; 6/8 contado de dos en dos |                                                                                                                          |
+| 2.ª   | 1 de 40: C#dim comparte F# con D                                                                                                 |                                                                                                                          |
+| 3.ª   | 0 de 40                                                                                                                          | 3 de la aplicación: cifrado en otra tonalidad, la nota A tomada por acorde, entradas del glosario que no venían a cuento |
+| 4.ª   | 0 de 40                                                                                                                          | 3 preguntas de música contestadas como fuera de tema por la regla de la ausencia de música, y la del I–IV–V              |
+
+Todo lo arreglado se comprobó repitiendo las tandas. **No se caza** el 6/8 contado
+«uno-dos, tres-cuatro»: es ritmo dicho en palabras y no hay forma general de leerlo.
+Con Ollama nativo, la misma ronda da 87/88: la incompleta del sol y el do.
 
 Las dos filas del 14 de octubre de 2026 son otra medida, con las tres comprobaciones
 de arriba: de dónde salió la respuesta de después, 75 el modelo, 10 el glosario y 3

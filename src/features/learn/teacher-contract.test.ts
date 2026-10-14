@@ -723,6 +723,20 @@ describe('lo que no tiene música por ningún lado', () => {
     ).toEqual({ answer: FUERA_DE_TEMA });
   });
 
+  it('una pregunta de música sin palabras de música tampoco es fuera de tema', () => {
+    // Las tres que tiraba la regla cuando miraba solo las palabras de la pregunta.
+    for (const [question, answer] of [
+      ['¿Qué es un tresillo?', 'Son tres corcheas en el tiempo de dos: un giro de ritmo.'],
+      ['¿Qué es una cejilla?', 'Es pisar varias cuerdas con el índice en un mismo traste.'],
+      ['¿Qué es un unísono?', 'Es la misma nota sonando a la vez en dos voces.'],
+    ] as const) {
+      expect(
+        validateTeacherAnswer({ tema: 'musica', answer }, { ...IN_C, question }),
+        question,
+      ).toEqual({ answer });
+    }
+  });
+
   it('una pregunta de música sin cifrados se contesta igual', () => {
     expect(
       validateTeacherAnswer(

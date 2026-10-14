@@ -251,3 +251,27 @@ ya sabe arreglar. El andamio está en `docs/corpus-sexto/` y está vacío a prop
 Lo que se lee al final: la nota del examen contra el corpus nuevo, y **si el
 músico prefiere lo del modelo a lo del dominio solo**. Si no lo prefiere, el modelo
 no se paga (ROADMAP §2, «¿contestar desde el dominio?»).
+
+## 3. El profesor, a ciegas
+
+El banco del examen del profesor (`pnpm examen:profesor`, 88 preguntas) **se ha usado
+para ajustar y ya no mide**, igual que los corpus de salidas: cada comprobación nueva
+se escribió contra un fallo que el banco enseñó. Lo que dice si el profesor generaliza
+son preguntas que nadie ha visto.
+
+1. **Se escriben preguntas nuevas**, 40 por tanda: teoría en varias tonalidades,
+   mal escritas, de la aplicación y de lo que un guitarrista pregunta de verdad.
+2. **Se pasan por `preguntarAlModelo(PROFESOR, …)`** con un script suelto, no
+   guardado en el repositorio: el mismo prompt, el mismo validador y el mismo
+   respaldo que la ruta, contra la API real (`--api`, con la clave en el `.env`).
+3. **Se leen a mano, una a una**, buscando teoría falsa. Un patrón no vale aquí:
+   los patrones del banco son lo que ya se sabe cazar.
+4. **Cada fallo se clasifica**: si es del modelo (teoría falsa, y se añade una
+   comprobación a `checkAnswerAgainstTheory`) o de la aplicación (validador,
+   cifrado o glosario que tiran o estropean una respuesta buena).
+5. **Se repite la tanda** tras arreglar, y solo entonces se pasa el banco de 88
+   para ver que nada se rompió.
+
+Las cuatro tandas del 14 de octubre de 2026 y lo que dieron están en
+[AI.md](./AI.md#el-profesor). La cifra honesta de cada arreglo es la de la tanda
+nueva, no la del banco.

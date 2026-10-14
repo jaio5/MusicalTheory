@@ -56,6 +56,21 @@ describe('los grados, con su acorde al lado', () => {
     expect(cifrarGrados('Prueba el IV', DO_MAYOR)).toBe('Prueba el IV (F)');
   });
 
+  it('en una frase de otra tonalidad no se cifra: sus grados son de aquella', () => {
+    // «En C menor, un ii–V–i» en Do mayor salía con (Dm–G), y el ii de Do menor es Ddim.
+    expect(cifrarGrados('En C menor, un ii–V–i típico.', DO_MAYOR)).toBe(
+      'En C menor, un ii–V–i típico.',
+    );
+    expect(cifrarGrados('En Do menor el V tira. En Do mayor el V también.', DO_MAYOR)).toBe(
+      'En Do menor el V tira. En Do mayor el V (G) también.',
+    );
+    expect(cifrarGrados('En Si bemol mayor el IV es otro.', DO_MAYOR)).toBe(
+      'En Si bemol mayor el IV es otro.',
+    );
+    expect(cifrarGrados('En F# menor el i suena.', LA_MENOR)).toBe('En F# menor el i suena.');
+    expect(cifrarGrados('En Ab mayor el I.', DO_MAYOR)).toBe('En Ab mayor el I.');
+  });
+
   it('un texto sin grados, igual', () => {
     expect(cifrarGrados('Toca despacio.', DO_MAYOR)).toBe('Toca despacio.');
   });

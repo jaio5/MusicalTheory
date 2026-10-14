@@ -148,7 +148,8 @@ uso. El criterio es de rock, no de coral a cuatro voces. En la práctica:
 Además hay un catálogo de progresiones completas con nombre: el bucle de cuatro
 acordes (I–V–vi–IV), el rock and roll (I–IV–V), el giro mixolidio (I–bVII–IV),
 el blues de doce compases, el descenso menor (i–VII–VI–VII), la cadencia
-andaluza (i–VII–VI–V) y la plagal menor (i–iv–i–v).
+andaluza (i–VII–VI–V) y la plagal menor (i–iv–i–v). La andaluza acaba en V, así
+que su final es una semicadencia —frigia—, y en mayor se escribe vi–V–IV–V/vi.
 
 Cualquier grado se puede convertir en acorde concreto dentro de una tonalidad, y
 al revés: dado un acorde sonando se puede saber qué grado es, incluidos los
