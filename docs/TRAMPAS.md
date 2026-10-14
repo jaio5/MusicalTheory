@@ -229,6 +229,11 @@ solas al arrancar.
   precio con decimales (`gpt-6-luna`) vale: los costes se redondean hacia arriba a
   micro-dólares enteros, porque la columna del gasto es `bigint`
   ([adr/0126](adr/0126-la-ia-tambien-puede-contestar-con-openai.md)).
+- **La API de OpenAI no siempre dice en `param` qué rechaza.** A un modelo que no
+  razona le contesta «Unrecognized request argument supplied: reasoning_effort» con
+  `param: null`, y `gpt-3.5-turbo` no admite `json_schema` en ninguna forma:
+  `parametroRechazado` lee también el mensaje y el formato baja tres escalones
+  ([adr/0126](adr/0126-la-ia-tambien-puede-contestar-con-openai.md)).
 - **Probar la rama de OpenAI contra el Ollama de casa pide un alias con nombre de la
   tabla.** Con `OPENAI_MODEL=qwen3:8b` (fuera de ella) se manda `reasoning_effort:
 'low'`, Ollama enciende el pensamiento y cada pregunta agota los 30 s: se copia a

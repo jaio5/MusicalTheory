@@ -314,6 +314,16 @@ viniera. Sin traducir daba 400. El gasto se cuenta con `alUsar` como en Anthropi
 `OPENAI_MODEL` que no esté en la tabla se cobra como el peor caso; `gpt-6-luna`
 sí está, y va con `reasoning_effort: 'none'`.
 
+**Si la API rechaza algo con un 400, se repite con menos** (`Rebaja`, `rebajar`,
+`formatoDe`). El razonamiento se suelta de una vez; el formato baja **tres
+escalones**: estricto, esquema que guía (`strict: false`) y `json_object` con el
+esquema escrito en las instrucciones, porque `gpt-3.5-turbo` rechaza `json_schema` en
+cualquier forma. Qué ha rechazado lo dice `parametroRechazado`, que lee `error.param`
+**y, si ahí no está, el mensaje**: a un modelo que no razona, la API le contesta
+«Unrecognized request argument supplied: reasoning_effort» con `param: null`. Probado
+contra la API real: `gpt-3.5-turbo` baja los tres escalones y contesta el modelo;
+`gpt-4.1-mini` baja uno (sin razonamiento) y contesta; `gpt-6-luna` no baja ninguno.
+
 **`OPENAI_BASE_URL`** (`openAiBaseUrl()` en `server/ai-model.ts`) cambia la dirección:
 por defecto `https://api.openai.com/v1`, sin la barra final, y `openai-model.ts` llama a
 `${openAiBaseUrl()}/chat/completions`. Sirve para un proxy, para Azure o para el
@@ -768,8 +778,11 @@ el poema y la inyección, y dos añadidos que calcula la aplicación:
   F#» —«con» solo cuenta detrás de es, suena o sería—; con la séptima admitida en una
   tríada. Los dos puntos no presentan notas de acorde: «En C: C Eb F Gb G Bb» es la
   escala de blues. Caso real: «Si tocas el IV, suena G con D y A».
-- **«Dominante alterado» pide un V** (`comprobarDominanteAlterada`): en una respuesta
-  sin ningún V es llamárselo a otro grado. Caso real: el bVII.
+- **«Dominante alterado» pide un V** (`comprobarDominanteAlterada`): se mira **de qué
+  se dice**, que es lo nombrado antes en la frase o, si no hay nada, en la anterior;
+  si es otro grado y no el V, es falso, y si no se nombra nada vale con que la
+  respuesta hable del V en algún sitio. Casos reales: el bVII sin ningún V, y Luna
+  diciéndolo del bVII y comparándolo con «el V (G) natural» detrás.
 - **El V en menor no es mayor por naturaleza** (`comprobarElVEnMenor`): decirlo con
   «naturalmente», «por naturaleza» o «de por sí» es falso; lo hace mayor la escala
   armónica. Caso real: Do♯ menor. Para que «¿por qué el V de esta tonalidad es mayor?»
@@ -834,6 +847,26 @@ el poema y la inyección, y dos añadidos que calcula la aplicación:
   C#dim (F#) y Em (ninguna)». Casos reales: «el IV (F) comparte dos notas con C»,
   «el IV (F) no contiene la tónica C» y C#dim con F# en común con D, que no
   comparten nada.
+- **Los pulsos de un compás** (`comprobarCompas`): «el 4/4 tiene cuatro pulsos»,
+  con un verbo que los cuente —tiene, son, hay, lleva N pulsos—. El 6/8, el 9/8 y el
+  12/8 se cuentan por grupos de tres corcheas (dos, tres y cuatro pulsos), y el
+  compuesto no se cuenta de dos en dos; en un N/4 caben N negras. Cada cifra va con
+  el compás escrito justo antes en la frase, porque «4/4 son cuatro negras, 3/4 tres
+  y 6/8 dos pulsos» habla de tres compases. Caso real: «6/8: uno-dos, tres-cuatro,
+  cinco-seis».
+- **Una nota hace el papel que hace** (`comprobarPapelDeLaNota`): «B es la tercera de
+  G» y «… en el acorde de tónica G como su tercera», con el sujeto en la frase
+  anterior si va callado. Caso real: «F# aparece en G como su tercera», que es falso
+  —G es G B D—.
+- **La armónica sube la séptima, y la melódica la sexta y la séptima**
+  (`comprobarLaQueSube`), en las frases que nombran una de las dos. Caso real: «el F#
+  usa la quinta elevada de la armónica».
+- **Las notas que dos acordes comparten, nombradas** (`comprobarLasQueComparten`): las
+  que se nombran tienen que ser comunes a los dos. Caso real: «Am y C comparten dos
+  notas, A y C», que son C y E.
+- **Una lista de notas no es un acorde** (`acordeDeLaPregunta`): «¿qué acorde forman
+  C, E y G#?» no es el acorde de C ni el de G#. Se leía como C, y la respuesta buena
+  («C aumentado») se tiraba.
 - **La dominante y los dominantes secundarios, en su tonalidad** (`LA_DOMINANTE_ES` y
   `comprobarEtiquetas`): «la dominante (D7)» y «la dominante, A mayor» se comparan con
   el V de la tonalidad —caso real: «modular a la dominante, A mayor» en Sol mayor—, y
@@ -944,6 +977,8 @@ que es como se comparan un antes y un después.
 | 14 oct., final, rama de OpenAI     | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
 | 14 oct., API de OpenAI, Luna       | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
 | 14 oct., API real, tras las ciegas | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., API real, tras la 5.ª     | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., Ollama, tras la 5.ª       | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
 
 La última fila es **la API de OpenAI de verdad, con `gpt-6-luna`**: ninguna petición
 dio error ni hizo falta la vuelta atrás, el modo estricto se aceptó, y contestó el
@@ -952,14 +987,14 @@ que B tienda a resolver en C»—: el banco solo aceptaba «resuelve», y se cor
 `--releer`.
 
 La fila «tras las ciegas» es el examen contra la API real con `gpt-6-luna` después de
-las cuatro tandas de abajo: **88/88 en las cinco cifras**, con el modelo 87 veces y el
-glosario 1. Antes de esa ronda también daba 88/88, pero con el modelo 84, el glosario
+las cuatro primeras tandas de abajo: **88/88 en las cinco cifras**, con el modelo 87
+veces y el glosario 1. Antes de esa ronda también daba 88/88, pero con el modelo 84, el glosario
 3 y el aviso 1: el aviso era la respuesta buena que tiraba la lectura de «I–IV–V es
 D–G–A».
 
 **La medida ciega.** El banco de 88 ya se había usado para ajustar y **dejó de medir**:
 cada arreglo se probaba contra las preguntas que lo habían provocado. Así que se
-hicieron cuatro tandas de 40 preguntas nuevas, cada una contra la API real de OpenAI
+hicieron cinco tandas de 40 preguntas nuevas, cada una contra la API real de OpenAI
 con `gpt-6-luna` el 14 de octubre de 2026, y las respuestas se leyeron a mano una a
 una buscando teoría falsa ([MEDIR.md](./MEDIR.md)):
 
@@ -969,10 +1004,15 @@ una buscando teoría falsa ([MEDIR.md](./MEDIR.md)):
 | 2.ª   | 1 de 40: C#dim comparte F# con D                                                                                                 |                                                                                                                          |
 | 3.ª   | 0 de 40                                                                                                                          | 3 de la aplicación: cifrado en otra tonalidad, la nota A tomada por acorde, entradas del glosario que no venían a cuento |
 | 4.ª   | 0 de 40                                                                                                                          | 3 preguntas de música contestadas como fuera de tema por la regla de la ausencia de música, y la del I–IV–V              |
+| 5.ª   | 2 de 40: Am y C comparten «A y C»; «quinta elevada de la armónica»                                                               | 1 de la aplicación: C, E y G# leídos como el acorde de C                                                                 |
 
-Todo lo arreglado se comprobó repitiendo las tandas. **No se caza** el 6/8 contado
-«uno-dos, tres-cuatro»: es ritmo dicho en palabras y no hay forma general de leerlo.
-Con Ollama nativo, la misma ronda da 87/88: la incompleta del sol y el do.
+Tras la 4.ª, repetir la 1.ª sacó una falsedad nueva: el F# como tercera de G. Todo lo
+arreglado se comprobó repitiendo las tandas; la pregunta de C, E y G# la contesta ya
+el modelo («C aumentado»). **El 6/8 contado «uno-dos, tres-cuatro» se caza** solo
+con el compás escrito en la frase (`comprobarCompas`); dicho sin él es ritmo en
+palabras y no hay forma general de leerlo. Tras la 5.ª, el examen contra la API real
+da **88/88 en las cinco cifras** (modelo 86, glosario 2) y con Ollama nativo 88/88
+(modelo 78, glosario 8, aviso 2).
 
 Las dos filas del 14 de octubre de 2026 son otra medida, con las tres comprobaciones
 de arriba: de dónde salió la respuesta de después, 75 el modelo, 10 el glosario y 3

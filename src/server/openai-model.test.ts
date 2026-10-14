@@ -17,6 +17,7 @@ import {
   esquemaEstricto,
   leerRespuestaOpenAI,
   parametroRechazado,
+  rebajar,
 } from './openai-model';
 import { ANSWER_SCHEMA, salidasSchema } from './prompts';
 import { RespuestaTruncada } from './respuesta-truncada';
@@ -212,18 +213,45 @@ describe('si la API rechaza lo que se le pide', () => {
     );
     expect(parametroRechazado('{"error":{"param":"reasoning_effort"}}')).toBe('reasoning_effort');
     expect(parametroRechazado('{"error":{"param":"model"}}')).toBeNull();
+    // Como lo contesta la API de verdad a un modelo que no razona: sin `param`.
+    expect(
+      parametroRechazado(
+        '{"error":{"message":"Unrecognized request argument supplied: reasoning_effort","param":null}}',
+      ),
+    ).toBe('reasoning_effort');
+    expect(parametroRechazado('{"error":{"message":"otra cosa","param":null}}')).toBeNull();
     expect(parametroRechazado('{"error":{}}')).toBeNull();
     expect(parametroRechazado('null')).toBeNull();
     expect(parametroRechazado('no es json')).toBeNull();
   });
 
-  it('sin el estricto, el esquema va tal cual; sin razonamiento, sin el campo', () => {
-    const cuerpo = cuerpoOpenAI(PETICION, new Set(['response_format', 'reasoning_effort']));
-    expect(cuerpo['response_format']).toEqual({
+  it('los escalones del formato, y sin razonamiento, sin el campo', () => {
+    const guia = cuerpoOpenAI(PETICION, { sinRazonamiento: true, formato: 'guia' });
+    expect(guia['response_format']).toEqual({
       type: 'json_schema',
       json_schema: { name: 'respuesta', schema: PETICION.schema, strict: false },
     });
-    expect(cuerpo).not.toHaveProperty('reasoning_effort');
+    expect(guia).not.toHaveProperty('reasoning_effort');
+
+    // El último: JSON a secas, con el esquema en las instrucciones, que es como lo
+    // admite gpt-3.5-turbo.
+    const json = cuerpoOpenAI(PETICION, { sinRazonamiento: false, formato: 'json' });
+    expect(json['response_format']).toEqual({ type: 'json_object' });
+    const [sistema] = json['messages'] as { content: string }[];
+    expect(sistema!.content).toContain('objeto JSON');
+    expect(sistema!.content).toContain(JSON.stringify(PETICION.schema));
+  });
+
+  it('cada rechazo baja un escalón, hasta que no queda ninguno', () => {
+    const inicio = { sinRazonamiento: false, formato: 'estricto' } as const;
+    expect(rebajar(inicio, 'response_format')).toEqual({ ...inicio, formato: 'guia' });
+    expect(rebajar({ ...inicio, formato: 'guia' }, 'response_format')).toEqual({
+      ...inicio,
+      formato: 'json',
+    });
+    expect(rebajar({ ...inicio, formato: 'json' }, 'response_format')).toBeNull();
+    expect(rebajar(inicio, 'reasoning_effort')).toEqual({ ...inicio, sinRazonamiento: true });
+    expect(rebajar({ ...inicio, sinRazonamiento: true }, 'reasoning_effort')).toBeNull();
   });
 
   it('pregunta otra vez sin él, una vez por parámetro, y contesta', async () => {
@@ -259,6 +287,7 @@ describe('si la API rechaza lo que se le pide', () => {
       'fetch',
       vi
         .fn()
+        .mockResolvedValueOnce(rechaza('response_format'))
         .mockResolvedValueOnce(rechaza('response_format'))
         .mockResolvedValueOnce(rechaza('response_format')),
     );

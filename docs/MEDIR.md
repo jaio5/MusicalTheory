@@ -183,9 +183,25 @@ los 30 s. Con el alias, nombre dentro de la tabla, el esfuerzo es `none`. Ningun
 petición dio error así, y el profesor sacó 88/88 en las cinco cifras
 ([AI.md](./AI.md)).
 
-Lo que **no** prueba: la API de OpenAI misma ni el modelo Luna real. Eso sigue en
-[PARA-PUBLICAR.md](./PARA-PUBLICAR.md). El script imprime antes el techo con los
-precios de `gpt-6-luna`: 0,06 $ la pasada del profesor.
+Lo que **no** prueba esto es la API de OpenAI misma: eso se mide aparte, contra la
+API real (`--api`, con la clave en el `.env`). El script imprime antes el techo con
+los precios de `gpt-6-luna`: 0,06 $ la pasada del profesor.
+
+#### La vuelta atrás, contra la API real
+
+`gpt-6-luna` acepta todo lo que se le manda, así que con él la vuelta atrás nunca
+se ejercita. Se probó **forzando con `OPENAI_MODEL` un modelo que rechaza cada
+cosa**, con la clave de OpenAI y sin la de Anthropic:
+
+- **`gpt-4.1-mini`** no razona: rechaza `reasoning_effort`. Baja un escalón y
+  contesta el modelo.
+- **`gpt-3.5-turbo`** rechaza también `json_schema` en cualquier forma. Baja los
+  tres escalones (estricto, esquema que guía, `json_object`) y contesta el modelo.
+- **`gpt-6-luna`** no baja ninguno.
+
+La primera vez falló: la API contesta ese 400 con `param: null` y el nombre solo en
+el mensaje, y `parametroRechazado` leía únicamente `param`. Con el cambio, el
+`console.warn` del registro dice cada escalón que se baja.
 
 ### Lo que cuesta una pasada
 
@@ -272,6 +288,8 @@ son preguntas que nadie ha visto.
 5. **Se repite la tanda** tras arreglar, y solo entonces se pasa el banco de 88
    para ver que nada se rompió.
 
-Las cuatro tandas del 14 de octubre de 2026 y lo que dieron están en
-[AI.md](./AI.md#el-profesor). La cifra honesta de cada arreglo es la de la tanda
+Las cinco tandas del 14 de octubre de 2026 y lo que dieron están en
+[AI.md](./AI.md#el-profesor). La 5.ª, de 40 preguntas nuevas, dio 2 falsedades del
+modelo y 1 fallo de la aplicación; repetida tras arreglarlo, el modelo contesta la
+pregunta que la aplicación leía mal. La cifra honesta de cada arreglo es la de la tanda
 nueva, no la del banco.

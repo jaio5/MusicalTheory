@@ -37,11 +37,19 @@ orden de prioridad: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_URL`, ninguno
    validador de la ruta solo lee el campo si es un objeto. `minItems`, `maxItems`
    y `enum` se conservan, porque el modo estricto los admite.
    **Si la API lo rechaza, se vuelve atrás.** El estricto y el esfuerzo están
-   comprobados contra la documentación, no contra cada modelo. Con un 400 cuyo
-   `error.param` sea `response_format…` o `reasoning_effort` (`parametroRechazado`),
-   se repite la pregunta sin ese parámetro —el estricto pasa a `strict: false` con
-   el esquema tal cual; el esfuerzo, a no mandarse—, una vez por parámetro y con un
-   `console.warn` en el registro. Un 400 no cobra.
+   comprobados contra la documentación, no contra cada modelo. Con un 400 que
+   rechace `response_format…` o `reasoning_effort` (`parametroRechazado`) se repite
+   la pregunta con menos, con un `console.warn` en el registro. El esfuerzo se
+   suelta de una vez; el formato baja **tres escalones** (`Rebaja`, `rebajar`,
+   `formatoDe`): estricto, esquema que guía (`strict: false`, el esquema tal cual) y
+   `json_object` con el esquema escrito en las instrucciones, porque
+   `gpt-3.5-turbo` rechaza `json_schema` en cualquier forma. **Qué ha rechazado se
+   lee en `error.param` y, si ahí no está, en el mensaje**: a un modelo que no
+   razona, la API le contesta «Unrecognized request argument supplied:
+   reasoning_effort» con `param: null`, y leyendo solo `param` la vuelta atrás
+   fallaba. Probado contra la API real: `gpt-3.5-turbo` baja los tres escalones y
+   contesta el modelo, `gpt-4.1-mini` baja uno y `gpt-6-luna` ninguno. Un 400 no
+   cobra.
 5. **`OPENAI_MODEL`, por defecto `gpt-6.1-sol`**, que cuesta 2 y 10 dólares por millón,
    como Sonnet 5.5: **los cupos no cambian al cambiar de clave.** Precio comprobado en
    developers.openai.com/api/docs el 14 de octubre de 2026.
@@ -90,7 +98,12 @@ tiraba entera. Se tradujo el esquema en vez de quitar la restricción.
 
 **Dejar que un 400 vaya al respaldo.** Un modelo que no admitiera el estricto o el
 esfuerzo mandaría todas sus preguntas al respaldo sin que nadie lo viera. Se repite
-sin el parámetro, y el aviso en el registro dice que hay que ir a mirar el modelo.
+con menos, y el aviso en el registro dice que hay que ir a mirar el modelo.
+
+**Quedarse en dos escalones (estricto y esquema que guía), y fiarse de `param`.** Se
+probó y no basta: `gpt-3.5-turbo` rechaza `json_schema` en cualquier forma, y a un
+modelo que no razona la API no le pone `reasoning_effort` en `param` sino en el
+mensaje. Por eso hay un tercer escalón (`json_object`) y se lee también el mensaje.
 
 **Un modelo barato por defecto (`gpt-6-luna`).** Daría cupos más grandes que no se
 sostienen el día que se vuelva a Anthropic. Está en la tabla y se elige con

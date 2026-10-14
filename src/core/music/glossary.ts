@@ -2123,6 +2123,9 @@ export function checkAnswerAgainstTheory(
 
   return (
     comprobarIntervalos(answer) ??
+    comprobarCompas(answer) ??
+    comprobarLaQueSube(answer) ??
+    comprobarPapelDeLaNota(answer, key) ??
     comprobarNotas(lectura) ??
     comprobarModos(lectura) ??
     (otra
@@ -2137,7 +2140,8 @@ export function checkAnswerAgainstTheory(
         comprobarGradoDeLaNota(answer, key) ??
         comprobarNotasComunes(answer, key) ??
         comprobarSiContiene(answer, key) ??
-        comprobarListaDeComunes(answer, key)))
+        comprobarListaDeComunes(answer, key) ??
+        comprobarLasQueComparten(answer, key)))
   );
 }
 
@@ -2273,8 +2277,13 @@ function acordeDeLaPregunta(question: string): string | null {
   for (const match of question.matchAll(CHORD_TOKEN)) {
     const end = match.index + match[0].length;
     const tonalidad = /^\s+(mayor|menor)\b/u.exec(question.slice(end));
-    // «¿Qué grado es la nota A?» pregunta por una nota, no por el acorde de A.
-    if (/notas?\s+$/iu.test(question.slice(0, match.index))) {
+    // «¿Qué grado es la nota A?» pregunta por una nota, no por el acorde de A; y
+    // «¿qué acorde forman C, E y G#?» da una lista de notas, no el acorde de C.
+    if (
+      /notas?\s+$/iu.test(question.slice(0, match.index)) ||
+      /[A-G][#b]?\s*(?:,|y)\s*$/u.test(question.slice(0, match.index)) ||
+      /^\s*(?:,|y)\s*[A-G][#b]?(?![\p{L}\p{N}#])/u.test(question.slice(end))
+    ) {
       continue;
     }
     if (tonalidad === null) {
@@ -2651,19 +2660,41 @@ function comprobarNotasDelAcorde(answer: string, key: TheoryKey): string | null 
   return null;
 }
 
+/** Si una pieza leída es el V, en romanos o por su acorde. */
+function esElV(token: Token): boolean {
+  return token.kind === 'roman' ? token.roman === 'V' : token.degree === 'V';
+}
+
 /**
  * «Dominante alterado» es un V con la quinta o la novena alteradas, y de ningún
- * otro grado. Dicho en una respuesta que no nombra ningún V, se lo está llamando a
- * otro: el modelo de casa se lo llamó al bVII.
+ * otro grado. Se mira **de qué se dice**: lo nombrado antes en esa frase o, si no
+ * hay nada, en la anterior, que es como se escribe con el sujeto callado. Si es
+ * otro grado y no el V, es falso; si no se nombra nada, vale con que la respuesta
+ * hable del V en algún sitio.
+ *
+ * El modelo de casa se lo llamó al bVII sin nombrar ningún V; Luna, al bVII
+ * comparándolo con «el V (G) natural» en la misma frase, detrás.
  */
 function comprobarDominanteAlterada(answer: string, key: TheoryKey): string | null {
-  if (!/dominante\s+alterad/iu.test(answer)) {
-    return null;
+  const frases = answer.split(/(?<=[.;!?\n])/u);
+  for (const [indice, frase] of frases.entries()) {
+    const donde = frase.search(/dominante\s+alterad/iu);
+    if (donde === -1) {
+      continue;
+    }
+    const antes = readTokens(frase.slice(0, donde), key);
+    const nombrados = antes.length > 0 ? antes : readTokens(frases[indice - 1] ?? '', key);
+    if (nombrados.length === 0) {
+      if (!readTokens(answer, key).some(esElV)) {
+        return 'llama dominante alterado a algo que no es el V';
+      }
+      continue;
+    }
+    if (!nombrados.some(esElV)) {
+      return 'llama dominante alterado a algo que no es el V';
+    }
   }
-  const hayUnV = readTokens(answer, key).some((token) =>
-    token.kind === 'roman' ? token.roman === 'V' : token.degree === 'V',
-  );
-  return hayUnV ? null : 'llama dominante alterado a algo que no es el V';
+  return null;
 }
 
 /** «naturalmente mayor», «mayor de forma natural», «de por sí mayor». */
@@ -2877,6 +2908,237 @@ function comprobarListaDeComunes(answer: string, key: TheoryKey): string | null 
       const ajena = dichas.find((nota) => !comunes.includes(pitchOfSpelled(nota)));
       if (ajena !== undefined) {
         return `dice que ${simbolo as string} comparte ${ajena}, y no la comparte`;
+      }
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// El papel de una nota dentro de un acorde.
+// ---------------------------------------------------------------------------
+
+/** Los semitonos sobre la fundamental que puede tener cada papel. */
+const SEMITONOS_DEL_PAPEL: Readonly<Record<string, readonly number[]>> = {
+  fundamental: [0],
+  tercera: [3, 4],
+  quinta: [6, 7, 8],
+  septima: [9, 10, 11],
+};
+
+/** «B es la tercera de G», «D es la quinta del acorde de G». */
+const ES_EL_PAPEL_DE =
+  /(?<![\p{L}\p{N}#])([A-G][#b]?)\s+es\s+(?:la\s+|su\s+)(fundamental|tercera|quinta|s[eé]ptima)\s+(?:del?\s+)?(?:acorde\s+(?:de\s+)?)?([A-G][#b]?(?:maj7|m7b5|m7|dim|aug|m|7)?)(?![\p{L}\p{N}#])/u;
+
+/** «… en el acorde de tónica G como su tercera». */
+const COMO_SU_PAPEL = /\s+como\s+su\s+(fundamental|tercera|quinta|s[eé]ptima)(?![\p{L}])/u;
+
+/** Si una nota hace ese papel en ese acorde. */
+function haceElPapel(nota: string, simbolo: string, papel: string): boolean | null {
+  const acorde = readChord(simbolo);
+  /* v8 ignore next 3 -- los dos patrones solo dejan pasar especies del catálogo */
+  if (acorde === null) {
+    return null;
+  }
+  const sobre = normalizePitchClass(pitchOfSpelled(nota) - acorde.root);
+  const rol = papel.normalize('NFD').replace(/\p{M}/gu, '');
+  // El papel es uno de los cuatro de la tabla: el patrón no deja pasar otro.
+  return acorde.intervals.includes(sobre) && SEMITONOS_DEL_PAPEL[rol]!.includes(sobre);
+}
+
+/**
+ * Una nota no puede hacer en un acorde otro papel que el suyo: «F# aparece en el
+ * acorde de tónica G como su tercera» es falso —G es G B D—, y lo escribió un
+ * modelo hablando de la sensible de Sol mayor.
+ *
+ * Dos formas: «B es la tercera de G», con todo en la frase; y «… en el acorde de G
+ * como su tercera», donde la nota es la primera que se nombra en esa frase o, si
+ * no hay, en la anterior, que es como se escribe con el sujeto callado.
+ */
+function comprobarPapelDeLaNota(answer: string, key: TheoryKey): string | null {
+  const frases = answer.split(/(?<=[.;!?\n])/u);
+  for (const [indice, frase] of frases.entries()) {
+    const dicho = ES_EL_PAPEL_DE.exec(frase);
+    if (dicho !== null && haceElPapel(dicho[1]!, dicho[3]!, dicho[2]!) === false) {
+      return `dice que ${dicho[1]!} es la ${dicho[2]!} de ${dicho[3]!}`;
+    }
+    const como = COMO_SU_PAPEL.exec(frase);
+    if (como === null) {
+      continue;
+    }
+    const antes = readTokens(frase.slice(0, como.index), key).filter(
+      (token) => token.kind === 'chord',
+    );
+    const contenedor = antes[antes.length - 1];
+    if (contenedor === undefined) {
+      continue;
+    }
+    const delSujeto = [frase, frases[indice - 1] ?? ''].map((texto) =>
+      readTokens(texto, key).find(
+        (token) => token.kind === 'chord' && token.start !== contenedor.start,
+      ),
+    );
+    const sujeto = delSujeto[0] ?? delSujeto[1];
+    if (sujeto === undefined) {
+      continue;
+    }
+    const texto = delSujeto[0] === undefined ? (frases[indice - 1] as string) : frase;
+    const nota = rootName(texto.slice(sujeto.start, sujeto.end));
+    const simbolo = frase.slice(contenedor.start, contenedor.end);
+    if (haceElPapel(nota, simbolo, como[1]!) === false) {
+      return `dice que ${nota} hace de ${como[1]!} en ${simbolo}`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Las notas que sube cada escala menor.
+// ---------------------------------------------------------------------------
+
+/** «la quinta elevada de la armónica», «sube la sexta», ya normalizado. */
+const NOTA_SUBIDA =
+  /(?:(segunda|tercera|cuarta|quinta|sexta|septima) (?:elevada|subida|alterada|sostenida)|(?:sube|eleva|alza) (?:la |su )?(segunda|tercera|cuarta|quinta|sexta|septima))/u;
+
+/**
+ * La menor armónica sube la séptima, y la melódica la sexta y la séptima: nada más.
+ * Un modelo dijo que el V de Si menor «usa la quinta elevada de la escala menor
+ * armónica», que es otra escala. Solo en frases que nombran una de las dos.
+ */
+function comprobarLaQueSube(answer: string): string | null {
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const llana = normalizeForSearch(frase);
+    const armonica = /armonica/u.test(llana);
+    const melodica = /melodica/u.test(llana);
+    if (!armonica && !melodica) {
+      continue;
+    }
+    const dicho = NOTA_SUBIDA.exec(llana);
+    const cual = dicho?.[1] ?? dicho?.[2];
+    if (cual === undefined) {
+      continue;
+    }
+    const valen = melodica ? ['sexta', 'septima'] : ['septima'];
+    if (!valen.includes(cual)) {
+      return `dice que la ${melodica ? 'melódica' : 'armónica'} sube la ${cual}`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Las notas que se dice que comparten dos acordes, nombradas.
+// ---------------------------------------------------------------------------
+
+/** «comparten dos notas, A y C», «comparte con Em las notas G y B». */
+const NOTAS_QUE_COMPARTEN =
+  /compart(?:e|en)\b[^.;:!?\n]*?notas?\s*[:,]?\s*((?:[A-G][#b]?(?![\p{L}\p{N}#])(?:\s*,\s*|\s+y\s+)?)+)/u;
+
+/**
+ * Y las que se nombran tienen que ser las que comparten: «Am y C comparten dos
+ * notas, A y C» cuenta bien y nombra mal —son C y E—, y lo escribió un modelo. Los
+ * dos acordes son los de la frase fuera de la lista.
+ */
+function comprobarLasQueComparten(answer: string, key: TheoryKey): string | null {
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const dicho = NOTAS_QUE_COMPARTEN.exec(frase);
+    if (dicho === null) {
+      continue;
+    }
+    const lista = dicho[1]!;
+    const desde = dicho.index + dicho[0].length - lista.length;
+    const hasta = desde + lista.length;
+    const acordes: Set<PitchClass>[] = [];
+    for (const token of readTokens(frase, key)) {
+      if (token.start >= desde && token.end <= hasta) {
+        continue;
+      }
+      const alturas = alturasDelToken(token, frase.slice(token.start, token.end), key);
+      const clave = alturas === null ? null : [...alturas].sort().join(',');
+      if (clave !== null && !acordes.some((otro) => [...otro].sort().join(',') === clave)) {
+        acordes.push(alturas!);
+      }
+    }
+    if (acordes.length !== 2) {
+      continue;
+    }
+    const [a, b] = acordes as [Set<PitchClass>, Set<PitchClass>];
+    const ajena = lista
+      .match(/[A-G][#b]?/gu)!
+      .find((nota) => !a.has(pitchOfSpelled(nota)) || !b.has(pitchOfSpelled(nota)));
+    if (ajena !== undefined) {
+      return `dice que comparten ${ajena}, y no la comparten`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// El compás, contado.
+// ---------------------------------------------------------------------------
+
+/** Un compás escrito: «6/8», «3/4». */
+const COMPAS_ESCRITO = /(?<![\d/])(\d{1,2})\/(2|4|8|16)(?![\d/])/gu;
+/**
+ * «tiene seis pulsos», «son dos pulsos», ya normalizado. Con el verbo que los
+ * cuenta: «la negra es un pulso» y «la blanca dura dos pulsos» hablan de lo que
+ * dura una figura, no de los pulsos del compás.
+ */
+const PULSOS_DICHOS = new RegExp(
+  `(?:^| )(?:tiene|tienen|son|hay|lleva|llevan|cuenta con|se cuenta en) ${NUMERO} pulsos(?= |$)`,
+  'gu',
+);
+/** «tres negras», «4 negras», ya normalizado. */
+const NEGRAS_DICHAS = new RegExp(`(?:^| )${NUMERO} negras?(?= |$)`, 'gu');
+/** Contar de dos en dos: «uno-dos, tres-cuatro». */
+const DE_DOS_EN_DOS = /uno[\s-]+dos\s*,\s*tres[\s-]+cuatro/iu;
+
+/**
+ * Un compás tiene los pulsos que tiene: 6/8, 9/8 y 12/8 se cuentan por grupos de
+ * tres corcheas —dos, tres y cuatro pulsos— y los demás por su numerador. Un modelo
+ * explicó el 6/8 contando «uno-dos, tres-cuatro, cinco-seis», que es contarlo de
+ * dos en dos; y en un compás de negra, las negras que caben son el numerador.
+ *
+ * Por frases, y solo con un compás escrito en ella: «dos pulsos» suelto no dice de
+ * qué compás habla.
+ */
+function comprobarCompas(answer: string): string | null {
+  // Cada cifra va con el compás escrito justo antes: «4/4 son cuatro negras, 3/4
+  // tres, y 6/8 dos pulsos» habla de tres compases en una frase.
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const compases = [...frase.matchAll(COMPAS_ESCRITO)];
+    for (const [indice, compas] of compases.entries()) {
+      const fallo = comprobarUnCompas(
+        compas,
+        frase.slice(compas.index, compases[indice + 1]?.index ?? frase.length),
+      );
+      if (fallo !== null) {
+        return fallo;
+      }
+    }
+  }
+  return null;
+}
+
+/** Lo que se dice de un compás, en el trozo de frase que va con él. */
+function comprobarUnCompas(compas: RegExpMatchArray, frase: string): string | null {
+  const arriba = Number(compas[1]);
+  const abajo = Number(compas[2]);
+  const compuesto = abajo === 8 && arriba % 3 === 0 && arriba > 3;
+  const pulsos = compuesto ? arriba / 3 : arriba;
+  if (compuesto && DE_DOS_EN_DOS.test(frase)) {
+    return `cuenta el ${compas[0]} de dos en dos, y va por grupos de tres`;
+  }
+  const llana = normalizeForSearch(frase);
+  for (const [, cuantos] of llana.matchAll(PULSOS_DICHOS)) {
+    if (numero(cuantos as string) !== pulsos) {
+      return `dice que el ${compas[0]} tiene ${cuantos as string} pulsos, y son ${pulsos}`;
+    }
+  }
+  if (abajo === 4) {
+    for (const [, cuantas] of llana.matchAll(NEGRAS_DICHAS)) {
+      if (numero(cuantas as string) !== arriba) {
+        return `dice que en ${compas[0]} caben ${cuantas as string} negras, y son ${arriba}`;
       }
     }
   }

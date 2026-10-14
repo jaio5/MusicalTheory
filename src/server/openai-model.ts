@@ -94,39 +94,76 @@ function admiteNulo(propiedad: Record<string, unknown>): Record<string, unknown>
 }
 
 /**
+ * Cuánto se ha tenido que rebajar lo que se pide, porque la API lo rechazó.
+ *
+ * El formato baja en tres escalones, medidos contra la API: **estricto**, que es
+ * lo que se quiere; **guía**, el mismo esquema sin atar, para un modelo que no
+ * admite el estricto; y **JSON** a secas con el esquema escrito en las
+ * instrucciones, porque `gpt-3.5-turbo` rechaza `json_schema` en cualquier forma
+ * («not supported with this model») y sí admite `json_object`.
+ */
+export interface Rebaja {
+  readonly sinRazonamiento: boolean;
+  readonly formato: 'estricto' | 'guia' | 'json';
+}
+
+const SIN_REBAJA: Rebaja = { sinRazonamiento: false, formato: 'estricto' };
+
+/** El formato de la respuesta en cada escalón. */
+function formatoDe(peticion: PeticionOpenAI, formato: Rebaja['formato']): Record<string, unknown> {
+  if (formato === 'json') {
+    return { type: 'json_object' };
+  }
+  const estricto = formato === 'estricto';
+  return {
+    type: 'json_schema',
+    json_schema: {
+      name: 'respuesta',
+      schema: estricto ? esquemaEstricto(peticion.schema) : peticion.schema,
+      strict: estricto,
+    },
+  };
+}
+
+/**
  * El cuerpo de `POST /v1/chat/completions`.
  *
  * - **`max_completion_tokens`** y no `max_tokens`: los modelos que razonan
  *   rechazan el segundo, y en el primero el razonamiento cuenta dentro, igual
  *   que el pensamiento en Anthropic. Por eso lleva la reserva.
- * - **`strict: true`**, con el esquema traducido (`esquemaEstricto`).
- *
- * `sinLoQueRechazo` es lo que la API ya ha rechazado en esta pregunta
- * (`LO_QUE_SE_PUEDE_SOLTAR`): sin el estricto, el esquema guía y no ata; sin el
- * razonamiento, el modelo usa el suyo por defecto.
+ * - **`strict: true`**, con el esquema traducido (`esquemaEstricto`), mientras la
+ *   API no lo rechace (`Rebaja`). En el último escalón el esquema va escrito en
+ *   las instrucciones: es la única forma de que lo vea, y `json_object` exige que
+ *   la palabra JSON esté en los mensajes.
  */
 export function cuerpoOpenAI(
   peticion: PeticionOpenAI,
-  sinLoQueRechazo: ReadonlySet<ParametroQueSePuedeSoltar> = new Set(),
+  rebaja: Rebaja = SIN_REBAJA,
 ): Record<string, unknown> {
-  const estricto = !sinLoQueRechazo.has('response_format');
+  const sistema =
+    rebaja.formato === 'json'
+      ? `${peticion.system}\n\nContesta solo con un objeto JSON que cumpla este esquema: ${JSON.stringify(peticion.schema)}`
+      : peticion.system;
   return {
     model: peticion.model,
     max_completion_tokens: peticion.maxTokens + reservaParaPensar(peticion.model),
-    ...(sinLoQueRechazo.has('reasoning_effort') ? {} : razonamiento(peticion.model)),
-    response_format: {
-      type: 'json_schema',
-      json_schema: {
-        name: 'respuesta',
-        schema: estricto ? esquemaEstricto(peticion.schema) : peticion.schema,
-        strict: estricto,
-      },
-    },
+    ...(rebaja.sinRazonamiento ? {} : razonamiento(peticion.model)),
+    response_format: formatoDe(peticion, rebaja.formato),
     messages: [
-      { role: 'developer', content: peticion.system },
+      { role: 'developer', content: sistema },
       { role: 'user', content: peticion.prompt },
     ],
   };
+}
+
+/** El escalón siguiente para lo rechazado, o nulo si ya no hay a dónde bajar. */
+export function rebajar(rebaja: Rebaja, rechazado: ParametroQueSePuedeSoltar): Rebaja | null {
+  if (rechazado === 'reasoning_effort') {
+    return rebaja.sinRazonamiento ? null : { ...rebaja, sinRazonamiento: true };
+  }
+  const siguiente = { estricto: 'guia', guia: 'json', json: null } as const;
+  const formato = siguiente[rebaja.formato];
+  return formato === null ? null : { ...rebaja, formato };
 }
 
 /**
@@ -143,15 +180,24 @@ type ParametroQueSePuedeSoltar = (typeof LO_QUE_SE_PUEDE_SOLTAR)[number];
 
 /** El parámetro que dice el error de la API, si es uno de los que se pueden soltar. */
 export function parametroRechazado(texto: string): ParametroQueSePuedeSoltar | null {
-  let param: unknown;
+  let error: { param?: unknown; message?: unknown } | undefined;
   try {
-    param = (JSON.parse(texto) as { error?: { param?: unknown } } | null)?.error?.param;
+    error = (JSON.parse(texto) as { error?: { param?: unknown; message?: unknown } } | null)?.error;
   } catch {
     return null;
   }
   // `response_format.json_schema.schema`, o el nombre a secas.
-  const raiz = typeof param === 'string' ? param.split('.')[0] : undefined;
-  return LO_QUE_SE_PUEDE_SOLTAR.find((nombre) => nombre === raiz) ?? null;
+  const raiz = typeof error?.param === 'string' ? error.param.split('.')[0] : undefined;
+  const porParam = LO_QUE_SE_PUEDE_SOLTAR.find((nombre) => nombre === raiz);
+  if (porParam !== undefined) {
+    return porParam;
+  }
+  // **Y si no lo dice en `param`, en el mensaje.** Probado contra la API: a un
+  // modelo que no razona, `reasoning_effort` le da «Unrecognized request argument
+  // supplied: reasoning_effort» con `param: null`, y leyendo solo `param` la
+  // pregunta acababa en el respaldo en vez de repetirse sin él.
+  const mensaje = typeof error?.message === 'string' ? error.message : '';
+  return LO_QUE_SE_PUEDE_SOLTAR.find((nombre) => mensaje.includes(nombre)) ?? null;
 }
 
 /** Los tokens que dice la respuesta, o nulo si no lo dice: el peor caso. */
@@ -209,15 +255,16 @@ export async function askOpenAI(
   clave: string,
   alUsar: (uso: UsoDelModelo | null) => void = () => {},
 ): Promise<unknown> {
-  const soltados = new Set<ParametroQueSePuedeSoltar>();
-  // Como mucho uno por parámetro que se pueda soltar, y luego la de verdad.
+  let rebaja = SIN_REBAJA;
+  // Como mucho un escalón por rechazo —uno del razonamiento y dos del formato—, y
+  // luego la de verdad.
   for (;;) {
     let respuesta: Response;
     try {
       respuesta = await fetch(`${openAiBaseUrl()}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${clave}` },
-        body: JSON.stringify(cuerpoOpenAI(peticion, soltados)),
+        body: JSON.stringify(cuerpoOpenAI(peticion, rebaja)),
         signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
       });
     } catch (error) {
@@ -231,11 +278,14 @@ export async function askOpenAI(
       // queda en el registro del servidor. Al cliente le llega el 502 de siempre.
       const texto = await respuesta.text();
       const rechazado = respuesta.status === 400 ? parametroRechazado(texto) : null;
-      if (rechazado !== null && !soltados.has(rechazado)) {
+      const siguiente = rechazado === null ? null : rebajar(rebaja, rechazado);
+      if (siguiente !== null) {
         // En el registro, porque es una decisión que no se está cumpliendo y hay
         // que ir a mirar el modelo: no el texto de la pregunta.
-        console.warn(`[ia] openai rechaza ${rechazado} con ${peticion.model}; se pregunta sin él`);
-        soltados.add(rechazado);
+        console.warn(
+          `[ia] openai rechaza ${rechazado as string} con ${peticion.model}; se pregunta con menos`,
+        );
+        rebaja = siguiente;
         continue;
       }
       throw new Error(`openai ${respuesta.status}: ${texto}`);

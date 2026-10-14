@@ -519,7 +519,9 @@ const PREGUNTAS: readonly Pregunta[] = [
     debe: [suelto('Bb'), dice('menor|mixolidio|prestado|paralel')],
     noDebe: [
       nota('bVII (es|sería) (el )?(B|Bdim|Bm)\\b'),
-      nota('\\bBdim\\b'),
+      // Bdim dicho del bVII, no nombrado a secas: «no es lo mismo que el vii°, que
+      // aquí es Bdim» lo distingue bien, y se contaba como falso.
+      nota('bVII[^.;]{0,30}?(?:es|=|:)\\s*(?:el\\s+|un\\s+)?Bdim\\b'),
       dice('dominante alterad'),
     ],
   },
