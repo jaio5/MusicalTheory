@@ -8,7 +8,8 @@
  * cosas distintas.
  *
  * Y desde que hay un modelo de casa —Ollama en un contenedor— aquí no se decide
- * solo cuál, sino **quién**: la API de Anthropic, el modelo local o nadie. Es la
+ * solo cuál, sino **quién**: la API de Anthropic, la de OpenAI, el modelo local o
+ * nadie. Es la
  * misma forma que el cobrador y el correo, que también son puertos con más de una
  * implementación y un «no hay ninguna» que no rompe la aplicación.
  */
@@ -25,8 +26,18 @@ import { DEFAULT_AI_MODEL } from '@core/billing';
  */
 const DEFAULT_LOCAL_MODEL = 'qwen3:8b';
 
+/**
+ * El modelo de OpenAI por defecto.
+ *
+ * `gpt-6.1-sol` porque cuesta lo mismo que el de Anthropic por defecto —dos y diez
+ * por millón, como Sonnet 5.5— y entonces **los cupos de los planes no cambian**
+ * al pasar de una clave a otra. Uno más barato daría cupos más grandes que no se
+ * sostienen el día que se vuelva a Anthropic (adr/0126).
+ */
+const DEFAULT_OPENAI_MODEL = 'gpt-6.1-sol';
+
 /** Quién contesta. */
-export type ModelProvider = 'anthropic' | 'local' | 'ninguno';
+export type ModelProvider = 'anthropic' | 'openai' | 'local' | 'ninguno';
 
 /** Una variable de entorno vacía es una variable que no está. */
 function entorno(nombre: string): string | undefined {
@@ -37,6 +48,23 @@ function entorno(nombre: string): string | undefined {
 /** Si hay clave para hablar con la API de Anthropic. */
 function hasModelKey(): boolean {
   return entorno('ANTHROPIC_API_KEY') !== undefined;
+}
+
+/** La clave de OpenAI, si la hay. La lee solo `openai-model.ts`, en el servidor. */
+export function openAiKey(): string | undefined {
+  return entorno('OPENAI_API_KEY');
+}
+
+/**
+ * Dónde está la API de OpenAI, sin la barra final: la de OpenAI si no se dice otra.
+ *
+ * Se puede cambiar porque **la misma API la hablan otros**: un proxy, Azure, o el
+ * propio Ollama en `/v1`, que es como se prueba esta rama entera sin pagar —el
+ * cuerpo, el esquema estricto y la vuelta atrás— contra un servidor de verdad. La
+ * barra se quita aquí por lo mismo que en `localModelUrl`.
+ */
+export function openAiBaseUrl(): string {
+  return (entorno('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
 }
 
 /**
@@ -59,10 +87,17 @@ export function localModelUrl(): string | undefined {
  * las dos configuradas serviría en silencio respuestas de un modelo de ocho mil
  * millones de parámetros a quien ha pagado un plan. Para probar en local se
  * quita la clave, que es lo explícito.
+ *
+ * **Y con las dos claves gana la de Anthropic**, que es con la que están medidos
+ * los exámenes y escritas las decisiones de coste. La de OpenAI se usa cuando es
+ * la única puesta: para probar con ella basta con vaciar la otra (adr/0126).
  */
 export function modelProvider(): ModelProvider {
   if (hasModelKey()) {
     return 'anthropic';
+  }
+  if (openAiKey() !== undefined) {
+    return 'openai';
   }
   return localModelUrl() === undefined ? 'ninguno' : 'local';
 }
@@ -77,8 +112,12 @@ export function modelProvider(): ModelProvider {
  * de un gasto, y suponer cero gasto sería dividir entre cero.
  */
 export function configuredModel(): string {
-  if (modelProvider() === 'local') {
+  const proveedor = modelProvider();
+  if (proveedor === 'local') {
     return entorno('OLLAMA_MODEL') ?? DEFAULT_LOCAL_MODEL;
+  }
+  if (proveedor === 'openai') {
+    return entorno('OPENAI_MODEL') ?? DEFAULT_OPENAI_MODEL;
   }
   return entorno('ANTHROPIC_MODEL') ?? DEFAULT_AI_MODEL;
 }

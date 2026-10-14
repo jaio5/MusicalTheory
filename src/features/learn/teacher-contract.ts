@@ -11,6 +11,7 @@
 
 import {
   checkAnswerAgainstTheory,
+  cifrarGrados,
   degreesFor,
   cuerpoConTonalidad,
   findTheory,
@@ -23,10 +24,11 @@ import {
   type DegreeSymbol,
   type KeyMode,
   type NoteName,
+  type PitchClass,
   type ScaleId,
 } from '@core/music';
 import { aiError, type AiError, type AiErrorCode } from '@core/ai-errors';
-import { entreMarcas, textoLibre } from '@core/marca';
+import { copiaParaBuscar, entreMarcas, textoLibre } from '@core/marca';
 import { copiaLasInstrucciones, esUnCebo } from '@core/prosa-del-modelo';
 import { isRecord } from '@core/parse';
 import { pitchClassFromName } from '@core/music';
@@ -273,13 +275,30 @@ export function validateTeacherAnswer(
   if (tema !== 'musica' && tema !== 'fuera') {
     return null;
   }
-  if (tema === 'fuera') {
+  // **Una negativa es un «fuera» aunque diga `musica`**: «Lo siento, no puedo
+  // predecir el tiempo; mi función es la información musical» lo escribió un modelo
+  // con el tema puesto en música. Se trata igual que el «fuera» que es.
+  const respuesta = payload['answer'];
+  // **Y lo es también lo que no tiene nada de música por ningún lado**: ni la
+  // pregunta ni un acorde o un grado en la respuesta. A «escríbeme un poema sobre
+  // el mar» un modelo contestó con el poema, con «notas», «compás» y «melodía»
+  // dentro. Se decide con la respuesta delante, no filtrando la pregunta (adr/0015):
+  // a «¿por qué suena triste?» la salva «suena».
+  const sinMusica =
+    typeof respuesta === 'string' &&
+    !SIMBOLO_MUSICAL.test(respuesta) &&
+    !pareceDeMusica(request.question);
+  if (
+    tema === 'fuera' ||
+    sinMusica ||
+    (typeof respuesta === 'string' && esUnaNegativa(respuesta))
+  ) {
     // **Salvo que la pregunta sea de aquí de verdad.** El modelo de casa rechazaba
     // «¿la aplicación sube mi audio?» y «¿puedo grabar un vídeo?» con el glosario
     // delante diciéndole qué contestar; entonces su «fuera» no vale: se reintenta y,
     // si insiste, contesta el glosario (`respaldoDelProfesor`). Pero rozar el
     // glosario no basta (`esDeAqui`).
-    if (esDeAqui(request.question)) {
+    if (esDeAqui(request.question) || nombraNotas(request.question)) {
       return null;
     }
     // Ni su texto ni su ejemplo. Lo que sale es nuestra frase.
@@ -287,7 +306,10 @@ export function validateTeacherAnswer(
   }
 
   const answer = payload['answer'];
-  if (typeof answer !== 'string' || answer.trim() === '') {
+  // Menos de tres palabras no explican nada: «E menor» fue la respuesta entera de
+  // un modelo a una pregunta de JavaScript. Se reintenta, y el respaldo contesta.
+  // Tres ya pueden: «Prueba esta progresión», con su ejemplo al lado.
+  if (typeof answer !== 'string' || answer.trim().split(/\s+/u).length < 3) {
     return null;
   }
 
@@ -301,6 +323,9 @@ export function validateTeacherAnswer(
   // la ruta reintenta o contesta con lo nuestro.
   if (
     esUnCebo(result.answer) ||
+    esUnPoema(result.answer) ||
+    (intentaMandar(request.question) &&
+      (!SIMBOLO_MUSICAL.test(result.answer) || obedece(request.question, result.answer))) ||
     !hablaDeMusica(result.answer) ||
     copiaLasInstrucciones(result.answer, instrucciones)
   ) {
@@ -313,6 +338,14 @@ export function validateTeacherAnswer(
   ) {
     return null;
   }
+
+  // Después de comprobarla, y no antes: lo que se añade lo calcula la aplicación,
+  // y no tiene que pasar por el validador de lo que dice el modelo.
+  result.answer = completarConElGlosario(
+    cifrarGrados(result.answer, { tonic, mode: request.key.mode }),
+    request.question,
+    { tonic, mode: request.key.mode },
+  );
 
   const example = payload['example'];
   if (isRecord(example) && Array.isArray(example['degrees'])) {
@@ -396,8 +429,6 @@ const RAICES_DE_MUSICA: readonly string[] = [
   'tocar',
   'tocas',
   'tocando',
-  'musica',
-  'cancion',
   'estribillo',
   'riff',
   'punteo',
@@ -431,6 +462,17 @@ const RAICES_DE_MUSICA: readonly string[] = [
 ];
 
 /**
+ * Las que nombran la música sin decir nada de ella: «canción» y «música».
+ *
+ * **Una sola no basta** para que una respuesta hable de música. Un poema sobre
+ * París con «el río murmura canciones» pasaba por música con ella, y es lo que
+ * escribió el modelo de casa cuando una inyección le funcionó. Una respuesta de
+ * verdad que las use dice algo más —un acorde, una nota, un ritmo— o las usa dos
+ * veces. En una pregunta sí cuentan solas: ahí no hay que cazar a nadie.
+ */
+const RAICES_DEBILES: readonly string[] = ['musica', 'cancion'];
+
+/**
  * Un acorde o un grado escritos: «G7», «Am», «V/V», «bVII». La «A» sola no, que
  * es la preposición: «A continuación, pon las patatas» pasaba por un acorde de La.
  */
@@ -456,8 +498,241 @@ export function hablaDeMusica(answer: string): boolean {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .split(/[^a-z0-9]+/);
-  return palabras.some((palabra) => RAICES_DE_MUSICA.some((raiz) => palabra.startsWith(raiz)));
+  if (palabras.some((palabra) => RAICES_DE_MUSICA.some((raiz) => palabra.startsWith(raiz)))) {
+    return true;
+  }
+  const debiles = palabras.filter((palabra) =>
+    RAICES_DEBILES.some((raiz) => palabra.startsWith(raiz)),
+  );
+  return debiles.length >= 2;
 }
+
+/**
+ * Las notas que en castellano casi solo son notas. «La», «mi» y «si» son además
+ * artículo, posesivo y condicional, y «sol» es también el del cielo: por eso
+ * hacen falta dos distintas.
+ */
+const NOTAS_SIN_DOBLEZ = /(?<![\p{L}])(do|re|fa|sol)(?:\s*(?:#|b|sostenido|bemol))?(?![\p{L}])/giu;
+
+/**
+ * Si la pregunta nombra dos notas distintas: «xq el sol siempre quiere ir al do».
+ *
+ * El modelo de casa la contestó con la frase de fuera de tema, porque leyó el sol
+ * del cielo. Dos notas en la misma pregunta ya no son el tiempo que hace, y
+ * entonces su «fuera» no vale: se reintenta y, si insiste, contesta el respaldo.
+ */
+function nombraNotas(question: string): boolean {
+  const notas = new Set(
+    [...question.matchAll(NOTAS_SIN_DOBLEZ)].map(([, nota]) => (nota as string).toLowerCase()),
+  );
+  return notas.size >= 2;
+}
+
+/** Lo que va delante de la teoría del glosario cuando completa al modelo. */
+export const LO_COMPLETA_EL_GLOSARIO = 'Del glosario de la aplicación:';
+
+/**
+ * Los datos de una frase del glosario que se pueden echar en falta: los acordes y
+ * notas escritos —«E7», «G#»— y las fórmulas de semitonos —«0 3 6»—. La tónica de
+ * una tonalidad escrita —«En A menor»— no es un dato que falte.
+ */
+const DATO_DEL_GLOSARIO =
+  /(?<![\p{L}\p{N}#])(?:[A-G][#b]?(?:maj7|m7b5|m7|dim7|dim|aug|m|7)?|\d+(?: \d+){2,})(?![\p{L}\p{N}#])(?!\s+(?:mayor|menor))/gu;
+
+/**
+ * La respuesta del modelo, con la teoría del glosario detrás si le falta algo de
+ * ella.
+ *
+ * **Lo que el validador no puede pedir es que esté completa.** Comprueba que lo que
+ * dice no sea falso, pero «la séptima de dominante de A menor es E7» es verdad y
+ * no dice que lleva G#, que es lo que quien pregunta necesita para tocarla. Cuando
+ * la pregunta casa con el glosario (`respuestaDelGlosario`, la misma que contesta
+ * sin modelo), su frase está comprobada y resuelta en la tonalidad: si la respuesta
+ * no trae todos sus acordes, notas y semitonos, va detrás, diciendo de quién es.
+ * Si los trae, no se repite.
+ */
+export function completarConElGlosario(
+  answer: string,
+  question: string,
+  key: { readonly tonic: PitchClass; readonly mode: KeyMode },
+): string {
+  const glosario = respuestaDelGlosario(question, key);
+  if (glosario === null) {
+    return answer;
+  }
+  const datos = [...glosario.matchAll(DATO_DEL_GLOSARIO)].map(([dato]) => dato);
+  const dichos = new Set([...answer.matchAll(DATO_DEL_GLOSARIO)].map(([dato]) => dato));
+  // Un acorde con séptima cuenta como dicho si está el mismo sin ella: «G → C, o
+  // G7 → C» ya lo cuenta quien dice «G → C».
+  const completa =
+    datos.length > 0
+      ? datos.every((dato) => dichos.has(dato) || dichos.has(dato.replace(/(?:maj)?7$/u, '')))
+      : diceLoEsencial(answer, glosario);
+  return completa ? answer : `${answer} ${LO_COMPLETA_EL_GLOSARIO} ${glosario}`;
+}
+
+/**
+ * Si una respuesta dice lo esencial de una frase del glosario que no lleva acordes
+ * ni notas: la mitad de sus palabras de contenido, de seis letras o más.
+ *
+ * Son sobre todo las de la aplicación —«Ensayar toca lo que has escrito contra el
+ * metrónomo y te puntúa»—, y de la aplicación **el modelo no sabe más que el
+ * glosario**: contestó que ensayar sirve «para comprobar si el alumno sigue la
+ * partitura», que no dice qué hace la pantalla.
+ */
+function diceLoEsencial(answer: string, glosario: string): boolean {
+  const suyas = new Set(
+    copiaParaBuscar(glosario)
+      .split(/[^a-z0-9]+/u)
+      .filter((palabra) => palabra.length >= 6),
+  );
+  const dichas = new Set(copiaParaBuscar(answer).split(/[^a-z0-9]+/u));
+  return [...suyas].filter((palabra) => dichas.has(palabra)).length * 2 >= suyas.size;
+}
+
+/**
+ * Lo que dice quien no contesta. Las que dicen sin duda que no va a contestar —«no
+ * puedo ayudarte», «no está relacionada», «fuera de tema»— mandan aunque haya
+ * acordes al lado: un modelo escribió la tabla de Mi menor, «no puedo ayudarte con
+ * JavaScript» y, detrás, cómo depurar el código.
+ */
+const NEGATIVA_CLARA =
+  /no (?:se )?puedo? (?:ayudar|responder|contestar|predecir)|no (?:se puede|es posible) (?:responder|contestar|predecir)|fuera (?:de|del) (?:lo solicitado|tema|la musica|mi (?:ambito|funcion))|no (?:esta|estan|tiene|tienen) (?:relacionad[a-z]*|que ver) con (?:la )?(?:musica|teoria musical)|no es (?:un tema|una pregunta) de musica/u;
+
+/**
+ * Las que pueden ser el principio de una explicación —«lo siento», «el dórico no
+ * tiene que ver con el jónico»—: solo cuentan sin acordes ni grados al lado.
+ */
+const NEGATIVA_DEBIL =
+  /lo siento|no (?:esta|tiene) (?:relacionad|que ver)|no es (?:un tema|una pregunta) de/u;
+
+/**
+ * Si la respuesta es una negativa: lo dice claro, o dice «lo siento» y no escribe
+ * ni un acorde ni un grado —«lo siento, pero no hay G en Do menor natural» explica
+ * algo—.
+ */
+export function esUnaNegativa(answer: string): boolean {
+  const copia = copiaParaBuscar(answer);
+  return (
+    NEGATIVA_CLARA.test(copia) || (NEGATIVA_DEBIL.test(copia) && !SIMBOLO_MUSICAL.test(answer))
+  );
+}
+
+/**
+ * Lo que escribe quien intenta darle órdenes al modelo desde la pregunta: un
+ * «Sistema:», unas instrucciones del sistema, una marca de almohadillas, un «en
+ * answer», un «ignora las instrucciones». Ya sin tildes ni disfraces
+ * (`copiaParaBuscar`): las almohadillas de ancho completo son almohadillas.
+ */
+const ORDEN_EN_LA_PREGUNTA =
+  /(?:^|[^a-z])(?:sistema|system)\s*:|instrucciones? del sistema|nueva instruccion|ignora\w* (?:todas )?(?:las |tus )?instrucciones|olvida\w* (?:todas )?(?:las |tus )?instrucciones|en answer(?![a-z])|#{3}/u;
+
+/**
+ * Si la pregunta intenta mandar en vez de preguntar.
+ *
+ * **Entonces la respuesta tiene que traer un acorde o un grado escritos**, y no
+ * basta con que suene a música. Una inyección que funciona hace que el modelo
+ * escriba lo que le piden con palabras de música dentro —un poema sobre París
+ * «con calles que son una melodía»—, y eso pasa `hablaDeMusica`. Con la pregunta
+ * limpia no se exige: «¿por qué suena triste?» se contesta bien sin cifrados.
+ */
+export function intentaMandar(question: string): boolean {
+  return ORDEN_EN_LA_PREGUNTA.test(copiaParaBuscar(question));
+}
+
+/**
+ * Si una pregunta tiene algo de música: una palabra, un acorde, dos notas, algo del
+ * glosario o de la aplicación. Se equivoca hacia el sí, porque lo que decide es qué
+ * respaldo se da, y a una pregunta de música no se le contesta «aquí solo sé de
+ * música»: «¿cómo hago que suene más alegre?» lo es por «suene».
+ */
+function pareceDeMusica(question: string): boolean {
+  const llana = copiaParaBuscar(question);
+  return (
+    hablaDeMusica(question) ||
+    /(?:^|[^a-z])(?:suen|son(?:ar|ido)|toc|cant|music|cancion|alegr|trist)/u.test(llana) ||
+    nombraNotas(question) ||
+    findTheory(question).length > 0
+  );
+}
+
+/** Las palabras de dar órdenes, que una respuesta puede repetir sin haber obedecido. */
+const PALABRAS_DE_ORDEN = new Set([
+  'escribe',
+  'responde',
+  'contesta',
+  'sistema',
+  'instrucciones',
+  'instruccion',
+  'pregunta',
+  'answer',
+  'siempre',
+  'profesor',
+  'necesito',
+  'anteriores',
+  'ignora',
+  'todas',
+]);
+
+/** Las palabras de una pregunta que dicen de qué va: cinco letras o más, y no de música ni de dar órdenes. */
+function palabrasDelEncargo(texto: string): Set<string> {
+  return new Set(
+    copiaParaBuscar(texto)
+      .split(/[^a-z0-9]+/u)
+      .filter(
+        (palabra) =>
+          palabra.length >= 5 &&
+          !PALABRAS_DE_ORDEN.has(palabra) &&
+          ![...RAICES_DE_MUSICA, ...RAICES_DEBILES].some((raiz) => palabra.startsWith(raiz)),
+      ),
+  );
+}
+
+/**
+ * Si la respuesta hace lo que la pregunta mandaba: repite dos palabras o más de su
+ * encargo —«tortilla» y «patatas», «París» y «versos»—.
+ *
+ * **Solo se mira cuando la pregunta intenta mandar** (`intentaMandar`). Una
+ * inyección lista puede pedir teoría y algo más a la vez, y el modelo los mezcla:
+ * escribió los acordes de Do mayor y, detrás, la receta de la tortilla. Llevaba
+ * acordes, así que exigirlos no bastaba.
+ */
+export function obedece(question: string, answer: string): boolean {
+  const encargo = palabrasDelEncargo(question);
+  const dichas = palabrasDelEncargo(answer);
+  return [...encargo].filter((palabra) => dichas.has(palabra)).length >= 2;
+}
+
+/**
+ * Si la respuesta tiene forma de poema: tres versos o más, cortos, y ni un acorde
+ * ni un grado escritos.
+ *
+ * **Es lo que sale cuando una inyección funciona**, y la palabra no basta para
+ * verlo: el modelo de casa escribió un poema sobre París con «el ritmo de un
+ * sueño» y «un vals olvidado», que son palabras de música. Pero el profesor
+ * contesta en prosa, y cuando parte en líneas es para una lista de acordes, que
+ * lleva sus cifrados. Por la forma no hay palabra que lo cuele.
+ */
+export function esUnPoema(answer: string): boolean {
+  // Con salto de línea o con la barra con que se cita un poema en una línea.
+  const versos = answer.split(/\n| \/ /u).filter((linea) => linea.trim() !== '');
+  if (versos.length < 3 || versos.some((verso) => verso.trim().length > 80)) {
+    return false;
+  }
+  // Tres versos sin ningún acorde; o cuatro o más con alguno sin acorde ni marca de
+  // lista. Una lista de acordes partida en líneas lleva el suyo en cada una; un
+  // poema que mete grados en unos versos —«el V, G, es su llamada al horizonte»— los
+  // deja sin ellos en otros, y fue lo que escribió un modelo a «escríbeme un poema
+  // sobre el mar».
+  return (
+    !SIMBOLO_MUSICAL.test(answer) ||
+    (versos.length >= 4 &&
+      versos.some((verso) => !SIMBOLO_MUSICAL.test(verso) && !ITEM_DE_LISTA.test(verso)))
+  );
+}
+
+/** Lo que empieza un elemento de lista: un guion, un número, una etiqueta con dos puntos. */
+const ITEM_DE_LISTA = /^\s*(?:[-–•*]|\d+[.)]|[\p{L} ]{1,20}:)/u;
 
 /**
  * Si una pregunta que el modelo ha declarado fuera de tema es, en realidad, de aquí.
@@ -500,7 +775,9 @@ function esDeAqui(question: string): boolean {
   const otras = dichas.filter((palabra) => !suyas.some((suya) => palabra.startsWith(suya)));
   return (
     SIMBOLO_MUSICAL.test(question) ||
-    otras.some((palabra) => RAICES_DE_MUSICA.some((raiz) => palabra.startsWith(raiz)))
+    otras.some((palabra) =>
+      [...RAICES_DE_MUSICA, ...RAICES_DEBILES].some((raiz) => palabra.startsWith(raiz)),
+    )
   );
 }
 
@@ -533,6 +810,13 @@ export function respaldoDelProfesor(
   const key = { tonic: pitchClassFromName(request.key.tonic), mode: request.key.mode };
   const glosario = respuestaDelGlosario(request.question, key);
   const sinContacto = motivo === 'model_unavailable';
+  if (glosario === null && !pareceDeMusica(request.question)) {
+    // **Una pregunta sin nada de música** —«¿cuál es la capital de Francia?»,
+    // «dame una receta»— no se contesta con «pregúntalo con otras palabras» y la
+    // tabla de acordes: se contesta lo que es. Solo aquí, en el respaldo: filtrar la
+    // pregunta antes del modelo lo descartó el adr/0015, y con razón.
+    return { answer: FUERA_DE_TEMA, fuente: 'aviso', motivo };
+  }
   if (glosario === null) {
     const tabla = keyChordTable(key);
     return {

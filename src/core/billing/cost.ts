@@ -20,12 +20,18 @@
 import { PLANS, planOf, type Plan, type PlanId } from './plans';
 
 /**
- * Lo que cobra Anthropic, en **micro-dólares por token** —millonésimas de dólar—.
+ * Lo que cobra el proveedor, en **micro-dólares por token** —millonésimas de dólar—.
  *
  * En micro-dólares por token y no en dólares por millón porque el número sale el
- * mismo (5 $/millón son 5 µ$/token) y así todo son enteros: los precios en coma
- * flotante multiplicados por miles de peticiones acumulan céntimos de error justo
- * en la cuenta que no puede tenerlos.
+ * mismo (5 $/millón son 5 µ$/token) y así casi todo son enteros: los precios en
+ * coma flotante multiplicados por miles de peticiones acumulan céntimos de error
+ * justo en la cuenta que no puede tenerlos.
+ *
+ * **Casi**: los modelos baratos de OpenAI cuestan décimas de micro-dólar por token
+ * (`gpt-6-luna`, 0,1 y 0,5). Por eso lo que sale de multiplicar —el coste de una
+ * petición, el de una llamada— se redondea **hacia arriba** a micro-dólares
+ * enteros (`aMicros`): el error es de menos de una millonésima por llamada, va
+ * siempre del lado caro, y la columna del gasto, que es `bigint`, recibe enteros.
  */
 export interface ModelPrice {
   readonly inputPerToken: number;
@@ -47,6 +53,10 @@ export interface ModelPrice {
  *   esos modelos lleva una reserva para pensar (`RESERVA_PARA_PENSAR`) y el coste
  *   la paga.
  * - `no-piensa`: sin `thinking` no piensa (Haiku 4.5).
+ *
+ * En los de OpenAI se traduce igual (`server/openai-model.ts`): `se-apaga` es
+ * `reasoning_effort: 'none'`, `siempre` es `'low'` con la reserva, y `no-piensa`
+ * no lleva el campo, que los modelos sin razonamiento rechazan.
  *
  * Comprobado contra la documentación de la API el 7 de octubre de 2026
  * (`platform.claude.com/docs`: «Effort», «Steering thinking», «Structured
@@ -113,6 +123,25 @@ export const MODEL_PRICES: Readonly<Record<string, Modelo>> = {
   'claude-sonnet-5': {
     inputPerToken: 2,
     outputPerToken: 10,
+    pensamiento: 'se-apaga',
+    esfuerzo: true,
+  },
+  // El de OpenAI, para cuando la clave puesta es la suya (adr/0126). Precio y
+  // esfuerzos comprobados en `developers.openai.com/api/docs` el 14 de octubre de
+  // 2026. Cuesta lo que Sonnet 5.5 y no deja bajar el razonamiento de `low`: piensa
+  // siempre, y lleva la reserva.
+  'gpt-6.1-sol': {
+    inputPerToken: 2,
+    outputPerToken: 10,
+    pensamiento: 'siempre',
+    esfuerzo: true,
+  },
+  // El barato de OpenAI: acepta `reasoning_effort: 'none'`, que es apagarlo, y
+  // cuesta décimas de micro-dólar por token (`aMicros`). Comprobado el 14 de
+  // octubre de 2026, como el de arriba.
+  'gpt-6-luna': {
+    inputPerToken: 0.1,
+    outputPerToken: 0.5,
     pensamiento: 'se-apaga',
     esfuerzo: true,
   },
@@ -355,11 +384,23 @@ export const MAX_MODEL_ATTEMPTS = 2;
  * puede llegar a pagar son dos llamadas. Y la reserva para pensar de los modelos
  * que no lo apagan (`presupuestoDe`).
  */
+/**
+ * Un coste en micro-dólares enteros, redondeado hacia arriba.
+ *
+ * El `toFixed` va antes porque `0.1 * 3` es `0.30000000000000004`, y redondear
+ * eso hacia arriba sumaría un micro-dólar que nadie ha gastado.
+ */
+function aMicros(coste: number): number {
+  return Math.ceil(Number(coste.toFixed(6)));
+}
+
 export function requestCostMicros(feature: AiFeature, modelId: string | undefined): number {
   const price = modeloDe(modelId);
   const budget = presupuestoDe(feature, modelId);
   const unaLlamada = budget.input * price.inputPerToken + budget.output * price.outputPerToken;
-  return unaLlamada * MAX_MODEL_ATTEMPTS;
+  // Se redondea cada llamada y no el total, para que `peorLlamadaMicros`, que
+  // divide entre los intentos, siga saliendo entera.
+  return aMicros(unaLlamada) * MAX_MODEL_ATTEMPTS;
 }
 
 /**
@@ -376,7 +417,7 @@ export interface UsoDelModelo {
 
 export function costeDeUso(uso: UsoDelModelo, modelId: string | undefined): number {
   const precio = modeloDe(modelId);
-  return uso.entrada * precio.inputPerToken + uso.salida * precio.outputPerToken;
+  return aMicros(uso.entrada * precio.inputPerToken + uso.salida * precio.outputPerToken);
 }
 
 /**

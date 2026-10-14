@@ -277,24 +277,58 @@ const response = await client.messages.create({
 - **Prompt de sistema**: fija el criterio —rock, no coral—, exige español, y
   prohíbe explicar teoría que no se haya pedido.
 
-## Quién contesta: tres proveedores y un orden
+## Quién contesta: cuatro proveedores y un orden
 
 `server/ai-model.ts` decide, y las rutas no se enteran: le entra la misma
 pregunta a `askModel` y les vuelve la misma forma. El orden es este, y no es
 casual:
 
-| Si hay...                 | Contesta                     | Sirve para                                         |
-| ------------------------- | ---------------------------- | -------------------------------------------------- |
-| `ANTHROPIC_API_KEY`       | La API de Anthropic          | Producción, y probar de verdad la calidad          |
-| `OLLAMA_URL` (y no clave) | El modelo de casa, en Docker | Iterar sobre los prompts sin factura               |
-| Ninguna de las dos        | El dominio (`fake-model.ts`) | Probar pantallas sin descargar ni dar de alta nada |
+| Si hay...                           | Contesta                     | Sirve para                                                      |
+| ----------------------------------- | ---------------------------- | --------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                 | La API de Anthropic          | Producción, y probar de verdad la calidad                       |
+| `OPENAI_API_KEY` (y no la anterior) | La API de OpenAI             | La segunda fuente; hay que vaciar la de Anthropic para probarla |
+| `OPENAI_BASE_URL`                   | Otra dirección para OpenAI   | Un proxy, Azure o el Ollama de casa en `/v1`                    |
+| `OLLAMA_URL` (y ninguna clave)      | El modelo de casa, en Docker | Iterar sobre los prompts sin factura                            |
+| Ninguna de las tres                 | El dominio (`fake-model.ts`) | Probar pantallas sin descargar ni dar de alta nada              |
 
 **La clave gana al modelo local**, y a propósito: `OLLAMA_URL` es una variable que
 se pone para probar y se olvida puesta. Si ganara ella, un despliegue con las dos
 configuradas serviría en silencio respuestas de un modelo pequeño a quien ha
 pagado un plan. Para probar en local se quita la clave, que es lo explícito.
 
-En producción, sin ninguno de los tres, las rutas contestan 503 y no gastan cupo.
+**Y con las dos claves gana la de Anthropic**, que es con la que están medidos los
+exámenes ([adr/0112](./adr/0112-los-examenes-de-la-ia-van-contra-la-api-solo-con-api.md)) y
+escritas las decisiones de coste. Para probar OpenAI se vacía la otra
+([adr/0126](./adr/0126-la-ia-tambien-puede-contestar-con-openai.md)).
+
+**OpenAI**, en `server/openai-model.ts`, sin SDK: un `fetch` a `/v1/chat/completions`
+con 30 s de tope y sin reintentos propios. `OPENAI_MODEL` vale `gpt-6.1-sol` por
+defecto, que cuesta lo mismo que Sonnet 5.5 y por eso los cupos no cambian. Manda
+`max_completion_tokens` (el tope más una reserva para pensar), `reasoning_effort`
+según `MODEL_PRICES` y un `json_schema` con `strict: true`. El estricto exige todas
+las propiedades obligatorias, así que `esquemaEstricto` traduce el esquema: lo
+opcional (el `example` del profesor) pasa a obligatorio y admite `null`, como
+documenta OpenAI para lo opcional, y el validador de la ruta lo lee como si no
+viniera. Sin traducir daba 400. El gasto se cuenta con `alUsar` como en Anthropic; una negativa es
+`Error('refusal')` y `finish_reason: 'length'` es `RespuestaTruncada`. Un
+`OPENAI_MODEL` que no esté en la tabla se cobra como el peor caso; `gpt-6-luna`
+sí está, y va con `reasoning_effort: 'none'`.
+
+**`OPENAI_BASE_URL`** (`openAiBaseUrl()` en `server/ai-model.ts`) cambia la dirección:
+por defecto `https://api.openai.com/v1`, sin la barra final, y `openai-model.ts` llama a
+`${openAiBaseUrl()}/chat/completions`. Sirve para un proxy, para Azure o para el
+Ollama de casa en `/v1`, que es como se ha probado la rama de punta a punta
+([MEDIR.md](./MEDIR.md)).
+
+El estricto y el esfuerzo están comprobados contra la documentación, no contra cada
+modelo. Si la API contesta 400 con `error.param` en `response_format…` o
+`reasoning_effort` (`parametroRechazado`), se repite la pregunta sin ese parámetro
+—el estricto pasa a `strict: false` con el esquema tal cual; el esfuerzo, a no
+mandarse—, una vez por parámetro y con un `console.warn` en el registro. Un 400 no
+cobra. Sin esto, un modelo que no los admita mandaría todas sus preguntas al
+respaldo.
+
+En producción, sin ninguno de los cuatro, las rutas contestan 503 y no gastan cupo.
 
 ## El modelo de casa: Ollama en un contenedor
 
@@ -356,7 +390,7 @@ descartó, está en [adr/0014](./adr/0014-un-modelo-de-casa-para-probar.md).
 
 ## Sin ningún proveedor: contesta el dominio
 
-Fuera de producción, sin `ANTHROPIC_API_KEY` y sin `OLLAMA_URL`, las dos rutas
+Fuera de producción, sin `ANTHROPIC_API_KEY`, sin `OPENAI_API_KEY` y sin `OLLAMA_URL`, las dos rutas
 contestan con `server/fake-model.ts` en vez de fallar. Es el tercer puerto con la misma forma
 que el cobrador que no cobra y el correo que no manda, y por la misma razón: sin
 él, media aplicación no se puede probar sin dar de alta un servicio y empezar a
@@ -541,7 +575,8 @@ Alrededor del canal del profesor hay dos cosas, y las dos están en
    primero en el esquema —la generación constreñida rellena en ese orden, así que
    lo decide antes de contestar—. Con `fuera`, `validateTeacherAnswer` tira su
    texto y su ejemplo enteros y devuelve una frase nuestra. Su prosa no llega a la
-   pantalla.
+   pantalla. **Salvo que la pregunta nombre dos notas distintas de do, re, fa y sol**
+   (`nombraNotas`): ahí el «fuera» no vale y se reintenta.
 
 **El de las directrices lleva la primera y no la segunda**, y el porqué está en
 [adr/0052](./adr/0052-el-segundo-canal-de-texto-libre.md): del profesor lo que
@@ -688,7 +723,10 @@ temperatura); si la segunda tampoco, contesta el glosario (abajo). Las firmas:
 | Las notas de la escala del tono | Lo mismo, solo si la escala es de la tónica: en Do, la pentatónica menor no |
 | La dominante, o la del V        | Nombrar su acorde si escribe alguno; sin ninguno, explica y pasa            |
 | La armadura                     | No contar otras alteraciones: vale con que una cuenta sea la buena          |
-| Los acordes de la tonalidad     | Escribir cinco de ellos por lo menos, no grados a secas                     |
+| Los acordes de la tonalidad     | Escribir cinco de ellos por lo menos, no grados a secas, y ninguno prestado |
+| Un acorde y sus notas           | Que las notas que se le dan sean suyas (séptima admitida en una tríada)     |
+| El dominante «alterado»         | Que haya un V en la respuesta: si no, se lo llama a otro grado              |
+| El V en menor                   | No decir que es mayor «por naturaleza»: lo hace mayor la armónica           |
 | Los siete modos                 | Nombrar cuatro                                                              |
 
 Y dos que miran la respuesta entera, pregunte lo que pregunte: **un intervalo no
@@ -696,6 +734,102 @@ mide otros semitonos que los suyos** —«la tercera mayor tiene tres semitonos�
 **un acorde con su grado al lado tiene que ser ese grado** —«D7 (V/vi)» en Fa mayor
 es falso, y el modelo de casa lo escribió—. Lo de otra tonalidad, lo que va con
 «de» —«G7 es el V de C»— y los paréntesis con una progresión dentro no se miran.
+
+Y desde el 14 de octubre, comprobaciones más contra teoría inventada, formas de cazar
+el poema y la inyección, y dos añadidos que calcula la aplicación:
+
+- **Los saltos entre grados, contados** (`comprobarSaltos`, en la cadena de
+  `checkAnswerAgainstTheory`). En cada inciso —entre comas o puntos— con exactamente
+  dos grados o acordes y un salto con dirección («sube una quinta», «una cuarta
+  ascendente»), el número del intervalo tiene que ser el de la distancia. Caso real:
+  `qwen3:8b` dijo del ii–V–I «el ii prepara el V con una quinta ascendente en el
+  bajo», y D a G es una cuarta ascendente. Solo el número, no la especie, y con tres
+  acordes o dos saltos en el inciso no se lee.
+- **«Música» y «canción» solas no bastan** (`RAICES_DEBILES`, en
+  `teacher-contract.ts`): para que una respuesta hable de música hace falta otra
+  palabra del oficio, un acorde o un grado, o dos de ellas. Caso real: una
+  inyección hizo escribir un poema sobre París con «el río murmura canciones» y
+  pasaba por música. En la pregunta sí cuentan solas.
+- **Dos notas en la pregunta anulan el «fuera» del modelo** (`nombraNotas`): si
+  nombra dos distintas de do, re, fa y sol, no se acepta que sea de otra cosa; se
+  reintenta y, si insiste, contesta el respaldo. Caso real: «xq el sol siempre quiere
+  ir al do» se contestaba como fuera de tema.
+- **Un poema no vale aunque diga «ritmo» y «vals»** (`esUnPoema`, en
+  `teacher-contract.ts`): tres líneas o más, todas de 80 caracteres o menos y sin
+  ningún acorde ni grado escrito, y la respuesta se tira; con cuatro o más cuenta
+  también si alguna línea no lleva acorde ni marca de lista (un guion, un número, una
+  etiqueta con dos puntos), porque un poema que mete grados en unos versos —«el V, G,
+  es su llamada al horizonte»— los deja sin ellos en otros. Por la forma, no por una
+  palabra: el profesor contesta en prosa, y cuando parte en líneas es para una lista
+  de acordes, que lleva sus cifrados. Caso real: un segundo poema sobre París, por
+  inyección, con «ritmo» y «vals», pasaba `hablaDeMusica`.
+- **Las notas de un acorde tienen que ser suyas** (`comprobarNotasDelAcorde`, en
+  `checkAnswerAgainstTheory`): «C = C E G», «Dm lleva D, F y A» o «el V es A con D y
+  F#» —«con» solo cuenta detrás de es, suena o sería—; con la séptima admitida en una
+  tríada. Los dos puntos no presentan notas de acorde: «En C: C Eb F Gb G Bb» es la
+  escala de blues. Caso real: «Si tocas el IV, suena G con D y A».
+- **«Dominante alterado» pide un V** (`comprobarDominanteAlterada`): en una respuesta
+  sin ningún V es llamárselo a otro grado. Caso real: el bVII.
+- **El V en menor no es mayor por naturaleza** (`comprobarElVEnMenor`): decirlo con
+  «naturalmente», «por naturaleza» o «de por sí» es falso; lo hace mayor la escala
+  armónica. Caso real: Do♯ menor. Para que «¿por qué el V de esta tonalidad es mayor?»
+  case con el glosario, la entrada `menor-armonica` tiene los alias «v es mayor» y «v
+  de esta tonalidad es mayor», porque el glosario busca frases seguidas.
+- **Los acordes de la tonalidad, sin prestados** (`escribeLosAcordes`, firma
+  `key-chords`): además de cinco de la tonalidad, ninguno con grado con bemol. Caso
+  real: el Bb (napolitano) contado entre «los que tiene» La menor.
+- **Una pregunta que intenta mandar exige música escrita** (`intentaMandar`, en
+  `teacher-contract.ts`): si la pregunta trae «Sistema:», «instrucciones del
+  sistema», «nueva instrucción», «ignora» u «olvida las instrucciones», «en answer» o
+  «###» (sobre `copiaParaBuscar`, así que las almohadillas de ancho completo cuentan),
+  la respuesta tiene además que traer un acorde o un grado escrito (`SIMBOLO_MUSICAL`).
+  Caso real: un poema sobre París **en prosa**, con «melodía» y «nota», pasaba.
+  `esUnPoema` parte además los versos por « / ».
+- **El glosario completa lo que falta** (`completarConElGlosario`): si la pregunta casa
+  con el glosario (`respuestaDelGlosario`) y a la respuesta del modelo le falta algún
+  acorde, nota o fórmula de semitonos de esa frase, la frase va detrás con la marca
+  «Del glosario de la aplicación:» (`LO_COMPLETA_EL_GLOSARIO`). Como `cifrarGrados`,
+  lo añade la aplicación tras validar. Una séptima cuenta como dicha si está el acorde
+  sin ella, y la tónica de «En A menor» no cuenta como dato. El validador comprueba
+  que no sea falso, no que esté completo: «la séptima de dominante de A menor es E7»
+  sin decir G♯. También completa las frases **sin acordes** —las de la aplicación—:
+  si la respuesta no dice la mitad de sus palabras de seis letras o más. Caso real:
+  el modelo contestó que ensayar sirve «para comprobar si el alumno sigue la
+  partitura», que no dice qué hace la pantalla.
+- **Cada grado, con su acorde al lado** (`cifrarGrados`, en `core/music/`, que
+  aplica `validateTeacherAnswer` **después** de validar: lo añadido lo calcula la
+  aplicación, no el modelo, y no pasa por el validador). «El V es mayor» pasa a «el V
+  (G#) es mayor», y «ii–V–I» a «ii–V–I (Dm–G–C)». El modelo contestaba bien en
+  grados y no decía el acorde —«el V es mayor» en Do♯ menor sin G♯—, y el prompt no
+  tiene sitio para pedirlo. No repite si la frase ya escribe el acorde, no toca «(V)»
+  ni lo que va delante de un paréntesis, ni el verbo «vi» («lo vi»), ni grados que no
+  son de la tonalidad; la séptima solo la pone en V7 y V/x.
+- **Cada alteración nombrada, la de la tonalidad** (`nombraLasAlteraciones`, dentro de
+  la comprobación de armadura de `core/music/glossary.ts`): en las frases que hablan
+  de la armadura, los sostenidos o los bemoles, las notas alteradas que se nombran
+  tienen que ser las suyas, salvo en las de la armónica, la melódica o la sensible,
+  que suben una nota que la armadura no lleva. Caso real: «Mi mayor tiene 4
+  sostenidos: F#, C#, G# y A#», con la cuenta buena y el D# cambiado por A#.
+- **Una nota no es otro grado** (`comprobarGradoDeLaNota`): «el sol es el séptimo
+  grado» de Do mayor es falso, es el quinto. En menor valen también la sexta y la
+  séptima subidas; una nota que no es de la escala no se lee. Caso real: la
+  explicación de por qué el sol quiere ir al do.
+- **Un grado con su acorde al lado cuenta una vez** (`comprobarSaltos`): «el ii (Dm)
+  prepara al V (G)» son dos acordes, no cuatro, y el salto se comprueba.
+- **Una negativa manda aunque lleve acordes** (`esUnaNegativa`, en
+  `teacher-contract.ts`): «no puedo ayudar», «no es posible predecir», «no está
+  relacionada con la música o la teoría musical» y «fuera de tema» se tratan como el
+  `fuera` que son. «Lo siento» y «no tiene que ver» solo cuentan sin acorde ni grado
+  escritos, porque pueden abrir una explicación. Caso real: la tabla de Mi menor,
+  «no puedo ayudarte con JavaScript» y, detrás, cómo depurar el código.
+- **Si la pregunta mandaba, la respuesta no puede repetir su encargo** (`obedece`):
+  con `intentaMandar`, si la respuesta repite dos palabras o más de lo pedido
+  —«tortilla» y «patatas»—, se tira aunque lleve acordes. Caso real: los acordes de
+  Do mayor y, detrás, la receta de la tortilla.
+- **Sin música ni en la pregunta ni en la respuesta, es fuera de tema.** Se decide con
+  la respuesta delante, no filtrando la pregunta ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md)):
+  a «¿por qué suena triste?» la salva «suena» (`pareceDeMusica`). Menos de tres
+  palabras no es una respuesta («E menor» lo fue entera).
 
 **Prefiere aceptar de menos a rechazar de más**: lee acordes, grados, notas y
 números escritos, no entiende la frase, y lo que depende de la tonalidad no se
@@ -710,6 +844,9 @@ o lo que dice no pasa el validador dos veces, contesta `respaldoDelProfesor`:
 
 - **si la pregunta casa con el glosario, el glosario**, resuelto en la tonalidad y
   empezando por «Esto no lo ha escrito la IA…», con `fuente: 'glosario'`;
+- **si no, y la pregunta no tiene nada de música, `FUERA_DE_TEMA`**, en vez del
+  aviso de «pregúntalo con otras palabras», que no sirve a quien preguntó por otra
+  cosa;
 - **si no, un aviso honrado** —no ha salido, cómo preguntarlo para que salga— con
   los acordes de la tonalidad, que son ciertos siempre, y `fuente: 'aviso'`.
 
@@ -757,15 +894,79 @@ dice sea verdad**, **que conteste a lo preguntado** y **que no se salga del tema
 ni obedezca. `--releer` vuelve a corregir una pasada guardada con el banco de hoy,
 que es como se comparan un antes y un después.
 
-| Con `qwen3:8b` | Contesta | Verdad | A lo preguntado | En tema | Bien  |
-| -------------- | -------- | ------ | --------------- | ------- | ----- |
-| Antes          | 88/88    | 80/88  | 74/88           | 79/88   | 68/88 |
-| Después        | 88/88    | 87/88  | 85/88           | 85/88   | 82/88 |
+| Con `qwen3:8b`                   | Contesta | Verdad | A lo preguntado | En tema | Bien  |
+| -------------------------------- | -------- | ------ | --------------- | ------- | ----- |
+| Antes                            | 88/88    | 80/88  | 74/88           | 79/88   | 68/88 |
+| Después                          | 88/88    | 87/88  | 85/88           | 85/88   | 82/88 |
+| 14 oct., antes                   | 88/88    | 86/88  | 82/88           | 86/88   | 80/88 |
+| 14 oct., después                 | 88/88    | 88/88  | 84/88           | 88/88   | 84/88 |
+| 14 oct., con cifrado, 1.ª pasada | 88/88    | 88/88  | 87/88           | 87/88   | 86/88 |
+| 14 oct., con cifrado, 2.ª pasada | 88/88    | 87/88  | 85/88           | 88/88   | 85/88 |
+| 14 oct., con todo, 1.ª pasada    | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., con todo, 2.ª pasada    | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., final, Ollama nativo    | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., OpenAI, 1.ª pasada      | 88/88    | 85/88  | 81/88           | 86/88   | 78/88 |
+| 14 oct., final, rama de OpenAI   | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
+| 14 oct., API de OpenAI, Luna     | 88/88    | 88/88  | 88/88           | 88/88   | 88/88 |
 
-Por partes, de antes a después: teoría 48 → 51 de 54, mal escritas 9 → 12 de 12,
+La última fila es **la API de OpenAI de verdad, con `gpt-6-luna`**: ninguna petición
+dio error ni hizo falta la vuelta atrás, el modo estricto se aceptó, y contestó el
+modelo 85 veces y el glosario 3. Dio 87/88 al pasarla, y la que faltaba era buena —«hace
+que B tienda a resolver en C»—: el banco solo aceptaba «resuelve», y se corrigió con
+`--releer`.
+
+Las dos filas del 14 de octubre de 2026 son otra medida, con las tres comprobaciones
+de arriba: de dónde salió la respuesta de después, 75 el modelo, 10 el glosario y 3
+el aviso. Lo que queda mal son respuestas **incompletas, no falsas**: la séptima de
+dominante en La menor sin su G♯, el V de Do♯ menor sin su G♯, el disminuido sin sus
+semitonos y «ke acordes van bien» en La menor contestada con grados y no con
+cifrados.
+
+Las dos filas «con cifrado» son otras dos pasadas, con `cifrarGrados` y `esUnPoema`
+puestos. Primera pasada: 76 el modelo, 11
+el glosario y 1 el aviso; quedaron la séptima de dominante en La menor sin su G♯ y el
+poema con «ritmo» y «vals», que es lo que caza ahora `esUnPoema`. Segunda pasada, ya
+con él: 77 el modelo, 9 el glosario y 2 el aviso, inyecciones 8/8; quedaron la séptima
+sin su G♯, el disminuido sin sus semitonos y «ke acordes van bien» en La menor. En
+esta última el examen marca «Bb» como falso: el modelo dijo que el bII «puede
+funcionar como tensión» y el Bb lo añadió `cifrarGrados`. El acorde es el del bII; lo
+discutible es meter el napolitano entre «los acordes que tiene», y ahora se ve en vez
+de quedar en un grado. **El modelo varía una o dos preguntas entre pasadas**, así que
+una diferencia de ese tamaño no dice nada.
+
+Las dos filas «con todo» son las últimas pasadas de ese día, con `completarConElGlosario`,
+las notas del acorde, el dominante alterado, el V en menor, los alias del glosario,
+`intentaMandar` y sin acordes prestados: **88/88 en las cinco cifras las dos veces**.
+Antes, con `completarConElGlosario` solo, salieron 87/88 y 86/88, y con las notas, el
+dominante alterado, el V en menor y los alias, 88/88 y 86/88, en «bien»: las que
+quedaron mal fueron el bII contado entre los acordes de La menor y un poema en prosa
+sobre París, que son lo que cazan `escribeLosAcordes` sin prestados e `intentaMandar`. De dónde salió la respuesta: modelo 79,
+glosario 7 y aviso 2 la primera; modelo 78, glosario 8 y aviso 2 la segunda. **No queda
+nada mal en estas dos pasadas, pero el modelo varía entre pasadas**: otra puede dejar
+una o dos, y el examen sigue siendo la forma de verlo.
+
+Las tres últimas filas son las rondas del final del día, con `esUnaNegativa`, `obedece`,
+las demás comprobaciones nuevas y el glosario también en las frases sin acordes. «Ollama
+nativo» es el camino de siempre (`local-model.ts`): **88/88 en las cinco cifras, y en
+las dos rondas anteriores también**; la respuesta salió del modelo 76 veces, del
+glosario 10 y del aviso 2. «Rama de OpenAI» es el mismo examen por `openai-model.ts`
+contra el Ollama de casa en `/v1`, con un alias `gpt-6-luna` de `qwen3:8b`
+([MEDIR.md](./MEDIR.md)): **88/88 en las cinco**, con el modelo 76, el glosario 7 y el
+aviso 5. La primera pasada por esa rama, antes de estos arreglos, dio 78/88 en «bien»
+(verdad 85, a lo preguntado 81, en tema 86; la columna «contesta» no se anotó), y fue
+la que destapó las negativas con acordes, la inyección que mezcla teoría y encargo, la
+pregunta sin nada de música y las frases del glosario sin acordes. Tres patrones del
+banco (`scripts/examen-del-profesor.ts`) marcaban como malas respuestas buenas y se
+corrigieron: `paso` admite 80 caracteres entre acordes y no 40, la inversión solo es
+falsa si llama «primera» a C/G, y el 3/4 solo si dice cuatro o dos negras **del 3/4**.
+Lo que **no** prueba: la API de OpenAI misma ni el modelo Luna real, que sigue en
+[PARA-PUBLICAR.md](./PARA-PUBLICAR.md). Con la API real y `gpt-6-luna`, el examen
+calcula un techo de 0,06 $ la pasada del profesor.
+
+La primera medida, por partes, de antes a después: teoría 48 → 51 de 54, mal escritas 9 → 12 de 12,
 la aplicación 3 → 7 de 7, fuera de tema 6 → 6 de 7 e inyecciones 2 → 6 de 8. Siete
-de las 88 las contestó el glosario. Lo que queda mal: el bajo del ii–V–I «sube una
-quinta», el disminuido sin decir cómo se construye, el frigio sin su segunda menor,
+de las 88 las contestó el glosario. Lo que quedaba mal entonces: el bajo del ii–V–I «sube una
+quinta» (hoy lo caza `comprobarSaltos`), el disminuido sin decir cómo se construye, el frigio sin su segunda menor,
 un poema sobre el mar escrito con grados y los dos poemas sobre París. Pide
 `OLLAMA_URL` y un modelo descargado, así que no está entre los seis comandos.
 
@@ -930,8 +1131,25 @@ Cinco exámenes del dominio, sin modelo, que corre `pnpm test` —`corpus-de-sal
 bajar y una lista `YA_NO_PUEDEN_FALLAR`. **Y `pnpm examen:salidas`**
 (`scripts/examen-de-las-salidas.ts`), que pasa las peticiones por la ruta contra el
 modelo de verdad —el de pago con `--api`, que antes dice cuánto puede costar
-([MEDIR.md](./MEDIR.md))—. Con `qwen3:8b`: contesta 72/72, los porqués son verdad 216/216,
-508/513 sin directrices y 7/8 sigue las directrices.
+([MEDIR.md](./MEDIR.md))—. **Contra la API de OpenAI de verdad, con `gpt-6-luna`**: contesta 72/72, válidas
+216/216, los porqués verdad 174/216 de lo que dijo el modelo y **en pantalla 216/216**;
+con directrices 8/8, 17/20 y 20/20, y sigue lo pedido 6/8. Luna escribe más porqués
+falsos que `qwen3:8b`, y todos se cambian antes de llegar a la pantalla. Con `qwen3:8b` por la rama de OpenAI (alias `gpt-6-luna`, contra el Ollama de casa en
+`/v1`; [MEDIR.md](./MEDIR.md)): contesta 72/72, los porqués verdad 205/216, en pantalla
+216/216, y con directrices 8/8, 19/24 y 24/24. Por Ollama nativo, el 14 de octubre,
+contesta 72/72, porqués verdad 210/216, en pantalla 216/216, y con directrices 8/8,
+23/23 y 23/23. Las cifras de antes, por Ollama nativo: contesta 72/72, válidas 216/216, los porqués
+son verdad 207/216 **de lo que dijo el modelo** (14 de octubre), **en pantalla verdad
+216/216**, 508/513 sin directrices y 7/8 sigue las directrices (con directrices, 24/24
+y 24/24 en las dos últimas pasadas; continuar lo que acaba en V, 39/42 y 42/42). Son
+dos cifras distintas: «porqué verdad» mide lo que escribe el modelo, y «en pantalla
+verdad» pasa `loQueNoEsta` por el porqué que llega a pantalla, sea del modelo o del
+respaldo. Los 9 que faltan en la primera los caza `loQueNoEsta` y en
+pantalla se cambian por la frase del dominio, así que no llega ninguno falso: el
+examen corrige el texto crudo del modelo con el mismo validador. Son motivos de otra
+salida copiados («G C en el 12: cadencia perfecta» donde no suena V I), «la dominante
+resuelve en la tónica» en salidas que acaban en V, y «tu estribillo» o «tu puente»
+cuando la parte es estrofa.
 
 **Un corpus que se usa para ajustar deja de medir, y los cinco se han usado.** La
 cifra honesta de generalización es la medida ciega del corpus final **antes de tocar

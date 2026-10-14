@@ -143,6 +143,8 @@ export default function Privacidad() {
         <p className={`${TEXTO} mt-3`}>
           {modelo === 'anthropic' &&
             'En esta copia contesta un modelo de Anthropic, PBC (Estados Unidos), por su API. La transferencia se ampara en el Marco de Privacidad de Datos UE-EE. UU. y en su acuerdo de tratamiento de datos; según sus condiciones comerciales, lo que llega por la API no se usa para entrenar sus modelos.'}
+          {modelo === 'openai' &&
+            'En esta copia contesta un modelo de OpenAI por su API. Según sus condiciones para empresas, lo que llega por la API no se usa para entrenar sus modelos.'}
           {modelo === 'local' &&
             'En esta copia contesta un modelo que corre en un servidor de quien la publica: la pregunta no sale a ningún otro proveedor.'}
           {modelo === 'ninguno' &&

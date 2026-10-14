@@ -30,6 +30,7 @@ export * from './salidas';
 export * from './suggestions';
 export * from './transitions';
 export * from './progressions';
+export { cifrarGrados } from './cifrar-grados';
 export * from './song';
 export * from './melody';
 export * from './melody-suggestions';

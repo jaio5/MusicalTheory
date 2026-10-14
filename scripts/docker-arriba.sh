@@ -110,9 +110,11 @@ APP_PORT=3000
 # —POSTGRES_ESCUCHA_EN, OLLAMA_ESCUCHA_EN— y no hay motivo para abrirlos.
 # APP_ESCUCHA_EN=0.0.0.0
 
-# Opcional: sin ella contesta el modelo de casa si lo hay, y si tampoco lo hay,
-# el dominio. La clave gana a los dos: mira docs/AI.md.
+# Opcionales: sin ninguna contesta el modelo de casa si lo hay, y si tampoco lo
+# hay, el dominio. Una clave gana al modelo de casa, y con las dos gana la de
+# Anthropic: mira docs/AI.md.
 ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
 
 # El modelo de casa, para \`pnpm dev\`: descoméntalo solo si levantas Ollama por tu
 # cuenta fuera de compose.

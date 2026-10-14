@@ -395,7 +395,7 @@ dinero no paga: es exactamente el fallo que este fichero vino a arreglar. Por es
 caro gasta más de una, y un test comprueba que gastar el cupo entero en salidas no
 pasa del presupuesto con ningún modelo ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
 
-**Cambiar `ANTHROPIC_MODEL` multiplica los cupos sin tocar una línea de código**, y
+**Cambiar `ANTHROPIC_MODEL` (o `OPENAI_MODEL`) multiplica los cupos sin tocar una línea de código**, y
 la pantalla enseña los del modelo que haya puesto. Es potente y es un cañón: bajar de
 modelo sube los cupos y baja la calidad de las respuestas, y de lo segundo no avisa
 nada.

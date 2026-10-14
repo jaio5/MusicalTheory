@@ -125,7 +125,8 @@ export function respuestaSinIA(pregunta?: PreguntaSinIA): unknown {
     tema: 'musica',
     answer:
       'Aquí no hay modelo conectado, así que esto no es una respuesta de verdad: es lo que ' +
-      'contesta la aplicación cuando le falta la clave. Pon ANTHROPIC_API_KEY y vuelve a preguntar. ' +
+      'contesta la aplicación cuando le falta la clave. Pon ANTHROPIC_API_KEY u OPENAI_API_KEY y vuelve a ' +
+      'preguntar. ' +
       'Mientras, contesta el glosario si nombras lo que buscas: una cadencia, un modo, un intervalo.',
   };
 }

@@ -146,6 +146,9 @@ paran y dicen cuánto costaría.
 | ------------------- | -------------------------------------------------------- |
 | `ANTHROPIC_API_KEY` | Con ella contesta la API, **y gana** a `OLLAMA_URL`      |
 | `ANTHROPIC_MODEL`   | Qué modelo de la API; sin ella, el de `DEFAULT_AI_MODEL` |
+| `OPENAI_API_KEY`    | La API de OpenAI, solo si no hay la de Anthropic (0126)  |
+| `OPENAI_MODEL`      | Qué modelo de OpenAI; sin ella, `gpt-6.1-sol`            |
+| `OPENAI_BASE_URL`   | Otra dirección que hable su API; sin ella, la de OpenAI  |
 | `OLLAMA_URL`        | El modelo de casa, si no hay clave                       |
 | `OLLAMA_MODEL`      | Qué modelo de casa; sin ella, `qwen3:8b`                 |
 
@@ -159,6 +162,30 @@ ANTHROPIC_MODEL=claude-opus-5 pnpm examen:salidas --api
 
 `--env-file` no pisa una variable que ya venga del entorno, así que la de delante
 del comando gana.
+
+#### La rama de OpenAI, contra el Ollama de casa
+
+`server/openai-model.ts` se puede probar de punta a punta sin clave de OpenAI,
+porque Ollama habla su API en `/v1`. Para que el cuerpo sea el mismo que recibiría
+`gpt-6-luna` (`reasoning_effort: 'none'`, `strict: true`, el esquema traducido) hace
+falta que el modelo se llame así, y eso es un alias:
+
+```bash
+curl -s http://localhost:11434/api/copy -d '{"source":"qwen3:8b","destination":"gpt-6-luna"}'
+OPENAI_API_KEY=ollama OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_MODEL=gpt-6-luna \
+  pnpm examen:profesor --api
+curl -s -X DELETE http://localhost:11434/api/delete -d '{"model":"gpt-6-luna"}'   # al acabar
+```
+
+**La trampa: con `OPENAI_MODEL=qwen3:8b`, fuera de la tabla, se manda
+`reasoning_effort: 'low'`**, Ollama le enciende el pensamiento y cada pregunta agota
+los 30 s. Con el alias, nombre dentro de la tabla, el esfuerzo es `none`. Ninguna
+petición dio error así, y el profesor sacó 88/88 en las cinco cifras
+([AI.md](./AI.md)).
+
+Lo que **no** prueba: la API de OpenAI misma ni el modelo Luna real. Eso sigue en
+[PARA-PUBLICAR.md](./PARA-PUBLICAR.md). El script imprime antes el techo con los
+precios de `gpt-6-luna`: 0,06 $ la pasada del profesor.
 
 ### Lo que cuesta una pasada
 

@@ -24,6 +24,15 @@ funciona entera sin ellos. Ninguno de los tres ha hablado con su servicio.
 | **Correo** | `NoMailer` no manda, y la pantalla lo dice                         | Dos variables del proveedor                |
 | **Modelo** | Contesta el dominio, o el Ollama de casa                           | Una clave de API                           |
 
+**Del de modelo, la rama de OpenAI** (`server/openai-model.ts`, [adr/0126](./adr/0126-la-ia-tambien-puede-contestar-con-openai.md))
+**se ha probado contra la API de OpenAI de verdad, con `gpt-6-luna`**, el 14 de
+octubre de 2026: el profesor 88/88 y las salidas 72/72 con 216/216 porqués verdaderos
+en pantalla, sin ningún error ([AI.md](./AI.md)). Lo que no se ha visto es la vuelta
+atrás —repetir sin el modo estricto o sin el esfuerzo si la API los rechaza con un
+400—, porque Luna los aceptó: está probada contra una API falsa en los tests. Y **el texto de privacidad para OpenAI**
+(entidad contratante en la UE, transferencias internacionales) lo tiene que revisar
+quien lleve lo legal antes de publicar con esa clave.
+
 **El de cobro, en producción, no regala nada**: allí, sin Stripe, es `CobroCerrado`,
 que no deja subir de plan. `FakeBilling` es solo fuera de producción.
 

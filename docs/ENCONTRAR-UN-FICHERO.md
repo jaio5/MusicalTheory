@@ -128,6 +128,7 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | Teoría musical: escalas, acordes, grados, tonalidad             | `src/core/music/`                                                                                 |
 | Funciones armónicas y sustitución (T/S/D)                       | `core/music/harmonic-function.ts`                                                                 |
 | La teoría que se le da al profesor, y cómo se comprueba         | `core/music/glossary.ts` (adr/0076)                                                               |
+| Poner a cada grado de una respuesta su acorde                   | `core/music/cifrar-grados.ts` (`cifrarGrados`, adr/0126)                                          |
 | El examen del profesor contra el modelo de casa                 | `scripts/examen-del-profesor.ts`                                                                  |
 | Qué acorde proponer y en qué orden                              | `core/music/suggestions.ts` + `styles.ts`                                                         |
 | Con qué se rearmoniza, y cómo se comprueba                      | `core/music/salidas/movimientos.ts` (`MOVES`, trece), `partir.ts` (ii–V, por pulsos)              |

@@ -119,6 +119,10 @@ services:
       # La IA es opcional: sin clave ni modelo de casa, el profesor contesta con lo que
       # sabe el dominio y todo lo demás funciona igual.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # La de OpenAI, que se usa solo si la de Anthropic está vacía (adr/0126).
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       # A qué modelo de casa hablarle, si hay alguno.
       #
       # **No sale de `OLLAMA_URL` del `.env`**, y por eso tiene otro nombre: aquella
@@ -229,7 +233,7 @@ services:
   # Lo que se levanta aquí no sabe nada de la aplicación: es un servidor de modelos
   # genérico al que se le habla por HTTP desde `src/server/local-model.ts`.
   #
-  # **Con `ANTHROPIC_API_KEY` puesta, esto no se usa.** La clave gana al modelo
+  # **Con `ANTHROPIC_API_KEY` u `OPENAI_API_KEY` puesta, esto no se usa.** La clave gana al modelo
   # local a propósito, y el porqué está en `src/server/ai-model.ts`: una variable de
   # probar que se queda puesta no puede degradar en silencio lo que se sirve.
   # --------------------------------------------------------------------------

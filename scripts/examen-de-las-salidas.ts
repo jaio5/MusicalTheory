@@ -105,6 +105,12 @@ interface Resultado {
     /** Si nombra algún acorde por su cifrado (G, Am7), que es lo que se lee en pantalla. */
     enAcordes: boolean;
   }[];
+  /**
+   * Por cada salida que se ve: lo falso del porqué **que llega a la pantalla**, ya
+   * pasado por el validador, sea del modelo o del respaldo. `porques` mide lo que
+   * escribe el modelo; esto, lo que se enseña, que es lo que importa a quien lo lee.
+   */
+  readonly enPantalla: readonly (string | null)[];
   readonly modelo: NotaDeUnCaso;
   /**
    * El mismo caso con el menú de seis: las tres primeras para el `debe` y las seis
@@ -331,11 +337,14 @@ async function examinarUno(
         })
       : [];
 
+  const enPantalla = versiones.map((version) => loQueNoEsta(version.why, version, peticion));
+
   return {
     caso,
     kind,
     fuente,
     numeros,
+    enPantalla,
     propuestas,
     validas: fuente === 'modelo' ? versiones.length : 0,
     porques,
@@ -438,6 +447,7 @@ function cifras(grupo: readonly Resultado[]): string {
     // Sin directrices tiene que contarlas todas: cuántas veces lo hizo.
     `las cuenta todas ${delModelo.filter((r) => new Set(r.numeros).size === r.vio).length}/${delModelo.length}`,
     `porqué verdad ${porques.filter((p) => p.falso === null).length}/${porques.length}`,
+    `en pantalla verdad ${grupo.flatMap((r) => r.enPantalla).filter((f) => f === null).length}/${grupo.flatMap((r) => r.enPantalla).length}`,
     `copiado ${porques.filter((p) => p.copia).length}`,
     `en acordes ${porques.filter((p) => p.enAcordes).length}`,
     `elige la 1 ${delModelo.filter((r) => r.numeros[0] === 1).length}/${delModelo.length}`,
@@ -483,6 +493,7 @@ if (json !== undefined) {
         propuestas: r.propuestas,
         validas: r.validas,
         porques: r.porques,
+        enPantalla: r.enPantalla,
         cumplidas: r.modelo.cumplidas,
         total: r.modelo.total,
         incumplidas: r.modelo.incumplidas,

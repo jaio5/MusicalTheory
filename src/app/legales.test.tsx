@@ -106,6 +106,12 @@ describe('la política de privacidad', () => {
     expect(screen.getByText(/Marco de Privacidad de Datos UE-EE. UU./)).toBeInTheDocument();
     unmount();
 
+    modelProvider.mockReturnValue('openai');
+    const openai = render(<Privacidad />);
+    expect(screen.getByText(/un modelo de OpenAI por su API/)).toBeInTheDocument();
+    expect(screen.queryByText(/Anthropic/)).not.toBeInTheDocument();
+    openai.unmount();
+
     modelProvider.mockReturnValue('local');
     const local = render(<Privacidad />);
     expect(screen.getByText(/no sale a ningún otro proveedor/)).toBeInTheDocument();

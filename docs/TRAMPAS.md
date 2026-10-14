@@ -218,12 +218,21 @@ solas al arrancar.
 
 ## Modelos, planes y dinero
 
-- **Un modelo nuevo va a `MODEL_PRICES` antes de ponerlo en `ANTHROPIC_MODEL`**, con
+- **Un modelo nuevo va a `MODEL_PRICES` antes de ponerlo en `ANTHROPIC_MODEL` u `OPENAI_MODEL`**, con
   su `pensamiento` y su `esfuerzo` (`core/billing/cost.ts`, y `opcionesDelModelo` en
   `server/ask-model.ts`). Si no está, el cálculo supone el peor caso y los cupos
   salen más pequeños de lo que podrían, o la API contesta 400 porque el modelo no
   admite lo que se le manda: Opus 5.5 y Fable no dejan apagar el pensamiento y los
   demás sí ([adr/0103](adr/0103-los-modelos-vigentes-y-el-de-por-defecto.md)).
+- **Con las dos claves de IA gana Anthropic**, y un `OPENAI_MODEL` fuera de la tabla
+  se cobra como el peor caso. Para probar OpenAI se vacía `ANTHROPIC_API_KEY`. Un
+  precio con decimales (`gpt-6-luna`) vale: los costes se redondean hacia arriba a
+  micro-dólares enteros, porque la columna del gasto es `bigint`
+  ([adr/0126](adr/0126-la-ia-tambien-puede-contestar-con-openai.md)).
+- **Probar la rama de OpenAI contra el Ollama de casa pide un alias con nombre de la
+  tabla.** Con `OPENAI_MODEL=qwen3:8b` (fuera de ella) se manda `reasoning_effort:
+'low'`, Ollama enciende el pensamiento y cada pregunta agota los 30 s: se copia a
+  `gpt-6-luna` con `POST /api/copy` y se borra al acabar ([MEDIR.md](MEDIR.md)).
 - **`planOf` traduce los nombres viejos**: `estudiante` a Básico y `conservatorio` y
   `pro` a Medio. Pro se fundió en Medio y quien lo tuviera no pierde nada
   ([adr/0104](adr/0104-el-plan-pro-se-replantea.md)); sin la traducción caería al

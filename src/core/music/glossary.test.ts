@@ -929,6 +929,196 @@ describe('comprobar los intervalos', () => {
   });
 });
 
+describe('comprobar los saltos entre grados', () => {
+  it('el ii no sube una quinta al V: sube una cuarta', () => {
+    // Lo que contestó el modelo de casa sobre el ii–V–I, y pasaba todo lo demás.
+    expect(
+      comprueba(
+        '¿Por qué suena tan bien un ii–V–I?',
+        'Porque el ii prepara el V con una quinta ascendente en el bajo, y el V resuelve al I con una quinta descendente.',
+      ),
+    ).toMatch(/cuarta/);
+  });
+
+  it('con el acorde al lado de cada grado, también', () => {
+    // La segunda forma en que lo dijo un modelo: cuatro piezas, dos grados.
+    expect(
+      comprueba(
+        'x',
+        'El ii (Dm) prepara al V (G) al crear un movimiento de quinta ascendente en la voz de bajo.',
+      ),
+    ).toMatch(/cuarta/);
+  });
+
+  it('lo que es verdad pasa, se diga con el verbo o con el adjetivo', () => {
+    expect(comprueba('x', 'El V baja una quinta al I.')).toBeNull();
+    expect(comprueba('x', 'De Dm a G el bajo sube una cuarta justa.')).toBeNull();
+    expect(comprueba('x', 'Del I al IV hay una cuarta ascendente.')).toBeNull();
+    expect(comprueba('x', 'Del vi al IV es una tercera descendente.')).toBeNull();
+    expect(comprueba('x', 'Del I al bVII se baja una segunda.')).toBeNull();
+    expect(comprueba('x', 'De Am a F, una tercera hacia abajo.')).toBeNull();
+  });
+
+  it('con acordes escritos también, y en menor', () => {
+    expect(comprueba('x', 'De G a C sube una quinta.')).toMatch(/cuarta/);
+    expect(comprueba('x', 'De Am a E sube una cuarta.', LA_MENOR)).toMatch(/quinta/);
+  });
+
+  it('sin dirección, con más de dos grados o con dos saltos, no se lee', () => {
+    // «Una quinta» sin decir hacia dónde puede ser cualquiera de las dos.
+    expect(comprueba('x', 'Del ii al V hay una quinta.')).toBeNull();
+    expect(comprueba('x', 'El ii V I sube una quinta.')).toBeNull();
+    expect(comprueba('x', 'Del ii al V sube una quinta o baja una cuarta.')).toBeNull();
+    // Un mismo grado, una dominante secundaria o un acorde de fuera: no hay número.
+    expect(comprueba('x', 'Del I al I sube una quinta.')).toBeNull();
+    expect(comprueba('x', 'Del V/V al V sube una quinta.')).toBeNull();
+    expect(comprueba('x', 'De C a F# sube una quinta.')).toBeNull();
+  });
+});
+
+describe('comprobar las notas que se le dan a un acorde', () => {
+  it('las del modelo de casa: el IV no lleva A, ni el V una D', () => {
+    expect(
+      comprueba('x', 'Si tocas el IV, suena G con D y A.', {
+        tonic: 2,
+        mode: 'major',
+      }),
+    ).toMatch(/nota A/);
+    expect(comprueba('x', 'El V es A con D y F#.', { tonic: 2, mode: 'major' })).toMatch(/nota D/);
+  });
+
+  it('las suyas pasan, con su séptima también', () => {
+    expect(comprueba('x', 'C = C E G.')).toBeNull();
+    expect(comprueba('x', 'Dm lleva D, F y A.')).toBeNull();
+    expect(comprueba('x', 'El V es G con B, D y F.')).toBeNull();
+    expect(comprueba('x', 'Es el vii°, con B, D y F.')).toBeNull();
+    expect(comprueba('x', 'G7 = G B D F.')).toBeNull();
+    // Un grado se resuelve en la tonalidad: el IV de C es F A C.
+    expect(comprueba('x', 'El IV lleva F, A y C.')).toBeNull();
+    expect(comprueba('x', 'El IV lleva F, A y D.')).toMatch(/nota D/);
+  });
+
+  it('una lista que no es de notas del acorde no se lee', () => {
+    // «Con» sin «es» o «suena» delante es otra cosa: tocar G con D y A al lado.
+    expect(comprueba('x', 'Toca G con D y A.')).toBeNull();
+    // Una sola nota no es una lista, y los dos puntos presentan escalas.
+    expect(comprueba('x', 'C = C.')).toBeNull();
+    expect(comprueba('x', 'En C: C Eb F Gb G Bb.')).toBeNull();
+    // Un grado que no es de la tonalidad no se sabe qué acorde es.
+    expect(comprueba('x', 'El III = E G# B.')).toBeNull();
+  });
+});
+
+describe('comprobar el dominante alterado', () => {
+  it('sin ningún V en la respuesta, se lo está llamando a otro', () => {
+    expect(
+      comprueba(
+        '¿Qué es el bVII y de dónde sale?',
+        'El bVII es el acorde de Bb, que viene del modo paralelo menor de C. Lo usas como dominante alterado.',
+      ),
+    ).toMatch(/alterado/);
+  });
+
+  it('con el V, o con su acorde, vale', () => {
+    expect(comprueba('x', 'El V como dominante alterado suena más tenso.')).toBeNull();
+    expect(comprueba('x', 'Un G7 de dominante alterada lleva la novena bemol.')).toBeNull();
+  });
+});
+
+describe('el V de menor, por qué es mayor', () => {
+  const DO_SOSTENIDO_MENOR: TheoryKey = { tonic: 1, mode: 'minor' };
+
+  it('no lo es por naturaleza: lo dijo el modelo de casa, y es al revés', () => {
+    expect(
+      comprueba(
+        '¿Por qué el V de esta tonalidad es mayor si la tonalidad es menor?',
+        'El V se construye sobre la quinta de la tónica, que es naturalmente mayor.',
+        DO_SOSTENIDO_MENOR,
+      ),
+    ).toMatch(/armónica/);
+  });
+
+  it('decirlo bien pasa, y en mayor no se mira', () => {
+    expect(
+      comprueba('x', 'El V es mayor por la sensible de la armónica.', DO_SOSTENIDO_MENOR),
+    ).toBeNull();
+    expect(comprueba('x', 'El V es naturalmente mayor.')).toBeNull();
+  });
+
+  it('la pregunta como se hace la encuentra el glosario', () => {
+    expect(
+      findTheory('¿Por qué el V de esta tonalidad es mayor si la tonalidad es menor?').map(
+        (entrada) => entrada.id,
+      ),
+    ).toContain('menor-armonica');
+  });
+});
+
+describe('los acordes que tiene la tonalidad', () => {
+  const PREGUNTA = 'ke acordes van bien en esta tonalidad, osea los q tiene';
+
+  it('ninguno prestado: el napolitano no es de La menor', () => {
+    expect(
+      comprueba(PREGUNTA, 'En A menor: Am, Bdim, C, Dm, Em, E, F y G. Y el Bb.', LA_MENOR),
+    ).toMatch(/Bb/);
+    expect(
+      comprueba(PREGUNTA, 'En A menor: Am, Bdim, C, Dm, Em, F y G; y el bII.', LA_MENOR),
+    ).toMatch(/bII/);
+  });
+
+  it('los suyos, con el V de la armónica, pasan', () => {
+    expect(comprueba(PREGUNTA, 'En A menor: Am, Bdim, C, Dm, Em, E, F y G.', LA_MENOR)).toBeNull();
+  });
+});
+
+describe('las alteraciones que se nombran de la armadura', () => {
+  const MI_MAYOR: TheoryKey = { tonic: 4, mode: 'major' };
+  const PREGUNTA = 'la armadura d mi mayor cuantos sostenidos son';
+
+  it('cuenta bien y nombra mal: el cuarto es D#, no A#', () => {
+    expect(
+      comprueba(PREGUNTA, 'La armadura de Mi mayor tiene 4 sostenidos: F#, C#, G# y A#.', MI_MAYOR),
+    ).toMatch(/A#/);
+    // Un bemol en una armadura de sostenidos, tampoco.
+    expect(comprueba(PREGUNTA, 'Tiene 4 sostenidos: F#, C#, G# y Db.', MI_MAYOR)).toMatch(/Db/);
+  });
+
+  it('las suyas pasan, y la sensible de la armónica no es de la armadura', () => {
+    expect(comprueba(PREGUNTA, 'Tiene 4 sostenidos: F#, C#, G# y D#.', MI_MAYOR)).toBeNull();
+    expect(
+      comprueba(
+        '¿Cuántos sostenidos tiene la armadura?',
+        'Ninguno: la armadura de A menor no lleva alteraciones. La armónica sube el G a G#, y no está en la armadura.',
+        LA_MENOR,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('qué grado es una nota', () => {
+  it('el sol de Do mayor es el quinto, no el séptimo', () => {
+    // Lo que escribió un modelo explicando por qué el sol quiere ir al do.
+    expect(
+      comprueba('xq el sol siempre quiere ir al do', 'El sol es el séptimo grado de esta escala.'),
+    ).toMatch(/grado 7.*el 5/);
+    expect(comprueba('x', 'En C mayor, el sol (G) es el séptimo grado.')).not.toBeNull();
+    expect(comprueba('x', 'B es el quinto grado.')).toMatch(/el 7/);
+  });
+
+  it('lo que es verdad pasa, con o sin la «o» del ordinal', () => {
+    expect(comprueba('x', 'El sol es el quinto grado y el do es el primer grado.')).toBeNull();
+    expect(comprueba('x', 'Fa es el cuarto grado.')).toBeNull();
+    expect(comprueba('x', 'El si es el séptimo grado.')).toBeNull();
+  });
+
+  it('en menor valen la sexta y la séptima subidas, y lo que no es de la escala no se lee', () => {
+    expect(comprueba('x', 'G# es el séptimo grado.', LA_MENOR)).toBeNull();
+    expect(comprueba('x', 'Sol sostenido es el séptimo grado.', LA_MENOR)).toBeNull();
+    expect(comprueba('x', 'F# es el sexto grado.', LA_MENOR)).toBeNull();
+    expect(comprueba('x', 'Mi bemol es el tercer grado.')).toBeNull();
+  });
+});
+
 describe('comprobar la armadura', () => {
   const pregunta = '¿Cuántos sostenidos tiene la armadura?';
 

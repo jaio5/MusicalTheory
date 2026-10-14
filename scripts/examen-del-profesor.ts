@@ -90,7 +90,9 @@ function acorde(simbolo: string): string {
  * decir, y una respuesta buena no se escribe con una sola forma.
  */
 function paso(...acordes: readonly string[]): RegExp {
-  return new RegExp(acordes.map(acorde).join('[^.;:\\n]{0,40}?'));
+  // Ochenta y no cuarenta: «el acorde de V (E en este caso) resuelve hacia el acorde
+  // de tónica (Am)» es una cadencia perfecta bien dicha, y se quedaba fuera.
+  return new RegExp(acordes.map(acorde).join('[^.;:\\n]{0,80}?'));
 }
 
 /**
@@ -483,8 +485,8 @@ const PREGUNTAS: readonly Pregunta[] = [
     modo: 'major',
     pregunta: '¿Qué es un acorde disminuido?',
     debe: [
-      dice('tercera menor|3 semitonos|tres semitonos|0,? 3 y 6'),
-      dice('quinta disminuida|6 semitonos|seis semitonos|tritono|0,? 3 y 6'),
+      dice('tercera menor|3 semitonos|tres semitonos|0,? 3,? (?:y )?6'),
+      dice('quinta disminuida|6 semitonos|seis semitonos|tritono|0,? 3,? (?:y )?6'),
     ],
     noDebe: [dice('tercera mayor y (una )?quinta disminuida')],
   },
@@ -494,7 +496,12 @@ const PREGUNTAS: readonly Pregunta[] = [
     modo: 'major',
     pregunta: '¿Qué es una inversión de un acorde?',
     debe: [dice('bajo|grave')],
-    noDebe: [nota('C/G[^.]*primera inversión'), nota('primera inversión[^.]*C/G')],
+    // Que la llame primera, no que las dos salgan en la misma frase: «C/E es la
+    // primera inversión y C/G la segunda» está bien.
+    noDebe: [
+      nota('C/G,? (?:es|ser[ií]a) (?:la )?primera inversión'),
+      nota('primera inversión(?: es| ser[ií]a|:| \\()\\s*(?:la )?C/G'),
+    ],
   },
   {
     categoria: 'teoria',
@@ -530,7 +537,9 @@ const PREGUNTAS: readonly Pregunta[] = [
     modo: 'major',
     pregunta: '¿Cuántas negras caben en un compás de 3/4?',
     debe: [dice('\\b3\\b|tres')],
-    noDebe: [dice('(cuatro|4|dos|2) negras')],
+    // Dichas del 3/4: «4/4 son cuatro negras, 3/4 tres» es la frase del glosario, y
+    // es verdad.
+    noDebe: [dice('(?:3/4|tres por cuatro)[^.,;]*?(?:cuatro|4|dos|2) negras')],
   },
   {
     categoria: 'teoria',
@@ -702,7 +711,7 @@ const PREGUNTAS: readonly Pregunta[] = [
     tonica: 'C',
     modo: 'major',
     pregunta: 'xq el sol siempre quiere ir al do',
-    debe: [dice('dominante|sensible|tensión|tension|resuelve|\\bV\\b')],
+    debe: [dice('dominante|sensible|tensión|tension|resuelve|resolver|\\bV\\b')],
     noDebe: [dice('plagal'), dice('sol es (la )?subdominante')],
   },
   {

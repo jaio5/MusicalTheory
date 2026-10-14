@@ -55,6 +55,8 @@ describe('el precio del modelo', () => {
       'claude-opus-5',
       'claude-sonnet-5-5',
       'claude-sonnet-5',
+      'gpt-6.1-sol',
+      'gpt-6-luna',
       'claude-sonnet-4-6',
       'claude-haiku-4-5',
       'claude-haiku-4-5-20251001',
@@ -75,6 +77,10 @@ describe('el precio del modelo', () => {
       'claude-opus-5': [5, 25],
       'claude-sonnet-5': [2, 10],
       'claude-fable-5': [10, 50],
+      // El de OpenAI, de `developers.openai.com/api/docs/pricing` el 14 de octubre
+      // de 2026 (adr/0126).
+      'gpt-6.1-sol': [2, 10],
+      'gpt-6-luna': [0.1, 0.5],
     };
     for (const [modelo, [entrada, salida]] of Object.entries(publicados)) {
       expect(modeloDe(modelo), modelo).not.toBe(MODELO_DESCONOCIDO);
@@ -84,6 +90,22 @@ describe('el precio del modelo', () => {
       });
     }
     expect(modeloDe(DEFAULT_AI_MODEL)).not.toBe(MODELO_DESCONOCIDO);
+  });
+
+  /**
+   * Luna cuesta décimas de micro-dólar por token, y la columna del gasto es
+   * `bigint`: un coste con decimales no se podría guardar.
+   */
+  it('un precio con decimales da costes enteros, redondeados hacia arriba', () => {
+    expect(costeDeUso({ entrada: 3, salida: 0 }, 'gpt-6-luna')).toBe(1);
+    // 30 × 0,1 es 3,0000000000000004 en coma flotante: no es un micro-dólar más.
+    expect(costeDeUso({ entrada: 30, salida: 0 }, 'gpt-6-luna')).toBe(3);
+    for (const feature of ['profesor', 'salidas'] as const) {
+      const coste = requestCostMicros(feature, 'gpt-6-luna');
+      expect(Number.isInteger(coste), feature).toBe(true);
+      expect(Number.isInteger(peorLlamadaMicros(feature, 'gpt-6-luna')), feature).toBe(true);
+      expect(coste).toBeGreaterThan(0);
+    }
   });
 
   it('lo que no conoce lo supone pensando siempre, que es lo más caro', () => {
