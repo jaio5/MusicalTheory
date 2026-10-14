@@ -1385,6 +1385,19 @@ describe('las notas que se dice que comparten', () => {
   });
 });
 
+describe('lo que las tandas ciegas dejaron sin pieza', () => {
+  it('cada pregunta casa ahora con su entrada', () => {
+    for (const [pregunta, id] of [
+      ['¿Qué hace que una progresión suene a jazz?', 'jazz'],
+      ['¿Qué es la armonía modal?', 'armonia-modal'],
+      ['¿Qué es un acorde de once?', 'acorde-de-once'],
+      ['¿Qué es una progresión circular por quintas?', 'ciclo-de-quintas'],
+    ] as const) {
+      expect(findTheory(pregunta)[0]?.id, pregunta).toBe(id);
+    }
+  });
+});
+
 describe('los acordes que nombra un texto', () => {
   it('por su cifrado, y sus alturas; uno que no se lee no tiene', () => {
     expect(acordesNombrados('¿Qué comparten G y Em?', DO_MAYOR)).toEqual(['G', 'Em']);

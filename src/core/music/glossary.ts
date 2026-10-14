@@ -1333,6 +1333,46 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   // sistema lo cuenta como `musica`. Sin esto el modelo no sabía nada de ella y o
   // lo rechazaba como fuera de tema o se lo inventaba —«sí, puedes grabar
   // vídeo»—. Lo que dice cada una está en CLAUDE.md y en su ADR.
+  // --- Lo que las tandas ciegas dejaron sin pieza (adr/0127) -----------------
+  {
+    id: 'jazz',
+    title: 'Sonido de jazz',
+    names: ['jazz', 'armonia de jazz', 'sonido jazz', 'suene a jazz', 'jazzero'],
+    definition:
+      'Acordes con séptima y tensiones, el ii–V–I como motor y dominantes secundarias que van de una tonalidad a otra.',
+    inKey: (key) =>
+      key.mode === 'major'
+        ? `En ${keyName(key.tonic, key.mode)}: ${withSuffix(key, 'ii', 'm7')} → ${withSuffix(key, 'V', '7')} → ${withSuffix(key, 'I', 'maj7')}.`
+        : `En ${keyName(key.tonic, key.mode)}: ${withSuffix(key, 'ii°', 'm7b5')} → ${withSuffix(key, 'V', '7')} → ${home(key)}.`,
+  },
+  {
+    id: 'armonia-modal',
+    title: 'Armonía modal',
+    names: ['armonia modal', 'musica modal', 'modalismo', 'modal'],
+    definition:
+      'Gira en torno a un modo y su nota propia, no a la tensión del V al I: el centro se afirma con un pedal o con dos acordes que se repiten.',
+  },
+  {
+    id: 'acorde-de-once',
+    title: 'Acorde de once',
+    names: ['acorde de once', 'acorde de oncena', 'oncena', 'undecima', 'acorde 11'],
+    definition:
+      'Suma la 11.ª, la 4.ª una octava arriba, a un acorde de séptima y novena. Sobre un acorde mayor se suele quitar la tercera, que choca con ella.',
+  },
+  {
+    id: 'ciclo-de-quintas',
+    title: 'Progresión por quintas',
+    names: [
+      'progresion por quintas',
+      'ciclo de quintas',
+      'circular por quintas',
+      'progresion circular',
+    ],
+    definition:
+      'Cada acorde cae una quinta hasta el siguiente: el bajo va bajando por quintas hacia la tónica.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}, ${progression(key, key.mode === 'major' ? ['vi', 'ii', 'V', 'I'] : ['iv', 'VII', 'III', 'VI'])}.`,
+  },
   // --- Ritmo, forma y guitarra que faltaban (adr/0127) ---------------------
   {
     id: 'tresillo',
