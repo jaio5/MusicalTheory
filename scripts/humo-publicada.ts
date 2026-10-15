@@ -99,13 +99,16 @@ async function cabeceras(): Promise<void> {
 }
 
 async function legales(): Promise<void> {
+  const antes = fallos.length;
   for (const ruta of ['/aviso-legal', '/privacidad', '/condiciones']) {
     const html = await (await pedir(ruta)).text();
     if (diceSinConfigurar(html)) {
       fallos.push(`${ruta} dice «sin configurar»: faltan variables TITULAR_*.`);
     }
   }
-  bien.push('Aviso legal, privacidad y condiciones, sin nada sin configurar.');
+  // Solo si ninguna ha fallado: antes se daba por bueno a la vez que se apuntaban los fallos.
+  if (fallos.length === antes)
+    bien.push('Aviso legal, privacidad y condiciones, sin nada sin configurar.');
 }
 
 /** Lo que solo tiene sentido con certificado: subir a https y el 3000 cerrado. */

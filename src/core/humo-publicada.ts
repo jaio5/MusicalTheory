@@ -138,9 +138,15 @@ export function problemasDeCabeceras(cabeceras: Headers, porHttps: boolean): str
   return problemas;
 }
 
-/** Si una página legal dice que le falta algo del titular. */
+/**
+ * Si una página legal dice que le falta algo del titular.
+ *
+ * Las tres no lo dicen igual: el aviso legal y la privacidad escriben «sin
+ * configurar» en el dato, y las condiciones nombran las variables que faltan.
+ * Mirando solo lo primero, unas condiciones sin titular pasaban por buenas.
+ */
 export function diceSinConfigurar(html: string): boolean {
-  return /sin configurar/i.test(html);
+  return /sin configurar|Faltan: TITULAR_|\(TITULAR_[A-Z]+\)/i.test(html);
 }
 
 /**

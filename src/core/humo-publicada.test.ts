@@ -151,6 +151,9 @@ describe('las páginas legales', () => {
   it('dicen si les falta el titular', () => {
     expect(diceSinConfigurar('<dd>Sin configurar</dd>')).toBe(true);
     expect(diceSinConfigurar('<dd>Nombre Apellido</dd>')).toBe(false);
+    // Las condiciones lo dicen nombrando las variables.
+    expect(diceSinConfigurar('<p>Faltan: TITULAR_NOMBRE, TITULAR_NIF.</p>')).toBe(true);
+    expect(diceSinConfigurar('<p>un correo de contacto (TITULAR_CORREO).</p>')).toBe(true);
   });
 });
 
