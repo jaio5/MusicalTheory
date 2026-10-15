@@ -35,8 +35,9 @@ suyo. Y de los dos caminos de despliegue, ninguno estaba escrito como ficheros.
 
 - El paso 5 de `DESPLIEGUE.md` es pasar `pnpm listo` hasta que diga lista; el 8
   empieza con `pnpm humo`.
-- **Sin probar**: `humo` contra un servidor de verdad y `compose.produccion.yml` con
-  `docker compose config`.
+- **Ensayado en casa** el 15 de octubre de 2026 (`DESPLIEGUE.md`, «El ensayo
+  general»): `compose.produccion.yml` levanta, y `humo` pasa contra él. **Sin
+  probar** en un servidor público, con su certificado de Let's Encrypt.
 - `MAIL_*`, `METRICAS_CLAVE` y los cuatro topes son obligatorios para la beta.
 
 ## Alternativas descartadas

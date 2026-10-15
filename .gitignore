@@ -55,3 +55,6 @@ undefined/
 # Las copias de trabajo que crean los agentes (`isolation: worktree`): repositorios
 # enteros, de un giga, que no son de aquí.
 .claude/worktrees/
+
+# La raíz de la autoridad de Caddy del ensayo general (DESPLIEGUE.md).
+caddy-raiz.crt

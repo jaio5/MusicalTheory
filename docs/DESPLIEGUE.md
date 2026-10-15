@@ -136,15 +136,16 @@ así no pide pasarela.
      https, y **publica solo el 80, el 443 y el 443/udp**: el 3000 y el 5432 quedan
      cerrados (si se llega a Next sin pasar por el proxy, `TRUSTED_PROXY_HOPS` deja
      de valer). Pide Compose 2.24 o más por `!reset`, y `DOMINIO` en el `.env`.
-     _La imagen está probada en casa; `compose.produccion.yml` no se ha pasado ni por
-     `docker compose config`, y nada detrás de un servidor de verdad._
+     _Ensayado entero en casa el 15 de octubre de 2026, con `DOMINIO=localhost`
+     (abajo, «El ensayo general»); en un servidor de verdad, con su certificado de
+     Let's Encrypt, todavía no._
 7. **El correo**: alta en Resend, verificar el dominio (sus registros SPF y DKIM en
    el DNS) y `MAIL_FROM` con una dirección de ese dominio. Probar `/olvidada` de
    punta a punta. _Nunca probado contra un proveedor de verdad._
 8. **Comprobar, ya publicada**. Primero `pnpm humo https://tu-dominio [--correo=…]
 [--sin-registro]`: páginas, cabeceras, la subida a https, que el 3000 no conteste
-   desde fuera y un registro de punta a punta que borra su cuenta. _No se ha pasado
-   contra un servidor de verdad._ Después, a mano:
+   desde fuera y un registro de punta a punta que borra su cuenta. _Pasado contra el
+   ensayo general en casa; contra un servidor de verdad, todavía no._ Después, a mano:
    - `/aviso-legal`, `/privacidad` y `/condiciones` sin ningún «sin configurar», y
      nombrando el modelo que de verdad contesta. En el pie de la portada, «Avisar de
      un fallo» abre un correo a `TITULAR_CORREO`.
@@ -161,6 +162,27 @@ así no pide pasarela.
    Ni Anthropic ni OpenAI están en el Marco de Privacidad de Datos: la política lo
    ampara en cláusulas tipo. Está en
    [PARA-PUBLICAR.md](./PARA-PUBLICAR.md#para-abrir-al-público-sin-cobrar).
+
+### El ensayo general, en casa
+
+Lo mismo que el VPS, en este equipo: Postgres, las migraciones, la aplicación y
+Caddy con `DOMINIO=localhost`, que Caddy firma con una autoridad suya. Con un
+`.env.ensayo` (ignorado por git) sacado de `.env.produccion`, con `DOMINIO` y
+`APP_URL` en `localhost` y un titular que diga que es un ensayo:
+
+```bash
+docker compose -p caos-ensayo --env-file .env.ensayo -f compose.yml -f compose.produccion.yml up -d --build
+docker cp caos-ensayo-caddy-1:/data/caddy/pki/authorities/local/root.crt ./caddy-raiz.crt
+NODE_EXTRA_CA_CERTS=./caddy-raiz.crt pnpm humo https://localhost
+docker compose -p caos-ensayo --env-file .env.ensayo -f compose.yml -f compose.produccion.yml down -v
+```
+
+El 15 de octubre de 2026 salió entero: las migraciones de la 0000 a la 0008 contra
+un Postgres 17 con el rol `caos_app`, `humo` en verde (páginas, cabeceras,
+compresión zstd, la subida a https, el 3000 cerrado y un registro que se borra),
+el registro a 429 en el sexto intento aunque cada uno traiga otro
+`X-Forwarded-For`, el 413 de Caddy con un cuerpo de 200 KB y la IA sin modelo en 503. Lo que el ensayo no prueba: el certificado de Let's Encrypt, el correo y el
+micrófono desde un teléfono.
 
 ## Las migraciones
 

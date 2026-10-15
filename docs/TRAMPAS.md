@@ -320,6 +320,11 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
 
 ### Docker, la base y las imágenes
 
+- **En esta WSL, `docker` no existe**: Docker Desktop está en Windows con la
+  integración de WSL apagada. O se enciende en sus ajustes, o se llama al de Windows
+  por su ruta (`/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe`), que
+  entiende las rutas relativas del proyecto. Y Docker Desktop tiene que estar abierto.
+
 - **`pnpm docker:db` pasa por `scripts/docker-arriba.sh`**, y compose exige las
   contraseñas (`POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`): `docker compose up` a
   pelo sin `.env` se niega. El script las saca al azar y completa un `.env` de antes.

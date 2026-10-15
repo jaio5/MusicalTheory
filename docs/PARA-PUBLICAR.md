@@ -179,11 +179,9 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
   corre los tests con base contra un Postgres 17 y el rol de la aplicación
   ([adr/0121](./adr/0121-la-base-de-los-tests-se-migra-una-vez-y-el-reloj-corre-aparte.md)).
   Lo que no hay es una base con datos de verdad a la que migrar.
-- **Brotli, sin poner.** `next start` sirve gzip y no Brotli. Lo que hace falta
-  está escrito en
-  [DESPLIEGUE.md](./DESPLIEGUE.md#lo-que-hay-que-saber-una-vez-publicado): Brotli en
-  el proxy o la CDN. **No se ha ejecutado**: no hay proxy delante de ninguna copia
-  publicada, porque no hay ninguna. La caché de lo estático ya no hace falta: lo que
+- **Brotli, sin poner, y no hace falta.** Delante va Caddy con zstd y gzip
+  ([adr/0140](./adr/0140-preparar-la-beta.md)); en el ensayo general de casa la
+  portada llega con zstd. En Vercel comprime Vercel. La caché de lo estático ya no hace falta: lo que
   había en `public/` —el vídeo de la portada— se fue, y lo que lo sustituye llega con
   huella en el nombre ([adr/0069](./adr/0069-la-portada-es-una-escena-de-pixel.md)).
 - **El límite de frecuencia en memoria** es por instancia. Con base de datos se
@@ -194,7 +192,10 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
 - **Los topes por dirección piden `TRUSTED_PROXY_HOPS`.** Sin ella no se cree
   `X-Forwarded-For` —la escribe el cliente— y todo el mundo comparte un contador
   ([DESPLIEGUE.md](./DESPLIEGUE.md#detrás-de-un-proxy-de-quién-es-cada-petición)).
-  **No se ha probado detrás de un proxy de verdad.**
+  Detrás del Caddy de `compose.produccion.yml`, en el ensayo general de casa, aguanta:
+  el sexto registro da 429 aunque cada uno traiga otro `X-Forwarded-For`
+  ([DESPLIEGUE.md](./DESPLIEGUE.md#el-ensayo-general-en-casa)). **En un servidor
+  público, todavía no.**
 - **El lienzo de componer es de quien mira, no de quien se sienta.** Se guarda en
   la IndexedDB de este navegador, uno por cuenta y uno para quien no ha entrado
   ([adr/0138](./adr/0138-el-lienzo-es-de-quien-mira.md)): salir de una cuenta ya no
