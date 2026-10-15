@@ -393,22 +393,22 @@ curso usa solo lo explicado antes. Es el motivo de que el Elemental empiece por 
 notas y no por los grados: no se puede hablar del quinto grado sin saber qué es una
 escala.
 
-Son **82 unidades en los mismos diez cursos** —48 de teoría, 15 de oído y 19 de
+Son **86 unidades en los mismos diez cursos** —48 de teoría, 19 de oído y 19 de
 tocar, 14 escalas y 5 arpegios— y una regla de orden: **la teoría antes que su
 práctica, y cada concepto detrás de lo que necesita**
 ([adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
 
-- **Elemental, Lenguaje Musical** (37 unidades). 1º, ocho: notas, la escala mayor
+- **Elemental, Lenguaje Musical** (40 unidades). 1º, nueve: notas, la escala mayor
   y tocarla, claves, figuras y compás, síncopa y anacrusa, tresillo y compás
-  compuesto, dinámica y articulación. 2º, seis: intervalos, su oído, el dictado
-  melódico, motivo y frase, periodo y forma de canción, y las armaduras con el
-  círculo de quintas. 3º, once: las tres menores (la natural, la armónica y la
+  compuesto, dinámica y articulación, y el dictado rítmico. 2º, siete: intervalos, su oído, el dictado
+  melódico, motivo y frase, periodo y forma de canción, la síncopa de oído, y las armaduras con el
+  círculo de quintas. 3º, doce: las tres menores (la natural, la armónica y la
   melódica, tocadas), la cromática y la de tonos, la teoría de pentatónicas y
-  blues y su práctica —con el blues mayor— y las formas clásicas. 4º, doce: las
+  blues y su práctica —con el blues mayor—, qué escala ha sonado y las formas clásicas. 4º, doce: las
   especies de tríada, los grados y su cifrado, el oído de ambos, el I, el IV y el V
   arpegiados, la relativa y la vecina de oído, el cifrado americano, los esquemas
   del pop y su oído, armonizar una melodía, transporte y cejilla, y el CAGED.
-- **Profesional, Armonía** (45 unidades). 1º, seis: funciones y su oído,
+- **Profesional, Armonía** (46 unidades). 1º, seis: funciones y su oído,
   cadencias y su oído, el modo menor con la cadencia andaluza, y analizar una
   canción. 2º, seis: inversiones, su oído y su arpegio, el enlace de acordes, las
   notas extrañas y la pedal. 3º, ocho: especies de séptima y la séptima de
@@ -418,8 +418,8 @@ práctica, y cada concepto detrás de lo que necesita**
   la plagal del rock con el bVII. 5º, nueve: napolitana y sextas aumentadas,
   sustituciones y su oído, rearmonizar, intervalos compuestos, tensiones, la
   escala de tonos tocada, los disminuidos y la modulación cromática y enarmónica.
-  6º, nueve: los siete modos, su oído, cinco tocados (dórico, frigio, mixolidio,
-  lidio y locrio), la escala de cada acorde y el jazz.
+  6º, diez: los siete modos, su oído, cinco tocados (dórico, frigio, mixolidio,
+  lidio y locrio) y esos modos enteros de oído, la escala de cada acorde y el jazz.
 
 Las pentatónicas y el blues no son de conservatorio, pero esto es para tocar, así
 que van donde ya se tiene la teoría que las explica
@@ -429,7 +429,7 @@ se toca en 3º del Elemental, junto a las menores, y por eso es gratis
 
 ### Lo que el dominio sabe hacer sonar y tocar
 
-- **Oído** (`ear.ts`): quince clases, una unidad cada una —intervalos, cualidad,
+- **Oído** (`ear.ts`): diecinueve clases, una unidad cada una —intervalos, cualidad,
   grado, función, círculo, cadencia, séptimas, préstamos, sustituciones, modos y,
   nuevas, **inversiones**, **especies de séptima**, **dominantes secundarias**,
   **esquemas de progresión** y **dictado melódico**—, de cinco a seis ejercicios cada
@@ -439,6 +439,16 @@ se toca en 3º del Elemental, junto a las menores, y por eso es gratis
   Los ejercicios que se refuerzan se **añaden al final** para no mover el sitio de
   lo que alguien ya falló. Lo fallado de oído vuelve a sonar en el repaso
   ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
+- **El ritmo y las escalas enteras se oyen**
+  ([adr/0134](./adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)). Un paso
+  `EarRitmo` es una lista de celdas con nombre (`CELDAS`), y cada celda da a la vez
+  el texto de la opción y los golpes que suenan. Antes del ritmo suena un compás
+  solo de pulso, que es la tónica dos octavas arriba; en 6/8 se pulsa a la negra con
+  puntillo. En un ritmo la negra dura 1,5 pulsos del reproductor para que el
+  tresillo no se monte con el mínimo de `scheduleEvents`. Las opciones se distinguen
+  por dónde caen los ataques y no solo por la duración. Un paso `EarEscala` suena
+  entera; la melódica nunca se pregunta bajando, y en los modos las opciones malas
+  comparten la tercera con la buena, así que el lidio y el mixolidio tienen tres.
 - **Tocar** (`scales.ts`, `arpegios.ts`): catorce escalas tocadas —las mayores y
   menores, las pentatónicas y el blues (con el mayor), los cinco modos, la de tonos—
   y cinco **arpegios** de los acordes de la tonalidad, escritos en grados y con su
@@ -459,6 +469,17 @@ sensible de Sol# menor es **F##** y no G. Escribir «F» en el primer caso repet
 la letra F con dos sonidos distintos. El mismo módulo nombra intervalos con ese
 criterio: do–mi es una tercera mayor, pero do–fa bemol es una cuarta disminuida, aunque
 suene igual.
+
+### El pentagrama dibujado
+
+Una pregunta de `Exercise` puede llevar un `pentagrama` (clave, notas y armadura),
+que calcula `core/music/pentagrama.ts` y pinta `ui/Pentagrama.tsx`. La nota es letra,
+alteración y octava, como en `spelling.ts`, y su `aria-label` no dice cuál es: diría
+la respuesta. Hay cuatro, al final de sus lecciones: la nota en clave de sol con
+hasta dos líneas adicionales, la nota en clave de fa, un intervalo y la armadura en
+clave de fa para preguntar la relativa. Van aparte del tope de preguntas de palabras,
+con un máximo de dos por lección
+([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).
 
 ### Cada unidad se presenta
 
@@ -494,6 +515,13 @@ la quinta disminuida pediría doble bemol (`bluesNote`), y el sustituto tritonal
 cifra por la nota a un tritono de la dominante, con bemol —D7 y no Ebb7 en Db—. Y
 el validador lee esos cifrados por su altura, así que `E#dim` y `Fdim` le valen
 igual.
+
+**La escala que se oye se escribe sobre la tónica enarmónica cuando la suya
+pediría doble alteración** (`escalaEscrita`): el Db menor se escribe como C# menor.
+Las menores de la propia tonalidad menor conservan su sensible doble, porque es la
+grafía de esa tonalidad: F## en Sol# menor armónica. Y **la octava se numera por la
+letra** (`octavaEscrita`): B#2 y Cb4, no la octava del sonido, que enseñaba «B#3»
+donde pedía B#2.
 
 En componer, el mástil y las notas de la escala también van por letras:
 `scaleNoteNames(tónica, escala, modo)` da una letra por grado, así que la menor

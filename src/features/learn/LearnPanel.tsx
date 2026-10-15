@@ -165,7 +165,7 @@ export function LearnPanel({
       <p className="text-text-muted text-base">
         {arpegio === undefined
           ? `${SCALES[scaleId].name} de ${exercise.steps[0]!.name}, subiendo y bajando.`
-          : `${ARPEGIOS[arpegio].nombre}: cada acorde de su nota más grave a la más aguda.`}{' '}
+          : `${ARPEGIOS[arpegio].nombre}: cada acorde nota a nota, empezando por la que va en el bajo. El micro oye qué nota es, no en qué octava: que la primera sea la más grave depende de ti.`}{' '}
         Cada nota cuenta cuando suena limpia y la sostienes un momento.
       </p>
 

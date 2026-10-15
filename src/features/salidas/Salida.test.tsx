@@ -5,6 +5,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { findUnit, type KeyMode } from '@core/music';
+
 import { Salida } from './Salida';
 import type { SalidaPropuesta, SalidaStepOut } from './contract';
 
@@ -29,6 +31,7 @@ function pintar(
   version: Partial<SalidaPropuesta> = {},
   suena = false,
   compas: number | null = null,
+  modo: KeyMode = 'major',
 ) {
   const onEscuchar = vi.fn();
   const onQuedarse = vi.fn();
@@ -45,6 +48,7 @@ function pintar(
         }}
         suena={suena}
         compas={compas}
+        modo={modo}
         onEscuchar={onEscuchar}
         onQuedarse={onQuedarse}
       />
@@ -308,5 +312,86 @@ describe('escucharla y quedarsela', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Quedarme con esta' }));
 
     expect(onQuedarse).toHaveBeenCalled();
+  });
+});
+
+/**
+ * La unidad que explica lo que propone la salida.
+ *
+ * Es lo que hace de aprender y componer una sola cosa: el préstamo que se propone
+ * aquí lo enseña una unidad, y el enlace lleva a ella sin buscarla. Qué unidad es
+ * lo decide y lo comprueba `core/music/la-unidad-que-lo-explica.ts`; aquí se
+ * defiende que se pinta, adónde lleva y que no se inventa ninguna.
+ */
+describe('la unidad que lo explica', () => {
+  const PRESTADO = paso({ degree: 'iv', symbol: 'Fm', from: 'IV', move: 'prestamo' });
+  const TRITONO = paso({ degree: 'bII', symbol: 'Db7', from: 'V', move: 'tritono' });
+  const SECUNDARIA = paso({ degree: 'V/ii', symbol: 'A7', from: 'vi', move: 'dominante' });
+  const titulo = (id: string) => findUnit(id)!.unit.title;
+
+  it('una salida con un préstamo lleva a la unidad de intercambio modal', () => {
+    pintar({ steps: [TUYO, PRESTADO] });
+
+    const enlace = screen.getByRole('link', { name: titulo('p3-prestados') });
+    expect(enlace).toHaveAttribute('href', '/aprender/p3-prestados');
+    expect(enlace.closest('p')).toHaveTextContent(
+      `Lo explica la unidad ${titulo('p3-prestados')}, en otra pestaña.`,
+    );
+  });
+
+  /**
+   * En otra pestaña porque las salidas no se guardan: ir a la unidad en esta tiraba
+   * las que ya estaban pedidas, y pedirlas otra vez gasta cupo.
+   */
+  it('se abre en otra pestaña, para no perder las salidas pedidas', () => {
+    pintar({ steps: [PRESTADO] });
+
+    const enlace = screen.getByRole('link');
+    expect(enlace).toHaveAttribute('target', '_blank');
+    expect(enlace).toHaveAttribute('rel', 'noopener');
+  });
+
+  it('con varias unidades se nombran todas, una vez cada una y en su orden', () => {
+    pintar({ steps: [PRESTADO, TRITONO, SECUNDARIA, PRESTADO] });
+
+    const enlaces = screen.getAllByRole('link');
+    expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual([
+      '/aprender/p3-prestados',
+      '/aprender/p4-sustituciones',
+      '/aprender/p4-secundarias',
+    ]);
+    expect(enlaces[0]!.closest('p')).toHaveTextContent(
+      `Lo explican las unidades ${titulo('p3-prestados')}, ${titulo('p4-sustituciones')} y ${titulo('p4-secundarias')}, en otra pestaña.`,
+    );
+  });
+
+  it('con dos, van unidas con «y» y sin coma', () => {
+    pintar({ steps: [PRESTADO, TRITONO] });
+
+    expect(screen.getAllByRole('link')[0]!.closest('p')).toHaveTextContent(
+      `Lo explican las unidades ${titulo('p3-prestados')} y ${titulo('p4-sustituciones')}, en otra pestaña.`,
+    );
+  });
+
+  /**
+   * El mismo movimiento es otra lección en menor: el v que pasa a V no es un
+   * préstamo, es la dominante de la armónica.
+   */
+  it('en menor, el mayor por menor lleva al modo menor y no al intercambio modal', () => {
+    pintar(
+      { steps: [paso({ degree: 'V', symbol: 'E', from: 'v', move: 'intercambio' })] },
+      false,
+      null,
+      'minor',
+    );
+
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/aprender/p1-menor-andaluza');
+  });
+
+  it('sin movimientos, o con uno que ninguna unidad cuenta, no hay enlace', () => {
+    pintar({ steps: [TUYO, NUEVO, paso({ degree: 'IV', from: 'I', move: 'cambio-rapido' })] });
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lo explica/)).not.toBeInTheDocument();
   });
 });

@@ -10,8 +10,11 @@
  * el componente no sabe de peticiones ni de cupos.
  */
 
+import Link from 'next/link';
+import { Fragment } from 'react';
+
 import { cifraCorta, enPulsos } from '@core/cifras';
-import { moveById, pathById } from '@core/music';
+import { moveById, pathById, unidadesQueLaExplican, type KeyMode } from '@core/music';
 import { Button } from '@ui/Button';
 
 import type { SalidaPropuesta, SalidaStepOut } from './contract';
@@ -51,11 +54,18 @@ export interface SalidaProps {
    * reproducción. Lo cazó un test.
    */
   readonly compas: number | null;
+  /**
+   * El modo de la tonalidad en la que suena: el mismo movimiento es teoría distinta
+   * en mayor y en menor (`unidadDelMovimiento`), y con él se elige qué unidad lo
+   * explica.
+   */
+  readonly modo: KeyMode;
   readonly onEscuchar: () => void;
   readonly onQuedarse: () => void;
 }
 
-export function Salida({ propuesta, suena, compas, onEscuchar, onQuedarse }: SalidaProps) {
+export function Salida({ propuesta, suena, compas, modo, onEscuchar, onQuedarse }: SalidaProps) {
+  const unidades = unidadesQueLaExplican(modo, propuesta.steps);
   // Dónde empieza cada parte dentro de la salida entera. **El compás que suena se
   // cuenta sobre la salida y cada parte numera los suyos desde cero**: comparando
   // los dos a pelo, con un cierre detrás de lo tuyo se encendía a la vez el
@@ -170,6 +180,33 @@ export function Salida({ propuesta, suena, compas, onEscuchar, onQuedarse }: Sal
           </ol>
         </div>
       ))}
+
+      {/* Lo que convierte aprender y componer en una sola cosa: el préstamo que
+            propone la salida lo enseña una unidad, y sin esto había que saber cuál
+            y buscarla a dos pantallas. **En otra pestaña**, porque las
+            salidas viven en este panel y no se guardan: ir a la unidad en esta
+            habría tirado las que ya están pedidas, y pedirlas otra vez gasta cupo.
+            No mira el plan: la página de la unidad ya dice si se puede entrar y por
+            qué, y quien ve salidas tiene el plan que incluye esas unidades. */}
+      {unidades.length > 0 && (
+        <p className="text-text-muted mt-3 text-base">
+          {unidades.length === 1 ? 'Lo explica la unidad ' : 'Lo explican las unidades '}
+          {unidades.map((unidad, orden) => (
+            <Fragment key={unidad.id}>
+              {orden > 0 && (orden === unidades.length - 1 ? ' y ' : ', ')}
+              <Link
+                href={`/aprender/${unidad.id}`}
+                target="_blank"
+                rel="noopener"
+                className="enlace"
+              >
+                {unidad.title}
+              </Link>
+            </Fragment>
+          ))}
+          , en otra pestaña.
+        </p>
+      )}
     </li>
   );
 }

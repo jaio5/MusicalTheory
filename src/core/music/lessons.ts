@@ -13,6 +13,7 @@ import { accidentalForKey, keySignature, relativeMajor, relativeMinor } from './
 import type { KeyMode } from './keys';
 import { keyName } from './keys';
 import { noteName, type PitchClass } from './notes';
+import type { PentagramaDibujado } from './pentagrama';
 import { SCALES } from './scales';
 import { LECCIONES_DE_ARMONIA } from './lecciones/armonia';
 import { LECCIONES_DE_ARMONIA_2 } from './lecciones/armonia-2';
@@ -355,6 +356,12 @@ export interface Exercise {
   readonly choices: readonly Choice[];
   /** Por qué la buena es la buena. Se enseña después de contestar. */
   readonly why: string;
+  /**
+   * Lo que hay que leer dibujado, si la pregunta es de leer: una clave, sus
+   * notas y su armadura. Son datos y no un dibujo —lo pinta `ui/Pentagrama`—,
+   * y el enunciado no nombra lo que se dibuja: eso es lo que se pregunta.
+   */
+  readonly pentagrama?: PentagramaDibujado;
 }
 
 /** Lo que se explica antes de preguntar, en la tonalidad de quien lee. */
@@ -794,6 +801,33 @@ function circleLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
         prompt: `Entre ${keyName(tonic, mode)} y ${vecina(fifthUp)}, ¿cuántas notas cambian?`,
         choices: choices('Una', ['Ninguna', 'Dos', 'Tres']),
         why: 'Una sola: cada paso por la rueda añade un sostenido o quita un bemol. Por eso son vecinas: comparten seis de sus siete notas.',
+      },
+      /*
+        **La armadura dibujada**, y al final porque el repaso guarda posiciones.
+
+        No repite la de arriba con dibujo: aquella pregunta por la tonalidad del
+        mismo modo, y esta por **la del otro**, la relativa, que es lo que hay
+        que hacer de verdad al abrir una partitura: ver la armadura y dudar entre
+        dos. Va en clave de fa para que la armadura se lea también ahí, dos
+        pasos más abajo que en la de sol. Entre las malas está la homónima —la
+        misma tónica en el otro modo—, que es el error de quien lee la armadura
+        y se olvida de bajar la tercera.
+      */
+      {
+        prompt: `¿De qué tonalidad ${relative.mode === 'major' ? 'mayor' : 'menor'} es esta armadura?`,
+        pentagrama: { clave: 'fa', notas: [], armadura: firma },
+        // Las cuatro con `vecina`, como la primera pregunta: con `keyName` cada
+        // una salía con su propia grafía, y con seis sostenidos dibujados una
+        // opción «Bb menor» se descartaba sin leer la armadura.
+        choices: choices(vecina(relative.tonic, relative.mode), [
+          vecina(up(relative.tonic, 7), relative.mode),
+          vecina(up(relative.tonic, 5), relative.mode),
+          vecina(tonic, relative.mode),
+        ]),
+        why:
+          mode === 'major' && cuantas > 0
+            ? `${comoSeSabe} Su relativa menor, una tercera menor por debajo, es ${keyName(relative.tonic, relative.mode)}.`
+            : comoSeSabe,
       },
     ],
   };

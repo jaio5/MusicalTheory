@@ -82,24 +82,24 @@ Alias: `@core/*`, `@audio/*`, `@media/*`, `@server/*`, `@state/*`, `@features/*`
 La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— está en
 [docs/ENCONTRAR-UN-FICHERO.md](docs/ENCONTRAR-UN-FICHERO.md); esto es lo que más se busca.
 
-| Busco...                                      | Está en                                                                                 |
-| --------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Teoría musical, y qué acorde proponer         | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                  |
-| Las salidas: motor, pantalla y ruta           | `core/music/salidas/` (`salidasPosibles`), `features/salidas/`, `app/api/salidas`       |
-| Detección de tono y de acordes                | `audio/autocorrelation.ts`, `chroma.ts` (`leerEspectro`, 0107)                          |
-| Medir el motor con grabaciones; leer un WAV   | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                    |
-| La canción: bloques, partes, lienzo           | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`       |
-| Lo que /componer pide al abrir, y lo diferido | `app/screens/componer/diferidos.tsx` (0058)                                             |
-| Decir que la canción vive en este navegador   | `features/songs/EnEsteNavegador.tsx` (0118)                                             |
-| La escala de una tonalidad, y cómo se lee     | `state/workspace.ts` (`escalaDeLaTonalidad`), `state/session-store.ts` (`selectEscala`) |
-| El recorrido de la primera visita             | `features/tour/` (`tramos.ts`, `seguir.ts`), `state/recorrido.ts`                       |
-| Retomar una unidad; saber si hay red          | `learn/sitio-en-la-unidad.ts` (0123), `learn/use-en-linea.ts`                           |
-| Por qué no abre el micro; cifras con coma     | `core/error-del-micro.ts`, `core/cifras.ts`                                             |
-| La cejilla de una forma de acorde             | `core/instrument/voicings.ts` (`cejillaDe`)                                             |
-| Una dirección que no existe                   | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                              |
-| La IA: rutas, llamada al modelo, qué cuesta   | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                            |
-| Planes, cupos, ingreso neto, pago anual       | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                       |
-| Cuentas, la edad para crearlas                | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                          |
+| Busco...                                               | Está en                                                                                      |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                       |
+| Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/`, `app/api/salidas`            |
+| Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `chroma.ts` (`leerEspectro`, 0107)                               |
+| Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                         |
+| La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`            |
+| Lo que /componer pide al abrir, y lo diferido          | `app/screens/componer/diferidos.tsx` (0058)                                                  |
+| Decir que la canción vive en este navegador            | `features/songs/EnEsteNavegador.tsx` (0118)                                                  |
+| La escala de una tonalidad, y cómo se lee              | `state/workspace.ts` (`escalaDeLaTonalidad`), `state/session-store.ts` (`selectEscala`)      |
+| El recorrido de la primera visita                      | `features/tour/` (`tramos.ts`, `seguir.ts`), `state/recorrido.ts`                            |
+| Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `learn/use-en-linea.ts`                                |
+| Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)     |
+| Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136) |
+| Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                   |
+| La IA: rutas, llamada al modelo, qué cuesta            | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                                 |
+| Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                            |
+| Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                               |
 
 **`/componer` es un banco de trabajo de áreas** con tres espacios, tres maneras de
 escribir la misma canción: `Tocando`, `Escribir` y `Ensayar`. **Se entra por
@@ -131,7 +131,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar  |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron       |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento treinta y tres |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento treinta y seis |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus
 descartadas; **cuando cambies comportamiento, actualiza el documento que lo

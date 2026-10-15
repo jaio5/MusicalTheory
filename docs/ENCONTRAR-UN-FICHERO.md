@@ -26,15 +26,15 @@ la derecha, menos sabe de la pantalla y más de la música.
 
 ## Las siete carpetas, en el orden en que se buscan
 
-| Carpeta                    | Qué hay                                              | Vas ahí cuando buscas                 |
-| -------------------------- | ---------------------------------------------------- | ------------------------------------- |
-| `src/app/`                 | Las catorce rutas y las nueve pantallas              | una **página**                        |
-| `src/features/`            | Las funciones grandes, una carpeta cada una          | **cómo se comporta** algo             |
-| `src/state/`               | Lo que se recuerda, y quién abre el micro            | **datos compartidos** entre pantallas |
-| `src/ui/`                  | Veinticinco piezas: botones, campos, avisos, paneles | una **pieza reutilizable**            |
-| `src/core/`                | Teoría musical, planes, mástil. **TypeScript puro**  | una **regla o un cálculo**            |
-| `src/audio/`, `src/media/` | Micrófono, análisis, metrónomo, grabar               | algo que **suena o graba**            |
-| `src/server/`              | Cuentas, base de datos, llamadas al modelo           | algo del **servidor**                 |
+| Carpeta                    | Qué hay                                             | Vas ahí cuando buscas                 |
+| -------------------------- | --------------------------------------------------- | ------------------------------------- |
+| `src/app/`                 | Las catorce rutas y las nueve pantallas             | una **página**                        |
+| `src/features/`            | Las funciones grandes, una carpeta cada una         | **cómo se comporta** algo             |
+| `src/state/`               | Lo que se recuerda, y quién abre el micro           | **datos compartidos** entre pantallas |
+| `src/ui/`                  | Veintiséis piezas: botones, campos, avisos, paneles | una **pieza reutilizable**            |
+| `src/core/`                | Teoría musical, planes, mástil. **TypeScript puro** | una **regla o un cálculo**            |
+| `src/audio/`, `src/media/` | Micrófono, análisis, metrónomo, grabar              | algo que **suena o graba**            |
+| `src/server/`              | Cuentas, base de datos, llamadas al modelo          | algo del **servidor**                 |
 
 ## La cadena: de una dirección a su código
 
@@ -144,6 +144,8 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | Las preguntas de teoría, por asignatura                         | `core/music/lecciones/` (`lenguaje`, `armonia`, `comun`, y las de 0128: `lenguaje-moderno`, `armonia-2`, `composicion`, `armonia-3`, `forma-y-guitarra`); `lessons.ts` |
 | Escribir cada nota con su letra, y nombrar intervalos           | `core/music/spelling.ts`                                                                                                                                               |
 | El dictado de intervalos y las demás clases de oído             | `core/music/ear.ts` (`EarKind`, `EarInversion`, adr/0044)                                                                                                              |
+| El dictado rítmico y las escalas enteras de oído, y su grafía   | `core/music/ear.ts` (`EarRitmo`, `CELDAS`, `EarEscala`, `escalaEscrita`, adr/0134)                                                                                     |
+| La octava de una nota con su letra (B#2, Cb4)                   | `core/music/notes.ts` (`octavaEscrita`)                                                                                                                                |
 | Los arpegios que se tocan, y la unidad de tocar (`PlayUnit`)    | `core/music/arpegios.ts`, `curriculum.ts`, `learn/exercise.ts` (`ejercicioDeLaUnidad`, adr/0130)                                                                       |
 | Hacer sonar una pregunta de oído, en la unidad y en el repaso   | `learn/Escuchar.tsx` (`useEscuchar`, adr/0131)                                                                                                                         |
 | El camino plegable por cursos y el icono de cada tipo           | `learn/LearnPath.tsx`, `learn/TipoDeUnidad.tsx` (adr/0133)                                                                                                             |
@@ -186,7 +188,9 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | Qué se estaba tocando en una toma, y qué motor la lee           | `core/music/capture.ts` (`PapelDeLaToma`)                                                                                                                              |
 | Ensayar lo escrito y puntuarlo                                  | `core/music/ensayo.ts` + `state/use-ensayo.ts`                                                                                                                         |
 | El reparto del banco: áreas, divisores, espacios                | `state/banco.ts`, `ui/Area`, `ui/Divisor`                                                                                                                              |
-| El pentagrama, y la clave de sol dibujada                       | `arrange/Staff.tsx` + `arrange/clef.ts`                                                                                                                                |
+| El pentagrama de la partitura, y las claves de sol y de fa      | `arrange/Staff.tsx` + `ui/clef.ts`                                                                                                                                     |
+| El pentagrama dibujado en una pregunta (`Exercise.pentagrama`)  | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (adr/0135)                                                                                                             |
+| La unidad que explica una salida de la IA                       | `core/music/la-unidad-que-lo-explica.ts`, `features/salidas/Salida.tsx` (adr/0136)                                                                                     |
 | Guardar y abrir tus canciones                                   | `features/songs/`, `src/app/api/canciones`                                                                                                                             |
 | Salidas de lo que tocas, y su verificación                      | `features/salidas/` (adr/0124)                                                                                                                                         |
 | Planes, permisos y si una unidad la abre el plan                | `src/core/billing/` (`plans.ts`, `access.ts`)                                                                                                                          |

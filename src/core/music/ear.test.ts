@@ -2,14 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { COURSES } from './curriculum';
 import {
+  CELDAS,
   EAR_KINDS,
   earExercises,
+  golpesDe,
   gradoDe,
   nombreDelIntervalo,
   programaDe,
+  ritmoEscrito,
   sonidoDe,
+  type Celda,
+  type EarEscala,
   type EarExercise,
   type EarKind,
+  type EarRitmo,
   type EarStep,
 } from './ear';
 import type { KeyMode } from './keys';
@@ -18,7 +24,9 @@ import { normalizePitchClass, pitchClassFromName, type PitchClass } from './note
 import { CONTENIDOS_DE_UNIDAD } from './presentaciones';
 import { scheduleProgression } from './playback';
 import { degreesFor } from './progressions';
-import { scaleNotes } from './scales';
+import { SCALES, scaleNotes, type ScaleId } from './scales';
+import { keyTonic, parseSpelledName, spelledName } from './spelling';
+import { msPerBeat } from './tempo';
 
 const C = pitchClassFromName('C');
 const Eb = pitchClassFromName('Eb');
@@ -33,6 +41,14 @@ const TONALIDADES = Array.from({ length: 12 }, (_, tonic) => tonic as PitchClass
 
 function esNotas(paso: EarStep): paso is { readonly notes: readonly number[] } {
   return typeof paso === 'object' && 'notes' in paso;
+}
+
+function esEscala(paso: EarStep): paso is EarEscala {
+  return typeof paso === 'object' && 'escala' in paso;
+}
+
+function esRitmo(paso: EarStep): paso is EarRitmo {
+  return typeof paso === 'object' && 'ritmo' in paso;
 }
 
 /** La buena de una pregunta. */
@@ -86,6 +102,10 @@ describe('los ejercicios de oído', () => {
               expect(nota, `${kind}: nota ${nota}`).toBeGreaterThanOrEqual(1);
               expect(nota, `${kind}: nota ${nota}`).toBeLessThanOrEqual(8);
             }
+            continue;
+          }
+          // Las escalas y los ritmos no son grados: tienen sus propias pruebas.
+          if (esEscala(paso) || esRitmo(paso)) {
             continue;
           }
           const grado = gradoDe(paso);
@@ -374,7 +394,16 @@ describe('en las veinticuatro tonalidades', () => {
   it('los acordes suenan igual que antes de que existiera programaDe', () => {
     // Los intervalos y el dictado suenan con notas sueltas, y las inversiones
     // cambian a propósito la nota de abajo: tienen sus propias pruebas.
-    const conNotasOBajo: readonly EarKind[] = ['interval', 'melody', 'inversions'];
+    // Las escalas y los ritmos hacen sonar muchas notas por paso.
+    const conNotasOBajo: readonly EarKind[] = [
+      'interval',
+      'melody',
+      'inversions',
+      'rhythm',
+      'syncopation',
+      'scales',
+      'modeScales',
+    ];
     for (const kind of CLASES.filter((clase) => !conNotasOBajo.includes(clase))) {
       for (const [tonic, mode] of TONALIDADES) {
         for (const ejercicio of earExercises(kind, tonic, mode)) {
@@ -1219,7 +1248,17 @@ describe('el dictado melódico', () => {
  */
 describe('las clases nuevas en el temario', () => {
   it('cada una tiene su unidad de oído, con su título y de dos a cuatro contenidos', () => {
-    for (const clase of ['inversions', 'melody', 'progressions', 'secondary', 'seventhKinds']) {
+    for (const clase of [
+      'inversions',
+      'melody',
+      'progressions',
+      'secondary',
+      'seventhKinds',
+      'rhythm',
+      'syncopation',
+      'scales',
+      'modeScales',
+    ]) {
       const unidad = COURSES.flatMap((curso) => curso.units).find(
         (unit) => unit.kind === 'ear' && unit.ear === clase,
       );
@@ -1230,5 +1269,322 @@ describe('las clases nuevas en el temario', () => {
       expect(CONTENIDOS_DE_UNIDAD[unidad!.id]!.length, clase).toBeGreaterThanOrEqual(2);
       expect(CONTENIDOS_DE_UNIDAD[unidad!.id]!.length, clase).toBeLessThanOrEqual(4);
     }
+  });
+});
+
+/** Las celdas de un ritmo escrito en una opción, leídas por su nombre. */
+function celdasDe(texto: string): Celda[] {
+  return texto.split(' · ').map((nombre) => {
+    const celda = (Object.keys(CELDAS) as Celda[]).find((id) => CELDAS[id].nombre === nombre);
+    expect(celda, `«${nombre}» no es una celda`).toBeDefined();
+    return celda!;
+  });
+}
+
+/** Cuándo entra cada golpe que suena y lo que dura, en negras: lo que se oye de un ritmo. */
+function huella(celdas: readonly Celda[]): string {
+  let en = 0;
+  const suenan: string[] = [];
+  for (const golpe of golpesDe(celdas)) {
+    if (golpe.suena) suenan.push(`${en.toFixed(3)}+${golpe.negras.toFixed(3)}`);
+    en += golpe.negras;
+  }
+  return suenan.join(' ');
+}
+
+const negrasDe = (celdas: readonly Celda[]) =>
+  golpesDe(celdas).reduce((total, golpe) => total + golpe.negras, 0);
+
+/**
+ * El dictado rítmico: lo único de oído en el que la altura no importa y lo que se
+ * pregunta es **cuándo** entra cada golpe. Lo que tiene que cumplir es que la
+ * buena sea lo que suena y que ninguna mala suene igual que ella.
+ */
+describe('el dictado rítmico', () => {
+  const RITMICAS = ['rhythm', 'syncopation'] as const;
+
+  it('la buena es lo que suena, y cada opción es un compás que se distingue de oído', () => {
+    for (const kind of RITMICAS) {
+      for (const [tonic, mode] of TONALIDADES) {
+        for (const ejercicio of earExercises(kind, tonic, mode)) {
+          expect(ejercicio.degrees).toHaveLength(1);
+          const paso = ejercicio.degrees[0]!;
+          expect(esRitmo(paso), kind).toBe(true);
+          const { ritmo } = paso as EarRitmo;
+          expect(buena(ejercicio)).toBe(ritmoEscrito(ritmo));
+          expect(sonidoDe(paso, tonic, mode).symbol).toBe(ritmoEscrito(ritmo));
+
+          const opciones = ejercicio.choices.map((choice) => celdasDe(choice.text));
+          // Todas llenan el mismo compás que la buena: una opción con una parte de
+          // más se descartaría contando, no oyendo.
+          for (const opcion of opciones) {
+            expect(negrasDe(opcion), ejercicio.prompt).toBeCloseTo(negrasDe(ritmo));
+          }
+          // Y ninguna suena igual que otra: mismos golpes en el mismo sitio con la
+          // misma duración serían dos respuestas buenas.
+          const huellas = opciones.map(huella);
+          expect(new Set(huellas).size, ejercicio.prompt).toBe(huellas.length);
+          expect(opciones.length).toBe(4);
+        }
+      }
+    }
+  });
+
+  /*
+    En el ritmo simple, lo que distingue las opciones es dónde entran los golpes:
+    una negra con su silencio y una blanca empiezan en el mismo sitio, y en un
+    altavoz pequeño se oyen igual.
+  */
+  it('en el ritmo simple, las opciones se distinguen por dónde caen los ataques', () => {
+    const ataques = (celdas: readonly Celda[]) => {
+      let enNegras = 0;
+      const donde: number[] = [];
+      for (const golpe of golpesDe(celdas)) {
+        if (golpe.suena) donde.push(enNegras);
+        enNegras += golpe.negras;
+      }
+      return donde.join(',');
+    };
+    for (const ejercicio of earExercises('rhythm', C, 'major')) {
+      const huellas = ejercicio.choices.map((choice) => ataques(celdasDe(choice.text)));
+      expect(new Set(huellas).size, ejercicio.prompt).toBe(huellas.length);
+    }
+  });
+
+  it('el ritmo simple solo usa las figuras de su lección, y el otro trae lo que se sale del pulso', () => {
+    const celdas = (kind: EarKind) =>
+      new Set(
+        earExercises(kind, C, 'major').flatMap((ejercicio) =>
+          ejercicio.choices.flatMap((choice) => celdasDe(choice.text)),
+        ),
+      );
+    expect([...celdas('rhythm')].sort()).toEqual(
+      ['blanca', 'dosCorcheas', 'negra', 'puntillo', 'silencio'].sort(),
+    );
+    for (const nueva of ['sincopa', 'contratiempo', 'tresillo', 'negraYCorchea'] as const) {
+      expect(celdas('syncopation')).toContain(nueva);
+    }
+  });
+
+  it('primero un compás de pulso, y luego el ritmo con el pulso debajo', () => {
+    const porPulso = msPerBeat(100);
+    // Negra · negra · dos corcheas · negra, a pulso y medio la negra.
+    const ejercicio = earExercises('rhythm', C, 'major').find(
+      (candidato) => buena(candidato) === 'negra · negra · dos corcheas · negra',
+    )!;
+    const programa = programaDe(ejercicio, C, 'major', 100);
+    const pulso = programa.filter((paso) => paso.midis[0] === 84);
+    const ritmo = programa.filter((paso) => paso.midis[0] === 60);
+
+    expect(pulso.map((paso) => paso.startMs / porPulso)).toEqual([0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5]);
+    expect(ritmo.map((paso) => paso.startMs / porPulso)).toEqual([6, 7.5, 9, 9.75, 10.5]);
+    expect(ritmo.map((paso) => paso.durationMs / porPulso)).toEqual([1.5, 1.5, 0.75, 0.75, 1.5]);
+    // Todo suena a una sola altura: el pulso arriba y el ritmo en el Do central.
+    expect(programa.every((paso) => paso.midis.length === 1)).toBe(true);
+  });
+
+  it('los silencios no suenan, y una blanca dura lo que dos negras', () => {
+    const porPulso = msPerBeat(100);
+    const delRitmo = (texto: string) => {
+      const ejercicio = earExercises('rhythm', A, 'minor').find(
+        (candidato) => buena(candidato) === texto,
+      )!;
+      return programaDe(ejercicio, A, 'minor', 100).filter((paso) => paso.midis[0] === 60 + A);
+    };
+    const conSilencios = delRitmo('negra · silencio de negra · negra · silencio de negra');
+    expect(conSilencios.map((paso) => paso.startMs / porPulso)).toEqual([6, 9]);
+    expect(delRitmo('blanca · negra · negra')[0]!.durationMs / porPulso).toBe(3);
+  });
+
+  it('el seis por ocho marca el pulso cada negra con puntillo', () => {
+    const porPulso = msPerBeat(100);
+    for (const ejercicio of earExercises('syncopation', C, 'major')) {
+      const paso = ejercicio.degrees[0] as EarRitmo;
+      const pulso = programaDe(ejercicio, C, 'major', 100).filter(
+        (evento) => evento.midis[0] === 84,
+      );
+      const entre = (pulso[1]!.startMs - pulso[0]!.startMs) / porPulso;
+      // La negra dura pulso y medio: en el compuesto el pulso es negra y media.
+      expect(entre, ejercicio.prompt).toBeCloseTo(paso.compuesto === true ? 2.25 : 1.5);
+      // Un compás de entrada y uno de ritmo, con los mismos pulsos.
+      const pulsos = negrasDe(paso.ritmo) / (paso.compuesto === true ? 1.5 : 1);
+      expect(pulso).toHaveLength(2 * pulsos);
+    }
+  });
+
+  it('ningún golpe se monta encima del siguiente, ni en el tresillo', () => {
+    for (const kind of RITMICAS) {
+      for (const ejercicio of earExercises(kind, C, 'major')) {
+        const ritmo = programaDe(ejercicio, C, 'major', 100).filter((paso) => paso.midis[0] === 60);
+        for (let i = 1; i < ritmo.length; i += 1) {
+          const anterior = ritmo[i - 1]!;
+          expect(anterior.startMs + anterior.durationMs, ejercicio.prompt).toBeLessThanOrEqual(
+            ritmo[i]!.startMs + 0.001,
+          );
+        }
+      }
+    }
+  });
+});
+
+/** Cómo se llama cada escala en las opciones, para leerlas de vuelta. */
+function escalaDelTexto(texto: string): ScaleId {
+  if (texto === 'Jónico, el mayor') return 'major';
+  if (texto === 'Eólico, el menor natural') return 'naturalMinor';
+  const escala = (Object.keys(SCALES) as ScaleId[]).find((id) => SCALES[id].name === texto);
+  expect(escala, `«${texto}» no es una escala`).toBeDefined();
+  return escala!;
+}
+
+/**
+ * Qué escala ha sonado: la buena es su nombre, y lo que suena son sus notas a su
+ * altura, desde la tónica hasta la octava.
+ */
+describe('las escalas enteras, de oído', () => {
+  const DE_ESCALAS = ['scales', 'modeScales'] as const;
+
+  it('suena la escala que dice la buena, nota a nota y a su altura, en las veinticuatro', () => {
+    for (const kind of DE_ESCALAS) {
+      for (const [tonic, mode] of TONALIDADES) {
+        for (const ejercicio of earExercises(kind, tonic, mode)) {
+          const paso = ejercicio.degrees[0]!;
+          expect(ejercicio.degrees).toHaveLength(1);
+          expect(esEscala(paso)).toBe(true);
+          const { escala, bajando } = paso as EarEscala;
+          expect(escalaDelTexto(buena(ejercicio)), `${kind} en ${tonic} ${mode}`).toBe(escala);
+
+          const subiendo = [...SCALES[escala].intervals, 12].map((s) => 60 + tonic + s);
+          const alturas = programaDe(ejercicio, tonic, mode, 100).map((nota) => nota.midis);
+          expect(alturas).toEqual(
+            (bajando === true ? [...subiendo].reverse() : subiendo).map((midi) => [midi]),
+          );
+        }
+      }
+    }
+  });
+
+  it('ninguna mala tiene las mismas notas que la buena', () => {
+    for (const kind of DE_ESCALAS) {
+      for (const ejercicio of earExercises(kind, C, 'major')) {
+        const notas = ejercicio.choices.map((choice) =>
+          scaleNotes(C, escalaDelTexto(choice.text)).join(','),
+        );
+        expect(new Set(notas).size, ejercicio.prompt).toBe(notas.length);
+      }
+    }
+  });
+
+  it('cada nota lleva la letra de su grado: una letra por nota en las veinticuatro', () => {
+    for (const kind of DE_ESCALAS) {
+      for (const [tonic, mode] of TONALIDADES) {
+        for (const ejercicio of earExercises(kind, tonic, mode)) {
+          const nombres = sonidoDe(ejercicio.degrees[0]!, tonic, mode).symbol.split(' ');
+          // Sin la octava, que repite la tónica. La de blues no cuenta: su nota de
+          // paso comparte letra con la quinta a propósito (`bluesNote`).
+          const letras = nombres.slice(0, -1).map((nombre) => nombre.charAt(0));
+          if ((ejercicio.degrees[0] as EarEscala).escala !== 'blues') {
+            expect(new Set(letras).size, nombres.join(' ')).toBe(letras.length);
+          }
+          expect(nombres[0]).toBe(nombres.at(-1));
+          expect(ejercicio.why).toContain(nombres.join(' '));
+        }
+      }
+    }
+  });
+
+  it('en Do, la armónica sube con su sensible, y en Sol# menor la sensible es F##', () => {
+    const armonica = (tonic: PitchClass, mode: KeyMode) =>
+      earExercises('scales', tonic, mode).find(
+        (ejercicio) =>
+          buena(ejercicio) === 'Menor armónica' &&
+          (ejercicio.degrees[0] as EarEscala).bajando !== true,
+      )!;
+    expect(sonidoDe(armonica(C, 'major').degrees[0]!, C, 'major').symbol).toBe('C D Eb F G Ab B C');
+    const Gs = pitchClassFromName('G#');
+    expect(sonidoDe(armonica(Gs, 'minor').degrees[0]!, Gs, 'minor').symbol).toBe(
+      'G# A# B C# D# E F## G#',
+    );
+  });
+
+  /*
+    Una escala de otro modo sobre la tónica de quien estudia puede pedir dobles
+    alteraciones —Db menor lleva Bbb—, y entonces se escribe sobre la enarmónica.
+    Las únicas dobles que quedan son las sensibles de la propia tonalidad menor.
+  */
+  it('ninguna escala lleva dobles alteraciones, salvo la sensible de la propia menor', () => {
+    const PROPIAS: readonly ScaleId[] = ['naturalMinor', 'harmonicMinor', 'melodicMinor'];
+    for (const kind of DE_ESCALAS) {
+      for (const [tonic, mode] of TONALIDADES) {
+        for (const ejercicio of earExercises(kind, tonic, mode)) {
+          const paso = ejercicio.degrees[0] as EarEscala;
+          const nombres = sonidoDe(paso, tonic, mode).symbol.split(' ');
+          const conDobles = nombres.some((nombre) => /##|bb/.test(nombre));
+          const donde = `${paso.escala} en ${tonic} ${mode}`;
+          if (mode === 'minor' && PROPIAS.includes(paso.escala)) {
+            // La tónica es la de la tonalidad, aunque la sensible pida una doble.
+            expect(nombres[0], donde).toBe(spelledName(keyTonic(tonic, mode)));
+          } else {
+            expect(conDobles, `${donde}: ${nombres.join(' ')}`).toBe(false);
+          }
+          // Lo que suena no cambia: la tónica escrita es la misma tecla.
+          expect(parseSpelledName(nombres[0]!).pitch, donde).toBe(tonic);
+        }
+      }
+    }
+  });
+
+  it('en Re bemol mayor la menor se escribe desde C#, y en Re# menor la mayor desde Eb', () => {
+    const escrita = (kind: EarKind, tonic: PitchClass, mode: KeyMode, escala: ScaleId) => {
+      const ejercicio = earExercises(kind, tonic, mode).find(
+        (candidato) => (candidato.degrees[0] as EarEscala).escala === escala,
+      )!;
+      return { ejercicio, symbol: sonidoDe(ejercicio.degrees[0]!, tonic, mode).symbol };
+    };
+    const Db = pitchClassFromName('Db');
+    const Ds = pitchClassFromName('D#');
+
+    const menor = escrita('scales', Db, 'major', 'naturalMinor');
+    expect(menor.symbol).toBe('C# D# E F# G# A B C#');
+    // El porqué nombra las notas con la misma tónica que el símbolo.
+    expect(menor.ejercicio.why).toContain('la tercera, E,');
+
+    expect(escrita('scales', Ds, 'minor', 'major').symbol).toBe('Eb F G Ab Bb C D Eb');
+    expect(escrita('modeScales', Ds, 'minor', 'lydian').symbol).toBe('Eb F G A Bb C D Eb');
+    // La armónica de su propia tonalidad no se toca: su sensible es C##.
+    expect(escrita('scales', Ds, 'minor', 'harmonicMinor').symbol).toBe('D# E# F# G# A# B C## D#');
+  });
+
+  it('la melódica no se pregunta bajando, que el conservatorio la baja natural', () => {
+    for (const kind of DE_ESCALAS) {
+      for (const ejercicio of earExercises(kind, C, 'major')) {
+        const { bajando } = ejercicio.degrees[0] as EarEscala;
+        if (bajando === true) {
+          expect(ejercicio.choices.map((choice) => choice.text)).not.toContain('Menor melódica');
+        }
+      }
+    }
+  });
+
+  it('cada unidad pregunta lo que ya enseña el temario en ese punto', () => {
+    const preguntadas = (kind: EarKind) =>
+      new Set(
+        earExercises(kind, C, 'major').flatMap((ejercicio) =>
+          ejercicio.choices.map((choice) => escalaDelTexto(choice.text)),
+        ),
+      );
+    expect([...preguntadas('scales')].sort()).toEqual(
+      [
+        'major',
+        'naturalMinor',
+        'harmonicMinor',
+        'melodicMinor',
+        'majorPentatonic',
+        'minorPentatonic',
+        'blues',
+      ].sort(),
+    );
+    expect([...preguntadas('modeScales')].sort()).toEqual(
+      ['major', 'naturalMinor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'].sort(),
+    );
   });
 });

@@ -207,6 +207,9 @@ export const COURSES: readonly Course[] = [
       play('e1-escala', 'La escala mayor, entera', 'major'),
       theory('e1-claves', 'El pentagrama y las claves', 'claves'),
       theory('e1-ritmo', 'Figuras, silencios y compás', 'ritmo'),
+      // Pegada a las figuras, que es lo único que pregunta: la síncopa, el
+      // tresillo y el seis por ocho se oyen en 2.º, con el compás simple ya oído.
+      ear('e1-oido-ritmo', 'Dictado rítmico: qué ritmo sonó', 'rhythm'),
       theory('e2-sincopa', 'Síncopa, contratiempo y anacrusa', 'sincopa'),
       theory('e3-compuesto', 'Tresillo, swing y compás compuesto', 'compuesto'),
       // Detrás de figuras y compás, que es sobre lo que se escriben sus signos, y
@@ -229,6 +232,9 @@ export const COURSES: readonly Course[] = [
       theory('e2-intervalos', 'Medir un intervalo', 'intervalos'),
       ear('e2-oido-intervalos', 'Reconocer intervalos de oído', 'interval'),
       ear('e2-oido-melodia', 'Dictado melódico: qué notas sonaron', 'melody'),
+      // El otro dictado, junto al melódico: lo que se sale del pulso, que la teoría
+      // de 1.º explica y aquí se oye un curso después del ritmo simple.
+      ear('e2-oido-sincopa', 'Síncopa, tresillo y 6/8, de oído', 'syncopation'),
       theory('e2-motivo-y-frase', 'Motivo y frase', 'motivoYFrase'),
       theory('e3-periodo-y-forma', 'Periodo y forma de canción', 'periodoYForma'),
       theory('e3-rueda', 'Armaduras y círculo de quintas', 'circle'),
@@ -240,7 +246,7 @@ export const COURSES: readonly Course[] = [
     year: 3,
     title: 'El modo menor y otras escalas',
     summary:
-      'Las tres escalas menores, la cromática, las pentatónicas y el blues, primero cómo se hacen y luego tocadas, y las formas clásicas, de la binaria al rondó.',
+      'Las tres escalas menores, la cromática, las pentatónicas y el blues, primero cómo se hacen, luego tocadas y oídas, y las formas clásicas, de la binaria al rondó.',
     // Cada escala se toca detrás de su teoría: las tres menores detrás de
     // `e3-menores`, y las pentatónicas y el blues detrás de `e4-escalas`, que
     // necesita la relativa y por eso no puede ir antes que las menores.
@@ -255,6 +261,8 @@ export const COURSES: readonly Course[] = [
       play('e4-pentatonica', 'La pentatónica menor', 'minorPentatonic'),
       play('e4-blues', 'La de blues, con su quinta bemol', 'blues'),
       play('e3-blues-mayor', 'El blues mayor, con la tercera de paso', 'majorBlues'),
+      // Detrás de todas las que pregunta, explicadas y ya tocadas.
+      ear('e3-oido-escalas', 'Qué escala ha sonado', 'scales'),
       // Detrás del periodo (2.º) y de las menores: la binaria se va a la
       // dominante en mayor y a la relativa mayor en menor, y eso pide las dos.
       theory('e3-formas-clasicas', 'Binaria, ternaria, rondó y variaciones', 'formasClasicas'),
@@ -407,6 +415,8 @@ export const COURSES: readonly Course[] = [
       play('p3-mixolidio', 'El mixolidio, de donde sale el bVII', 'mixolydian'),
       play('p6-lidio', 'El lidio, el mayor con la cuarta que sube', 'lydian'),
       play('p6-locrio', 'El locrio, sobre una tónica disminuida', 'locrian'),
+      // Detrás de los cinco tocados: se oyen enteros, como se acaban de tocar.
+      ear('p6-oido-modos', 'Los modos enteros, de oído', 'modeScales'),
       // Detrás de los siete modos, ya tocados, porque los pone uno sobre cada
       // cuatríada; y el jazz cierra el temario: usa el ii–V, las secundarias y la
       // escala de cada acorde.

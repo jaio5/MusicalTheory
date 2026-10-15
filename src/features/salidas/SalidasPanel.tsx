@@ -797,6 +797,9 @@ export function SalidasPanel({
               propuesta={propuesta}
               suena={sonando?.propuesta === propuesta}
               compas={sonando?.step ?? null}
+              /* v8 ignore start -- sin tonalidad no hay salidas que pintar */
+              modo={activeKey?.mode ?? 'major'}
+              /* v8 ignore stop */
               onEscuchar={() => void escuchar(propuesta)}
               onQuedarse={() => use(propuesta)}
             />

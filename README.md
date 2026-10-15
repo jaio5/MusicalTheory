@@ -19,7 +19,7 @@ Cada pantalla hace una cosa:
 - **Aprender** — el camino: diez cursos en dos grados, en unidades cortas con su meta
   del día y su racha. **Empiezas por el nivel que quieras**: si ya sabes teoría, eliges
   el curso por el que entras. Las preguntas se escriben en la tonalidad en la que estés
-  y lo que falles vuelve para repasarlo; diecinueve de las ochenta y dos
+  y lo que falles vuelve para repasarlo; diecinueve de las ochenta y seis
   unidades son de tocar —escalas y arpegios—, validadas por el micro.
 - **Profesor** — pregunta lo que sea de teoría y te lo explica en tres frases con los
   acordes de tu tonalidad.

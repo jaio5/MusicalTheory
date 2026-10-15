@@ -8,6 +8,7 @@ import {
   frequencyToMidi,
   midiToFrequency,
   midiToOctave,
+  octavaEscrita,
   noteName,
   normalizePitchClass,
   pitchClassFromName,
@@ -108,6 +109,16 @@ describe('nombres y clases de altura', () => {
     expect(midiToOctave(69)).toBe(4);
     expect(midiToOctave(71)).toBe(4);
     expect(midiToOctave(72)).toBe(5);
+  });
+});
+
+describe('la octava escrita', () => {
+  it('cuenta por la letra y no por la altura', () => {
+    expect(octavaEscrita('B#', 48)).toBe(2);
+    expect(octavaEscrita('Cb', 59)).toBe(4);
+    expect(octavaEscrita('C##', 50)).toBe(3);
+    expect(octavaEscrita('Dbb', 60)).toBe(4);
+    expect(octavaEscrita('E', 64)).toBe(4);
   });
 });
 

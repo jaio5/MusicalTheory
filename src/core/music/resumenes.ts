@@ -20,6 +20,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'El pentagrama dice la altura de una nota por el sitio en el que cae, y la clave dice qué nota es cada sitio.',
   'e1-ritmo':
     'La otra mitad de la música es cuánto dura cada sonido. Las figuras lo dicen, y el compás las agrupa.',
+  'e1-oido-ritmo':
+    'Primero suena el pulso y luego un compás de ritmo sobre una nota, y hay que decir cuál de los ritmos escritos era. Es el dictado rítmico, con las figuras que acabas de ver.',
   'e2-sincopa':
     'El ritmo no es solo cuánto dura cada nota, sino en qué parte del pulso cae. Lo que suena donde no se espera es lo que hace que una canción empuje.',
   'e3-compuesto':
@@ -33,6 +35,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suenan dos notas de tu tonalidad y hay que decir qué intervalo forman. Es por donde empieza el oído: un acorde son intervalos apilados.',
   'e2-oido-melodia':
     'Suena la casa y luego unas pocas notas de tu escala, y hay que decir cuáles eran. Es el dictado del conservatorio, con las respuestas a la vista.',
+  'e2-oido-sincopa':
+    'El mismo dictado, ahora con lo que se sale del pulso: la síncopa, el contratiempo, el tresillo y el seis por ocho. Se oyen contra el pulso, que sigue sonando.',
   'e2-motivo-y-frase':
     'Una melodía no se inventa nota a nota: se coge una idea corta, se repite, se varía, y con eso se arman frases que preguntan y contestan.',
   'e3-periodo-y-forma':
@@ -59,6 +63,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
   'e4-blues': 'La pentatónica menor con una nota de paso: la quinta disminuida, la «blue note».',
   'e3-blues-mayor':
     'La pentatónica mayor con una nota de paso: la tercera menor, que se toca rozando la mayor. Es el blues que suena alegre.',
+  'e3-oido-escalas':
+    'Suena una escala entera desde tu tónica y hay que decir cuál es. Las menores se parecen mucho: lo que las separa es una o dos notas, y eso es lo que hay que oír.',
   'e3-formas-clasicas':
     'Las obras se ordenan con unos pocos planos: dos partes, una vuelta, un estribillo que regresa o un tema que se transforma. La canción los usa todos.',
   // 4º de Elemental: Los acordes de la tonalidad
@@ -134,7 +140,7 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
   'p4-oido-secundarias':
     'Antes de un acorde puede sonar su propia dominante, con una nota que no es de la tonalidad. Aquí hay que oír si está o si suena el acorde de casa.',
   'p4-arpegio-secundaria':
-    'La dominante de la dominante, su resolución y la vuelta a casa, nota a nota. La nota de fuera se toca, y es la sensible del acorde que viene.',
+    'La dominante de la dominante, su resolución y la vuelta a casa, nota a nota. Lo de fuera se toca: la sensible del acorde que viene y, en menor, también el sexto grado elevado.',
   'p4-modulacion':
     'Modular es cambiar de tónica de verdad, no un momento. Se va casi siempre a una tonalidad vecina, y se hace por un acorde que pertenece a las dos.',
   'p3-prestados':
@@ -173,6 +179,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
   'p6-lidio': 'Un mayor con la cuarta aumentada. Tócalo y escucha cómo esa cuarta no baja.',
   'p6-locrio':
     'Un menor con la segunda y la quinta bemoles. Sin quinta justa la tónica no asienta, y por eso casi nadie compone en él.',
+  'p6-oido-modos':
+    'Suena un modo entero desde tu tónica, como los acabas de tocar, y hay que decir cuál es. Cada uno se reconoce por una nota: la que lo separa del mayor o del menor.',
   'p6-acorde-escala':
     'Sobre cada acorde de la tonalidad cabe una escala: sus mismas notas empezando por la fundamental. Saber cuál es dice qué se puede tocar encima, y qué nota le da su color.',
   'p6-jazz':

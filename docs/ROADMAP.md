@@ -204,8 +204,8 @@ Lo que queda, en el orden en que se hace:
 
 ## 5. Que aprender y componer sean lo mismo
 
-- **Tocar un acorde entero sigue bloqueado.** El temario tiene 82 unidades —48 de
-  teoría, 15 de oído y 19 de tocar— y sigue ordenado como el conservatorio
+- **Tocar un acorde entero sigue bloqueado.** El temario tiene 86 unidades —48 de
+  teoría, 19 de oído y 19 de tocar— y sigue ordenado como el conservatorio
   ([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md),
   [adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
   Los cursos de acordes se tocan **arpegiados**
@@ -213,20 +213,18 @@ Lo que queda, en el orden en que se hace:
   plaqueado lo valida el croma, y el croma falla hoy con una guitarra de verdad.
   **Esto se desbloquea arreglando el motor**, que es lo primero de esta misma
   lista.
-- **El oído sobre escalas pide hacer sonar una melodía entera**, y un ejercicio de
-  oído sabe hacer sonar acordes, notas sueltas y el dictado melódico de seis notas.
-  Una escala entera es otra máquina. Y **el dictado rítmico no suena**: el ritmo se
-  explica y se pregunta con palabras, sin una pregunta que haga sonar un patrón.
-- **Leer una nota en un pentagrama dibujado dentro de la unidad** es el paso que
-  falta de la lectura: hoy la teoría de claves se pregunta con palabras.
-- **Las quince unidades de oído no se han probado con oídos ajenos**
-  ([adr/0022](./adr/0022-aprender-de-oido.md)). Los ejercicios suenan con
+- **Las diecinueve unidades de oído no se han probado con oídos ajenos**
+  ([adr/0022](./adr/0022-aprender-de-oido.md)); las cuatro últimas, de ritmo y
+  escalas, solo pasaron la medida a ciegas (288 ritmos y 336 escalas y modos). Los ejercicios suenan con
   osciladores, no con una guitarra, y no se sabe si distinguir un `IVmaj7` de un
   `V7` con ese timbre es más fácil o más difícil que con el instrumento de verdad.
-  **Y los arpegios no pasaron por medida a ciegas**: los cubren sus tests, no un
-  lector ni una guitarra.
+  Los arpegios pasaron una medida a ciegas (120 casos, sin fallos de teoría), pero
+  no una guitarra: el acorde plaqueado sigue bloqueado por el croma.
 - **Lo que ya no falta**: el ritmo y la lectura se explican en la teoría (figuras,
-  síncopa, compuesto, claves, expresión); el oído trae inversiones, especies de
+  síncopa, compuesto, claves, expresión) y se preguntan también con un pentagrama
+  dibujado ([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)); el
+  ritmo y las escalas enteras se oyen
+  ([adr/0134](./adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)); el oído trae inversiones, especies de
   séptima, secundarias, esquemas y dictado melódico; los acordes se tocan
   arpegiados; y **el repaso hace sonar lo fallado de oído**
   ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
@@ -238,11 +236,11 @@ Lo que queda, en el orden en que se hace:
   entrenamiento suelto se descartó para no duplicar la meta diaria y la racha; si
   se hace, lo que tiene que compartir con el camino es exactamente esa racha.
 
-Las dos mitades del corazón funcionan por separado y todavía no se hablan.
+Las dos mitades del corazón ya se hablan en un sentido: una salida de la IA enlaza
+la unidad que la explica
+([adr/0136](./adr/0136-las-salidas-enlazan-la-unidad-que-las-explica.md)). Lo que
+falta es lo que devuelve el modelo y lo que sabe una parte:
 
-- **Las lecciones no explican lo que propone la IA.** Cuando una salida declara
-  un préstamo modal, la unidad que lo enseña está a dos pantallas y hay que
-  buscarla. Enlazarlas es lo que convierte dos productos en uno.
 - **Componer ya cuenta, y lo que devuelve el modelo con el papel puesto no está
   medido.** Cuatro hechos suman a la meta del día y mantienen la racha
   ([adr/0028](./adr/0028-componer-tambien-cuenta.md)), y una parte dice ahora si

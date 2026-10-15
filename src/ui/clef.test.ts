@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { BOLITA, CLAVE_DE_SOL, contornoDeTrazo, ESPACIO_CLAVE, TRAZO } from './clef';
+import {
+  BOLITA,
+  CABEZA_DE_FA,
+  CLAVE_DE_FA,
+  CLAVE_DE_SOL,
+  contornoDeTrazo,
+  ESPACIO_CLAVE,
+  PUNTOS_DE_FA,
+  TRAZO,
+  TRAZO_DE_FA,
+} from './clef';
 
 /**
  * La clave de sol.
@@ -99,5 +109,35 @@ describe('lo que la clave tiene que cumplir', () => {
 
   it('es más alta que ancha, como cualquier clave de sol', () => {
     expect(abajo - arriba).toBeGreaterThan((derecha - izquierda) * 2);
+  });
+});
+
+describe('la clave de fa', () => {
+  const PUNTOS_FA = puntosDe(CLAVE_DE_FA);
+  const arribaFa = Math.min(...PUNTOS_FA.map(([, y]) => y));
+  const abajoFa = Math.max(...PUNTOS_FA.map(([, y]) => y));
+
+  it('es otro trazo cerrado de la misma pluma', () => {
+    expect(CLAVE_DE_FA.startsWith('M ')).toBe(true);
+    expect(CLAVE_DE_FA.match(/M /g)).toHaveLength(1);
+    expect(CLAVE_DE_FA).toBe(contornoDeTrazo(TRAZO_DE_FA));
+  });
+
+  // Lo que la hace ser de fa: la cabeza en la línea y un punto a cada lado de ella.
+  it('la cabeza va sobre la línea del Fa y los puntos, uno en cada espacio de al lado', () => {
+    expect(Math.abs(CABEZA_DE_FA.y)).toBeLessThan(ESPACIO_CLAVE * 0.2);
+    const [arriba, abajo] = PUNTOS_DE_FA;
+    expect(arriba.y).toBe(-ESPACIO_CLAVE / 2);
+    expect(abajo.y).toBe(ESPACIO_CLAVE / 2);
+    // A la derecha del trazo, no encima de él.
+    expect(arriba.x - arriba.r).toBeGreaterThan(Math.max(...PUNTOS_FA.map(([x]) => x)));
+  });
+
+  it('va de la quinta línea a la segunda, sin salirse del pentagrama', () => {
+    // Del Fa a la quinta hay un espacio, y a la segunda, dos.
+    expect(-arribaFa / ESPACIO_CLAVE).toBeGreaterThan(0.9);
+    expect(-arribaFa / ESPACIO_CLAVE).toBeLessThan(1.4);
+    expect(abajoFa / ESPACIO_CLAVE).toBeGreaterThan(2);
+    expect(abajoFa / ESPACIO_CLAVE).toBeLessThan(2.8);
   });
 });

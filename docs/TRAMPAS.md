@@ -139,7 +139,7 @@ solas al arrancar.
   ([adr/0102](adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)).
   Lo mide `auditar-componer.mjs` del skill `arrancar`.
 - **El grabado se mide en espacios de pentagrama**, y las invariantes de la clave
-  las fija `arrange/clef.test.ts`
+  las fija `ui/clef.test.ts`
   ([adr/0029](adr/0029-la-partitura-se-dibuja-aqui.md)).
 - **Un bloque guarda un grado y una especie** —una séptima, o una de las seis
   simples: `quinta`, `sus2`, `sus4`, `dim`, `aug`, `menor`—, y quien lo traduce a
@@ -362,6 +362,22 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   `data-tour` de la interfaz lo busque algún paso: quitar uno sin quitar su paso, o
   al revés, rompe el test
   ([adr/0108](adr/0108-el-recorrido-sale-por-pantallas.md)).
+
+- **El oído de ritmo y de escalas tiene cuentas que no se tocan sin medir**: la
+  negra dura 1,5 pulsos del reproductor (el tresillo se montaría con el mínimo de
+  `scheduleEvents`), antes suena un compás de pulso, y una opción nueva se
+  distingue de las demás por dónde caen los ataques, que lo exige un test
+  ([adr/0134](adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)). Las escalas de
+  otro modo que pedirían doble alteración se escriben con `escalaEscrita`.
+- **La octava de una nota con alteración se numera por la letra**: `octavaEscrita`
+  y no `midiToOctave`, que daba «B#3» para B#2.
+- **Un pentagrama dibujado va al final de su lección y su `aria-label` no dice la
+  nota**; si se coloca delante, se mueven las posiciones del repaso
+  ([adr/0135](adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).
+- **Una salida de la IA enlaza su unidad por movimiento, modo y grado**
+  (`la-unidad-que-lo-explica.ts`), no por una tabla fija: un V–I no es una
+  secundaria. Un test lee la frase en la lección real
+  ([adr/0136](adr/0136-las-salidas-enlazan-la-unidad-que-las-explica.md)).
 
 ## Medir, contar y publicar
 

@@ -412,11 +412,19 @@ describe('lo que se falla', () => {
 
     // Sin la pausa entre pulsación y pulsación: son decenas, y con ella el test
     // pasaba de los cinco segundos en cuanto la máquina estaba ocupada.
+    //
+    // Y los botones se buscan por su texto, no por su papel: con diez preguntas
+    // son veinte búsquedas, y `getByRole` calcula el nombre accesible de cada
+    // botón en cada una. Medido suelto: 900 ms de búsquedas contra 14 por el
+    // texto, y el test pasaba de 1,9 s a 1,1. Con la suite al lado se multiplica
+    // por dos y medio, y a 4,8 s de cinco se caía por tiempo. Que las respuestas
+    // son botones con su nombre lo miran ya «sin plan, lo fallado de oido no se
+    // apunta» y los tests de `Question`.
     const usuario = userEvent.setup({ delay: null });
     for (const ejercicio of ejercicios) {
       const buena = ejercicio.choices.find((opcion) => opcion.correct)!;
-      await usuario.click(screen.getByRole('button', { name: buena.text }));
-      await usuario.click(screen.getByRole('button', { name: /Siguiente|Terminar la unidad/ }));
+      await usuario.click(screen.getByText(buena.text, { selector: 'button' }));
+      await usuario.click(screen.getByText(/Siguiente|Terminar la unidad/, { selector: 'button' }));
     }
 
     expect(screen.getByRole('link', { name: /Volver al camino/ })).toBeInTheDocument();

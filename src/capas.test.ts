@@ -24,10 +24,31 @@ let eslint: ESLint;
  *
  * Puesto aquí, con su plazo escrito, lo que se alarga es el arranque y los seis
  * tests miden lo suyo, que son unas decenas de milisegundos cada uno.
+ *
+ * **El fichero del calentamiento importa, por su nombre, lo que importan los
+ * tests.** Lo caro no es arrancar ESLint: es `import/no-cycle`, que la primera
+ * vez que ve un import recorre todo el grafo que cuelga de él —`@state/workspace`
+ * arrastra media aplicación— y lo guarda para los siguientes. Calentar con un
+ * fichero sin imports dejaba ese recorrido al primer test: siete segundos con la
+ * suite al lado, y «regla 1» se cayó por tiempo en dos de tres pasadas. Y por su
+ * nombre, no con `import '…'`: un import sin nombres no llena esa caché. Desde
+ * `app/`, que puede importar de todas las capas y no da avisos que despistar.
+ * `@features/recorder` no está porque no existe: los tests lo usan por el nombre.
  */
 beforeAll(async () => {
   eslint = new ESLint();
-  await eslint.lintText('export const nada = 1;\n', { filePath: 'src/core/prueba.ts' });
+  await eslint.lintText(
+    [
+      "import { pitchClassFromName } from '@core/music';",
+      "import { workspace } from '@state/workspace';",
+      "import { useAccount } from '@state/account';",
+      "import { users } from '@server/db/schema';",
+      "import { Aviso } from '@ui/Aviso';",
+      'export const todo = [pitchClassFromName, workspace, useAccount, users, Aviso];',
+      '',
+    ].join('\n'),
+    { filePath: 'src/app/calentar-eslint.ts' },
+  );
 }, 120_000);
 
 /** Los avisos de capas que ESLint da a un fichero que no existe en el disco. */

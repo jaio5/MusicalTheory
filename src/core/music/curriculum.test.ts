@@ -116,6 +116,11 @@ const LAS_QUE_HABIA = [
   'p3-arpegio-septimas',
   'p3-arpegio-ii-v-i',
   'p4-arpegio-secundaria',
+  // El oído que suena: el dictado rítmico y las escalas enteras.
+  'e1-oido-ritmo',
+  'e2-oido-sincopa',
+  'e3-oido-escalas',
+  'p6-oido-modos',
 ];
 
 /**
@@ -210,6 +215,31 @@ describe('el temario', () => {
         expect(puesto(arpegio), `${arpegio} detrás de ${id}`).toBeGreaterThan(puesto(id));
       }
     }
+  });
+
+  /**
+   * Lo que se oye va detrás de lo que lo explica: un dictado de síncopas sin saber
+   * qué es una síncopa, o un dórico de oído sin haberlo tocado, se contesta a
+   * ciegas.
+   */
+  it('el dictado rítmico y las escalas de oído van detrás de lo que preguntan', () => {
+    const puesto = (id: string) => UNIT_ORDER.indexOf(id);
+    const detras: Readonly<Record<string, readonly string[]>> = {
+      'e1-oido-ritmo': ['e1-ritmo'],
+      'e2-oido-sincopa': ['e1-oido-ritmo', 'e2-sincopa', 'e3-compuesto'],
+      'e3-oido-escalas': ['e3-menores', 'e4-escalas', 'e3-melodica', 'e4-blues'],
+      'p6-oido-modos': ['p5-modos', 'p5-dorico', 'p6-lidio', 'p6-locrio'],
+    };
+    for (const [oido, antes] of Object.entries(detras)) {
+      expect(puesto(oido), oido).toBeGreaterThan(-1);
+      for (const id of antes) {
+        expect(puesto(oido), `${oido} detrás de ${id}`).toBeGreaterThan(puesto(id));
+      }
+    }
+    // El ritmo simple, en el primer curso; lo que se sale del pulso, uno más tarde.
+    expect(findUnit('e1-oido-ritmo')!.course.id).toBe('elemental-1');
+    expect(findUnit('e2-oido-sincopa')!.course.id).toBe('elemental-2');
+    expect(findUnit('p6-oido-modos')!.course.grade).toBe('profesional');
   });
 
   it('un arpegio vale lo que una escala', () => {

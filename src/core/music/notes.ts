@@ -112,6 +112,21 @@ export function midiToOctave(midi: number): number {
   return Math.floor(Math.round(midi) / SEMITONES_PER_OCTAVE) - 1;
 }
 
+/**
+ * La octava de una nota tal como se escribe, que no siempre es la de su altura.
+ *
+ * La octava se numera por la letra: B#2 suena como C3 y Cb4 como B3. Con
+ * `midiToOctave` el repaso de arpegios enseñaba «B#3» en el G#7 de Fa# mayor, una
+ * octava por encima de lo que pedía. Se quita la alteración antes de contar.
+ */
+export function octavaEscrita(nombre: string, midi: number): number {
+  // Detrás de la letra solo hay sostenidos o bemoles: cada uno, un semitono.
+  const signos = [...nombre.slice(1)];
+  const alteracion =
+    signos.filter((signo) => signo === '#').length - signos.filter((signo) => signo === 'b').length;
+  return midiToOctave(midi - alteracion);
+}
+
 export function noteName(pitchClass: PitchClass, accidental: Accidental = 'sharp'): NoteName {
   const name = (accidental === 'flat' ? FLAT_NAMES : SHARP_NAMES)[pitchClass];
   if (name === undefined) {

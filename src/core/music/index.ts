@@ -8,6 +8,7 @@
 export * from './notes';
 export * from './scales';
 export * from './spelling';
+export * from './pentagrama';
 export * from './arpegios';
 export * from './lessons';
 export * from './ear';
@@ -42,3 +43,4 @@ export * from './playback';
 export * from './midi';
 export * from './copia-de-la-cancion';
 export * from './glossary';
+export * from './la-unidad-que-lo-explica';

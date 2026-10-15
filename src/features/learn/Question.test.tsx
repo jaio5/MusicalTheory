@@ -198,3 +198,37 @@ describe('las opciones parecen opciones', () => {
     );
   });
 });
+
+describe('una pregunta de leer', () => {
+  /*
+    La pregunta trae el pentagrama como datos y se dibuja aquí, entre el
+    enunciado y las opciones. Como el repaso pinta la misma `Question`, lo que
+    se falla leyendo vuelve dibujado.
+  */
+  it('dibuja su pentagrama, y una de palabras no dibuja ninguno', () => {
+    const leer: Exercise = {
+      prompt: '¿Qué nota es?',
+      pentagrama: { clave: 'fa', notas: [{ letter: 'F', alter: 0, octave: 3 }] },
+      choices: [
+        { text: 'Fa (F)', correct: true },
+        { text: 'Re (D)', correct: false },
+      ],
+      why: 'La clave de fa hace de la cuarta línea un Fa.',
+    };
+    const props = {
+      position: 1,
+      total: 1,
+      lastLabel: 'Terminar',
+      onAnswered: () => {},
+      onNext: () => {},
+    };
+    const { rerender } = render(<Question exercise={leer} {...props} />);
+
+    expect(screen.getByRole('img')).toHaveAccessibleName(
+      'Pentagrama en clave de fa. Una nota en la cuarta línea.',
+    );
+
+    rerender(<Question exercise={PRIMERA} {...props} />);
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+});

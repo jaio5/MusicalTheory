@@ -39,6 +39,10 @@ afterAll(async () => {
 beforeEach(async () => {
   await base.limpiar();
   cookie = null;
+  // `parse` es de todo el fichero y «cincuenta anónimas» mira que no se llame:
+  // sin vaciarlo, con el orden barajado (`--sequence.shuffle`) heredaba las once
+  // llamadas de «una cuenta que aporrea» y fallaba sin que la ruta hiciera nada mal.
+  parse.mockClear();
 });
 afterEach(() => {
   vi.unstubAllEnvs();

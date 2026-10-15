@@ -19,9 +19,10 @@ import {
   type PitchClass,
 } from '@core/music';
 
-import { useArrastre } from './arrastrar';
-import { BOLITA, CLAVE_DE_SOL, ESPACIO_CLAVE } from './clef';
+import { BOLITA, CLAVE_DE_SOL, ESPACIO_CLAVE } from '@ui/clef';
 import { useAncho } from '@ui/use-medida';
+
+import { useArrastre } from './arrastrar';
 
 /**
  * La partitura: el mismo punteo, escrito.

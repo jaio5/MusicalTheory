@@ -18,6 +18,7 @@ import { keySignature, relativeMajor, relativeMinor } from '../circle-of-fifths'
 import { keyName, type KeyMode } from '../keys';
 import type { LessonNotes } from '../lessons';
 import type { PitchClass } from '../notes';
+import { lugarDelPaso, notaEnElTramo, notaEscritaArriba, pasoEnElPentagrama } from '../pentagrama';
 import { SCALES } from '../scales';
 import {
   intervalBetween,
@@ -53,6 +54,12 @@ const SOLFEO: Readonly<Record<Letter, string>> = {
 /** «Sol (G)»: el nombre del conservatorio con la letra que usa la aplicación al lado. */
 function conSolfeo(letter: Letter): string {
   return `${SOLFEO[letter]} (${letter})`;
+}
+
+/** «Fa sostenido (F#)»: como `conSolfeo`, pero con la alteración dicha. */
+function conSolfeoYAlteracion(nota: SpelledNote): string {
+  const alteracion = nota.alter === 0 ? '' : nota.alter > 0 ? ' sostenido' : ' bemol';
+  return `${SOLFEO[nota.letter]}${alteracion} (${spelledName(nota)})`;
 }
 
 const nombre = spelledName;
@@ -218,6 +225,27 @@ function lugar(letter: Letter, primeraLinea: Letter): number {
   return (LETTERS.indexOf(letter) - LETTERS.indexOf(primeraLinea) + 7) % 7;
 }
 
+/** Las letras que caben fuera del pentagrama de sol sin pasar de dos adicionales. */
+const CABEN_FUERA: readonly Letter[] = ['G', 'A', 'B', 'C', 'D'];
+
+/** De la quinta línea hacia arriba, sitio a sitio, hasta encima de la segunda adicional. */
+const CUENTA_POR_ENCIMA = [
+  'Sol encima',
+  'La en la primera adicional',
+  'Si encima de ella',
+  'Do en la segunda',
+  'Re encima de ella',
+] as const;
+
+/** De la primera línea hacia abajo, sitio a sitio, hasta debajo de la segunda adicional. */
+const CUENTA_POR_DEBAJO = [
+  'Re debajo',
+  'Do en la primera adicional',
+  'Si debajo de ella',
+  'La en la segunda',
+  'Sol debajo de ella',
+] as const;
+
 function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const clave = keyName(tonic, mode);
   const tonica = keyTonic(tonic, mode);
@@ -251,6 +279,69 @@ function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
           ]),
           why: 'El Do central queda justo entre las dos claves: una línea adicional por encima de la de fa y una por debajo de la de sol. El del segundo espacio es el Do de una octava más abajo (C3).',
         };
+
+  /*
+    **Leer en el pentagrama dibujado**, que es para lo que sirve todo lo demás.
+
+    En clave de sol, una nota de la escala **fuera del pentagrama**: por encima en
+    mayor y por debajo en menor, así que las líneas adicionales salen en las dos
+    direcciones según el modo. Se dibuja con su alteración, porque leer es también
+    ver el sostenido delante; y las malas son las letras de al lado, que es lo que
+    sale al contar mal una adicional.
+
+    **Dos adicionales como mucho**, que esto es Elemental: fuera del pentagrama y
+    sin pasar de la segunda solo caben Sol, La, Si, Do y Re, por arriba y por
+    abajo. Así que es la tercera de la tonalidad, salvo cuando su letra es Mi o Fa
+    —en las de Do y Re—, que pediría tres; entonces, la quinta, que cae en Sol o
+    en La.
+
+    En clave de fa, la subdominante dentro del pentagrama, y entre las malas la
+    que saldría leyéndola en clave de sol: el error de siempre.
+  */
+  const escala = keyScale(tonic, mode);
+  const leida = CABEN_FUERA.includes(escala[2]!.letter) ? escala[2]! : escala[4]!;
+  const arriba = mode === 'major';
+  const enSolDibujada = notaEnElTramo(leida, 'sol', arriba ? 9 : -5);
+  const pasoEnSol = pasoEnElPentagrama(enSolDibujada, 'sol');
+  // Se cuenta desde el pentagrama hasta la nota que se pregunta, y no más allá.
+  const cuenta = (arriba ? CUENTA_POR_ENCIMA : CUENTA_POR_DEBAJO)
+    .slice(0, arriba ? pasoEnSol - 8 : -pasoEnSol)
+    .join(', ');
+  const leerEnSol = {
+    prompt: '¿Qué nota es?',
+    pentagrama: { clave: 'sol', notas: [enSolDibujada] },
+    choices: choices(conSolfeoYAlteracion(leida), [
+      conSolfeoYAlteracion(alterar(spelledNote(letterAt(leida.letter, -1)), leida.alter)),
+      conSolfeoYAlteracion(alterar(spelledNote(letterAt(leida.letter, 1)), leida.alter)),
+      conSolfeoYAlteracion(alterar(spelledNote(letterAt(leida.letter, 2)), leida.alter)),
+    ]),
+    why: `${
+      arriba
+        ? 'La quinta línea en clave de sol es Fa, y cada línea o espacio más arriba es la letra siguiente'
+        : 'La primera línea en clave de sol es Mi, y cada línea o espacio más abajo es la letra anterior'
+    }: ${cuenta}. Esta va ${lugarDelPaso(pasoEnSol)}: ${conSolfeoYAlteracion(leida)}${
+      leida.alter === 0 ? '' : ', con la alteración delante, que no la mueve de sitio'
+    }.`,
+  } as const;
+
+  const subdominante = keyScale(tonic, mode)[3]!;
+  const enFaDibujada = notaEnElTramo(subdominante, 'fa', 1);
+  const pasoEnFa = pasoEnElPentagrama(enFaDibujada, 'fa');
+  const comoEnSol = alterar(spelledNote(letterAt(subdominante.letter, -2)), subdominante.alter);
+  const leerEnFa = {
+    prompt: 'En clave de fa, ¿qué nota es?',
+    pentagrama: { clave: 'fa', notas: [enFaDibujada] },
+    choices: choices(conSolfeoYAlteracion(subdominante), [
+      conSolfeoYAlteracion(comoEnSol),
+      conSolfeoYAlteracion(
+        alterar(spelledNote(letterAt(subdominante.letter, 1)), subdominante.alter),
+      ),
+      conSolfeoYAlteracion(
+        alterar(spelledNote(letterAt(subdominante.letter, -1)), subdominante.alter),
+      ),
+    ]),
+    why: `La clave de fa hace de la cuarta línea un Fa y de la primera un Sol. Esta va ${lugarDelPaso(pasoEnFa)}: ${SOLFEO[subdominante.letter]}. Leída en clave de sol saldría ${SOLFEO[comoEnSol.letter]}, dos letras por debajo.`,
+  } as const;
 
   return {
     points: [
@@ -307,6 +398,9 @@ function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
         ]),
         why: 'Se escribe una octava más alta, E3, y en clave de sol eso queda debajo de la tercera línea adicional: primera adicional Do, segunda La, tercera Fa, y debajo Mi.',
       },
+      // Las dos de leer dibujado van al final: el repaso guarda posiciones.
+      leerEnSol,
+      leerEnFa,
     ],
   };
 }
@@ -705,6 +799,20 @@ function intervalosLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
     .filter((texto, i, todas) => texto !== nombre(buena) && todas.indexOf(texto) === i)
     .slice(0, 3);
 
+  /*
+    El intervalo **dibujado**: la tónica en clave de sol, dentro del pentagrama o
+    en la adicional de abajo, y otro grado encima. Sin nombres en el enunciado,
+    así que el número se cuenta en líneas y espacios y la especie se saca de las
+    alteraciones que se ven delante. Va sin armadura a propósito: con ella, la
+    alteración de la nota de arriba no se vería, y lo que se lee es el intervalo
+    de las dos notas, no la tonalidad.
+  */
+  const dibujado = ([3, 6, 4, 7, 2, 5] as const)[(tonic + (mode === 'minor' ? 3 : 0)) % 6]!;
+  const notaDibujada = escala[dibujado - 1]!;
+  const deDibujado = desdeTonica[dibujado - 1]!;
+  const tonicaDibujada = notaEnElTramo(tonica, 'sol', -2);
+  const arribaDibujada = notaEscritaArriba(tonicaDibujada, notaDibujada, dibujado - 1);
+
   const tercera = escala[2]!;
   const deTercera = desdeTonica[2]!;
   const invertida = invertInterval(deTercera);
@@ -774,6 +882,16 @@ function intervalosLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
         prompt: `¿Cuál de estos intervalos de ${clave} es ${consonancia.clase}?`,
         choices: choices(consonancia.buena, consonancia.malas),
         why: `${consonancia.buena} es ${consonancia.clase}. Las justas son consonancias perfectas; terceras y sextas, imperfectas, y segundas y séptimas, disonancias.`,
+      },
+      // Al final, porque el repaso guarda posiciones.
+      {
+        prompt: '¿Qué intervalo hay entre estas dos notas?',
+        pentagrama: { clave: 'sol', notas: [tonicaDibujada, arribaDibujada] },
+        choices: choices(
+          mayuscula(intervalName(deDibujado)),
+          confusiones(deDibujado).map((intervalo) => mayuscula(intervalName(intervalo))),
+        ),
+        why: `La de abajo va ${lugarDelPaso(pasoEnElPentagrama(tonicaDibujada, 'sol'))}, y la de arriba, ${lugarDelPaso(pasoEnElPentagrama(arribaDibujada, 'sol'))}. De una a otra hay ${dibujado} sitios —líneas y espacios, con los dos extremos—: una ${intervalNumberName(dibujado)}. Las alteraciones de delante dan los semitonos, ${(notaDibujada.pitch - tonica.pitch + 12) % 12}, y con ellos la especie: ${serie([tonica, notaDibujada])} es una ${intervalName(deDibujado)}.`,
       },
     ],
   };

@@ -6,6 +6,7 @@ import type { Exercise } from '@core/music';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
 import { IconoAcierto, IconoFallo } from '@ui/icons';
+import { Pentagrama } from '@ui/Pentagrama';
 
 import type { PasoContestable } from './exercise';
 
@@ -128,6 +129,15 @@ export function Question({
       </div>
 
       <legend className="text-text mt-3 text-lg leading-snug font-medium">{exercise.prompt}</legend>
+
+      {/* Si la pregunta es de leer, lo que se lee: debajo del enunciado y antes
+          de las opciones, que es el orden en que se mira. Sobre `surface-alta`
+          para que se lea como papel y no como un dibujo suelto en el fondo. */}
+      {exercise.pentagrama !== undefined && (
+        <div className="bg-surface-raised mt-3 flex justify-center rounded-md px-2 py-3">
+          <Pentagrama pentagrama={exercise.pentagrama} />
+        </div>
+      )}
 
       {/* **Rejilla de ancho igual, y el hueco de la marca reservado.**
 

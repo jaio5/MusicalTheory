@@ -23,6 +23,11 @@
  * melódico, que son intervalos seguidos: son las dos clases que hacen sonar notas
  * sueltas (`EarNotes`).
  *
+ * **Y dos más que no son armonía**, porque el temario las enseña y sin oírlas se
+ * quedaban en palabras: una escala entera (`EarEscala`), que es la otra manera de
+ * oír un modo, y el dictado rítmico (`EarRitmo`), donde no importa la altura sino
+ * cuándo entra cada golpe.
+ *
  * Los tipos suben en dificultad y cada uno se apoya en el anterior:
  *
  * - `interval` —dos notas y la distancia entre ellas— es el ladrillo de todo lo
@@ -52,10 +57,17 @@ import { repartidasEnLaUnidad } from './baraja';
 import type { Choice } from './lessons';
 import type { KeyMode } from './keys';
 import { normalizePitchClass, type PitchClass } from './notes';
-import { scheduleEvents, voiceForPlayback, type ScheduledStep } from './playback';
+import { scheduleEvents, voiceForPlayback, type ScheduledStep, type TimedEvent } from './playback';
 import { resolveDegree, type DegreeSymbol } from './progressions';
-import { SCALES } from './scales';
-import { keyDegree, keyTonic, spellAt, spelledName } from './spelling';
+import { SCALES, scaleNotes, type ScaleId } from './scales';
+import {
+  keyDegree,
+  keyTonic,
+  spellAt,
+  spellScaleOf,
+  spelledName,
+  type SpelledNote,
+} from './spelling';
 
 /** De qué va una unidad de oído. */
 export type EarKind =
@@ -73,7 +85,11 @@ export type EarKind =
   | 'seventhKinds'
   | 'secondary'
   | 'progressions'
-  | 'melody';
+  | 'melody'
+  | 'rhythm'
+  | 'syncopation'
+  | 'scales'
+  | 'modeScales';
 
 /**
  * Un acorde de un ejercicio: un grado, y con qué especie suena.
@@ -136,11 +152,117 @@ export interface EarInversion {
 /** Un paso que es un acorde: el grado a secas, con su séptima o con otro bajo. */
 export type EarChordStep = DegreeSymbol | EarChord | EarInversion;
 
-/** Un paso del ejercicio: un acorde, o notas sueltas. */
-export type EarStep = EarChordStep | EarNotes;
+/**
+ * Una escala entera sobre la tónica de la tonalidad, de la tónica a su octava.
+ *
+ * **Un paso que suena como muchos**, y no una lista de `EarNotes`: las notas
+ * sueltas son grados de la escala de la armadura, y una escala que no es la de la
+ * armadura —la armónica, el dórico— necesitaría alterar grados, distinto en mayor
+ * que en menor. Con el `ScaleId` lo que suena sale del catálogo de escalas, el
+ * mismo que se toca en las unidades de tocar, y la respuesta buena es su nombre:
+ * no puede decir una escala y sonar otra.
+ *
+ * Cada nota dura los `beats` del ejercicio, como una nota del dictado melódico.
+ */
+export interface EarEscala {
+  readonly escala: ScaleId;
+  /** De la octava a la tónica. Sin él, sube. */
+  readonly bajando?: true;
+}
+
+/** Un golpe de un ritmo: cuánto dura, en negras, y si suena o es un silencio. */
+export interface Golpe {
+  readonly negras: number;
+  readonly suena: boolean;
+}
+
+/**
+ * Las figuras con las que se escribe un dictado rítmico, agrupadas como se leen.
+ *
+ * **En celdas y no en figuras sueltas**, porque así se escriben las opciones: una
+ * negra con puntillo no se entiende sin la corchea que completa la parte, ni un
+ * tresillo es «corchea, corchea, corchea». Cada celda ocupa partes enteras del
+ * compás —una o dos en los simples, una en el seis por ocho—, y así la opción
+ * escrita se lee parte a parte, que es como se cuenta un ritmo.
+ */
+export type Celda =
+  | 'negra'
+  | 'dosCorcheas'
+  | 'blanca'
+  | 'silencio'
+  | 'puntillo'
+  | 'sincopa'
+  | 'contratiempo'
+  | 'tresillo'
+  | 'tresCorcheas'
+  | 'negraYCorchea'
+  | 'negraConPuntillo';
+
+const suena = (negras: number): Golpe => ({ negras, suena: true });
+const calla = (negras: number): Golpe => ({ negras, suena: false });
+
+/**
+ * Cómo se escribe cada celda y qué golpes da.
+ *
+ * El nombre es lo que se lee en la opción y los golpes lo que suena: los dos salen
+ * de aquí, así que la buena no puede decir un ritmo y sonar otro.
+ */
+export const CELDAS: Readonly<
+  Record<Celda, { readonly nombre: string; readonly golpes: readonly Golpe[] }>
+> = {
+  negra: { nombre: 'negra', golpes: [suena(1)] },
+  dosCorcheas: { nombre: 'dos corcheas', golpes: [suena(0.5), suena(0.5)] },
+  blanca: { nombre: 'blanca', golpes: [suena(2)] },
+  silencio: { nombre: 'silencio de negra', golpes: [calla(1)] },
+  puntillo: { nombre: 'negra con puntillo y corchea', golpes: [suena(1.5), suena(0.5)] },
+  sincopa: { nombre: 'corchea, negra y corchea', golpes: [suena(0.5), suena(1), suena(0.5)] },
+  contratiempo: { nombre: 'silencio de corchea y corchea', golpes: [calla(0.5), suena(0.5)] },
+  tresillo: { nombre: 'tresillo de corcheas', golpes: [suena(1 / 3), suena(1 / 3), suena(1 / 3)] },
+  // Las del seis por ocho: el pulso es una negra con puntillo, tres corcheas.
+  tresCorcheas: { nombre: 'tres corcheas', golpes: [suena(0.5), suena(0.5), suena(0.5)] },
+  negraYCorchea: { nombre: 'negra y corchea', golpes: [suena(1), suena(0.5)] },
+  negraConPuntillo: { nombre: 'negra con puntillo', golpes: [suena(1.5)] },
+};
+
+/**
+ * Un compás de ritmo, que suena sobre una sola nota con el pulso marcado.
+ *
+ * **Un paso con sus propias duraciones**, porque es lo único de este fichero en lo
+ * que los golpes no duran lo mismo: en todo lo demás cada paso dura los `beats`
+ * del ejercicio. Aquí `beats` pasa a ser lo que dura una negra, y cada golpe dura
+ * lo que dice su figura. Y es el único paso que hace sonar **dos cosas a la vez**,
+ * el pulso y el ritmo: sin el pulso, una síncopa y un ritmo corrido medio pulso más
+ * tarde suenan igual, porque nada dice dónde cae la parte.
+ */
+export interface EarRitmo {
+  readonly ritmo: readonly Celda[];
+  /** Seis por ocho: el pulso es la negra con puntillo. Sin él, la negra. */
+  readonly compuesto?: true;
+}
+
+/** Un paso del ejercicio: un acorde, notas sueltas, una escala entera o un ritmo. */
+export type EarStep = EarChordStep | EarNotes | EarEscala | EarRitmo;
 
 function esNotas(step: EarStep): step is EarNotes {
   return typeof step !== 'string' && 'notes' in step;
+}
+
+function esEscala(step: EarStep): step is EarEscala {
+  return typeof step !== 'string' && 'escala' in step;
+}
+
+function esRitmo(step: EarStep): step is EarRitmo {
+  return typeof step !== 'string' && 'ritmo' in step;
+}
+
+/** Los golpes de un compás, en orden: el ritmo tal y como suena. */
+export function golpesDe(celdas: readonly Celda[]): Golpe[] {
+  return celdas.flatMap((celda) => CELDAS[celda].golpes);
+}
+
+/** Cómo se lee un ritmo en una opción: sus celdas, parte a parte. */
+export function ritmoEscrito(celdas: readonly Celda[]): string {
+  return celdas.map((celda) => CELDAS[celda].nombre).join(' · ');
 }
 
 /** El grado de un paso de acorde, lleve especie o no. */
@@ -206,7 +328,7 @@ const NOTAS_BASE_MIDI = 60;
  * suenan como han sonado siempre.
  */
 function alturasDe(
-  step: EarStep,
+  step: EarChordStep | EarNotes,
   tonic: PitchClass,
   mode: KeyMode,
   bajoAnterior: number | null,
@@ -243,6 +365,10 @@ function alturasDe(
  * Los acordes salen exactamente como antes —la misma disposición y los mismos
  * pulsos—, así que las demás clases no notan nada. Las inversiones son lo único
  * que se apila de otra manera: desde la nota que va en el bajo (`EarInversion`).
+ *
+ * **Cada paso empieza donde acaba el anterior**, y no en `índice × beats`: una
+ * escala son ocho notas y un ritmo, dos compases, así que un paso ya no dura
+ * siempre lo mismo. Para los que sí, las dos cuentas dan lo mismo.
  */
 export function programaDe(
   exercise: EarExercise,
@@ -251,14 +377,141 @@ export function programaDe(
   bpm: number,
 ): ScheduledStep[] {
   let bajoAnterior: number | null = null;
-  return scheduleEvents(
-    exercise.degrees.map((step, index) => {
-      const midis = alturasDe(step, tonic, mode, bajoAnterior);
-      bajoAnterior = esNotas(step) ? null : Math.min(...midis);
-      return { startBeat: index * exercise.beats, beats: exercise.beats, midis };
-    }),
-    bpm,
+  let cursor = 0;
+  const eventos: TimedEvent[] = [];
+  for (const step of exercise.degrees) {
+    if (esEscala(step) || esRitmo(step)) {
+      const { suenan, dura } = esEscala(step)
+        ? eventosDeLaEscala(step, tonic, cursor, exercise.beats)
+        : eventosDelRitmo(step, tonic, cursor, exercise.beats);
+      eventos.push(...suenan);
+      cursor += dura;
+      bajoAnterior = null;
+      continue;
+    }
+    const midis = alturasDe(step, tonic, mode, bajoAnterior);
+    bajoAnterior = esNotas(step) ? null : Math.min(...midis);
+    eventos.push({ startBeat: cursor, beats: exercise.beats, midis });
+    cursor += exercise.beats;
+  }
+  return scheduleEvents(eventos, bpm);
+}
+
+/** Las alturas de una escala desde la tónica en el Do central, con su octava arriba. */
+function alturasDeLaEscala(step: EarEscala, tonic: PitchClass): number[] {
+  const subiendo = [...SCALES[step.escala].intervals, 12].map(
+    (semitonos) => NOTAS_BASE_MIDI + tonic + semitonos,
   );
+  return step.bajando === true ? subiendo.reverse() : subiendo;
+}
+
+/** Una escala, nota a nota, desde `desde`: cada una dura `beats`. */
+function eventosDeLaEscala(
+  step: EarEscala,
+  tonic: PitchClass,
+  desde: number,
+  beats: number,
+): { readonly suenan: TimedEvent[]; readonly dura: number } {
+  const alturas = alturasDeLaEscala(step, tonic);
+  return {
+    suenan: alturas.map((midi, indice) => ({
+      startBeat: desde + indice * beats,
+      beats,
+      midis: [midi],
+    })),
+    dura: alturas.length * beats,
+  };
+}
+
+/**
+ * El pulso: la tónica dos octavas por encima del ritmo.
+ *
+ * Agudo y lejos para que no se confunda con los golpes del ritmo, que suenan en el
+ * Do central; y la misma nota y no un ruido, porque el reproductor solo sabe hacer
+ * sonar alturas.
+ */
+const PULSO_POR_ENCIMA = 24;
+
+/**
+ * Lo que dura cada golpe del pulso, en pulsos del reproductor: lo más corto que
+ * sabe sonar (`scheduleEvents`), para que se oiga como un golpe y no como una nota.
+ */
+const GOLPE_DE_PULSO = 0.5;
+
+/**
+ * Un compás de ritmo con el pulso marcado, desde `desde`.
+ *
+ * **Primero un compás solo de pulso**, como cuenta un director antes de entrar: sin
+ * él, el primer golpe del ritmo es el que dice dónde está la parte, y un ritmo que
+ * empieza con silencio —el contratiempo— no tiene dónde apoyarse. El pulso sigue
+ * sonando por debajo del ritmo.
+ *
+ * Cada golpe suena lo que vale su figura y los silencios no suenan: una blanca y
+ * una negra con su silencio empiezan igual y se distinguen por lo que dura la
+ * nota, así que tocarlo todo cortado las haría iguales.
+ */
+function eventosDelRitmo(
+  step: EarRitmo,
+  tonic: PitchClass,
+  desde: number,
+  porNegra: number,
+): { readonly suenan: TimedEvent[]; readonly dura: number } {
+  const golpes = golpesDe(step.ritmo);
+  const negras = golpes.reduce((total, golpe) => total + golpe.negras, 0);
+  const pulso = step.compuesto === true ? 1.5 : 1;
+  // El compás de entrada y el del ritmo tienen los mismos pulsos.
+  const pulsos = Math.round((2 * negras) / pulso);
+  const suenan: TimedEvent[] = Array.from({ length: pulsos }, (_, indice) => ({
+    startBeat: desde + indice * pulso * porNegra,
+    beats: GOLPE_DE_PULSO,
+    midis: [NOTAS_BASE_MIDI + tonic + PULSO_POR_ENCIMA],
+  }));
+  let enNegras = negras;
+  for (const golpe of golpes) {
+    if (golpe.suena) {
+      suenan.push({
+        startBeat: desde + enNegras * porNegra,
+        beats: golpe.negras * porNegra,
+        midis: [NOTAS_BASE_MIDI + tonic],
+      });
+    }
+    enNegras += golpe.negras;
+  }
+  return { suenan, dura: 2 * negras * porNegra };
+}
+
+/** Las escalas que son de la tonalidad menor: su sensible es la de quien estudia. */
+const DE_LA_TONALIDAD_MENOR: ReadonlySet<ScaleId> = new Set([
+  'naturalMinor',
+  'harmonicMinor',
+  'melodicMinor',
+]);
+
+/**
+ * Una escala sobre la tónica de quien estudia, escrita como la escribiría un
+ * músico: una letra por grado y **sin dobles alteraciones que nadie pondría**.
+ *
+ * Desde la tónica de la tonalidad sale bien casi siempre, pero una escala de otro
+ * modo sobre esa tónica puede pedir dobles: en Re bemol mayor, la menor de Db
+ * lleva Bbb, y en Re sostenido menor, la mayor de D# lleva F## y C##. Nadie
+ * escribe «Db menor»: escribe C# menor, que suena igual y se lee sin tropezar. Así
+ * que, si la grafía necesita una doble, se escribe sobre la tónica enarmónica. Lo
+ * que suena no cambia —la altura es la misma—; cambia cómo se lee.
+ *
+ * **Menos las menores de la propia tonalidad menor.** Su doble es la sensible
+ * —la armónica de Sol# menor lleva F##— y esa sí se escribe: es la de la armadura
+ * de quien estudia, y cambiarle la tónica a Ab sería enseñar otra tonalidad.
+ */
+function escalaEscrita(escala: ScaleId, tonic: PitchClass, mode: KeyMode): SpelledNote[] {
+  const tonica = keyTonic(tonic, mode);
+  const escrita = spellScaleOf(tonica, escala);
+  const conDobles = escrita.some((nota) => Math.abs(nota.alter) > 1);
+  if (!conDobles || (mode === 'minor' && DE_LA_TONALIDAD_MENOR.has(escala))) {
+    return escrita;
+  }
+  // Solo una tónica alterada llega aquí, así que la enarmónica es la letra de al
+  // lado: de D#, Eb, y de Db, C#.
+  return spellScaleOf(spellAt(tonica, tonica.alter > 0 ? 1 : -1, 0), escala);
 }
 
 /**
@@ -276,6 +529,21 @@ export function sonidoDe(
   tonic: PitchClass,
   mode: KeyMode,
 ): { readonly root: PitchClass; readonly notes: readonly PitchClass[]; readonly symbol: string } {
+  if (esEscala(step)) {
+    // Con su letra cada nota: la armónica de Sol# menor lleva F##, no G.
+    const nombres = escalaEscrita(step.escala, tonic, mode).map(spelledName);
+    // Con la octava, que también suena: de la tónica a la tónica.
+    const enOrden = [...nombres, nombres[0]!];
+    return {
+      root: tonic,
+      notes: scaleNotes(tonic, step.escala),
+      symbol: (step.bajando === true ? enOrden.reverse() : enOrden).join(' '),
+    };
+  }
+  if (esRitmo(step)) {
+    // El ritmo suena sobre la tónica, y lo que se escribe de él es el ritmo.
+    return { root: tonic, notes: [tonic], symbol: ritmoEscrito(step.ritmo) };
+  }
   if (esNotas(step)) {
     const notes = step.notes.map((grado) =>
       normalizePitchClass(tonic + semitonosDelGrado(grado, mode)),
@@ -340,7 +608,9 @@ export interface EarExercise {
    * (`EarNotes`).
    */
   readonly degrees: readonly EarStep[];
-  /** Pulsos que dura cada paso. */
+  /**
+   * Pulsos que dura cada paso; en una escala, cada nota, y en un ritmo, cada negra.
+   */
   readonly beats: number;
   /**
    * Cuántos acordes del principio son la referencia, no la pregunta.
@@ -1846,6 +2116,380 @@ function melody(tonic: PitchClass, mode: KeyMode): EarExercise[] {
 }
 
 /**
+ * Lo que dura una negra en un dictado rítmico, en pulsos del reproductor.
+ *
+ * Una y media y no uno, por el tresillo: cada corchea de tresillo dura un tercio
+ * de negra, y `scheduleEvents` no hace sonar nada más corto que medio pulso. Con
+ * la negra a un pulso, cada golpe del tresillo se alargaba por encima del
+ * siguiente y los tres se emborronaban en uno; a pulso y medio, el tercio de negra
+ * es justo ese medio pulso. Y a cien de metrónomo deja la negra a sesenta y seis,
+ * que es la velocidad de un dictado.
+ */
+const NEGRA_DEL_DICTADO = 1.5;
+
+/** Una pregunta de dictado rítmico: suena la buena y se elige entre las escritas. */
+function dictadoRitmico(
+  buena: readonly Celda[],
+  malas: readonly (readonly Celda[])[],
+  prompt: string,
+  pista: string,
+  compuesto = false,
+): EarExercise {
+  return {
+    degrees: [compuesto ? { ritmo: buena, compuesto: true } : { ritmo: buena }],
+    beats: NEGRA_DEL_DICTADO,
+    reference: 0,
+    prompt,
+    choices: opciones(ritmoEscrito(buena), malas.map(ritmoEscrito)),
+    why: `Sonó ${ritmoEscrito(buena)}. ${pista}`,
+  };
+}
+
+/**
+ * Dictado rítmico en compás simple: qué ritmo ha sonado, entre cuatro escritos.
+ *
+ * Es el oído de **Figuras, silencios y compás**, que se explicaba con palabras y no
+ * hacía sonar nada. Solo lo de esa lección: negras, corcheas, blancas, el silencio
+ * de negra y la negra con puntillo, en cuatro por cuatro y una vez en tres por
+ * cuatro. La síncopa, el tresillo y el seis por ocho van en la siguiente.
+ *
+ * No depende de la tonalidad más que en la nota sobre la que suena: lo que se
+ * pregunta es cuándo entra cada golpe. **Las malas se parecen a la buena** —las
+ * mismas figuras en otro orden, o una parte cambiada—, porque distinguir un
+ * compás de corcheas de uno de blancas no es dictado.
+ *
+ * Pero **se distinguen por dónde caen los golpes**, no solo por lo que dura cada
+ * nota. Una negra con su silencio y una blanca entran en el mismo sitio, y en un
+ * altavoz de móvil, o con una nota que se apaga sola, se oyen igual: con dos
+ * opciones así la pregunta mide el altavoz y no el oído.
+ */
+function rhythm(): EarExercise[] {
+  const CUATRO_NEGRAS: readonly Celda[] = ['negra', 'negra', 'negra', 'negra'];
+  return [
+    dictadoRitmico(
+      ['negra', 'negra', 'dosCorcheas', 'negra'],
+      [
+        ['negra', 'dosCorcheas', 'negra', 'negra'],
+        ['dosCorcheas', 'negra', 'negra', 'negra'],
+        CUATRO_NEGRAS,
+      ],
+      'Primero cuatro golpes de pulso, y luego un compás de cuatro por cuatro. ¿Qué ritmo ha sonado?',
+      'Las dos corcheas caen en la tercera parte: dos golpes en el tiempo de uno.',
+    ),
+    dictadoRitmico(
+      ['blanca', 'negra', 'negra'],
+      [['negra', 'negra', 'blanca'], ['negra', 'blanca', 'negra'], CUATRO_NEGRAS],
+      '¿Y este?',
+      'La blanca vale dos partes: suena una vez y se sostiene mientras el pulso sigue.',
+    ),
+    dictadoRitmico(
+      ['negra', 'silencio', 'negra', 'silencio'],
+      [
+        ['negra', 'silencio', 'silencio', 'negra'],
+        ['negra', 'negra', 'negra', 'silencio'],
+        ['silencio', 'negra', 'silencio', 'negra'],
+      ],
+      '¿Y este otro?',
+      'El silencio de negra calla una parte entera: el pulso sigue y la nota no. Suenan la primera y la tercera, y la segunda y la cuarta callan.',
+    ),
+    dictadoRitmico(
+      ['puntillo', 'negra', 'negra'],
+      [
+        ['negra', 'dosCorcheas', 'negra', 'negra'],
+        ['negra', 'negra', 'puntillo'],
+        ['blanca', 'negra', 'negra'],
+      ],
+      'Otro. ¿Cuál es?',
+      'El puntillo alarga la negra la mitad de lo que vale: dura parte y media, y la corchea entra en la segunda mitad de la segunda parte, sin golpe al empezar esa parte.',
+    ),
+    dictadoRitmico(
+      ['dosCorcheas', 'dosCorcheas', 'negra', 'silencio'],
+      [
+        ['dosCorcheas', 'negra', 'dosCorcheas', 'silencio'],
+        ['negra', 'dosCorcheas', 'dosCorcheas', 'silencio'],
+        ['dosCorcheas', 'dosCorcheas', 'silencio', 'negra'],
+      ],
+      '¿Y este?',
+      'Corcheas en las dos primeras partes, una negra en la tercera, y la cuarta calla.',
+    ),
+    dictadoRitmico(
+      ['puntillo', 'negra'],
+      [
+        ['negra', 'negra', 'negra'],
+        ['blanca', 'negra'],
+        ['negra', 'blanca'],
+      ],
+      'Ahora en tres por cuatro: tres golpes de pulso y el compás. ¿Qué ritmo ha sonado?',
+      'En tres por cuatro caben tres negras. La negra con puntillo y su corchea llenan las dos primeras partes, y la tercera es una negra.',
+    ),
+  ];
+}
+
+/**
+ * Dictado rítmico de lo que no cae en el pulso: síncopa, contratiempo, tresillo y
+ * el seis por ocho.
+ *
+ * Es el oído de **Síncopa, contratiempo y anacrusa** y de **Tresillo, swing y
+ * compás compuesto**, que se enseñan en 1.º y aquí se oyen un curso después, con
+ * el compás simple ya en el oído: lo que se pregunta es justo **lo que se sale de
+ * él**. Las malas son el mismo compás con las corcheas de siempre, que es con lo
+ * que se confunde.
+ */
+function syncopation(): EarExercise[] {
+  const CUATRO_NEGRAS: readonly Celda[] = ['negra', 'negra', 'negra', 'negra'];
+  return [
+    dictadoRitmico(
+      ['negra', 'sincopa', 'negra'],
+      [
+        ['negra', 'dosCorcheas', 'dosCorcheas', 'negra'],
+        ['negra', 'puntillo', 'negra'],
+        CUATRO_NEGRAS,
+      ],
+      'Cuatro golpes de pulso y un compás de cuatro por cuatro. ¿Qué ritmo ha sonado?',
+      'La negra de en medio entra a mitad de la segunda parte y se sostiene por encima de la tercera, que no tiene golpe: es la síncopa, la nota larga donde no cae el pulso.',
+    ),
+    dictadoRitmico(
+      ['contratiempo', 'contratiempo', 'contratiempo', 'contratiempo'],
+      [
+        ['dosCorcheas', 'dosCorcheas', 'dosCorcheas', 'dosCorcheas'],
+        CUATRO_NEGRAS,
+        ['contratiempo', 'negra', 'contratiempo', 'negra'],
+      ],
+      '¿Y este?',
+      'Cada parte empieza callada y la nota cae en su segunda mitad, entre golpe y golpe del pulso: es el contratiempo.',
+    ),
+    dictadoRitmico(
+      ['tresillo', 'tresillo', 'negra', 'negra'],
+      [
+        ['dosCorcheas', 'dosCorcheas', 'negra', 'negra'],
+        ['negra', 'negra', 'tresillo', 'tresillo'],
+        ['tresillo', 'negra', 'tresillo', 'negra'],
+      ],
+      '¿Y este otro?',
+      'Tres corcheas en el tiempo de dos en cada una de las dos primeras partes: el tresillo parte el pulso en tres en vez de en dos.',
+    ),
+    dictadoRitmico(
+      ['negra', 'tresillo', 'dosCorcheas', 'negra'],
+      [
+        ['negra', 'dosCorcheas', 'tresillo', 'negra'],
+        ['tresillo', 'negra', 'dosCorcheas', 'negra'],
+        ['negra', 'dosCorcheas', 'dosCorcheas', 'negra'],
+      ],
+      'Otro. ¿Cuál es?',
+      'En la segunda parte caben tres y en la tercera dos: el tresillo y las corcheas de siempre, una al lado de la otra.',
+    ),
+    dictadoRitmico(
+      ['negraYCorchea', 'negraYCorchea'],
+      [
+        ['tresCorcheas', 'tresCorcheas'],
+        ['negraConPuntillo', 'negraConPuntillo'],
+        ['tresCorcheas', 'negraYCorchea'],
+      ],
+      'Ahora en seis por ocho: dos golpes de pulso, cada uno de tres corcheas. ¿Qué ritmo ha sonado?',
+      'Cada pulso se parte en tres y la negra se come las dos primeras: largo y corto, el balanceo del seis por ocho.',
+      true,
+    ),
+    dictadoRitmico(
+      ['tresCorcheas', 'negraConPuntillo'],
+      [
+        ['negraConPuntillo', 'tresCorcheas'],
+        ['negraYCorchea', 'negraConPuntillo'],
+        ['tresCorcheas', 'negraYCorchea'],
+      ],
+      'Otra vez en seis por ocho. ¿Cuál es?',
+      'El primer pulso, partido en sus tres corcheas; el segundo, una sola nota que dura el pulso entero.',
+      true,
+    ),
+  ];
+}
+
+/**
+ * Cómo se llama una escala en una opción. En la unidad de modos, el mayor y el
+ * menor natural se llaman por su modo, que es la familia por la que se pregunta.
+ */
+function nombreDeLaEscala(escala: ScaleId, modal: boolean): string {
+  if (modal && escala === 'major') return 'Jónico, el mayor';
+  if (modal && escala === 'naturalMinor') return 'Eólico, el menor natural';
+  return SCALES[escala].name;
+}
+
+/** Una pregunta de qué escala ha sonado, con el porqué escrito con sus notas. */
+function preguntaDeEscala(
+  tonic: PitchClass,
+  mode: KeyMode,
+  modal: boolean,
+  paso: EarEscala,
+  malas: readonly ScaleId[],
+  prompt: string,
+  pista: (notas: readonly string[]) => string,
+): EarExercise {
+  const notas = escalaEscrita(paso.escala, tonic, mode).map(spelledName);
+  return {
+    degrees: [paso],
+    // Una nota por pulso, como el dictado melódico: es una frase y se oye como una.
+    beats: 1,
+    reference: 0,
+    prompt,
+    choices: opciones(
+      nombreDeLaEscala(paso.escala, modal),
+      malas.map((escala) => nombreDeLaEscala(escala, modal)),
+    ),
+    why: `Sonó ${sonidoDe(paso, tonic, mode).symbol}: ${pista(notas)}`,
+  };
+}
+
+/**
+ * Qué escala ha sonado, entera y desde tu tónica.
+ *
+ * Es el oído de **El modo menor y otras escalas**: las tres menores, las dos
+ * pentatónicas y la de blues, que el curso explica y toca pero no hacía oír. Todas
+ * sobre la misma tónica, la de quien estudia, para que lo que cambie sea la escala
+ * y no el sitio: así se oye que la armónica es la natural con una nota subida.
+ *
+ * Las malas son las que se confunden con la buena: las menores entre ellas, y las
+ * pentatónicas con la de blues. Suben todas, menos la última, que baja: **la
+ * melódica no baja nunca**, porque la del catálogo es la de subir y bajando el
+ * conservatorio la toca natural, así que preguntarla bajando sería ambiguo.
+ */
+function scales(tonic: PitchClass, mode: KeyMode): EarExercise[] {
+  const pregunta = (
+    paso: EarEscala,
+    malas: readonly ScaleId[],
+    prompt: string,
+    pista: (notas: readonly string[]) => string,
+  ) => preguntaDeEscala(tonic, mode, false, paso, malas, prompt, pista);
+  return [
+    pregunta(
+      { escala: 'major' },
+      ['naturalMinor', 'harmonicMinor', 'melodicMinor'],
+      'Suena una escala entera, subiendo desde la tónica. ¿Cuál es?',
+      (n) =>
+        `tono, tono, semitono, tono, tono, tono, semitono. La tercera, ${n[2]}, está a dos tonos de la tónica, y la séptima, ${n[6]}, a medio tono de la de arriba: es la mayor.`,
+    ),
+    pregunta(
+      { escala: 'naturalMinor' },
+      ['major', 'harmonicMinor', 'melodicMinor'],
+      '¿Y esta?',
+      (n) =>
+        `la tercera, ${n[2]}, a tono y medio de la tónica, y la séptima, ${n[6]}, a un tono de la de arriba: sin sensible, el final llega sin empujar. Es la menor natural${mode === 'minor' ? ', la de la armadura' : ''}.`,
+    ),
+    pregunta(
+      { escala: 'harmonicMinor' },
+      ['naturalMinor', 'melodicMinor', 'major'],
+      '¿Y esta otra?',
+      (n) =>
+        `es la menor natural con la séptima subida, ${n[6]}. Entre ${n[5]} y ${n[6]} queda tono y medio, la segunda aumentada, y ese salto es lo que se oye: la menor armónica.`,
+    ),
+    pregunta(
+      { escala: 'melodicMinor' },
+      ['harmonicMinor', 'naturalMinor', 'major'],
+      'Otra. ¿Cuál es?',
+      (n) =>
+        `empieza como una menor —la tercera, ${n[2]}, a tono y medio— y acaba como la mayor: la sexta, ${n[5]}, y la séptima, ${n[6]}, suben. Es la menor melódica, la que se canta sin el salto de la armónica.`,
+    ),
+    pregunta(
+      { escala: 'majorPentatonic' },
+      ['minorPentatonic', 'major', 'blues'],
+      'Esta tiene menos notas. ¿Cuál es?',
+      () =>
+        'cinco notas sin un solo semitono, con la tercera mayor: la mayor sin su cuarto ni su séptimo grado. Es la pentatónica mayor.',
+    ),
+    pregunta(
+      { escala: 'minorPentatonic' },
+      ['majorPentatonic', 'blues', 'naturalMinor'],
+      '¿Y esta?',
+      () =>
+        'cinco notas, con la tercera menor y la séptima menor: la menor natural sin su segundo ni su sexto grado. Es la pentatónica menor.',
+    ),
+    pregunta(
+      { escala: 'blues' },
+      ['minorPentatonic', 'majorPentatonic', 'naturalMinor'],
+      'Una más. ¿Cuál es?',
+      (n) =>
+        `la pentatónica menor con una nota de paso, ${n[3]}, entre la cuarta y la quinta: tres semitonos seguidos en medio de la escala. Es la de blues.`,
+    ),
+    pregunta(
+      { escala: 'harmonicMinor', bajando: true },
+      ['naturalMinor', 'major'],
+      'Y ahora bajando, de la octava a la tónica. ¿Cuál es?',
+      (n) =>
+        `bajando se oye primero la sensible, ${n[6]}, pegada a la tónica, y luego el salto de tono y medio hasta ${n[5]}. Es la menor armónica, y suena igual de suya en las dos direcciones.`,
+    ),
+  ];
+}
+
+/**
+ * Qué modo ha sonado, entero y desde tu tónica.
+ *
+ * La unidad de modos de 6.º de Profesional los hace oír **por un acorde**: el que
+ * lleva la nota característica, entre dos tónicas. Esta hace sonar la escala
+ * entera, que es como se tocan en las cinco unidades de tocar de ese mismo curso,
+ * y se reconoce cada uno **por la nota que lo separa** del mayor o del menor: la
+ * sexta del dórico, la segunda del frigio, la cuarta del lidio, la séptima del
+ * mixolidio y la segunda y la quinta del locrio.
+ *
+ * Las malas son los modos de su misma familia, **los que tienen la misma tercera**
+ * que la buena —menores con menores, mayores con mayores—: con la tercera igual,
+ * lo único que los separa es la nota característica, que es lo que se pregunta. Un
+ * dórico y un lidio se distinguen por la tercera antes de llegar a ella. Los de
+ * tercera mayor son tres —jónico, lidio y mixolidio—, así que sus preguntas llevan
+ * tres opciones y no cuatro: una cuarta sería menor y se descartaría de oído en la
+ * tercera nota.
+ */
+function modeScales(tonic: PitchClass, mode: KeyMode): EarExercise[] {
+  const pregunta = (
+    paso: EarEscala,
+    malas: readonly ScaleId[],
+    prompt: string,
+    pista: (notas: readonly string[]) => string,
+  ) => preguntaDeEscala(tonic, mode, true, paso, malas, prompt, pista);
+  return [
+    pregunta(
+      { escala: 'dorian' },
+      ['naturalMinor', 'phrygian', 'locrian'],
+      'Suena un modo entero, subiendo desde la tónica. ¿Cuál es?',
+      (n) =>
+        `un menor con la sexta mayor, ${n[5]}: es la nota que lo separa del eólico, y la que lo hace el menor menos triste. Es el dórico.`,
+    ),
+    pregunta(
+      { escala: 'phrygian' },
+      ['naturalMinor', 'dorian', 'locrian'],
+      '¿Y este?',
+      (n) =>
+        `un menor con la segunda menor, ${n[1]}, a medio tono de la tónica. Ese primer paso tan corto es el frigio, el color del flamenco.`,
+    ),
+    pregunta(
+      { escala: 'lydian' },
+      ['major', 'mixolydian'],
+      '¿Y este otro?',
+      (n) =>
+        `un mayor con la cuarta aumentada, ${n[3]}, a tres tonos de la tónica: es el lidio, el más luminoso de los modos.`,
+    ),
+    pregunta(
+      { escala: 'mixolydian' },
+      ['major', 'lydian'],
+      'Otro. ¿Cuál es?',
+      (n) =>
+        `un mayor con la séptima menor, ${n[6]}, a un tono de la tónica de arriba: sin sensible, el final no empuja. Es el mixolidio.`,
+    ),
+    pregunta(
+      { escala: 'locrian' },
+      ['phrygian', 'naturalMinor', 'dorian'],
+      'Uno más. ¿Cuál es?',
+      (n) =>
+        `como el frigio, con la segunda menor, ${n[1]}, pero además con la quinta disminuida, ${n[4]}: es el locrio, el único de los siete sin quinta justa.`,
+    ),
+    pregunta(
+      { escala: 'naturalMinor', bajando: true },
+      ['dorian', 'phrygian', 'locrian'],
+      'Y ahora bajando, de la octava a la tónica. ¿Cuál es?',
+      (n) =>
+        `la sexta, ${n[5]}, y la séptima, ${n[6]}, menores, y la segunda, ${n[1]}, mayor, y la quinta, ${n[4]}, justa, como en el mayor: es el eólico, el menor natural, sin ninguna nota que lo aparte.`,
+    ),
+  ];
+}
+
+/**
  * Los ejercicios de oído de esa clase, en esa tonalidad, con las opciones ya
  * repartidas.
  *
@@ -1872,6 +2516,10 @@ export function earExercises(kind: EarKind, tonic: PitchClass, mode: KeyMode): E
     secondary,
     progressions,
     melody,
+    rhythm,
+    syncopation,
+    scales,
+    modeScales,
   };
   return repartidasEnLaUnidad(catalogo[kind](tonic, mode), `${kind}|${tonic}|${mode}`);
 }
@@ -1938,5 +2586,21 @@ export const EAR_KINDS: Readonly<Record<EarKind, { name: string; lead: string }>
   melody: {
     name: 'Dictado melódico',
     lead: 'Primero la casa y luego unas pocas notas que salen de la tónica. Di cuáles han sonado, entre cuatro.',
+  },
+  rhythm: {
+    name: 'Dictado rítmico',
+    lead: 'Primero un compás de pulso, un golpe agudo por parte, y luego un compás de ritmo sobre una nota. Di cuál de los ritmos escritos ha sonado.',
+  },
+  syncopation: {
+    name: 'Síncopa, tresillo y seis por ocho',
+    lead: 'El pulso y luego un compás con notas que caen fuera de él: a contratiempo, en tresillo o en seis por ocho. Di cuál de los ritmos escritos ha sonado.',
+  },
+  scales: {
+    name: 'Qué escala ha sonado',
+    lead: 'Suena una escala entera desde tu tónica, casi siempre subiendo. Di cuál es: la mayor, una de las tres menores, una pentatónica o la de blues.',
+  },
+  modeScales: {
+    name: 'Los modos enteros',
+    lead: 'Suena un modo entero desde tu tónica. Di cuál es, por la nota que lo separa del mayor o del menor.',
   },
 };

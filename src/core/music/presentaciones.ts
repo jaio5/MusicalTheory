@@ -60,6 +60,12 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'El puntillo y la ligadura',
     'Compases simples y compuestos: 2/4, 3/4, 4/4 y 6/8',
   ],
+  'e1-oido-ritmo': [
+    'Oír el pulso y contar las partes del compás',
+    'Negras, corcheas, blancas y el silencio de negra',
+    'La negra con puntillo y su corchea',
+    'Elegir, entre cuatro escritos, el ritmo que ha sonado',
+  ],
   'e2-sincopa': [
     'Partes fuertes y débiles, y la «y» de cada parte',
     'Síncopa y contratiempo, y en qué se diferencian',
@@ -92,6 +98,12 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Reconocer de oído una melodía corta que sale de la tónica',
     'Grados conjuntos y saltos a las notas del acorde de la tónica',
     'Elegir, entre cuatro, las notas que han sonado',
+  ],
+  'e2-oido-sincopa': [
+    'La síncopa: la nota larga donde no cae el pulso',
+    'El contratiempo: la corchea entre golpe y golpe',
+    'El tresillo frente a las dos corcheas',
+    'El seis por ocho, con el pulso partido en tres',
   ],
   'e2-motivo-y-frase': [
     'El motivo: una idea de uno o dos compases',
@@ -146,6 +158,12 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   'e3-blues-mayor': [
     'Subir y bajar la escala de blues mayor',
     'Oír la tercera menor que roza la mayor',
+  ],
+  'e3-oido-escalas': [
+    'La mayor y las tres menores, desde la misma tónica',
+    'La nota que separa la armónica y la melódica de la natural',
+    'Las dos pentatónicas y la de blues',
+    'Una escala que baja',
   ],
   'e3-formas-clasicas': [
     'Binaria (AB), ternaria (ABA) y rondó (ABACA)',
@@ -306,6 +324,7 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   'p3-arpegio-septimas': [
     'Tocar nota a nota maj7, 7 y m7 sobre la tónica',
     'La séptima que baja de maj7 a 7, y la tercera que baja de 7 a m7',
+    'En menor, dos de las tres no son de la tonalidad: aquí se comparan especies, no grados',
   ],
   'p3-cuatriadas-diatonicas': [
     'La cuatríada de cada grado, en mayor y en menor',
@@ -334,7 +353,7 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   ],
   'p4-arpegio-secundaria': [
     'Tocar nota a nota el V7/V, el V y la tónica',
-    'La nota de fuera que trae el V7/V: la sensible del V',
+    'Lo que trae de fuera el V7/V: la sensible del V y, en menor, también el sexto grado elevado',
   ],
   'p4-modulacion': [
     'Los tonos vecinos: los que se diferencian en una alteración o menos',
@@ -433,6 +452,11 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   'p3-mixolidio': ['Subir y bajar el modo mixolidio', 'Oír su séptima menor'],
   'p6-lidio': ['Subir y bajar el modo lidio', 'Oír su cuarta aumentada'],
   'p6-locrio': ['Subir y bajar el modo locrio', 'Oír su segunda menor y su quinta disminuida'],
+  'p6-oido-modos': [
+    'Los modos menores: dórico, frigio, eólico y locrio',
+    'Los modos mayores: lidio, mixolidio y jónico',
+    'Reconocer cada uno por su nota característica',
+  ],
   'p6-acorde-escala': [
     'Un modo para cada cuatríada de la tonalidad',
     'La nota que distingue a cada modo',

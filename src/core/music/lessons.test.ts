@@ -61,17 +61,24 @@ describe('Lecciones', () => {
    * Lo que la unidad promete en su presentación se pregunta, así que cada una
    * de las diez tiene que dar para una prueba: entre cinco y seis preguntas, de
    * cuatro opciones, y de tres a cinco puntos de teoría antes.
+   *
+   * **Las de leer en el pentagrama dibujado no cuentan para ese tope**, y van
+   * aparte con el suyo: dos como mucho. Se leen de un vistazo y no alargan la
+   * unidad como una de palabras, y sin ellas lo que se aprende de armaduras se
+   * quedaba en decirlas sin verlas.
    */
   it('cada lección tiene de tres a cinco puntos y cinco o seis preguntas de cuatro opciones', () => {
     for (const id of DE_AQUI) {
       for (const [tonic, mode] of TONALIDADES) {
         const notes = lessonNotes(id, tonic, mode);
         const donde = `${keyName(tonic, mode)} ${id}`;
+        const dePalabras = notes.exercises.filter((e) => e.pentagrama === undefined);
 
         expect(notes.points.length, donde).toBeGreaterThanOrEqual(3);
         expect(notes.points.length, donde).toBeLessThanOrEqual(5);
-        expect(notes.exercises.length, donde).toBeGreaterThanOrEqual(5);
-        expect(notes.exercises.length, donde).toBeLessThanOrEqual(6);
+        expect(dePalabras.length, donde).toBeGreaterThanOrEqual(5);
+        expect(dePalabras.length, donde).toBeLessThanOrEqual(6);
+        expect(notes.exercises.length - dePalabras.length, donde).toBeLessThanOrEqual(2);
         for (const exercise of notes.exercises) {
           expect(exercise.choices, `${donde}: ${exercise.prompt}`).toHaveLength(4);
         }
@@ -686,5 +693,51 @@ describe('Lo que se lee, revisado', () => {
         letras === 4 ? 'Una quinta disminuida' : 'Una cuarta aumentada',
       );
     }
+  });
+});
+
+describe('La armadura dibujada', () => {
+  /*
+    Va al final porque el repaso guarda posiciones, y pregunta por la relativa:
+    la buena tiene que ser la misma que la de la primera pregunta, que la dice
+    con palabras, y lo dibujado, la armadura de la tonalidad en la que se está.
+  */
+  it('en las veinticuatro tonalidades dibuja la armadura de la tonalidad y pide la relativa', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const ejercicios = lessonNotes('circle', tonic, mode).exercises;
+      const dibujada = ejercicios.at(-1)!;
+      const donde = keyName(tonic, mode);
+
+      expect(
+        ejercicios.slice(0, -1).every((e) => e.pentagrama === undefined),
+        donde,
+      ).toBe(true);
+      expect(dibujada.pentagrama, donde).toEqual({
+        clave: 'fa',
+        notas: [],
+        armadura: keySignature(tonic, mode),
+      });
+      expect(answerOf('circle', ejercicios.length - 1, tonic, mode), donde).toBe(
+        answerOf('circle', 0, tonic, mode),
+      );
+      // El enunciado no dice la armadura: hay que leerla.
+      expect(dibujada.prompt, donde).not.toMatch(/(?<!\p{L})[A-G][#b]?(?!\p{L})/u);
+    }
+  });
+
+  it('entre las malas va la homónima, y el porqué cuenta cómo se lee', () => {
+    const enDo = exerciseOf('circle', 6);
+    expect(enDo.prompt).toBe('¿De qué tonalidad menor es esta armadura?');
+    expect(enDo.choices.map((c) => c.text)).toContain('C menor');
+    expect(enDo.why).toBe('Sin alteraciones solo hay dos: C mayor y su relativa, A menor.');
+
+    const enRe = exerciseOf('circle', 6, pitchClassFromName('D'));
+    expect(enRe.why).toBe(
+      'El último sostenido es C#, y medio tono por encima está D: D mayor. Su relativa menor, una tercera menor por debajo, es B menor.',
+    );
+
+    const enReMenor = exerciseOf('circle', 6, pitchClassFromName('D'), 'minor');
+    expect(enReMenor.prompt).toContain('mayor');
+    expect(answerOf('circle', 6, pitchClassFromName('D'), 'minor')).toBe('F mayor');
   });
 });

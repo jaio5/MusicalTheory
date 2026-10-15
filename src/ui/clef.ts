@@ -1,5 +1,10 @@
 /**
- * La clave de sol, dibujada a partir de su trazo.
+ * La clave de sol, dibujada a partir de su trazo, y al final la de fa.
+ *
+ * **Vive en `ui/` y no en `features/arrange/`** porque la dibujan dos: la
+ * partitura de componer y el pentagrama de las preguntas de leer
+ * (`ui/Pentagrama`). Un feature no importa de otro, y una copia del trazo serían
+ * dos claves que se separan al primer retoque.
  *
  * **Por qué se dibuja.** Se probó con el carácter de siempre —`U+1D11E`— y salía
  * un cuadro vacío: los símbolos musicales de Unicode no están en las fuentes de
@@ -170,3 +175,42 @@ export function contornoDeTrazo(puntos: ReadonlyArray<Punto> = TRAZO): string {
  * cargar el módulo y no en cada pintada del pentagrama.
  */
 export const CLAVE_DE_SOL = contornoDeTrazo();
+
+/*
+  La clave de fa, con la misma pluma.
+
+  Aquí el origen es **la línea del Fa**, la cuarta, que es lo único que la clave
+  de fa significa: ahí se apoya la cabeza, y los dos puntos van uno a cada lado
+  de esa línea, en el tercer espacio y en el cuarto. Las medidas son las mismas
+  que las de la de sol —`ESPACIO_CLAVE` por espacio— para que las dos se
+  coloquen con la misma escala.
+
+  Es un trazo sin cruces: nace de la cabeza, sube a la izquierda hasta rozar la
+  quinta línea, da la vuelta por la derecha con la panza más gruesa a la altura
+  del Fa y baja afinándose hasta la segunda línea. La cabeza y los dos puntos son
+  puntos y no trazo, por lo mismo que la bolita de la de sol.
+*/
+export const TRAZO_DE_FA: ReadonlyArray<readonly [number, number, number]> = [
+  [-8, -2, 3.0], // sale de la cabeza, sobre la línea del Fa
+  [-6, -11, 3.6],
+  [0, -18, 4.2],
+  [9, -21, 5.0], // lo más alto, rozando la quinta línea
+  [18, -16, 6.4],
+  [22, -6, 8.0],
+  [22, 6, 8.6], // la panza, a la altura del Fa
+  [17, 20, 8.0],
+  [8, 32, 6.6],
+  [-3, 42, 4.6],
+  [-14, 50, 2.4], // muere a la altura de la segunda línea
+];
+
+/** La cabeza de la clave de fa: el punto gordo sobre su línea. */
+export const CABEZA_DE_FA = { x: -9, y: 1, r: 6.4 } as const;
+
+/** Los dos puntos, uno en cada espacio que rodea la línea del Fa. */
+export const PUNTOS_DE_FA = [
+  { x: 33, y: -ESPACIO_CLAVE / 2, r: 3.2 },
+  { x: 33, y: ESPACIO_CLAVE / 2, r: 3.2 },
+] as const;
+
+export const CLAVE_DE_FA = contornoDeTrazo(TRAZO_DE_FA);

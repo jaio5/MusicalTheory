@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { midiToOctave } from '@core/music';
+import { octavaEscrita } from '@core/music';
 import { useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 
@@ -92,7 +92,7 @@ export function PlayNote({
           del mástil, y decir cuál es lo que distingue buscarla de encontrarla. */}
       <p className="text-text mt-2 text-2xl">
         {nombre}
-        <span className="text-text-muted text-base">{midiToOctave(step.midi)}</span>
+        <span className="text-text-muted text-base">{octavaEscrita(nombre, step.midi)}</span>
       </p>
       <p className="text-text-muted mt-1 max-w-prose text-base">
         {/* En un arpegio, el acorde: es lo que dice dónde buscarla, y en el de las

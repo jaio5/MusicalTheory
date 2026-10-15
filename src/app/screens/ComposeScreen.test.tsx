@@ -19,8 +19,12 @@ import {
 
 import { ComposeScreen } from './ComposeScreen';
 
-// Tocando llega en diferido (adr/0058): con la suite entera y la cobertura, su trozo
-// tarda más que el segundo que `findBy` espera de serie, y el test caía sin fallo.
+// Tocando, el ensayo y los paneles de abajo llegan en diferido (adr/0058): el
+// primer test del fichero que pide uno paga transformarlo, y con la suite entera
+// al lado eso pasa del segundo que `findBy` espera de serie. Es carga, no reloj:
+// «Abrir «A dónde ir»» —el panel de Salidas— se cayó así en dos de cuatro pasadas
+// con el orden barajado, que es cuando cualquiera puede ser el primero. Lo que
+// espera un trozo diferido lleva esto; el resto, el segundo de serie.
 const LO_DIFERIDO = { timeout: 5_000 };
 
 // **El lienzo de verdad solo lo carga su propio test.** Vitest reutiliza cada
@@ -450,10 +454,14 @@ describe('El mástil en una pantalla estrecha', () => {
     const hoja = document.querySelector<HTMLElement>('[data-hoja-del-mastil]')!;
     expect(hoja).toHaveAttribute('popover', 'auto');
     expect(abrir).toHaveBeenCalled();
-    const area = await within(hoja).findByRole('region', { hidden: true, name: 'Mástil' });
+    const area = await within(hoja).findByRole(
+      'region',
+      { hidden: true, name: 'Mástil' },
+      LO_DIFERIDO,
+    );
     // Los rótulos llegan en diferido con el panel (adr/0058).
     expect(
-      await within(area).findByRole('combobox', { hidden: true, name: 'Escala' }),
+      await within(area).findByRole('combobox', { hidden: true, name: 'Escala' }, LO_DIFERIDO),
     ).toBeInTheDocument();
     expect(
       within(area).getByRole('button', { hidden: true, name: 'Cerrar Mástil' }),
@@ -1046,7 +1054,9 @@ describe('Lo que llega en diferido', () => {
     useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
     render(<ComposeScreen />);
 
-    expect(await screen.findByText('Todavía no hay nada que ensayar')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Todavía no hay nada que ensayar', undefined, LO_DIFERIDO),
+    ).toBeInTheDocument();
   });
 
   it('y cada panel de abajo, con sus rotulos si los tiene', async () => {
@@ -1060,7 +1070,10 @@ describe('Lo que llega en diferido', () => {
         }),
       );
       const area = screen.getByRole('region', { name: nombre });
-      await waitFor(() => expect(within(area).queryByRole('status')).not.toBeInTheDocument());
+      await waitFor(
+        () => expect(within(area).queryByRole('status')).not.toBeInTheDocument(),
+        LO_DIFERIDO,
+      );
     }
   });
 
@@ -1543,7 +1556,9 @@ describe('Salidas sin plan', () => {
     act(() => useBancoStore.getState().actions.abrirAbajo('salidas'));
     render(<ComposeScreen />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Abrir «A dónde ir»' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Abrir «A dónde ir»' }, LO_DIFERIDO),
+    );
 
     expect(screen.queryByRole('region', { name: 'Salidas' })).not.toBeInTheDocument();
     const camino = screen.getByRole('region', { name: 'A dónde ir' });
@@ -1567,6 +1582,14 @@ describe('Lo que llega de otra pestaña', () => {
       past: [],
       llegoDeOtraPestana: false,
     });
+  });
+
+  // Y se deja como estaba al salir, como hace «Lo que se quita al cambiar de
+  // modo»: «durante una toma se calla» termina con el aviso puesto, y con el
+  // orden barajado el test que venía detrás encontraba dos «Vale» en pantalla.
+  afterEach(() => {
+    useArrangementStore.setState({ llegoDeOtraPestana: false });
+    useClaqueta.setState({ enLaToma: false });
   });
 
   it('se dice, y «Vale» lo cierra', async () => {
