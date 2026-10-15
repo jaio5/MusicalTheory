@@ -7,6 +7,8 @@ export * from './Question';
 export * from './ComoFuncionaElRepaso';
 export * from './ReviewSession';
 export * from './StartPicker';
+export * from './TipoDeUnidad';
+export * from './en-letra';
 export * from './Teacher';
 export * from './EarUnit';
 export * from './TheoryUnit';

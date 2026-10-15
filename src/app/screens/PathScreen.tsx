@@ -4,14 +4,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { can, cheapestPlanWith, nextAllowedUnit } from '@core/billing';
-import { BADGES, dueReview, findUnit } from '@core/music';
-import { Badges, DailyGoal, LearnPath, StartPicker, Tutor, useProgress } from '@features/learn';
+import { BADGES, COURSES, dueReview, findUnit } from '@core/music';
+import {
+  Badges,
+  DailyGoal,
+  IconoDeUnidad,
+  LearnPath,
+  StartPicker,
+  Tutor,
+  enLetraAlEmpezar,
+  useProgress,
+} from '@features/learn';
 import { useAccount } from '@state/account';
 import { volverAVerElRecorrido } from '@state/recorrido';
 import { Button } from '@ui/Button';
 import { Disclosure } from '@ui/Disclosure';
 import { PlanLock } from '@ui/PlanLock';
-import { IconoTeoria, IconoTocar } from '@ui/icons';
 import { WorkHeader } from '@ui/Screen';
 
 /**
@@ -37,7 +45,11 @@ export function PathScreen() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <WorkHeader title="Aprender" lead="Diez cursos, y empiezas por donde quieras." />
+      {/* El número sale del temario: estaba escrito, y el temario crece. */}
+      <WorkHeader
+        title="Aprender"
+        lead={`${enLetraAlEmpezar(COURSES.length)} cursos, y empiezas por donde quieras.`}
+      />
       {/* En pantalla ancha, dos columnas: a la izquierda lo que se consulta —la
           meta, por dónde empiezas y el botón de seguir— y a la derecha el camino,
           que es lo que se recorre. Antes era una columna de 576 px centrada, así
@@ -79,7 +91,7 @@ export function PathScreen() {
                 className="bg-brass text-background hover:bg-brass-bright flex items-center gap-3 rounded-md px-4 py-3"
               >
                 <span aria-hidden="true">
-                  {found.unit.kind === 'play' ? <IconoTocar /> : <IconoTeoria />}
+                  <IconoDeUnidad kind={found.unit.kind} />
                 </span>
                 <span className="min-w-0">
                   {/* Sin `opacity-80`: sobre el latón del tema claro dejaba la línea

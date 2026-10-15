@@ -1,5 +1,7 @@
 # ADR 0096 — El temario sigue al conservatorio, y cada unidad se presenta
 
+> Lo del temario de 41 unidades y de qué grado es cada una lo cambian [ADR 0128](./0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md) (82 unidades en los mismos cursos y una regla de orden) y [ADR 0129](./0129-la-escala-armonica-se-toca-en-el-elemental-y-es-gratis.md) (`p6-armonica` pasa al Elemental).
+
 Fecha: 2026-10-04 · Estado: aceptada
 
 ## Contexto

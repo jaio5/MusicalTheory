@@ -1270,12 +1270,13 @@ describe('lo guardado con el temario de antes', () => {
     expect(leido.done).toEqual(HECHAS_ANTES.filter((id) => !RETIRADAS.includes(id)));
     expect(leido.xp).toBe(leido.done.reduce((total, id) => total + findUnit(id)!.unit.xp, 0));
     // Lo que se ganó, se ganó: el Elemental ya no está cerrado con el temario de
-    // ahora y su medalla se queda. Y se suman las que lo hecho demuestra.
+    // ahora y su medalla se queda. Y se suman las que lo hecho demuestra, que ya
+    // no es un curso entero: cada curso tiene ahora unidades que no se habían
+    // escrito, y `curso-completo` se gana al terminarlas.
     expect(leido.badges).toEqual([
       'primer-paso',
       'primera-escala',
       'cinco-escalas',
-      'curso-completo',
       'elemental-superado',
       'racha-siete',
     ]);
@@ -1306,8 +1307,8 @@ describe('lo guardado con el temario de antes', () => {
     const leido = parseProgress({ ...GUARDADO, startCourse: null, startCourseAt: null });
 
     expect(nextUnit(leido)).toBe(UNIT_ORDER[0]);
-    // Medir intervalos va justo detrás de la escala mayor tocada, que estaba hecha.
-    expect(isUnitUnlocked(leido, 'e2-intervalos')).toBe(true);
+    // Las claves van justo detrás de la escala mayor tocada, que estaba hecha.
+    expect(isUnitUnlocked(leido, 'e1-claves')).toBe(true);
     // Y lo hecho no se cierra aunque lo de delante sea nuevo y esté sin hacer.
     expect(isUnitDone(leido, 'e1-escala')).toBe(true);
   });

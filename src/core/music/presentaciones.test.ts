@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { UNIT_ORDER } from './curriculum';
+import { COURSES, UNIT_ORDER } from './curriculum';
 import { CONTENIDOS_DE_UNIDAD, presentacionDe } from './presentaciones';
 import { RESUMENES_DE_UNIDAD, resumenDe } from './resumenes';
 
@@ -85,5 +85,49 @@ describe('lo que promete la presentación es lo que se hace', () => {
 
   it('el oído de las cadencias dice que también pregunta la plagal y la rota', () => {
     expect(presentacion('p6-oido')).toContain('la plagal y la rota');
+  });
+});
+
+/**
+ * Lo que promete una unidad de tocar es lo que pone a prueba: subir y bajar la
+ * escala, nota a nota, con el micrófono. Las cinco escalas que llegaron con el
+ * temario ampliado lo dicen lo primero.
+ */
+describe('las unidades de tocar de las escalas nuevas', () => {
+  it('prometen subirla y bajarla, y se resumen en una o dos frases', () => {
+    for (const escala of ['majorBlues', 'melodicMinor', 'wholeTone', 'lydian', 'locrian']) {
+      const unidad = COURSES.flatMap((course) => course.units).find(
+        (unit) => unit.kind === 'play' && unit.scaleId === escala,
+      );
+      expect(unidad, escala).toBeDefined();
+      expect(unidad!.title.length, escala).toBeLessThanOrEqual(45);
+      const { resumen, contenidos } = presentacionDe(unidad!.id);
+      expect(contenidos.length, escala).toBeGreaterThanOrEqual(2);
+      expect(contenidos.length, escala).toBeLessThanOrEqual(4);
+      expect(contenidos[0], escala).toMatch(/^Subir y bajar /);
+      expect(resumen, escala).toMatch(/^[A-ZÁÉÍÓÚ].*\.$/);
+      expect(resumen.split('. ').length, escala).toBeLessThanOrEqual(2);
+    }
+  });
+});
+
+/**
+ * Un arpegio promete tocarse, no subir y bajar: va de abajo arriba y no vuelve.
+ * Y lo que dice que se toca son acordes que el ejercicio de verdad trae.
+ */
+describe('las unidades de tocar arpegios', () => {
+  const deArpegio = COURSES.flatMap((course) => course.units).filter(
+    (unit) => unit.kind === 'play' && unit.arpegio !== undefined,
+  );
+
+  it('hay al menos cuatro, y prometen tocar, no subir y bajar', () => {
+    expect(deArpegio.length).toBeGreaterThanOrEqual(4);
+    for (const unidad of deArpegio) {
+      const { resumen, contenidos } = presentacionDe(unidad.id);
+      expect(unidad.title.length, unidad.id).toBeLessThanOrEqual(45);
+      expect(contenidos[0], unidad.id).toMatch(/^Tocar /);
+      expect(contenidos.join(' '), unidad.id).not.toMatch(/subir y bajar/i);
+      expect(resumen, unidad.id).toMatch(/^[A-ZÁÉÍÓÚ].*\.$/);
+    }
   });
 });

@@ -35,7 +35,7 @@ export async function generateMetadata({
   };
 }
 
-/** Las unidades del temario se conocen de antemano: son treinta y son fijas. */
+/** Las unidades del temario se conocen de antemano y son fijas. */
 export function generateStaticParams(): Array<{ unidad: string }> {
   return UNIT_ORDER.map((unidad) => ({ unidad }));
 }

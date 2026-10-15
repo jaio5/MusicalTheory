@@ -204,37 +204,32 @@ Lo que queda, en el orden en que se hace:
 
 ## 5. Que aprender y componer sean lo mismo
 
-- **Faltan unidades de tocar acordes y de oído sobre escalas, y están bloqueadas.**
-  El temario tiene 41 unidades —22 de teoría, 9 de tocar y 10 de oído— y sigue
-  ordenado como el conservatorio
-  ([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md)). Los cursos de
-  Armonía de 2º a 5º del Profesional no tienen unidad de tocar:
-  - Tocar acordes valida con el croma, y el croma falla hoy con una guitarra de
-    verdad. **Esto se desbloquea arreglando el motor**, que es lo primero de esta
-    misma lista.
-  - El oído sobre escalas pide hacer sonar una melodía, y un ejercicio de oído
-    sabe hacer sonar acordes y, desde el dictado de intervalos, dos notas. Una
-    escala entera es otra máquina.
-- **No hay nada de ritmo, de lectura ni de acordes en el mástil**, y la aplicación
-  los da por sabidos: componer ofrece siete figuras y un compás de 1 a 6, «Ensayar»
-  te **puntúa** contra el metrónomo, la vista por defecto del arreglo es una
-  partitura con clave y armadura, y el panel de acordes enseña seis posiciones con
-  su cejilla. Las nueve unidades de tocar son **escalas, todas**: se terminan los
-  diez cursos sin que nadie te haya pedido tocar un Do y pasar a un Sol a tiempo.
-  El ritmo y la lectura se explican con palabras y se preguntan con palabras.
-- **Las diez unidades de oído no se han probado con oídos ajenos**
+- **Tocar un acorde entero sigue bloqueado.** El temario tiene 82 unidades —48 de
+  teoría, 15 de oído y 19 de tocar— y sigue ordenado como el conservatorio
+  ([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md),
+  [adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
+  Los cursos de acordes se tocan **arpegiados**
+  ([adr/0130](./adr/0130-tocar-arpegios-para-tocar-acordes-sin-croma.md)); el acorde
+  plaqueado lo valida el croma, y el croma falla hoy con una guitarra de verdad.
+  **Esto se desbloquea arreglando el motor**, que es lo primero de esta misma
+  lista.
+- **El oído sobre escalas pide hacer sonar una melodía entera**, y un ejercicio de
+  oído sabe hacer sonar acordes, notas sueltas y el dictado melódico de seis notas.
+  Una escala entera es otra máquina. Y **el dictado rítmico no suena**: el ritmo se
+  explica y se pregunta con palabras, sin una pregunta que haga sonar un patrón.
+- **Leer una nota en un pentagrama dibujado dentro de la unidad** es el paso que
+  falta de la lectura: hoy la teoría de claves se pregunta con palabras.
+- **Las quince unidades de oído no se han probado con oídos ajenos**
   ([adr/0022](./adr/0022-aprender-de-oido.md)). Los ejercicios suenan con
   osciladores, no con una guitarra, y no se sabe si distinguir un `IVmaj7` de un
   `V7` con ese timbre es más fácil o más difícil que con el instrumento de verdad.
-  **Y una de ellas no se podía hacer**: la de cuatríadas sonaba dos veces la misma
-  tríada y preguntaba por una nota que nunca llegaba a oírse. Arreglado, con la
-  regla que lo habría cazado el primer día
-  ([adr/0044](./adr/0044-un-ejercicio-de-oido-se-contesta-de-oido.md)).
-- **El repaso de lo fallado enseña las preguntas de oído sin sonido**
-  ([adr/0022](./adr/0022-aprender-de-oido.md)), y con el dictado de intervalos
-  se nota más: la pregunta pide oír dos notas y en el repaso no suenan. Y leer
-  una nota en un pentagrama **dibujado dentro de la unidad** sería el siguiente
-  paso: hoy la lectura se pregunta con palabras.
+  **Y los arpegios no pasaron por medida a ciegas**: los cubren sus tests, no un
+  lector ni una guitarra.
+- **Lo que ya no falta**: el ritmo y la lectura se explican en la teoría (figuras,
+  síncopa, compuesto, claves, expresión); el oído trae inversiones, especies de
+  séptima, secundarias, esquemas y dictado melódico; los acordes se tocan
+  arpegiados; y **el repaso hace sonar lo fallado de oído**
+  ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
 - **Una cola de repaso vieja guardada en el navegador, sin sesión, enseña
   posiciones muertas** de lecciones que cambiaron
   (`core/music/posiciones.ts`). El servidor las suelta al guardar, así que quien

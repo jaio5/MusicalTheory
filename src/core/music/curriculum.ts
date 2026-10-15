@@ -20,6 +20,7 @@
  * se puede hablar de dominante sin saber qué es el quinto.
  */
 
+import type { ArpegioId } from './arpegios';
 import type { EarKind } from './ear';
 import type { LessonId } from './lessons';
 import type { ScaleId } from './scales';
@@ -86,10 +87,30 @@ export interface EarUnit extends BaseUnit {
   readonly ear: EarKind;
 }
 
-export interface PlayUnit extends BaseUnit {
+/**
+ * Una unidad de tocar: una escala **o** un arpegio, y nunca las dos.
+ *
+ * Las dos se tocan igual —notas sueltas, una detrás de otra, que el motor
+ * monofónico sabe verificar— y por eso son la misma clase de unidad, con el mismo
+ * icono, los mismos 35 XP y el mismo repaso de la nota que costó. Lo que cambia es
+ * de dónde salen las notas. El campo que no se usa va como `undefined` en el tipo
+ * para que preguntar por él compile y diga «no»: `unit.scaleId === 'major'` sigue
+ * valiendo en cualquier unidad de tocar.
+ */
+export type PlayUnit = PlayScaleUnit | PlayArpegioUnit;
+
+export interface PlayScaleUnit extends BaseUnit {
   readonly kind: 'play';
   /** Qué escala hay que tocar, subiendo y bajando, validada por el micro. */
   readonly scaleId: ScaleId;
+  readonly arpegio?: undefined;
+}
+
+export interface PlayArpegioUnit extends BaseUnit {
+  readonly kind: 'play';
+  /** Qué arpegio hay que tocar, acorde a acorde y de abajo arriba (`arpegios.ts`). */
+  readonly arpegio: ArpegioId;
+  readonly scaleId?: undefined;
 }
 
 export type Unit = TheoryUnit | EarUnit | PlayUnit;
@@ -127,15 +148,20 @@ function play(id: string, title: string, scaleId: ScaleId): PlayUnit {
   return { id, title, kind: 'play', scaleId, xp: PLAY_XP };
 }
 
+/** Un arpegio vale lo que una escala: también se encuentra en el mástil y se toca. */
+function arpegio(id: string, title: string, cual: ArpegioId): PlayUnit {
+  return { id, title, kind: 'play', arpegio: cual, xp: PLAY_XP };
+}
+
 /**
  * Los diez cursos, en el orden del conservatorio.
  *
  * El Elemental sigue a **Lenguaje Musical**: primero cómo se escribe el sonido
- * —notas, claves, figuras y compás—, luego la escala mayor y los intervalos, las
- * tonalidades con sus armaduras y el modo menor, y al final los acordes. El
- * Profesional sigue a **Armonía**: funciones y cadencias, inversiones y enlace,
- * la séptima de dominante, dominantes secundarias y modulación, cromatismo, y
- * los modos como cierre.
+ * —notas, la escala mayor, claves, figuras y compás—, luego los intervalos, la
+ * frase y las armaduras, después el modo menor con las demás escalas, y al final
+ * los acordes. El Profesional sigue a **Armonía**: funciones y cadencias,
+ * inversiones y enlace, las séptimas, dominantes secundarias, modulación e
+ * intercambio modal, cromatismo y armonía moderna, y los modos como cierre.
  *
  * Antes el Elemental empezaba por los grados, que es empezar por el tejado: no
  * se puede contar «el quinto grado» sin saber qué es una escala ni medir una
@@ -147,8 +173,23 @@ function play(id: string, title: string, scaleId: ScaleId): PlayUnit {
  * dominante y su cifrado, que es lo que su título prometía.
  *
  * Las escalas que no son de conservatorio —pentatónicas, blues— se quedan,
- * porque esta aplicación es para tocar, y van donde ya se tiene la teoría que
- * las explica.
+ * porque esta aplicación es para tocar, y **se tocan detrás de la teoría que las
+ * explica**: antes la pentatónica mayor se tocaba en 2.º y su teoría llegaba en
+ * 4.º, y la menor armónica se explicaba en 3.º del Elemental y se tocaba en 1.º
+ * del Profesional. Lo mismo con lo que llegó después: el lenguaje del músico
+ * moderno, la armonía que faltaba, la composición, la forma, la guitarra y el
+ * jazz van cada uno detrás de lo que usan, no al final de su curso.
+ *
+ * **Ningún curso nuevo**: siguen siendo los cuatro y los seis del conservatorio,
+ * y lo nuevo se reparte entre ellos. Por eso 2.º del Profesional se queda en
+ * seis unidades: lo que llenaría el hueco es de un curso posterior y llegaría
+ * antes de lo que necesita.
+ *
+ * **Los cursos de acordes también se tocan**: de 4.º del Elemental a 4.º del
+ * Profesional no había nada que hacer con la guitarra, porque tocar un acorde
+ * entero lo valida el croma y el croma falla con una guitarra de verdad. Se tocan
+ * **arpegiados** —notas sueltas, que el motor monofónico sí oye—, cada uno detrás
+ * de la teoría y del oído de lo que arpegia.
  */
 export const COURSES: readonly Course[] = [
   {
@@ -156,40 +197,67 @@ export const COURSES: readonly Course[] = [
     grade: 'elemental',
     year: 1,
     title: 'El sonido escrito',
-    summary: 'Cómo se llaman las notas, dónde van en el pentagrama y cómo se mide el tiempo.',
+    summary:
+      'Cómo se llaman las notas, la escala mayor que sale de ellas, dónde van en el pentagrama, cómo se mide el tiempo y cómo se dice si suenan fuerte o suave, unidas o separadas.',
+    // La escala mayor sube aquí desde 2.º: solo pide tono y semitono, y así el
+    // primer curso tiene algo que tocar y no solo que leer.
     units: [
       theory('e1-notas', 'Las notas y sus alteraciones', 'notas'),
+      theory('e2-escala-mayor', 'Cómo se construye la escala mayor', 'escalaMayor'),
+      play('e1-escala', 'La escala mayor, entera', 'major'),
       theory('e1-claves', 'El pentagrama y las claves', 'claves'),
       theory('e1-ritmo', 'Figuras, silencios y compás', 'ritmo'),
+      theory('e2-sincopa', 'Síncopa, contratiempo y anacrusa', 'sincopa'),
+      theory('e3-compuesto', 'Tresillo, swing y compás compuesto', 'compuesto'),
+      // Detrás de figuras y compás, que es sobre lo que se escriben sus signos, y
+      // al final y no pegada a `e1-ritmo`: así las tres de ritmo van seguidas.
+      theory('e1-expresion', 'Dinámica, articulación y agógica', 'expresion'),
     ],
   },
   {
     id: 'elemental-2',
     grade: 'elemental',
     year: 2,
-    title: 'La escala mayor y los intervalos',
-    summary: 'De qué está hecha una escala y cómo se mide la distancia entre dos notas.',
+    title: 'Intervalos, frases y armaduras',
+    summary:
+      'Cómo se mide la distancia entre dos notas, cómo se hace una frase con ellas y qué alteraciones lleva cada tonalidad.',
+    // El dictado va detrás de los intervalos, porque una melodía son intervalos
+    // seguidos; la frase y el periodo, juntos, porque el segundo es dos de la
+    // primera. Las armaduras cierran el curso y abren el siguiente: la relativa
+    // es la puerta del modo menor.
     units: [
-      theory('e2-escala-mayor', 'Cómo se construye la escala mayor', 'escalaMayor'),
-      play('e1-escala', 'La escala mayor, entera', 'major'),
       theory('e2-intervalos', 'Medir un intervalo', 'intervalos'),
       ear('e2-oido-intervalos', 'Reconocer intervalos de oído', 'interval'),
-      play('e3-pentatonica', 'La pentatónica mayor', 'majorPentatonic'),
+      ear('e2-oido-melodia', 'Dictado melódico: qué notas sonaron', 'melody'),
+      theory('e2-motivo-y-frase', 'Motivo y frase', 'motivoYFrase'),
+      theory('e3-periodo-y-forma', 'Periodo y forma de canción', 'periodoYForma'),
+      theory('e3-rueda', 'Armaduras y círculo de quintas', 'circle'),
     ],
   },
   {
     id: 'elemental-3',
     grade: 'elemental',
     year: 3,
-    title: 'Tonalidades y modo menor',
-    summary: 'Armaduras, el círculo de quintas y las tres escalas menores.',
+    title: 'El modo menor y otras escalas',
+    summary:
+      'Las tres escalas menores, la cromática, las pentatónicas y el blues, primero cómo se hacen y luego tocadas, y las formas clásicas, de la binaria al rondó.',
+    // Cada escala se toca detrás de su teoría: las tres menores detrás de
+    // `e3-menores`, y las pentatónicas y el blues detrás de `e4-escalas`, que
+    // necesita la relativa y por eso no puede ir antes que las menores.
     units: [
-      theory('e3-rueda', 'Armaduras y círculo de quintas', 'circle'),
-      ear('e3-oido', 'La relativa y la vecina', 'circle'),
       theory('e3-menores', 'Las tres escalas menores', 'escalasMenores'),
       play('e2-menor', 'La escala menor natural', 'naturalMinor'),
+      play('p6-armonica', 'La escala menor armónica, la de la sensible', 'harmonicMinor'),
+      play('e3-melodica', 'La escala menor melódica, subiendo', 'melodicMinor'),
+      theory('e3-cromatica', 'Escala cromática, de tonos y enarmonía', 'cromatica'),
+      theory('e4-escalas', 'Pentatónicas y blues', 'scales'),
+      play('e3-pentatonica', 'La pentatónica mayor', 'majorPentatonic'),
       play('e4-pentatonica', 'La pentatónica menor', 'minorPentatonic'),
       play('e4-blues', 'La de blues, con su quinta bemol', 'blues'),
+      play('e3-blues-mayor', 'El blues mayor, con la tercera de paso', 'majorBlues'),
+      // Detrás del periodo (2.º) y de las menores: la binaria se va a la
+      // dominante en mayor y a la relativa mayor en menor, y eso pide las dos.
+      theory('e3-formas-clasicas', 'Binaria, ternaria, rondó y variaciones', 'formasClasicas'),
     ],
   },
   {
@@ -197,13 +265,27 @@ export const COURSES: readonly Course[] = [
     grade: 'elemental',
     year: 4,
     title: 'Los acordes de la tonalidad',
-    summary: 'Tríadas, sus cuatro especies y los siete grados con su cifrado.',
+    summary:
+      'Tríadas, los siete grados y su cifrado, la relativa y la vecina de oído, los esquemas del pop, cómo armonizar y transportar una canción, y el CAGED por el mástil.',
     units: [
       theory('e2-calidades', 'Las cuatro especies de tríada', 'qualities'),
       ear('e2-repaso', 'Distinguirlas de oído', 'quality'),
       theory('e1-grados', 'Los grados y su cifrado', 'degrees'),
       ear('e1-oido', 'Reconocer el I, el IV y el V', 'degree'),
-      theory('e4-escalas', 'Pentatónicas y blues', 'scales'),
+      // Los mismos tres acordes, ahora en el mástil: detrás de los grados, que es
+      // lo que los nombra, y de su oído. Es la primera vez que se toca un acorde.
+      arpegio('e4-arpegio-tonales', 'El I, el IV y el V, arpegiados', 'tonales'),
+      // Va aquí y no detrás de las armaduras: lo que se oye son acordes —el IV, el
+      // bVII, la dominante del iv—, y sin tríadas ni grados no se puede contar.
+      ear('e3-oido', 'La relativa y la vecina', 'circle'),
+      theory('e4-cifrado', 'Cifrado americano y hoja de acordes', 'cifrado'),
+      theory('e4-esquemas-pop', 'Los esquemas del pop', 'esquemasPop'),
+      ear('e4-oido-esquemas', 'Los esquemas de siempre, de oído', 'progressions'),
+      theory('e4-armonizar', 'Armonizar una melodía', 'armonizar'),
+      theory('e4-transporte', 'Transporte y cejilla', 'transporte'),
+      // Mueve con la cejilla formas de acorde que ya se conocen, así que va
+      // detrás de las tríadas y del transporte, que es donde entra la cejilla.
+      theory('e4-caged', 'El sistema CAGED', 'caged'),
     ],
   },
   {
@@ -211,13 +293,17 @@ export const COURSES: readonly Course[] = [
     grade: 'profesional',
     year: 1,
     title: 'Funciones tonales y cadencias',
-    summary: 'Tónica, subdominante y dominante, y cómo se termina una frase.',
+    summary:
+      'Tónica, subdominante y dominante, cómo se termina una frase, las cadencias del modo menor, y cómo se analiza una canción con todo ello.',
     units: [
       theory('p1-funciones', 'Tónica, subdominante y dominante', 'functions'),
       ear('p1-oido', 'Qué papel hace el acorde', 'functions'),
       theory('p6-cadencias', 'Las cadencias', 'cadences'),
       ear('p6-oido', 'Si cierra o se queda colgada', 'cadence'),
-      play('p6-armonica', 'La escala menor armónica, la de la sensible', 'harmonicMinor'),
+      theory('p1-menor-andaluza', 'El modo menor y la cadencia andaluza', 'menorYAndaluza'),
+      // Cierra el curso porque junta todo lo anterior —grados, funciones,
+      // cadencias y el periodo de 2.º de Elemental— sobre una canción.
+      theory('p1-analisis', 'Analizar una canción', 'analisis'),
     ],
   },
   {
@@ -225,10 +311,15 @@ export const COURSES: readonly Course[] = [
     grade: 'profesional',
     year: 2,
     title: 'Inversiones y enlace de acordes',
-    summary: 'Qué nota va en el bajo, cómo se cifra y cómo se pasa de un acorde a otro.',
+    summary:
+      'Qué nota va en el bajo, cómo se pasa de un acorde a otro y las notas de la melodía que no son del acorde.',
     units: [
       theory('p2-inversiones', 'Estado fundamental e inversiones', 'inversiones'),
+      ear('p2-oido-inversiones', 'Qué nota va en el bajo', 'inversions'),
+      arpegio('p2-arpegio-inversiones', 'La tónica en sus tres posiciones', 'inversiones'),
       theory('p2-enlaces', 'El enlace de acordes', 'enlaces'),
+      theory('p2-notas-extranas', 'Notas extrañas', 'notasExtranas'),
+      theory('p2-pedal', 'Nota pedal y acordes con barra', 'pedal'),
     ],
   },
   {
@@ -236,11 +327,22 @@ export const COURSES: readonly Course[] = [
     grade: 'profesional',
     year: 3,
     title: 'Acordes de séptima',
-    summary: 'La cuarta nota del acorde, y la séptima de dominante con sus inversiones.',
+    summary:
+      'La cuarta nota del acorde, la séptima de dominante, las cuatríadas de la tonalidad y las progresiones por quintas.',
     units: [
       theory('p2-cuatriadas', 'Las especies de séptima', 'sevenths'),
       theory('p2-cifrado', 'La séptima de dominante', 'septimaDominante'),
       ear('p2-oido', 'Qué añade la séptima', 'sevenths'),
+      ear('p3-oido-especies', 'Las cuatro especies de séptima, de oído', 'seventhKinds'),
+      // Detrás de oírlas: se toca la nota que separa una especie de otra.
+      arpegio('p3-arpegio-septimas', 'maj7, 7 y m7, arpegiadas', 'septimas'),
+      theory(
+        'p3-cuatriadas-diatonicas',
+        'Las cuatríadas de la tonalidad y el ii–V–I',
+        'cuatriadasDiatonicas',
+      ),
+      arpegio('p3-arpegio-ii-v-i', 'El ii–V–I, arpegiado', 'ii-v-i'),
+      theory('p3-quintas', 'Progresiones por quintas y secuencias', 'quintas'),
     ],
   },
   {
@@ -248,12 +350,20 @@ export const COURSES: readonly Course[] = [
     grade: 'profesional',
     year: 4,
     title: 'Dominantes secundarias y modulación',
-    summary: 'Cómo se tonicaliza un grado y cómo se pasa de una tonalidad a otra.',
+    summary:
+      'Cómo se tonicaliza un grado, cómo se pasa de una tonalidad a otra y qué se toma prestado del modo paralelo.',
+    // El intercambio modal va antes que los modos (6.º) porque toma del modo
+    // paralelo, el menor o el mayor de la misma tónica, que se tiene desde el
+    // Elemental. La plagal del rock va detrás de él: su bVII es un préstamo, y
+    // la lección lo pregunta por la homónima.
     units: [
       theory('p4-secundarias', 'Dominantes secundarias', 'secundarias'),
+      ear('p4-oido-secundarias', 'Si llega con su propia dominante', 'secondary'),
+      arpegio('p4-arpegio-secundaria', 'El V/V y su resolución, arpegiados', 'secundaria'),
       theory('p4-modulacion', 'Modular a los tonos vecinos', 'modulacion'),
       theory('p3-prestados', 'Intercambio modal', 'borrowed'),
       ear('p3-oido', 'Si el acorde es de casa o viene de fuera', 'borrowed'),
+      theory('p1-plagal-rock', 'IV–I y el rock: la plagal y el bVII', 'plagalRock'),
     ],
   },
   {
@@ -261,11 +371,25 @@ export const COURSES: readonly Course[] = [
     grade: 'profesional',
     year: 5,
     title: 'Cromatismo y armonía moderna',
-    summary: 'La napolitana, las sextas aumentadas y las sustituciones.',
+    summary:
+      'La napolitana y las sextas aumentadas, las sustituciones, las tensiones, la escala de tonos, los disminuidos y la modulación cromática.',
+    // Rearmonizar usa las tres herramientas: la sustitución, el préstamo y la
+    // dominante secundaria, y la primera se estudia aquí. Los intervalos
+    // compuestos van pegados a las tensiones, que es para lo que sirven.
     units: [
       theory('p5-napolitana', 'La sexta napolitana y la sexta aumentada', 'cromaticos'),
       theory('p4-sustituciones', 'Sustituciones', 'substitutions'),
       ear('p4-oido', 'Si es el acorde o el que hace su papel', 'substitutions'),
+      theory('p4-rearmonizar', 'Rearmonizar una melodía', 'rearmonizar'),
+      theory('e4-compuestos', 'Intervalos compuestos', 'compuestos'),
+      theory('p5-tensiones', 'Tensiones y notas añadidas', 'tensiones'),
+      play('p5-tonos', 'La escala de tonos, sin un solo semitono', 'wholeTone'),
+      // Los disminuidos, detrás de las tensiones: leen la séptima disminuida como
+      // un V7b9 sin fundamental, y la b9 se explica allí. La modulación
+      // cromática, detrás de los dos: usa las cuatro tónicas de la séptima
+      // disminuida y la sexta alemana de `p5-napolitana`.
+      theory('p5-disminuidos', 'Los acordes disminuidos', 'disminuidos'),
+      theory('p5-modulacion-cromatica', 'Modulación cromática y enarmónica', 'modulacionCromatica'),
     ],
   },
   {
@@ -273,13 +397,21 @@ export const COURSES: readonly Course[] = [
     grade: 'profesional',
     year: 6,
     title: 'Los modos',
-    summary: 'Las mismas notas empezando por otro sitio, y lo que eso cambia.',
+    summary:
+      'Las mismas notas empezando por otro sitio, lo que eso cambia, los cinco tocados, la escala de cada acorde y el jazz.',
     units: [
       theory('p5-modos', 'Los siete modos', 'modes'),
       ear('p5-oido', 'Con sensible y sin ella', 'modes'),
       play('p5-dorico', 'El dórico, el menor menos triste', 'dorian'),
       play('p5-frigio', 'El frigio, con el semitono de arriba', 'phrygian'),
       play('p3-mixolidio', 'El mixolidio, de donde sale el bVII', 'mixolydian'),
+      play('p6-lidio', 'El lidio, el mayor con la cuarta que sube', 'lydian'),
+      play('p6-locrio', 'El locrio, sobre una tónica disminuida', 'locrian'),
+      // Detrás de los siete modos, ya tocados, porque los pone uno sobre cada
+      // cuatríada; y el jazz cierra el temario: usa el ii–V, las secundarias y la
+      // escala de cada acorde.
+      theory('p6-acorde-escala', 'La escala de cada acorde', 'acordeEscala'),
+      theory('p6-jazz', 'El jazz: turnarounds, ii–V y blues', 'jazz'),
     ],
   },
 ];

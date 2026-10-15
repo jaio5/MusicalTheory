@@ -83,11 +83,11 @@ const AJUSTE_DEL_DESPLEGABLE = 'max-sm:pr-7 max-sm:pl-2 max-sm:text-[13px]';
  * justo los que le faltaban al mástil para llenar el ancho
  * ([adr/0046](../../../docs/adr/0046-el-mastil-solo-ocupa-lo-que-dibuja.md)).
  *
- * **Un desplegable entre dos flechas**, y no un segmentado. Son nueve escalas, y
- * nueve botones no caben en ningún ancho de la cabecera; un segmentado con las
+ * **Un desplegable entre dos flechas**, y no un segmentado. Son catorce escalas, y
+ * catorce botones no caben en ningún ancho de la cabecera; un segmentado con las
  * de siempre y el resto en un desplegable serían dos mandos para una sola
- * elección, y escondería justo las que se quieren comparar —dórico, mixolidio,
- * frigio—. Lo que se hace aquí es **probar varias seguidas**, y para eso las
+ * elección, y escondería justo las que se quieren comparar —los modos, la
+ * menor armónica y la melódica—. Lo que se hace aquí es **probar varias seguidas**, y para eso las
  * flechas: una pulsación por escala sin abrir nada, y el dedo no se mueve porque
  * el desplegable mide lo que su opción más larga y no lo que la elegida. El
  * desplegable queda para saltar directamente a una.

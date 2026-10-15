@@ -282,7 +282,10 @@ describe('los momentos de una unidad de oído', () => {
 
     render(<EarUnit unit={GRADOS} onDone={done} onMiss={miss} />);
 
-    expect(screen.getByText('Pregunta 2 de 3')).toBeInTheDocument();
+    // Cuántas preguntas tiene la clase lo dice ella: decía «de 3» y la clase de
+    // grados creció a cinco.
+    const total = earExercises('degree', G, 'major').length;
+    expect(screen.getByText(`Pregunta 2 de ${total}`)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Compruébalo de oído' })).not.toHaveFocus();
     // Y lo fallado antes de recargar cuenta: la unidad ya no sale limpia.
     for (const ejercicio of earExercises('degree', G, 'major').slice(1)) {

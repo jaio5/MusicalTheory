@@ -6,7 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS, type Account } from '@core/billing';
-import { EMPTY_PROGRESS, findUnit, pitchClassFromName, UNIT_ORDER } from '@core/music';
+import { COURSES, EMPTY_PROGRESS, findUnit, pitchClassFromName, UNIT_ORDER } from '@core/music';
+import { IconoDeUnidad, enLetraAlEmpezar } from '@features/learn';
 import { AccountProvider } from '@state/account';
 import { CLAVE_RECORRIDO, SIN_EMPEZAR, estadoDelRecorrido } from '@state/recorrido';
 import { useSessionStore } from '@state/session-store';
@@ -280,5 +281,37 @@ describe('volver a ver el recorrido', () => {
     );
 
     expect(estadoDelRecorrido()).toEqual(SIN_EMPEZAR);
+  });
+});
+
+describe('lo que dice la cabecera', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('cuenta los cursos del temario, no un número escrito', () => {
+    pintar();
+
+    expect(
+      screen.getByText(`${enLetraAlEmpezar(COURSES.length)} cursos, y empiezas por donde quieras.`),
+    ).toBeInTheDocument();
+  });
+
+  it('el botón de seguir a una de oído lleva la oreja, no el libro de la teoría', () => {
+    const deOido = UNIT_ORDER.find((id) => findUnit(id)?.unit.kind === 'ear')!;
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({
+        ...EMPTY_PROGRESS,
+        done: UNIT_ORDER.slice(0, UNIT_ORDER.indexOf(deOido)),
+      }),
+    );
+
+    pintar(PRO);
+
+    const seguir = screen.getAllByRole('link').find((a) => a.textContent?.includes('seguir'))!;
+    const { container: oreja } = render(<IconoDeUnidad kind="ear" />);
+    expect(seguir).toHaveAttribute('href', `/aprender/${deOido}`);
+    expect(seguir.querySelector('svg')!.innerHTML).toBe(oreja.querySelector('svg')!.innerHTML);
   });
 });

@@ -1,18 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
-import {
-  EAR_KINDS,
-  earExercises,
-  programaDe,
-  sonidoDe,
-  type EarUnit as EarUnitDef,
-} from '@core/music';
-import { WebAudioProgressionPlayer, type ProgressionPlayer } from '@audio/progression-player';
+import { EAR_KINDS, earExercises, type EarUnit as EarUnitDef } from '@core/music';
 import { selectTonalidadParaAprender, useSessionStore } from '@state/session-store';
-import { Button } from '@ui/Button';
 
+import { Escuchar, useEscuchar } from './Escuchar';
 import { Question } from './Question';
 import { usePreguntaEnCurso } from './sitio-en-la-unidad';
 import { HUECO_DEL_TUTOR, Tutor } from './Tutor';
@@ -55,7 +48,6 @@ export function EarUnit({
 }) {
   // Sin tonalidad elegida, la de partida: la unidad no espera a que se elija.
   const activeKey = useSessionStore(selectTonalidadParaAprender);
-  const bpm = useSessionStore((state) => state.bpm);
 
   const ejercicios = useMemo(
     () => earExercises(unit.ear, activeKey.tonic, activeKey.mode),
@@ -68,46 +60,10 @@ export function EarUnit({
   const [oido, setOido] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
-  const playerRef = useRef<ProgressionPlayer | null>(null);
-  useEffect(() => {
-    return () => {
-      void playerRef.current?.dispose();
-      playerRef.current = null;
-    };
-  }, []);
-
   const ejercicio = ejercicios[at];
-
-  /**
-   * Hace sonar un ejercicio por su posición, y no «el de ahora».
-   *
-   * Por el índice porque al pasar de pregunta hay que oír la siguiente, y en ese
-   * momento el estado todavía dice la anterior. Pasarlo por parámetro es lo que
-   * permite encadenar «siguiente» con «y suena» en el mismo gesto.
-   */
-  const escuchar = useCallback(
-    (indice: number) => {
-      const cual = ejercicios[indice];
-      /* v8 ignore next 3 -- el indice siempre va dentro de la lista */
-      if (cual === undefined) {
-        return;
-      }
-      playerRef.current ??= new WebAudioProgressionPlayer();
-
-      // `programaDe` y no construir los pasos aquí con el grado a secas: un paso
-      // puede llevar séptima —con `resolveDegree` la unidad de cuatríadas sonaba
-      // dos veces la misma tríada— o ser notas sueltas, y en un intervalo la
-      // octava importa: una sexta que bajara a su clase de altura sonaría tercera.
-      // Lo que suena lo decide el dominio, con las alturas exactas.
-      //
-      // Sin estado de «sonando». El reproductor avisa cuando acaba, pero si el
-      // navegador no deja abrir el audio ese aviso no llega nunca y el botón se
-      // queda diciendo «Sonando…» para siempre. Aquí lo único que hace falta es
-      // poder volver a pulsarlo, y eso no necesita saber si suena.
-      void playerRef.current.play(programaDe(cual, activeKey.tonic, activeKey.mode, bpm));
-    },
-    [activeKey, bpm, ejercicios],
-  );
+  // El reproductor es el mismo que el del repaso (`Escuchar.tsx`): la pregunta
+  // tiene que sonar igual en los dos sitios.
+  const escuchar = useEscuchar(activeKey.tonic, activeKey.mode);
 
   /*
     La prueba se escribe aquí y no en un componente aparte porque es la única que
@@ -121,37 +77,20 @@ export function EarUnit({
     /* v8 ignore stop */
   } else {
     const last = at >= ejercicios.length - 1;
-    const referencia = ejercicio.degrees
-      .slice(0, ejercicio.reference)
-      .map((step) => sonidoDe(step, activeKey.tonic, activeKey.mode).symbol);
 
     prueba = (
       <div className="max-w-prose">
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {/*
-            No suena solo al entrar, y el botón no se gasta.
-
-            Sonar sin que nadie lo pida es meter ruido en una pantalla en la que
-            se acaba de entrar. Y poder repetirlo **con la respuesta delante** es
-            donde se aprende de verdad: un entrenamiento que deja oír una sola vez
-            mide la memoria, no el oído.
-          */}
-          <Button
-            onClick={() => {
+        <div className="mt-4">
+          <Escuchar
+            ejercicio={ejercicio}
+            tonic={activeKey.tonic}
+            mode={activeKey.mode}
+            oido={oido}
+            onEscuchar={() => {
               setOido(true);
-              escuchar(at);
+              escuchar(ejercicio);
             }}
-            className="px-5 py-2"
-          >
-            {oido ? 'Escuchar otra vez' : 'Escuchar'}
-          </Button>
-          {referencia.length > 0 && (
-            <p className="text-text-muted text-base">
-              Primero suena{' '}
-              <span className="text-brass-bright font-mono">{referencia.join(' y ')}</span>, la
-              referencia.
-            </p>
-          )}
+          />
         </div>
 
         <div className="mt-4">
@@ -176,7 +115,8 @@ export function EarUnit({
               // «siguiente» en una unidad de oído está pidiendo justo eso.
               siguiente();
               setOido(true);
-              escuchar(at + 1);
+              // Hay siguiente: esta no era la última.
+              escuchar(ejercicios[at + 1]!);
             }}
           />
         </div>

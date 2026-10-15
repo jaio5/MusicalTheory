@@ -254,6 +254,14 @@ Cuando la mayor de origen es C no hay armadura que mande, y entonces decide la
 escala: si rebaja algún grado, se escribe con bemoles. Por eso el blues de A
 lleva Eb y no D#, que suena igual y no lo escribe nadie.
 
+Dos excepciones. **La menor melódica** sale de la mayor de su tónica, pero su
+tónica se nombra como la de la natural y la armónica: C# melódica y no Db, para
+que las tres menores sobre la misma tecla no lleven dos letras. **La de tonos**
+tiene seis notas para siete letras y una se salta: se escribe con un solo tipo de
+alteración, el de la tónica, sin saltar la letra que la sigue si hay otra manera
+—D# E# G A B C#, no D# F G A B C#— y con las menos alteraciones posibles. La
+escriben igual la unidad de tocarla y la lección (`spellWholeTone`).
+
 Suena a detalle y no lo es: leer «D#» donde esperas «Eb» te para un segundo, y
 un segundo mirando la pantalla es un compás perdido.
 
@@ -385,18 +393,59 @@ curso usa solo lo explicado antes. Es el motivo de que el Elemental empiece por 
 notas y no por los grados: no se puede hablar del quinto grado sin saber qué es una
 escala.
 
-- **Elemental, Lenguaje Musical.** 1º: notas, claves y ritmo. 2º: la escala mayor,
-  los intervalos, el dictado de intervalos y la pentatónica mayor. 3º: armaduras y
-  círculo de quintas, escalas menores, la menor natural, la pentatónica menor y el
-  blues. 4º: las especies de tríada, los grados, y la teoría de pentatónicas y blues.
-- **Profesional, Armonía.** 1º: funciones y cadencias. 2º: inversiones y enlace de
-  acordes. 3º: especies de séptima y la séptima de dominante, con su cifrado
-  (7, 6/5, +6, +4). 4º: dominantes secundarias, modulación e intercambio modal. 5º:
-  napolitana y sextas aumentadas, y sustituciones. 6º: los siete modos.
+Son **82 unidades en los mismos diez cursos** —48 de teoría, 15 de oído y 19 de
+tocar, 14 escalas y 5 arpegios— y una regla de orden: **la teoría antes que su
+práctica, y cada concepto detrás de lo que necesita**
+([adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
+
+- **Elemental, Lenguaje Musical** (37 unidades). 1º, ocho: notas, la escala mayor
+  y tocarla, claves, figuras y compás, síncopa y anacrusa, tresillo y compás
+  compuesto, dinámica y articulación. 2º, seis: intervalos, su oído, el dictado
+  melódico, motivo y frase, periodo y forma de canción, y las armaduras con el
+  círculo de quintas. 3º, once: las tres menores (la natural, la armónica y la
+  melódica, tocadas), la cromática y la de tonos, la teoría de pentatónicas y
+  blues y su práctica —con el blues mayor— y las formas clásicas. 4º, doce: las
+  especies de tríada, los grados y su cifrado, el oído de ambos, el I, el IV y el V
+  arpegiados, la relativa y la vecina de oído, el cifrado americano, los esquemas
+  del pop y su oído, armonizar una melodía, transporte y cejilla, y el CAGED.
+- **Profesional, Armonía** (45 unidades). 1º, seis: funciones y su oído,
+  cadencias y su oído, el modo menor con la cadencia andaluza, y analizar una
+  canción. 2º, seis: inversiones, su oído y su arpegio, el enlace de acordes, las
+  notas extrañas y la pedal. 3º, ocho: especies de séptima y la séptima de
+  dominante (7, 6/5, +6, +4), su oído, el arpegio de las tres séptimas, las
+  cuatríadas de la tonalidad con el ii–V–I, y las quintas. 4º, siete: dominantes
+  secundarias (con oído y arpegio), modulación, intercambio modal con su oído, y
+  la plagal del rock con el bVII. 5º, nueve: napolitana y sextas aumentadas,
+  sustituciones y su oído, rearmonizar, intervalos compuestos, tensiones, la
+  escala de tonos tocada, los disminuidos y la modulación cromática y enarmónica.
+  6º, nueve: los siete modos, su oído, cinco tocados (dórico, frigio, mixolidio,
+  lidio y locrio), la escala de cada acorde y el jazz.
 
 Las pentatónicas y el blues no son de conservatorio, pero esto es para tocar, así
 que van donde ya se tiene la teoría que las explica
-([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md)).
+([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md)). Y la menor armónica
+se toca en 3º del Elemental, junto a las menores, y por eso es gratis
+([adr/0129](./adr/0129-la-escala-armonica-se-toca-en-el-elemental-y-es-gratis.md)).
+
+### Lo que el dominio sabe hacer sonar y tocar
+
+- **Oído** (`ear.ts`): quince clases, una unidad cada una —intervalos, cualidad,
+  grado, función, círculo, cadencia, séptimas, préstamos, sustituciones, modos y,
+  nuevas, **inversiones**, **especies de séptima**, **dominantes secundarias**,
+  **esquemas de progresión** y **dictado melódico**—, de cinco a seis ejercicios cada
+  una. Un paso es un grado, un acorde con especie o, para las inversiones, una
+  `EarInversion` (grado y nota del bajo): va como tipo aparte porque una inversión
+  no lleva especie y el campo de `EarChord` habría quedado vacío en todo lo demás.
+  Los ejercicios que se refuerzan se **añaden al final** para no mover el sitio de
+  lo que alguien ya falló. Lo fallado de oído vuelve a sonar en el repaso
+  ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
+- **Tocar** (`scales.ts`, `arpegios.ts`): catorce escalas tocadas —las mayores y
+  menores, las pentatónicas y el blues (con el mayor), los cinco modos, la de tonos—
+  y cinco **arpegios** de los acordes de la tonalidad, escritos en grados y con su
+  modo para que el V/V de Do sea D7 con F#
+  ([adr/0130](./adr/0130-tocar-arpegios-para-tocar-acordes-sin-croma.md)). Un
+  arpegio es notas sueltas, que el motor monofónico oye; el acorde plaqueado
+  no se pide porque el croma falla con una guitarra de verdad.
 
 **Las cadencias llevan nombre español.** Perfecta (V–I), imperfecta, plagal
 (IV–I), **semicadencia** (termina en V) y rota (V–VI). La que otros llaman
@@ -435,7 +484,8 @@ sale de `keySignature`, la relativa del círculo, las sustituciones de
 no E Ab B D, y la menor armónica de D# lleva un C## porque cada grado ocupa su
 letra. Lo escribe `spelling.ts`, y de ahí sale todo lo que se lee al aprender: las
 lecciones, el oído, las unidades de tocar —cada nota de la escala que se toca, la
-de blues incluida, con `spellScaleOf`— y el glosario, que cifra cada acorde con la
+de blues incluida, con `spellScaleOf`, y cada nota de los arpegios, con `spellAt` en
+`arpegios.ts`— y el glosario, que cifra cada acorde con la
 letra de su grado y la especie de `resolveDegree`. Así, en Fa# mayor la unidad, la
 lección y el profesor dicen lo mismo: el vii° es `E#dim`, con sus notas E# G# B, y
 lo prestado de Db mayor es `Fb`, `Bbb` y `Cb`. Dos excepciones decididas, cada una
@@ -445,9 +495,13 @@ cifra por la nota a un tritono de la dominante, con bemol —D7 y no Ebb7 en Db�
 el validador lee esos cifrados por su altura, así que `E#dim` y `Fdim` le valen
 igual.
 
-Lo que **no** escribe por letras es componer: `noteName` tiene doce nombres por
-alteración y `resolveDegree` cifra con ellos, así que en el lienzo el vii° de Fa#
-mayor sigue saliendo `Fdim`. Suena igual, y cambiarlo es otro tema.
+En componer, el mástil y las notas de la escala también van por letras:
+`scaleNoteNames(tónica, escala, modo)` da una letra por grado, así que la menor
+armónica de La enseña G# y no Ab
+([adr/0132](adr/0132-una-letra-por-grado-en-el-mastil-y-en-las-cuatriadas-de-oido.md)). Lo único que
+**no** escribe por letras son los cifrados del lienzo: `noteName` tiene doce nombres
+por alteración y `resolveDegree` cifra con ellos, así que allí el vii° de Fa# mayor
+sigue saliendo `Fdim`. Suena igual, y cambiarlo es otro tema.
 
 Tres cosas que el resto del dominio no tenía y aquí se calculan: **el lidio y el
 locrio**, como la mayor empezando en su cuarto y su séptimo grado —los otros modos

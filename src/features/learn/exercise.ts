@@ -1,5 +1,6 @@
 /**
- * El ejercicio de escala: qué nota toca ahora y cuándo se da por buena.
+ * El ejercicio de tocar —una escala o un arpegio—: qué nota toca ahora y cuándo
+ * se da por buena.
  *
  * Es una máquina de estados pura. El instante entra por parámetro, igual que en
  * el dominio, así que se puede probar un ejercicio entero sin esperar ni un
@@ -7,6 +8,7 @@
  */
 
 import {
+  arpegioEnLaTonalidad,
   midiToPitchClass,
   normalizePitchClass,
   SCALES,
@@ -14,7 +16,7 @@ import {
   spellScaleOf,
   spelledName,
 } from '@core/music';
-import type { PitchClass, PitchReading, ScaleId } from '@core/music';
+import type { ArpegioId, KeyMode, PitchClass, PitchReading, PlayUnit, ScaleId } from '@core/music';
 
 /**
  * Cuánto hay que sostener la nota para que cuente. El ataque de la púa tarda
@@ -46,11 +48,16 @@ export interface ExerciseStep {
   readonly name: string;
   /** Si es la vuelta, para poder dibujar la ida y la vuelta distintas. */
   readonly descending: boolean;
+  /**
+   * En un arpegio, el acorde al que pertenece la nota, cifrado: `C/E`. Es lo que
+   * dice dónde buscarla —la tercera de qué— y lo que agrupa las notas en
+   * pantalla. En una escala no hay acorde y no va.
+   */
+  readonly acorde?: string;
 }
 
 export interface Exercise {
   readonly tonic: PitchClass;
-  readonly scaleId: ScaleId;
   readonly steps: readonly ExerciseStep[];
 }
 
@@ -112,9 +119,11 @@ function lowestMidiFor(pitchClass: PitchClass): number {
  * La escala subiendo hasta la octava y bajando otra vez, sin repetir la nota
  * del pico ni la del final.
  */
-export function createExercise(tonic: PitchClass, scaleId: ScaleId): Exercise {
+export function createExercise(tonic: PitchClass, scaleId: ScaleId, mode?: KeyMode): Exercise {
   const root = lowestMidiFor(tonic);
-  const names = spellScaleOf(scaleTonic(tonic, scaleId), scaleId).map(spelledName);
+  // Con el modo, la escala de tonos parte de la tónica como la escribe la
+  // tonalidad, y dice las mismas notas que la lección y el mástil.
+  const names = spellScaleOf(scaleTonic(tonic, scaleId, mode), scaleId).map(spelledName);
   const ascending = [
     ...SCALES[scaleId].intervals.map((interval, degree) => ({
       midi: root + interval,
@@ -132,7 +141,52 @@ export function createExercise(tonic: PitchClass, scaleId: ScaleId): Exercise {
     descending: index >= ascending.length,
   }));
 
-  return { tonic, scaleId, steps };
+  return { tonic, steps };
+}
+
+/**
+ * Un arpegio: cada acorde de abajo arriba, uno detrás de otro, sin bajar.
+ *
+ * Sin la vuelta que lleva la escala: un arpegio que bajara sería el doble de
+ * largo sin enseñar nada nuevo, y lo que se practica aquí es encontrar las notas
+ * de cada acorde, no recorrerlas en los dos sentidos. Cada acorde empieza en su
+ * bajo, contado desde la tónica más grave del mástil: el IV sube desde ella y no
+ * cae por debajo de la cuerda al aire más grave.
+ */
+export function createArpeggioExercise(
+  tonic: PitchClass,
+  mode: KeyMode,
+  arpegio: ArpegioId,
+): Exercise {
+  const root = lowestMidiFor(tonic);
+  const steps = arpegioEnLaTonalidad(arpegio, tonic, mode)
+    .flatMap(({ cifrado, notas }) =>
+      notas.map(({ nota, semitonos }) => ({ midi: root + semitonos, nota, cifrado })),
+    )
+    .map(({ midi, nota, cifrado }, index) => ({
+      index,
+      midi,
+      pitchClass: midiToPitchClass(midi),
+      name: spelledName(nota),
+      descending: false,
+      acorde: cifrado,
+    }));
+  return { tonic, steps };
+}
+
+/**
+ * El ejercicio de una unidad de tocar en una tonalidad: el de su escala o el de
+ * su arpegio. Lo leen la unidad y el repaso, que tienen que generar el mismo:
+ * el repaso vuelve al paso que se apuntó, y si los dos lo armaran por su cuenta
+ * acabarían preguntando por notas distintas.
+ *
+ * La escala mira el modo solo para escribir la de tonos —trae el suyo puesto— y
+ * el arpegio, para todo, porque sus acordes son los de la tonalidad.
+ */
+export function ejercicioDeLaUnidad(unit: PlayUnit, tonic: PitchClass, mode: KeyMode): Exercise {
+  return unit.arpegio === undefined
+    ? createExercise(tonic, unit.scaleId, mode)
+    : createArpeggioExercise(tonic, mode, unit.arpegio);
 }
 
 /**

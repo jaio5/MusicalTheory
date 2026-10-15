@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -234,5 +234,94 @@ describe('Panel de aprender', () => {
 
     expect(await screen.findByText(/pulsa «empezar»/i)).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+});
+
+/**
+ * El arpegio: los acordes de la tonalidad, nota a nota, con la misma máquina que
+ * la escala. Lo que cambia en pantalla es que las notas van agrupadas por acorde.
+ */
+describe('Panel de aprender, con un arpegio', () => {
+  let tone: FakeTone;
+
+  beforeEach(() => {
+    tone = new FakeTone();
+    useSessionStore.setState({ listening: 'listening' });
+  });
+
+  it('agrupa las notas por acorde, con su cifrado, en la tonalidad elegida', () => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('A'), mode: 'minor' });
+    render(<LearnPanel createTone={() => tone} arpegio="tonales" />);
+
+    expect(screen.getByText(/Los acordes tonales: cada acorde/)).toBeInTheDocument();
+    const acordes = within(screen.getByRole('list', { name: 'Acordes del arpegio' }));
+    // i, iv, V y i: en menor la dominante es mayor, con su sensible.
+    expect(acordes.getAllByRole('list').map((lista) => lista.getAttribute('aria-label'))).toEqual([
+      'Notas de Am',
+      'Notas de Dm',
+      'Notas de E',
+      'Notas de Am',
+    ]);
+    const deLaDominante = within(screen.getByRole('list', { name: 'Notas de E' }));
+    expect(deLaDominante.getAllByRole('listitem').map((nota) => nota.textContent)).toEqual([
+      'E',
+      'G#',
+      'B',
+    ]);
+  });
+
+  it('pide la nota diciendo de qué acorde es, y avanza al sostenerla', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    render(<LearnPanel createTone={() => tone} arpegio="inversiones" />);
+    await userEvent.click(screen.getByRole('button', { name: /^empezar$/i }));
+
+    expect(await screen.findByText(/toca C/i)).toBeInTheDocument();
+    expect(screen.getByText(/· de C$/)).toBeInTheDocument();
+
+    // C, E y G de la tónica: la siguiente es el bajo de C/E.
+    let at = 0;
+    for (const midi of [48, 52, 55]) {
+      await play(midi, at);
+      await play(midi, at + HOLD_MS + 100);
+      at += HOLD_MS * 2;
+    }
+    expect(await screen.findByText(/· de C\/E/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3');
+  });
+
+  it('la nota de referencia es la del paso, a su altura', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    render(<LearnPanel createTone={() => tone} arpegio="ii-v-i" />);
+
+    await userEvent.click(screen.getByRole('button', { name: /oír la nota/i }));
+
+    // El ii de Do es Re, sobre el Do más grave del mástil (48): el 50.
+    expect(tone.played[0]).toBeCloseTo(midiToFrequency(50), 1);
+  });
+
+  it('al terminar dice «arpegio», y avisa sin notas atragantadas', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    let atragantadas: readonly number[] | null = null;
+    render(
+      <LearnPanel
+        createTone={() => tone}
+        arpegio="secundaria"
+        onDone={(stumbled) => {
+          atragantadas = stumbled;
+        }}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^empezar$/i }));
+
+    // D7, G y C: D F# A C, G B D, C E G.
+    let at = 0;
+    for (const midi of [50, 54, 57, 60, 55, 59, 62, 48, 52, 55]) {
+      await play(midi, at);
+      await play(midi, at + HOLD_MS + 100);
+      at += HOLD_MS * 2;
+    }
+
+    expect(await screen.findByText(/Arpegio completo/)).toBeInTheDocument();
+    expect(atragantadas).toEqual([]);
   });
 });

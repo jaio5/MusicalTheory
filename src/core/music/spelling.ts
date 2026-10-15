@@ -155,43 +155,121 @@ export function bluesNote(tonic: SpelledNote): SpelledNote {
  *
  * Las de siete llevan una letra por grado. Las pentatónicas son la mayor y la
  * menor natural sin dos grados, y conservan las letras de los que quedan: la
- * mayor salta la cuarta y la séptima, la menor la segunda y la sexta. La de blues
- * no está: es la pentatónica menor con `bluesNote` metida en medio.
+ * mayor salta la cuarta y la séptima, la menor la segunda y la sexta. El blues
+ * mayor es la pentatónica mayor con la tercera menor de paso, y esa tercera
+ * comparte letra con la mayor —Eb y E en Do— porque es una tercera y no una
+ * segunda aumentada. La de blues no está: es la pentatónica menor con
+ * `bluesNote` metida en medio. La de tonos tampoco, y se explica en
+ * `spellWholeTone`.
  */
-const LETTER_STEPS: Readonly<Record<Exclude<ScaleId, 'blues'>, readonly number[]>> = {
+const LETTER_STEPS: Readonly<Record<Exclude<ScaleId, 'blues' | 'wholeTone'>, readonly number[]>> = {
   major: [0, 1, 2, 3, 4, 5, 6],
   naturalMinor: [0, 1, 2, 3, 4, 5, 6],
   dorian: [0, 1, 2, 3, 4, 5, 6],
   mixolydian: [0, 1, 2, 3, 4, 5, 6],
   phrygian: [0, 1, 2, 3, 4, 5, 6],
+  lydian: [0, 1, 2, 3, 4, 5, 6],
+  locrian: [0, 1, 2, 3, 4, 5, 6],
   harmonicMinor: [0, 1, 2, 3, 4, 5, 6],
+  melodicMinor: [0, 1, 2, 3, 4, 5, 6],
   majorPentatonic: [0, 1, 2, 4, 5],
   minorPentatonic: [0, 2, 3, 4, 6],
+  majorBlues: [0, 1, 2, 2, 4, 5],
 };
+
+/**
+ * La escala de tonos, escrita con las alteraciones de su tónica.
+ *
+ * Tiene seis notas para siete letras, así que alguna letra se salta, y cuál
+ * depende de la tónica: Do puede ser C D E Gb Ab Bb o C D E F# G# A#, y aquí es
+ * la segunda, porque la escala sube y subir pide sostenidos. Una regla fija por grado no sirve —saltar la séptima da B# y C## en Mi,
+ * saltar la cuarta da Bbb en Reb—. La regla es otra, y es la única que la
+ * escribe, la toque quien la toque o la pregunte la lección:
+ *
+ * 1. **Un solo tipo de alteración**, el de la tónica —sostenidos si es sostenido,
+ *    bemoles si es bemol— y, con tónica natural, sostenidos: lo dice
+ *    `accidentalForScale`, que es lo que lee el mástil. Ninguna nota pasa de una.
+ * 2. **No se salta la letra que sigue a la tónica** si hay otra manera: la segunda
+ *    nota está a un tono, y un tono es una segunda. Re# era D# F G A B C#, que
+ *    lee una tercera donde hay un tono; con la regla es D# E# G A B C#.
+ * 3. Entre lo que queda, **la de menos alteraciones**, y a igualdad, la que salta
+ *    la letra más alta.
+ */
+function spellWholeTone(tonic: SpelledNote): SpelledNote[] {
+  const accidental =
+    tonic.alter === 0
+      ? accidentalForScale(tonic.pitch, 'wholeTone')
+      : tonic.alter > 0
+        ? 'sharp'
+        : 'flat';
+  const permitida = accidental === 'sharp' ? 1 : -1;
+  // Cada candidata salta una letra: la `salto` letras por encima de la tónica.
+  const candidatas = [6, 5, 4, 3, 2, 1].map((salto) => {
+    const letras = [0, 1, 2, 3, 4, 5, 6].filter((paso) => paso !== salto);
+    const notas = letras.slice(0, 6).map((paso, i) => spellAt(tonic, paso, i * 2));
+    return { salto, notas, alteraciones: notas.filter((nota) => nota.alter !== 0).length };
+  });
+  const validas = candidatas.filter(({ notas }) =>
+    notas.slice(1).every((nota) => nota.alter === 0 || nota.alter === permitida),
+  );
+  const sinSaltarLaSegunda = validas.filter(({ salto }) => salto !== 1);
+  const entre = sinSaltarLaSegunda.length > 0 ? sinSaltarLaSegunda : validas;
+  // `reduce` sin valor inicial: con una tónica de una alteración como mucho, que
+  // son las únicas que da `keyTonic` o `scaleTonic`, siempre hay una válida.
+  return entre.reduce((mejor, otra) => (otra.alteraciones < mejor.alteraciones ? otra : mejor))
+    .notas;
+}
 
 /**
  * La tónica de una escala tal como la escribe la mayor de la que sale: el blues
  * de C# y no el de Db, el dórico de Eb y no el de D#. Es el mismo criterio que
  * `accidentalForScale`, que es el que ya decía el nombre de la escala.
+ *
+ * **La de tonos, con el modo, toma la tónica de la tonalidad.** No sale de
+ * ninguna mayor, así que no hay mayor que la nombre, y sin modo la nombraba la
+ * rueda de las mayores: en Re# menor la lección la escribía desde D# y el mástil
+ * desde Eb, dos escalas para la misma unidad. Con el modo, las dos parten de la
+ * tónica de quien estudia. Sin él se queda como estaba, para quien solo tiene
+ * la tecla.
  */
-export function scaleTonic(tonic: PitchClass, id: ScaleId): SpelledNote {
+export function scaleTonic(tonic: PitchClass, id: ScaleId, mode?: KeyMode): SpelledNote {
+  if (id === 'wholeTone' && mode !== undefined) {
+    return keyTonic(tonic, mode);
+  }
   return parseSpelledName(noteName(tonic, accidentalForScale(tonic, id)));
 }
 
 /**
  * Cualquier escala del catálogo escrita sobre su tónica, cada nota con la letra
  * de su grado: E# en Fa# mayor, F## en la armónica de Sol# menor.
- *
- * `scaleNoteNames` dice lo mismo con doce nombres, y para tocar vale: suenan
- * igual. Para leerlo al lado de una lección que dice E#, no.
  */
 export function spellScaleOf(tonic: SpelledNote, id: ScaleId): SpelledNote[] {
   if (id === 'blues') {
     const pentatonic = spellScaleOf(tonic, 'minorPentatonic');
     return [...pentatonic.slice(0, 3), bluesNote(tonic), ...pentatonic.slice(3)];
   }
+  if (id === 'wholeTone') {
+    return spellWholeTone(tonic);
+  }
   const steps = LETTER_STEPS[id];
   return SCALES[id].intervals.map((semitones, index) => spellAt(tonic, steps[index]!, semitones));
+}
+
+/**
+ * Los nombres de una escala sobre su tónica, en el orden de `scaleNotes`: lo que
+ * leen el mástil y la lista de notas.
+ *
+ * Antes vivía en `scales.ts` y escribía toda la escala con **una sola
+ * alteración**, la de la mayor de la que sale. Valía para las que no mezclan,
+ * pero la menor armónica sí mezcla —sale de la armadura de su relativa y sube
+ * la séptima—: La menor armónica salía con Ab en lugar de G#, y Re menor con Db
+ * en lugar de C#, que es enseñar que la sensible es un grado rebajado. Con una
+ * letra por grado la sensible es lo que es, y el mástil dice lo mismo que la
+ * lección. Se escribe sobre `scaleTonic`, que es la tónica con la que se nombra
+ * la escala, así que la primera nota no cambia.
+ */
+export function scaleNoteNames(tonic: PitchClass, id: ScaleId, mode?: KeyMode): string[] {
+  return spellScaleOf(scaleTonic(tonic, id, mode), id).map(spelledName);
 }
 
 type IntervalQuality = 'perfect' | 'major' | 'minor' | 'augmented' | 'diminished';

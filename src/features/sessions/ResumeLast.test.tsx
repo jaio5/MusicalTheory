@@ -63,7 +63,7 @@ describe('la última sesión', () => {
    * buscar sus intervalos, tumbaba componer entera.
    */
   it('una escala que ya no existe no se aplica, y la tonalidad sí', async () => {
-    const conEscalaVieja = { ...AYER, scaleId: 'lydian' } as unknown as StoredSession;
+    const conEscalaVieja = { ...AYER, scaleId: 'enigmatica' } as unknown as StoredSession;
     const antes = useSessionStore.getState().scaleId;
     render(<ResumeLast createStorage={almacen([conEscalaVieja])} />);
 

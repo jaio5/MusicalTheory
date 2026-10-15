@@ -67,6 +67,24 @@ describe('una unidad sin teoría', () => {
   });
 });
 
+/** Un arpegio se toca como una escala, pero es masculino: «Tócalo», no «Tócala». */
+describe('una unidad de arpegio', () => {
+  it('dice que se toca acorde a acorde, y la prueba se llama «Tócalo»', async () => {
+    const DE_ARPEGIO: PlayUnit = {
+      id: 'e4-arpegio-tonales',
+      title: 'El I, el IV y el V, arpegiados',
+      kind: 'play',
+      arpegio: 'tonales',
+      xp: 35,
+    };
+    render(<UnidadPorMomentos unit={DE_ARPEGIO} prueba={<p>El mástil</p>} />);
+
+    expect(screen.getByText(/lo tocas con la guitarra, acorde a acorde/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    expect(screen.getByRole('heading', { name: 'Tócalo' })).toHaveFocus();
+  });
+});
+
 describe('una unidad con teoría', () => {
   it('pasa por los tres momentos, y cada uno pinta solo lo suyo', async () => {
     render(

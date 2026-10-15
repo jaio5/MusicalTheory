@@ -19,8 +19,8 @@ Cada pantalla hace una cosa:
 - **Aprender** — el camino: diez cursos en dos grados, en unidades cortas con su meta
   del día y su racha. **Empiezas por el nivel que quieras**: si ya sabes teoría, eliges
   el curso por el que entras. Las preguntas se escriben en la tonalidad en la que estés
-  y lo que falles vuelve para repasarlo; la mitad de las unidades son de tocar,
-  validadas por el micro.
+  y lo que falles vuelve para repasarlo; diecinueve de las ochenta y dos
+  unidades son de tocar —escalas y arpegios—, validadas por el micro.
 - **Profesor** — pregunta lo que sea de teoría y te lo explica en tres frases con los
   acordes de tu tonalidad.
 - **Componer** — un banco de trabajo con áreas que se pliegan y se arrastran, y

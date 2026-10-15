@@ -779,9 +779,6 @@ function intervalosLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   };
 }
 
-/** La menor melódica al subir: la natural con el VI y el VII subidos. */
-const MENOR_MELODICA: readonly number[] = [0, 2, 3, 5, 7, 9, 11];
-
 function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   // En una tonalidad mayor se estudian sobre su relativa: así son las mismas
   // notas que ya conoce, con otro centro.
@@ -792,7 +789,8 @@ function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const t = keyTonic(tonicaMenor, 'minor');
   const natural = spellScale(t, SCALES.naturalMinor.intervals);
   const armonica = spellScale(t, SCALES.harmonicMinor.intervals);
-  const melodica = spellScale(t, MENOR_MELODICA);
+  // La ascendente, la que se toca en su unidad: la natural con el VI y el VII subidos.
+  const melodica = spellScale(t, SCALES.melodicMinor.intervals);
   const dorica = spellScale(t, SCALES.dorian.intervals);
   const sexto = natural[5]!;
   const septimo = natural[6]!;

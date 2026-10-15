@@ -1,5 +1,7 @@
 # ADR 0022 — Aprender de oído: el método sí, el juego no
 
+> Lo del repaso de lo fallado, que enseñaba las preguntas de oído sin sonido, lo cambia [ADR 0131](./0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md): ahora suenan, pulsando escuchar y sin sonar solas.
+
 Fecha: 2026-09-07 · Estado: aceptada · Referencia externa: [pizzicatune.com](https://pizzicatune.com)
 
 ## Contexto

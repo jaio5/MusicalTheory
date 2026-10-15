@@ -5,13 +5,16 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { WebAudioProgressionPlayer } from '@audio/progression-player';
 import {
+  earExercises,
   EMPTY_PROGRESS,
   findUnit,
   lessonNotes,
   midiToFrequency,
   missQuestion,
   pitchClassFromName,
+  programaDe,
   UNIT_ORDER,
   type NoteName,
   type Progress,
@@ -360,21 +363,96 @@ describe('lo que no se puede repasar', () => {
 describe('lo fallado de oido', () => {
   beforeEach(() => {
     fijarTonalidad('C');
+    vi.restoreAllMocks();
+  });
+
+  /** La unidad de intervalos: la que no se puede contestar sin oír. */
+  const INTERVALOS = 'e2-oido-intervalos';
+
+  function espiar() {
+    return vi.spyOn(WebAudioProgressionPlayer.prototype, 'play').mockResolvedValue(undefined);
+  }
+
+  /**
+   * **Vuelve a sonar**, como en su unidad. Volvía escrita, y el dictado de
+   * intervalos pedía oír dos notas que en el repaso no sonaban: se contestaba de
+   * memoria o no se contestaba.
+   */
+  it('vuelve con su botón de escuchar, y no suena sola al llegar', () => {
+    const tocar = espiar();
+    pintar(missQuestion(EMPTY_PROGRESS, INTERVALOS, 0, HOY));
+
+    expect(screen.getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
+    expect(screen.getAllByRole('group').some((g) => g.tagName === 'FIELDSET')).toBe(true);
+    expect(tocar).not.toHaveBeenCalled();
+  });
+
+  it('suena lo mismo que en su unidad, en la tonalidad de hoy', async () => {
+    fijarTonalidad('G');
+    const G = pitchClassFromName('G');
+    const tocar = espiar();
+    pintar(missQuestion(EMPTY_PROGRESS, INTERVALOS, 1, HOY));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Escuchar' }));
+
+    const fallada = earExercises('interval', G, 'major')[1]!;
+    expect(tocar).toHaveBeenCalledWith(
+      programaDe(fallada, G, 'major', useSessionStore.getState().bpm),
+    );
+  });
+
+  // Un entrenamiento que deja oír una sola vez mide la memoria, no el oído.
+  it('el botón no se gasta, ni antes ni después de contestar', async () => {
+    const tocar = espiar();
+    pintar(missQuestion(EMPTY_PROGRESS, INTERVALOS, 0, HOY));
+    const buena = earExercises('interval', C, 'major')[0]!.choices.find((c) => c.correct)!;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Escuchar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Escuchar otra vez' }));
+    await userEvent.click(screen.getByRole('button', { name: buena.text }));
+    await userEvent.click(screen.getByRole('button', { name: 'Escuchar otra vez' }));
+
+    expect(tocar).toHaveBeenCalledTimes(3);
+  });
+
+  it('la referencia suena y se dice, como en la unidad de grados', () => {
+    // Un acorde suelto no tiene grado: la tónica suena antes y se enseña escrita.
+    pintar(missQuestion(EMPTY_PROGRESS, 'e1-oido', 0, HOY));
+
+    expect(screen.getByText(/la referencia/)).toBeInTheDocument();
+  });
+
+  it('acertar y fallar se apuntan igual que una de teoría', async () => {
+    const pregunta = earExercises('interval', C, 'major')[0]!;
+    const mala = pregunta.choices.find((c) => !c.correct)!;
+    const { onMiss } = pintar(missQuestion(EMPTY_PROGRESS, INTERVALOS, 0, HOY));
+
+    await userEvent.click(screen.getByRole('button', { name: mala.text }));
+
+    expect(onMiss).toHaveBeenCalledWith(INTERVALOS, 0);
+    expect(
+      await screen.findByText(/Vuelve a darle a escuchar/i, undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 
   /**
-   * Vuelve **como pregunta escrita**, no volviendo a sonar: si al oírlo dijiste
-   * que era un IV y era un V, lo que hay que refrescar no es el sonido —eso se
-   * entrena en la unidad— sino qué hace cada uno.
+   * Al pasar a otra de oído, ni suena sola ni dice «otra vez»: en el repaso se
+   * mezclan las tres clases, y quien pulsa «Siguiente» no sabe qué viene.
    */
-  it('vuelve como pregunta escrita, no sonando', () => {
-    const deOido = UNIT_ORDER.find((id) => findUnit(id)?.unit.kind === 'ear')!;
-    const progress = missQuestion(EMPTY_PROGRESS, deOido, 0, HOY);
-
+  it('la siguiente empieza sin oír y sin sonar', async () => {
+    const tocar = espiar();
+    let progress = missQuestion(EMPTY_PROGRESS, INTERVALOS, 0, HOY);
+    progress = missQuestion(progress, INTERVALOS, 1, HOY);
+    const buena = earExercises('interval', C, 'major')[0]!.choices.find((c) => c.correct)!;
     pintar(progress);
 
-    expect(screen.queryByRole('button', { name: /escuchar/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('group').some((g) => g.tagName === 'FIELDSET')).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Escuchar' }));
+    await userEvent.click(screen.getByRole('button', { name: buena.text }));
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+
+    expect(screen.getByText('Pregunta 2 de 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
+    expect(tocar).toHaveBeenCalledTimes(1);
   });
 
   // Y una posición que su catálogo ya no tiene se salta igual.
@@ -384,6 +462,40 @@ describe('lo fallado de oido', () => {
     pintar(missQuestion(EMPTY_PROGRESS, deOido, 999, HOY));
 
     expect(screen.getByText(/no hay nada que repasar/i)).toBeInTheDocument();
+  });
+});
+
+/**
+ * Una nota de un arpegio que costó vuelve como la de una escala, pero diciendo
+ * de qué acorde era: la misma E es el bajo de C/E y la tercera de C.
+ */
+describe('el repaso de un arpegio', () => {
+  beforeEach(() => {
+    fijarTonalidad('C');
+  });
+
+  it('pide la nota diciendo su acorde, y cuenta al sostenerla', async () => {
+    // El cuarto paso de las inversiones en Do: la E del bajo de C/E.
+    const { onHit } = pintar(missQuestion(EMPTY_PROGRESS, 'p2-arpegio-inversiones', 3, HOY));
+
+    expect(screen.getByText('E')).toBeInTheDocument();
+    expect(screen.getByText(/En el arpegio, la de C\/E/)).toBeInTheDocument();
+
+    const { actions } = useSessionStore.getState();
+    actions.setPitch(midiToFrequency(52), 1, 0);
+    actions.setPitch(midiToFrequency(52), 1, HOLD_MS + 10);
+
+    expect(await screen.findByText('Ahí está.')).toBeInTheDocument();
+    expect(onHit).toHaveBeenCalledWith('p2-arpegio-inversiones', 3);
+  });
+
+  it('en otra tonalidad pregunta por el mismo sitio del arpegio, con su letra', () => {
+    // En Fa# mayor el V7/V es G#7, y su tercera, el segundo paso, es B#.
+    fijarTonalidad('F#');
+    pintar(missQuestion(EMPTY_PROGRESS, 'p4-arpegio-secundaria', 1, HOY));
+
+    expect(screen.getByText('B#')).toBeInTheDocument();
+    expect(screen.getByText(/la de G#7/)).toBeInTheDocument();
   });
 });
 

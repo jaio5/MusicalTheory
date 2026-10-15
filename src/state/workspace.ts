@@ -219,8 +219,9 @@ function parseMicrofono(raw: unknown): MicrofonoGuardado | null {
  * —se renombró, o la guardó otra versión— llegaba hasta el mástil, que buscaba
  * sus intervalos en `SCALES`, encontraba `undefined` y **tumbaba `/componer`
  * entera** al cargar, sin manera de arreglarlo desde la aplicación: la
- * preferencia rota se volvía a leer en cada recarga. Medido con `lydian` y
- * `reggae` guardados: «This page couldn't load» en componer y nada en las demás.
+ * preferencia rota se volvía a leer en cada recarga. Medido con `lydian` —que
+ * entonces no existía— y `reggae` guardados: «This page couldn't load» en
+ * componer y nada en las demás.
  *
  * `Object.hasOwn` y no `in`: con `in`, un `toString` guardado pasaría por una
  * escala, porque lo tiene cualquier objeto.

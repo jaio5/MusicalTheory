@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import {
   earExercises,
   dueReview,
   findUnit,
   lessonNotes,
+  type EarExercise,
   type Exercise,
   type KeyMode,
   type PitchClass,
@@ -17,7 +18,8 @@ import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 import { CuatroTonalidades } from '@ui/EmpezarPorTonalidad';
 
-import { createExercise, type ExerciseStep } from './exercise';
+import { Escuchar, useEscuchar } from './Escuchar';
+import { ejercicioDeLaUnidad, type ExerciseStep } from './exercise';
 import { PlayNote } from './PlayNote';
 import { Question } from './Question';
 import { HUECO_DEL_TUTOR, Tutor } from './Tutor';
@@ -37,10 +39,10 @@ import { HUECO_DEL_TUTOR, Tutor } from './Tutor';
  * al leer: si se quedara, contaría como pendiente en el camino sin que aquí
  * saliera nunca.
  *
- * **Se repasan las dos cosas.** Una unidad de teoría trae su pregunta; una de
- * tocar trae la nota que se te atragantó, y esa se contesta con la guitarra. Van
- * mezcladas en la misma cola y en el mismo orden, porque son lo mismo: cosas de
- * un día que no se quedaron.
+ * **Se repasan las tres cosas.** Una unidad de teoría trae su pregunta; una de
+ * oído, la suya, que **vuelve a sonar**; una de tocar, la nota que se te
+ * atragantó, y esa se contesta con la guitarra. Van mezcladas en la misma cola y
+ * en el mismo orden, porque son lo mismo: cosas de un día que no se quedaron.
  */
 export function ReviewSession({
   progress,
@@ -59,6 +61,11 @@ export function ReviewSession({
   readonly onLeave: () => void;
 }) {
   const activeKey = useSessionStore(selectActiveKey);
+  // Se pide aquí y no dentro de la pregunta: así el reproductor dura lo que el
+  // repaso y no se abre un contexto de audio nuevo por cada pregunta de oído.
+  // Sin tonalidad no se llega a usar —se ofrecen cuatro antes—, y la de Do no
+  // suena nunca.
+  const escuchar = useEscuchar(activeKey?.tonic ?? 0, activeKey?.mode ?? 'major');
 
   // La cola se congela al abrir el repaso, a propósito. Si se recalculase a cada
   // acierto, las preguntas irían desapareciendo de debajo y la sesión no tendría
@@ -132,11 +139,7 @@ export function ReviewSession({
     }
     setFallos((current) => current + 1);
     onMiss(actual.item.unitId, actual.item.index);
-    setAviso(
-      actual.kind === 'theory'
-        ? 'Otra vez esa. Pregúntame y lo vemos con los acordes de hoy.'
-        : 'Esa nota se resiste. Pregúntame dónde cae en el mástil.',
-    );
+    setAviso(AVISO_AL_FALLAR[actual.kind]);
   }
 
   function siguiente(): void {
@@ -175,6 +178,27 @@ export function ReviewSession({
             onAnswered={contestar}
             onNext={siguiente}
           />
+        ) : actual.kind === 'ear' ? (
+          /*
+            Con `key` por posición: el botón de la pregunta siguiente empieza
+            diciendo «Escuchar», no «otra vez», aunque las dos sean de oído.
+          */
+          <PreguntaDeOido
+            key={at}
+            exercise={actual.exercise}
+            tonic={activeKey.tonic}
+            mode={activeKey.mode}
+            escuchar={escuchar}
+          >
+            <Question
+              exercise={actual.exercise}
+              position={at + 1}
+              total={preguntas.length}
+              lastLabel="Terminar el repaso"
+              onAnswered={contestar}
+              onNext={siguiente}
+            />
+          </PreguntaDeOido>
         ) : (
           <PlayNote
             step={actual.step}
@@ -194,16 +218,66 @@ export function ReviewSession({
 /** Lo que hay que hacer para repasar un apunte de la cola. */
 type ReviewTask =
   | { readonly kind: 'theory'; readonly item: ReviewItem; readonly exercise: Exercise }
+  | { readonly kind: 'ear'; readonly item: ReviewItem; readonly exercise: EarExercise }
   | { readonly kind: 'play'; readonly item: ReviewItem; readonly step: ExerciseStep };
+
+/** Lo que dice el muñeco al fallar, según cómo se contesta lo que se falló. */
+const AVISO_AL_FALLAR: Readonly<Record<ReviewTask['kind'], string>> = {
+  theory: 'Otra vez esa. Pregúntame y lo vemos con los acordes de hoy.',
+  ear: 'Vuelve a darle a escuchar con la respuesta delante: es donde se pilla.',
+  play: 'Esa nota se resiste. Pregúntame dónde cae en el mástil.',
+};
+
+/**
+ * Una pregunta de oído del repaso: la misma que en su unidad, sonando igual.
+ *
+ * **No suena sola al llegar, tampoco al pasar desde la anterior.** En la unidad
+ * de oído la siguiente suena en el mismo gesto que «Siguiente», porque allí
+ * quien lo pulsa está pidiendo oír. Aquí la cola mezcla teoría, oído y tocar, y
+ * quien pulsa «Siguiente» no sabe qué viene: que suene sin pedirlo es el ruido
+ * que adr/0022 no quiere al entrar en una pantalla.
+ */
+function PreguntaDeOido({
+  exercise,
+  tonic,
+  mode,
+  escuchar,
+  children,
+}: {
+  readonly exercise: EarExercise;
+  readonly tonic: PitchClass;
+  readonly mode: KeyMode;
+  readonly escuchar: (ejercicio: EarExercise) => void;
+  readonly children: ReactNode;
+}) {
+  const [oido, setOido] = useState(false);
+
+  return (
+    <div>
+      <Escuchar
+        ejercicio={exercise}
+        tonic={tonic}
+        mode={mode}
+        oido={oido}
+        onEscuchar={() => {
+          setOido(true);
+          escuchar(exercise);
+        }}
+      />
+      <div className="mt-4">{children}</div>
+    </div>
+  );
+}
 
 /**
  * Lo que le toca a un apunte de la cola, en la tonalidad de ahora.
  *
  * De una unidad de teoría, su pregunta, regenerada con los acordes de hoy. De una
- * de tocar, la nota que se te atragantó, recolocada en la escala de hoy: el
- * apunte guarda el **paso** dentro del ejercicio, no la nota, así que en otra
- * tonalidad vuelve a preguntar por el mismo sitio de la escala con otra nota. Es
- * la misma idea que sostiene el repaso de teoría.
+ * de oído, la suya, que suena en la tonalidad de hoy. De una de tocar, la nota
+ * que se te atragantó, recolocada en la escala —o el arpegio— de hoy: el apunte
+ * guarda el **paso** dentro del ejercicio, no la nota, así que en otra tonalidad
+ * vuelve a preguntar por el mismo sitio con otra nota. Es la misma idea que
+ * sostiene el repaso de teoría.
  *
  * Devuelve nulo cuando el sitio ya no existe: la unidad se retiró, cambió de tipo
  * o su lección tiene menos preguntas que antes. Nulo y no algo inventado, porque
@@ -221,21 +295,22 @@ function taskFor(item: ReviewItem, tonic: PitchClass, mode: KeyMode): ReviewTask
   }
 
   /**
-   * Lo fallado de oído vuelve **como pregunta escrita**, no volviendo a sonar.
+   * Lo fallado de oído **vuelve a sonar**, con su botón de escuchar.
    *
-   * Es a propósito y es la mitad del valor de repasarlo: si al oírlo dijiste que
-   * era un IV y era un V, lo que hay que refrescar no es el sonido —eso se
-   * entrena en la unidad— sino qué hace cada uno. El repaso pregunta lo otro.
+   * Volvía como pregunta escrita, con la idea de que lo que se olvida es qué
+   * hace cada acorde y no cómo suena. No aguantó al dictado de intervalos: la
+   * pregunta pide oír dos notas y, escrita, no tiene respuesta más que de
+   * memoria. Y lo que se falló fue reconocerlo al oírlo, así que repasarlo es
+   * volver a oírlo. El porqué sigue saliendo al contestar, como en la unidad.
    *
-   * Y hay una razón práctica detrás: la cola de repaso apunta posiciones, no
-   * ejercicios, y las posiciones de una unidad de oído y las de su lección no
-   * son las mismas. Se reaprovecha el porqué, que es lo que se olvida.
+   * La posición es la de `earExercises`, la misma lista que recorre la unidad
+   * de oído al apuntar el fallo.
    */
   if (found.unit.kind === 'ear') {
     const exercise = earExercises(found.unit.ear, tonic, mode)[item.index];
-    return exercise === undefined ? null : { kind: 'theory', item, exercise };
+    return exercise === undefined ? null : { kind: 'ear', item, exercise };
   }
 
-  const step = createExercise(tonic, found.unit.scaleId).steps[item.index];
+  const step = ejercicioDeLaUnidad(found.unit, tonic, mode).steps[item.index];
   return step === undefined ? null : { kind: 'play', item, step };
 }

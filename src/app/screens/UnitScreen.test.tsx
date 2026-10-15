@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS, type Account } from '@core/billing';
 import {
+  COURSES,
   EMPTY_PROGRESS,
   earExercises,
   findUnit,
@@ -19,6 +20,18 @@ import { AccountProvider } from '@state/account';
 import { useSessionStore } from '@state/session-store';
 
 import { UnitScreen } from './UnitScreen';
+
+// Cada tipo de unidad llega en diferido (adr/0120), y el primero que lo pide en
+// este fichero paga transformar la lección y todas las de `lecciones/`: con la
+// suite entera en paralelo pasa del segundo que `findBy` espera de serie, y
+// «sin tonalidad no la pide» cayó una vez en cinco pasadas, a 1,2 s, sin
+// fallo de verdad: es carga, no reloj.
+const LO_DIFERIDO = { timeout: 5_000 };
+
+/** La primera unidad de un curso del Profesional. */
+function primeraDelProfesional(): string {
+  return COURSES.find((course) => course.grade === 'profesional')!.units[0]!.id;
+}
 
 const empujar = vi.fn();
 
@@ -62,7 +75,7 @@ function pintar(unitId: string, account: Account = ANONYMOUS) {
  * quien llega a una unidad.
  */
 async function hastaLasPreguntas(): Promise<void> {
-  await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }, LO_DIFERIDO));
   const aPrueba = screen.queryByRole('button', { name: 'Ponerlo a prueba' });
   if (aPrueba !== null) {
     await userEvent.click(aPrueba);
@@ -88,7 +101,9 @@ describe('cuando no se puede entrar', () => {
   });
 
   it('una del Profesional sin plan enseña el candado y dice que el Elemental es gratis', () => {
-    const profesional = UNIT_ORDER.find((id) => id.startsWith('p'))!;
+    // Por el grado de su curso y no por la letra del id: `p6-armonica` vive en el
+    // Elemental, y el id no dice el curso.
+    const profesional = primeraDelProfesional();
 
     pintar(profesional);
 
@@ -159,7 +174,7 @@ describe('la unidad abierta', () => {
     expect(
       screen.queryByRole('group', { name: 'Tonalidades para empezar' }),
     ).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }, LO_DIFERIDO));
     expect(screen.getByRole('button', { name: 'Ponerlo a prueba' })).toBeInTheDocument();
   });
 });
@@ -182,10 +197,12 @@ describe('la presentación', () => {
     pintar(DICTADO, PRO);
 
     // Cada tipo de unidad llega en su trozo: la de oído, cuando se abre una.
-    expect(await screen.findByText(presentacionDe(DICTADO).resumen)).toBeInTheDocument();
+    expect(
+      await screen.findByText(presentacionDe(DICTADO).resumen, undefined, LO_DIFERIDO),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Escuchar' })).not.toBeInTheDocument();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }, LO_DIFERIDO));
 
     expect(screen.getByRole('heading', { name: 'Compruébalo de oído' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
@@ -277,11 +294,11 @@ describe('una unidad de tocar', () => {
       screen.queryByRole('region', { name: 'La escala, nota a nota' }),
     ).not.toBeInTheDocument();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }, LO_DIFERIDO));
 
     // La prueba llega aparte, con la escucha.
     expect(
-      await screen.findByRole('region', { name: 'La escala, nota a nota' }),
+      await screen.findByRole('region', { name: 'La escala, nota a nota' }, LO_DIFERIDO),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Tócala' })).toHaveFocus();
     expect(screen.getByText(/XP$/)).toBeInTheDocument();
@@ -456,7 +473,7 @@ describe('lo que se falla', () => {
 
   // El curso se dice entero, y el Profesional se llama Profesional.
   it('una del Profesional lo dice en su linea', () => {
-    const PROFESIONAL = UNIT_ORDER.find((id) => id.startsWith('p'))!;
+    const PROFESIONAL = primeraDelProfesional();
     abrir(PROFESIONAL);
     pintar(PROFESIONAL, PRO);
 

@@ -27,7 +27,7 @@ export function NotasDeLaEscala() {
     return null;
   }
 
-  const notas = scaleNoteNames(activeKey.tonic, scaleId);
+  const notas = scaleNoteNames(activeKey.tonic, scaleId, activeKey.mode);
 
   return (
     <div className="w-full">

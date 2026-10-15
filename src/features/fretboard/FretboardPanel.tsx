@@ -1,6 +1,6 @@
 'use client';
 
-import { accidentalForScale, SCALES, scaleNotes, noteName } from '@core/music';
+import { accidentalForScale, SCALES, scaleNoteNames, noteName } from '@core/music';
 import { useAcordeElegido } from '@state/acorde-elegido';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
 
@@ -67,9 +67,7 @@ export function RotulosDelMastil() {
       <p className="hidden max-w-[calc(100vw-26rem)] self-center truncate xl:block">
         de {noteName(activeKey.tonic, alteracion)}:{' '}
         <span className="text-text font-mono">
-          {scaleNotes(activeKey.tonic, scaleId)
-            .map((pitchClass) => noteName(pitchClass, alteracion))
-            .join(' · ')}
+          {scaleNoteNames(activeKey.tonic, scaleId, activeKey.mode).join(' · ')}
         </span>
         {/* Con un acorde elegido, lo que dice el mástil ya no es la escala: es qué
             notas de la escala caen de pie sobre ese acorde. Se dice, porque el
@@ -200,6 +198,7 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
                   tonic={activeKey.tonic}
                   accidental={accidentalForScale(activeKey.tonic, scaleId)}
                   scaleId={scaleId}
+                  mode={activeKey.mode}
                   soundingMidi={soundingMidi}
                   chordNotes={elegido?.notes}
                 />
@@ -211,6 +210,7 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
                 tonic={activeKey.tonic}
                 accidental={accidentalForScale(activeKey.tonic, scaleId)}
                 scaleId={scaleId}
+                mode={activeKey.mode}
                 soundingMidi={soundingMidi}
                 chordNotes={elegido?.notes}
               />

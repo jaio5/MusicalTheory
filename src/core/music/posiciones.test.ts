@@ -12,6 +12,13 @@ describe('cuántas posiciones tiene cada unidad para el repaso', () => {
     expect(posicionesDeLaUnidad(findUnit('e1-escala')!.unit)).toBe(15);
   });
 
+  it('una de arpegio tiene un paso por nota de cada acorde', () => {
+    // I, IV, V y I: cuatro tríadas, doce notas.
+    expect(posicionesDeLaUnidad(findUnit('e4-arpegio-tonales')!.unit)).toBe(12);
+    // ii7, V7 e Imaj7: tres cuatríadas.
+    expect(posicionesDeLaUnidad(findUnit('p3-arpegio-ii-v-i')!.unit)).toBe(12);
+  });
+
   it('una de teoría o de oído tiene las preguntas que genera, en cualquier tónica', () => {
     for (const id of UNIT_ORDER) {
       const { unit } = findUnit(id)!;

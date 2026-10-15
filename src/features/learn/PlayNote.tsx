@@ -95,8 +95,12 @@ export function PlayNote({
         <span className="text-text-muted text-base">{midiToOctave(step.midi)}</span>
       </p>
       <p className="text-text-muted mt-1 max-w-prose text-base">
-        {step.descending ? 'Bajando' : 'Subiendo'} la escala, esta te costó. Sostenla afinada un
-        momento y cuenta.
+        {/* En un arpegio, el acorde: es lo que dice dónde buscarla, y en el de las
+            inversiones la misma nota es el bajo de uno y la quinta de otro. */}
+        {step.acorde === undefined
+          ? `${step.descending ? 'Bajando' : 'Subiendo'} la escala, esta te costó.`
+          : `En el arpegio, la de ${step.acorde}: esta te costó.`}{' '}
+        Sostenla afinada un momento y cuenta.
       </p>
 
       {resultado === 'bien' && (

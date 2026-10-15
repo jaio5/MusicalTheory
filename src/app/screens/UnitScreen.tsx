@@ -289,6 +289,7 @@ function UnidadDeTocar({
           <Suspense fallback={<Abriendo que="la prueba" />}>
             <LearnPanel
               scaleId={unit.scaleId}
+              arpegio={unit.arpegio}
               onDone={(stumbled) => {
                 for (const index of stumbled) {
                   onMiss?.(index);

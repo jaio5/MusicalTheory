@@ -8,6 +8,7 @@
 export * from './notes';
 export * from './scales';
 export * from './spelling';
+export * from './arpegios';
 export * from './lessons';
 export * from './ear';
 export * from './curriculum';

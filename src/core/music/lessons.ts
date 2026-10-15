@@ -15,8 +15,13 @@ import { keyName } from './keys';
 import { noteName, type PitchClass } from './notes';
 import { SCALES } from './scales';
 import { LECCIONES_DE_ARMONIA } from './lecciones/armonia';
+import { LECCIONES_DE_ARMONIA_2 } from './lecciones/armonia-2';
+import { LECCIONES_DE_ARMONIA_3 } from './lecciones/armonia-3';
 import { choices, dominanteDe, homonima, scaleOf, up } from './lecciones/comun';
+import { LECCIONES_DE_COMPOSICION } from './lecciones/composicion';
+import { LECCIONES_DE_FORMA_Y_GUITARRA } from './lecciones/forma-y-guitarra';
 import { LECCIONES_DE_LENGUAJE } from './lecciones/lenguaje';
+import { LECCIONES_DE_LENGUAJE_MODERNO } from './lecciones/lenguaje-moderno';
 import {
   keyScale,
   keyTonic,
@@ -51,7 +56,38 @@ export type LessonId =
   | 'septimaDominante'
   | 'secundarias'
   | 'modulacion'
-  | 'cromaticos';
+  | 'cromaticos'
+  // El lenguaje del músico moderno, en `lecciones/lenguaje-moderno.ts`.
+  | 'cifrado'
+  | 'sincopa'
+  | 'compuesto'
+  | 'transporte'
+  | 'cromatica'
+  | 'compuestos'
+  // La armonía que faltaba, en `lecciones/armonia-2.ts`.
+  | 'notasExtranas'
+  | 'menorYAndaluza'
+  | 'cuatriadasDiatonicas'
+  | 'quintas'
+  | 'pedal'
+  | 'tensiones'
+  // Pop y composición, en `lecciones/composicion.ts`.
+  | 'esquemasPop'
+  | 'plagalRock'
+  | 'motivoYFrase'
+  | 'periodoYForma'
+  | 'armonizar'
+  | 'rearmonizar'
+  // Armonía avanzada y jazz, en `lecciones/armonia-3.ts`.
+  | 'acordeEscala'
+  | 'disminuidos'
+  | 'modulacionCromatica'
+  | 'jazz'
+  // Expresión, forma, análisis y CAGED, en `lecciones/forma-y-guitarra.ts`.
+  | 'expresion'
+  | 'formasClasicas'
+  | 'analisis'
+  | 'caged';
 
 export interface Lesson {
   readonly id: LessonId;
@@ -173,6 +209,139 @@ export const LESSONS: readonly Lesson[] = [
     id: 'cromaticos',
     title: 'Napolitana y sexta aumentada',
     summary: 'Los acordes alterados que preparan la dominante.',
+  },
+  {
+    id: 'cifrado',
+    title: 'Cifrado americano y hoja de acordes',
+    summary: 'Cómo se lee un acorde escrito en letra —m, dim, 7, maj7, la barra— y qué grado es.',
+  },
+  {
+    id: 'sincopa',
+    title: 'Síncopa, contratiempo y anacrusa',
+    summary: 'Qué parte del pulso suena y cuál calla, y por qué el rasgueo pop empuja.',
+  },
+  {
+    id: 'compuesto',
+    title: 'Tresillo, swing y compás compuesto',
+    summary: 'Cuando la parte se divide en tres: 6/8, 12/8, el tresillo, el swing y el shuffle.',
+  },
+  {
+    id: 'transporte',
+    title: 'Transporte y cejilla',
+    summary: 'Mover una canción de tono, a mano o con la cejilla, sin cambiar sus grados.',
+  },
+  {
+    id: 'cromatica',
+    title: 'Escala cromática, de tonos y enarmonía',
+    summary: 'Los doce semitonos, la escala de seis tonos y qué nombre lleva cada nota.',
+  },
+  {
+    id: 'compuestos',
+    title: 'Intervalos compuestos',
+    summary: 'La novena, la undécima y la decimotercera: intervalos que pasan de la octava.',
+  },
+  {
+    id: 'notasExtranas',
+    title: 'Notas extrañas',
+    summary: 'Las notas que suenan sobre un acorde sin ser suyas, y cómo se llama cada una.',
+  },
+  {
+    id: 'menorYAndaluza',
+    title: 'El modo menor y la cadencia andaluza',
+    summary: 'Los acordes del menor, el V de la armónica y las cadencias andaluza y frigia.',
+  },
+  {
+    id: 'cuatriadasDiatonicas',
+    title: 'Las cuatríadas de la tonalidad y el ii–V–I',
+    summary: 'La séptima de cada grado, en mayor y en menor, y el ii–V–I con séptimas.',
+  },
+  {
+    id: 'quintas',
+    title: 'Progresiones por quintas y secuencias',
+    summary: 'El bajo que cae por quintas, el círculo diatónico y su quinta disminuida.',
+  },
+  {
+    id: 'pedal',
+    title: 'Nota pedal y acordes con barra',
+    summary: 'La nota que se queda en el bajo, y cuándo un acorde con barra no es una inversión.',
+  },
+  {
+    id: 'tensiones',
+    title: 'Tensiones y notas añadidas',
+    summary: 'add9, sexta, sus2 y sus4, y la 9.ª, la 11.ª y la 13.ª sobre la dominante.',
+  },
+  {
+    id: 'esquemasPop',
+    title: 'Los esquemas del pop',
+    summary: 'Los bucles de acordes que más se repiten en el pop y el blues, en tu tonalidad.',
+  },
+  {
+    id: 'plagalRock',
+    title: 'IV–I y el rock: la plagal y el bVII',
+    summary:
+      'Cómo cierra el rock sin sensible: la plagal, el bVII, el doble plagal y el mixolidio.',
+  },
+  {
+    id: 'motivoYFrase',
+    title: 'Motivo y frase',
+    summary: 'De qué está hecha una melodía: un motivo que se repite, se varía y forma frases.',
+  },
+  {
+    id: 'periodoYForma',
+    title: 'Periodo y forma de canción',
+    summary: 'Cómo se juntan las frases en un periodo y las secciones en una canción.',
+  },
+  {
+    id: 'armonizar',
+    title: 'Armonizar una melodía',
+    summary: 'Qué acorde poner debajo de una melodía, nota a nota y tiempo a tiempo.',
+  },
+  {
+    id: 'rearmonizar',
+    title: 'Rearmonizar una melodía',
+    summary: 'Cambiar el acorde de una melodía que no se toca, sin que choque con ella.',
+  },
+  {
+    id: 'acordeEscala',
+    title: 'La escala de cada acorde',
+    summary: 'Qué modo suena sobre cada cuatríada de la tonalidad y qué nota lo distingue.',
+  },
+  {
+    id: 'disminuidos',
+    title: 'Los acordes disminuidos',
+    summary:
+      'La séptima disminuida como dominante sin fundamental, los disminuidos de paso y por qué solo hay tres.',
+  },
+  {
+    id: 'modulacionCromatica',
+    title: 'Modulación cromática y enarmónica',
+    summary:
+      'Modular por una nota alterada, por un acorde que se reescribe y de golpe, como en el pop.',
+  },
+  {
+    id: 'jazz',
+    title: 'El jazz: turnarounds, ii–V y blues',
+    summary: 'Los turnarounds, el ii–V relacionado, las dominantes extendidas y el blues de jazz.',
+  },
+  {
+    id: 'expresion',
+    title: 'Dinámica, articulación y agógica',
+    summary: 'Fuerte o suave, unidas o separadas, frenando o volviendo a tempo.',
+  },
+  {
+    id: 'formasClasicas',
+    title: 'Binaria, ternaria, rondó y variaciones',
+    summary: 'Las formas clásicas y lo que tienen de ellas las canciones.',
+  },
+  {
+    id: 'analisis',
+    title: 'Analizar una canción',
+    summary: 'Tonalidad, grados, funciones, cadencias y forma de una progresión.',
+  },
+  {
+    id: 'caged',
+    title: 'El sistema CAGED',
+    summary: 'Las cinco formas abiertas, movidas con cejilla por todo el mástil.',
   },
 ];
 
@@ -758,7 +927,8 @@ function relativaDe(tonic: PitchClass, mode: KeyMode): PitchClass {
 /**
  * Pentatónicas y blues. Era «qué escala tocar» y se preguntaba por la mixolidia,
  * que es de la unidad de los modos; ahora va donde lo pone el temario, en
- * quinto de Profesional, con la teoría que ya se tiene para explicarlas.
+ * tercero de Elemental detrás de las escalas menores —la pentatónica menor se
+ * explica por su relativa— y antes de tocarlas.
  */
 function scalesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const grados = gradosEscritos(tonic, mode);
@@ -1406,6 +1576,11 @@ const BUILDERS: Readonly<Record<LessonId, (tonic: PitchClass, mode: KeyMode) => 
   cadences: cadencesLesson,
   ...LECCIONES_DE_LENGUAJE,
   ...LECCIONES_DE_ARMONIA,
+  ...LECCIONES_DE_LENGUAJE_MODERNO,
+  ...LECCIONES_DE_ARMONIA_2,
+  ...LECCIONES_DE_COMPOSICION,
+  ...LECCIONES_DE_ARMONIA_3,
+  ...LECCIONES_DE_FORMA_Y_GUITARRA,
 };
 
 /**

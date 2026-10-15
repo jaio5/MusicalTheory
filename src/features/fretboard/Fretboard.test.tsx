@@ -124,3 +124,64 @@ describe('El mástil se estira a su caja', () => {
     expect(desconectar).toHaveBeenCalled();
   });
 });
+
+/**
+ * El mástil escribía la escala entera con una sola alteración, y la menor
+ * armónica mezcla: en La enseñaba Ab donde va la sensible, G#.
+ */
+describe('Las notas del mástil', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('llevan la letra de su grado: la sensible de La menor armónica es G#', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <Fretboard
+        tonic={pitchClassFromName('A')}
+        scaleId="harmonicMinor"
+        accidental="flat"
+        soundingMidi={null}
+      />,
+    );
+    const rotulos = [...container.querySelectorAll('text')].map((texto) => texto.textContent);
+    expect(rotulos).toContain('G#');
+    expect(rotulos).not.toContain('Ab');
+  });
+
+  /**
+   * La escala de tonos no tiene armadura propia: con el modo, parte de la tónica
+   * como la escribe la tonalidad, y el mástil dice lo mismo que la lección
+   * `cromatica` —en Re# menor, D# E# G A B C# y no Eb F G A B Db—.
+   */
+  it('la escala de tonos de Re# menor sale D# E# G A B C#, como la lección', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <Fretboard
+        tonic={pitchClassFromName('D#')}
+        scaleId="wholeTone"
+        mode="minor"
+        soundingMidi={null}
+      />,
+    );
+    const rotulos = new Set([...container.querySelectorAll('text')].map((t) => t.textContent));
+    for (const nota of ['D#', 'E#', 'G', 'A', 'B', 'C#']) {
+      expect(rotulos, nota).toContain(nota);
+    }
+    for (const nota of ['Eb', 'F', 'Db']) {
+      expect(rotulos, nota).not.toContain(nota);
+    }
+  });
+});

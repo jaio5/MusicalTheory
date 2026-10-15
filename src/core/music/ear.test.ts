@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { COURSES } from './curriculum';
 import {
   EAR_KINDS,
   earExercises,
@@ -14,6 +15,7 @@ import {
 import type { KeyMode } from './keys';
 import { lessonNotes } from './lessons';
 import { normalizePitchClass, pitchClassFromName, type PitchClass } from './notes';
+import { CONTENIDOS_DE_UNIDAD } from './presentaciones';
 import { scheduleProgression } from './playback';
 import { degreesFor } from './progressions';
 import { scaleNotes } from './scales';
@@ -197,6 +199,26 @@ describe('lo que se pregunta es lo que suena', () => {
     // Con la grafía de la armadura salía A#7 en Do mayor: la de Do es de sostenidos.
     expect(sonidoDe({ degree: 'bVII', especie: 'dominant7' }, C, 'major').symbol).toBe('Bb7');
   });
+
+  it('una cuatríada lleva la letra de su grado, como la lección: E#m7b5 en Fa# mayor', () => {
+    // Con doce nombres salía Fm7b5, y la pantalla lo enseñaba.
+    const fSostenido = pitchClassFromName('F#');
+    expect(
+      sonidoDe({ degree: 'vii°', especie: 'halfDiminished7' }, fSostenido, 'major').symbol,
+    ).toBe('E#m7b5');
+    expect(sonidoDe({ degree: 'V', especie: 'dominant7' }, fSostenido, 'major').symbol).toBe('C#7');
+    // En Db mayor el bVII7 es Cb7, como en el intercambio modal, y no B7.
+    expect(
+      sonidoDe({ degree: 'bVII', especie: 'dominant7' }, pitchClassFromName('Db'), 'major').symbol,
+    ).toBe('Cb7');
+  });
+
+  it('el sustituto tritonal se nombra como en la lección de sustituciones: D7 en Db mayor', () => {
+    // Por la letra sería Ebb7; la lección lo llama D7, y el oído dice lo mismo.
+    const tritonal = { degree: 'bII', especie: 'dominant7' } as const;
+    expect(sonidoDe(tritonal, pitchClassFromName('Db'), 'major').symbol).toBe('D7');
+    expect(sonidoDe(tritonal, C, 'major').symbol).toBe('Db7');
+  });
 });
 
 /**
@@ -220,8 +242,8 @@ describe('el sustituto tritonal lleva el tritono', () => {
 
   it('las dos dominantes comparten el mismo par de notas', () => {
     for (const mode of ['major', 'minor'] as const) {
-      const ejercicios = earExercises('substitutions', C, mode);
-      const último = ejercicios.at(-1)!;
+      // La tercera: las de después se añadieron detrás y no la movieron.
+      const último = earExercises('substitutions', C, mode)[2]!;
       const [dominante, , tritonal] = último.degrees;
 
       const unaSuena = sonidoDe(dominante!, C, mode);
@@ -285,7 +307,9 @@ describe('las opciones de oído salen repartidas', () => {
       }
     }
 
-    expect([...sitios.keys()].sort()).toEqual([0, 1, 2]);
+    // Las de cuatro opciones —especies de séptima, esquemas, dictado— también
+    // llegan al cuarto sitio.
+    expect([...sitios.keys()].sort()).toEqual(expect.arrayContaining([0, 1, 2, 3]));
     // Con dos opciones en casi todas, la primera rondaría la mitad; lo que no
     // puede es quedarse con casi todas, que es lo que pasaba.
     expect(sitios.get(0)!).toBeLessThan(total * 0.65);
@@ -348,7 +372,10 @@ describe('en las veinticuatro tonalidades', () => {
    * pasaba cada paso por `scheduleProgression`.
    */
   it('los acordes suenan igual que antes de que existiera programaDe', () => {
-    for (const kind of CLASES.filter((clase) => clase !== 'interval')) {
+    // Los intervalos y el dictado suenan con notas sueltas, y las inversiones
+    // cambian a propósito la nota de abajo: tienen sus propias pruebas.
+    const conNotasOBajo: readonly EarKind[] = ['interval', 'melody', 'inversions'];
+    for (const kind of CLASES.filter((clase) => !conNotasOBajo.includes(clase))) {
       for (const [tonic, mode] of TONALIDADES) {
         for (const ejercicio of earExercises(kind, tonic, mode)) {
           const antes = scheduleProgression(
@@ -549,7 +576,8 @@ describe('la teoría de las unidades de oído es verdad en los dos modos', () =>
 
   it('la última de especies es una tríada disminuida', () => {
     for (const [tonic, mode] of TONALIDADES) {
-      const ultima = earExercises('quality', tonic, mode).at(-1)!;
+      // La cuarta: la que se añadió detrás no la movió.
+      const ultima = earExercises('quality', tonic, mode)[3]!;
       const { root, notes } = sonidoDe(ultima.degrees[0]!, tonic, mode);
       const desdeLaFundamental = notes.map((nota) => normalizePitchClass(nota - root)).sort();
       expect(desdeLaFundamental, `${tonic} ${mode}`).toEqual([0, 3, 6]);
@@ -568,7 +596,7 @@ describe('la teoría de las unidades de oído es verdad en los dos modos', () =>
 
   it('la cadencia rota cae en un acorde que comparte dos notas con la tónica', () => {
     for (const [tonic, mode] of TONALIDADES) {
-      const rota = earExercises('cadence', tonic, mode).at(-1)!;
+      const rota = earExercises('cadence', tonic, mode)[3]!;
       const ultimo = sobreLaTonica(rota.degrees.at(-1)!, tonic, mode);
       expect(comunes(ultimo, TRIADA_DE_LA_TONICA(mode)), `${tonic} ${mode}`).toBe(2);
       expect(rota.degrees.at(-2)).toBe('V');
@@ -725,5 +753,482 @@ describe('lo que explican los porqués', () => {
     expect(earExercises('borrowed', A, 'minor')[1]!.why).toContain(
       'En el curso que viene se estudia como napolitana',
     );
+  });
+});
+
+/** Las notas de un paso desde su fundamental, ordenadas: la especie, sin la tonalidad. */
+function especieQueSuena(paso: EarStep, tonic: PitchClass, mode: KeyMode): number[] {
+  const { root, notes } = sonidoDe(paso, tonic, mode);
+  return notes.map((nota) => normalizePitchClass(nota - root)).sort((a, b) => a - b);
+}
+
+/** Si entre las notas hay dos a seis semitonos: un tritono. */
+function llevaTritono(notes: readonly number[]): boolean {
+  return notes.some((a) => notes.some((b) => normalizePitchClass(b - a) === 6));
+}
+
+function escalaDe(tonic: PitchClass, mode: KeyMode): Set<number> {
+  return new Set(scaleNotes(tonic, mode === 'major' ? 'major' : 'naturalMinor'));
+}
+
+function fueraDeLaEscala(paso: EarStep, tonic: PitchClass, mode: KeyMode): number[] {
+  const escala = escalaDe(tonic, mode);
+  return sonidoDe(paso, tonic, mode).notes.filter((nota) => !escala.has(nota));
+}
+
+/**
+ * Las clases flojas tenían tres preguntas, y una unidad de tres se aprueba casi
+ * por eliminación. Ninguna baja de cinco, y cada modo pregunta las mismas: el
+ * repaso guarda las preguntas por su posición y la posición vale en los dos.
+ */
+describe('cuántas preguntas tiene cada clase', () => {
+  it('ninguna baja de cinco, y mayor y menor tienen las mismas', () => {
+    for (const kind of CLASES) {
+      for (const [tonic, mode] of TONALIDADES) {
+        expect(earExercises(kind, tonic, mode).length, `${kind}`).toBeGreaterThanOrEqual(5);
+      }
+      expect(earExercises(kind, C, 'major').length, kind).toBe(
+        earExercises(kind, A, 'minor').length,
+      );
+    }
+  });
+
+  // El repaso guarda la posición: las de antes siguen en su sitio.
+  it('las preguntas que había siguen en su sitio', () => {
+    expect(buena(earExercises('degree', C, 'major')[0]!)).toBe('G (V)');
+    expect(earExercises('functions', C, 'major')[2]!.degrees).toEqual(['I', 'vi']);
+    expect(earExercises('borrowed', C, 'major')[1]!.degrees).toEqual(['I', 'bVII']);
+    expect(earExercises('modes', C, 'major')[2]!.degrees).toEqual(['I', 'IV', 'I']);
+    expect(earExercises('circle', C, 'major')[2]!.degrees).toEqual(['I', 'V/V', 'V', 'I']);
+    expect(buena(earExercises('sevenths', C, 'major')[2]!)).toBe('El segundo');
+  });
+});
+
+describe('las preguntas añadidas a las clases que había', () => {
+  it('dos grados seguidos: la buena dice los que suenan, en su orden', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const [, , , ida, vuelta] = earExercises('degree', tonic, mode);
+      for (const ejercicio of [ida!, vuelta!]) {
+        const [, primero, segundo] = ejercicio.degrees.map(
+          (paso) => sonidoDe(paso, tonic, mode).symbol,
+        );
+        expect(buena(ejercicio), `${tonic} ${mode}`).toMatch(
+          new RegExp(`^${primero} \\(.+\\) y luego ${segundo} \\(`),
+        );
+      }
+    }
+  });
+
+  it('en la frase entera, tensa la dominante y reposa el sexto grado', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const [, , , tensa, reposa] = earExercises('functions', tonic, mode);
+      expect(buena(tensa!)).toBe('El tercero');
+      expect(llevaTritono(sonidoDe(tensa!.degrees[2]!, tonic, mode).notes)).toBe(true);
+      expect(buena(reposa!)).toBe('El segundo');
+      const sexto = sobreLaTonica(reposa!.degrees[1]!, tonic, mode);
+      const tonica = mode === 'major' ? [0, 4, 7] : [0, 3, 7];
+      expect(
+        sexto.filter((nota) => tonica.includes(nota)),
+        `${tonic} ${mode}`,
+      ).toHaveLength(2);
+    }
+  });
+
+  it('la séptima del cuarto grado no forma tritono, y al revés pide seguir la primera', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const [, , , cuarto, alReves] = earExercises('sevenths', tonic, mode);
+      const [triada, cuatriada] = cuarto!.degrees.map((paso) => sonidoDe(paso, tonic, mode));
+      expect(cuatriada!.notes).toHaveLength(4);
+      expect(cuatriada!.root).toBe(triada!.root);
+      expect(llevaTritono(cuatriada!.notes), `${tonic} ${mode}`).toBe(false);
+      expect(buena(cuarto!)).toBe('Suave, casi dulce');
+
+      expect(buena(alReves!)).toBe('El primero');
+      expect(llevaTritono(sonidoDe(alReves!.degrees[0]!, tonic, mode).notes)).toBe(true);
+      expect(llevaTritono(sonidoDe(alReves!.degrees[1]!, tonic, mode).notes)).toBe(false);
+    }
+  });
+
+  it('de fuera es de fuera, y lo que oscurece baja alguna nota', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const [, , , cuarta, quinta] = earExercises('borrowed', tonic, mode);
+      const fuera = fueraDeLaEscala(cuarta!.degrees[1]!, tonic, mode);
+      expect(buena(cuarta!), `${tonic} ${mode}`).toBe(
+        fuera.length > 0 ? 'De fuera' : 'De la tonalidad',
+      );
+      expect(buena(quinta!)).toBe('Oscurece');
+      // Lo que trae de fuera está medio tono por debajo de una nota de la escala.
+      const escala = escalaDe(tonic, mode);
+      const traidas = fueraDeLaEscala(quinta!.degrees[1]!, tonic, mode);
+      expect(traidas.length, `${tonic} ${mode}`).toBeGreaterThan(0);
+      for (const nota of traidas) {
+        expect(escala.has(normalizePitchClass(nota + 1)), `${tonic} ${mode}`).toBe(true);
+      }
+    }
+  });
+
+  /**
+   * Cada modo por su nota: la que trae el acorde de en medio y la escala de la
+   * tonalidad no tiene. Se mide sobre la tónica para no fiarse del texto.
+   */
+  it('la nota característica de cada modo es la que suena', () => {
+    const NOTA: Readonly<Record<string, number>> = {
+      'Lidio: la cuarta aumentada': 6,
+      'Mixolidio: la séptima menor': 10,
+      'Dórico: la sexta mayor': 9,
+      'Frigio: la segunda menor': 1,
+    };
+    for (const [tonic, mode] of TONALIDADES) {
+      const nuevas = earExercises('modes', tonic, mode).slice(3);
+      expect(nuevas.map(buena)).toEqual(
+        mode === 'major'
+          ? ['Lidio: la cuarta aumentada', 'Mixolidio: la séptima menor']
+          : ['Dórico: la sexta mayor', 'Frigio: la segunda menor'],
+      );
+      for (const ejercicio of nuevas) {
+        const paso = ejercicio.degrees[1]!;
+        const caracteristica = normalizePitchClass(tonic + NOTA[buena(ejercicio)]!);
+        expect(fueraDeLaEscala(paso, tonic, mode), `${tonic} ${mode}`).toEqual([caracteristica]);
+      }
+    }
+    expect(earExercises('modes', C, 'major')[3]!.why).toContain('trae F#');
+    expect(earExercises('modes', A, 'minor')[3]!.why).toContain('D7 trae F#');
+    expect(earExercises('modes', A, 'minor')[4]!.why).toContain('Bb trae Bb');
+  });
+
+  it('el acorde de la vecina de abajo es de casa, y su puerta trae una nota', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const [, , , suAcorde, suPuerta] = earExercises('circle', tonic, mode);
+      expect(fueraDeLaEscala(suAcorde!.degrees[1]!, tonic, mode)).toEqual([]);
+      expect(buena(suAcorde!)).toBe('Sigue en casa');
+      // En mayor, la séptima rebajada; en menor, la sensible del iv.
+      const nueva = normalizePitchClass(tonic + (mode === 'major' ? 10 : 4));
+      expect(fueraDeLaEscala(suPuerta!.degrees[1]!, tonic, mode), `${tonic} ${mode}`).toEqual([
+        nueva,
+      ]);
+      expect(buena(suPuerta!)).toBe('Trae una nota que aquí no está');
+    }
+    expect(earExercises('circle', C, 'major')[4]!.why).toContain('trae Bb');
+    expect(earExercises('circle', A, 'minor')[4]!.why).toContain('trae C#');
+    expect(earExercises('circle', A, 'minor')[4]!.why).toContain('sensible de Dm');
+  });
+
+  it('el II hace de IV, y la dominante y su sustituto se reconocen sueltos', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const [, , , segundo, tritonal, dominante] = earExercises('substitutions', tonic, mode);
+      const delII = sonidoDe(segundo!.degrees[1]!, tonic, mode).notes;
+      const delIV = sonidoDe(mode === 'major' ? 'IV' : 'iv', tonic, mode).notes;
+      expect(
+        delII.filter((nota) => delIV.includes(nota)),
+        `${tonic} ${mode}`,
+      ).toHaveLength(2);
+      expect(buena(segundo!)).toBe('Otro que hace su papel');
+
+      const sustituto = sonidoDe(tritonal!.degrees[2]!, tonic, mode);
+      expect(normalizePitchClass(sustituto.root - tonic)).toBe(1);
+      expect(buena(tritonal!)).toBe('Otro que hace su papel');
+
+      const laDeVerdad = sonidoDe(dominante!.degrees[2]!, tonic, mode);
+      expect(normalizePitchClass(laDeVerdad.root - tonic)).toBe(7);
+      expect(buena(dominante!)).toBe('La dominante');
+    }
+  });
+});
+
+describe('qué nota va en el bajo', () => {
+  /** Lo que el bajo es respecto a la fundamental, según la respuesta. */
+  const SOBRE_LA_FUNDAMENTAL: Readonly<Record<string, readonly number[]>> = {
+    'La fundamental: estado fundamental': [0],
+    'La tercera: primera inversión (6)': [3, 4],
+    'La quinta: segunda inversión (6/4)': [7],
+  };
+  /** Cuál de los pasos es el que se pregunta. */
+  const PREGUNTADO = [1, 1, 1, 1, 0, 0];
+
+  it('la nota más grave es la que dice la buena, en las veinticuatro', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      earExercises('inversions', tonic, mode).forEach((ejercicio, indice) => {
+        const cual = PREGUNTADO[indice]!;
+        const paso = ejercicio.degrees[cual]!;
+        const midis = programaDe(ejercicio, tonic, mode, 100)[cual]!.midis;
+        const grave = Math.min(...midis);
+        const { root, notes } = sonidoDe(paso, tonic, mode);
+        // Las tres notas del acorde, y la de abajo es la que se dice.
+        expect(new Set(midis.map((midi) => normalizePitchClass(midi)))).toEqual(new Set(notes));
+        expect(
+          SOBRE_LA_FUNDAMENTAL[buena(ejercicio)],
+          `${tonic} ${mode}: «${ejercicio.prompt}»`,
+        ).toContain(normalizePitchClass(grave - root));
+      });
+    }
+  });
+
+  it('en Do mayor, C/E suena E3, G3 y C4', () => {
+    const [primera] = earExercises('inversions', C, 'major');
+    expect(sonidoDe(primera!.degrees[1]!, C, 'major').symbol).toBe('C/E');
+    expect(programaDe(primera!, C, 'major', 100)[1]!.midis).toEqual([52, 55, 60]);
+    expect(primera!.why).toContain('con la tercera, E, abajo');
+  });
+
+  it('el bajo de una inversión se escribe con la letra que le toca', () => {
+    // La tercera de B en Fa sostenido mayor... el V de F# es C#, y su tercera es E#, no F.
+    const cuarta = earExercises('inversions', pitchClassFromName('F#'), 'major')[3]!;
+    expect(sonidoDe(cuarta.degrees[1]!, pitchClassFromName('F#'), 'major').symbol).toBe('C#/E#');
+    const menor = earExercises('inversions', A, 'minor')[3]!;
+    expect(sonidoDe(menor.degrees[1]!, A, 'minor').symbol).toBe('E/G#');
+  });
+
+  it('en el 6/4 de floreo y en el cadencial el bajo no se mueve', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const ejercicios = earExercises('inversions', tonic, mode);
+      const bajos = (indice: number) =>
+        programaDe(ejercicios[indice]!, tonic, mode, 100).map((paso) => Math.min(...paso.midis));
+      const [antes, floreo, despues] = bajos(2);
+      expect(floreo, `${tonic} ${mode}`).toBe(antes);
+      expect(despues).toBe(antes);
+      const [cadencial, dominante] = bajos(4);
+      expect(cadencial, `${tonic} ${mode}`).toBe(dominante);
+    }
+  });
+
+  it('la sensible del bajo sube medio tono a la tónica, en las veinticuatro', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const conLaSensible = earExercises('inversions', tonic, mode)[3]!;
+      const [antes, sensible, llegada] = programaDe(conLaSensible, tonic, mode, 100).map((paso) =>
+        Math.min(...paso.midis),
+      );
+      // C3 – B2 – C3 en Do: la sensible, un semitono por debajo de las dos tónicas.
+      expect(llegada! - sensible!, `${tonic} ${mode}`).toBe(1);
+      expect(antes, `${tonic} ${mode}`).toBe(llegada);
+    }
+    expect(
+      programaDe(earExercises('inversions', C, 'major')[3]!, C, 'major', 100).map(
+        (paso) => paso.midis,
+      ),
+    ).toEqual([
+      [48, 52, 55],
+      [47, 50, 55],
+      [48, 52, 55],
+    ]);
+  });
+
+  it('la dominante en primera inversión lleva la sensible abajo', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const conLaSensible = earExercises('inversions', tonic, mode)[3]!;
+      const grave = Math.min(...programaDe(conLaSensible, tonic, mode, 100)[1]!.midis);
+      expect(normalizePitchClass(grave - tonic), `${tonic} ${mode}`).toBe(11);
+    }
+  });
+});
+
+describe('las cuatro especies de séptima', () => {
+  const FORMA: Readonly<Record<string, readonly number[]>> = {
+    'Séptima mayor (maj7)': [0, 4, 7, 11],
+    'Séptima de dominante (7)': [0, 4, 7, 10],
+    'Menor con séptima (m7)': [0, 3, 7, 10],
+    'Semidisminuido (m7b5)': [0, 3, 6, 10],
+  };
+
+  it('lo que suena es la especie que dice la buena, en las veinticuatro', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      for (const ejercicio of earExercises('seventhKinds', tonic, mode)) {
+        const preguntado = ejercicio.degrees.at(-1)!;
+        expect(especieQueSuena(preguntado, tonic, mode), `${tonic} ${mode}`).toEqual(
+          FORMA[buena(ejercicio)],
+        );
+      }
+    }
+  });
+
+  it('las cuatro sueltas son de la escala, y salen las cuatro', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const sueltas = earExercises('seventhKinds', tonic, mode).slice(0, 4);
+      expect(new Set(sueltas.map(buena)).size).toBe(4);
+      for (const ejercicio of sueltas) {
+        // La dominante en menor es la del armónico: su sensible es la única de fuera.
+        const fuera = fueraDeLaEscala(ejercicio.degrees[0]!, tonic, mode);
+        expect(fuera, `${tonic} ${mode}: ${buena(ejercicio)}`).toEqual(
+          mode === 'minor' && buena(ejercicio) === 'Séptima de dominante (7)'
+            ? [normalizePitchClass(tonic + 11)]
+            : [],
+        );
+      }
+    }
+  });
+
+  it('el semidisminuido suena con la quinta disminuida', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const ejercicio = earExercises('seventhKinds', tonic, mode).find(
+        (uno) => buena(uno) === 'Semidisminuido (m7b5)' && uno.degrees.length === 1,
+      )!;
+      expect(especieQueSuena(ejercicio.degrees[0]!, tonic, mode)).toContain(6);
+    }
+  });
+
+  it('cada pareja es la misma fundamental, y cambia una sola nota', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      for (const pareja of earExercises('seventhKinds', tonic, mode).slice(4)) {
+        const [una, otra] = pareja.degrees.map((paso) => sonidoDe(paso, tonic, mode));
+        expect(otra!.root).toBe(una!.root);
+        expect(otra!.notes.filter((nota) => !una!.notes.includes(nota))).toHaveLength(1);
+      }
+    }
+  });
+
+  it('los porqués escriben la fundamental con la letra de su grado', () => {
+    const semidisminuido = earExercises('seventhKinds', pitchClassFromName('F#'), 'major')[3]!;
+    expect(semidisminuido.why).toContain('E#m7b5');
+    expect(earExercises('seventhKinds', C, 'major')[0]!.why).toContain('Cmaj7');
+    expect(earExercises('seventhKinds', A, 'minor')[3]!.why).toContain('Bm7b5');
+  });
+});
+
+describe('las dominantes secundarias', () => {
+  it('la secundaria trae la sensible del que viene, y la de casa no trae nada', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      for (const ejercicio of earExercises('secondary', tonic, mode)) {
+        const [, cual, destino] = ejercicio.degrees;
+        const sensible = normalizePitchClass(sonidoDe(destino!, tonic, mode).root - 1);
+        const fuera = fueraDeLaEscala(cual!, tonic, mode);
+        const notas = sonidoDe(cual!, tonic, mode).notes;
+        const donde = `${tonic} ${mode}: ${gradoDe(cual as never)}`;
+        if (buena(ejercicio) === 'La dominante del tercero') {
+          expect(fuera, donde).toContain(sensible);
+          expect(especieQueSuena(cual!, tonic, mode), donde).toEqual([0, 4, 7]);
+        } else {
+          expect(fuera, donde).toEqual([]);
+          expect(notas, donde).not.toContain(sensible);
+        }
+      }
+    }
+  });
+
+  it('cada secundaria se compara con un acorde de casa sobre su misma fundamental', () => {
+    const fundamentales = (mode: KeyMode, tonic: PitchClass) =>
+      earExercises('secondary', tonic, mode).map(
+        (ejercicio) => sonidoDe(ejercicio.degrees[1]!, tonic, mode).root,
+      );
+    // En mayor van por parejas: V/V y ii, V/vi y iii, V/ii y vi.
+    const enDo = fundamentales('major', C);
+    expect(enDo[0]).toBe(enDo[1]);
+    expect(enDo[2]).toBe(enDo[3]);
+    expect(enDo[4]).toBe(enDo[5]);
+  });
+
+  it('la tercera que trae se escribe con su letra', () => {
+    expect(earExercises('secondary', C, 'major')[1]!.why).toContain('cuya tercera, F#,');
+    expect(earExercises('secondary', A, 'minor')[1]!.why).toContain('cuya tercera, D#,');
+  });
+});
+
+describe('los esquemas de siempre', () => {
+  it('la buena es lo que suena, escrito en grados', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const ejercicios = earExercises('progressions', tonic, mode);
+      for (const ejercicio of ejercicios.slice(0, 4)) {
+        expect(buena(ejercicio)).toBe(ejercicio.degrees.join('–'));
+        expect(ejercicio.choices).toHaveLength(4);
+      }
+      const [desdeElCuatro, desdeElCinco] = ejercicios.slice(4);
+      expect(buena(desdeElCuatro!)).toContain(`${desdeElCuatro!.degrees.at(-2)}–`);
+      expect(desdeElCinco!.degrees.at(-2)).toBe('V');
+      expect(buena(desdeElCinco!)).toContain('V–');
+    }
+  });
+
+  it('en mayor son los cuatro del pop, y en menor los suyos', () => {
+    expect(earExercises('progressions', C, 'major').slice(0, 4).map(buena)).toEqual([
+      'I–V–vi–IV',
+      'I–IV–V–IV',
+      'vi–IV–I–V',
+      'I–vi–IV–V',
+    ]);
+    expect(earExercises('progressions', A, 'minor').slice(0, 4).map(buena)).toEqual([
+      'i–VI–III–VII',
+      'i–iv–V–iv',
+      'i–VII–VI–V',
+      'i–VI–iv–V',
+    ]);
+  });
+
+  it('en menor, la dominante es el único de sus cuatro acordes con una nota de fuera', () => {
+    // «De los cuatro» se leía como los cuatro esquemas, y la andaluza también lleva el V.
+    const segundo = earExercises('progressions', A, 'minor')[1]!;
+    expect(segundo.why).toContain('el único de sus cuatro acordes que trae una nota de fuera');
+  });
+
+  // El bucle en menor «son los mismos acordes que el vi–IV–I–V de la relativa»: se comprueba.
+  it('el bucle en menor son los mismos acordes que el vi–IV–I–V de su relativa', () => {
+    for (const [tonic, mode] of TONALIDADES.filter(([, modo]) => modo === 'minor')) {
+      const bucle = earExercises('progressions', tonic, mode)[0]!;
+      const relativa = normalizePitchClass(tonic + 3);
+      const delMayor = earExercises('progressions', relativa as PitchClass, 'major')[2]!;
+      expect(
+        bucle.degrees.map((paso) => sonidoDe(paso, tonic, mode).notes),
+        `${tonic}`,
+      ).toEqual(
+        delMayor.degrees.map((paso) => sonidoDe(paso, relativa as PitchClass, 'major').notes),
+      );
+    }
+  });
+});
+
+describe('el dictado melódico', () => {
+  it('lo que suena es lo que dice la buena, nota a nota y a su altura', () => {
+    for (const [tonic, mode] of TONALIDADES) {
+      const escala = scaleNotes(tonic, mode === 'major' ? 'major' : 'naturalMinor');
+      for (const ejercicio of earExercises('melody', tonic, mode)) {
+        const [casa, ...notas] = ejercicio.degrees;
+        expect(ejercicio.reference).toBe(1);
+        expect(sonidoDe(casa!, tonic, mode).root).toBe(tonic);
+        // La buena, escrita con los nombres de lo que suena.
+        expect(buena(ejercicio), `${tonic} ${mode}`).toBe(
+          notas.map((paso) => sonidoDe(paso, tonic, mode).symbol).join(' – '),
+        );
+        expect(notas.length).toBeGreaterThanOrEqual(3);
+        expect(notas.length).toBeLessThanOrEqual(5);
+
+        const alturas = programaDe(ejercicio, tonic, mode, 100)
+          .slice(1)
+          .map((paso) => paso.midis);
+        // Una nota cada vez, empezando por la tónica en el Do central y de la escala.
+        expect(alturas.every((midis) => midis.length === 1)).toBe(true);
+        expect(alturas[0]).toEqual([60 + tonic]);
+        for (const [midi] of alturas) {
+          expect(escala).toContain(normalizePitchClass(midi!));
+        }
+      }
+    }
+  });
+
+  it('en Do mayor, el arpegio sube hasta la octava', () => {
+    const arpegio = earExercises('melody', C, 'major').at(-1)!;
+    expect(buena(arpegio)).toBe('C – E – G – C');
+    expect(
+      programaDe(arpegio, C, 'major', 100)
+        .slice(1)
+        .map((paso) => paso.midis[0]),
+    ).toEqual([60, 64, 67, 72]);
+  });
+});
+
+/**
+ * Las clases que llegaron con el temario ampliado tienen cada una su unidad, con
+ * un id de oído y una presentación corta: los contenidos hacen de contrato con lo
+ * que suena (adr/0096).
+ */
+describe('las clases nuevas en el temario', () => {
+  it('cada una tiene su unidad de oído, con su título y de dos a cuatro contenidos', () => {
+    for (const clase of ['inversions', 'melody', 'progressions', 'secondary', 'seventhKinds']) {
+      const unidad = COURSES.flatMap((curso) => curso.units).find(
+        (unit) => unit.kind === 'ear' && unit.ear === clase,
+      );
+      expect(unidad, clase).toBeDefined();
+      expect(CLASES, clase).toContain(clase);
+      expect(unidad!.id, clase).toMatch(/^[ep]\d-oido-[a-z-]+$/);
+      expect(unidad!.title.length, clase).toBeLessThanOrEqual(45);
+      expect(CONTENIDOS_DE_UNIDAD[unidad!.id]!.length, clase).toBeGreaterThanOrEqual(2);
+      expect(CONTENIDOS_DE_UNIDAD[unidad!.id]!.length, clase).toBeLessThanOrEqual(4);
+    }
   });
 });

@@ -7,8 +7,10 @@ import {
 import {
   SCALES,
   scaleNotes,
+  scaleNoteNames,
   noteName,
   type Accidental,
+  type KeyMode,
   type PitchClass,
   type ScaleId,
 } from '@core/music';
@@ -60,7 +62,16 @@ export const PROPORCION = ANCHO_NATURAL / HEIGHT;
 export interface FretboardProps {
   readonly tonic: PitchClass;
   readonly scaleId: ScaleId;
-  /** Cómo se escriben las notas en esta tonalidad. */
+  /**
+   * El modo de la tonalidad. Solo lo lee la escala de tonos, que sin armadura
+   * propia parte de la tónica tal como la escribe la tonalidad: en Re# menor,
+   * D# E# G A B C#, como la lección (`scaleTonic`).
+   */
+  readonly mode?: KeyMode;
+  /**
+   * Cómo se escribe la tónica en el nombre del dibujo. Las notas del mástil no
+   * lo usan: cada una lleva la letra de su grado (`scaleNoteNames`).
+   */
   readonly accidental?: Accidental;
   /** La nota que suena ahora, para encenderla en el mástil. */
   readonly soundingMidi: number | null;
@@ -89,6 +100,7 @@ export interface FretboardProps {
 export function Fretboard({
   tonic,
   scaleId,
+  mode,
   soundingMidi,
   chordNotes,
   accidental = 'sharp',
@@ -127,10 +139,16 @@ export function Fretboard({
     repinta cada vez que cambia la nota que suena o su caja: recalcularlas ahí
     era rehacer lo mismo varias veces por segundo mientras se toca.
   */
-  const positions = useMemo(() => {
+  const { positions, nombres } = useMemo(() => {
     const notes = scaleNotes(tonic, scaleId);
-    return fretboardPositions().filter((position) => notes.includes(position.pitchClass));
-  }, [tonic, scaleId]);
+    // Cada nota con la letra de su grado, no con una alteración para toda la
+    // escala: con una sola, la menor armónica de La enseñaba Ab en vez de G#.
+    const escritas = scaleNoteNames(tonic, scaleId, mode);
+    return {
+      positions: fretboardPositions().filter((position) => notes.includes(position.pitchClass)),
+      nombres: new Map(notes.map((nota, indice) => [nota, escritas[indice]!])),
+    };
+  }, [tonic, scaleId, mode]);
   const delAcorde = useMemo(() => new Set(chordNotes ?? []), [chordNotes]);
   const hayAcorde = delAcorde.size > 0;
 
@@ -274,7 +292,7 @@ export function Fretboard({
                 dominantBaseline="central"
                 className={`font-mono text-[9px] ${cae ? 'fill-background' : 'fill-text-muted'}`}
               >
-                {noteName(position.pitchClass, accidental)}
+                {nombres.get(position.pitchClass)}
               </text>
             </g>
           );

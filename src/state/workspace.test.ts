@@ -83,7 +83,7 @@ describe('Preferencias', () => {
    * mástil y tumbaba `/componer` entera en cada recarga.
    */
   it('un estilo, una escala o una afinación que no existen salen de fábrica', () => {
-    const leidas = parsePreferences({ styleId: 'salsa', scaleId: 'lydian', tuningId: 'sitar' });
+    const leidas = parsePreferences({ styleId: 'salsa', scaleId: 'enigmatica', tuningId: 'sitar' });
 
     expect(leidas.styleId).toBe(DEFAULT_PREFERENCES.styleId);
     expect(leidas.scaleId).toBe(DEFAULT_PREFERENCES.scaleId);

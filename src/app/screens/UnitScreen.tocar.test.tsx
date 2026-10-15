@@ -39,6 +39,10 @@ vi.mock('next/navigation', () => ({
 
 const { UnitScreen } = await import('./UnitScreen');
 
+// La prueba de tocar llega en diferido (adr/0120): con la suite entera en
+// paralelo, el primero que la pide pasa del segundo de `findBy` (`UnitScreen.test`).
+const LO_DIFERIDO = { timeout: 5_000 };
+
 const PRO: Account = {
   email: 'javier@example.com',
   name: 'Javier',
@@ -81,7 +85,7 @@ beforeEach(() => {
 describe('una unidad de tocar, terminada', () => {
   it('del tiron: se da por hecha y sin nada que repasar', async () => {
     pintar(PRO);
-    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }, LO_DIFERIDO));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Tocarla del tirón' }));
 
@@ -96,7 +100,7 @@ describe('una unidad de tocar, terminada', () => {
    */
   it('trompicada: se da por hecha igual, y lo que costo vuelve', async () => {
     pintar(PRO);
-    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }, LO_DIFERIDO));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Tocarla trompicada' }));
 
@@ -107,7 +111,7 @@ describe('una unidad de tocar, terminada', () => {
   // Sin plan no hay cola de repaso, así que lo que costó no se apunta.
   it('y sin plan, lo que costo no se apunta', async () => {
     pintar(SIN_PLAN);
-    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }, LO_DIFERIDO));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Tocarla trompicada' }));
 

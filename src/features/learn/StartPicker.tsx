@@ -12,14 +12,17 @@ import { Field } from '@ui/Field';
  * sustituciones es un muro de once unidades, y la forma más rápida de que cierre la
  * aplicación.
  *
- * Un `<select>` nativo y no una lista de tarjetas: son diez cursos en dos grados,
- * caben en un desplegable con sus dos grupos, y el desplegable del sistema ya sabe
- * abrirse bien en un móvil con una mano ocupada.
+ * Un `<select>` nativo y no una lista de tarjetas: son unos pocos cursos en sus
+ * grados, caben en un desplegable con un grupo por grado, y el desplegable del
+ * sistema ya sabe abrirse bien en un móvil con una mano ocupada.
  *
  * Los cursos que el plan no incluye salen deshabilitados y con su llave. Ofrecerlos
  * como si se pudieran elegir sería vender un punto de partida que se cierra en la
  * cara al pulsarlo.
  */
+const PRIMERO = COURSES[0]!;
+const PRIMER_GRADO = GRADES.find((grade) => grade.id === PRIMERO.grade)!.name;
+
 export function StartPicker({
   progress,
   plan,
@@ -39,7 +42,11 @@ export function StartPicker({
         value={progress.startCourse ?? ''}
         onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
       >
-        <option value="">El principio: 1º de Elemental</option>
+        {/* El principio sale del temario y no va escrito: si el primer curso
+            cambia de nombre o de grado, esto no se queda diciendo el viejo. */}
+        <option value="">
+          El principio: {PRIMERO.year}º del {PRIMER_GRADO}
+        </option>
         {GRADES.map((grade) => (
           <optgroup key={grade.id} label={grade.name}>
             {COURSES.filter((course) => course.grade === grade.id).map((course) => {

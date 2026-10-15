@@ -14,6 +14,7 @@
  * usa el servidor al leer el avance de una cuenta (`parseProgress`).
  */
 
+import { arpegioEnLaTonalidad } from './arpegios';
 import type { Unit } from './curriculum';
 import { earExercises } from './ear';
 import { lessonNotes } from './lessons';
@@ -44,6 +45,18 @@ function contar(unit: Unit): number {
   }
   if (unit.kind === 'ear') {
     return Math.max(...modos.map((mode) => earExercises(unit.ear, 0, mode).length));
+  }
+  // Un arpegio, una nota por paso: todas las de sus acordes. Se cuenta igual que
+  // el resto, en los dos modos, aunque hoy los dos lleven las mismas notas.
+  if (unit.arpegio !== undefined) {
+    return Math.max(
+      ...modos.map((mode) =>
+        arpegioEnLaTonalidad(unit.arpegio, 0, mode).reduce(
+          (n, acorde) => n + acorde.notas.length,
+          0,
+        ),
+      ),
+    );
   }
   // La escala subiendo hasta la octava y bajando sin repetir el pico: lo que arma
   // `createExercise` en `features/learn/exercise.ts`, y su prueba lo compara con

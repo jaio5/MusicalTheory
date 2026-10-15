@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { ARPEGIO_IDS } from './arpegios';
 import { COURSES, findUnit, GRADES, TOTAL_XP, UNIT_ORDER, type Unit } from './curriculum';
 import { LESSONS } from './lessons';
 
@@ -57,6 +58,64 @@ const LAS_QUE_HABIA = [
   'p6-armonica',
   'p6-oido',
   'p6-repaso',
+  // Las del temario del conservatorio (adr/0096), que se quedaron fuera de la
+  // lista al escribirlas: sin ellas, renombrar una no lo cazaba nadie.
+  'e1-notas',
+  'e1-claves',
+  'e1-ritmo',
+  'e2-escala-mayor',
+  'e2-intervalos',
+  'e2-oido-intervalos',
+  'e3-menores',
+  'p2-inversiones',
+  'p2-enlaces',
+  'p4-secundarias',
+  'p4-modulacion',
+  'p5-napolitana',
+  // El temario ampliado: lenguaje moderno, armonía, composición, oído y tocar.
+  'e2-sincopa',
+  'e3-compuesto',
+  'e3-cromatica',
+  'e4-cifrado',
+  'e4-transporte',
+  'e4-compuestos',
+  'p1-menor-andaluza',
+  'p2-notas-extranas',
+  'p2-pedal',
+  'p3-cuatriadas-diatonicas',
+  'p3-quintas',
+  'p5-tensiones',
+  'e2-motivo-y-frase',
+  'e3-periodo-y-forma',
+  'e4-esquemas-pop',
+  'e4-armonizar',
+  'p1-plagal-rock',
+  'p4-rearmonizar',
+  'e2-oido-melodia',
+  'e4-oido-esquemas',
+  'p2-oido-inversiones',
+  'p3-oido-especies',
+  'p4-oido-secundarias',
+  'e3-blues-mayor',
+  'e3-melodica',
+  'p5-tonos',
+  'p6-lidio',
+  'p6-locrio',
+  // La segunda oleada: armonía avanzada y jazz, forma, análisis y CAGED.
+  'p6-acorde-escala',
+  'p5-disminuidos',
+  'p5-modulacion-cromatica',
+  'p6-jazz',
+  'e1-expresion',
+  'e3-formas-clasicas',
+  'p1-analisis',
+  'e4-caged',
+  // Los arpegios: los cursos de acordes, que no tenían nada que tocar.
+  'e4-arpegio-tonales',
+  'p2-arpegio-inversiones',
+  'p3-arpegio-septimas',
+  'p3-arpegio-ii-v-i',
+  'p4-arpegio-secundaria',
 ];
 
 /**
@@ -123,6 +182,41 @@ describe('el temario', () => {
     expect(puestos).toEqual([...puestos].sort((a, b) => a - b));
   });
 
+  it('el oído de la rueda va detrás de las tríadas y los grados, que es lo que se oye', () => {
+    // Pregunta por el IV, el bVII y la dominante del iv: sin acordes no se puede contar.
+    const puesto = (id: string) => UNIT_ORDER.indexOf(id);
+    expect(puesto('e3-oido')).toBeGreaterThan(puesto('e2-calidades'));
+    expect(puesto('e3-oido')).toBeGreaterThan(puesto('e1-grados'));
+    expect(puesto('e3-oido')).toBeGreaterThan(puesto('e3-rueda'));
+  });
+
+  /**
+   * Un arpegio se toca detrás de la teoría que nombra sus acordes y del oído que
+   * los distingue: tocar un V7/V sin saber qué es una dominante secundaria es
+   * mover los dedos a ciegas.
+   */
+  it('cada arpegio va detrás de su teoría y de su oído', () => {
+    const puesto = (id: string) => UNIT_ORDER.indexOf(id);
+    const detras: Readonly<Record<string, readonly string[]>> = {
+      'e4-arpegio-tonales': ['e2-calidades', 'e1-grados', 'e1-oido'],
+      'p2-arpegio-inversiones': ['p2-inversiones', 'p2-oido-inversiones'],
+      'p3-arpegio-septimas': ['p2-cuatriadas', 'p3-oido-especies'],
+      'p3-arpegio-ii-v-i': ['p3-cuatriadas-diatonicas'],
+      'p4-arpegio-secundaria': ['p4-secundarias', 'p4-oido-secundarias'],
+    };
+    for (const [arpegio, antes] of Object.entries(detras)) {
+      expect(puesto(arpegio), arpegio).toBeGreaterThan(-1);
+      for (const id of antes) {
+        expect(puesto(arpegio), `${arpegio} detrás de ${id}`).toBeGreaterThan(puesto(id));
+      }
+    }
+  });
+
+  it('un arpegio vale lo que una escala', () => {
+    const deTocar = UNIDADES.filter((unit) => unit.kind === 'play');
+    expect(new Set(deTocar.map((unit) => unit.xp))).toEqual(new Set([35]));
+  });
+
   it('el total de XP es la suma de las unidades', () => {
     expect(TOTAL_XP).toBe(UNIDADES.reduce((total, unit) => total + unit.xp, 0));
   });
@@ -144,8 +238,27 @@ describe('cada unidad enseña algo que no enseña otra', () => {
   });
 
   it('ninguna escala se toca en dos unidades', () => {
-    const escalas = UNIDADES.flatMap((unit) => (unit.kind === 'play' ? [unit.scaleId] : []));
+    const escalas = UNIDADES.flatMap((unit) =>
+      unit.kind === 'play' && unit.scaleId !== undefined ? [unit.scaleId] : [],
+    );
     expect(repetidos(escalas)).toEqual([]);
+  });
+
+  it('ningún arpegio se toca en dos unidades, y cada uno lo toca alguna', () => {
+    const arpegios = UNIDADES.flatMap((unit) =>
+      unit.kind === 'play' && unit.arpegio !== undefined ? [unit.arpegio] : [],
+    );
+    expect(repetidos(arpegios)).toEqual([]);
+    // Un arpegio del catálogo que no toca ninguna unidad no se ve en ninguna parte.
+    expect([...arpegios].sort()).toEqual([...ARPEGIO_IDS].sort());
+  });
+
+  it('cada unidad de tocar trae una escala o un arpegio, nunca las dos', () => {
+    for (const unit of UNIDADES) {
+      if (unit.kind === 'play') {
+        expect((unit.scaleId === undefined) !== (unit.arpegio === undefined), unit.id).toBe(true);
+      }
+    }
   });
 
   it('cada lección escrita la usa alguna unidad', () => {

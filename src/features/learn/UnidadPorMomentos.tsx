@@ -28,6 +28,17 @@ const QUE_VIENE: Readonly<Record<UnitKind, string>> = {
   play: 'Luego la tocas con la guitarra, y el micrófono te escucha nota a nota.',
 };
 
+/**
+ * Un arpegio se toca como una escala, pero es masculino: «la tocas» y «Tócala»
+ * hablaban de una escala que no estaba.
+ */
+const QUE_VIENE_EN_UN_ARPEGIO =
+  'Luego lo tocas con la guitarra, acorde a acorde, y el micrófono te escucha nota a nota.';
+
+function esArpegio(unit: Unit): boolean {
+  return unit.kind === 'play' && unit.arpegio !== undefined;
+}
+
 /** El título del último momento, que no se pone a prueba igual en las tres. */
 const TITULO_DE_LA_PRUEBA: Readonly<Record<UnitKind, string>> = {
   theory: 'Compruébalo',
@@ -68,7 +79,7 @@ export function UnidadPorMomentos({
   yaHecha = false,
   teoria,
   prueba,
-  queViene = QUE_VIENE[unit.kind],
+  queViene = esArpegio(unit) ? QUE_VIENE_EN_UN_ARPEGIO : QUE_VIENE[unit.kind],
 }: {
   readonly unit: Unit;
   /** Si ya se superó alguna vez: entonces se ofrece ir directo a la prueba. */
@@ -180,7 +191,11 @@ export function UnidadPorMomentos({
         <section aria-labelledby={idEncabezado}>
           {/* `h2`: cuelga del título de la unidad, que es el `h1` de la cabecera. */}
           <h2 id={idEncabezado} ref={encabezado} tabIndex={-1} className="titulo-apartado">
-            {momento === 'teoria' ? 'Lo que hay que saber' : TITULO_DE_LA_PRUEBA[unit.kind]}
+            {momento === 'teoria'
+              ? 'Lo que hay que saber'
+              : esArpegio(unit)
+                ? 'Tócalo'
+                : TITULO_DE_LA_PRUEBA[unit.kind]}
           </h2>
 
           <div className="mt-3">

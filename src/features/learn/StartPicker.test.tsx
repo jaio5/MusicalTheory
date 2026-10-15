@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PlanId } from '@core/billing';
-import { COURSES, EMPTY_PROGRESS, startAt, UNIT_ORDER, type Progress } from '@core/music';
+import { COURSES, EMPTY_PROGRESS, GRADES, startAt, UNIT_ORDER, type Progress } from '@core/music';
 
 import { StartPicker } from './StartPicker';
 
@@ -23,12 +23,22 @@ const desplegable = (): HTMLSelectElement =>
   screen.getByRole('combobox', { name: 'Empiezo por' }) as HTMLSelectElement;
 
 describe('Elegir por dónde empezar', () => {
-  it('ofrece los diez cursos y el principio', () => {
+  it('ofrece todos los cursos y el principio', () => {
     pintar();
 
-    // Diez cursos más la opción de empezar por el principio.
+    // Cada curso más la opción de empezar por el principio.
     expect(screen.getAllByRole('option')).toHaveLength(COURSES.length + 1);
     expect(screen.getByRole('option', { name: /El principio/ })).toBeInTheDocument();
+  });
+
+  it('el principio nombra el primer curso del temario, sacado del temario', () => {
+    pintar();
+
+    const primero = COURSES[0]!;
+    const grado = GRADES.find((grade) => grade.id === primero.grade)!.name;
+    expect(
+      screen.getByRole('option', { name: `El principio: ${primero.year}º del ${grado}` }),
+    ).toBeInTheDocument();
   });
 
   it('empieza por el principio cuando no se ha elegido nada', () => {

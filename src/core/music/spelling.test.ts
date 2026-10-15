@@ -16,6 +16,7 @@ import {
   letterAt,
   noteAbove,
   parseSpelledName,
+  scaleNoteNames,
   scaleTonic,
   spellAbove,
   spellAt,
@@ -143,13 +144,169 @@ describe('Cualquier escala del catálogo, con la letra de su grado', () => {
           notas.map((nota) => nota.pitch),
           `${id} de ${tonic}`,
         ).toEqual(scaleNotes(tonic as PitchClass, id));
-        // La de blues es la única que repite: la nota de paso comparte letra
-        // con la cuarta o con la quinta, y por eso es de paso.
+        // Los dos blues son los únicos que repiten: la nota de paso comparte
+        // letra con su vecina —la cuarta o la quinta, la tercera mayor—, y por
+        // eso es de paso.
         expect(new Set(notas.map((nota) => nota.letter)).size, `${id} de ${tonic}`).toBe(
-          id === 'blues' ? 5 : notas.length,
+          id === 'blues' || id === 'majorBlues' ? 5 : notas.length,
+        );
+        // Y ninguna pasa de una alteración, salvo la sensible de la armónica y
+        // de la melódica en las menores de muchos sostenidos (F## en Sol#).
+        if (id !== 'harmonicMinor' && id !== 'melodicMinor') {
+          for (const nota of notas) {
+            expect(Math.abs(nota.alter), `${id} de ${tonic}`).toBeLessThan(2);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('Las escalas nuevas, en las doce tónicas', () => {
+  const escala = (tonic: number, id: keyof typeof SCALES) =>
+    spellScaleOf(scaleTonic(tonic as PitchClass, id), id)
+      .map(spelledName)
+      .join(' ');
+  const enLasDoce = (id: keyof typeof SCALES) =>
+    Array.from({ length: 12 }, (_, tonic) => escala(tonic, id));
+
+  it('el lidio, con la cuarta aumentada: el de Fa son las blancas', () => {
+    expect(enLasDoce('lydian')).toEqual([
+      'C D E F# G A B',
+      'Db Eb F G Ab Bb C',
+      'D E F# G# A B C#',
+      'Eb F G A Bb C D',
+      'E F# G# A# B C# D#',
+      'F G A B C D E',
+      'Gb Ab Bb C Db Eb F',
+      'G A B C# D E F#',
+      'Ab Bb C D Eb F G',
+      'A B C# D# E F# G#',
+      'Bb C D E F G A',
+      'B C# D# E# F# G# A#',
+    ]);
+  });
+
+  it('el locrio, con la segunda y la quinta bemoles: el de Si son las blancas', () => {
+    expect(enLasDoce('locrian')).toEqual([
+      'C Db Eb F Gb Ab Bb',
+      'C# D E F# G A B',
+      'D Eb F G Ab Bb C',
+      'D# E F# G# A B C#',
+      'E F G A Bb C D',
+      'F Gb Ab Bb Cb Db Eb',
+      'F# G A B C D E',
+      'G Ab Bb C Db Eb F',
+      'G# A B C# D E F#',
+      'A Bb C D Eb F G',
+      'A# B C# D# E F# G#',
+      'B C D E F G A',
+    ]);
+  });
+
+  it('la menor melódica, la mayor con la tercera menor: la de La lleva F# y G#', () => {
+    expect(enLasDoce('melodicMinor')).toEqual([
+      'C D Eb F G A B',
+      'C# D# E F# G# A# B#',
+      'D E F G A B C#',
+      'D# E# F# G# A# B# C##',
+      'E F# G A B C# D#',
+      'F G Ab Bb C D E',
+      'F# G# A B C# D# E#',
+      'G A Bb C D E F#',
+      'G# A# B C# D# E# F##',
+      'A B C D E F# G#',
+      'Bb C Db Eb F G A',
+      'B C# D E F# G# A#',
+    ]);
+  });
+
+  it('la melódica nombra su tónica igual que la natural y la armónica, en las doce', () => {
+    for (let tonic = 0; tonic < 12; tonic += 1) {
+      const tonica = (id: keyof typeof SCALES) => escala(tonic, id).split(' ')[0];
+      expect(tonica('melodicMinor'), String(tonic)).toBe(tonica('naturalMinor'));
+      expect(tonica('melodicMinor'), String(tonic)).toBe(tonica('harmonicMinor'));
+    }
+  });
+
+  it('el blues mayor mete la tercera menor antes de la mayor, con su misma letra', () => {
+    expect(enLasDoce('majorBlues')).toEqual([
+      'C D Eb E G A',
+      'Db Eb Fb F Ab Bb',
+      'D E F F# A B',
+      'Eb F Gb G Bb C',
+      'E F# G G# B C#',
+      'F G Ab A C D',
+      'F# G# A A# C# D#',
+      'G A Bb B D E',
+      'Ab Bb Cb C Eb F',
+      'A B C C# E F#',
+      'Bb C Db D F G',
+      'B C# D D# F# G#',
+    ]);
+  });
+
+  it('la de tonos, con las alteraciones de su tónica, sostenidos si es natural, y seis letras distintas', () => {
+    expect(enLasDoce('wholeTone')).toEqual([
+      'C D E F# G# A#',
+      'Db Eb F G A B',
+      'D E F# G# A# C',
+      'Eb F G A B Db',
+      'E F# G# A# C D',
+      'F G A B C# D#',
+      'F# G# A# C D E',
+      'G A B C# D# F',
+      'Ab Bb C D E Gb',
+      'A B C# D# F G',
+      'Bb C D E Gb Ab',
+      'B C# D# F G A',
+    ]);
+  });
+
+  it('la de tonos respeta la tónica que se le da, aunque no sea la de la rueda', () => {
+    // La rueda escribe F#; si alguien la pide desde Gb, sigue con bemoles.
+    expect(spellScaleOf(parseSpelledName('Gb'), 'wholeTone').map(spelledName).join(' ')).toBe(
+      'Gb Ab Bb C D E',
+    );
+    expect(spellScaleOf(parseSpelledName('Db'), 'wholeTone').map(spelledName).join(' ')).toBe(
+      'Db Eb F G A B',
+    );
+    expect(spellScaleOf(parseSpelledName('C#'), 'wholeTone').map(spelledName).join(' ')).toBe(
+      'C# D# F G A B',
+    );
+    // Re# no salta la E que lo sigue; Mi#, que no tiene otra manera con sostenidos, sí.
+    expect(spellScaleOf(parseSpelledName('D#'), 'wholeTone').map(spelledName).join(' ')).toBe(
+      'D# E# G A B C#',
+    );
+    expect(spellScaleOf(parseSpelledName('E#'), 'wholeTone').map(spelledName).join(' ')).toBe(
+      'E# G A B C# D#',
+    );
+  });
+
+  it('una tónica natural escribe la de tonos con sostenidos: la escala sube', () => {
+    for (const letra of ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const) {
+      const notas = scaleNoteNames(pc(letra), 'wholeTone');
+      expect(notas.join(' '), letra).not.toMatch(/b/);
+      expect(notas[0], letra).toBe(letra);
+    }
+  });
+
+  it('con el modo, la de tonos parte de la tónica de la tonalidad, en las veinticuatro', () => {
+    for (let tonic = 0; tonic < 12; tonic++) {
+      for (const mode of ['major', 'minor'] as const) {
+        const tonica = keyTonic(tonic as PitchClass, mode);
+        const donde = `${spelledName(tonica)} ${mode}`;
+        expect(scaleTonic(tonic as PitchClass, 'wholeTone', mode), donde).toEqual(tonica);
+        expect(scaleNoteNames(tonic as PitchClass, 'wholeTone', mode)[0], donde).toBe(
+          spelledName(tonica),
         );
       }
     }
+    // Re# menor: la misma escala que la lección, no la de Eb.
+    expect(scaleNoteNames(pc('D#'), 'wholeTone', 'minor').join(' ')).toBe('D# E# G A B C#');
+    expect(scaleNoteNames(pc('D#'), 'wholeTone').join(' ')).toBe('Eb F G A B Db');
+    // El modo solo cambia la de tonos: las demás ya tienen una mayor que las nombra.
+    expect(scaleTonic(pc('D#'), 'dorian', 'minor')).toEqual(scaleTonic(pc('D#'), 'dorian'));
   });
 });
 

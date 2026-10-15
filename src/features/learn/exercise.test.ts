@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ARPEGIO_IDS,
+  arpegioEnLaTonalidad,
   COURSES,
   describePitch,
   midiToFrequency,
@@ -8,13 +10,17 @@ import {
   posicionesDeLaUnidad,
   SCALE_IDS,
   parseSpelledName,
+  type ArpegioId,
+  type KeyMode,
   type NoteName,
   type PitchClass,
 } from '@core/music';
 
 import {
   advanceExercise,
+  createArpeggioExercise,
   createExercise,
+  ejercicioDeLaUnidad,
   exerciseCompletion,
   HOLD_MS,
   INITIAL_PROGRESS,
@@ -91,6 +97,17 @@ describe('cómo se escribe cada nota', () => {
     expect(nombres('C#', 'blues')).toBe('C# E F# G G# B C# B G# G F# E C#');
   });
 
+  /**
+   * La de tonos no tiene armadura propia: con el modo parte de la tónica de la
+   * tonalidad, y dice lo mismo que la lección `cromatica` y el mástil.
+   */
+  it('en Re# menor la escala de tonos es D# E# G A B C#, como la lección', () => {
+    const notas = createExercise(pitchClassFromName('D#'), 'wholeTone', 'minor').steps.map(
+      (step) => step.name,
+    );
+    expect(notas.slice(0, 7).join(' ')).toBe('D# E# G A B C# D#');
+  });
+
   it('el nombre suena como la nota que se valida, en las doce tónicas y en todas las escalas', () => {
     for (let tonic = 0; tonic < 12; tonic++) {
       for (const id of SCALE_IDS) {
@@ -101,6 +118,108 @@ describe('cómo se escribe cada nota', () => {
         }
       }
     }
+  });
+});
+
+/**
+ * Un arpegio es una escala de acordes: notas sueltas, de abajo arriba, que el
+ * motor monofónico valida igual. Lo que hay que vigilar es que cada nota se
+ * escriba con su letra en la tonalidad y que lo que se valida sea lo que se lee.
+ */
+describe('el ejercicio de un arpegio', () => {
+  const nombres = (tonic: NoteName, mode: KeyMode, id: ArpegioId) =>
+    createArpeggioExercise(pitchClassFromName(tonic), mode, id)
+      .steps.map((step) => step.name)
+      .join(' ');
+
+  it('en Do mayor, los tonales son C E G, F A C, G B D y otra vez C E G', () => {
+    const exercise = createArpeggioExercise(C, 'major', 'tonales');
+    expect(exercise.steps.map((step) => step.name).join(' ')).toBe('C E G F A C G B D C E G');
+    expect(exercise.steps.map((step) => step.acorde)).toEqual(
+      ['C', 'F', 'G', 'C'].flatMap((acorde) => [acorde, acorde, acorde]),
+    );
+    // Sin vuelta: un arpegio va de abajo arriba.
+    expect(exercise.steps.some((step) => step.descending)).toBe(false);
+  });
+
+  it('cada acorde sube desde su bajo, que sale de la tónica más grave del mástil', () => {
+    const exercise = createArpeggioExercise(C, 'major', 'inversiones');
+    // C3 es el 48: C E G, luego E G C y G C E, cada uno empezando en su bajo.
+    expect(exercise.steps.map((step) => step.midi)).toEqual([48, 52, 55, 52, 55, 60, 55, 60, 64]);
+    expect(exercise.steps.map((step) => step.acorde)).toEqual([
+      'C',
+      'C',
+      'C',
+      'C/E',
+      'C/E',
+      'C/E',
+      'C/G',
+      'C/G',
+      'C/G',
+    ]);
+  });
+
+  it('en Fa# mayor la dominante de la dominante es G#7, con B#', () => {
+    expect(nombres('F#', 'major', 'secundaria')).toBe('G# B# D# F# C# E# G# F# A# C#');
+  });
+
+  it('en Fa menor el ii–V–i lleva Gm7b5 y C7 con su E natural', () => {
+    expect(nombres('F', 'minor', 'ii-v-i')).toBe('G Bb Db F C E G Bb F Ab C Eb');
+  });
+
+  it('en Re# menor la tercera del V7 es C##, no D', () => {
+    expect(nombres('D#', 'minor', 'ii-v-i')).toBe('E# G# B D# A# C## E# G# D# F# A# C#');
+  });
+
+  it('en las veinticuatro tonalidades, lo que se lee es lo que se valida', () => {
+    for (const mode of ['major', 'minor'] as const) {
+      for (let tonic = 0; tonic < 12; tonic++) {
+        for (const id of ARPEGIO_IDS) {
+          const exercise = createArpeggioExercise(tonic as PitchClass, mode, id);
+          const acordes = arpegioEnLaTonalidad(id, tonic as PitchClass, mode);
+          expect(exercise.steps).toHaveLength(
+            acordes.reduce((n, acorde) => n + acorde.notas.length, 0),
+          );
+          for (const step of exercise.steps) {
+            const donde = `${step.name} de ${step.acorde} en ${id}, ${tonic} ${mode}`;
+            expect(parseSpelledName(step.name).pitch, donde).toBe(step.pitchClass);
+            // Dentro del mástil y sin pasar de lo que se toca sin cejilla alta.
+            expect(step.midi, donde).toBeGreaterThanOrEqual(40);
+            expect(step.midi, donde).toBeLessThanOrEqual(76);
+            // Y sonándola afinada, cuenta.
+            expect(stepMatches(step, playing(step.midi)), donde).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('se toca entero con la misma máquina que una escala', () => {
+    const exercise = createArpeggioExercise(A, 'minor', 'tonales');
+    let progress: ExerciseProgress = INITIAL_PROGRESS;
+    let at = 0;
+    for (const step of exercise.steps) {
+      progress = advanceExercise(progress, exercise, playing(step.midi), at);
+      progress = advanceExercise(progress, exercise, playing(step.midi), at + HOLD_MS);
+      at += HOLD_MS * 2;
+    }
+    expect(progress.done).toBe(true);
+    expect(stumbledSteps(progress)).toEqual([]);
+  });
+
+  it('la unidad elige el ejercicio de su escala o el de su arpegio', () => {
+    const escala = COURSES.flatMap((course) => course.units).find(
+      (unit) => unit.id === 'e1-escala',
+    )!;
+    const arpegio = COURSES.flatMap((course) => course.units).find(
+      (unit) => unit.id === 'e4-arpegio-tonales',
+    )!;
+    expect(escala.kind === 'play' && ejercicioDeLaUnidad(escala, C, 'minor')).toEqual(
+      createExercise(C, 'major'),
+    );
+    expect(arpegio.kind === 'play' && ejercicioDeLaUnidad(arpegio, A, 'minor')).toEqual(
+      createArpeggioExercise(A, 'minor', 'tonales'),
+    );
   });
 });
 
@@ -269,9 +388,11 @@ describe('lo que cuenta el dominio para el repaso', () => {
     for (const unit of COURSES.flatMap((course) => course.units)) {
       if (unit.kind === 'play') {
         for (const tonic of [A, C]) {
-          expect(posicionesDeLaUnidad(unit), unit.id).toBe(
-            createExercise(tonic, unit.scaleId).steps.length,
-          );
+          for (const mode of ['major', 'minor'] as const) {
+            expect(posicionesDeLaUnidad(unit), unit.id).toBe(
+              ejercicioDeLaUnidad(unit, tonic, mode).steps.length,
+            );
+          }
         }
       }
     }

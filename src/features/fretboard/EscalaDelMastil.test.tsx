@@ -81,8 +81,8 @@ describe('cambiar la escala desde el mástil', () => {
     await user.click(elSelector().getByRole('button', { name: 'Escala siguiente' }));
     expect(useSessionStore.getState().scaleId).toBe('blues');
     await user.click(elSelector().getByRole('button', { name: 'Escala siguiente' }));
-    expect(useSessionStore.getState().scaleId).toBe('dorian');
-    expect(screen.getByRole('img', { name: /dórico de A/i })).toBeInTheDocument();
+    expect(useSessionStore.getState().scaleId).toBe('majorBlues');
+    expect(screen.getByRole('img', { name: /blues mayor de A/i })).toBeInTheDocument();
 
     await user.click(elSelector().getByRole('button', { name: 'Escala anterior' }));
     expect(useSessionStore.getState().scaleId).toBe('blues');
@@ -112,7 +112,7 @@ describe('cambiar la escala desde el mástil', () => {
     expect(elSelector().getByRole('combobox', { name: 'Escala' })).toHaveValue('phrygian');
   });
 
-  it('ofrece las nueve escalas con su nombre en español', () => {
+  it('ofrece las catorce escalas con su nombre en español', () => {
     render(<EscalaDelMastil />);
 
     const opciones = within(elSelector().getByRole('combobox', { name: 'Escala' })).getAllByRole(
@@ -124,10 +124,15 @@ describe('cambiar la escala desde el mástil', () => {
       'Pentatónica mayor',
       'Pentatónica menor',
       'Blues',
+      'Blues mayor',
       'Dórico',
       'Mixolidio',
       'Frigio',
+      'Lidio',
+      'Locrio',
       'Menor armónica',
+      'Menor melódica',
+      'De tonos',
     ]);
   });
 });
@@ -149,7 +154,7 @@ describe('la accesibilidad del selector', () => {
     await user.keyboard('{Enter}');
     expect(useSessionStore.getState().scaleId).toBe('blues');
     await user.keyboard(' ');
-    expect(useSessionStore.getState().scaleId).toBe('dorian');
+    expect(useSessionStore.getState().scaleId).toBe('majorBlues');
     // El foco se queda en la flecha: se prueban varias seguidas sin volver a ella.
     expect(siguiente).toHaveFocus();
   });
@@ -199,7 +204,7 @@ describe('la accesibilidad del selector', () => {
     act(() => useClaqueta.getState().acciones.marcarToma(true));
     await user.click(elSelector().getByRole('button', { name: 'Escala siguiente' }));
 
-    expect(useSessionStore.getState().scaleId).toBe('dorian');
+    expect(useSessionStore.getState().scaleId).toBe('majorBlues');
     // Y no se queda el aviso de antes: al acabar la toma no hay nada pendiente.
     expect(region).toBeEmptyDOMElement();
   });

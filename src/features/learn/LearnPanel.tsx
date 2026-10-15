@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { WebAudioReferenceTone, type ReferenceTone } from '@audio/reference-tone';
-import { midiToFrequency, SCALES, type ScaleId } from '@core/music';
+import { ARPEGIOS, midiToFrequency, SCALES, type ArpegioId, type ScaleId } from '@core/music';
 import { selectEscala, selectTonalidadParaAprender, useSessionStore } from '@state/session-store';
 import { useListening, type ListeningDeps } from '@state/use-listening';
 import { Button } from '@ui/Button';
@@ -12,10 +12,12 @@ import { Panel } from '@ui/Panel';
 import {
   advanceExercise,
   stumbledSteps,
+  createArpeggioExercise,
   createExercise,
   exerciseCompletion,
   INITIAL_PROGRESS,
   type ExerciseProgress,
+  type ExerciseStep,
 } from './exercise';
 
 export interface LearnPanelProps extends ListeningDeps {
@@ -26,7 +28,12 @@ export interface LearnPanelProps extends ListeningDeps {
    */
   readonly scaleId?: ScaleId;
   /**
-   * Se avisa una vez, cuando se termina la escala entera.
+   * El arpegio que pide la unidad, si es de arpegio. Manda sobre la escala: una
+   * unidad trae uno u otro, nunca los dos (`PlayUnit`).
+   */
+  readonly arpegio?: ArpegioId;
+  /**
+   * Se avisa una vez, cuando se termina la escala —o el arpegio— entera.
    *
    * `stumbled` son los pasos que costaron —los que se soltaron dos veces o más
    * antes de contar—, para que puedan volver en el repaso. Hasta ahora una
@@ -36,7 +43,13 @@ export interface LearnPanelProps extends ListeningDeps {
   readonly onDone?: (stumbled: readonly number[]) => void;
 }
 
-export function LearnPanel({ createTone, scaleId: asked, onDone, ...deps }: LearnPanelProps = {}) {
+export function LearnPanel({
+  createTone,
+  scaleId: asked,
+  arpegio,
+  onDone,
+  ...deps
+}: LearnPanelProps = {}) {
   // Sin tonalidad elegida, la de partida: la escala se toca sin esperar a elegir.
   const activeKey = useSessionStore(selectTonalidadParaAprender);
   const chosen = useSessionStore(selectEscala);
@@ -67,7 +80,15 @@ export function LearnPanel({ createTone, scaleId: asked, onDone, ...deps }: Lear
     factoryRef.current = createTone;
   });
 
-  const exercise = useMemo(() => createExercise(activeKey.tonic, scaleId), [activeKey, scaleId]);
+  // El arpegio mira también el modo: sus acordes son los de la tonalidad, y en
+  // menor los tonales son i, iv y V. La escala trae el suyo puesto.
+  const exercise = useMemo(
+    () =>
+      arpegio === undefined
+        ? createExercise(activeKey.tonic, scaleId, activeKey.mode)
+        : createArpeggioExercise(activeKey.tonic, activeKey.mode, arpegio),
+    [activeKey, scaleId, arpegio],
+  );
 
   // Al cambiar de escala o de tonalidad, el ejercicio anterior ya no vale. Se
   // ajusta durante el render comparando con el anterior, que es lo que React
@@ -136,10 +157,16 @@ export function LearnPanel({ createTone, scaleId: asked, onDone, ...deps }: Lear
       El nombre queda para quien no ve la pantalla, y los dos botones, que iban en
       la franja, bajan al cuerpo, debajo de lo que piden hacer.
     */
-    <Panel id="aprender" title="La escala, nota a nota" rotuloOculto>
+    <Panel
+      id="aprender"
+      title={arpegio === undefined ? 'La escala, nota a nota' : 'El arpegio, nota a nota'}
+      rotuloOculto
+    >
       <p className="text-text-muted text-base">
-        {SCALES[scaleId].name} de {exercise.steps[0]!.name}, subiendo y bajando. Cada nota cuenta
-        cuando suena limpia y la sostienes un momento.
+        {arpegio === undefined
+          ? `${SCALES[scaleId].name} de ${exercise.steps[0]!.name}, subiendo y bajando.`
+          : `${ARPEGIOS[arpegio].nombre}: cada acorde de su nota más grave a la más aguda.`}{' '}
+        Cada nota cuenta cuando suena limpia y la sostienes un momento.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -162,29 +189,31 @@ export function LearnPanel({ createTone, scaleId: asked, onDone, ...deps }: Lear
         </Button>
       </div>
 
-      <ol className="mt-6 flex flex-wrap gap-2" aria-label="Notas del ejercicio">
-        {exercise.steps.map((item) => {
-          const passed = item.index < progress.index;
-          const current = running && item.index === progress.index;
-
-          return (
-            <li
-              key={item.index}
-              aria-current={current ? 'step' : undefined}
-              className={`rounded-md border px-3 py-2 text-base ${
-                current
-                  ? 'border-brass-bright text-brass-bright'
-                  : passed
-                    ? 'border-tube text-tube-bright'
-                    : 'border-border text-text-muted'
-              }`}
-            >
-              {item.name}
-              {item.descending && <span aria-hidden="true"> ↓</span>}
+      {arpegio === undefined ? (
+        <ol className="mt-6 flex flex-wrap gap-2" aria-label="Notas del ejercicio">
+          {exercise.steps.map((item) => (
+            <Nota key={item.index} step={item} index={progress.index} running={running} />
+          ))}
+        </ol>
+      ) : (
+        /*
+          **Agrupadas por acorde, con su cifrado delante.** Doce notas seguidas
+          no dicen dónde acaba un acorde y empieza el siguiente, y saberlo es lo
+          que se practica: la E de C/E no es la de C, es su bajo.
+        */
+        <ol className="mt-6 flex flex-col gap-3" aria-label="Acordes del arpegio">
+          {porAcorde(exercise.steps).map(({ acorde, pasos }) => (
+            <li key={pasos[0]!.index} className="flex flex-wrap items-center gap-2">
+              <span className="text-text w-24 shrink-0 font-mono">{acorde}</span>
+              <ol className="flex flex-wrap gap-2" aria-label={`Notas de ${acorde}`}>
+                {pasos.map((item) => (
+                  <Nota key={item.index} step={item} index={progress.index} running={running} />
+                ))}
+              </ol>
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      )}
 
       <p className="mt-6" aria-live="polite">
         {!running ? (
@@ -206,12 +235,17 @@ export function LearnPanel({ createTone, scaleId: asked, onDone, ...deps }: Lear
             .
           </span>
         ) : progress.done ? (
-          <span className="text-tube-bright">Escala completa. Otra vez, más rápido.</span>
+          <span className="text-tube-bright">
+            {arpegio === undefined ? 'Escala completa' : 'Arpegio completo'}. Otra vez, más rápido.
+          </span>
         ) : (
           <span className="text-text">
             {/* v8 ignore start -- si hay escala que tocar hay paso: el «hecho» se pinta en la rama de arriba */}
             Toca {step?.name}
             {/* v8 ignore stop */}
+            {step?.acorde !== undefined && (
+              <span className="text-text-muted"> · de {step.acorde}</span>
+            )}
             {progress.heldSince !== null && <span className="text-tube-bright"> · sostenla</span>}
           </span>
         )}
@@ -232,4 +266,60 @@ export function LearnPanel({ createTone, scaleId: asked, onDone, ...deps }: Lear
       </div>
     </Panel>
   );
+}
+
+/** Una nota del ejercicio, pintada según si ya pasó, si es la de ahora o si falta. */
+function Nota({
+  step,
+  index,
+  running,
+}: {
+  readonly step: ExerciseStep;
+  /** Por qué paso va el ejercicio. */
+  readonly index: number;
+  readonly running: boolean;
+}) {
+  const passed = step.index < index;
+  const current = running && step.index === index;
+
+  return (
+    <li
+      aria-current={current ? 'step' : undefined}
+      className={`rounded-md border px-3 py-2 text-base ${
+        current
+          ? 'border-brass-bright text-brass-bright'
+          : passed
+            ? 'border-tube text-tube-bright'
+            : 'border-border text-text-muted'
+      }`}
+    >
+      {step.name}
+      {step.descending && <span aria-hidden="true"> ↓</span>}
+    </li>
+  );
+}
+
+/**
+ * Los pasos de un arpegio, en tramos seguidos del mismo acorde.
+ *
+ * Por tramos y no por cifrado: el arpegio de los tonales empieza y acaba en el
+ * I, y agrupar por nombre juntaría las dos tónicas en un solo acorde de seis
+ * notas. Ningún arpegio del catálogo repite un acorde dos veces seguidas, que es
+ * lo único que esto no sabría separar.
+ */
+function porAcorde(
+  steps: readonly ExerciseStep[],
+): { readonly acorde: string; readonly pasos: ExerciseStep[] }[] {
+  const tramos: { acorde: string; pasos: ExerciseStep[] }[] = [];
+  for (const step of steps) {
+    // Todo paso de un arpegio lleva su acorde: lo pone `createArpeggioExercise`.
+    const acorde = step.acorde!;
+    const ultimo = tramos.at(-1);
+    if (ultimo?.acorde === acorde) {
+      ultimo.pasos.push(step);
+    } else {
+      tramos.push({ acorde, pasos: [step] });
+    }
+  }
+  return tramos;
 }

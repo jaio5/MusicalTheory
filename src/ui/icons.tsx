@@ -105,7 +105,7 @@ export function IconoTonalidad() {
 }
 
 /**
- * Las dos clases de unidad: una se lee y la otra se toca.
+ * Las clases de unidad: una se lee, otra se escucha y otra se toca.
  *
  * Eran 📖 y 🎸, y estaban en dos sitios con el mismo significado. Aquí se
  * distinguen por la forma —una hoja abierta y un mástil con clavijas— y se tiñen
@@ -118,6 +118,22 @@ export function IconoTeoria() {
       <g>
         <path d="M4 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H4z" />
         <path d="M20 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6z" />
+      </g>
+    </Trazo>
+  );
+}
+
+/**
+ * La tercera clase: la que se escucha. Una oreja, que es lo que se reconoce por la
+ * forma; el triángulo de reproducir ya es «escúchalo» (`IconoSonar`) y en el camino
+ * se habría leído como «aquí suena algo» y no como «aquí se entrena el oído».
+ */
+export function IconoOido() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M5.5 8.5a6.5 6.5 0 1 1 13 0c0 5.5-5.5 6-5.5 10a3.5 3.5 0 1 1-7-.5" />
+        <path d="M14.5 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4" />
       </g>
     </Trazo>
   );
