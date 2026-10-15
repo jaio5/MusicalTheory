@@ -408,6 +408,45 @@ describe('el cupo', () => {
   });
 });
 
+describe('con el correo sin confirmar', () => {
+  /**
+   * La IA pide el correo confirmado, y el enlace del registro puede no haber
+   * llegado: la salida de este error es pedir otro, a un clic.
+   */
+  it('enseña el aviso y el botón de mandar el enlace otra vez, que lo pide', async () => {
+    // Por dirección: al contestar, la pantalla vuelve a pedir la cuenta.
+    fetchFalso.mockImplementation(async (url: string) =>
+      url === '/api/teacher'
+        ? respuesta(403, {
+            error: { code: 'email_unverified', message: 'Confirma tu correo para preguntar.' },
+          })
+        : url === '/api/cuenta/verificar'
+          ? respuesta(200, { message: 'Te hemos mandado otro enlace.' })
+          : respuesta(500, {}),
+    );
+    pintar();
+
+    await preguntar();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Confirma tu correo');
+    await userEvent.click(screen.getByRole('button', { name: /Mandarme el enlace otra vez/ }));
+
+    expect(await screen.findByText('Te hemos mandado otro enlace.')).toBeInTheDocument();
+    expect(fetchFalso).toHaveBeenCalledWith('/api/cuenta/verificar', { method: 'POST' });
+  });
+
+  it('y con otro error no sale', async () => {
+    fetchFalso.mockResolvedValue(
+      respuesta(401, { error: { code: 'account_required', message: 'Entra con tu cuenta.' } }),
+    );
+    pintar();
+
+    await preguntar();
+    await screen.findByRole('alert');
+
+    expect(screen.queryByRole('button', { name: /Mandarme el enlace/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('las preguntas de arranque', () => {
   it('estan para quien no sabe ni como se llama lo que no sabe', () => {
     pintar();

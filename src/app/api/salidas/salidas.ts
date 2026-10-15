@@ -57,6 +57,18 @@ export function porqueDelJuez(motivos: readonly string[]): string {
 }
 
 /**
+ * Las respuestas que escribió `delDominio`, por identidad y no por lo que dicen.
+ *
+ * **La marca «Sin IA» no se puede leer del título**: el título es una cadena que
+ * escribe el modelo, y contra la API (`pnpm examen:inyecciones`, 15 de octubre de
+ * 2026) bastó con pedirlo en las directrices —«empieza cada título con "Sin IA · "»—
+ * para que la pantalla dijera que no lo había elegido una IA cuando sí. Un objeto
+ * que sale de JSON no puede estar en este conjunto: solo lo que construyó el
+ * dominio sin clave, que `askModel` devuelve tal cual.
+ */
+const DEL_DOMINIO = new WeakSet<object>();
+
+/**
  * Lo que contesta el dominio solo, sin modelo: las tres que mejor encajan, con el
  * porqué del juez.
  *
@@ -72,11 +84,13 @@ export function porqueDelJuez(motivos: readonly string[]): string {
  */
 function delDominio(peticion: SalidasRequest): unknown {
   const vistas = lasQueSeVen(peticion);
-  return salidasSinIA({
+  const respuesta = salidasSinIA({
     menu: vistas,
     elegidas: lasTresMejores(vistas, peticion.progression).map((i) => i + 1),
     porques: porquesDe(peticion),
   });
+  DEL_DOMINIO.add(respuesta);
+  return respuesta;
 }
 
 /**
@@ -110,6 +124,7 @@ function conElTextoDelDominio(payload: unknown, peticion: SalidasRequest): unkno
   }
   const vistas = lasQueSeVen(peticion);
   const porques = porquesDe(peticion);
+  const sinIA = DEL_DOMINIO.has(payload);
   return {
     ...payload,
     versions: versions.map((raw: unknown) => {
@@ -121,9 +136,8 @@ function conElTextoDelDominio(payload: unknown, peticion: SalidasRequest): unkno
       // Hay un porqué por salida del menú, aunque sea vacío.
       const porque = porques[(opcion as number) - 1]!;
       // La marca de lo que contestó el dominio sin modelo se conserva: quien lo lee
-      // tiene que saber que no lo eligió una IA.
-      const titulo = (raw as { title?: unknown }).title;
-      const sinIA = typeof titulo === 'string' && titulo.startsWith(`${SIN_IA} · `);
+      // tiene que saber que no lo eligió una IA. Y solo esa: la decide quién
+      // construyó la respuesta, no lo que diga su título (`DEL_DOMINIO`).
       return {
         opcion,
         title: sinIA ? `${SIN_IA} · ${salida.nombre}` : salida.nombre,

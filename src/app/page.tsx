@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { Tuner } from '@features/tuner';
+import { enBeta } from '@server/beta';
 import { Disclosure } from '@ui/Disclosure';
 
+import { AvisarDeUnFallo } from './AvisarDeUnFallo';
 import { EscenaPortada } from './EscenaPortada';
 import { LandingWheel } from './LandingWheel';
 
@@ -544,7 +546,21 @@ export default function Portada() {
           >
             Aviso legal
           </Link>
-          <span className="ml-auto px-1">Hecho para tocar de noche</span>
+          <Link
+            href="/condiciones"
+            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+          >
+            Condiciones
+          </Link>
+          {/* Sin `TITULAR_CORREO` no se pinta: no hay a quién avisar. */}
+          <AvisarDeUnFallo className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors" />
+          {/* Que es una versión de prueba, aquí a cualquier ancho: en la barra
+              de las pantallas de trabajo solo cabe a partir de 1280. Lo apaga
+              `BETA=0` (`server/beta.ts`). */}
+          <span className="ml-auto flex flex-wrap gap-x-4 px-1">
+            {enBeta() && <span>Versión de prueba: puede fallar y cambiar.</span>}
+            <span>Hecho para tocar de noche</span>
+          </span>
         </div>
       </footer>
     </div>

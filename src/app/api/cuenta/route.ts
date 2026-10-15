@@ -24,7 +24,7 @@
  * apuntando a buzones que no existen.
  */
 
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 
 import { ANONYMOUS, MIN_PASSWORD_LENGTH } from '@core/billing';
 import { configuredModel } from '@server/ai-model';
@@ -39,6 +39,8 @@ import { esperaPorFrecuencia } from '@server/rate-limit-db';
 import { SlidingWindowRateLimiter } from '@server/rate-limit';
 import { olvidarCuenta } from '@server/metricas';
 import { changePassword, createUser, deleteAccount, setName } from '@server/users';
+import { mailer } from '@server/mail';
+import { mandarConfirmacion } from '@server/verificar-correo';
 
 export const runtime = 'nodejs';
 
@@ -126,6 +128,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       { error: { code: result.kind, message: MENSAJES[result.kind] } },
       { status: ESTADOS[result.kind] },
     );
+  }
+
+  // **El enlace para confirmar el correo**, después de contestar: sin confirmarlo
+  // la IA no se abre, y todo lo demás sí. Sin proveedor no se manda nada, y la
+  // pantalla de la cuenta dice que aquí no se puede confirmar.
+  const correo = mailer();
+  if (correo.sends) {
+    const userId = result.user.id;
+    after(() => mandarConfirmacion(userId, correo));
   }
 
   // No se entra sola: la pantalla llama a `signIn` después, con las mismas

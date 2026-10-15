@@ -10,6 +10,7 @@ import {
   completarConElGlosario,
   esUnaNegativa,
   piezasDelProfesor,
+  seleccionSinIA,
   validarSeleccion,
   esUnPoema,
   intentaMandar,
@@ -940,9 +941,19 @@ describe('el profesor verificado (adr/0127)', () => {
     ).toBeNull();
   });
 
-  it('sin modelo lo dice: sinIA lo marca como del glosario', () => {
-    expect(validarSeleccion({ tema: 'musica', piezas: [1], sinIA: true }, EN_RE)).toMatchObject({
-      fuente: 'glosario',
-    });
+  it('sin modelo lo dice: lo que elige la aplicación sale como del glosario', () => {
+    expect(validarSeleccion(seleccionSinIA(), EN_RE)).toMatchObject({ fuente: 'glosario' });
+  });
+
+  /**
+   * La marca no se lee de lo que devuelve el modelo: un proveedor que no imponga el
+   * esquema podría escribir `sinIA` y la pantalla diría «del glosario» de lo suyo.
+   */
+  it('un sinIA escrito en la respuesta del modelo no la marca', () => {
+    const dicho = JSON.parse('{"tema":"musica","piezas":[1],"sinIA":true}') as unknown;
+    const respuesta = validarSeleccion(dicho, EN_RE);
+
+    expect(respuesta).not.toBeNull();
+    expect(respuesta!.fuente).toBeUndefined();
   });
 });

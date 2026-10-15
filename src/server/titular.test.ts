@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { loQueFalta, titular } from './titular';
+import { ASUNTO_DE_UN_FALLO, enlaceParaAvisarDeUnFallo, loQueFalta, titular } from './titular';
 
 /**
  * Los datos de quien publica, del entorno y nunca inventados.
@@ -43,5 +43,24 @@ describe('quién publica esta copia', () => {
       alojamiento: 'Un proveedor, Alemania',
     });
     expect(loQueFalta(titular())).toEqual([]);
+  });
+});
+
+describe('avisar de un fallo', () => {
+  const SIN_NADA = { nombre: null, nif: null, domicilio: null, correo: null, alojamiento: null };
+
+  it('sin correo no hay enlace, en vez de uno que no lleva a nadie', () => {
+    expect(enlaceParaAvisarDeUnFallo(SIN_NADA)).toBeNull();
+  });
+
+  it('con correo, un mailto a él con el asunto y las preguntas ya puestas', () => {
+    const enlace = enlaceParaAvisarDeUnFallo({ ...SIN_NADA, correo: 'hola@ejemplo.test' });
+    const url = new URL(enlace!);
+
+    expect(url.protocol).toBe('mailto:');
+    expect(url.pathname).toBe('hola@ejemplo.test');
+    expect(url.searchParams.get('subject')).toBe(ASUNTO_DE_UN_FALLO);
+    expect(url.searchParams.get('body')).toMatch(/^Qué estabas haciendo:/);
+    expect(url.searchParams.get('body')).toMatch(/no mandes audio/);
   });
 });

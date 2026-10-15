@@ -107,7 +107,7 @@ escribir la misma canción: `Tocando`, `Escribir` y `Ensayar`. **Se entra por
 ([adr/0109](docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)). Las demás rutas:
 `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/profesor`,
 `/afinar`, `/planes` con `/planes/[plan]`, `/registro`, `/cuenta`, `/olvidada`,
-`/privacidad`, `/aviso-legal` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la
+`/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la
 portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
 
 ## La documentación, y qué contesta cada fichero
@@ -131,7 +131,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar  |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron       |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento treinta y seis |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento cuarenta y uno |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus
 descartadas; **cuando cambies comportamiento, actualiza el documento que lo

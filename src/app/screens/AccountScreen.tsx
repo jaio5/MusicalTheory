@@ -17,7 +17,9 @@ import { estiloBoton } from '@ui/Button';
 import {
   AccessForm,
   BillingPortalLink,
+  ConfirmaTuCorreo,
   DeleteAccountForm,
+  DescargarMisDatos,
   NameForm,
   PasswordForm,
   SignOutButton,
@@ -68,6 +70,10 @@ export function AccountScreen() {
 
   return (
     <Screen title="Tu cuenta" lead="Quién eres, qué plan tienes y qué se guarda de ti.">
+      {/* **Lo primero, si falta confirmar el correo**: es lo que deja la IA
+        cerrada, y quien acaba de registrarse llega aquí. */}
+      <ConfirmaTuCorreo className="mb-8" />
+
       {/*
         **La pantalla se reparte en rejilla y no en una lista de apartados.**
 
@@ -204,6 +210,9 @@ export function AccountScreen() {
             </Link>
             .
           </p>
+          <div className="mt-4">
+            <DescargarMisDatos />
+          </div>
         </Section>
 
         <Section title="Borrar la cuenta">
@@ -213,7 +222,9 @@ export function AccountScreen() {
         <Section title="Salir">
           <p className="text-text-muted mb-3 max-w-prose text-xs">
             Al salir no se borra nada: el avance de este navegador se queda donde está, y la próxima
-            vez que entres se junta con el de tu cuenta quedándose lo mejor de cada uno.
+            vez que entres se junta con el de tu cuenta quedándose lo mejor de cada uno. La canción
+            que estés componiendo se queda guardada con tu cuenta en este navegador y deja de verse
+            hasta que vuelvas a entrar.
           </p>
           <div className="w-fit">
             <SignOutButton />

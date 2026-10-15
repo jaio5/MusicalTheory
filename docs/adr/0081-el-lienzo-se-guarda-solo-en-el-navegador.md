@@ -1,6 +1,8 @@
 # ADR 0081 — El lienzo se guarda solo, en el navegador
 
-Fecha: 2026-10-02 · Estado: aceptada · Amplía [ADR 0018](./0018-el-lienzo-de-montar.md),
+Fecha: 2026-10-02 · Estado: aceptada · Sustituido en parte por
+[ADR 0138](./0138-el-lienzo-es-de-quien-mira.md): el lienzo ya no es uno por
+navegador sino uno por quien mira · Amplía [ADR 0018](./0018-el-lienzo-de-montar.md),
 que dejó el lienzo en memoria
 
 ## Contexto

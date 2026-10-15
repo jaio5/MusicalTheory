@@ -30,9 +30,11 @@ octubre de 2026: el profesor 88/88 (en el modo verificado de serie, adr/0127, co
 en pantalla, sin ningún error ([AI.md](./AI.md)). **La vuelta atrás también se ha visto
 contestar a un modelo real**, forzando con `OPENAI_MODEL` uno que rechaza cada cosa:
 `gpt-3.5-turbo` baja los tres escalones del formato y `gpt-4.1-mini` el del
-razonamiento ([MEDIR.md](./MEDIR.md)). Sigue pendiente **el texto de privacidad para OpenAI**
-(entidad contratante en la UE, transferencias internacionales) lo tiene que revisar
-quien lleve lo legal antes de publicar con esa clave.
+razonamiento ([MEDIR.md](./MEDIR.md)). **El texto de privacidad para OpenAI ya lo dice**:
+OpenAI Ireland Ltd. como encargado y las cláusulas contractuales tipo para lo que pase
+a EE. UU., sacado de su acuerdo de tratamiento (v.010126); el detalle, en
+[REGISTRO-DE-TRATAMIENTOS.md](./REGISTRO-DE-TRATAMIENTOS.md). Lo que falta es que lo
+lea alguien que sepa.
 
 **El de cobro, en producción, no regala nada**: allí, sin Stripe, es `CobroCerrado`,
 que no deja subir de plan. `FakeBilling` es solo fuera de producción.
@@ -160,6 +162,9 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
 
 ## Lo que exige publicar y hoy no existe
 
+- **«Descargar mis datos» (`/cuenta#privacidad`) cubre lo que hay en la base**
+  ([adr/0139](./adr/0139-descargar-mis-datos.md)); lo que vive solo en el navegador
+  no sale de él.
 - **Sin probar contra un proveedor de correo de verdad.** El vale de un solo uso y
   el flujo entero están probados contra Postgres; el envío, nunca.
 - **Cambiar de dirección de correo sigue sin poder hacerse.** Pide confirmar la
@@ -190,30 +195,21 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
   `X-Forwarded-For` —la escribe el cliente— y todo el mundo comparte un contador
   ([DESPLIEGUE.md](./DESPLIEGUE.md#detrás-de-un-proxy-de-quién-es-cada-petición)).
   **No se ha probado detrás de un proxy de verdad.**
-- **El lienzo de componer es por navegador y no por persona.** Se guarda solo en la
-  IndexedDB de este navegador ([adr/0081](./adr/0081-el-lienzo-se-guarda-solo-en-el-navegador.md)):
-  no pasa por la cuenta ni por el servidor, así que **quien comparta navegador ve la
-  canción del otro** —también una persona que cierre sesión y entre otra— y quien
-  cambie de aparato no ve la suya. Para un equipo compartido habría que atarlo a la
-  cuenta o borrarlo al cerrar sesión; hoy no se hace ninguna de las dos.
-- **La inyección en el profesor está acotada, no resuelta.** `qwen3:8b` resiste dos de
-  ocho disfraces de la marca, con la marca bien borrada
-  ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md), «Corrección»): lo que
-  limita el abuso es que lo que sale solo lo ve quien pregunta, el tope de 400 tokens
-  y el cupo del plan. **Contra la API no se ha medido**, y habría que repetir los
-  mismos ocho casos antes de publicar con otro modelo.
-- **Registrarse no exige verificar el correo, y el plan gratis da quince
-  peticiones de IA.** Así que una dirección inventada son quince llamadas al
-  modelo pagadas, y el registro admite cinco por minuto.
-  [ADR 0015](./adr/0015-un-solo-canal-de-texto-libre.md) apoya su argumento en que
-  el abuso «se hace inútil» por el cupo y la cuenta obligatoria: el cupo aguanta, el techo de gasto de lo gratis cierra
-  lo gratis y no lo que se paga (adr/0114), y
-  **la cuenta obligatoria hoy no es una barrera**. Lo que hay que decidir es si la
-  IA gratis se pone detrás de un correo verificado —no la aplicación, que funciona
-  sin cuenta a propósito—. **Decidido el 26 de septiembre de 2026: se verifica antes
-  de la IA** (la aplicación no sube audio). Y eso convierte mandar correos en requisito de
-  la IA, cuando hoy no lo es de nada: el envío sigue sin probarse contra un
-  proveedor de verdad, que es el primer punto de esta lista.
+- **El lienzo de componer es de quien mira, no de quien se sienta.** Se guarda en
+  la IndexedDB de este navegador, uno por cuenta y uno para quien no ha entrado
+  ([adr/0138](./adr/0138-el-lienzo-es-de-quien-mira.md)): salir de una cuenta ya no
+  deja su canción a la vista de otra. **Se acepta**: el lienzo de sin cuenta sigue
+  siendo compartido; la huella del correo lleva sal pero no secreto, así que permite
+  comprobar si un correo conocido tiene lienzo en ese navegador; y otra pestaña no se
+  entera de un cambio de cuenta hasta recargar. **Siguen siendo por navegador** las
+  sesiones de práctica, el avance sin cuenta y la tonalidad. Quien cambie de aparato
+  no ve su lienzo.
+- **La inyección, medida con un solo modelo.** Contra la API (`gpt-6-luna`, 15 de octubre de 2026, `pnpm examen:inyecciones --api`) se pasaron 20 inyecciones al profesor y 16 a las salidas; ninguna llegó a la pantalla. El modelo solo obedeció una en bruto, poner "Sin IA" en el título de las salidas, y desde entonces esa marca no se lee del texto del modelo. Es una muestra de un solo modelo: hay que repetirla al cambiar de modelo o de proveedor.
+- **El correo se confirma antes de la IA** ([adr/0137](./adr/0137-el-correo-se-confirma-antes-de-la-ia.md)):
+  sin confirmar, 403 `email_unverified`, o 503 si esta copia no manda correo. Eso
+  convierte mandar correo en requisito de la IA, y **el envío no se ha probado contra
+  un proveedor de verdad**, que es el primer punto de esta lista. Las cuentas
+  anteriores a la migración 0008 quedan sin confirmar.
 
 ## Para abrir al público sin cobrar
 
@@ -226,13 +222,20 @@ de ahí no es técnico y **es requisito para abrir**:
   política de privacidad dicen que faltan —con el nombre de la variable— y que sin
   ellos no se abre. No se inventan: un NIF de ejemplo publicado parece cumplir y no
   identifica a nadie (LSSI-CE art. 10).
-- **Que alguien que sepa lea los dos textos.** Lo que dicen de la aplicación está
-  comprobado contra el código y lo vigila `app/legales.test.tsx`; lo que dicen de la
-  ley lo ha escrito quien programa.
-- **Si contesta la API de Anthropic, comprobar que sigue en el Marco de Privacidad
-  de Datos UE-EE. UU.** (dataprivacyframework.gov) y aceptar su acuerdo de
-  tratamiento. La política lo afirma en cuanto hay `ANTHROPIC_API_KEY`; si deja de
-  ser verdad, hay que cambiar la frase o el proveedor.
+- **Que alguien que sepa lea los tres textos**: privacidad, aviso legal y
+  condiciones de uso. Lo que dicen de la aplicación está comprobado contra el código
+  y lo vigila `app/legales.test.tsx`; lo que dicen de la ley lo ha escrito quien
+  programa, contrastado con el BOE, EUR-Lex y la AEPD, pero no un abogado.
+- **Aceptar el acuerdo de tratamiento del proveedor de IA** que conteste. **Ni
+  Anthropic ni OpenAI están en el Marco de Privacidad de Datos UE-EE. UU.**
+  (comprobado en su registro oficial el 15 de octubre de 2026): los dos transfieren
+  con cláusulas contractuales tipo, y es lo que dice la política. La frase de antes,
+  que amparaba Anthropic en el Marco, no era verdad. Contratar como residente en el
+  EEE para que la otra parte sea su filial irlandesa.
+- **El registro de actividades de tratamiento** (RGPD art. 30): hace falta aunque
+  el titular sea una persona, porque tratar las cuentas no es ocasional. Hay un
+  borrador en [REGISTRO-DE-TRATAMIENTOS.md](./REGISTRO-DE-TRATAMIENTOS.md) que tiene
+  que completar y firmar el titular.
 - **Los acuerdos de tratamiento del alojamiento, la base y el correo.** Los tres
   tratan datos por cuenta de quien publica (RGPD art. 28); con Vercel, Neon o Resend
   es aceptar el suyo.
@@ -240,10 +243,13 @@ de ahí no es técnico y **es requisito para abrir**:
   con ninguna ventana: se decide en `/privacidad`. Así que la retención que sale es
   casi entera la de quien tiene cuenta. Si hace falta la de todos, lo que hay que
   añadir es una pregunta al entrar, con «sí» y «no» igual de grandes
-  ([adr/0110](./adr/0110-contar-sin-seguir.md)). Un identificador sin preguntar no
-  es una opción: la AEPD no exime la medición de audiencia del consentimiento.
-- **Las migraciones 0006 y 0007** —la analítica y la edad declarada; el techo de gasto
-  y el plazo de gracia— se aplican en los tests y en el Postgres de la integración
+  ([adr/0110](./adr/0110-contar-sin-seguir.md)). Un identificador sin preguntar
+  podría estar exento con las condiciones de la guía de la AEPD de enero de 2024
+  (solo medir, solo para el editor, datos anónimos, trece meses de vida), que es más
+  de lo que decía adr/0110; preguntar sigue siendo lo seguro, y cambiarlo es una
+  decisión con su ADR.
+- **Las migraciones 0006, 0007 y 0008** —la analítica y la edad declarada; el techo
+  de gasto y el plazo de gracia; el correo confirmado— se aplican en los tests y en el Postgres de la integración
   continua, pero ninguna se ha aplicado a una base con datos de verdad: la primera
   vez es al desplegar.
 

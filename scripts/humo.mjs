@@ -41,6 +41,7 @@ const RUTAS = [
   '/olvidada',
   '/privacidad',
   '/aviso-legal',
+  '/condiciones',
 ];
 
 const ANCHOS = [

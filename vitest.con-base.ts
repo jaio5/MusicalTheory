@@ -12,6 +12,7 @@
  * atrás lo vigila `server/db/para-tests.test.ts`.
  */
 export const CON_BASE: readonly string[] = [
+  'src/app/api/cuenta/datos/route.test.ts',
   'src/app/api/cuenta/route.borrar.test.ts',
   'src/app/api/metricas/route.con-base.test.ts',
   'src/app/api/pago/webhook/route.con-base.test.ts',
@@ -22,9 +23,11 @@ export const CON_BASE: readonly string[] = [
   'src/server/auth.test.ts',
   'src/server/entitlements.test.ts',
   'src/server/metricas.test.ts',
+  'src/server/mis-datos.test.ts',
   'src/server/password-reset.test.ts',
   'src/server/progress-repo.test.ts',
   'src/server/rate-limit-real.test.ts',
   'src/server/repos.test.ts',
   'src/server/users.test.ts',
+  'src/server/verificar-correo.test.ts',
 ];

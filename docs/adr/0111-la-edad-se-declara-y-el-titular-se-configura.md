@@ -63,7 +63,10 @@ que no había:
 - **Que no se pueda cobrar a un menor no lo garantiza esto**: es una declaración.
   Cobrar pedirá más (`PARA-PUBLICAR.md`).
 - Que Anthropic siga en el Marco de Privacidad de Datos se comprueba a mano antes de
-  abrir: si sale de la lista, la frase de la política deja de ser verdad.
+  abrir: si sale de la lista, la frase de la política deja de ser verdad. **Se
+  comprobó el 15 de octubre de 2026 y no estaba**, ni OpenAI: la política dice ahora
+  sus filiales irlandesas y las cláusulas contractuales tipo de sus acuerdos de
+  tratamiento (`docs/REGISTRO-DE-TRATAMIENTOS.md`).
 - Los textos legales los ha escrito quien programa, no un abogado. Lo que dicen de
   la aplicación está comprobado contra el código; lo que dicen de la ley conviene
   que lo lea alguien que sepa.

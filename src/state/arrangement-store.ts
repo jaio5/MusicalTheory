@@ -59,7 +59,19 @@ import {
 import { apuntarHecho } from './hechos-de-componer';
 import { vigilarElModoDelMontaje } from './montaje-en-su-modo';
 import { selectActiveKey, useSessionStore, type SessionState } from './session-store';
-import { createAlmacenDelLienzo, type AlmacenDelLienzo } from './session-storage';
+import {
+  alCambiarElDuenoDelLienzo,
+  alOlvidarUnaCuenta,
+  duenoDelLienzo,
+  type DuenoDelLienzo,
+} from './dueno-del-lienzo';
+import {
+  claveDelLienzo,
+  CLAVE_SIN_CUENTA,
+  createLosLienzos,
+  type AlmacenDelLienzo,
+  type LosLienzos,
+} from './session-storage';
 
 /**
  * Cuántos pasos atrás se guardan.
@@ -605,6 +617,11 @@ function iguales(uno: Arrangement, otro: Arrangement): boolean {
  * entra: lo de esta pestaña, al soltar, se guarda y se cuenta, y manda
  * ([adr/0118](../../docs/adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)).
  *
+ * **Lo que se cuenta lleva la clave de quien lo guardó** (`clave`), y lo que
+ * llega con otra se ignora: una pestaña con una cuenta abierta y otra sin ella
+ * son dos lienzos, y pasarse la canción entre ellas sería enseñar la de una
+ * cuenta a quien no ha entrado.
+ *
  * Solo en el navegador: escucha a la ventana, y en el servidor no hay ni ventana
  * ni de quién guardar nada.
  */
@@ -613,7 +630,13 @@ export function guardarElLienzo(
   lienzo: AlmacenDelLienzo,
   canal: CanalEntrePestanas | null = null,
   retraso: number = RETRASO_DEL_GUARDADO,
-): () => void {
+  clave: string = CLAVE_SIN_CUENTA,
+): DejarDeGuardar {
+  /**
+   * Si sigue guardando. Lo mira la lectura, que es asíncrona: si llega después
+   * de cambiar de dueño, lo leído es del de antes y no puede entrar.
+   */
+  let vivo = true;
   let leido = false;
   let temporizador: ReturnType<typeof setTimeout> | null = null;
   let fila: Promise<void> = Promise.resolve();
@@ -628,7 +651,7 @@ export function guardarElLienzo(
       .then(async () => {
         const { arrangement } = montaje.getState();
         await lienzo.guardar(arrangement);
-        canal?.postMessage({ arrangement });
+        canal?.postMessage({ arrangement, clave });
       })
       // Si el navegador no deja guardar —modo privado, cuota llena—, se pierde
       // el guardado y no la sesión: el lienzo sigue en memoria y se puede seguir.
@@ -678,6 +701,9 @@ export function guardarElLienzo(
     .leer()
     .catch(() => null)
     .then((guardado) => {
+      if (!vivo) {
+        return;
+      }
       leido = true;
       const { arrangement } = montaje.getState();
       if (arrangement.parts.length > 0) {
@@ -697,7 +723,11 @@ export function guardarElLienzo(
   });
 
   const alLlegar = (evento: MessageEvent): void => {
-    const llegado = leerMontaje((evento.data as { arrangement?: unknown } | null)?.arrangement);
+    const datos = evento.data as { arrangement?: unknown; clave?: unknown } | null;
+    if ((datos?.clave ?? CLAVE_SIN_CUENTA) !== clave) {
+      return;
+    }
+    const llegado = leerMontaje(datos?.arrangement);
     if (llegado === null || gestoAbierto()) {
       return;
     }
@@ -725,12 +755,138 @@ export function guardarElLienzo(
   };
   window.addEventListener('pagehide', alIrse);
 
-  return () => {
+  const dejar = (): void => {
+    vivo = false;
     dejarDeMirar();
     dejarDeOirElGesto();
     canal?.removeEventListener('message', alLlegar);
     window.removeEventListener('pagehide', alIrse);
     pararLaEspera();
+  };
+
+  return Object.assign(dejar, {
+    async terminar(escribirLoPendiente: boolean): Promise<void> {
+      if (escribirLoPendiente) {
+        alIrse();
+      }
+      dejar();
+      await fila;
+    },
+  });
+}
+
+/**
+ * Lo que devuelve `guardarElLienzo`: llamarlo deja de guardar sin más, y
+ * `terminar` además espera a que acabe lo que estaba escribiéndose.
+ *
+ * Las dos hacen falta. Una recarga en caliente solo necesita soltar los oyentes;
+ * cambiar de dueño necesita que lo pendiente del de antes acabe **en lo suyo** —o
+ * que no se escriba, si se está borrando su cuenta— antes de tocar nada del
+ * siguiente.
+ */
+export type DejarDeGuardar = (() => void) & {
+  readonly terminar: (escribirLoPendiente: boolean) => Promise<void>;
+};
+
+/** Lo que había en el almacén al crearse: sin canción, sin deshacer y sin nada elegido. */
+const SIN_NADA_DE_NADIE = {
+  arrangement: EMPTY_ARRANGEMENT,
+  past: [],
+  quitadosAlCambiarDeModo: null,
+  selectedBlockId: null,
+  llegoDeOtraPestana: false,
+} as const satisfies Partial<ArrangementState>;
+
+/** Lo que devuelve `guardarElLienzoDeQuienMira`. */
+export interface ElLienzoDeQuienMira {
+  /** Cambia de quién es el lienzo. Va en fila con lo demás: dos cambios seguidos no se cruzan. */
+  readonly cambiarDeDueno: (dueno: DuenoDelLienzo) => Promise<void>;
+  /** Deja de guardar lo de esa cuenta y lo quita de la vista, sin escribir lo pendiente. */
+  readonly olvidar: (correo: string) => Promise<void>;
+  readonly dejar: () => void;
+}
+
+/**
+ * Un lienzo por quien mira: el de quien no ha entrado y uno por cada cuenta.
+ *
+ * **Existe porque el lienzo era uno por navegador**, y en un navegador
+ * compartido quien salía de su cuenta dejaba su canción a la vista del
+ * siguiente, con su deshacer detrás. Ahora cada uno guarda en lo suyo
+ * (`LosLienzos`, con la huella del correo como clave), y al cambiar quién mira:
+ *
+ * - **De una cuenta a cualquier otro**, lo pendiente se escribe en la cuenta y
+ *   el lienzo se vacía —también el deshacer y lo elegido—; luego se lee el del
+ *   siguiente. Nada de una cuenta se queda a la vista de quien venga después.
+ * - **De sin cuenta a una cuenta**, si la cuenta ya tenía lienzo se pone el suyo,
+ *   y lo de sin cuenta se queda guardado donde estaba. Si no tenía, **lo que se
+ *   estaba escribiendo se va con ella**: quien se registra a mitad de una canción
+ *   lo hace para no perderla, y se borra de sin cuenta para que no la vea el
+ *   siguiente que entre sin cuenta.
+ *
+ * Hasta que la cuenta dice quién mira no se lee ni se guarda nada: leer antes
+ * sería leer el de sin cuenta y enseñárselo a quien sí ha entrado.
+ */
+export function guardarElLienzoDeQuienMira(
+  montaje: AlmacenQueSeGuarda,
+  lienzos: LosLienzos,
+  canal: CanalEntrePestanas | null = null,
+  retraso: number = RETRASO_DEL_GUARDADO,
+): ElLienzoDeQuienMira {
+  /** Indefinido hasta que se sepa, o después de olvidarlo. */
+  let dueno: DuenoDelLienzo | undefined;
+  let guardando: DejarDeGuardar | null = null;
+  let fila: Promise<void> = Promise.resolve();
+
+  const enFila = (paso: () => Promise<void>): Promise<void> => {
+    fila = fila.then(paso).catch(() => {});
+    return fila;
+  };
+
+  const cambiar = async (nuevo: DuenoDelLienzo): Promise<void> => {
+    if (nuevo === dueno) {
+      return;
+    }
+    const anterior = dueno;
+    dueno = nuevo;
+    await guardando?.terminar(true);
+    guardando = null;
+
+    const clave = await claveDelLienzo(nuevo);
+    if (anterior !== undefined && anterior !== null) {
+      montaje.setState(SIN_NADA_DE_NADIE);
+    } else if (anterior === null && clave !== null) {
+      const suyo = await lienzos
+        .de(clave)
+        .leer()
+        .catch(() => null);
+      if (suyo !== null && suyo.parts.length > 0) {
+        montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo });
+      } else if (montaje.getState().arrangement.parts.length > 0) {
+        // Se va con la cuenta: `guardarElLienzo` lo encuentra escrito y lo guarda en ella.
+        await lienzos.borrar(CLAVE_SIN_CUENTA).catch(() => {});
+      }
+    }
+    if (clave !== null) {
+      guardando = guardarElLienzo(montaje, lienzos.de(clave), canal, retraso, clave);
+    }
+  };
+
+  return {
+    cambiarDeDueno: (nuevo) => enFila(() => cambiar(nuevo)),
+    olvidar: (correo) =>
+      enFila(async () => {
+        if (dueno !== correo) {
+          return;
+        }
+        dueno = undefined;
+        await guardando?.terminar(false);
+        guardando = null;
+        montaje.setState(SIN_NADA_DE_NADIE);
+      }),
+    dejar: () => {
+      guardando?.();
+      guardando = null;
+    },
   };
 }
 
@@ -755,9 +911,21 @@ if (typeof window !== 'undefined') {
   // Sin comprobar si existe: lo traen todos los navegadores desde 2022, y esta
   // aplicación ya pide `popover`, que es de 2024.
   const canal = new BroadcastChannel(CANAL_DEL_LIENZO);
-  const dejarDeGuardar = guardarElLienzo(useArrangementStore, createAlmacenDelLienzo(), canal);
+  const lienzo = guardarElLienzoDeQuienMira(useArrangementStore, createLosLienzos(), canal);
+  const dejarDeOirAlDueno = alCambiarElDuenoDelLienzo((dueno) => {
+    void lienzo.cambiarDeDueno(dueno);
+  });
+  const dejarDeOirAlOlvido = alOlvidarUnaCuenta(lienzo.olvidar);
+  // La cuenta puede haberlo dicho antes de que se cargara esto —componer se baja
+  // al entrar en él, y la cuenta va desde la primera pantalla—.
+  const yaSeSabe = duenoDelLienzo();
+  if (yaSeSabe !== undefined) {
+    void lienzo.cambiarDeDueno(yaSeSabe);
+  }
   anterior.__caosGuardadoDelLienzo = () => {
-    dejarDeGuardar();
+    dejarDeOirAlDueno();
+    dejarDeOirAlOlvido();
+    lienzo.dejar();
     canal.close();
   };
 }

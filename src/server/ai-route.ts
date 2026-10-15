@@ -34,6 +34,7 @@ import { costeDeUso, peorLlamadaMicros, type UsoDelModelo } from '@core/billing'
 import {
   abrirPuertaDeIa,
   comprobarProveedor,
+  exigirCorreoConfirmado,
   frenarPorCuenta,
   frenarPorDireccion,
   type ConstructorDeError,
@@ -99,8 +100,9 @@ function avisarDelFallo(ruta: string, codigo: number, motivo: string): void {
  * 1. **La dirección**, en memoria o en una fila: una capa barata con su propia
  *    clave, que para a quien aporrea sin leer ni la sesión.
  * 2. **Que haya modelo**: sin él nada de lo de abajo tiene sentido.
- * 3. **La cuenta**, antes de leer el cuerpo. Una petición anónima se contesta
- *    401 sin hacer trabajo de dominio con lo que traiga.
+ * 3. **La cuenta, y su correo confirmado**, antes de leer el cuerpo. Una
+ *    petición anónima se contesta 401, y una sin confirmar 403, sin hacer trabajo
+ *    de dominio con lo que traiga.
  * 4. **El límite por minuto de esa cuenta.** Era por dirección y antes de saber
  *    quién pedía, y sin `TRUSTED_PROXY_HOPS` diez anónimas dejaban a todas las
  *    cuentas sin IA.
@@ -130,6 +132,11 @@ export async function responderConModelo<Peticion, Respuesta>(
   const session = await currentSession();
   if (session === null) {
     return NextResponse.json(ruta.error('account_required'), { status: 401 });
+  }
+
+  const sinConfirmar = exigirCorreoConfirmado(puerta, session);
+  if (sinConfirmar !== null) {
+    return sinConfirmar;
   }
 
   const porCuenta = await frenarPorCuenta(session.userId, ruta.limiter, ruta.error, ahora);

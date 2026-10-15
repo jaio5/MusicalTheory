@@ -7,7 +7,8 @@
  * navegador: saber quién eres, qué plan tienes, cuántas llamadas al modelo
  * llevas hoy —y cuánto se ha gastado entre todos—, las canciones que has
  * guardado, cuántas peticiones seguidas lleva una dirección —desde que puede
- * haber más de un servidor— y los vales para recuperar una contraseña olvidada.
+ * haber más de un servidor— y los vales para recuperar una contraseña olvidada o
+ * confirmar el correo.
  *
  * **Nada de audio, aquí tampoco.** Lo que se guarda del progreso son
  * identificadores de unidad, números y fechas; lo que se guarda de una canción
@@ -91,6 +92,17 @@ export const users = pgTable('users', {
    * ([adr/0114](../../../docs/adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).
    */
   impagadaDesde: timestamp('impagada_desde', { withTimezone: true }),
+  /**
+   * Cuándo se demostró que el buzón es de quien abrió la cuenta —abriendo el
+   * enlace del correo, o recuperando la contraseña con él—, o nulo si no se ha
+   * hecho. **Sin esto no se abre la IA**: una dirección inventada eran quince
+   * llamadas al modelo pagadas.
+   *
+   * Una fecha y no un sí o un no: cuesta lo mismo y dice cuándo, que es lo que
+   * se pregunta el día que algo no cuadra. Nulo también en las cuentas de antes
+   * de pedirlo: no se da por confirmado lo que nadie confirmó.
+   */
+  correoVerificadoEn: timestamp('correo_verificado_en', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -200,7 +212,13 @@ export const aiUsoHeredado = pgTable(
 );
 
 /**
- * Los vales para recuperar la contraseña.
+ * Los vales de un solo uso que viajan por correo: para recuperar la contraseña y
+ * para confirmar la dirección (`para`).
+ *
+ * **Una tabla para los dos, y no dos tablas.** Son el mismo objeto —azar que se
+ * manda a un buzón, se guarda como huella, caduca y se gasta una vez— y la
+ * diferencia es qué se hace al gastarlo. Se llama `password_resets` porque nació
+ * para eso, y renombrarla es una migración que no compra nada.
  *
  * **Lo que se guarda es la huella del vale, no el vale.** Lo que viaja en el
  * correo es el vale; aquí está su SHA-256. Si alguien se lleva esta tabla entera
@@ -218,6 +236,12 @@ export const passwordResets = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /**
+     * Para qué vale: `contrasena` o `correo` (`server/vales.ts`). Se busca **siempre**
+     * con él: un vale de confirmar el correo no puede poner una contraseña nueva,
+     * aunque lleguen al mismo buzón.
+     */
+    para: text('para').notNull().default('contrasena'),
     /** SHA-256 del vale, en hexadecimal. Nunca el vale. */
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

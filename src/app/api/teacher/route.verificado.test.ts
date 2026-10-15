@@ -18,7 +18,7 @@ const askModel = vi.fn();
 
 vi.mock('@server/entitlements', () => ({
   spendAi: () => spendAi(),
-  currentSession: async () => ({ userId: crypto.randomUUID(), account: {} }),
+  currentSession: async () => ({ userId: crypto.randomUUID(), account: { correo: 'confirmado' } }),
 }));
 vi.mock('@server/ask-model', async (original) => ({
   ...(await original<typeof AskModel>()),

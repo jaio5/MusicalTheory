@@ -75,6 +75,11 @@ describe('La ventana de usuario', () => {
       'href',
       '/aviso-legal',
     );
+    // Y verlo entero: el derecho de acceso es poder bajarlo, no que te lo cuenten.
+    expect(screen.getByRole('link', { name: 'Descargar mis datos' })).toHaveAttribute(
+      'href',
+      '/api/cuenta/datos',
+    );
   });
 
   // Sin sesión esto no son los ajustes de nadie: lo único que se puede hacer es
@@ -154,5 +159,33 @@ describe('la suscripción', () => {
     pintar(DENTRO);
 
     expect(screen.getByText(/este mes; una salida gasta 3$/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * **El correo sin confirmar va lo primero**: es lo que deja la IA cerrada, y
+ * quien acaba de registrarse llega aquí. Sin envío se dice que no se puede, en vez
+ * de ofrecer un botón que no manda nada.
+ */
+describe('El correo sin confirmar', () => {
+  it('por confirmar, lo dice y ofrece mandar el enlace otra vez', () => {
+    pintar({ ...DENTRO, correo: 'por-confirmar' });
+
+    expect(screen.getByText(/Tu correo está sin confirmar/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mandarme el enlace otra vez' })).toBeInTheDocument();
+  });
+
+  it('sin envío en esta copia, dice que aquí no se puede, sin botón', () => {
+    pintar({ ...DENTRO, correo: 'sin-envio' });
+
+    expect(screen.getByText(/no se puede confirmar desde aquí/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mandarme el enlace/ })).not.toBeInTheDocument();
+  });
+
+  it('confirmado, no dice nada', () => {
+    pintar({ ...DENTRO, correo: 'confirmado' });
+
+    expect(screen.queryByText(/sin confirmar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no se puede confirmar/)).not.toBeInTheDocument();
   });
 });

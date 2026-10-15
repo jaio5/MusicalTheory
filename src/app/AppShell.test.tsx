@@ -60,11 +60,11 @@ vi.mock('next-auth/react', () => ({
  * espectro en el afinador sería gastar batería por gusto.
  */
 
-function pintar(pathname = '/aprender') {
+function pintar(pathname = '/aprender', beta = false) {
   ruta.mockReturnValue(pathname);
   return render(
     <AccountProvider account={ANONYMOUS} accounts={false}>
-      <AppShell>
+      <AppShell beta={beta}>
         <p>El contenido</p>
       </AppShell>
     </AccountProvider>,
@@ -149,6 +149,29 @@ describe('el marco', () => {
  * la barra lleva la pastilla dentro**, y lo pregunta a la pastilla y no a un
  * estado copiado.
  */
+describe('el aviso de version de prueba', () => {
+  /**
+   * La barra está medida al píxel por debajo de 1280, así que el rótulo solo
+   * aparece cuando la caja mide 80 rem, y no se pulsa ni lo busca el recorrido.
+   */
+  it('sale solo donde sobra sitio, sin ocupar alto ni pulsarse', () => {
+    pintar('/aprender', true);
+
+    const rotulo = screen.getByText('Versión de prueba');
+    expect(rotulo.className).toMatch(/(^| )hidden( |$)/);
+    expect(rotulo.className).toContain('@min-[80rem]:inline-flex');
+    expect(rotulo).toHaveAttribute('title', expect.stringMatching(/beta/));
+    expect(rotulo.closest('a, button, [data-tour]')).toBeNull();
+    expect(rotulo.closest('header')).not.toBeNull();
+  });
+
+  it('con BETA=0 no está', () => {
+    pintar('/aprender', false);
+
+    expect(screen.queryByText('Versión de prueba')).not.toBeInTheDocument();
+  });
+});
+
 describe('la barra con el micro abierto', () => {
   it('el nombre de la marca se calla mientras hay pastilla, y se sigue leyendo', () => {
     pintar('/componer');

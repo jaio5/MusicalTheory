@@ -398,10 +398,22 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   porque los seudónimos son un HMAC con él, y **borrar la cuenta llama a
   `olvidarCuenta`**: quien añada un dato por persona tiene que borrarlo ahí
   ([adr/0110](adr/0110-contar-sin-seguir.md)).
-- **Sin las cinco `TITULAR_*` no se abre al público**: `/privacidad` y `/aviso-legal`
+- **Sin las cinco `TITULAR_*` no se abre al público**: `/privacidad`, `/aviso-legal` y `/condiciones`
   lo dicen con el nombre de la variable. No llevan `NEXT_PUBLIC_`, que se hornea al
   construir ([adr/0111](adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)).
   Y `createUser` exige la declaración de ser mayor de 14 antes de mirar el correo.
+- **Sin el correo confirmado no hay IA**, y un vale de confirmar no sirve para la
+  contraseña porque `gastarVale` filtra por `para`; el enlace de `/verificar` se
+  confirma con un botón, no al cargar, o los previsualizadores gastarían el vale
+  ([adr/0137](adr/0137-el-correo-se-confirma-antes-de-la-ia.md)).
+- **Una tabla nueva en `db/schema.ts` rompe `mis-datos.test.ts`** hasta darle entrada en
+  `CADA_TABLA`: se exporta o se dice por qué no es de nadie
+  ([adr/0139](adr/0139-descargar-mis-datos.md)). Y **el lienzo se guarda por quien
+  mira**: nada nuevo del navegador que sea de una cuenta va con la clave de sin cuenta
+  ([adr/0138](adr/0138-el-lienzo-es-de-quien-mira.md)).
+- **Caddy comprime y Next no** (el `Caddyfile` quita `Accept-Encoding` de lo que le
+  pasa), y `BETA` está encendida si no se pone `BETA=0`
+  ([adr/0140](adr/0140-preparar-la-beta.md)).
 
 ## Las capas, el peso y los ciclos
 

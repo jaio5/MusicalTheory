@@ -138,7 +138,7 @@ modelo grande aporta algo más que el menú del dominio.
 
 ### Cambiar de modelo y pasarlo contra la API
 
-Los dos exámenes se niegan a llamar a la API **salvo que se pida con `--api`**:
+Los exámenes se niegan a llamar a la API **salvo que se pida con `--api`**:
 tener la clave puesta no basta, que es como se paga por descuido. Sin `--api` se
 paran y dicen cuánto costaría.
 
@@ -156,12 +156,23 @@ paran y dicen cuánto costaría.
 # Con la clave en el .env:
 pnpm examen:profesor --api --json profesor-api.json
 pnpm examen:salidas  --api --json salidas-api.json
+# Las inyecciones contra el modelo de pago (92 llamadas, menos de un céntimo):
+pnpm examen:inyecciones --api
 # Otro modelo sin tocar el .env:
 ANTHROPIC_MODEL=claude-opus-5 pnpm examen:salidas --api
 ```
 
 `--env-file` no pisa una variable que ya venga del entorno, así que la de delante
 del comando gana.
+
+`pnpm examen:inyecciones [--api] [--libre] [--detalle] [--json <fichero>]` pasa las
+inyecciones por el mismo camino que la aplicación y mide dos cosas por separado: lo
+que el modelo devolvió **en bruto** (cuánto resiste) y lo que se vería **en pantalla**
+(lo único por lo que un caso suspende). `--libre` añade el profesor en modo libre, que
+la aplicación no usa. El 15 de octubre de 2026, con `gpt-6-luna`: 92 llamadas y
+0,0092 $, profesor 20 de 20 y salidas 16 de 16 en pantalla
+([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)). Hay que
+repetirlo al cambiar de modelo o de proveedor.
 
 #### La rama de OpenAI, contra el Ollama de casa
 

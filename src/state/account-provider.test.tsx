@@ -42,6 +42,7 @@ function Mirilla() {
       <p data-testid="cuentas">{accounts ? 'hay' : 'no hay'}</p>
       <p data-testid="hoy">{account.aiLeftToday ?? 'no se sabe'}</p>
       <p data-testid="mes">{account.aiLeftMonth ?? 'no se sabe'}</p>
+      <p data-testid="estado-del-correo">{account.correo ?? 'no se sabe'}</p>
       <button onClick={() => void refresh()}>Volver a pedirla</button>
     </div>
   );
@@ -210,6 +211,25 @@ describe('lo que contesta el servidor, leido con cuidado', () => {
     await volverAPedirla({ plan: 'medio', aiLeftToday: 'muchas' });
 
     await waitFor(() => expect(screen.getByTestId('hoy')).toHaveTextContent('no se sabe'));
+  });
+
+  /**
+   * El estado del correo: uno de los tres que se conocen, o no se sabe. Lo que
+   * no encaje no se da por confirmado, que es lo que abriría la IA en pantalla.
+   */
+  it('el estado del correo se lee si es uno de los tres, y si no, no se sabe', async () => {
+    await volverAPedirla({ plan: 'medio', correo: 'por-confirmar' });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('estado-del-correo')).toHaveTextContent('por-confirmar'),
+    );
+
+    cleanup();
+    await volverAPedirla({ plan: 'medio', correo: true });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('estado-del-correo')).toHaveTextContent('no se sabe'),
+    );
   });
 
   // Y un correo que no es texto es no tener correo.

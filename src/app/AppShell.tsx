@@ -83,7 +83,7 @@ const SCREENS: ReadonlyArray<{
  * se cerraba con la barra diciendo que seguía escuchando. Ahora la barra, el
  * micro abierto y lo cargado del espacio de trabajo pasan de una pantalla a otra.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, beta = false }: { children: ReactNode; beta?: boolean }) {
   const actions = useSessionStore((state) => state.actions);
   const pathname = usePathname();
 
@@ -203,6 +203,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             Caos ordenado
           </span>
         </Link>
+
+        {/* **Que es una versión de prueba, dicho donde sobra sitio.** La barra
+            está medida al píxel por debajo de 1280 —con la cuenta, el micro y
+            su pastilla no le caben ni seis píxeles más—, así que el rótulo sale
+            solo cuando la barra mide 80 rem: medido en la caja y no en la
+            ventana, como la marca, para que la letra grande también cuente. No
+            ocupa alto, no se pulsa y no lleva `data-tour`. En lo estrecho lo dice
+            el pie de la portada. Lo apaga `BETA=0` (`server/beta.ts`). */}
+        {beta && (
+          <span
+            className="rotulo border-border hidden shrink-0 rounded-full border px-2 py-0.5 whitespace-nowrap @min-[80rem]:inline-flex"
+            title="Esto es una beta: puede fallar y cambiar sin avisar."
+          >
+            Versión de prueba
+          </span>
+        )}
 
         {/* Desde 768 y no desde 640, que es donde estaba y no cabía.
 

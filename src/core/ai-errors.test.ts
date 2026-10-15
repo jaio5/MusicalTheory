@@ -21,7 +21,7 @@ describe('los errores de la IA', () => {
     });
   });
 
-  it('los siete tienen frase, sin huecos', () => {
+  it('todos tienen frase, sin huecos', () => {
     for (const code of AI_ERROR_CODES) {
       expect(aiError(code, MENSAJES).error.message, `${code} sin frase`).not.toBe('');
     }
@@ -30,7 +30,7 @@ describe('los errores de la IA', () => {
 
 describe('las rutas de IA hablan el mismo idioma', () => {
   /**
-   * Los siete códigos estuvieron declarados tres veces idénticos —cuando aún
+   * Los códigos —eran siete— estuvieron declarados tres veces idénticos —cuando aún
    * existían las ideas—, y el tercero se escribió copiando el primero. Ahora son
    * un alias del compartido, así que esto no puede separarse; lo que sí puede
    * es que a una le falte una frase.

@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, createElement, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 
 import {
@@ -9,6 +17,7 @@ import {
   isSignedIn,
   planOf,
   type Account,
+  type EstadoDelCorreo,
   type Periodo,
   type PlanId,
 } from '@core/billing';
@@ -16,6 +25,7 @@ import {
 import { DEMASIADOS_INTENTOS } from '@core/auth-errors';
 
 import { apiErrorFrom, apiErrorOf } from './api-error';
+import { ponerElDuenoDelLienzo } from './dueno-del-lienzo';
 
 /**
  * La cuenta, para el navegador.
@@ -86,6 +96,13 @@ export function AccountProvider({
     setCurrent(account);
   }
 
+  // De quién es el lienzo de componer, que se guarda en este navegador y uno por
+  // quien mira: sin esto, quien sale de su cuenta deja su canción a la vista del
+  // siguiente. En un efecto y no al pintar porque cambia lo que hay en otro almacén.
+  useEffect(() => {
+    ponerElDuenoDelLienzo(current.email);
+  }, [current.email]);
+
   const refresh = useCallback(async () => {
     try {
       const response = await fetch('/api/cuenta', { cache: 'no-store' });
@@ -149,7 +166,19 @@ function readAccount(raw: unknown): Account {
     aiModel: typeof model === 'string' && model !== '' ? model : DEFAULT_AI_MODEL,
     aiLeftToday: asCount(record['aiLeftToday']),
     aiLeftMonth: asCount(record['aiLeftMonth']),
+    ...asEstadoDelCorreo(record['correo']),
   };
+}
+
+const ESTADOS_DEL_CORREO: readonly EstadoDelCorreo[] = ['confirmado', 'por-confirmar', 'sin-envio'];
+
+/**
+ * El estado del correo, si llega uno que se conoce. Si no, ninguno: ausente es
+ * «no se sabe», y no se da por confirmado lo que no dice serlo.
+ */
+function asEstadoDelCorreo(value: unknown): { correo?: EstadoDelCorreo } {
+  const estado = ESTADOS_DEL_CORREO.find((conocido) => conocido === value);
+  return estado === undefined ? {} : { correo: estado };
 }
 
 /** Un contador que llega del servidor, o nulo si no viene o no es un número. */
@@ -315,6 +344,53 @@ export async function deleteAccount(password: string): Promise<ProfileResult> {
     return { ok: true };
   } catch {
     return { ok: false, message: 'No hemos podido borrar la cuenta. Vuelve a intentarlo.' };
+  }
+}
+
+/** Salga bien o mal, con la frase que hay que leer. */
+export interface ResultadoConFrase {
+  readonly ok: boolean;
+  readonly message: string;
+}
+
+/**
+ * Pide que manden otra vez el enlace para confirmar el correo.
+ *
+ * Devuelve la frase del servidor en los dos casos —mandado, o por qué no— porque
+ * quien pulsa necesita leer qué ha pasado, y el servidor es quien sabe si esta
+ * copia manda correo y cuántos lleva pedidos.
+ */
+export async function mandarOtraVezLaConfirmacion(): Promise<ResultadoConFrase> {
+  const fallo = 'No hemos podido pedir el enlace. Vuelve a intentarlo en un minuto.';
+  try {
+    const response = await fetch('/api/cuenta/verificar', { method: 'POST' });
+    if (!response.ok) {
+      return { ok: false, message: (await apiErrorFrom(response, fallo)).message };
+    }
+    const body = (await response.json()) as { message?: unknown };
+    return {
+      ok: true,
+      message: typeof body.message === 'string' ? body.message : 'Te hemos mandado otro enlace.',
+    };
+  } catch {
+    return { ok: false, message: fallo };
+  }
+}
+
+/**
+ * Gasta el vale del enlace y deja el correo confirmado. No hace falta haber
+ * entrado: el enlace se abre donde esté el buzón.
+ */
+export async function confirmarElCorreo(vale: string): Promise<ProfileResult> {
+  const fallo = 'No hemos podido confirmar el correo.';
+  try {
+    const response = await pedir('/api/cuenta/verificar', 'PUT', { vale });
+    if (!response.ok) {
+      return { ok: false, message: (await apiErrorFrom(response, fallo)).message };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: `${fallo} Comprueba la conexión.` };
   }
 }
 

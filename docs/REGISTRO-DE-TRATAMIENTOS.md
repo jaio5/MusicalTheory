@@ -1,0 +1,178 @@
+# Registro de actividades de tratamiento — borrador
+
+**Es un borrador, escrito por quien programa y no por un abogado.** Lo que dice de la
+aplicación está sacado del código (`src/server/db/schema.ts`, `server/mis-datos.ts`,
+`server/metricas.ts`, las rutas de `src/app/api`) el 15 de octubre de 2026. Lo que
+falta lo tiene que completar el titular —marcado con **[completar]**— y lo tiene que
+revisar alguien que sepa antes de abrir al público
+([PARA-PUBLICAR.md](./PARA-PUBLICAR.md#para-abrir-al-público-sin-cobrar)).
+
+Lo que se le cuenta a quien usa la aplicación está en `/privacidad`; esto es lo que
+el titular guarda para sí y enseña a la AEPD si se lo pide (RGPD art. 30.4).
+
+## Por qué hace falta, aunque el titular sea una persona
+
+El art. 30.5 del RGPD exime del registro a quien emplea a menos de 250 personas,
+**salvo** que el tratamiento «pueda entrañar un riesgo para los derechos y libertades
+de los interesados, **no sea ocasional**, o incluya categorías especiales». La
+excepción cae por la segunda: las cuentas, el avance y los topes se tratan cada día,
+no de vez en cuando. Una persona física que publica un servicio con cuentas es
+responsable igual que una empresa (art. 4.7). Así que hace falta, al menos para los
+tratamientos de abajo que no son ocasionales.
+
+- Texto del art. 30, en el BOE: <https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807>
+
+## Lo que no hace falta, y por qué
+
+- **Delegado de protección de datos: no.** El art. 37.1 del RGPD lo exige a
+  autoridades públicas, a quien observa «de manera habitual y sistemática» a
+  interesados **a gran escala** o trata a gran escala categorías especiales. Aquí no
+  hay nada de eso: no hay perfiles, ni datos de salud, ni seguimiento entre sitios. La
+  lista española del art. 34.1 de la LOPDGDD solo añade, para servicios como este,
+  a los que «elaboren a gran escala perfiles» de sus usuarios (letra d), y tampoco es
+  el caso. Si un día hay perfiles o publicidad, se vuelve a mirar.
+  LOPDGDD: <https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673>
+- **Evaluación de impacto (art. 35): probablemente no.** Ningún tratamiento es de
+  los de la lista de la AEPD por sí solo; el único rasgo que toca es que puede haber
+  usuarios de 14 a 17 años. **[completar: que lo confirme quien revise]**.
+
+## Responsable
+
+| Campo               | Valor                                    |
+| ------------------- | ---------------------------------------- |
+| Nombre              | `TITULAR_NOMBRE` **[completar]**         |
+| NIF                 | `TITULAR_NIF` **[completar]**            |
+| Domicilio           | `TITULAR_DOMICILIO` **[completar]**      |
+| Contacto y derechos | `TITULAR_CORREO` **[completar]**         |
+| Delegado de datos   | No hay (ver arriba)                      |
+| Representante en UE | No hace falta: el titular está en España |
+
+## Los tratamientos
+
+Plazos: los que aplica el código. «Hasta borrar la cuenta» quiere decir que borrarla
+lo borra en cascada (`users` con `onDelete: 'cascade'`) y llama a `olvidarCuenta`.
+
+### 1. Cuentas
+
+- **Para qué**: dar el servicio que se pide al registrarse —guardar el avance y las
+  canciones, el profesor, el plan—.
+- **Base**: contrato (art. 6.1.b).
+- **Interesados**: personas de 14 años o más que crean una cuenta.
+- **Datos**: correo, nombre si lo da, contraseña cifrada (scrypt), plan, fecha de la
+  declaración de edad, fecha de confirmación del correo, avance (identificadores de
+  unidad, números, fechas), canciones (grados, tempo, nombres de sección), contador
+  mensual y diario de preguntas a la IA. **Ningún audio.**
+- **Plazo**: hasta borrar la cuenta.
+- **Destinatarios**: alojamiento y base de datos (encargados).
+
+### 2. Confirmar el correo y recuperar la contraseña
+
+- **Para qué**: comprobar que el buzón es de quien abre la cuenta —la IA lo pide— y
+  dejar recuperar la contraseña.
+- **Base**: contrato (art. 6.1.b).
+- **Datos**: la huella SHA-256 del vale, su uso (`correo` o `contrasena`), cuándo
+  caduca y cuándo se gastó. El vale en claro solo viaja en el correo.
+- **Plazo**: un día el de confirmar, una hora el de la contraseña; las caducadas se
+  podan y todo se va al borrar la cuenta.
+- **Destinatarios**: el proveedor de correo (Resend, Inc.), que recibe la dirección
+  y el enlace.
+
+### 3. El uso que queda de una cuenta borrada
+
+- **Para qué**: que borrar la cuenta y volver con el mismo correo no devuelva las
+  preguntas gratis del mes.
+- **Base**: interés legítimo (art. 6.1.f) en que el servicio gratis no lo gasten
+  unos pocos. **[completar: la ponderación por escrito]**.
+- **Datos**: HMAC del correo con `AUTH_SECRET` y el número de preguntas del mes.
+- **Plazo**: hasta que acaba el mes; las filas de meses pasados se borran.
+
+### 4. Topes contra el abuso
+
+- **Para qué**: frenar a quien aporrea el registro, la entrada o la IA, y a quien
+  prueba contraseñas.
+- **Base**: interés legítimo (art. 6.1.f) en la seguridad del servicio (cdo. 49).
+- **Datos**: la dirección IP (agrupada en /64 si es IPv6) o una huella del correo,
+  con un contador y el inicio de la ventana.
+- **Plazo**: lo que dura cada ventana, minutos; se podan después.
+
+### 5. Analítica propia
+
+- **Para qué**: saber qué pantallas se usan y si la gente vuelve.
+- **Base**: sin cuenta, consentimiento (art. 6.1.a y LSSI-CE art. 22.2), que se da y
+  se retira en `/privacidad`; con cuenta, interés legítimo (art. 6.1.f), con
+  oposición por correo. Nada si el navegador manda Do Not Track o GPC.
+- **Datos**: recuentos sumados por día, evento y ruta (anónimos); y, por visitante,
+  un HMAC del identificador de la cuenta o del número al azar del navegador, con los
+  días en que vino.
+- **Plazo**: los días de cada uno, trece meses; el visitante que no vuelve en trece
+  meses, también. Lo sumado no es de nadie y se queda.
+- **Destinatarios**: ninguno fuera del alojamiento.
+
+### 6. Preguntas a la IA
+
+- **Para qué**: contestar al profesor y proponer salidas.
+- **Base**: contrato (art. 6.1.b).
+- **Datos**: lo que se escribe en la pregunta (hasta 240 caracteres) y símbolos de
+  música. Ni correo, ni nombre, ni audio, ni identificador de la cuenta. **La
+  aplicación no guarda la pregunta**: solo suma una al cupo.
+- **Destinatarios y transferencias**: el proveedor que esté configurado, como
+  encargado:
+  - **Anthropic Ireland, Limited** si quien contrata reside en el EEE (sus
+    condiciones comerciales), que puede pasarlo a Anthropic, PBC (EE. UU.). Su
+    acuerdo de tratamiento incorpora las **cláusulas contractuales tipo** (módulos
+    dos y tres; Decisión de Ejecución (UE) 2021/914). No entrena con lo que llega
+    por la API.
+    <https://www.anthropic.com/legal/commercial-terms> ·
+    <https://www.anthropic.com/legal/data-processing-addendum>
+  - **OpenAI Ireland Ltd.** si quien contrata reside en el EEE; lo que pase a otras
+    empresas de OpenAI fuera del EEE va con **cláusulas contractuales tipo** o una
+    decisión de adecuación (su DPA v.010126, cl. 4.1). No entrena con lo que llega
+    por la API; guarda registros de abuso hasta 30 días.
+    <https://cdn.openai.com/pdf/openai-data-processing-addendum.pdf> ·
+    <https://developers.openai.com/api/docs/guides/your-data>
+  - **Ni Anthropic ni OpenAI están en el Marco de Privacidad de Datos UE-EE. UU.**:
+    buscados en el registro oficial el 15 de octubre de 2026, activos e inactivos,
+    no aparecen. <https://www.dataprivacyframework.gov/list>
+- **Plazo**: en la aplicación, nada. En el proveedor, lo que diga su contrato.
+
+### 7. Correos que llegan al titular
+
+- **Para qué**: contestar a quien ejerce sus derechos o avisa de un fallo (el enlace
+  «Avisar de un fallo» abre un correo con el asunto puesto).
+- **Base**: obligación legal para los derechos (art. 6.1.c, arts. 12 a 22); interés
+  legítimo en arreglar la aplicación para los avisos (art. 6.1.f).
+- **Datos**: la dirección de quien escribe y lo que cuente.
+- **Plazo**: **[completar]**. Propuesta: los avisos, hasta arreglar el fallo y tres
+  meses más; las peticiones de derechos, hasta tres años, lo que tardan en
+  prescribir las infracciones muy graves de la LOPDGDD (art. 72.2), para poder
+  demostrar que se contestaron.
+- **Destinatarios**: el proveedor del buzón del titular **[completar]**.
+
+## Encargados, y su acuerdo
+
+| Quién                 | Para qué                        | Dónde              | Garantía de transferencia    | Acuerdo aceptado |
+| --------------------- | ------------------------------- | ------------------ | ---------------------------- | ---------------- |
+| `TITULAR_ALOJAMIENTO` | Servidor y registros de acceso  | **[completar]**    | **[completar]**              | **[completar]**  |
+| Base de datos         | Postgres                        | **[completar]**    | **[completar]**              | **[completar]**  |
+| Resend, Inc.          | Correo de confirmar y recuperar | EE. UU.            | Marco de Privacidad (activo) | **[completar]**  |
+| Anthropic u OpenAI    | La IA, el que esté configurado  | Irlanda, y EE. UU. | Cláusulas contractuales tipo | **[completar]**  |
+
+Sobre los de la tabla, del registro oficial del Marco el 15 de octubre de 2026:
+**Vercel Inc.** está activo; **Neon Inc.** aparece **inactivo** («Inactive – Lapse»),
+así que si la base va en Neon la garantía no puede ser el Marco —sus cláusulas tipo,
+o la región de Fráncfort con lo que diga su contrato—; **Resend** aparece activo con
+la renovación en revisión. Hay que volver a mirarlo el día de abrir.
+
+## Medidas de seguridad (art. 32)
+
+Las que tiene el código, para la columna de medidas del registro:
+
+- Contraseñas con scrypt; vales y claves de topes como huella, nunca en claro.
+- Seudónimos de la analítica como HMAC con un secreto del servidor.
+- Sesión firmada que se invalida al cambiar la contraseña (`sessionVersion`).
+- Topes por dirección y por cuenta, techo de gasto de la IA.
+- Todo escucha en `127.0.0.1` y la aplicación entra en Postgres con un usuario sin
+  permisos de dueño (adr/0055, adr/0117).
+- La exportación de datos no incluye secretos (`server/mis-datos.ts`).
+- **[completar]**: copias de seguridad de la base, quién tiene acceso, y qué se hace
+  ante una brecha (notificar a la AEPD en 72 horas, art. 33).

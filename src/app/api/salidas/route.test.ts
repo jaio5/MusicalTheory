@@ -20,7 +20,10 @@ const askModel = vi.fn();
 let siempreLaMisma: string | null = null;
 vi.mock('@server/entitlements', () => ({
   spendAi: () => spendAi(),
-  currentSession: async () => ({ userId: siempreLaMisma ?? crypto.randomUUID(), account: {} }),
+  currentSession: async () => ({
+    userId: siempreLaMisma ?? crypto.randomUUID(),
+    account: { correo: 'confirmado' },
+  }),
 }));
 vi.mock('@server/ask-model', async (original) => ({
   // El módulo entero se sustituye, así que **la clase se trae de verdad**: es la

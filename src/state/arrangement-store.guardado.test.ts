@@ -442,8 +442,10 @@ describe('con otra pestaña abierta', () => {
     vi.advanceTimersByTime(RETRASO_DEL_GUARDADO);
     await soltar();
 
+    // Con la clave de quien lo guardó: la pestaña de otro dueño lo ignora.
     expect(postMessage).toHaveBeenCalledWith({
       arrangement: useArrangementStore.getState().arrangement,
+      clave: 'actual',
     });
   });
 

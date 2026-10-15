@@ -10,6 +10,7 @@ import {
   piezasDelProfesor,
   preguntaEntreMarcas,
   respaldoDelProfesor,
+  seleccionSinIA,
   validarSeleccion,
   topicOf,
   validateTeacherAnswer,
@@ -128,7 +129,7 @@ export function promptDeSeleccion(
 /**
  * El profesor verificado: el modelo elige del menú y la aplicación escribe la
  * respuesta con lo elegido (adr/0127). Sin modelo, elige el dominio la primera
- * pieza —la que más casa— y lo dice (`sinIA`).
+ * pieza —la que más casa— y lo dice (`seleccionSinIA`).
  */
 export const PROFESOR_VERIFICADO: PreguntaAlModelo<TeacherRequest, TeacherAnswer> = {
   prompt: (peticion) => promptDeSeleccion(peticion),
@@ -136,7 +137,7 @@ export const PROFESOR_VERIFICADO: PreguntaAlModelo<TeacherRequest, TeacherAnswer
   schema: (peticion) =>
     seleccionSchema(piezasDelProfesor(peticion).length, degreesFor(peticion.key.mode)),
   maxTokens: TOKEN_BUDGETS.profesor.output,
-  sinClave: () => ({ tema: 'musica', piezas: [1], sinIA: true }),
+  sinClave: () => seleccionSinIA(),
   validar: validarSeleccion,
   respaldo: respaldoDelProfesor,
 };

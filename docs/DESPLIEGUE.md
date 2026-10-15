@@ -2,7 +2,8 @@
 
 Qué hace falta para poner esto en internet, y qué se rompe según dónde.
 
-**Esto no se ha desplegado nunca.** Hoy la aplicación corre en un equipo. Lo que
+**Esto no se ha desplegado nunca**, aunque ya hay ficheros para los dos caminos
+([adr/0140](./adr/0140-preparar-la-beta.md)). Hoy la aplicación corre en un equipo. Lo que
 sigue es lo que pediría hacerlo, comprobado leyendo el código y no ejecutándolo;
 la lista de lo que falta para publicar y cobrar está en
 [PARA-PUBLICAR.md](./PARA-PUBLICAR.md).
@@ -57,12 +58,14 @@ equipo de quien toca y las cuentas no han cambiado eso.
 | `STRIPE_PRICE_BASICO` / `_MEDIO`                     | Solo para cobrar          | Qué precio de Stripe es cada plan, al mes. Son distintos en la cuenta de pruebas y en la de verdad.                                                                                                                                                 |
 | `STRIPE_PRICE_BASICO_ANUAL` / `_MEDIO_ANUAL`         | Solo para cobrar          | Los mismos planes, al año (adr/0106). **Hacen falta también**: la pantalla ofrece el anual siempre.                                                                                                                                                 |
 | `TRUSTED_PROXY_HOPS`                                 | En producción             | Cuántos proxies de confianza hay delante. **Sin ella no se cree `X-Forwarded-For`**, todo el mundo comparte los topes y el arranque lo avisa en grande; `0` es «sin proxy, a sabiendas»: abajo.                                                     |
-| `MAIL_API_KEY` / `MAIL_FROM`                         | Solo para correo          | El proveedor de correo (Resend) y el remitente. Sin las dos, `/olvidada` dice que esta copia no manda correo.                                                                                                                                       |
+| `MAIL_API_KEY` / `MAIL_FROM`                         | **Para la beta**          | El proveedor de correo (Resend) y el remitente. Sin las dos, `/olvidada` dice que esta copia no manda correo **y la IA no se sirve**: confirmar el correo la abre (adr/0137).                                                                       |
 | `TITULAR_NOMBRE` / `_NIF` / `_DOMICILIO` / `_CORREO` | **Para abrir al público** | Quién publica, para el aviso legal y la política de privacidad (LSSI art. 10). Sin ellas, las dos páginas dicen que faltan ([adr/0111](./adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)).                                                |
 | `TITULAR_ALOJAMIENTO`                                | **Para abrir al público** | Quién aloja el servidor y dónde, en una frase. La política de privacidad lo nombra: guarda registros de acceso aunque la aplicación no guarde ninguno.                                                                                              |
-| `METRICAS_CLAVE`                                     | No                        | La clave para leer la analítica en `GET /api/metricas`. Sin ella esa ruta no existe; contar se cuenta igual ([adr/0110](./adr/0110-contar-sin-seguir.md)).                                                                                          |
-| `IA_TOPE_DIARIO_USD` / `IA_TOPE_MENSUAL_USD`         | No, pero mírala           | El techo de gasto en el modelo **entre todos**, en dólares. De serie 10 y 150. Al tocarlo, la IA se cierra para todos con un 503 hasta mañana o el día uno (adr/0114). Con clientes, súbelo: abajo.                                                 |
-| `IA_TOPE_GRATIS_DIARIO_USD` / `_MENSUAL_USD`         | No, pero mírala           | El mismo techo **solo para el plan gratis**, más bajo y aparte: 2 y 30 de serie. Un ataque con cuentas gratis cierra lo gratis y no lo que se paga.                                                                                                 |
+| `BETA`                                               | No                        | El rótulo de «versión de prueba». **Encendido salvo `BETA=0`** (o `no`, `false`): olvidarla no presenta como terminado lo que no lo está (adr/0140).                                                                                                |
+| `DOMINIO`                                            | Solo con Caddy            | El nombre para el que Caddy pide el certificado (`compose.produccion.yml`). Sin él, compose no levanta.                                                                                                                                             |
+| `METRICAS_CLAVE`                                     | **Para la beta**          | La clave para leer la analítica en `GET /api/metricas`. Sin ella esa ruta no existe; contar se cuenta igual ([adr/0110](./adr/0110-contar-sin-seguir.md)).                                                                                          |
+| `IA_TOPE_DIARIO_USD` / `IA_TOPE_MENSUAL_USD`         | **Para la beta**          | El techo de gasto en el modelo **entre todos**, en dólares. De serie 10 y 150. Al tocarlo, la IA se cierra para todos con un 503 hasta mañana o el día uno (adr/0114). Con clientes, súbelo: abajo.                                                 |
+| `IA_TOPE_GRATIS_DIARIO_USD` / `_MENSUAL_USD`         | **Para la beta**          | El mismo techo **solo para el plan gratis**, más bajo y aparte: 2 y 30 de serie. Un ataque con cuentas gratis cierra lo gratis y no lo que se paga.                                                                                                 |
 
 `DATABASE_URL` y `AUTH_SECRET` van **juntas**: hacen falta las dos, y con una sola la
 aplicación se comporta como si no hubiera ninguna. Es a propósito: media configuración
@@ -106,43 +109,57 @@ así no pide pasarela.
      agosto de 2026), nunca en un servidor público.
 4. **Las migraciones, antes de arrancar la versión nueva**:
    `DATABASE_URL=… pnpm db:migrate` desde tu equipo, o el contenedor `migraciones` de
-   compose. _Las ocho (0000 a 0007) las aplica a un Postgres 17 de verdad el trabajo
+   compose. _Las nueve (0000 a 0008) las aplica a un Postgres 17 de verdad el trabajo
    `postgres` de la integración continua; la 0006 —la analítica y la edad declarada—
    y la 0007 —el techo de gasto y el plazo de gracia— no se han aplicado a mano a una
    base con datos._
-5. **Las variables** de la tabla de arriba:
+5. **Las variables**: copia `.env.produccion.example` a un fichero de producción,
+   rellénalo y pasa `pnpm listo [fichero] [--camino=vercel|docker]` hasta que diga
+   que está lista. Pregunta variable a variable y no enseña ningún secreto
+   ([adr/0140](./adr/0140-preparar-la-beta.md)). Las de la tabla de arriba:
    - Siempre: `DATABASE_URL`, `AUTH_SECRET` (`openssl rand -base64 32`),
      `APP_URL=https://tu-dominio`, `TRUSTED_PROXY_HOPS=1` y las cinco `TITULAR_*`.
    - Para el profesor con un modelo de verdad, `ANTHROPIC_API_KEY`. Sin ella contesta
      el dominio, y la política de privacidad lo dice sola. _Contra la API no se ha
      medido la inyección_ ([PARA-PUBLICAR.md](./PARA-PUBLICAR.md)).
-   - Para recuperar la contraseña, `MAIL_API_KEY` y `MAIL_FROM` (paso 7).
-   - Para leer la analítica, `METRICAS_CLAVE`.
+   - `MAIL_API_KEY` y `MAIL_FROM` (paso 7): recuperan la contraseña y **confirman el
+     correo, sin lo cual no hay IA** (adr/0137).
+   - `METRICAS_CLAVE` y los cuatro topes `IA_TOPE_*_USD`, puestos a propósito.
    - **Ninguna de Stripe.**
 6. **Publicar**, por uno de los dos caminos:
-   - **Vercel**: importar el repositorio, poner las variables en «Production» y la
-     región de las funciones en Frankfurt (`fra1`), cerca de la base.
-     `TRUSTED_PROXY_HOPS=1`. _No probado: nunca se ha desplegado._
-   - **Un VPS**: la imagen del `Dockerfile` detrás de **un proxy con certificado**
-     (Caddy lo saca solo; nginx con certbot). **El puerto 3000, cerrado a
-     internet**: si se llega a Next sin pasar por el proxy, `TRUSTED_PROXY_HOPS` deja
-     de valer. _La imagen está probada en casa; detrás de un proxy de verdad, no._
+   - **Vercel**: importar el repositorio y poner las variables en «Production». La
+     región de las funciones, Frankfurt, la fija `vercel.json` (`fra1`; en Next 16
+     `preferredRegion` está deprecated). `TRUSTED_PROXY_HOPS=1`. _No probado: nunca se
+     ha desplegado._
+   - **Un VPS**: `docker compose -f compose.yml -f compose.produccion.yml up -d --build`.
+     Suma a `compose.yml` un Caddy (`Caddyfile`) con el certificado y la subida a
+     https, y **publica solo el 80, el 443 y el 443/udp**: el 3000 y el 5432 quedan
+     cerrados (si se llega a Next sin pasar por el proxy, `TRUSTED_PROXY_HOPS` deja
+     de valer). Pide Compose 2.24 o más por `!reset`, y `DOMINIO` en el `.env`.
+     _La imagen está probada en casa; `compose.produccion.yml` no se ha pasado ni por
+     `docker compose config`, y nada detrás de un servidor de verdad._
 7. **El correo**: alta en Resend, verificar el dominio (sus registros SPF y DKIM en
    el DNS) y `MAIL_FROM` con una dirección de ese dominio. Probar `/olvidada` de
    punta a punta. _Nunca probado contra un proveedor de verdad._
-8. **Comprobar a mano, ya publicada**:
-   - `/aviso-legal` y `/privacidad` sin ningún «sin configurar», y nombrando el
-     modelo que de verdad contesta.
+8. **Comprobar, ya publicada**. Primero `pnpm humo https://tu-dominio [--correo=…]
+[--sin-registro]`: páginas, cabeceras, la subida a https, que el 3000 no conteste
+   desde fuera y un registro de punta a punta que borra su cuenta. _No se ha pasado
+   contra un servidor de verdad._ Después, a mano:
+   - `/aviso-legal`, `/privacidad` y `/condiciones` sin ningún «sin configurar», y
+     nombrando el modelo que de verdad contesta. En el pie de la portada, «Avisar de
+     un fallo» abre un correo a `TITULAR_CORREO`.
    - Crear una cuenta: pide la edad, y con «Tengo menos» no la crea.
    - Abrir el micrófono en `/afinar` desde un teléfono, por HTTPS.
    - `curl -H "Authorization: Bearer $METRICAS_CLAVE" https://tu-dominio/api/metricas`
      contesta, y al día siguiente hay visitas sumadas.
    - Ocho registros seguidos desde una misma dirección: a partir del sexto, 429. Si
      no, `TRUSTED_PROXY_HOPS` está mal.
-9. **Lo legal que no es código**: que alguien que sepa lea los dos textos; que
-   Anthropic siga en la lista del Marco de Privacidad de Datos
-   (dataprivacyframework.gov) si se usa su API; y aceptar el acuerdo de tratamiento
-   de datos del alojamiento, de la base y del correo. Está en
+9. **Lo legal que no es código**: que alguien que sepa lea los tres textos
+   —privacidad, aviso legal y condiciones—; aceptar el acuerdo de tratamiento de
+   datos del proveedor de IA, del alojamiento, de la base y del correo; y completar
+   el registro de tratamientos ([REGISTRO-DE-TRATAMIENTOS.md](./REGISTRO-DE-TRATAMIENTOS.md)).
+   Ni Anthropic ni OpenAI están en el Marco de Privacidad de Datos: la política lo
+   ampara en cláusulas tipo. Está en
    [PARA-PUBLICAR.md](./PARA-PUBLICAR.md#para-abrir-al-público-sin-cobrar).
 
 ## Las migraciones
@@ -465,12 +482,14 @@ fotogramas en PNG con paleta (`app/EscenaPortada.tsx`,
 [adr/0069](./adr/0069-la-portada-es-una-escena-de-pixel.md)). La hoja de fotogramas
 solo se pide si quien mira acepta movimiento y no tiene puesto el ahorro de datos.
 
-**`next start` comprime con gzip, no con Brotli.** Lo que Next hace por su cuenta
-es gzip, y Brotli le saca a un paquete de JavaScript en torno a un quince o veinte
-por ciento más. En Vercel lo pone la propia plataforma; en un contenedor o un
-servidor propio lo tiene que poner **lo que haya delante** —el proxy inverso o la
-CDN—, y entonces conviene apagar la de Next (`compress: false` en
-`next.config.ts`) para no comprimir dos veces.
+**`next start` comprime con gzip, no con Brotli.** En Vercel lo pone la propia
+plataforma. En el VPS comprime Caddy, con **zstd o gzip**: el Caddy de serie no trae
+Brotli, que pide compilarlo con un módulo de terceros, y zstd le saca a un paquete de
+JavaScript parecido con menos procesador. El `Caddyfile` quita `Accept-Encoding` de lo
+que manda a Next (`header_up`) para que Next no comprima primero y Caddy, que no
+vuelve a comprimir lo comprimido, no haga nada. **No se apaga `compress` en
+`next.config.ts`** ([adr/0140](./adr/0140-preparar-la-beta.md)): la de Next sigue
+sirviendo para quien ponga otro proxy delante.
 
 **No hay `public/`, y es a propósito.** Lo que Next sirve desde ahí no lleva huella
 en el nombre, así que sale con `Cache-Control: max-age=0` y se vuelve a validar en

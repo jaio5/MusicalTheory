@@ -37,8 +37,10 @@ import {
 import { segundosHastaQueAbra, type Reserva, type TopeAlcanzado } from './ai-gasto';
 import { modelAvailable } from './ask-model';
 import { spendAi } from './entitlements';
+import { mailer } from './mail';
 import { esperaPorFrecuencia, limitRequest } from './rate-limit-db';
 import {
+  claveDeCuenta,
   DEFAULT_RATE_LIMIT,
   requesterKey,
   SIN_DIRECCION,
@@ -111,7 +113,7 @@ export async function frenarPorCuenta(
 ): Promise<NextResponse | null> {
   const { allowed, retryAfterSeconds } = await limitRequest({
     memoria: limiter,
-    key: `ia:${userId}`,
+    key: claveDeCuenta('ia', userId),
     now,
     options: DEFAULT_RATE_LIMIT,
   });
@@ -168,6 +170,53 @@ export function comprobarProveedor(puerta: PuertaDeIa): NextResponse | null {
 }
 
 /**
+ * Lo que se contesta a una cuenta con el correo sin confirmar.
+ *
+ * **Dos respuestas, según se pueda confirmar aquí o no.** Con correo, un `403`
+ * `email_unverified`: está prohibido para esta cuenta **hasta que haga algo**, y
+ * la pantalla pone debajo el botón de mandar el enlace otra vez. Sin proveedor de
+ * correo en producción no hay nada que hacer desde la cuenta —el enlace no va a
+ * llegar—, así que es un `503` `model_unavailable` que lo dice, como el de la
+ * copia sin modelo: un botón de «mandar otra vez» que no manda nada sería
+ * prometer un correo que no llega.
+ */
+export function respuestaSinVerificar(puerta: PuertaDeIa): NextResponse {
+  const disponible = puerta.plural ? 'están disponibles' : 'está disponible';
+  if (!mailer().sends) {
+    return NextResponse.json(
+      puerta.error(
+        'model_unavailable',
+        `Esta copia no manda correo, así que no puede confirmar tu dirección, y sin confirmarla ${enMinuscula(puerta.loQueEs)} no ${disponible}. Todo lo demás funciona igual.`,
+      ),
+      { status: 503 },
+    );
+  }
+  return NextResponse.json(
+    puerta.error(
+      'email_unverified',
+      `Para usar ${enMinuscula(puerta.loQueEs)} hace falta confirmar tu correo con el enlace que te llega al buzón. Si no tienes ninguno, o ha caducado, pide otro aquí.`,
+    ),
+    { status: 403 },
+  );
+}
+
+/**
+ * Que el correo de quien pide esté confirmado, **antes de leer el cuerpo**: con
+ * el mismo motivo que la cuenta, una petición que no se va a servir no hace
+ * trabajo de dominio con lo que traiga.
+ *
+ * Se compara con «confirmado» y no con lo contrario: una cuenta que no lo dice se
+ * queda fuera. `spendAi` lo vuelve a mirar, por si alguien abre la puerta sin
+ * pasar por aquí.
+ */
+export function exigirCorreoConfirmado(
+  puerta: PuertaDeIa,
+  session: { account: Account },
+): NextResponse | null {
+  return session.account.correo === 'confirmado' ? null : respuestaSinVerificar(puerta);
+}
+
+/**
  * La frase del techo de gasto (adr/0114). Dice de quién es el tope y hasta
  * cuándo, porque «vuelve en un minuto» haría reintentar algo que no va a abrir
  * hasta mañana, y porque a quien paga hay que decirle que no es su cupo.
@@ -212,6 +261,8 @@ export async function abrirPuertaDeIa(
   switch (permiso.kind) {
     case 'sin-cuenta':
       return NextResponse.json(puerta.error('account_required'), { status: 401 });
+    case 'sin-verificar':
+      return respuestaSinVerificar(puerta);
     case 'plan':
       return NextResponse.json(
         puerta.error(

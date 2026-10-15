@@ -62,8 +62,10 @@ const KNOWN_ROUTES = [
   '/registro',
   '/cuenta',
   '/olvidada',
+  '/verificar',
   '/privacidad',
   '/aviso-legal',
+  '/condiciones',
 ] as const;
 export type KnownRoute = (typeof KNOWN_ROUTES)[number] | 'otra';
 

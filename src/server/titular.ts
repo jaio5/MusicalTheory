@@ -59,3 +59,43 @@ export function loQueFalta(datos: Titular): readonly string[] {
     .filter((campo) => datos[campo] === null)
     .map((campo) => VARIABLES_DEL_TITULAR[campo]);
 }
+
+/** El asunto con que llega un aviso de fallo: así se separa del resto del buzón. */
+export const ASUNTO_DE_UN_FALLO = 'Fallo en Caos ordenado (beta)';
+
+/**
+ * Lo que se le pregunta a quien avisa, ya escrito en el cuerpo del correo.
+ *
+ * Son las cuatro cosas sin las que un aviso no se puede reproducir. **Y una línea
+ * que pide no mandar datos de nadie**: lo que llega aquí se guarda en un buzón,
+ * fuera de la base y de su borrado, y no hace falta nada personal para arreglar
+ * un fallo.
+ */
+const CUERPO_DE_UN_FALLO = [
+  'Qué estabas haciendo:',
+  '',
+  'Qué esperabas que pasara:',
+  '',
+  'Qué pasó:',
+  '',
+  'Navegador y aparato (por ejemplo, Firefox en un portátil):',
+  '',
+  '(No hace falta ningún dato personal para arreglarlo; no mandes audio.)',
+].join('\n');
+
+/**
+ * El enlace para avisar de un fallo durante la beta, o nulo si no hay a quién.
+ *
+ * Un `mailto:` y no un formulario: un formulario guarda lo que se escribe en algún
+ * sitio, y eso es un tratamiento más con su base, su plazo y su encargado. El
+ * correo ya está en el aviso legal y en la privacidad (LSSI-CE art. 10), y escribir
+ * a él es algo que cualquiera hace sin que esta aplicación guarde nada.
+ *
+ * Sin `TITULAR_CORREO` no hay enlace, en vez de uno que no lleve a ninguna parte.
+ */
+export function enlaceParaAvisarDeUnFallo(datos: Titular): string | null {
+  if (datos.correo === null) {
+    return null;
+  }
+  return `mailto:${datos.correo}?subject=${encodeURIComponent(ASUNTO_DE_UN_FALLO)}&body=${encodeURIComponent(CUERPO_DE_UN_FALLO)}`;
+}

@@ -76,8 +76,10 @@ menos de la mitad: con el reintento y el texto libre son cuarenta y ocho. Con un
 que no esté en la tabla, que se cobra como el peor caso, son 2,49 $ por cuenta. Es
 gasto de captación, y es **el único sitio de la aplicación que pierde dinero a
 propósito**; la tabla multiplicada está en `FREE_MONTHLY_ALLOWANCE`. **Y las cuentas
-se fabrican**: registrarse no confirma el correo, así que lo que acota la suma no es
-esta cifra sino el techo de gasto de lo gratis («El techo de gasto de todos», más
+se fabrican**: las cuentas se crean sin confirmar el correo y la IA no se sirve hasta
+confirmarlo ([adr/0137](./adr/0137-el-correo-se-confirma-antes-de-la-ia.md)), pero
+con direcciones propias se fabrican igual, así que lo que acota la suma no es esta
+cifra sino el techo de gasto de lo gratis («El techo de gasto de todos», más
 abajo).
 
 **La IA pide cuenta.** Sin cuenta no hay a quién contarle el gasto: una dirección IP
@@ -268,7 +270,8 @@ cuelan dos peticiones simultáneas.
 ### El techo de gasto de todos
 
 El cupo acota a cada cuenta y **nada acotaba la suma**. Con quince preguntas gratis
-por cuenta y un registro que no confirma el correo, cien direcciones registrando al
+por cuenta y un registro que no confirma el correo (hoy la IA lo pide,
+adr/0137, pero un buzón propio se abre en un minuto), cien direcciones registrando al
 ritmo que deja el límite gastaban unos **650 $ por hora** con Sonnet 5.5
 ([adr/0114](./adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).
 Ahora hay cuatro topes en dinero, en una fila por mes (`ai_gasto`):
@@ -518,7 +521,9 @@ Lo de las cuentas está en ocho tablas, y la analítica en tres más
   contador; el de la analítica guarda la huella de la dirección, no la dirección, y
   los de entrar y `/olvidada` la **huella del correo**, no el correo
   ([adr/0113](./adr/0113-los-topes-cuentan-lo-que-cabe-y-agrupan-lo-que-es-de-uno.md)).
-  Las filas se borran solas al caducar la ventana.
+  Las filas se borran solas **un día después de abrir su ventana**, que es la más
+  larga de todos los topes (`VENTANA_MAS_LARGA_MS`): con la ventana de quien barría,
+  una ruta de un minuto ponía a cero el tope de una hora de `verificar:`.
 - **`password_resets`**: el vale para recuperar la contraseña, **por su huella SHA-256 y
   nunca el vale**, con su caducidad (una hora) y cuándo se gastó
   ([adr/0013](./adr/0013-el-correo-como-puerto.md)).

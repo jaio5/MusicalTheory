@@ -42,7 +42,23 @@ export interface Account {
    */
   readonly aiLeftToday: number | null;
   readonly aiLeftMonth: number | null;
+  /**
+   * Si el correo está confirmado, y si no, si se puede confirmar desde aquí.
+   *
+   * **Tres estados y no un sí o un no**, porque la pantalla dice cosas distintas
+   * en cada uno: confirmado no dice nada; por confirmar ofrece mandar el enlace
+   * otra vez; y sin envío —una copia en producción sin proveedor de correo— dice
+   * que aquí no se puede, en vez de ofrecer un botón que no va a mandar nada.
+   *
+   * Opcional porque **ausente es no saberlo**: la cuenta anónima, y lo que llegue
+   * de un servidor de antes de que existiera. Quien no lo sabe no da nada por
+   * confirmado; la puerta de la IA, en el servidor, tampoco.
+   */
+  readonly correo?: EstadoDelCorreo;
 }
+
+/** Ver `Account.correo`. */
+export type EstadoDelCorreo = 'confirmado' | 'por-confirmar' | 'sin-envio';
 
 /**
  * El modelo que contesta si nadie dice otro, y el que se supone cuando el

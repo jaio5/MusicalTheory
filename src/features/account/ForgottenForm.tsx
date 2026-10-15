@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useEnvio } from './use-envio';
+import { useQuitarElValeDeLaBarra } from './use-quitar-el-vale';
 
 import { MIN_PASSWORD_LENGTH } from '@core/billing';
 import { apiErrorFrom } from '@state/api-error';
@@ -50,28 +51,8 @@ export function ForgottenForm({ vale, request = defaultRequest }: ForgottenFormP
 
   const conVale = vale !== undefined && vale !== '';
 
-  /*
-    El vale fuera de la barra de direcciones en cuanto se ha leído.
-
-    Con él dentro, la dirección entera —vale incluido— se quedaba en el historial,
-    en las pestañas sincronizadas de otros aparatos y en cualquier captura de
-    pantalla: durante una hora, eso es una llave de la cuenta. El vale ya lo tiene
-    este componente, así que la barra no lo necesita. `replaceState` y no
-    `router.replace`: no hay que volver a pedir la página, solo cambiar lo que se
-    lee arriba, y Next se entera igual («Native History API», en
-    `node_modules/next/dist/docs/01-app/01-getting-started/04-linking-and-navigating.md`).
-  */
-  useEffect(() => {
-    if (!conVale) {
-      return;
-    }
-    const direccion = new URL(window.location.href);
-    if (!direccion.searchParams.has('vale')) {
-      return;
-    }
-    direccion.searchParams.delete('vale');
-    window.history.replaceState(window.history.state, '', direccion.toString());
-  }, [conVale]);
+  // El vale fuera de la barra en cuanto se ha leído: mientras dura, es una llave.
+  useQuitarElValeDeLaBarra(conVale);
 
   /*
     **El foco va al aviso cuando el formulario se va.** Lo que se pulsó era el

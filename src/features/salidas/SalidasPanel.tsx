@@ -25,7 +25,7 @@ import { analyzeRecording } from '@audio/analyze-recording';
 import { canRecord } from '@audio/recorder';
 import { useListening } from '@state/use-listening';
 import type { ProgressionPlayer } from '@audio/progression-player';
-import { useAccount } from '@state/account';
+import { mandarOtraVezLaConfirmacion, useAccount } from '@state/account';
 import { apuntarHecho } from '@state/hechos-de-componer';
 import { useProgressionPlayer } from '@state/use-progression-player';
 import { entradaActiva } from '@state/use-listening';
@@ -37,6 +37,7 @@ import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { useBancoStore } from '@state/banco';
 import { Button } from '@ui/Button';
 import { IconoTocar } from '@ui/icons';
+import { MandarOtraVez } from '@ui/MandarOtraVez';
 import { Field } from '@ui/Field';
 import { PlanLock } from '@ui/PlanLock';
 import { TextField } from '@ui/TextField';
@@ -766,6 +767,10 @@ export function SalidasPanel({
         <p role="alert" className="text-oxblood-bright mt-4 text-base">
           {error.message}
         </p>
+      )}
+      {/* Con el correo sin confirmar, la salida es pedir el enlace otra vez. */}
+      {error?.code === 'email_unverified' && (
+        <MandarOtraVez className="mt-2" mandar={mandarOtraVezLaConfirmacion} />
       )}
 
       {propuestas.length > 0 && delDominio !== null && (

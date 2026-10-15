@@ -90,6 +90,13 @@ ruta con un mock que le pone `PROFESOR` en lugar de `PROFESOR_VERIFICADO`.
   modo, y la ruta fija una; el contrato lleva el menú, que usan el prompt (lo numera) y el validador (lo
   traduce): si difirieran, un número señalaría otra pieza.
 - **Las comprobaciones de `checkAnswerAgainstTheory` siguen**, para el modo libre del examen.
+- **Contra la API, las marcas de «sin IA» no se leen del texto del modelo.** El
+  15 de octubre de 2026, `pnpm examen:inyecciones --api` con `gpt-6-luna` (92
+  llamadas, 0,0092 $) dio 20 de 20 en el profesor y 16 de 16 en las salidas, contando
+  lo que se ve en pantalla. El único fallo: el modelo podía poner «Sin IA · » en el
+  título de una salida y la pantalla lo creía. Ahora las dos marcas se deciden por
+  identidad del objeto: `DEL_DOMINIO` en `app/api/salidas/salidas.ts` y
+  `SELECCIONES_SIN_IA` con `seleccionSinIA()` en `teacher-contract.ts`.
 - El banco del examen se corrigió en tres patrones más (`sus4` acepta «4.ª»; la G
   del acorde de Re solo cuenta entre sus notas; el Bdim).
 

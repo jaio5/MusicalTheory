@@ -61,7 +61,7 @@ porque pinta su propia sala, sin barra.
 /            /afinar        /componer     /profesor
 /aprender    /aprender/[unidad]           /aprender/repaso
 /planes      /planes/[plan]  /registro    /cuenta      /olvidada
-/privacidad  /aviso-legal
+/privacidad  /aviso-legal   /condiciones
 ```
 
 Si una pantalla revienta al pintarse, lo que se ve sale de `app/Averia.tsx`, por
@@ -241,7 +241,12 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | Ingreso neto, IVA y pago anual                                  | `core/billing/cost.ts` (`netoDeUnCobroMicros`, adr/0106)                                                                                                               |
 | La pasarela y los precios por país                              | `core/billing/` y `server/` (adr/0105)                                                                                                                                 |
 | Contar el uso y la retención, sin seguir a nadie                | `core/analytics.ts`, `server/metricas.ts`, `app/api/metricas`, `state/metricas.ts` (adr/0110)                                                                          |
-| Titular, privacidad y aviso legal                               | `server/titular.ts`, `app/(marco)/privacidad`, `aviso-legal` (adr/0111)                                                                                                |
+| Titular, privacidad y aviso legal                               | `server/titular.ts`, `app/(marco)/privacidad`, `aviso-legal`, `condiciones` (adr/0111)                                                                                 |
+| Confirmar el correo; el vale de un solo uso                     | `server/vales.ts`, `verificar-correo.ts`, `app/api/cuenta/verificar`, `app/(marco)/verificar`, `account/ConfirmaTuCorreo` (adr/0137)                                   |
+| Qué lienzo se ve, según quien mira                              | `state/session-storage.ts` (`claveDelLienzo`), `state/dueno-del-lienzo.ts` (adr/0138)                                                                                  |
+| Descargar mis datos                                             | `server/mis-datos.ts` (`CADA_TABLA`), `app/api/cuenta/datos`, `account/DescargarMisDatos` (adr/0139)                                                                   |
+| Saber si está lista para publicar; comprobar la publicada       | `server/listo-para-publicar.ts` (`pnpm listo`), `core/humo-publicada.ts` (`pnpm humo`), `Caddyfile`, `compose.produccion.yml` (adr/0140)                               |
+| El rótulo de versión de prueba; avisar de un fallo              | `server/beta.ts` (`enBeta`), `app/AvisarDeUnFallo.tsx`, `server/titular.ts` (adr/0140, 0141)                                                                           |
 | La edad para crear cuenta                                       | `server/users.ts` (`createUser`), `account/AccessForm` (adr/0111)                                                                                                      |
 | El recorrido, por tramos y pantallas                            | `features/tour/` (`tramos.ts`), `state/recorrido.ts` (adr/0108)                                                                                                        |
 | Qué sale del espectro: el croma y el bajo                       | `audio/chroma.ts` (`leerEspectro`, adr/0107)                                                                                                                           |

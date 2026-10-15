@@ -26,6 +26,7 @@ import {
   type RateLimitOptions,
   type RateLimitResult,
   type SlidingWindowRateLimiter,
+  VENTANA_MAS_LARGA_MS,
 } from './rate-limit';
 
 /**
@@ -100,7 +101,14 @@ async function checkRateLimit(
 }
 
 /**
- * Borra las ventanas que ya no cuentan.
+ * Borra las ventanas que ya no cuentan **para ningún tope**.
+ *
+ * La tabla es de todos los topes y no guarda la ventana de cada fila, así que se
+ * borra solo lo que empezó antes de la ventana más larga (`VENTANA_MAS_LARGA_MS`):
+ * con la de quien dispara el barrido, una ruta de un minuto ponía a cero los topes
+ * de una hora y de un día. Que una fila de un minuto viva un día de más cuesta una
+ * fila por clave y día; guardar la caducidad en la fila sería una migración para
+ * ahorrarse eso.
  *
  * La tabla crece con cada dirección que pasa por aquí, así que hay que vaciarla.
  * Se llama de vez en cuando desde las rutas, como el `prune` del de memoria, y no
@@ -152,6 +160,13 @@ export async function limitRequest(input: {
   readonly options?: RateLimitOptions;
 }): Promise<RateLimitResult> {
   const options = input.options ?? DEFAULT_RATE_LIMIT;
+  // Una ventana más larga que la que respeta el barrido se borraría a medias sin
+  // avisar; mejor que reviente en el primer test de la ruta que la estrene.
+  if (options.windowMs > VENTANA_MAS_LARGA_MS) {
+    throw new Error(
+      `[límite de frecuencia] una ventana de ${options.windowMs} ms es más larga que VENTANA_MAS_LARGA_MS: el barrido la borraría antes de tiempo`,
+    );
+  }
   // **Acotada antes de nada**, en los dos contadores: una clave de megas reventaba
   // el índice de `rate_limits.key`, caía al de memoria y se quedaba allí guardada
   // (`acotarClave`, adr/0113).
@@ -161,7 +176,7 @@ export async function limitRequest(input: {
   if (compartido !== null) {
     vistas += 1;
     if (vistas % CADA_CUANTAS === 0) {
-      await pruneRateLimits(new Date(input.now - options.windowMs));
+      await pruneRateLimits(new Date(input.now - VENTANA_MAS_LARGA_MS));
     }
     return compartido;
   }

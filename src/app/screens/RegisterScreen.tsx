@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { displayName } from '@core/billing';
-import { AccessForm } from '@features/account';
+import { AccessForm, ConfirmaTuCorreo } from '@features/account';
 import { useAccount } from '@state/account';
 import { estiloBoton } from '@ui/Button';
 import { Screen } from '@ui/Screen';
@@ -62,6 +62,9 @@ export function RegisterScreen() {
         }
         ancho="lectura"
       >
+        {/* Recién creada, lo que falta para la IA: el correo, o saber que aquí no
+            se puede confirmar. Lo de ir a estudiar no lo pide, y va debajo. */}
+        {reciencreada && <ConfirmaTuCorreo className="mb-6" />}
         {/* Recién creada, lo primero es ir a estudiar: es a lo que se venía, y la
             cuenta no hay nada que mirarle todavía. Quien ya estaba dentro sí
             viene a mirar la suya, así que ahí manda la otra. */}

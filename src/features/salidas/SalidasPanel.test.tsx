@@ -270,6 +270,20 @@ describe('cuándo se puede pedir', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(porque);
   });
 
+  /** La IA pide el correo confirmado, y la salida de ese error es pedir el enlace. */
+  it('con el correo sin confirmar, ofrece mandar el enlace otra vez', async () => {
+    const fetchSalidas = vi
+      .fn()
+      .mockResolvedValue(respondWith(salidasError('email_unverified', 'Confirma tu correo.'), 403));
+    render(conCuenta(<SalidasPanel fetchSalidas={fetchSalidas} />));
+    componiendo(['I', 'V']);
+
+    await userEvent.click(screen.getByRole('button', { name: /Salidas de esto/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Confirma tu correo.');
+    expect(screen.getByRole('button', { name: /Mandarme el enlace otra vez/ })).toBeInTheDocument();
+  });
+
   it('manda los grados y la tonalidad, no cifrados ni sonido', async () => {
     const fetchSalidas = vi.fn().mockResolvedValue(respondWith({ versions: [UNA] }));
     render(conCuenta(<SalidasPanel fetchSalidas={fetchSalidas} />));

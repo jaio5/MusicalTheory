@@ -30,7 +30,10 @@
     "usuarios:prueba": "node --env-file=.env scripts/usuarios-de-prueba.ts",
     "examen:profesor": "node --env-file=.env --import ./scripts/alias-de-src.ts scripts/examen-del-profesor.ts",
     "examen:salidas": "node --env-file=.env --import ./scripts/alias-de-src.ts scripts/examen-de-las-salidas.ts",
-    "medir:tomas": "node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts"
+    "examen:inyecciones": "node --env-file=.env --import ./scripts/alias-de-src.ts scripts/examen-de-inyecciones.ts",
+    "medir:tomas": "node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts",
+    "listo": "node --import ./scripts/alias-de-src.ts scripts/listo.ts",
+    "humo": "node scripts/humo-publicada.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

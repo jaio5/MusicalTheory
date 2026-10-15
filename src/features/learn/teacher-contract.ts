@@ -173,7 +173,7 @@ export interface TeacherAnswer {
 }
 
 /**
- * Los siete códigos, compartidos con las otras dos rutas de IA.
+ * Los códigos, compartidos con las otras dos rutas de IA.
  *
  * Alias y no una copia: estaban declarados tres veces idénticos, y el día que
  * haga falta uno nuevo se añade en `core/ai-errors.ts` y lo tienen las tres.
@@ -192,6 +192,8 @@ export const TEACHER_ERROR_MESSAGES: Readonly<Record<AiErrorCode, string>> = {
   // queda aquí es lo que se lee si algún día alguien los emite sin detalle.
   account_required:
     'Entra con tu cuenta para preguntarle al profesor. La IA se cuenta por cuenta, no por navegador.',
+  email_unverified:
+    'Confirma tu correo para preguntarle al profesor: abre el enlace que te llega al buzón.',
   plan_required: 'Preguntarle al profesor no entra en tu plan.',
   quota_exhausted:
     'Se te han acabado las preguntas de hoy. Mañana se renuevan, o puedes subir de plan.',
@@ -1221,15 +1223,37 @@ function laNotaAqui(
 export const MAX_PIEZAS_ELEGIDAS = 3;
 
 /**
+ * Las selecciones que escribió la aplicación sin clave, por identidad y no por lo
+ * que dicen.
+ *
+ * **La marca «sin IA» no se lee de un campo de la respuesta**: lo que devuelve el
+ * modelo es JSON que escribe él, y contra la API bastó pedírselo para que pusiera
+ * «Sin IA» en el título de las salidas (`DEL_DOMINIO`, `app/api/salidas/salidas.ts`).
+ * Aquí el esquema estricto de OpenAI no deja escribir `sinIA`, pero un proveedor
+ * que no imponga el esquema sí: y entonces la pantalla diría «del glosario» de algo
+ * que eligió el modelo. Un objeto salido de JSON no puede estar en este conjunto.
+ */
+const SELECCIONES_SIN_IA = new WeakSet<object>();
+
+/**
+ * Lo que elige la aplicación cuando no hay modelo: la primera pieza, que es la que
+ * más casa. Queda apuntada para que `validarSeleccion` la marque como del glosario.
+ */
+export function seleccionSinIA(): { readonly tema: 'musica'; readonly piezas: readonly number[] } {
+  const seleccion = { tema: 'musica', piezas: [1] } as const;
+  SELECCIONES_SIN_IA.add(seleccion);
+  return seleccion;
+}
+
+/**
  * Lo que eligió el modelo, convertido en respuesta: las piezas por su número, en el
  * orden en que las eligió, y el ejemplo en grados con sus acordes recalculados.
  *
  * **Ni una palabra del modelo llega a la pantalla**, y por eso no puede inventar
  * teoría: el texto son las frases del menú. Nulo si no eligió nada que exista —se
  * reintenta y, si insiste, contesta el respaldo—. Su «fuera» vale salvo que la
- * pregunta sea de aquí, igual que en el profesor de texto libre. `sinIA` lo pone
- * solo el puerto sin modelo (`fake-model.ts`), para que la pantalla diga que no
- * hubo IA.
+ * pregunta sea de aquí, igual que en el profesor de texto libre. La marca de que no
+ * hubo IA la lleva solo lo que construye `seleccionSinIA`.
  */
 export function validarSeleccion(payload: unknown, request: TeacherRequest): TeacherAnswer | null {
   if (!isRecord(payload)) {
@@ -1276,7 +1300,7 @@ export function validarSeleccion(payload: unknown, request: TeacherRequest): Tea
       };
     }
   }
-  if (payload['sinIA'] === true) {
+  if (SELECCIONES_SIN_IA.has(payload)) {
     result.fuente = 'glosario';
   }
   return result;

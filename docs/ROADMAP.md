@@ -276,13 +276,6 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   en `md`, el tope del panel flotante de `ui/Disclosure` y el corte de 500 px de alto.
   Lo caza la sonda del skill `arrancar`, que no corre sola
   ([adr/0084](./adr/0084-lo-que-trabaja-no-se-apaga-y-el-foco-se-mueve-a-mano.md)).
-- **El lienzo guardado no está atado a la cuenta.** Es por navegador: quien comparta
-  uno ve la canción del otro. Está en
-  [PARA-PUBLICAR.md](./PARA-PUBLICAR.md) porque pesa al publicar, no antes
-  ([adr/0081](./adr/0081-el-lienzo-se-guarda-solo-en-el-navegador.md)).
-- **Medir la inyección del profesor contra la API.** Con `qwen3:8b` resisten dos de
-  ocho disfraces, y contra el modelo de pago no se ha pasado: son los mismos ocho
-  casos de [adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md), «Corrección».
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a

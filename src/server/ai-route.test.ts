@@ -18,12 +18,14 @@ const asentarGasto = vi.fn();
 const abrirPuertaDeIa = vi.fn();
 const frenarPorDireccion = vi.fn();
 const comprobarProveedor = vi.fn();
+const exigirCorreoConfirmado = vi.fn();
 
 vi.mock('./ai-gate', () => ({
   frenarPorDireccion: (...args: unknown[]) => frenarPorDireccion(...args),
   comprobarProveedor: (...args: unknown[]) => comprobarProveedor(...args),
   frenarPorCuenta: (...args: unknown[]) => frenarPorCuenta(...args),
   abrirPuertaDeIa: (...args: unknown[]) => abrirPuertaDeIa(...args),
+  exigirCorreoConfirmado: (...args: unknown[]) => exigirCorreoConfirmado(...args),
 }));
 vi.mock('./entitlements', () => ({ currentSession: () => currentSession() }));
 vi.mock('./ai-gasto', () => ({
@@ -81,6 +83,8 @@ beforeEach(() => {
   frenarPorDireccion.mockResolvedValue(null);
   comprobarProveedor.mockReset();
   comprobarProveedor.mockReturnValue(null);
+  exigirCorreoConfirmado.mockReset();
+  exigirCorreoConfirmado.mockReturnValue(null);
   aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -180,6 +184,19 @@ describe('la cuenta va antes que el cuerpo', () => {
 
     expect(res.status).toBe(401);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('account_required');
+    expect(parse).not.toHaveBeenCalled();
+    expect(frenarPorCuenta).not.toHaveBeenCalled();
+    expect(abrirPuertaDeIa).not.toHaveBeenCalled();
+  });
+
+  it('con el correo sin confirmar, lo que diga su puerta, sin leer el cuerpo ni frenar', async () => {
+    exigirCorreoConfirmado.mockReturnValue(new Response(null, { status: 403 }));
+    const parse = vi.fn(() => null);
+
+    const res = await responderConModelo(pedir({ vale: true }), { ...ruta(), parse });
+
+    expect(res.status).toBe(403);
+    expect(exigirCorreoConfirmado.mock.calls[0]![1]).toBe(SESION);
     expect(parse).not.toHaveBeenCalled();
     expect(frenarPorCuenta).not.toHaveBeenCalled();
     expect(abrirPuertaDeIa).not.toHaveBeenCalled();

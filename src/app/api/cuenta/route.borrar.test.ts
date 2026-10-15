@@ -92,6 +92,11 @@ async function cuenta(email = 'v@x.es'): Promise<string> {
   if (creada.kind !== 'ok') {
     throw new Error(creada.kind);
   }
+  // Con el correo confirmado: lo que se mira aquí es el cupo, y sin confirmar la
+  // IA no llega ni a contarlo.
+  await base.ejecutar(
+    `update users set correo_verificado_en = now() where id = '${creada.user.id}'`,
+  );
   cookie = { id: creada.user.id, sessionVersion: 0 };
   return creada.user.id;
 }

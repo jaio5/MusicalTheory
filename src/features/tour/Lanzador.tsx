@@ -36,11 +36,12 @@ if (typeof window !== 'undefined' && !estadoDelRecorrido().visto) {
 
 /**
  * **Un trámite no se interrumpe con una visita guiada.** Quien llega del correo a
- * `/olvidada?vale=…` viene a cambiar la contraseña, no a que le enseñen la
+ * `/olvidada?vale=…` viene a cambiar la contraseña —o a `/verificar?vale=…`, a
+ * confirmar el correo—, no a que le enseñen la
  * aplicación. En estas rutas no sale; sale en la siguiente pantalla de trabajo
  * que abra.
  */
-const TRAMITES = ['/olvidada', '/registro', '/cuenta', '/planes'];
+const TRAMITES = ['/olvidada', '/verificar', '/registro', '/cuenta', '/planes'];
 
 function esTramite(ruta: string): boolean {
   return TRAMITES.some((tramite) => ruta === tramite || ruta.startsWith(`${tramite}/`));

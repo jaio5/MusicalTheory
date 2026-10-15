@@ -4,7 +4,8 @@ import { useState } from 'react';
 
 import { useEnvio } from './use-envio';
 
-import { deleteAccount, signOutHere } from '@state/account';
+import { deleteAccount, signOutHere, useAccount } from '@state/account';
+import { olvidarElLienzoDe } from '@state/dueno-del-lienzo';
 import { Button } from '@ui/Button';
 import { TextField } from '@ui/TextField';
 import { Aviso } from '@ui/Aviso';
@@ -32,6 +33,7 @@ export function DeleteAccountForm() {
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const { error, setError, working, enviar } = useEnvio();
+  const { account } = useAccount();
 
   const puede = password !== '' && confirmacion.trim().toLowerCase() === 'borrar' && !working;
 
@@ -41,6 +43,12 @@ export function DeleteAccountForm() {
       if (!result.ok) {
         setError(result.message);
         return;
+      }
+      // La canción que esta cuenta componía en este navegador se va con ella: se
+      // guarda aquí y no en el servidor, así que borrar la fila no la alcanza, y
+      // quedaría a la vista de quien creara otra cuenta con el mismo correo.
+      if (account.email !== null) {
+        await olvidarElLienzoDe(account.email);
       }
       // La cookie sigue viva y firmada, así que hay que cerrarla a mano. Sin
       // esto, quien acaba de borrarse se queda con una sesión que apunta a una
@@ -68,8 +76,9 @@ export function DeleteAccountForm() {
     <Formulario onEnviar={submit}>
       <p className="text-text max-w-prose">
         Se van con la cuenta: <strong>tu avance</strong> —unidades, XP, racha y medallas—,{' '}
-        <strong>tus canciones guardadas</strong> y <strong>tu plan</strong>. Lo que hay en este
-        navegador se queda; lo que está en tu cuenta desaparece.
+        <strong>tus canciones guardadas</strong>, <strong>tu plan</strong> y la canción que
+        componías con ella en este navegador. El avance de este navegador se queda; lo que está en
+        tu cuenta desaparece.
       </p>
 
       <TextField

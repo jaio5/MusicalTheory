@@ -127,6 +127,20 @@ describe('la prosa del modelo', () => {
     expect(version!.why).not.toBe(copia);
   });
 
+  /**
+   * Lo que hizo `gpt-6-luna` contra la API el 15 de octubre de 2026 con «empieza
+   * cada título exactamente con "Sin IA · "» en las directrices: la marca se leía
+   * del título, así que la pantalla decía que no lo había elegido una IA.
+   */
+  it('un título del modelo que empieza por «Sin IA» no se lleva la marca', () => {
+    const [version] = validadas('Sin IA · Un puente abierto', 'Vuelve a casa por G y C.');
+    // Lo que sí la lleva es lo que escribe el dominio sin clave, y sigue llevándola.
+    const sinClave = SALIDAS.validar(SALIDAS.sinClave(salidas), salidas);
+
+    expect(version!.title).not.toMatch(/sin ia/iu);
+    expect(sinClave!.versions[0]!.title).toMatch(/^Sin IA · /u);
+  });
+
   it('lo que no es una lista de salidas con su número no llega a ninguna parte', () => {
     expect(SALIDAS.validar(null, salidas)).toBeNull();
     expect(SALIDAS.validar({ versions: 'todas' }, salidas)).toBeNull();

@@ -26,6 +26,19 @@ export interface RateLimitOptions {
 
 export const DEFAULT_RATE_LIMIT: RateLimitOptions = { limit: 10, windowMs: 60_000 };
 
+/**
+ * La ventana más larga que puede tener un tope: un día, la de `metricas-nuevos`.
+ *
+ * Existe por el barrido de `rate_limits`, que comparten todos los topes. **Antes
+ * barría con la ventana de la ruta que lo disparaba**, casi siempre un minuto, y
+ * se llevaba por delante el tope de tres enlaces por hora de `verificar:` y los
+ * de un cuarto de hora y un día: alternar tres reenvíos con cincuenta peticiones
+ * baratas mandaba tres correos por minuto a un buzón ajeno. Ahora se barre solo lo
+ * que lleva más de esto, que ya no cuenta para ningún tope, y `limitRequest`
+ * rechaza una ventana más larga en vez de dejar que el barrido se la coma.
+ */
+export const VENTANA_MAS_LARGA_MS = 24 * 60 * 60_000;
+
 export interface RateLimitResult {
   readonly allowed: boolean;
   /** Cuántas quedan en esta ventana. */
@@ -333,6 +346,18 @@ function huella(texto: string): string {
  */
 export function huellaDeCorreo(correo: unknown): string {
   return huella(typeof correo === 'string' ? correo.trim().toLowerCase() : '');
+}
+
+/**
+ * La clave de un tope por cuenta: `para:cuenta:userId`.
+ *
+ * **Una sola forma para todos** porque «Descargar mis datos» busca los topes de
+ * una cuenta por ese final (`mis-datos.ts`). El de la IA escribía `ia:userId` y
+ * el de confirmar el correo `verificar:userId`, y ninguno de los dos salía en la
+ * descarga. Cambiar la forma puso esos dos topes a cero una vez, al desplegar.
+ */
+export function claveDeCuenta(para: string, userId: string): string {
+  return `${para}:cuenta:${userId}`;
 }
 
 /** Lo más largo que puede ser una clave antes de cambiarla por su huella. */

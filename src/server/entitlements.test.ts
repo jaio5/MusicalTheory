@@ -23,6 +23,17 @@ vi.mock('./auth', () => ({
   authAvailable: () => authAvailable(),
   currentCookie: () => currentCookie(),
 }));
+const mandaCorreo = vi.fn(() => true);
+vi.mock('./mail', () => ({ mailer: () => ({ sends: mandaCorreo() }) }));
+
+/** Confirma el correo por el camino de verdad: el vale y su gasto. */
+async function confirmar(userId: string): Promise<void> {
+  const { confirmarCorreo, pedirConfirmacion } = await import('./verificar-correo');
+  const pedido = await pedirConfirmacion(userId, new Date());
+  if (pedido.kind !== 'vale' || (await confirmarCorreo(pedido.token, new Date())) !== 'ok') {
+    throw new Error('no se ha podido confirmar');
+  }
+}
 
 let base: BaseDePrueba;
 let entitlements: typeof Entitlements;
@@ -42,9 +53,10 @@ beforeEach(async () => {
   authAvailable.mockReturnValue(true);
   currentCookie.mockReset();
   currentCookie.mockResolvedValue(null);
+  mandaCorreo.mockReturnValue(true);
 });
 
-async function entrar(plan: 'gratis' | 'basico' | 'medio' = 'gratis') {
+async function entrar(plan: 'gratis' | 'basico' | 'medio' = 'gratis', { confirmado = true } = {}) {
   const creada = await users.createUser({
     mayorDe14: true,
     email: 'a@b.c',
@@ -54,6 +66,9 @@ async function entrar(plan: 'gratis' | 'basico' | 'medio' = 'gratis') {
     throw new Error(creada.kind);
   }
   await users.setPlan(creada.user.id, plan);
+  if (confirmado) {
+    await confirmar(creada.user.id);
+  }
   const guardado = (await users.findUserById(creada.user.id))!;
   currentCookie.mockResolvedValue({ id: guardado.id, sessionVersion: guardado.sessionVersion });
   return guardado;
@@ -112,6 +127,33 @@ describe('los cupos que da cada plan', () => {
 
     expect(medio.monthly).toBeGreaterThan(gratis.monthly);
     expect(gratis.daily).toBeLessThanOrEqual(gratis.monthly);
+  });
+});
+
+describe('el correo de quien pide', () => {
+  it('recién creada, por confirmar, y la IA no se sirve ni gasta cupo', async () => {
+    await entrar('medio', { confirmado: false });
+
+    expect((await entitlements.currentAccount()).correo).toBe('por-confirmar');
+    expect((await entitlements.spendAi('profesor')).kind).toBe('sin-verificar');
+    expect((await entitlements.currentAccount()).aiLeftMonth).toBe(
+      entitlements.limitsFor('medio').monthly,
+    );
+  });
+
+  it('sin proveedor de correo, se dice que aquí no se puede confirmar', async () => {
+    mandaCorreo.mockReturnValue(false);
+    await entrar('gratis', { confirmado: false });
+
+    expect((await entitlements.currentAccount()).correo).toBe('sin-envio');
+  });
+
+  it('confirmado, confirmado, aunque luego falte el correo', async () => {
+    await entrar();
+    mandaCorreo.mockReturnValue(false);
+
+    expect((await entitlements.currentAccount()).correo).toBe('confirmado');
+    expect((await entitlements.spendAi('profesor')).kind).toBe('ok');
   });
 });
 
@@ -249,6 +291,7 @@ describe('el techo de gasto de todos', () => {
       throw new Error(creada.kind);
     }
     await users.setPlan(creada.user.id, plan);
+    await confirmar(creada.user.id);
     currentCookie.mockResolvedValue({ id: creada.user.id, sessionVersion: 0 });
   }
 

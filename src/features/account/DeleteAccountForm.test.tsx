@@ -9,9 +9,16 @@ import { DeleteAccountForm } from './DeleteAccountForm';
 
 const borrar = vi.hoisted(() => vi.fn());
 const cerrarSesion = vi.hoisted(() => vi.fn());
+const olvidarElLienzo = vi.hoisted(() => vi.fn());
+const correo = vi.hoisted(() => ({ actual: 'ana@example.com' as string | null }));
 
 // Cerrar la sesión pasa por `state/account`, que es quien conoce la librería.
-vi.mock('@state/account', () => ({ deleteAccount: borrar, signOutHere: cerrarSesion }));
+vi.mock('@state/account', () => ({
+  deleteAccount: borrar,
+  signOutHere: cerrarSesion,
+  useAccount: () => ({ account: { email: correo.actual } }),
+}));
+vi.mock('@state/dueno-del-lienzo', () => ({ olvidarElLienzoDe: olvidarElLienzo }));
 
 /** Abre el formulario y rellena lo que haga falta. */
 async function abrir() {
@@ -64,9 +71,33 @@ describe('borrar la cuenta', () => {
     await userEvent.click(screen.getByRole('button', { name: /Borrar mi cuenta/ }));
 
     expect(borrar).toHaveBeenCalledWith('la mia');
+    // La canción que componía en este navegador se va con la cuenta, y antes de
+    // salir: después ya no se sabe de quién era.
+    expect(olvidarElLienzo).toHaveBeenCalledWith('ana@example.com');
+    expect(olvidarElLienzo.mock.invocationCallOrder[0]).toBeLessThan(
+      cerrarSesion.mock.invocationCallOrder[0]!,
+    );
     // La cookie sigue firmada y viva: sin cerrarla, quien acaba de borrarse se
     // queda con una sesión que apunta a una fila que ya no existe.
     expect(cerrarSesion).toHaveBeenCalledWith('/');
+  });
+
+  it('sin correo que olvidar, borra y sale igual', async () => {
+    borrar.mockResolvedValue({ ok: true });
+    olvidarElLienzo.mockClear();
+    correo.actual = null;
+    try {
+      render(<DeleteAccountForm />);
+      await abrir();
+      await userEvent.type(screen.getByLabelText('Tu contraseña'), 'la mia');
+      await userEvent.type(screen.getByLabelText(/Escribe/), 'borrar');
+      await userEvent.click(screen.getByRole('button', { name: /Borrar mi cuenta/ }));
+
+      expect(olvidarElLienzo).not.toHaveBeenCalled();
+      expect(cerrarSesion).toHaveBeenCalledWith('/');
+    } finally {
+      correo.actual = 'ana@example.com';
+    }
   });
 
   it('si el servidor dice que no, se enseña su frase y no se cierra la sesión', async () => {

@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 
 import { noteName } from '@core/music';
-import { useAccount } from '@state/account';
+import { mandarOtraVezLaConfirmacion, useAccount } from '@state/account';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
 import { Button, estiloBoton } from '@ui/Button';
 import { Chip } from '@ui/Chip';
 import { CuatroTonalidades } from '@ui/EmpezarPorTonalidad';
+import { MandarOtraVez } from '@ui/MandarOtraVez';
 import { PlansLink, seArreglaConPlan } from '@ui/PlansLink';
 import { Aviso } from '@ui/Aviso';
 import { TextField } from '@ui/TextField';
@@ -327,6 +328,11 @@ export function Teacher({ unitId, compact = false }: TeacherProps = {}) {
             <Link href="/cuenta" className="enlace mt-1 inline-block text-xs">
               Entrar con tu cuenta
             </Link>
+          )}
+          {/* Con el correo sin confirmar, la salida es pedir el enlace otra vez:
+              el de registrarse puede no haber llegado, o haber caducado. */}
+          {message.code === 'email_unverified' && (
+            <MandarOtraVez className="mt-2" mandar={mandarOtraVezLaConfirmacion} />
           )}
         </div>
       )}

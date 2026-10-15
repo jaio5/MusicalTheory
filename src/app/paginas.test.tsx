@@ -231,6 +231,37 @@ describe('la contraseña olvidada', () => {
   });
 });
 
+describe('confirmar el correo', () => {
+  it('con vale, el botón de confirmar: gastarlo no es abrir la página', async () => {
+    const { default: Verificar, metadata } = await import('./(marco)/verificar/page');
+
+    pintar(await Verificar({ searchParams: Promise.resolve({ vale: 'abc' }) }));
+
+    expect(metadata.title).toBe('Confirmar tu correo');
+    expect(screen.getByRole('heading', { name: 'Confirmar tu correo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmar mi correo' })).toBeInTheDocument();
+  });
+
+  it('sin vale, de dónde sale el enlace y cómo pedir otro', async () => {
+    const { default: Verificar } = await import('./(marco)/verificar/page');
+
+    pintar(await Verificar({ searchParams: Promise.resolve({ vale: '' }) }));
+
+    expect(screen.getByText(/pide otro desde/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar mi correo' })).not.toBeInTheDocument();
+  });
+
+  it('sin cuentas configuradas, no hay nada que confirmar', async () => {
+    authDisponible.mockReturnValue(false);
+    const { default: Verificar } = await import('./(marco)/verificar/page');
+
+    pintar(await Verificar({ searchParams: Promise.resolve({ vale: 'abc' }) }));
+
+    expect(screen.getByText(/no tiene cuentas/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar mi correo' })).not.toBeInTheDocument();
+  });
+});
+
 describe('la portada', () => {
   it('dice de qué va esto y lleva a las pantallas', async () => {
     const { default: Portada, metadata } = await import('./page');
@@ -239,6 +270,20 @@ describe('la portada', () => {
 
     expect(metadata.title).toMatch(/aprende música y compón/i);
     expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
+  });
+
+  it('dice que es una versión de prueba, salvo con BETA=0', async () => {
+    const { default: Portada } = await import('./page');
+
+    vi.stubEnv('BETA', '');
+    const { unmount } = pintar(Portada());
+    expect(screen.getByText(/Versión de prueba/)).toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv('BETA', '0');
+    pintar(Portada());
+    expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
   });
 
   it('promete que el audio no sale del equipo, que es la regla del proyecto', async () => {

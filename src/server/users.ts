@@ -23,6 +23,8 @@ export interface User {
   readonly plan: PlanId;
   /** Sube al cambiar la contraseña. Es lo que echa a las demás sesiones. */
   readonly sessionVersion: number;
+  /** Si ha demostrado que el buzón es suyo. Sin esto no se abre la IA. */
+  readonly correoVerificado: boolean;
 }
 
 /**
@@ -80,6 +82,7 @@ function toUser(row: {
   plan: string;
   sessionVersion: number;
   impagadaDesde?: Date | null;
+  correoVerificadoEn?: Date | null;
 }): User {
   return {
     id: row.id,
@@ -89,6 +92,7 @@ function toUser(row: {
     // `DIAS_DE_GRACIA`, gratis (adr/0114). Todo lo que lee el plan pasa por aquí.
     plan: planEnVigor(row.plan, row.impagadaDesde ?? null),
     sessionVersion: row.sessionVersion,
+    correoVerificado: row.correoVerificadoEn instanceof Date,
   };
 }
 

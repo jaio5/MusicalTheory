@@ -244,10 +244,70 @@ function leerLienzoGuardado(raw: unknown): Arrangement | null {
   return leerMontaje(record['arrangement']);
 }
 
-/** La clave del único lienzo que hay. */
-const CLAVE_DEL_LIENZO = 'actual';
+/**
+ * La clave del lienzo de quien no ha entrado.
+ *
+ * Es la que tenía el único lienzo que había antes de separarlos por cuenta, y por
+ * eso no cambia: lo que alguien dejara escrito antes sigue donde estaba, a la
+ * vista de quien entre sin cuenta, que es justo quien ya lo veía.
+ */
+export const CLAVE_SIN_CUENTA = 'actual';
+
+/**
+ * Lo que se pone delante del correo antes de sacarle la huella.
+ *
+ * Para que la huella no sea el SHA-256 desnudo de un correo, que es lo primero
+ * que se calcula quien tiene una lista de correos. No es un secreto —viaja en el
+ * paquete— y no pretende serlo: aquí no hay servidor que guarde uno.
+ */
+const SAL_DEL_LIENZO = 'caos-ordenado:lienzo:';
+
+/**
+ * La clave del lienzo de una cuenta, o la de sin cuenta con nulo.
+ *
+ * **La huella del correo, no el correo.** Las claves se ven en las herramientas
+ * del navegador, y en un navegador compartido decir en claro qué correos han
+ * entrado ahí ya es contar algo de alguien. La huella deja comprobar un correo
+ * que ya se sabe, no leerlo.
+ *
+ * Nulo cuando el navegador no da `crypto.subtle`, que solo existe en un contexto
+ * seguro —https o `localhost`—: entonces el lienzo de una cuenta no se guarda y
+ * vive lo que vive la pestaña. Guardarlo con el correo en claro sería peor que no
+ * guardarlo.
+ */
+export async function claveDelLienzo(correo: string | null): Promise<string | null> {
+  if (correo === null) {
+    return CLAVE_SIN_CUENTA;
+  }
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle === undefined) {
+    return null;
+  }
+  const bytes = await subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(SAL_DEL_LIENZO + correo.trim().toLowerCase()),
+  );
+  const hex = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+  return `cuenta:${hex.slice(0, 32)}`;
+}
+
+/**
+ * Los lienzos de este navegador, uno por quien mira: sin cuenta, o cada cuenta.
+ *
+ * **Existe para que un navegador compartido no enseñe la canción de otro**
+ * ([adr/0081](../../docs/adr/0081-el-lienzo-se-guarda-solo-en-el-navegador.md)
+ * lo dejaba en «es por navegador y no por persona»). Uno por clave, y borrar el de
+ * una cuenta es lo que hace olvidarla.
+ */
+export interface LosLienzos {
+  de(clave: string): AlmacenDelLienzo;
+  borrar(clave: string): Promise<void>;
+}
 
 export class IndexedDbLienzo implements AlmacenDelLienzo {
+  /** Sin clave, el de sin cuenta: así lo crea quien solo quiere uno. */
+  constructor(private readonly clave: string = CLAVE_SIN_CUENTA) {}
+
   async guardar(arrangement: Arrangement): Promise<void> {
     const db = await openDatabase();
     try {
@@ -255,7 +315,7 @@ export class IndexedDbLienzo implements AlmacenDelLienzo {
         db
           .transaction(LIENZO, 'readwrite')
           .objectStore(LIENZO)
-          .put(envolver(arrangement), CLAVE_DEL_LIENZO),
+          .put(envolver(arrangement), this.clave),
       );
     } finally {
       db.close();
@@ -266,7 +326,7 @@ export class IndexedDbLienzo implements AlmacenDelLienzo {
     const db = await openDatabase();
     try {
       const raw = await runRequest<unknown>(
-        db.transaction(LIENZO, 'readonly').objectStore(LIENZO).get(CLAVE_DEL_LIENZO),
+        db.transaction(LIENZO, 'readonly').objectStore(LIENZO).get(this.clave),
       );
       return leerLienzoGuardado(raw);
     } finally {
@@ -290,7 +350,41 @@ export class MemoriaDelLienzo implements AlmacenDelLienzo {
   }
 }
 
-/** El que toca según dónde se ejecute: sin IndexedDB, en memoria. */
-export function createAlmacenDelLienzo(): AlmacenDelLienzo {
-  return typeof indexedDB === 'undefined' ? new MemoriaDelLienzo() : new IndexedDbLienzo();
+/** Los lienzos en IndexedDB, uno por clave en el mismo almacén. */
+export class LienzosEnIndexedDb implements LosLienzos {
+  de(clave: string): AlmacenDelLienzo {
+    return new IndexedDbLienzo(clave);
+  }
+
+  async borrar(clave: string): Promise<void> {
+    const db = await openDatabase();
+    try {
+      await runRequest(db.transaction(LIENZO, 'readwrite').objectStore(LIENZO).delete(clave));
+    } finally {
+      db.close();
+    }
+  }
+}
+
+/** En memoria, para los tests y para donde no hay IndexedDB. */
+export class LienzosEnMemoria implements LosLienzos {
+  readonly #lienzos = new Map<string, MemoriaDelLienzo>();
+
+  de(clave: string): AlmacenDelLienzo {
+    let lienzo = this.#lienzos.get(clave);
+    if (lienzo === undefined) {
+      lienzo = new MemoriaDelLienzo();
+      this.#lienzos.set(clave, lienzo);
+    }
+    return lienzo;
+  }
+
+  async borrar(clave: string): Promise<void> {
+    this.#lienzos.delete(clave);
+  }
+}
+
+/** Los que tocan según dónde se ejecute: sin IndexedDB, en memoria. */
+export function createLosLienzos(): LosLienzos {
+  return typeof indexedDB === 'undefined' ? new LienzosEnMemoria() : new LienzosEnIndexedDb();
 }

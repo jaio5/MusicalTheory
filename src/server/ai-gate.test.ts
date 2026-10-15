@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { aiError, type AiErrorCode } from '@core/ai-errors';
 
+import type * as RateLimitDb from './rate-limit-db';
+
 /**
  * Las puertas de la IA, probadas de verdad.
  *
@@ -24,10 +26,24 @@ const modelAvailable = vi.fn(() => true);
 
 vi.mock('./entitlements', () => ({ spendAi: (...args: unknown[]) => spendAi(...args) }));
 vi.mock('./ask-model', () => ({ modelAvailable: () => modelAvailable() }));
+const mandaCorreo = vi.fn(() => true);
+vi.mock('./mail', () => ({ mailer: () => ({ sends: mandaCorreo() }) }));
+// El de verdad, envuelto para ver con qué clave cuenta.
+vi.mock('./rate-limit-db', async (original) => {
+  const real = await original<typeof RateLimitDb>();
+  return { ...real, limitRequest: vi.fn(real.limitRequest) };
+});
 
-const { abrirPuertaDeIa, fraseDelTope, frenarPorCuenta, frenarPorDireccion, LIMITE_POR_DIRECCION } =
-  await import('./ai-gate');
-const { SlidingWindowRateLimiter } = await import('./rate-limit');
+const {
+  abrirPuertaDeIa,
+  exigirCorreoConfirmado,
+  fraseDelTope,
+  frenarPorCuenta,
+  frenarPorDireccion,
+  LIMITE_POR_DIRECCION,
+} = await import('./ai-gate');
+const { claveDeCuenta, SlidingWindowRateLimiter } = await import('./rate-limit');
+const { limitRequest } = await import('./rate-limit-db');
 
 const MENSAJES: Readonly<Record<AiErrorCode, string>> = {
   invalid_request: 'no vale',
@@ -35,6 +51,7 @@ const MENSAJES: Readonly<Record<AiErrorCode, string>> = {
   model_unavailable: 'no hay modelo',
   unparseable_response: 'no encaja',
   account_required: 'hace falta cuenta',
+  email_unverified: 'confirma el correo',
   plan_required: 'no entra en tu plan',
   quota_exhausted: 'se acabó',
 };
@@ -65,6 +82,68 @@ beforeEach(() => {
   spendAi.mockReset();
   modelAvailable.mockReset();
   modelAvailable.mockReturnValue(true);
+  mandaCorreo.mockReturnValue(true);
+});
+
+/**
+ * **El correo confirmado**, antes de leer el cuerpo y antes de gastar nada: una
+ * dirección inventada eran quince llamadas al modelo pagadas.
+ */
+describe('la puerta del correo', () => {
+  it('confirmado, pasa', () => {
+    expect(exigirCorreoConfirmado(puerta(), { account: { correo: 'confirmado' } as never })).toBe(
+      null,
+    );
+  });
+
+  it('por confirmar, 403 con su código, para que la pantalla ofrezca mandarlo otra vez', async () => {
+    const res = exigirCorreoConfirmado(puerta(), { account: { correo: 'por-confirmar' } as never });
+    const { status, code, message } = await leer(res);
+
+    expect(status).toBe(403);
+    expect(code).toBe('email_unverified');
+    expect(message).toContain('las salidas de lo que tocas');
+    expect(message).toContain('pide otro');
+  });
+
+  it('sin decirlo, tampoco pasa: ausente no es confirmado', async () => {
+    const { status } = await leer(exigirCorreoConfirmado(puerta(), { account: {} as never }));
+
+    expect(status).toBe(403);
+  });
+
+  it('sin correo en esta copia, 503 que lo dice, y no un botón que no manda nada', async () => {
+    mandaCorreo.mockReturnValue(false);
+    const { status, code, message } = await leer(
+      exigirCorreoConfirmado(puerta(), { account: { correo: 'sin-envio' } as never }),
+    );
+
+    expect(status).toBe(503);
+    expect(code).toBe('model_unavailable');
+    expect(message).toContain('no manda correo');
+    expect(message).toContain('no están disponibles');
+  });
+
+  it('en singular, con su verbo', async () => {
+    mandaCorreo.mockReturnValue(false);
+    const { message } = await leer(
+      exigirCorreoConfirmado(
+        { ...puerta(), loQueEs: 'El profesor', plural: false },
+        { account: {} as never },
+      ),
+    );
+
+    expect(message).toContain('el profesor no está disponible');
+  });
+
+  it('y si la cuenta dice que no está confirmado, la puerta del cupo contesta lo mismo', async () => {
+    spendAi.mockResolvedValue({ kind: 'sin-verificar', account: CUENTA });
+
+    const { status, code } = await leer(await abrirPuertaDeIa(puerta()));
+
+    expect(status).toBe(403);
+    expect(code).toBe('email_unverified');
+  });
 });
 
 describe('la puerta del cupo', () => {
@@ -284,6 +363,14 @@ describe('la puerta de la frecuencia, por cuenta', () => {
 
     expect(await frenarPorCuenta('cuenta-a', limiter, error, 1000)).not.toBeNull();
     expect(await frenarPorCuenta('cuenta-a', limiter, error, 70_000)).toBeNull();
+  });
+
+  it('cuenta con la clave de los topes por cuenta, la que busca «Descargar mis datos»', async () => {
+    await frenarPorCuenta('cuenta-c', new SlidingWindowRateLimiter(), error, 1000);
+
+    expect(vi.mocked(limitRequest)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key: claveDeCuenta('ia', 'cuenta-c') }),
+    );
   });
 
   it('cada cuenta lleva la suya, aunque vengan de la misma dirección', async () => {

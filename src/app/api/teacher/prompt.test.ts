@@ -181,13 +181,11 @@ describe('el profesor verificado, en el presupuesto de tokens (adr/0127)', () =>
   });
 
   it('el puerto sin modelo elige la primera pieza y dice que no hubo IA', () => {
-    expect(
-      PROFESOR_VERIFICADO.sinClave({ key: { tonic: 'C', mode: 'major' }, question: 'x' }),
-    ).toEqual({
-      tema: 'musica',
-      piezas: [1],
-      sinIA: true,
-    });
+    const peticion = { key: { tonic: 'C', mode: 'major' }, question: 'x' } as const;
+    const elegido = PROFESOR_VERIFICADO.sinClave(peticion);
+
+    expect(elegido).toEqual({ tema: 'musica', piezas: [1] });
+    expect(PROFESOR_VERIFICADO.validar(elegido, peticion)?.fuente).toBe('glosario');
   });
 
   it('el modo sale del entorno: verificado salvo que se pida el libre', () => {

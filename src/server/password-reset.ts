@@ -20,17 +20,19 @@
  *    recupera la contraseña suele estar haciéndolo porque alguien más entró.
  */
 
-import { randomBytes, createHash } from 'node:crypto';
-
-import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { eq, lt, sql } from 'drizzle-orm';
 
 import { MIN_PASSWORD_LENGTH } from '@core/billing';
 
-import { sameHex } from './constant-time';
 import { db } from './db/client';
 import { passwordResets, users } from './db/schema';
 import { contrasenaDeMedida, hashPassword } from './password';
 import { baseYCorreo } from './users';
+import { emitirVale, gastarVale } from './vales';
+
+// El vale en sí —el azar, la huella, emitirlo y gastarlo— es el mismo que el de
+// confirmar el correo, y vive en `vales.ts`. Se sigue pudiendo pedir desde aquí.
+export { createResetToken, hashResetToken } from './vales';
 
 /**
  * Cuánto dura el vale.
@@ -39,31 +41,6 @@ import { baseYCorreo } from './users';
  * buzón olvidado en un ordenador prestado no sea una llave.
  */
 export const RESET_TTL_MS = 60 * 60 * 1000;
-
-/**
- * Lo largo que es el vale, en bytes de azar.
- *
- * Treinta y dos bytes son doscientos cincuenta y seis bits: no se adivina
- * probando. Va en base64 apto para direcciones porque viaja dentro de un enlace,
- * y un `+` o un `/` dentro de una dirección se rompen por el camino.
- */
-const TOKEN_BYTES = 32;
-
-export function createResetToken(): string {
-  return randomBytes(TOKEN_BYTES).toString('base64url');
-}
-
-/**
- * La huella de un vale.
- *
- * SHA-256 a secas y no `scrypt`: un vale es azar de doscientos cincuenta y seis
- * bits, no una contraseña que alguien pueda adivinar con un diccionario, así que
- * el coste de cálculo no defiende de nada aquí y sí haría lenta cada
- * comprobación. Lo que se busca es que la tabla no sirva para entrar.
- */
-export function hashResetToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
 
 /**
  * Pide un vale para ese correo.
@@ -93,19 +70,9 @@ export async function requestReset(
       return null;
     }
 
-    // Los vales anteriores de esta cuenta se gastan al pedir uno nuevo: pedir
-    // tres correos seguidos no puede dejar tres puertas abiertas.
-    await database
-      .update(passwordResets)
-      .set({ usedAt: now })
-      .where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt)));
-
-    const token = createResetToken();
-    await database.insert(passwordResets).values({
-      userId: user.id,
-      tokenHash: hashResetToken(token),
-      expiresAt: new Date(now.getTime() + RESET_TTL_MS),
-    });
+    // Los anteriores de esta cuenta se gastan al pedir uno nuevo: pedir tres
+    // correos seguidos no puede dejar tres puertas abiertas (`vales.ts`).
+    const token = await emitirVale(database, user.id, 'contrasena', RESET_TTL_MS, now);
 
     return { token, email };
   } catch {
@@ -140,30 +107,12 @@ export async function resetPassword(
     return 'contrasena-corta';
   }
 
-  const hash = hashResetToken(token);
-
   try {
     return await database.transaction(async (tx) => {
-      // **Gastarlo es lo primero, y en una sola sentencia**: se marca solo si
-      // sigue sin usar y sin caducar, y lo que vuelve dice si se ha marcado. Antes
-      // se leía, se comprobaba y se marcaba al final, y dos peticiones a la vez con
-      // el mismo enlace leían las dos «sin usar» y cambiaban las dos la
-      // contraseña. Ahora la segunda no encuentra nada que marcar.
-      const [gastado] = await tx
-        .update(passwordResets)
-        .set({ usedAt: now })
-        .where(
-          and(
-            eq(passwordResets.tokenHash, hash),
-            isNull(passwordResets.usedAt),
-            gt(passwordResets.expiresAt, now),
-          ),
-        )
-        .returning({ userId: passwordResets.userId, tokenHash: passwordResets.tokenHash });
-
-      // Buscar ya es una comparación, pero la de Postgres no es en tiempo
-      // constante, y esta línea cuesta nada.
-      if (gastado === undefined || !sameHex(gastado.tokenHash, hash)) {
+      // Gastarlo es lo primero, y en una sola sentencia (`gastarVale`): dos
+      // peticiones a la vez con el mismo enlace no cambian las dos la contraseña.
+      const userId = await gastarVale(tx, token, 'contrasena', now);
+      if (userId === null) {
         return 'vale-no-vale';
       }
 
@@ -177,8 +126,12 @@ export async function resetPassword(
           // más entró. Dejar viva la sesión de esa persona sería recuperar la
           // cuenta a medias. Se suma en la base, no leyendo antes el número.
           sessionVersion: sql`${users.sessionVersion} + 1`,
+          // Y el correo queda confirmado: el enlace ha llegado a ese buzón y
+          // alguien lo ha abierto, que es justo lo que pide confirmarlo. Sin
+          // pisar la fecha si ya lo estaba.
+          correoVerificadoEn: sql`coalesce(${users.correoVerificadoEn}, ${now.toISOString()}::timestamptz)`,
         })
-        .where(eq(users.id, gastado.userId));
+        .where(eq(users.id, userId));
 
       return 'ok';
     });

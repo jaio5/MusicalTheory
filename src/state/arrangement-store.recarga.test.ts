@@ -42,3 +42,30 @@ describe('al volver a evaluar el almacén', () => {
     expect(canales.map((canal) => canal.cerrado)).toEqual([true, false]);
   });
 });
+
+/**
+ * Quién mira lo dice la cuenta, que va en todas las pantallas; el almacén del
+ * montaje se carga al entrar en componer. Puede llegar antes o después.
+ */
+describe('de quién es el lienzo, al cargar el almacén', () => {
+  it('si ya se sabía, empieza con él; y oye los cambios y los olvidos de después', async () => {
+    vi.stubGlobal('BroadcastChannel', CanalDeMentira);
+    vi.resetModules();
+    const dueno = await import('./dueno-del-lienzo');
+    dueno.ponerElDuenoDelLienzo('ana@example.com');
+    const { useArrangementStore } = await import('./arrangement-store');
+
+    useArrangementStore.getState().actions.addPart('De Ana');
+    dueno.ponerElDuenoDelLienzo(null);
+    await vi.waitFor(() => expect(useArrangementStore.getState().arrangement.parts).toEqual([]));
+
+    dueno.ponerElDuenoDelLienzo('ana@example.com');
+    await vi.waitFor(() =>
+      expect(useArrangementStore.getState().arrangement.parts.map((p) => p.name)).toEqual([
+        'De Ana',
+      ]),
+    );
+    await dueno.olvidarElLienzoDe('ana@example.com');
+    expect(useArrangementStore.getState().arrangement.parts).toEqual([]);
+  });
+});

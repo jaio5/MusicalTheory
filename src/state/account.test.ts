@@ -33,6 +33,8 @@ const {
   deleteAccount,
   billingPortalUrl,
   changePlan,
+  mandarOtraVezLaConfirmacion,
+  confirmarElCorreo,
 } = await import('./account');
 
 /** Una respuesta de `fetch` como la que da el servidor. */
@@ -278,6 +280,65 @@ describe('borrar la cuenta', () => {
     fetchFalso.mockRejectedValue(new Error('sin red'));
 
     expect((await deleteAccount('x')).ok).toBe(false);
+  });
+});
+
+describe('confirmar el correo', () => {
+  it('pedir el enlace otra vez devuelve la frase del servidor', async () => {
+    fetchFalso.mockResolvedValue(respuesta(200, { message: 'Te hemos mandado otro enlace.' }));
+
+    expect(await mandarOtraVezLaConfirmacion()).toEqual({
+      ok: true,
+      message: 'Te hemos mandado otro enlace.',
+    });
+    expect(fetchFalso).toHaveBeenCalledWith('/api/cuenta/verificar', { method: 'POST' });
+  });
+
+  it('y si el servidor no la trae, una de casa', async () => {
+    fetchFalso.mockResolvedValue(respuesta(200, {}));
+
+    expect((await mandarOtraVezLaConfirmacion()).message).toBe('Te hemos mandado otro enlace.');
+  });
+
+  it('si dice que no, por qué: demasiados, o que aquí no hay correo', async () => {
+    fetchFalso.mockResolvedValue(
+      respuesta(501, { error: { message: 'Esta copia no manda correo.' } }),
+    );
+
+    expect(await mandarOtraVezLaConfirmacion()).toEqual({
+      ok: false,
+      message: 'Esta copia no manda correo.',
+    });
+  });
+
+  it('sin red, tampoco se queda callado', async () => {
+    fetchFalso.mockRejectedValue(new Error('sin red'));
+
+    expect((await mandarOtraVezLaConfirmacion()).ok).toBe(false);
+  });
+
+  it('gastar el vale lo manda tal cual', async () => {
+    fetchFalso.mockResolvedValue(respuesta(200, { confirmado: true }));
+
+    expect(await confirmarElCorreo('abc')).toEqual({ ok: true });
+    const [url, init] = fetchFalso.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/cuenta/verificar');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual({ vale: 'abc' });
+  });
+
+  it('un vale que ya no sirve dice por qué, y sin red también dice algo', async () => {
+    fetchFalso.mockResolvedValue(respuesta(400, { error: { message: 'Ese enlace ya no sirve.' } }));
+    expect(await confirmarElCorreo('abc')).toEqual({
+      ok: false,
+      message: 'Ese enlace ya no sirve.',
+    });
+
+    fetchFalso.mockRejectedValue(new Error('sin red'));
+    expect(await confirmarElCorreo('abc')).toEqual({
+      ok: false,
+      message: 'No hemos podido confirmar el correo. Comprueba la conexión.',
+    });
   });
 });
 

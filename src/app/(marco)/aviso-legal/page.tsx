@@ -7,14 +7,15 @@ import { Screen, Section } from '@ui/Screen';
 
 export const metadata: Metadata = {
   title: 'Aviso legal',
-  description: 'Quién publica Caos ordenado, cómo contactar y las condiciones de uso.',
+  description: 'Quién publica Caos ordenado y cómo escribirle.',
 };
 
 const TEXTO = 'text-text-muted max-w-prose';
 
 /**
  * El aviso legal que pide la LSSI-CE (art. 10): quién está detrás y cómo se le
- * escribe, más las condiciones de uso.
+ * escribe. Las condiciones de uso viven aparte, en `/condiciones`: allí se aceptan
+ * al crear la cuenta, y un aviso legal no es un contrato.
  *
  * Los datos del titular salen del entorno y **no se inventan**: si faltan, la
  * página lo dice con el nombre de la variable que hay que poner
@@ -66,29 +67,15 @@ export default function AvisoLegal() {
       </Section>
 
       <Section title="Condiciones de uso">
-        <ul className="text-text-muted flex max-w-prose list-disc flex-col gap-1.5 pl-5">
-          <li>
-            Es para uso personal. No se permite usarla para atacar el servicio, saltarse sus topes
-            ni sacar en bloque lo que contesta la IA.
-          </li>
-          <li>
-            Lo que contesta el profesor y lo que proponen las salidas lo escribe una IA. Es una
-            ayuda para aprender, no una verdad: puede equivocarse.
-          </li>
-          <li>
-            Se hace lo posible por que funcione, pero se ofrece tal cual, sin garantía de que esté
-            siempre disponible ni de que reconozca bien todo lo que tocas.
-          </li>
-          <li>
-            Lo que compones es tuyo. El código, los textos y los dibujos de la aplicación son de su
-            titular.
-          </li>
-          <li>
-            Para crear una cuenta hay que tener 14 años o más. La aplicación sin cuenta la puede
-            usar cualquiera.
-          </li>
-          <li>Se rige por la ley española.</li>
-        </ul>
+        <p className={TEXTO}>
+          Es una beta gratuita, para uso personal. Lo que se ofrece, lo que no se garantiza y lo que
+          no se permite está en las{' '}
+          <Link href="/condiciones" className="enlace">
+            condiciones de uso
+          </Link>
+          . El código, los textos y los dibujos de la aplicación son de su titular, y lo que
+          compones es tuyo. Se rige por la ley española.
+        </p>
       </Section>
     </Screen>
   );

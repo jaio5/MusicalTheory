@@ -103,6 +103,31 @@ describe('Crear la cuenta', () => {
   });
 
   /**
+   * Recién creada, **lo que falta para la IA va arriba**: el enlace que llega al
+   * buzón, o la verdad de que aquí no se puede confirmar. Es lo que antes no se
+   * decía en ninguna parte hasta pedirle algo al profesor.
+   */
+  it.each([
+    ['por-confirmar', /llega a tu buzón.*menos la IA/],
+    ['sin-envio', /no manda correo.*la IA no se abre/],
+  ] as const)('recién creada, con el correo %s, lo dice', async (correo, frase) => {
+    registerAccount.mockResolvedValue({ ok: true });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ account: { ...DENTRO, correo } }) })),
+    );
+
+    pintar();
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText(/Correo/), 'javier@example.com');
+    await usuario.type(screen.getByLabelText(/Contraseña/), 'ContrasenaLarga123');
+    await usuario.click(screen.getByRole('button', { name: 'Sí, 14 o más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Crear la cuenta' }));
+
+    expect(await screen.findByText(frase)).toBeInTheDocument();
+  });
+
+  /**
    * Acabar de crearla y llegar con la sesión puesta caen en la misma rama sin
    * formulario, y durante un tiempo dijeron lo mismo: «no hay nada que crear
    * aquí» justo después de pulsar «Crear la cuenta». Esto separa los dos.

@@ -76,13 +76,49 @@ function pedir(): Request {
   });
 }
 
-async function entrar(email: string): Promise<void> {
+/**
+ * Crea la cuenta, **confirma el correo por el camino de verdad** —el vale y su
+ * gasto— salvo que se diga lo contrario, y entra con ella.
+ */
+async function entrar(email: string, { confirmar = true } = {}): Promise<void> {
   const creada = await users.createUser({ mayorDe14: true, email, password: 'unaContrasenaLarga' });
   if (creada.kind !== 'ok') {
     throw new Error(creada.kind);
   }
+  if (confirmar) {
+    const { confirmarCorreo, pedirConfirmacion } = await import('./verificar-correo');
+    const pedido = await pedirConfirmacion(creada.user.id, new Date());
+    if (pedido.kind !== 'vale' || (await confirmarCorreo(pedido.token, new Date())) !== 'ok') {
+      throw new Error('no se ha podido confirmar');
+    }
+  }
   cookie = { id: creada.user.id, sessionVersion: 0 };
 }
+
+describe('el correo sin confirmar', () => {
+  /**
+   * **El ataque**: una dirección inventada eran quince llamadas al modelo pagadas.
+   * Sin confirmar, 403 y ni se lee el cuerpo ni se toca el cupo.
+   */
+  it('una cuenta recién creada no gasta modelo hasta confirmar, y luego sí', async () => {
+    const compartida = ruta();
+    await entrar('inventada@x.es', { confirmar: false });
+
+    const res = await responderConModelo(pedir(), compartida);
+
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('email_unverified');
+    expect(parse).not.toHaveBeenCalled();
+    expect((await users.findUserById(cookie!.id))?.correoVerificado).toBe(false);
+
+    const { confirmarCorreo, pedirConfirmacion } = await import('./verificar-correo');
+    const pedido = await pedirConfirmacion(cookie!.id, new Date());
+    expect(pedido.kind).toBe('vale');
+    expect(await confirmarCorreo((pedido as { token: string }).token, new Date())).toBe('ok');
+
+    expect((await responderConModelo(pedir(), compartida)).status).toBe(200);
+  });
+});
 
 describe('sin proxy de confianza', () => {
   /**

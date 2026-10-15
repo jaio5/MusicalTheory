@@ -86,18 +86,20 @@ Las dos rutas contestan los errores igual. Siempre con esta forma, nunca con el 
 }
 ```
 
-| Código HTTP | `code`                 | Cuándo                                                                        |
-| ----------- | ---------------------- | ----------------------------------------------------------------------------- |
-| 400         | `invalid_request`      | El cuerpo no cumple el esquema, o no hay nada que pedir.                      |
-| 401         | `account_required`     | No hay cuenta. La IA no se sirve sin ella.                                    |
-| 402         | `plan_required`        | El plan de quien pide no incluye esto.                                        |
-| 429         | `rate_limited`         | Demasiadas peticiones seguidas de esta cuenta, o de esta dirección si la hay. |
-| 429         | `quota_exhausted`      | Se gastó el cupo del mes o el del día.                                        |
-| 502         | `model_unavailable`    | El proveedor ha fallado o ha tardado demasiado.                               |
-| 502         | `unparseable_response` | El modelo ha contestado algo que no encaja.                                   |
-| 503         | `model_unavailable`    | No hay ningún proveedor de modelo configurado en esta copia.                  |
-| 503         | `model_unavailable`    | El techo de gasto de la IA está alcanzado (con `Retry-After`).                |
-| 503         | `model_unavailable`    | No se ha podido contar el cupo, así que no se ha servido.                     |
+| Código HTTP | `code`                 | Cuándo                                                                            |
+| ----------- | ---------------------- | --------------------------------------------------------------------------------- |
+| 400         | `invalid_request`      | El cuerpo no cumple el esquema, o no hay nada que pedir.                          |
+| 401         | `account_required`     | No hay cuenta. La IA no se sirve sin ella.                                        |
+| 402         | `plan_required`        | El plan de quien pide no incluye esto.                                            |
+| 403         | `email_unverified`     | El correo de la cuenta no está confirmado (adr/0137). Lleva el botón de reenviar. |
+| 429         | `rate_limited`         | Demasiadas peticiones seguidas de esta cuenta, o de esta dirección si la hay.     |
+| 429         | `quota_exhausted`      | Se gastó el cupo del mes o el del día.                                            |
+| 502         | `model_unavailable`    | El proveedor ha fallado o ha tardado demasiado.                                   |
+| 502         | `unparseable_response` | El modelo ha contestado algo que no encaja.                                       |
+| 503         | `model_unavailable`    | No hay ningún proveedor de modelo configurado en esta copia.                      |
+| 503         | `model_unavailable`    | El techo de gasto de la IA está alcanzado (con `Retry-After`).                    |
+| 503         | `model_unavailable`    | El correo no está confirmado y esta copia no manda correo (adr/0137).             |
+| 503         | `model_unavailable`    | No se ha podido contar el cupo, así que no se ha servido.                         |
 
 El mensaje va en español, dice qué ha pasado y qué hacer. Nunca se filtran ni
 la clave, ni la URL del proveedor, ni la traza.
@@ -454,8 +456,11 @@ para a quien aporrea sin leer la sesión. **Solo cuando hay dirección**: sin
 todo el mundo. Fue el único límite, y por eso pasaba: diez peticiones anónimas
 dejaban sin profesor a todas las cuentas.
 
-**Que haya modelo, y cuenta, antes de leer el cuerpo.** Sin modelo, un `503` que lo
-dice. Sin cuenta, `401` y no se llama al modelo **ni se hace trabajo de dominio con lo
+**Que haya modelo, y cuenta con el correo confirmado, antes de leer el cuerpo.** Sin
+modelo, un `503` que lo dice. Sin cuenta, `401`. Con cuenta y el correo sin confirmar
+(`exigirCorreoConfirmado`, [adr/0137](./adr/0137-el-correo-se-confirma-antes-de-la-ia.md)),
+`403 email_unverified` con el botón de reenviar, o `503 model_unavailable` si esta
+copia no manda correo y no hay nada que reenviar. En ningún caso se llama al modelo **ni se hace trabajo de dominio con lo
 que trae la petición**. Es lo que hace que el límite sea de verdad por cliente: una
 dirección IP se cambia con el móvil en la mano.
 

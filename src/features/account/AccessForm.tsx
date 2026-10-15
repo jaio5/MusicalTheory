@@ -280,6 +280,18 @@ export function AccessForm({
           política de privacidad
         </Link>
         .
+        {/* Las condiciones se enseñan antes de aceptarlas (LSSI-CE art. 27.4), y
+            se aceptan al crear la cuenta: al entrar ya estaban aceptadas. */}
+        {nuevo && (
+          <>
+            {' '}
+            Al crear la cuenta aceptas las{' '}
+            <Link href="/condiciones" className="enlace">
+              condiciones de uso
+            </Link>
+            .
+          </>
+        )}
       </p>
     </Formulario>
   );

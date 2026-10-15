@@ -161,7 +161,7 @@ export interface SalidaPropuesta {
 }
 
 /**
- * Los siete códigos, compartidos con las otras dos rutas de IA.
+ * Los códigos, compartidos con las otras dos rutas de IA.
  *
  * Alias y no una copia: estaban declarados tres veces idénticos, y el día que
  * haga falta uno nuevo se añade en `core/ai-errors.ts` y lo tienen las tres.
@@ -182,6 +182,7 @@ export const ERROR_MESSAGES: Readonly<Record<AiErrorCode, string>> = {
     'Las salidas que han llegado no se sostienen con lo que estás tocando. Vuelve a pedirlo.',
   account_required:
     'Entra con tu cuenta para pedir salidas. La IA se cuenta por cuenta, no por navegador.',
+  email_unverified: 'Confirma tu correo para pedir salidas: abre el enlace que te llega al buzón.',
   plan_required: 'Las salidas de tus canciones no entran en tu plan.',
   quota_exhausted:
     'Se te han acabado las peticiones de hoy. Mañana se renuevan, o puedes subir de plan.',

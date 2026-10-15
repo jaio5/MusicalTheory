@@ -11,9 +11,11 @@ coverage/
 next-env.d.ts
 
 # Cualquier .env, se llame como se llame (.env.production, .env.docker…), lleva
-# claves. El único que viaja es la plantilla, que no lleva ninguna.
+# claves. Solo viajan las plantillas, que no llevan ninguna: la de casa y la de
+# la copia pública.
 .env*
 !.env.example
+!.env.produccion.example
 
 .DS_Store
 *.log
