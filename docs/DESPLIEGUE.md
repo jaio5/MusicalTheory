@@ -15,8 +15,9 @@ que corren en el servidor y que existen precisamente para que la clave del model
 llegue nunca al navegador:
 
 - `/api/teacher` — el profesor.
-- `/api/salidas` — las salidas: por dónde puede seguir lo que llevas tocado. Es
-  la más cara de las dos.
+- `/api/salidas` — las ideas: por dónde puede seguir lo que llevas tocado. Las
+  elige el dominio, y solo llama al modelo para leer tu texto libre cuando el
+  diccionario no lo entiende (adr/0155).
 
 Las dos pasan por las mismas puertas —frecuencia, cuenta y cupo— y están en un
 solo sitio, `server/ai-gate.ts`.
@@ -417,6 +418,36 @@ profesor y las salidas. El resto de la aplicación seguiría funcionando.
 Si algún día interesa esa versión, lo honesto es que esas pantallas digan que
 esa parte no está disponible en esta copia, no que fallen con un error de red.
 
+## El escritorio: una ventana sobre la web publicada
+
+La envoltura de Windows (`escritorio/`, [adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md))
+**no es otro despliegue**: es una ventana de Tauri 2 que abre la dirección de la
+aplicación y solo añade la captura del sonido con `cpal`. Cada despliegue de la web
+llega a ella sin reinstalar; el programa solo cambia si cambia la captura.
+
+**Cómo se construye hoy**, en Windows y desde una copia en `C:` (el porqué, en
+[TRAMPAS.md](./TRAMPAS.md#el-escritorio-compilar-en-c-no-en-wsl)):
+
+1. Rust `stable-x86_64-pc-windows-msvc`, la carga «Desarrollo para el escritorio con
+   C++» de Visual Studio y WebView2.
+2. `escritorio/sincronizar.sh` y `cargo build` en la copia; el `.exe` sale en
+   `target\debug\caos-ordenado.exe`. `cargo test` pasa las pruebas del búfer, del
+   paquete y de la frecuencia. Los pasos exactos, en `escritorio/LEEME.md`.
+3. Con `CAOS_ESPIGA=1`, la ventana se prueba sola en `/afinar` y se cierra.
+
+**Lo que falta para dárselo a alguien**, y no se ha hecho:
+
+- **La dirección.** La ventana abre `http://localhost:3000` y la capacidad remota
+  solo admite ese origen. Publicada la web, las dos cambian a la suya, con `https`.
+- **El instalador**: `bundle.active` está en `false` y no se ha usado el CLI de
+  Tauri. Haría un `.exe` de NSIS o un `.msi`.
+- **Firmarlo**: sin firma, SmartScreen lo bloquea y Smart App Control en Windows 11
+  no lo deja abrir. Las opciones y su precio, en
+  [PARA-PUBLICAR.md](./PARA-PUBLICAR.md#lo-que-exige-publicar-y-hoy-no-existe).
+- **Actualizarlo**: el plugin `updater` pide su propia firma; casi nada lo
+  necesitará, porque la interfaz llega de la web.
+- **macOS y Linux**: no se ha intentado. macOS pide un Mac y la cuenta de Apple.
+
 ## Lo que hay que saber una vez publicado
 
 **El límite por minuto de la IA es por cuenta, no por dirección** (adr/0114). Defiende
@@ -454,8 +485,9 @@ cosas que hacer al publicar:
 dividiendo lo que se puede gastar de cada plan —el 40 % de lo que entra sin IVA ni
 comisión ([adr/0106](./adr/0106-el-margen-se-cuenta-sin-iva-y-con-pago-anual.md))—
 entre lo que cuesta una pregunta al profesor con el modelo configurado
-([adr/0008](./adr/0008-los-cupos-salen-del-precio.md)); una salida gasta tres, o dos
-con los modelos que no dejan de pensar ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
+([adr/0008](./adr/0008-los-cupos-salen-del-precio.md)); pedir ideas no gasta, y que la
+IA lea lo que escribes en ellas gasta una ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md),
+[adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
 Cambiar `ANTHROPIC_MODEL` los multiplica sin tocar código:
 
 | `ANTHROPIC_MODEL`                 | Básico  | Medio   |

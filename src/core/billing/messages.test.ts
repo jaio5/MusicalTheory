@@ -67,21 +67,18 @@ describe('cupo gastado', () => {
   });
 
   /**
-   * Con dos preguntas restantes no cabe una salida que gasta tres: «se te han
-   * acabado» se leería como mentira, así que dice por qué no cabe (adr/0067).
+   * Las ideas las elige el dominio (adr/0155): lo único que gasta es que la IA lea
+   * lo que escribes, y gasta una. El cupo del plan Medio lo dice; el de Básico, que
+   * no tiene ideas, no.
    */
-  it('si lo pedido gasta varias, lo dice; si es una pregunta, no', () => {
-    expect(quotaMessage(MEDIO, 'claude-opus-5', 'dia', 'salidas')).toContain('una salida gasta 3');
-    expect(quotaMessage(MEDIO, 'claude-opus-5', 'mes', 'profesor')).not.toContain('salida');
-  });
-
-  it('el cupo en palabras dice lo que gasta una salida solo donde las hay', () => {
+  it('el cupo en palabras dice lo que gastan las ideas solo donde las hay', () => {
     expect(cupoEnPalabras('medio', 'claude-opus-5')).toBe(
-      `${monthlyAiRequests('medio', 'claude-opus-5')} preguntas al profesor al mes; una salida gasta 3`,
+      `${monthlyAiRequests('medio', 'claude-opus-5')} preguntas al profesor al mes; las ideas solo gastan una cuando la IA lee lo que escribes`,
     );
     expect(cupoEnPalabras('basico', 'claude-opus-5')).toBe(
       `${monthlyAiRequests('basico', 'claude-opus-5')} preguntas al profesor al mes`,
     );
+    expect(quotaMessage(MEDIO, 'claude-opus-5', 'dia')).not.toContain('idea');
   });
 
   it('al que ya está en el último plan no le ofrece otro', () => {

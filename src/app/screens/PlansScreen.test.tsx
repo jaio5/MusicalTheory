@@ -52,6 +52,10 @@ describe('Los planes', () => {
     pintar();
 
     expect(screen.getByText(/Lo que se paga es la IA/)).toBeInTheDocument();
+    // Con el nombre de la pantalla, «ideas», que es lo que vende la tarjeta de
+    // Medio; «salidas» es el de dentro.
+    expect(screen.getByText(/Lo que se paga es la IA/)).toHaveTextContent(/pides ideas/);
+    expect(screen.getByText(/Lo que se paga es la IA/)).not.toHaveTextContent(/salidas/);
     expect(screen.queryByRole('heading', { name: 'Sin pagar nada' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Lo que se paga' })).not.toBeInTheDocument();
   });
@@ -65,6 +69,15 @@ describe('Los planes', () => {
       expect(duda).not.toHaveAttribute('open');
     }
     expect(screen.getByText('¿Se sube lo que toco?')).toBeInTheDocument();
+  });
+
+  // Las «Preguntas» de la portada van a la talla grande: el mismo patrón, a la misma.
+  it('las dudas van a la talla de las preguntas de la portada', () => {
+    const { container } = pintar();
+
+    for (const resumen of container.querySelectorAll('summary')) {
+      expect(resumen.className).toContain('text-fluid-subtitle');
+    }
   });
 
   // Al modelo no le llega solo lo que se toca: también lo que se escribe

@@ -11,7 +11,6 @@ import {
   resolveProgression,
   salidasPosibles,
   STYLE_IDS,
-  tituloEnLlano,
   type DegreeSymbol,
   type EspecieDeBloque,
   type KeyMode,
@@ -27,6 +26,7 @@ import {
   MAX_SALIDA_WHY_LENGTH,
   parseSalidasRequest,
   porQueNoValeLaPeticion,
+  tituloDe,
   validateSalidas,
   type SalidaPropuesta,
 } from './contract';
@@ -56,7 +56,7 @@ const EN_DO: SalidasRequest = {
   ],
 };
 
-/** Lo que contesta el modelo: un número del menú, un título y un porqué. */
+/** Una idea por su número en el menú, con un título y un porqué. */
 function eleccion(opcion: unknown, title: unknown = 'Por aquí', why: unknown = 'Se gana color.') {
   return { opcion, title, why };
 }
@@ -91,7 +91,6 @@ function hecha(
     consejo: { diagnostico: null, prueba: '', porque: '', unidad: null },
     colores: [],
     cumple: true,
-    origen: 'modelo',
     path: 'rearmonizar',
     sections: [{ name: 'Lo que llevas', yours: false, steps }],
     steps,
@@ -108,7 +107,7 @@ function opcionQue(
   return indice + 1;
 }
 
-/** El menú de una petición, que es lo que el modelo tiene delante. */
+/** El menú de una petición: las tres ideas que elige el dominio. */
 function menu(request: SalidasRequest) {
   return salidasPosibles(request.key.mode, request.kind, request.progression, contextoDe(request));
 }
@@ -583,9 +582,9 @@ describe('de dónde salió cada compás', () => {
 });
 
 /**
- * **El modelo elige del menú, y eso es lo que se comprueba.** Las salidas son del
+ * **Una idea es un número del menú, y eso es lo que se comprueba.** Las salidas son del
  * dominio y válidas por construcción —lo prueba `core/music/salidas/salidas.test.ts` con
- * miles de canciones—; lo que pone el modelo es el número, el título y el porqué.
+ * miles de canciones—; lo que se comprueba es el número, el título y el porqué.
  */
 describe('validateSalidas', () => {
   it('la salida elegida es la del menú, con sus cifrados recalculados', () => {
@@ -665,23 +664,6 @@ describe('validateSalidas', () => {
     expect(versiones[0]?.path).toBe(menu(EN_DO)[2]?.path);
     // Ni medio número ni un número escrito como texto.
     expect(validateSalidas({ versions: [eleccion(1.5), eleccion('2')] }, EN_DO)).toEqual([]);
-  });
-
-  // Lo filtraba la ruta aparte, y el contrato validaba contra el menú entero: la
-  // regla vivía en dos sitios y el contrato solo no la cumplía.
-  it('lo que el modelo no vio no se sirve, y no le quita el sitio a lo que viene detrás', () => {
-    // Vio dos de las tres: la tercera, elegida dos veces delante, no ocupa el tope.
-    const elegidas = validateSalidas(
-      { versions: [eleccion(3), eleccion(3), eleccion(1), eleccion(2)] },
-      EN_DO,
-      { vistas: 2 },
-    );
-    const lasDos = validateSalidas({ versions: [eleccion(1), eleccion(2)] }, EN_DO);
-
-    expect(elegidas.map((salida) => salida.path)).toEqual(lasDos.map((salida) => salida.path));
-    expect(elegidas).toHaveLength(2);
-    // Sin decir cuántas vio, vale el menú entero.
-    expect(validateSalidas({ versions: [eleccion(3)] }, EN_DO)).toHaveLength(1);
   });
 
   it('elegir dos veces la misma no son dos salidas', () => {
@@ -1118,7 +1100,7 @@ describe('el porqué tiene que ser verdad', () => {
     const [primera] = menu(EN_DO);
 
     // El título del dominio es el llano (adr/0151), y el de oficio sigue en `nombre`.
-    expect(salida?.title).toBe(tituloEnLlano(primera!));
+    expect(salida?.title).toBe(tituloDe(primera!, EN_DO));
     expect(salida?.nombre).toBe(primera?.nombre);
     expect(salida?.why).toBe(primera?.que);
   });
@@ -1274,14 +1256,9 @@ describe('el rumbo y la inspiración en la petición', () => {
 });
 
 describe('lo que escribe el dominio de cada idea', () => {
-  it('el consejo con acordes, los colores, si cumple y quién la eligió', () => {
+  it('el consejo con acordes, los colores y si cumple', () => {
     const pedida: SalidasRequest = { ...EN_DO, inspiracion: 'mas-triste' };
-    const [del, otra] = [
-      validateSalidas({ versions: [eleccion(1)] }, pedida, { origen: 'dominio' })[0]!,
-      validateSalidas({ versions: [eleccion(1)] }, pedida)[0]!,
-    ];
-    expect(del.origen).toBe('dominio');
-    expect(otra.origen).toBe('modelo');
+    const del = validateSalidas({ versions: [eleccion(1)] }, pedida)[0]!;
     expect(del.colores).toEqual(menu(pedida)[0]!.colores);
     expect(del.cumple).toBe(del.colores.includes('oscurece'));
     expect(del.consejo.prueba).not.toMatch(/\b(?:vi|IV|V|I)\b/u);

@@ -124,9 +124,10 @@ export interface OpcionesDeTablatura {
  * Lo que cuesta un traste de salto de la mano, en las mismas unidades que el
  * `score` de una forma.
  *
- * El `score` ya resta 2,2 por cada traste de posición, así que una forma en el 7
- * sale cara de por sí; esto suma lo que cuesta **moverse**, que es otra cosa: dos
- * acordes en el 5 seguidos no cansan, uno en el 5 entre dos al aire sí.
+ * El `score` ya resta algo por cada traste que la mano sube, lo justo para que
+ * una cejilla prefiera el traste más bajo; esto suma lo que cuesta **moverse**,
+ * que es otra cosa: dos acordes en el 5 seguidos no cansan, uno en el 5 entre dos
+ * al aire sí.
  */
 const SALTO = 1.5;
 

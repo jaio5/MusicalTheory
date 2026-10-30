@@ -10,12 +10,12 @@ import { MAX_SALIDAS_DEGREES } from '@core/billing';
 import type { AiErrorCode } from '@core/ai-errors';
 import { MAX_PARTS, type Color } from '@core/music';
 
-import type { PorQueContestaElDominio, SalidaStepOut } from './contract';
+import type { PorQueNoLoLeyoLaIA, SalidaStepOut } from './contract';
 
 /**
  * Los colores de una idea, dichos como se oyen.
  *
- * Los de `menu.ts` (`COLORES`) son los del prompt, cortos y en minúscula; estos son
+ * Los colores del dominio son identificadores; estos son
  * los chips de la tarjeta, y dicen hacia dónde tira comparada con la tuya.
  */
 export const COLORES_EN_LLANO: Readonly<Record<Color, string>> = {
@@ -42,23 +42,23 @@ export function cabeceraDeLasIdeas(cuantas: number, parte: string): string {
 }
 
 /**
- * Por qué estas las eligió la aplicación sola, dicho una vez arriba.
+ * Por qué la IA no ha leído lo que escribiste, dicho una vez arriba (adr/0155).
  *
- * Una frase por motivo, porque no piden lo mismo de quien lo lee: esperar un
- * minuto, pedirlo otra vez o saber que aquí no hay IA (adr/0151).
+ * Las ideas son las mismas —las elige siempre la aplicación—; lo que se pierde es
+ * la inspiración que la IA habría leído de tu texto. Una frase por motivo, porque
+ * no piden lo mismo: saber que aquí no hay IA, esperar a mañana o esperar a que la
+ * copia vuelva a tener gasto. Y las tres dicen qué hacer: elegir cómo suena, o
+ * escribirlo con palabras que se entienden sin IA.
  */
-export function porQueLasEligioLaAplicacion(motivo: PorQueContestaElDominio | undefined): string {
+export function porQueNoLoLeyoLaIA(motivo: PorQueNoLoLeyoLaIA): string {
+  const queHacer = 'Elige cómo quieres que suene, o escríbelo con palabras como «triste» o «rock».';
   switch (motivo) {
-    case 'model_unavailable':
-      return 'La IA no ha contestado. Estas las ha elegido la aplicación sola. Prueba otra vez en un minuto.';
-    case 'unparseable_response':
-      return 'La IA no ha dado con nada que encaje. Estas las ha elegido la aplicación sola.';
     case 'sin-cupo':
-      return 'Hoy ya has gastado tus peticiones a la IA. Estas las ha elegido la aplicación sola, sin gastar nada.';
+      return `Hoy ya no te quedan preguntas a la IA para leer lo que escribes. ${queHacer}`;
     case 'tope':
-      return 'La IA ha llegado a su límite de gasto por ahora. Estas las ha elegido la aplicación sola.';
+      return `La IA ha llegado a su límite de gasto por ahora y no ha leído lo que escribes. ${queHacer}`;
     default:
-      return 'Esta copia no tiene IA. Estas ideas las elige la aplicación sola.';
+      return `Esta copia no tiene IA para leer lo que escribes. ${queHacer}`;
   }
 }
 

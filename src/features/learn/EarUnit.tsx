@@ -135,7 +135,7 @@ export function EarUnit({
         resumen iba la frase de la clase, que contaba lo mismo con otras
         palabras; queda solo que luego suena y que se repite.
       */}
-      <UnidadPorMomentos unit={unit} prueba={prueba} />
+      <UnidadPorMomentos unit={unit} prueba={prueba} bajoElTutor />
 
       <Tutor unitId={unit.id} aviso={aviso} onAvisoVisto={() => setAviso(null)} />
     </div>

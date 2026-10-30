@@ -352,4 +352,46 @@ describe('el acorde rasgueado durante la cuenta', () => {
     await act(() => toma.result.current.parar());
     toma.unmount();
   });
+
+  /**
+   * La entrada de escritorio sabe lo que tarda el sonido en llegarle (adr/0157):
+   * el compás uno se corre eso, y lo tocado cae donde se tocó.
+   */
+  it('con una entrada que sabe su latencia, el compás uno se corre lo que tarda', async () => {
+    class EntradaQueSabe extends EntradaFalsa {
+      readonly latenciaDeEntradaMs = 30;
+    }
+    const claqueta = new ClaquetaAMano();
+    const toma = renderHook(() =>
+      useTocarYApuntar({
+        ...dependencias(new EntradaQueSabe()),
+        createMetronome: () => claqueta,
+      }),
+    );
+    const { bpm, beatsPerBar } = useSessionStore.getState();
+    const pulso = 60_000 / bpm;
+
+    let empezar: Promise<void> = Promise.resolve();
+    act(() => {
+      empezar = toma.result.current.empezar();
+    });
+    await act(async () => {
+      for (let vuelta = 0; vuelta < 20 && !claqueta.running; vuelta += 1) {
+        await Promise.resolve();
+      }
+    });
+    const total = 2 * beatsPerBar;
+    await act(async () => {
+      for (let clic = 0; clic < total; clic += 1) {
+        claqueta.pulso(1_000 + clic * pulso);
+      }
+      await empezar;
+    });
+
+    const ultimoClic = 1_000 + (total - 1) * pulso;
+    expect(useSessionStore.getState().captureStartedAt).toBe(ultimoClic + pulso + 30);
+
+    await act(() => toma.result.current.parar());
+    toma.unmount();
+  });
 });

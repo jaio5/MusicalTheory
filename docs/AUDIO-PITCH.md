@@ -94,6 +94,30 @@ aparato que no está se sustituye en silencio por otro, y la aplicación no podr
 decir que está escuchando por uno que no es el que elegiste. Si falla, se pide el
 del sistema y se dice (`docs/RECORDING.md`, «Qué micrófono se usa»).
 
+### En la ventana de escritorio, el sonido lo captura el programa
+
+Dentro de la envoltura de Tauri (`escritorio/`, [adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md))
+no hay `getUserMedia`: el programa abre la entrada con `cpal` sobre WASAPI, la
+mezcla a mono y manda paquetes de 10 ms a la página por un canal de Tauri. La
+página (`audio/native-audio-input.ts`) los mete en un `AudioWorkletNode` y de
+ahí a **la misma cadena** que la web (`audio/cadena-de-analisis.ts`): los dos
+pasos bajos y los dos analizadores. Los motores no saben de dónde viene el
+sonido, y las medidas del adr/0152 siguen valiendo. Las tres opciones de arriba
+no existen allí: WASAPI en modo compartido no cancela ecos ni ajusta ganancias
+por su cuenta.
+
+- **El `AudioContext` va a la frecuencia del aparato**, y el programa la **mide
+  al abrir**: si lo que llega se aparta más de un 2 % de lo que el aparato dice,
+  manda lo medido. Una M-Track Solo dice 44 100 Hz y entrega 48 000; leída a lo
+  dicho, cada nota sonaría un semitono y medio alta.
+- **La deriva entre relojes la aguanta la cola del worklet**: 50 ms de objetivo, y
+  fuera de la franja tira o repite una muestra cada ocho bloques, 1,7 cents
+  mientras corrige.
+- **La latencia se sabe**: la de captura que da `cpal` (13 ms con el micro de
+  mesa, 5,6 con la M-Track) más lo que espera en la cola. Es la que descuenta la
+  toma con claqueta.
+- La entrada se elige en el mismo mando de la barra, con la lista del programa.
+
 ## Dónde vive el cálculo
 
 **Ahora mismo, en el hilo principal, fuera del ciclo de render.** El bucle es un
@@ -135,15 +159,27 @@ delante:
 | Contexto        | Solo lo anterior          | Lo anterior y lo posterior         |
 | Umbral de ruido | Fijo, escrito aquí        | **Medido en la propia grabación**  |
 | Decisión        | Acorde a acorde           | **La secuencia entera de una vez** |
+| Especies        | Trece                     | Nueve: sin la sexta ni los sus     |
 | Techo           | 1000 Hz                   | 1000 Hz (miraba hasta 2200)        |
 
 Lo de la ventana es el punto entero: el Mi y el Fa graves están a 4,9 Hz, así que
 con 5,9 Hz por casilla en vivo caen casi en la misma y ahí abajo es donde una guitarra pasa
 media canción.
 
-Y lo de la secuencia usa el grafo que ya estaba escrito, `nextDegrees` —de cada
-grado, adónde se suele ir y cuánto—, con programación dinámica. Un acorde suelto
-que no pega con sus vecinos se cae aunque el espectro lo apoye.
+Lo de la secuencia es **un Viterbi sobre todas las plantillas**
+(`elegirLaSecuencia`): cada ventana lleva lo que se parece a cada acorde —y a
+«ninguno», que vale el parecido mínimo—, cambiar de acorde cuesta 0,3 y quedarse
+nada. Un acorde que pierde una ventana por una centésima sigue sumando casi lo
+mismo, así que lo que decide es quién explica mejor el tramo entero. Con la
+tonalidad, el grafo que ya estaba escrito, `nextDegrees` —de cada grado, adónde se
+suele ir y cuánto—, abarata los cambios que conoce; medido, no mueve nada. Antes
+cada ventana votaba solo por su mejor candidato, y un `Am` largo se partía en cuanto
+una ventana se parecía un pelo más a `C6`
+([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)).
+
+**El diferido no busca la sexta ni los suspendidos** (`ESPECIES_DEL_DIFERIDO`):
+`C6` son las mismas notas que `Am7`, y un suspendido ganaba las ventanas en que la
+tercera se apaga antes. Un `Csus4` tocado sale `C` o `C5`; el en vivo sí los busca.
 
 Y al final, **dos acordes seguidos con la misma fundamental y las notas de uno
 dentro del otro se pegan** —`C#` y `C#5`, `C` y `Cmaj7`— y queda la cifra que más
@@ -166,8 +202,8 @@ ahí y lo que sale son símbolos.
 
 El mismo diferido lee lo que se graba o se sube para pedir ideas
 ([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)), y por eso
-lo leído **se revisa antes de pedir**: con guitarras reales acierta entre un 55 y
-un 66 % por tiempo, y eso con una guitarra sola. Una canción con voz y batería se
+lo leído **se revisa antes de pedir**: con guitarras reales acierta entre un 60 y
+un 69 % por tiempo, y eso con una guitarra sola. Una canción con voz y batería se
 lee peor, y la pantalla lo dice. Si el audio está en otra tonalidad que la
 canción, `tonalidadDeLoOido` lo nota por lo que no cabe y lo propone.
 
@@ -257,8 +293,10 @@ uno de verdad —pero no se ha medido con uno de verdad—.
 
 **Lo que no aguanta:** no hay tresillos ni ligaduras en la partitura, así que un
 tresillo cae en la semicorchea más cercana y una nota de más de cuatro pulsos sale
-partida en dos iguales; y la latencia de entrada del
-micro no se descuenta, porque el navegador no la da de forma fiable.
+partida en dos iguales; y con la entrada del navegador la latencia del micro no
+se descuenta, porque el navegador no la da de forma fiable. **Con la de escritorio
+sí**: se sabe, y el compás uno se corre esos milisegundos
+(`state/use-tocar-y-apuntar.ts`, `audio/latencia-conocida.ts`, adr/0157).
 
 ## Limitaciones que hay que asumir
 
@@ -297,7 +335,7 @@ nota lleva sonando limpia un rato, no en el primer análisis.
 
 **La frecuencia de muestreo la decide el navegador.** No se asume 44 100 ni
 48 000: se lee del contexto una vez arrancado y todos los cálculos parten de
-ahí.
+ahí. En el escritorio la decide el aparato, medida al abrir (arriba).
 
 **Por encima del rango detecta un subarmónico, no silencio.** Una señal a
 2000 Hz también es periódica a 1000 Hz, y ese pico sí cae dentro del rango
@@ -378,26 +416,28 @@ está en el [ROADMAP](./ROADMAP.md).
 
 ### Lo medido: qué acorde es
 
-**Con guitarras de verdad, el diferido escribe bien la tríada un 55–60 % del tiempo
+**Con guitarras de verdad, el diferido escribe bien la tríada un 60–69 % del tiempo
 con una acústica**, y casi todo lo que escribe lleva «?». Medido con GuitarSet —seis
 guitarristas, una acústica, un U-87 y la pastilla— y con Guitar-TECHS —una
 eléctrica, acorde a acorde—, por segundos de lo que sonaba
 ([MEDIR.md](./MEDIR.md),
-[adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)):
+[adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)):
 
 | Conjunto                  | Entrada  | Tríada | Exacto | Fallos con ? | Seguro y falso/min |
 | ------------------------- | -------- | ------ | ------ | ------------ | ------------------ |
-| GuitarSet, ajuste (00–03) | U-87     | 55 %   | 41 %   | 99 %         | 0,5                |
-| GuitarSet, ajuste         | Pastilla | 66 %   | 53 %   | 99 %         | 0,3                |
-| GuitarSet, ciego (04–05)  | U-87     | 54 %   | 43 %   | 99 %         | 0,4                |
-| GuitarSet, ciego          | Pastilla | 62 %   | 53 %   | 98 %         | 0,5                |
-| Guitar-TECHS, `P1_chords` | Micro    | 82 %   | 79 %   | 99 %         | 0,1                |
-| Guitar-TECHS              | Directo  | 84 %   | 81 %   | 99 %         | 0,1                |
+| GuitarSet, ajuste (00–03) | U-87     | 60 %   | 48 %   | 97 %         | 0,4                |
+| GuitarSet, ajuste         | Pastilla | 69 %   | 57 %   | 97 %         | 0,3                |
+| Guitar-TECHS, `P1_chords` | Micro    | 94 %   | 90 %   | 99 %         | 0,0                |
+| Guitar-TECHS              | Directo  | 95 %   | 92 %   | 92 %         | 0,2                |
 
-Guitar-TECHS da más porque cada acorde suena solo cuatro segundos: mide si se lee
-un acorde puesto delante, no si se sigue una canción. Se probaron croma NNLS y
-basic-pitch en su lugar, y ninguno gana lo que cuesta. El en vivo no se ha medido
-con estos conjuntos.
+El ciego de GuitarSet (04–05) no tiene fila: se gastó con el motor de antes, que daba
+54 y 62 % ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)),
+y lo de ahora se ajustó sin mirarlo. Guitar-TECHS no se usó para ajustar, y da más
+porque cada acorde suena solo cuatro segundos: mide si se lee un acorde puesto
+delante, no si se sigue una canción. Con el motor de antes daba 82 y 84 %. Se
+probaron croma NNLS y basic-pitch en su lugar, y ninguno gana lo que cuesta; el
+peso del bajo, quitar los transitorios con una mediana (HPSS) y suavizar el croma,
+tampoco. El en vivo no se ha medido con estos conjuntos.
 
 **Con guitarra sintética**, el modelo de armónicos se ajustó así. Estas cifras dicen
 que el modelo es coherente consigo mismo, no que acierte: la sintética tiene justo

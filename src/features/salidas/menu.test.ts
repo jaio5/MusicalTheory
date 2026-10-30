@@ -8,8 +8,8 @@ import type { SalidasRequest } from './peticion';
  * El menú y los motivos del juez que lleva cada salida, con un menú fijo.
  *
  * Qué salidas hay y qué dice de ellas el juez lo decide el dominio, y lo está
- * afinando otra mano; lo que se defiende aquí es cómo se eligen los motivos que se
- * le enseñan al modelo: los que se oyen antes que la aritmética, los que
+ * afinando otra mano; lo que se defiende aquí es qué tres ideas se llevan y cómo se
+ * eligen los motivos de su porqué: los que se oyen antes que la aritmética, los que
  * distinguen a una salida de las demás, uno por enlace y solo los que se sostienen.
  */
 
@@ -20,16 +20,8 @@ vi.mock('@core/music', async (original) => ({
   salidasPosibles: (...args: unknown[]) => salidasPosibles(...args),
 }));
 
-const {
-  lasTresMejores,
-  lineaDeSalida,
-  MAX_CARACTERES_DEL_MENU,
-  MAX_OPCIONES_DEL_MENU,
-  menuDe,
-  PEOR_DE_VERDAD,
-  salidasDe,
-  soloExplica,
-} = await import('./menu');
+const { lasTresMejores, MAX_OPCIONES_DEL_MENU, menuDe, PEOR_DE_VERDAD, salidasDe } =
+  await import('./menu');
 
 const PETICION: SalidasRequest = {
   key: { tonic: 'C', mode: 'major' },
@@ -174,32 +166,25 @@ describe('los motivos de cada salida', () => {
   });
 });
 
-/** La misma petición, con algo pedido: el modelo elige del menú entero. */
-const CON_DIRECTRICES: SalidasRequest = { ...PETICION, directrices: 'más triste' };
-
 describe('el menú', () => {
-  it('con directrices, seis como mucho, y las mismas sin motivos para el contrato', () => {
-    salidasPosibles.mockReturnValue(Array.from({ length: 9 }, (_, i) => salida(`s${i}`)));
-
-    expect(soloExplica(CON_DIRECTRICES)).toBe(false);
-    expect(salidasDe(CON_DIRECTRICES)).toHaveLength(MAX_OPCIONES_DEL_MENU);
-    expect(salidasDe(CON_DIRECTRICES)).toEqual(menuDe(CON_DIRECTRICES).map((o) => o.salida));
-  });
-
   /**
-   * **Sin directrices el modelo no elige: explica.** Eligiendo entre seis sacaba
-   * menos nota que el juez solo, porque se iba a una de la cuarta a la sexta; el
-   * menú son entonces las tres mejores, numeradas del uno al tres.
+   * **Las ideas las elige el dominio** (adr/0155): las tres mejores, del uno al tres,
+   * con directrices o sin ellas. Cuando elegía el modelo, con directrices veía seis.
    */
-  it('sin directrices, las tres mejores, del uno al tres, y las mismas para el contrato', () => {
+  it('las tres mejores, del uno al tres, con directrices o sin ellas', () => {
     salidasPosibles.mockReturnValue(MENU_VARIADO);
     const tuya = { ...PETICION, progression: TUYO };
 
-    expect(soloExplica(tuya)).toBe(true);
     expect(salidasDe(tuya)).toEqual([MENU_VARIADO[0], MENU_VARIADO[2], MENU_VARIADO[3]]);
     expect(salidasDe(tuya)).toEqual(menuDe(tuya).map((o) => o.salida));
-    // Con directrices, el menú entero por su orden.
-    expect(salidasDe({ ...tuya, directrices: 'más triste' })).toEqual(MENU_VARIADO);
+    expect(salidasDe({ ...tuya, directrices: 'más triste' })).toEqual(salidasDe(tuya));
+  });
+
+  it('se escogen entre las seis primeras del juez', () => {
+    salidasPosibles.mockReturnValue(Array.from({ length: 9 }, (_, i) => salida(`s${i}`)));
+
+    expect(MAX_OPCIONES_DEL_MENU).toBe(6);
+    expect(salidasDe(PETICION).map((s) => s.nombre)).toEqual(['s0', 's1', 's2']);
   });
 
   /** Los motivos, contra las seis: una salida se cuenta igual en los dos menús. */
@@ -221,34 +206,6 @@ describe('el menú', () => {
       ['Los acordes nuevos duran 4 pulsos.'],
       ['Los acordes nuevos duran 4 pulsos.'],
     ]);
-  });
-
-  it('lo que no cabe en su sitio se corta por el final', () => {
-    const larga = (i: number) =>
-      salida(`s${i} ${'x'.repeat(180)}`, [
-        c('estilo', 0.9, `${'e'.repeat(150)} ${i}.`),
-        c('cadencia', 0.8, `${'k'.repeat(150)} ${i}.`),
-      ]);
-    salidasPosibles.mockReturnValue(Array.from({ length: 6 }, (_, i) => larga(i)));
-
-    const menu = menuDe(CON_DIRECTRICES);
-    const ocupa = menu.reduce(
-      (total, { salida: s, motivos }, i) => total + lineaDeSalida(s, i + 1, motivos).length + 1,
-      0,
-    );
-
-    expect(menu.length).toBeLessThan(6);
-    expect(menu.map((o) => o.salida.nombre)).toEqual(
-      Array.from({ length: menu.length }, (_, i) => larga(i).nombre),
-    );
-    expect(ocupa).toBeLessThanOrEqual(MAX_CARACTERES_DEL_MENU);
-  });
-
-  it('una línea sin motivos no lleva su «Por qué»', () => {
-    expect(lineaDeSalida(salida('una'), 1)).toBe('1. rearmonizar: Hace una. [oscurece, abierto]');
-    expect(lineaDeSalida(salida('una'), 2, ['Uno.', 'Dos.'])).toBe(
-      '2. rearmonizar: Hace una. [oscurece, abierto] Por qué: Uno. Dos.',
-    );
   });
 });
 

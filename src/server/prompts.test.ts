@@ -3,13 +3,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_QUESTION_LENGTH, MAX_SALIDAS, TOKEN_BUDGETS } from '@core/billing';
+import { MAX_QUESTION_LENGTH, TOKEN_BUDGETS } from '@core/billing';
 import {
   COURSES,
   degreesFor,
   GLOSSARY,
   keyChordTable,
-  MAX_SALIDAS_POSIBLES,
   SHARP_NAMES,
   SCALE_IDS,
   theoryReference,
@@ -27,8 +26,6 @@ import {
   lineaDeTema,
   RECORDATORIO_DE_LA_PREGUNTA,
   TEACHER_SYSTEM_PROMPT,
-  salidasSchema,
-  SALIDAS_SYSTEM_PROMPT,
 } from './prompts';
 
 /**
@@ -68,13 +65,6 @@ function estimatedTokens(...texts: readonly string[]): number {
 function schemaText(schema: unknown): string {
   return JSON.stringify(schema);
 }
-
-/**
- * El esquema de salidas más largo de los que se pueden mandar: el del menú más
- * largo, porque el enumerado del número tiene tantos valores como salidas. Se
- * calcula en vez de escribirse.
- */
-const SALIDAS_SCHEMA_MAS_LARGO = schemaText(salidasSchema(MAX_SALIDAS_POSIBLES));
 
 /** El más largo de varios textos. */
 function elMasLargo(textos: readonly string[]): string {
@@ -159,135 +149,6 @@ describe('los topes de salida', () => {
   });
 });
 
-/**
- * **El peor prompt de verdad de las salidas no se mide aquí**, y no por descuido:
- * lo arma `features/salidas/prompt.ts`, que esta capa no puede abrir —la regla
- * 5—. El estimado que había aquí sumaba la progresión, los movimientos y los
- * grados, y se dejaba fuera el mapa de saltos, las cadencias, las directrices y
- * los ejemplos de retocar: decía que cabía mientras el peor prompt real rondaba
- * los 1.950 tokens. Ahora lo mide `app/api/salidas/presupuesto.test.ts`, que ve
- * las dos capas y construye el peor caso con las piezas de verdad.
- *
- * Aquí queda lo que sí se ve desde aquí: el prompt de sistema y el esquema, que
- * van en todas.
- */
-describe('el presupuesto de tokens de las versiones', () => {
-  it('el prompt de sistema y el esquema dejan holgura para el menú', () => {
-    const estimado = estimatedTokens(SALIDAS_SYSTEM_PROMPT, SALIDAS_SCHEMA_MAS_LARGO);
-
-    expect(estimado).toBeLessThan(TOKEN_BUDGETS.salidas.input * 0.5);
-  });
-
-  it('hay sitio de salida para tres salidas con su título y su porqué', () => {
-    // Cada una es un número, un título de sesenta caracteres y un porqué de
-    // doscientos: unos 90 tokens con el JSON. El tope de 900 venía de cuando se
-    // devolvían treinta y dos compases por salida, y bajarlo cambia los cupos:
-    // eso no se decide aquí.
-    // Sesenta y doscientos son los topes del contrato (`features/salidas`), que
-    // desde aquí no se puede abrir.
-    const porSalida = Math.ceil((60 + 200 + 40) / CHARS_PER_TOKEN);
-    expect(TOKEN_BUDGETS.salidas.output).toBeGreaterThanOrEqual(MAX_SALIDAS * porSalida);
-  });
-
-  it('una tanda de versiones es lo más caro que se puede pedir', () => {
-    // Si dejara de serlo, `worstFeature` estaría calculando el cupo de Medio y
-    // Pro con la petición equivocada y el margen saldría
-    // mal.
-    const versiones = TOKEN_BUDGETS.salidas;
-    const profesor = TOKEN_BUDGETS.profesor;
-    expect(versiones.input + versiones.output).toBeGreaterThan(profesor.input + profesor.output);
-  });
-});
-
-/**
- * El modelo elige del menú: cada salida es un número, un título y un porqué. El
- * esquema lo exige porque el validador lo exige: lo que el esquema no pide, el
- * modelo no lo pone.
- */
-describe('el esquema de las salidas', () => {
-  /** Lo que se pide de una salida. */
-  function salida(opciones: number) {
-    const schema = salidasSchema(opciones) as {
-      properties: {
-        versions: {
-          minItems: number;
-          maxItems: number;
-          items: { properties: Record<string, Record<string, unknown>>; required: string[] };
-        };
-      };
-    };
-    return schema.properties.versions;
-  }
-
-  it('el número es un enumerado de uno a cuantas haya: no puede elegir una que no está', () => {
-    expect(salida(5).items.properties['opcion']).toEqual({
-      type: 'integer',
-      enum: [1, 2, 3, 4, 5],
-    });
-  });
-
-  it('va primero, y lo demás es obligatorio: decide cuál antes de decir por qué', () => {
-    const { items } = salida(3);
-
-    expect(Object.keys(items.properties)).toEqual(['opcion', 'title', 'why']);
-    expect(items.required).toEqual(['opcion', 'title', 'why']);
-  });
-
-  it('de una a tres salidas cuando elige', () => {
-    expect(salida(9)).toMatchObject({ minItems: 1, maxItems: MAX_SALIDAS });
-  });
-
-  /**
-   * Cuando solo explica, el menú son las tres mejores y las cuenta todas: una que
-   * se callara sería una de las tres mejores que no llega a la pantalla.
-   */
-  it('cuando las explica, todas las del menú, y nunca más de tres ni un suelo vacío', () => {
-    const todas = (opciones: number) =>
-      (salidasSchema(opciones, true) as { properties: { versions: { minItems: number } } })
-        .properties.versions.minItems;
-
-    expect(todas(3)).toBe(3);
-    expect(todas(2)).toBe(2);
-    expect(todas(9)).toBe(MAX_SALIDAS);
-    expect(todas(0)).toBe(1);
-  });
-
-  it('un menú vacío no deja un enumerado vacío, que no es un esquema', () => {
-    expect(salida(0).items.properties['opcion']?.['enum']).toEqual([1]);
-  });
-});
-
-/**
- * Lo que el prompt de sistema de las salidas le dice al modelo y no le dice nadie
- * más: qué quiere decir cada color —las líneas del menú solo dicen la palabra—, que
- * el porqué cuenta el «Por qué» del juez y que las directrices son un dato. Que el
- * menú va ordenado, que sin directrices se cuentan todas y que con ellas se eligen
- * hasta tres lo dice el prompt de cada petición en su última línea
- * (`features/salidas/prompt.ts`) y lo obliga el esquema.
- */
-describe('el prompt de sistema de las salidas', () => {
-  it('pide el número de la salida, y no repite lo que ya dicen el prompt y el esquema', () => {
-    expect(SALIDAS_SYSTEM_PROMPT).toMatch(/pon su numero en\s+opcion/u);
-    expect(SALIDAS_SYSTEM_PROMPT).not.toMatch(/cuentalas todas/u);
-    expect(SALIDAS_SYSTEM_PROMPT).not.toMatch(/hasta tres/u);
-    expect(SALIDAS_SYSTEM_PROMPT).not.toMatch(/de mas a menos/u);
-  });
-
-  it('explica una vez los colores que el menú dice en una palabra', () => {
-    for (const color of ['oscurece', 'aclara', 'prestado', 'abierto']) {
-      expect(SALIDAS_SYSTEM_PROMPT).toContain(color);
-    }
-  });
-
-  it('pide que el porqué cuente el del juez, y lo de siempre sobre lo dudoso y el cierre', () => {
-    expect(SALIDAS_SYSTEM_PROMPT).toContain('Por que');
-    // La marca con su clave, y que solo la cierra la misma (adr/0115).
-    expect(SALIDAS_SYSTEM_PROMPT).toMatch(/entre dos ###DIRECTRICES-clave###\s+iguales/u);
-    expect(SALIDAS_SYSTEM_PROMPT).toMatch(/Un\s+compas con \?/u);
-    expect(SALIDAS_SYSTEM_PROMPT).toMatch(/no digas que\s+cierra/u);
-  });
-});
-
 describe('la puerta del modelo', () => {
   /**
    * `hasModelKey` estuvo escrita y sin llamar desde la fase 5, y su ausencia
@@ -314,7 +175,9 @@ describe('la puerta del modelo', () => {
 
       expect(codigo, `${ruta} llama a spendAi sin pasar por la puerta`).not.toContain('spendAi');
       expect(codigo, `${ruta} llama al modelo por su cuenta`).not.toContain('askModel(');
-      expect(codigo, `${ruta} no usa el cuerpo común`).toContain('responderConModelo');
+      expect(codigo, `${ruta} no usa el cuerpo común`).toMatch(
+        /responderConModelo|responderConElDominio/u,
+      );
     }
   });
 
@@ -328,6 +191,18 @@ describe('la puerta del modelo', () => {
     expect(puerta, 'habla con el modelo antes de abrir la puerta').toBeLessThan(modelo);
     // Y el cuerpo no llama al modelo por otro sitio que por el bucle de los intentos.
     expect(codigo).not.toContain('askModel(');
+  });
+
+  // La ruta que contesta el dominio (adr/0155) solo llama al modelo para leer, y
+  // también después de su puerta.
+  it('el cuerpo del dominio pasa por la puerta antes de leer con el modelo', () => {
+    const codigo = readFileSync(fileURLToPath(new URL('./ai-route.ts', import.meta.url)), 'utf8');
+    const delDominio = codigo.slice(codigo.indexOf('export async function responderConElDominio'));
+    const puerta = delDominio.indexOf('await abrirPuertaDeIa(');
+    const lectura = delDominio.indexOf('await ruta.preparar(');
+
+    expect(puerta).toBeGreaterThan(-1);
+    expect(lectura).toBeGreaterThan(puerta);
   });
 
   it('el bucle de los intentos es el único que llama al modelo', () => {

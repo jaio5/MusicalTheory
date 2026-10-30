@@ -9,8 +9,9 @@ mástil, el metrónomo, los acordes, las formas, el camino de progresiones y la
 grabación **pasan enteros en el navegador de quien toca**: el servidor manda unos
 ficheros y se desentiende. Eso es gratis y lo va a seguir siendo.
 
-Lo que cuesta dinero es la IA. Cada pregunta al profesor y cada tanda de salidas es
-una llamada al modelo que se paga por tokens, y hasta ahora la única defensa eran
+Lo que cuesta dinero es la IA. Cada pregunta al profesor es una llamada al modelo
+que se paga por tokens, y pedir ideas en componer lo es solo cuando escribes cómo
+quieres que suene y el diccionario no lo entiende, y hasta ahora la única defensa eran
 diez peticiones por minuto y dirección: suficiente para que nadie machaque el
 botón, inútil para que nadie se pase la tarde gastando. Con la clave puesta en un
 sitio público, cualquiera que entre gasta de la misma cuenta.
@@ -23,21 +24,21 @@ y cuánto**, no funciones de la guitarra.
 Lo que hay aquí escrito sale de `src/core/billing/plans.ts`. Si los dos no
 coinciden, manda el código y este documento está mal.
 
-|                                | Sin plan | Básico  | Medio   |
-| ------------------------------ | -------- | ------- | ------- |
-| Al mes                         | 0 €      | 4,99 €  | 9,99 €  |
-| O al año (dos meses gratis)    | —        | 49,90 € | 99,90 € |
-| Preguntar al profesor          | sí       | sí      | sí      |
-| Grado Elemental (4 cursos)     | sí       | sí      | sí      |
-| Grado Profesional (6 cursos)   | —        | sí      | sí      |
-| Avance guardado en la cuenta   | —        | sí      | sí      |
-| Repaso de lo que fallaste      | —        | sí      | sí      |
-| Tu canción en este navegador   | sí       | sí      | sí      |
-| Tus canciones en la cuenta     | —        | sí      | sí      |
-| Ideas para tu canción          | —        | —       | sí      |
-| El profesor sabe por dónde vas | —        | —       | sí      |
-| Preguntas al profesor al mes   | 15       | 96      | 193     |
-| Preguntas que gasta una salida | —        | —       | 3       |
+|                                            | Sin plan | Básico  | Medio   |
+| ------------------------------------------ | -------- | ------- | ------- |
+| Al mes                                     | 0 €      | 4,99 €  | 9,99 €  |
+| O al año (dos meses gratis)                | —        | 49,90 € | 99,90 € |
+| Preguntar al profesor                      | sí       | sí      | sí      |
+| Grado Elemental (4 cursos)                 | sí       | sí      | sí      |
+| Grado Profesional (6 cursos)               | —        | sí      | sí      |
+| Avance guardado en la cuenta               | —        | sí      | sí      |
+| Repaso de lo que fallaste                  | —        | sí      | sí      |
+| Tu canción en este navegador               | sí       | sí      | sí      |
+| Tus canciones en la cuenta                 | —        | sí      | sí      |
+| Ideas para tu canción                      | —        | —       | sí      |
+| El profesor sabe por dónde vas             | —        | —       | sí      |
+| Preguntas al profesor al mes               | 15       | 96      | 193     |
+| Preguntas que gasta leer tu texto en Ideas | —        | —       | 1       |
 
 **La canción vive en este navegador, con plan o sin él**
 ([adr/0118](./adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)): el lienzo se
@@ -45,6 +46,11 @@ guarda solo en IndexedDB, y quien no paga se lo puede llevar en MIDI o en una co
 `.caos.json`. Lo que pide plan es guardarla **también en la cuenta**, con nombre, para
 abrirla desde otro aparato. La capacidad que abre las salidas se llama `'salidas'`
 (antes `'versiones'`, adr/0124); no se guarda en la base, así que no hubo migración.
+
+**Pedir ideas no gasta cupo** ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
+las elige el dominio. Lo único que gasta es que la IA lea lo que escribes en «Cómo
+quieres que suene» cuando el diccionario no lo entiende —«como Coldplay»—, y gasta
+una pregunta.
 
 **Los cupos de esas dos últimas filas no están escritos en ninguna parte: se
 calculan.** Son los que salen con `claude-sonnet-5-5`, que es el modelo por defecto
@@ -91,25 +97,32 @@ Todo lo demás —afinador, rueda, mástil, metrónomo, acordes, grabación, el 
 Elemental entero— sigue funcionando sin entrar.
 
 **Cada escalón de pago trae una cosa que el anterior no.** Básico abre el temario
-entero, el repaso y guardar tus canciones; Medio añade la IA que acompaña mientras
-compones: las salidas y un profesor que sabe qué llevas hecho. Un escalón que solo
+entero, el repaso y guardar tus canciones; Medio añade lo que acompaña mientras
+compones: las ideas para tu canción, que entienden con IA cómo quieres que suene, y
+un profesor que sabe qué llevas hecho. Un escalón que solo
 suba el cupo no se entiende: quien lo mira tiene que poder decir en una frase por qué
 pagaría el siguiente.
 
-**Las salidas empiezan en Medio, y son lo más caro que hay.** Estuvieron en Pro
-mientras Medio tenía las ideas; al retirarse las ideas, Medio se quedaba igual que
-Básico y las salidas bajaron un escalón
-([adr/0066](./adr/0066-las-ideas-se-retiran-y-las-salidas-bajan-a-medio.md)). Cada
-tanda manda la progresión entera y devuelve tres progresiones enteras con su porqué,
-así que cuesta más del doble que una pregunta al profesor. Es también lo que más
-trabajo de dominio lleva detrás: lo que devuelve el modelo se comprueba movimiento a
-movimiento antes de enseñarse.
+**Las ideas empiezan en Medio.** Estuvieron en Pro mientras Medio tenía otras ideas,
+ya retiradas, y bajaron un escalón
+([adr/0066](./adr/0066-las-ideas-se-retiran-y-las-salidas-bajan-a-medio.md)). Fueron lo
+más caro que había: un modelo elegía tres de un menú del dominio, en dos llamadas
+largas. **Desde el [adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)
+las elige el dominio**, porque medido elegía igual o mejor, y la IA solo lee tu texto
+libre como una etiqueta del catálogo. Lo que Medio da ya no es «que elija una IA»,
+sino las ideas del dominio ordenadas por lo que pides y que lo que escribes se
+entienda aunque nombre un artista. **Lo que sigue pidiendo el plan es la
+capacidad**: sin él, la pantalla enseña una idea de ejemplo
+([adr/0153](./adr/0153-ideas-es-un-espacio-de-componer.md)).
 
-**El cupo se cuenta en preguntas al profesor, y una salida gasta tres.** Es un solo
-cupo, compartido: quien tiene Medio puede hacer 193 preguntas, o 64 salidas, o
-cualquier mezcla. Dividir entre la petición más cara, como se hacía, dejó a Medio con
-menos que Básico en cuanto las salidas bajaron a Medio
-([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
+**El cupo se cuenta en preguntas al profesor, y lo que cuesta más gasta más de
+una.** Es un solo cupo, compartido. Dividir entre la petición más cara, como se
+hacía, dejó a Medio con menos que Básico en cuanto las salidas bajaron a Medio
+([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)). Hoy nada cuesta más que
+una pregunta: leer tu texto en Ideas cuesta menos y gasta una, redondeada hacia
+arriba, y pedir ideas sin texto, o con uno que entiende el diccionario, no gasta nada.
+Cuando un modelo las elegía, una tanda gastaba tres: Medio daba 193 preguntas o 64
+tandas.
 
 **El Grado Profesional va con plan.** Es la parte del temario que explica la teoría
 que la pantalla de componer usa sin explicar, y es la que costó escribir. El
@@ -355,21 +368,21 @@ lo que gasta una petición = su coste / coste de una pregunta, hacia arriba
     y 6,14 € en Medio frente a 7,14.
 - **El peor caso, no el típico.** Quien quiera gastar gastará el máximo, así que el
   cupo cuadra con el máximo: gastado entero en lo más caro, no pasa del presupuesto.
-  Lo garantiza redondear hacia arriba lo que gasta cada petición —una salida cuesta
-  2,08 preguntas y gasta 3—. Calcularlo sobre el gasto medio funciona hasta que
+  Lo garantiza redondear hacia arriba lo que gasta cada petición —leer tu texto en
+  Ideas cuesta 0,15 preguntas y gasta 1—. Calcularlo sobre el gasto medio funciona hasta que
   aparece el primer usuario que aprieta.
 - **El tope de salida no es una estimación**: es el `max_tokens` que imponen las
   rutas, leído del mismo sitio que el cálculo. Escritos por separado se separarían.
   **Y en los modelos que no dejan apagar el pensamiento lleva una reserva de 1.024
   tokens para pensar**, que el coste paga entera: lo que piensan se cobra como salida
   y cuenta dentro del tope.
-- **Una tanda de salidas son tres llamadas en el peor caso**: la traducción de tus
+- **Una petición de ideas es como mucho una llamada**: la traducción de tus
   directrices a una etiqueta (400 tokens de entrada y 16 de salida,
-  `PRESUPUESTO_DE_LA_INSPIRACION`) y los dos intentos. Con un modelo que no apaga el
-  pensamiento, los 16 llevan detrás la reserva entera de 1.024, y es lo que pesa:
-  con Fable 5.1 la traducción sola cuesta 5,6 cts. Va dentro del peor caso de las
-  salidas (`traduccionMicros`), con el que se reserva el techo y se calculan los
-  cupos ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)).
+  `TOKEN_BUDGETS.salidas`), que no se reintenta
+  (`LLAMADAS_POR_PETICION`). Con un modelo que no apaga el pensamiento, los 16 llevan
+  detrás la reserva entera de 1.024, y es lo que pesa: con Fable 5.1 cuesta 6,08 cts.
+  Sin texto, o con uno que lee el diccionario, no hay llamada ni gasto
+  ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
 - **El texto libre se cuenta en su peor alfabeto.** La pregunta y las directrices se
   medían como castellano, a 3,2 caracteres por token: 75 tokens. Con caracteres chinos
   o yi eran hasta 587, y el cupo no los pagaba. Un token es al menos un byte, y el
@@ -388,8 +401,8 @@ Con eso, y los precios de la API a 7 de octubre de 2026 (entrada/salida por mill
 | ------------------------ | ------------------- | ----------------- | --------------- | ----------------- | ------------------- |
 | Pensamiento              | se apaga            | no piensa         | se apaga        | no se apaga       | no se apaga         |
 | Una pregunta al profesor | 1,27 cts            | 0,64 cts          | 3,18 cts        | 6,64 cts          | 16,60 cts           |
-| Una tanda de salidas     | 2,65 cts            | 1,32 cts          | 6,62 cts        | 11,44 cts         | 28,60 cts           |
-| Una salida gasta         | 3 preguntas         | 3                 | 3               | 2                 | 2                   |
+| Leer tu texto en Ideas   | 0,19 cts            | 0,10 cts          | 0,48 cts        | 2,43 cts          | 6,08 cts            |
+| Leerlo gasta             | 1 pregunta          | 1                 | 1               | 1                 | 1                   |
 | Básico                   | 96/mes · 16/día     | 192 · 31          | 38 · 7          | 18 · 3            | 7 · 2               |
 | Medio                    | 193/mes · 32/día    | 386 · 63          | 77 · 13         | 36 · 6            | 14 · 3              |
 
@@ -402,11 +415,11 @@ preguntas al mes y Medio 148; con el margen contado bien, Opus 5 daría 45 y 90,
 el texto libre en su peor alfabeto, 38 y 77. El cambio a Sonnet 5.5 es lo que deja los
 cupos por encima de los de antes con el margen de verdad ([adr/0103](./adr/0103-los-modelos-vigentes-y-el-de-por-defecto.md)).
 
-**Los números de la tabla son preguntas, no peticiones.** Si el cupo se dividiera
-entre la pregunta y cada salida gastara una sola, el plan prometería un número que el
-dinero no paga: es exactamente el fallo que este fichero vino a arreglar. Por eso lo
-caro gasta más de una, y un test comprueba que gastar el cupo entero en salidas no
-pasa del presupuesto con ningún modelo ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
+**Los números de la tabla son preguntas, no peticiones.** Si lo caro gastara una sola,
+el plan prometería un número que el dinero no paga: es exactamente el fallo que este
+fichero vino a arreglar. Por eso lo caro gasta más de una, y un test comprueba que
+gastar el cupo entero en leer textos de Ideas no pasa del presupuesto con ningún
+modelo ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
 
 **Cambiar `ANTHROPIC_MODEL` (o `OPENAI_MODEL`) multiplica los cupos sin tocar una línea de código**, y
 la pantalla enseña los del modelo que haya puesto. Es potente y es un cañón: bajar de

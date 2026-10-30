@@ -21,7 +21,6 @@ vi.mock('@core/music', async (original) => ({
 }));
 
 const { loQueNoEsta, validateSalidas } = await import('./contract');
-const { MAX_CARACTERES_DEL_MENU, salidasDe } = await import('./menu');
 
 const PETICION: SalidasRequest = {
   key: { tonic: 'C', mode: 'major' },
@@ -105,22 +104,5 @@ describe('la especie de lo que vuelve', () => {
         especies: ['major7', 'dominant7', null, 'minor7'],
       }),
     );
-  });
-});
-
-/**
- * El menú tiene sitio en el prompt, y lo que no cabe no entra: ni se le enseña al
- * modelo ni se valida, que son la misma lista.
- */
-describe('lo que cabe en el menú', () => {
-  it('se cortan las que no caben, y las que caben van en su orden', () => {
-    const larga: Music.SalidaPosible = { ...MENU[0]!, que: 'x'.repeat(190) };
-    salidasPosibles.mockReturnValue(Array.from({ length: 9 }, () => larga));
-
-    const caben = salidasDe(PETICION);
-
-    expect(caben.length).toBeGreaterThan(0);
-    expect(caben.length).toBeLessThan(9);
-    expect(caben.length * 200).toBeLessThanOrEqual(MAX_CARACTERES_DEL_MENU + 200);
   });
 });

@@ -89,6 +89,17 @@ describe('La ventana de usuario', () => {
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Entrar');
     expect(screen.queryByText('Medallas')).not.toBeInTheDocument();
+    expect(screen.getByText(/Sin cuenta todo funciona/)).toBeInTheDocument();
+  });
+
+  // Sin cuentas en esta copia, el formulario ya dice que no las hay y que el avance
+  // se queda en el navegador: la línea de arriba lo repetía.
+  it('sin cuentas en esta copia, se dice una vez', () => {
+    pintar(ANONYMOUS, false);
+
+    expect(screen.getByText('Aquí no hay cuentas configuradas')).toBeInTheDocument();
+    expect(screen.queryByText(/Sin cuenta todo funciona/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/en este navegador/)).toHaveLength(1);
   });
 });
 
@@ -154,11 +165,13 @@ describe('la suscripción', () => {
     expect(screen.getByText(/^\d+ preguntas al profesor al mes/)).toBeInTheDocument();
   });
 
-  // Medio tiene salidas, y el cupo dice cuántas preguntas gasta una (adr/0067).
-  it('con salidas en el plan, dice cuántas preguntas gasta una', () => {
+  // Medio tiene ideas, y el cupo dice cuándo gastan (adr/0067, adr/0155).
+  it('con ideas en el plan, dice cuándo gastan', () => {
     pintar(DENTRO);
 
-    expect(screen.getByText(/este mes; una salida gasta 3$/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/este mes; las ideas solo gastan una cuando la IA lee lo que escribes$/),
+    ).toBeInTheDocument();
   });
 });
 

@@ -103,9 +103,19 @@ export function ReviewSession({
     // iban por arriba y **no había forma de empezar un repaso**. Lo cazó la
     // sonda del skill `arrancar`, cinco elementos inalcanzables. Con el margen,
     // cuando sobra sitio baja y cuando falta se queda arriba y se desplaza.
+    //
+    // **Con el relleno de la columna a los lados** (`px-4`, el mismo `p-4` de los
+    // otros estados). `CuatroTonalidades` no lleva el suyo porque cuenta con el
+    // del panel que la contiene, y aquí no había panel: a 390 los cuatro botones
+    // iban de canto a canto, a cuatro píxeles del borde de la pantalla.
+    //
+    // **Desde `lg`, arriba.** Abajo es para el pulgar, con la rueda en la franja
+    // de encima; desde `lg` la rueda está en la columna de al lado y lo de aquí
+    // eran 700 px de columna vacía con los cuatro botones al fondo, lejos de todo
+    // lo que se mira.
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="mt-auto">
+        <div className="mt-auto px-4 lg:mt-0 lg:pt-4">
           <CuatroTonalidades>Elige una tonalidad para repasar:</CuatroTonalidades>
         </div>
       </div>

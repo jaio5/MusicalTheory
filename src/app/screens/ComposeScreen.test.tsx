@@ -1752,7 +1752,7 @@ describe('El espacio de ideas', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ideas' }));
 
     // Con lo escrito, lo que se graba y lo que se sube (adr/0154).
-    expect(screen.getByText('Aquí van las ideas, Grabarla ahora, Subir un audio')).toBeVisible();
+    expect(screen.getByText('Aquí van las ideas, Grabarla, Subir un audio')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Qué se ve' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Escuchar la canción' })).not.toBeInTheDocument();
   });

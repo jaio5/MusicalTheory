@@ -7,7 +7,7 @@
  * cada export en vez de `export *`: lo que no está en esta lista no sale de
  * `salidas/`, y `@core/music` lo reexporta tal cual (adr/0124).
  */
-export { conAcordes, type Consejo, consejoDe, tituloEnLlano } from './consejo';
+export { conAcordes, type Consejo, consejoDe, tituloEnLlano, titulosEnLlano } from './consejo';
 export { type ContextoDeSalidas, type NotaDelCompas } from './contexto';
 export {
   conLaInspiracion,

@@ -102,8 +102,8 @@ describe('las formas de cada acorde', () => {
     const solos = fila('C', 'D9', 'C').map((acorde) =>
       voicingToText(chordVoicings(acorde.root, relativeIntervals(acorde), { limit: 6 })[0]!),
     );
-    // Cada uno por separado: C al aire, D9 en el 5 y vuelta al aire.
-    expect(solos).toEqual(['x32010', 'x57570', 'x32010']);
+    // Cada uno por separado: C al aire, D9 en el 3 y vuelta al aire.
+    expect(solos).toEqual(['x32010', 'x54530', 'x32010']);
     const tab = digitarAcordes(fila('C', 'D9', 'C'));
     const posiciones = tab.acordes.map((acorde) => acorde.posicion);
     const salto = (lista: number[]) =>
@@ -240,7 +240,8 @@ describe('todo acorde de las 24 tonalidades se toca', () => {
             const pisadas = trastes!.filter(
               (traste): traste is number => traste !== null && traste > 0,
             );
-            // Cuatro dedos, cuatro trastes, la fundamental abajo y todas sus notas.
+            // Cuatro dedos, cuatro trastes, la fundamental abajo y todas sus notas;
+            // en una cuatríada la quinta puede faltar, como en C7 x32310.
             expect(dedos(trastes!, digitado!.cejilla !== null), que).toBeLessThanOrEqual(4);
             if (pisadas.length > 0) {
               expect(Math.max(...pisadas) - Math.min(...pisadas), que).toBeLessThan(4);
@@ -249,7 +250,11 @@ describe('todo acorde de las 24 tonalidades se toca', () => {
               traste === null ? [] : [midiToPitchClass(STANDARD_TUNING[i]!.midi + traste)],
             );
             expect(suenan[0], que).toBe(acorde.root);
-            expect(new Set(suenan), que).toEqual(new Set(acorde.notes));
+            const quinta = (acorde.root + 7) % 12;
+            const quePide = acorde.notes.filter(
+              (nota) => acorde.notes.length < 4 || nota !== quinta || suenan.includes(nota),
+            );
+            expect(new Set(suenan), que).toEqual(new Set(quePide));
           }
         }
       });

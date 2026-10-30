@@ -12,9 +12,7 @@
  * la pantalla lo pide con `import()` cuando hace falta.
  */
 
-import { tituloEnLlano } from '@core/music';
-
-import { validateSalidas, type SalidaPropuesta } from './contract';
+import { tituloDe, validateSalidas, type SalidaPropuesta } from './contract';
 import { salidasDe } from './menu';
 import type { SalidasRequest } from './peticion';
 
@@ -27,9 +25,8 @@ export function ideaDeEjemplo(peticion: SalidasRequest): SalidaPropuesta | null 
   // Por el mismo validador que lo que contesta la ruta: así el ejemplo lleva el
   // título, el consejo y los colores que llevaría una idea pedida.
   const [idea] = validateSalidas(
-    { versions: [{ opcion: 1, title: tituloEnLlano(mejor), why: mejor.que }] },
+    { versions: [{ opcion: 1, title: tituloDe(mejor, peticion), why: mejor.que }] },
     peticion,
-    { origen: 'dominio' },
   );
   /* v8 ignore next -- lo que sale del menú pasa el validador por construcción */
   return idea ?? null;

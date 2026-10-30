@@ -5,29 +5,26 @@ import {
   porQueNoValeLaPeticion,
   salidasError,
 } from '@features/salidas/contract';
-import { responderConModelo } from '@server/ai-route';
+import { responderConElDominio } from '@server/ai-route';
 import { SlidingWindowRateLimiter } from '@server/rate-limit';
 
-import { SALIDAS, SALIDAS_DE_LA_RUTA } from './salidas';
+import { SALIDAS } from './salidas';
 
 /**
- * Route handler de las salidas. Como el del profesor: el SDK y la clave solo se
- * importan aquí, porque desde un componente el bundler se los llevaría al
- * navegador.
+ * Route handler de las salidas: las ideas de «Ideas» en `/componer`.
  *
  * **Lo que sube son grados y pulsos**, y su contexto en símbolos: la especie de
- * cada compás, las alturas del punteo que suenan encima, el estilo y el compás. Ni
- * una muestra de audio, aunque lo que hay
- * detrás se llame «grabar un trozo»: la aplicación ya sabe qué acorde suena, así
- * que grabar es apuntar símbolos. Es lo que mantiene en pie la regla 4 de la
- * arquitectura y lo que hace que esto cueste céntimos en vez de euros.
+ * cada compás, las alturas del punteo que suenan encima, el estilo y el compás, y
+ * el texto libre de «Cómo quieres que suene». Ni una muestra de audio: lo que se
+ * graba o se sube se analiza en el navegador y viajan sus grados (adr/0154). Es lo
+ * que mantiene en pie la regla 4 de la arquitectura.
  *
- * Es la petición más cara de las dos, y entra en el plan Medio (adr/0066). El contrato
- * completo está en docs/AI.md.
- *
- * **Las salidas las construye el dominio y el modelo elige**: el prompt lleva el
- * menú numerado (`salidasPosibles`) y lo que vuelve es un número, un título y un
- * porqué por salida. Eso está en `salidas.ts`; aquí queda lo que es de HTTP.
+ * **Las ideas las elige el dominio, y la IA solo entiende lo que escribes**
+ * (adr/0155): contesta siempre el dominio (`respuestaDelDominio`), y el modelo
+ * solo se llama para leer tus directrices cuando el diccionario no las entiende
+ * (`traducirInspiracion`). Sin texto libre, o con uno que el diccionario lee, no
+ * se llama a ningún modelo ni se gasta cupo. Pedirlas es del plan Medio
+ * (adr/0066). El contrato completo está en docs/AI.md.
  */
 
 export const runtime = 'nodejs';
@@ -36,18 +33,15 @@ export const runtime = 'nodejs';
 const limiter = new SlidingWindowRateLimiter();
 
 export async function POST(request: Request): Promise<NextResponse> {
-  return responderConModelo(request, {
+  return responderConElDominio(request, {
     limiter,
     error: salidasError,
     puerta: { feature: 'salidas', loQueEs: 'Las ideas para tu canción', plural: true },
     parse: parseSalidasRequest,
     // Treinta y un compases y «Continuar» no son «nos falta la progresión».
     porQueNoVale: porQueNoValeLaPeticion,
-    // El prompt, el esquema, el validador y el respaldo, en `salidas.ts`: los usa
-    // tal cual un examen de las salidas, como el del profesor usa `PROFESOR`.
+    // Cuándo hace falta el modelo, cómo se lee el texto libre y lo que contesta el
+    // dominio, en `salidas.ts`: los usa tal cual el examen de las salidas.
     ...SALIDAS,
-    // Sin modelo, sin cupo o con el techo, contesta el dominio solo; y antes de
-    // preguntar, las directrices se leen como una etiqueta (adr/0151).
-    ...SALIDAS_DE_LA_RUTA,
   });
 }

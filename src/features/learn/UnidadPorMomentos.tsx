@@ -9,6 +9,16 @@ import { IconoAcierto } from '@ui/icons';
 import { PresentacionDeUnidad } from './PresentacionDeUnidad';
 import { apuntarSitio, useSitioGuardado } from './sitio-en-la-unidad';
 
+/**
+ * **La fila de momentos recupera el hueco de la derecha del muñeco**
+ * (`HUECO_DEL_TUTOR`). El muñeco flota abajo, así que la primera fila de la columna
+ * nunca está a su altura mientras se lee, y los 68 px que el hueco quita sobre el
+ * `p-4` partían la fila a 390: «3 Prueba» se bajaba sola a otro renglón. Es esa
+ * diferencia en negativo, y desde `lg` no hay nada que recuperar. Vive aquí y no en
+ * `Tutor.tsx`, que trae al profesor y la unidad de tocar no lo lleva.
+ */
+export const FUERA_DEL_HUECO_DEL_TUTOR = '-mr-[calc(4rem+0.25rem)] lg:mr-0';
+
 /** En qué momento de la unidad se está. */
 export type Momento = 'presentacion' | 'teoria' | 'prueba';
 
@@ -84,6 +94,7 @@ export function UnidadPorMomentos({
   teoria,
   prueba,
   queViene = esArpegio(unit) ? QUE_VIENE_EN_UN_ARPEGIO : QUE_VIENE[unit.kind],
+  bajoElTutor = false,
 }: {
   readonly unit: Unit;
   /** Si ya se superó alguna vez: entonces se ofrece ir directo a la prueba. */
@@ -93,6 +104,11 @@ export function UnidadPorMomentos({
   readonly prueba: ReactNode;
   /** Cómo se pone a prueba, si la unidad sabe decirlo mejor que su clase. */
   readonly queViene?: string | undefined;
+  /**
+   * Si la columna lleva el hueco del muñeco (`HUECO_DEL_TUTOR`): entonces la fila
+   * de momentos se sale de él para caber en un renglón.
+   */
+  readonly bajoElTutor?: boolean;
 }) {
   const [momento, setMomento] = useState<Momento>('presentacion');
   // Si ya se ha llegado a las preguntas, para que volver de la teoría diga
@@ -173,7 +189,12 @@ export function UnidadPorMomentos({
 
   return (
     <div className="flex flex-col gap-4">
-      <MomentosDeLaUnidad ref={fila} momentos={momentos} actual={momento} />
+      <MomentosDeLaUnidad
+        ref={fila}
+        momentos={momentos}
+        actual={momento}
+        className={bajoElTutor ? FUERA_DEL_HUECO_DEL_TUTOR : ''}
+      />
 
       {momento === 'presentacion' ? (
         <PresentacionDeUnidad
@@ -240,18 +261,20 @@ function MomentosDeLaUnidad({
   ref,
   momentos,
   actual,
+  className,
 }: {
   /** Para medir lo que ocupa: lo que hay que dejar a la vista al enfocar el título. */
   readonly ref: Ref<HTMLOListElement>;
   readonly momentos: readonly Momento[];
   readonly actual: Momento;
+  readonly className: string;
 }) {
   const indiceActual = momentos.indexOf(actual);
   return (
     <ol
       ref={ref}
       aria-label="Momentos de la unidad"
-      className="flex flex-wrap items-center gap-x-5 gap-y-1"
+      className={`flex flex-wrap items-center gap-x-5 gap-y-1 ${className}`}
     >
       {momentos.map((momento, indice) => {
         const hecho = indice < indiceActual;

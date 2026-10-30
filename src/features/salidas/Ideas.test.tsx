@@ -79,7 +79,6 @@ const OTRO_FINAL: SalidaPropuesta = {
   },
   colores: ['cierra', 'tension'],
   cumple: true,
-  origen: 'modelo',
   path: 'otro-final',
   sections: [
     {
@@ -598,16 +597,16 @@ describe('las ideas', () => {
     expect(within(idea).getAllByRole('listitem')[0]).toHaveTextContent(/^C$/);
   });
 
-  it('la elegida por la aplicación se dice una vez arriba, con su motivo', async () => {
-    await llegan({
-      versions: [{ ...OTRO_FINAL, origen: 'dominio' }],
-      origen: 'dominio',
-      motivo: 'sin-modelo',
-    });
+  it('si la IA no ha podido leer lo que escribiste, se dice una vez arriba, con su motivo', async () => {
+    await llegan({ versions: [OTRO_FINAL], motivo: 'sin-cupo', leidoComo: 'ninguna' });
 
-    expect(
-      screen.getByText('Esta copia no tiene IA. Estas ideas las elige la aplicación sola.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^Hoy ya no te quedan preguntas a la IA/)).toBeInTheDocument();
+  });
+
+  it('sin motivo no se dice nada de la IA', async () => {
+    await llegan({ versions: [OTRO_FINAL] });
+
+    expect(screen.queryByText(/IA/)).not.toBeInTheDocument();
   });
 
   it('lo leído de tu texto se dice, y «Cambiar» vuelve con esa inspiración puesta', async () => {
@@ -771,7 +770,7 @@ describe('otros orígenes de la canción', () => {
   function grabar(entregar = LO_GRABADO) {
     return {
       id: 'grabada' as const,
-      nombre: 'Grabarla ahora',
+      nombre: 'Grabarla',
       Panel: ({ onLista }: { onLista: (c: typeof LO_GRABADO | null) => void }) => (
         <button type="button" onClick={() => onLista(entregar)}>
           Ya está grabada
@@ -801,7 +800,7 @@ describe('otros orígenes de la canción', () => {
     const fetchSalidas = vi.fn(async () => contesta({ versions: [SEGUIR] }));
     const { container } = pintar({ fetchSalidas, origenes: [grabar(), SUBIR] });
 
-    expect(screen.getByRole('button', { name: 'Lo que llevas escrito' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Lo escrito' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -812,7 +811,7 @@ describe('otros orígenes de la canción', () => {
     // Sin acordes entregados no hay nada que pedir.
     expect(screen.queryByRole('button', { name: 'Pedir ideas' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Grabarla ahora' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Grabarla' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ya está grabada' }));
     expect(screen.getByRole('list', { name: 'Los acordes de Lo grabado' })).toHaveTextContent('CG');
 
@@ -835,8 +834,8 @@ describe('otros orígenes de la canción', () => {
     cancion(parte('a', 'Estrofa', ['I', 'V']));
     pintar({ origenes: [grabar()] });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Grabarla ahora' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Lo que llevas escrito' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Grabarla' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Lo escrito' }));
 
     expect(screen.getByRole('list', { name: 'Los acordes de Estrofa' })).toBeInTheDocument();
   });
@@ -845,7 +844,7 @@ describe('otros orígenes de la canción', () => {
     pintar({ origenes: [grabar()] });
 
     expect(screen.queryByText('Ideas para tu canción')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Grabarla ahora' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Grabarla' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

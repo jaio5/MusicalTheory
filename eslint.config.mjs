@@ -1,6 +1,22 @@
 import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import nextTypescript from 'eslint-config-next/typescript';
 
+/**
+ * `@tauri-apps/api` **solo desde `src/audio/`** (adr/0157). Lo único nativo que
+ * tiene la ventana de escritorio es la captura del sonido, y esa vive en
+ * `audio/native-audio-input.ts`; quien quiera saber si está en la ventana lo
+ * pregunta a `audio/escritorio.ts`. Un componente que hablara con Tauri abriría
+ * un segundo camino al programa —y a sus permisos— que nadie revisa.
+ *
+ * Va en cada bloque que ya configura `no-restricted-imports`, porque la regla no
+ * se acumula: el último bloque que la pone para un fichero gana.
+ */
+const SOLO_AUDIO_HABLA_CON_TAURI = {
+  group: ['@tauri-apps/*'],
+  message:
+    '@tauri-apps/api solo se importa desde src/audio/ (adr/0157): pregunta a @audio/escritorio o usa la entrada.',
+};
+
 const config = [
   {
     ignores: [
@@ -42,6 +58,7 @@ const config = [
               ],
               message: 'src/core/ no puede importar de otras capas: es TypeScript puro.',
             },
+            SOLO_AUDIO_HABLA_CON_TAURI,
           ],
         },
       ],
@@ -79,6 +96,7 @@ const config = [
               message:
                 'Un feature no importa de otro feature. Lo compartido sube a core/, ui/ o state/.',
             },
+            SOLO_AUDIO_HABLA_CON_TAURI,
           ],
         },
       ],
@@ -173,9 +191,26 @@ const config = [
               message:
                 'src/server/ no importa del navegador. Lo compartido con el cliente sube a core/.',
             },
+            SOLO_AUDIO_HABLA_CON_TAURI,
           ],
         },
       ],
+    },
+  },
+  {
+    // Y el resto de capas que no configuran `no-restricted-imports`: app/, media/
+    // y lo suelto en src/.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [
+      'src/audio/**',
+      'src/core/**',
+      'src/features/**',
+      'src/state/**',
+      'src/ui/**',
+      'src/server/**',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [SOLO_AUDIO_HABLA_CON_TAURI] }],
     },
   },
 ];

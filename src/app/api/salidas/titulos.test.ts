@@ -8,13 +8,12 @@ import { CORPUS_FINAL } from '@core/music/salidas/corpus/corpus-final';
 import { CORPUS_QUINTO } from '@core/music/salidas/corpus/corpus-quinto';
 import { parseSalidasRequest } from '@features/salidas/contract';
 
-import { SALIDAS, SALIDAS_DE_LA_RUTA } from './salidas';
+import { respuestaDelDominio } from './salidas';
 
 /**
- * **El título de cada idea va en llano, sin un solo grado**, por los dos caminos por
- * los que llega a la pantalla: lo que contesta el dominio solo (sin modelo, sin cupo o
- * con el techo) y lo que elige el modelo. Quien no sabe teoría no lee «Otra frase: I
- * IV V I»; los cifrados, si hacen falta, van en el consejo y con los acordes de su
+ * **El título de cada idea va en llano, sin un solo grado**: lo escribe el dominio,
+ * que es quien las elige (adr/0155). Quien no sabe teoría no lee «Otra frase: I IV V
+ * I»; los cifrados, si hacen falta, van en el consejo y con los acordes de su
  * tonalidad (adr/0151).
  *
  * Recorre los cinco corpus con un rumbo y una inspiración que van rotando, como el
@@ -68,23 +67,11 @@ function lasPeticiones() {
 }
 
 describe('el título de cada idea, en llano', () => {
-  it('ninguno lleva un numeral romano, conteste el dominio o elija el modelo', () => {
+  it('ninguno lleva un numeral romano', () => {
     const conGrados: string[] = [];
     let titulos = 0;
     for (const peticion of lasPeticiones()) {
-      const delDominio = SALIDAS_DE_LA_RUTA.sinModelo(peticion, 'sin-modelo')!;
-      // El modelo, de mentira, copiando el nombre de oficio en el título y en el porqué.
-      const delModelo = SALIDAS.validar(
-        {
-          versions: delDominio.versions.map((_, i) => ({
-            opcion: i + 1,
-            title: 'Otra frase: I IV V I',
-            why: 'Otra frase: I IV V I',
-          })),
-        },
-        peticion,
-      );
-      for (const { title } of [...delDominio.versions, ...(delModelo?.versions ?? [])]) {
+      for (const { title } of respuestaDelDominio(peticion, null).versions) {
         titulos += 1;
         if (NUMERAL.test(title)) {
           conGrados.push(title);
@@ -92,13 +79,27 @@ describe('el título de cada idea, en llano', () => {
       }
     }
     expect(conGrados.slice(0, 10)).toEqual([]);
-    expect(titulos).toBeGreaterThan(300);
+    expect(titulos).toBeGreaterThan(150);
+  }, 120_000);
+
+  it('las ideas de una misma respuesta no se llaman igual', () => {
+    const repetidos: string[] = [];
+    let respuestas = 0;
+    for (const peticion of lasPeticiones()) {
+      const titulos = respuestaDelDominio(peticion, null).versions.map(({ title }) => title);
+      respuestas += titulos.length > 1 ? 1 : 0;
+      if (new Set(titulos).size !== titulos.length) {
+        repetidos.push(titulos.join(' | '));
+      }
+    }
+    expect(repetidos.slice(0, 10)).toEqual([]);
+    expect(respuestas).toBeGreaterThan(50);
   }, 120_000);
 
   it('el patrón caza los grados que se colaban, y no las palabras', () => {
     expect(NUMERAL.test('Otra frase: I IV V I')).toBe(true);
     expect(NUMERAL.test('Cierre desde bVII')).toBe(true);
     expect(NUMERAL.test('Sigue y cierra en casa')).toBe(false);
-    expect(NUMERAL.test('Otro color, más oscuro')).toBe(false);
+    expect(NUMERAL.test('Más oscura: Em en el compás 2')).toBe(false);
   });
 });

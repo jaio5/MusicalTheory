@@ -55,7 +55,7 @@ import {
   compasesQueNoViajan,
   loQueHaFallado,
   NO_CABEN_LAS_PARTES,
-  porQueLasEligioLaAplicacion,
+  porQueNoLoLeyoLaIA,
   SOLO_CAMBIAR,
 } from './textos';
 import { useVistaDeLasIdeas, type VistaDeLasIdeas } from './vista';
@@ -101,7 +101,7 @@ export interface CancionAnalizada {
  */
 export interface OrigenDeLaCancion {
   readonly id: 'grabada' | 'subida';
-  /** «Grabarla ahora», «Subir un audio». */
+  /** «Grabarla», «Subir un audio». */
   readonly nombre: string;
   readonly Panel: ComponentType<{ readonly onLista: (cancion: CancionAnalizada | null) => void }>;
 }
@@ -543,7 +543,7 @@ export function Ideas({
             </Button>
           }
         >
-          Aquí la IA te propone por dónde seguir. Primero escribe o toca unos acordes.
+          Aquí te propongo por dónde seguir. Primero escribe o toca unos acordes.
         </Vacio>
       </div>
     );
@@ -594,8 +594,8 @@ export function Ideas({
           </ul>
         ) : (
           <>
-            {llegado.datos.origen === 'dominio' && (
-              <p className="text-text-muted">{porQueLasEligioLaAplicacion(llegado.datos.motivo)}</p>
+            {llegado.datos.motivo !== undefined && (
+              <p className="text-text-muted">{porQueNoLoLeyoLaIA(llegado.datos.motivo)}</p>
             )}
             {leido !== undefined && (
               <p className="text-text-muted flex flex-wrap items-center gap-x-2">
@@ -723,7 +723,7 @@ export function Ideas({
           <Segmentado
             etiqueta="De dónde sale"
             opciones={[
-              { valor: 'escrita', texto: 'Lo que llevas escrito' },
+              { valor: 'escrita', texto: 'Lo escrito' },
               ...origenes.map((candidato) => ({ valor: candidato.id, texto: candidato.nombre })),
             ]}
             valor={otro?.id ?? 'escrita'}

@@ -23,7 +23,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { costeDeUso, PRESUPUESTO_DE_LA_INSPIRACION, type UsoDelModelo } from '@core/billing';
+import { costeDeUso, requestCostMicros, type UsoDelModelo } from '@core/billing';
 import { parseSalidasRequest } from '@features/salidas/contract';
 import { configuredModel, modelProvider } from '@server/ai-model';
 
@@ -119,11 +119,8 @@ function peticionCon(texto: string) {
 const proveedor = modelProvider();
 const modelo = configuredModel();
 const pregunta = proveedor === 'local' || argumentos.includes('--api');
-const techo =
-  costeDeUso(
-    { entrada: PRESUPUESTO_DE_LA_INSPIRACION.input, salida: PRESUPUESTO_DE_LA_INSPIRACION.output },
-    modelo,
-  ) * CORPUS.length;
+// El peor caso de leer unas directrices, el mismo con el que se cobra (adr/0155).
+const techo = requestCostMicros('salidas', modelo) * CORPUS.length;
 console.log(
   `Examen de las inspiraciones, conjunto ${conjunto}: ${CORPUS.length} casos. ` +
     (pregunta

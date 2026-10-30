@@ -76,7 +76,7 @@ import type { OrigenDeLaCancion } from '@features/salidas/Ideas';
  * en cada pintada.
  */
 const ORIGENES_DE_LA_CANCION: readonly OrigenDeLaCancion[] = [
-  { id: 'grabada', nombre: 'Grabarla ahora', Panel: GrabarlaAhora },
+  { id: 'grabada', nombre: 'Grabarla', Panel: GrabarlaAhora },
   { id: 'subida', nombre: 'Subir un audio', Panel: SubirUnAudio },
 ];
 

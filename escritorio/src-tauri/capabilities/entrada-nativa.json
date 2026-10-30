@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "entrada-nativa",
+  "description": "Lo único que la web servida en localhost:3000 puede pedir al programa: listar, abrir y cerrar la entrada de audio.",
+  "windows": ["principal"],
+  "remote": {
+    "urls": ["http://localhost:3000/*"]
+  },
+  "permissions": ["allow-entradas-nativas", "allow-abrir-entrada", "allow-cerrar-entrada"]
+}

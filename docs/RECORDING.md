@@ -30,7 +30,7 @@ arquitectura.
 
 ### Para pedir ideas: grabar o subir, y se lee aquí
 
-Ideas acepta la canción grabada en el momento («Grabarla ahora») o un audio que se
+Ideas acepta la canción grabada en el momento («Grabarla») o un audio que se
 sube («Subir un audio»), y las dos siguen esta regla
 ([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)). Lo grabado
 sale del grabador de la entrada que ya está abierta —el micro es uno—; lo subido lo

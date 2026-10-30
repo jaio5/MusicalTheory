@@ -271,7 +271,10 @@ Las digitaciones no están copiadas de una tabla: se buscan. Para cada posición
 del mástil se prueban las combinaciones de trastes que dan las notas del acorde
 y se descartan las que no se pueden tocar. Las reglas:
 
-- Tienen que estar **todas** las notas del acorde.
+- Tienen que estar **todas** las notas del acorde, menos la quinta justa en una
+  cuatríada: es la primera que quita cualquier libro, porque no dice si el acorde
+  es mayor o menor ni qué séptima lleva. C7 `x32310` no lleva el Sol, y cuesta un
+  poco.
 - La cuerda más grave que suena lleva la **fundamental**. Las inversiones son
   música válida, pero no es lo que se busca al aprender un acorde.
 - La mano abarca **cuatro trastes**, contando solo lo que se pisa.
@@ -282,25 +285,54 @@ y se descartan las que no se pueden tocar. Las reglas:
   `133211`.
 - La cejilla solo cuenta **cuando hace falta**: D `xx0232` tiene dos cuerdas en
   el 2 y se coge con tres dedos sueltos.
-- Una cuerda muda en medio de dos que suenan resta: se puede, pero cuesta.
-- Dos dedos en el traste más bajo con cuerdas al aire entre ellos restan si
-  están lejos: cerca se ponen —A7 `x02020`—, separados la mano se tumba y apaga
-  las del medio. F `10321x` o Bm `x20402` se pueden escribir, y casi nadie las
-  coge.
 
-De las que sobreviven se ordenan por lo cómodas que son, y manda la posición: un
-acorde en primera posición con cuerdas al aire es el que se aprende y el que se
-usa, aunque más arriba haya diez formas más. Se devuelve **una por nombre**,
-porque si no las cuatro mejores son la misma forma con cuerdas quitadas; y por
-nombre y no por traste porque en el mismo traste caben dos manos: Bm sin cejilla
-`x2443x` y con ella `x24432`.
+De las que sobreviven, **primero va la de manual**, la que enseñaría un
+profesor. Son dos familias: **las formas al aire** de la primera posición —C, A,
+G, E, D y sus variantes, B7 `x21202`, C7 `x32310`—, y donde no las hay, **las
+cejillas en forma de E y de A**, la más baja de las dos: F `133211`, Bm `x24432`,
+C#m `x46654`. No hay tabla de excepciones; se cobra lo que tienen las formas
+raras que salían antes, como B `x21402`, C#m `x42120`, C7 `x35350` o Bm `x2443x`:
+
+- **Al aire** la mano no sale de la primera posición, así que no paga el traste
+  en el que pisa: G `320003` no está «más arriba» que C `x32010`. Fuera de ella
+  cada traste cuesta poco: la cejilla del 6 es tan de manual como la del 1, y
+  solo pierde frente a la misma forma más abajo.
+- Una **cuerda al aire con la mano fuera de la primera posición** estorba: C7
+  `x35350` mezcla una mano de mástil con una cuerda suelta.
+- **Las mudas cuestan**: en medio hay que apagarla con otro dedo, y por arriba,
+  rasgueando, suena si no se apaga. Las formas de manual suenan del bajo a la
+  primera cuerda; por eso Bm es `x24432` y no `x2443x`. Una quinta, no: se toca
+  con dos o tres cuerdas.
+- **La cejilla a medias** cuesta: la de manual va del bajo a la primera.
+- **Los dedos retorcidos** cuestan: una cuerda pisada dos trastes más arriba que
+  las de ambos lados hace cruzar un dedo sobre otro (B `x21402`, Bm `x20402`, F
+  `10321x`), y dos más abajo deja el índice en medio de una mano abierta (Cm
+  `x31013`). Con un traste de diferencia no: D `xx0232` y G `320003` se cogen así.
+- **El barro en el grave**: dos notas graves demasiado juntas no se distinguen.
+  Se mide con la tabla de límites graves de los tratados de arreglos —una
+  tercera mayor no baja del Si♭ 2— y cuenta cuántos semitones se pasa: Esus4
+  `002200`, con la cuarta pegada al Mi grave, pierde frente a `022200`; G `320003`
+  se pasa tres y sigue siendo la G de todos.
+- **Doblar el color** —lo que no es la fundamental ni la quinta— resta un poco:
+  Bbsus4 `x13341` antes que `x11341`, que dobla la cuarta.
+- Restan también el estiramiento y, un poco, la cejilla.
+
+Se devuelve **una por nombre**, porque si no las cuatro mejores son la misma
+forma con cuerdas quitadas; y por nombre y no por traste porque en el mismo
+traste caben dos manos: Bm con cejilla `x24432` y sin ella `xxx432`. Una forma
+concreta se puede valorar suelta con `valorarForma`.
 
 El nombre dice cómo se coge. **«Al aire»** es lo que suena con cuerdas sueltas
-dentro de la primera posición de la mano —sin pasar del cuarto traste—: G
-`320003`, C `x32010`, Em `022000`. Lo demás es «3.ª posición», con «con cejilla»
-si la lleva. Una forma se escribe pegada, `x32010`, mientras todos los trastes
-son de una cifra; con uno de dos se separa, `x-8-7-10-10-8`, porque pegada no se
-sabe dónde acaba cada uno.
+sin pasar del **tercer traste**, que es donde viven todas las formas al aire de
+manual: G `320003`, C `x32010`, Em `022000`. Con el cuarto se colaban B `x21402` y
+C#m `x42120`, el meñique estirado con una cuerda suelta. Lo demás es «3.ª
+posición», con «con cejilla» si la lleva. Una forma se escribe pegada, `x32010`,
+mientras todos los trastes son de una cifra; con uno de dos se separa,
+`x-8-7-10-10-8`, porque pegada no se sabe dónde acaba cada uno.
+
+Una prueba lleva la primera forma de manual de las mayores, menores, 7, maj7, m7,
+sus4 y sus2 en todas las fundamentales, escrita a mano; donde dos son igual de
+de manual (Eb `x68886` o `xx1343`) acepta las dos.
 
 Como se buscan y no se copian, funciona igual con un `7#9` que con un `Am`.
 

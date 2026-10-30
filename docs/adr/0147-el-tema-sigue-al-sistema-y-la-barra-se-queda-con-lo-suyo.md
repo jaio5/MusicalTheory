@@ -50,7 +50,10 @@ esquina de la barra es un solo botón redondo:
 tocar (`kind: 'play'`). **Y mientras está abierto, en todas**: el micro es uno y
 sobrevive a navegar (0079), y escondido seguiría escuchando sin un botón con el
 que cerrarlo. Las unidades de oído no lo llevan: suenan, pero se contestan
-pulsando y no abren el micro.
+pulsando y no abren el micro. **Una de tocar, solo si está abierta**: cerrada o
+sin el plan no hay nada que tocar. Lo dice la unidad al pintarse abierta
+(`state/micro-de-la-unidad.ts`), porque saberlo desde la barra era traerse el
+temario a todas las rutas.
 
 **4. «Versión de prueba» sale de la barra.** Queda en el pie de la portada y en
 una línea al final de `/cuenta`, que la página lee en el servidor con `enBeta()`.

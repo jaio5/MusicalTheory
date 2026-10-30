@@ -59,6 +59,7 @@ export function TheoryUnit({
       <UnidadPorMomentos
         unit={unit}
         yaHecha={yaHecha}
+        bajoElTutor
         teoria={
           <ul className="flex max-w-prose flex-col gap-2">
             {notes.points.map((point) => (

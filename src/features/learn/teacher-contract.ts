@@ -1228,7 +1228,7 @@ export const MAX_PIEZAS_ELEGIDAS = 3;
  *
  * **La marca «sin IA» no se lee de un campo de la respuesta**: lo que devuelve el
  * modelo es JSON que escribe él, y contra la API bastó pedírselo para que pusiera
- * «Sin IA» en el título de las salidas (`DEL_DOMINIO`, `app/api/salidas/salidas.ts`).
+ * «Sin IA» en el título de las salidas, cuando aún las elegía (adr/0151, adr/0155).
  * Aquí el esquema estricto de OpenAI no deja escribir `sinIA`, pero un proveedor
  * que no imponga el esquema sí: y entonces la pantalla diría «del glosario» de algo
  * que eligió el modelo. Un objeto salido de JSON no puede estar en este conjunto.

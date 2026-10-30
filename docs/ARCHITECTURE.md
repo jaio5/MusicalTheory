@@ -73,6 +73,14 @@ Prestar no es ceder: quien recibe el flujo no cierra las pistas. Las suelta quie
 las abrió, al pararse. Y por eso, al parar de tocar, **se para el grabador antes
 que la escucha**: al revés, cerrar la entrada le cortaba la toma por el final.
 
+**`AudioInput` tiene dos implementaciones, y se elige en un solo sitio.** En el
+navegador, `web-audio-input.ts` (`getUserMedia`); dentro de la ventana de
+escritorio, `native-audio-input.ts`, con el sonido que captura el programa de
+Tauri. Las dos montan la misma cadena (`cadena-de-analisis.ts`) y las dos prestan
+un `MediaStream`; la elección es `crearEntradaDeCasa` en `state/use-listening.ts`
+([adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md)).
+`@tauri-apps/api` solo se importa desde `audio/`, y lo vigila ESLint.
+
 Lo que `media/` ya no hace es vídeo: la cámara, la composición en canvas y el
 overlay se fueron enteros ([adr/0023](./adr/0023-grabar-solo-el-sonido.md)).
 

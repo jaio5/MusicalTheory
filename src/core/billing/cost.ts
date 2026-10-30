@@ -235,7 +235,14 @@ export function reservaParaPensar(modelId: string | undefined): number {
   return modeloDe(modelId).pensamiento === 'siempre' ? RESERVA_PARA_PENSAR : 0;
 }
 
-/** Las dos cosas que llaman al modelo. Cada una cuesta distinto. */
+/**
+ * Las dos cosas que pueden llamar al modelo. Cada una cuesta distinto.
+ *
+ * `salidas` es la capacidad de pedir ideas, y **solo llama al modelo para leer tus
+ * directrices** cuando el diccionario no las entiende (adr/0155): una petición de
+ * ideas sin texto libre, o con uno que el diccionario lee, no cuesta nada ni gasta
+ * cupo.
+ */
 export type AiFeature = 'profesor' | 'salidas';
 
 /**
@@ -259,24 +266,15 @@ export interface TokenBudget {
 
 export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
   profesor: { input: 700, output: 400 },
-  // La más cara de las dos, y con motivo: la entrada lleva la progresión entera
-  // —hasta treinta y dos grados— más el catálogo de movimientos, y la salida son
-  // tres progresiones completas en vez de cuatro frases.
-  salidas: { input: 1400, output: 900 },
+  // **Leer tus directrices como una etiqueta** del catálogo de inspiraciones,
+  // cuando el diccionario no casa (`app/api/salidas/inspiracion.ts`): es la única
+  // llamada al modelo que queda en las salidas, porque las ideas las elige el
+  // dominio (adr/0155). La salida es una etiqueta de un enumerado y dieciséis
+  // tokens sobran; la entrada la mide un test con las directrices enteras en el
+  // peor alfabeto, y `presupuestoDe` le suma además el texto libre a la cuenta del
+  // gasto, que es contarlo dos veces a favor del gasto.
+  salidas: { input: 400, output: 16 },
 };
-
-/**
- * El peor caso de **leer las directrices de una petición de salidas como una
- * etiqueta** del catálogo de inspiraciones, cuando el diccionario no casa
- * (`app/api/salidas/inspiracion.ts`, adr/0151).
- *
- * Aparte de `TOKEN_BUDGETS` porque **no es una capacidad que se cobre**: es parte
- * de la misma petición de salidas, y su peor caso va dentro del de las salidas
- * (`traduccionMicros`); el techo de gasto la asienta por lo que dice su `usage`. La salida es una etiqueta de un enumerado:
- * dieciséis tokens sobran. La entrada la mide un test con las directrices enteras
- * en el peor alfabeto.
- */
-export const PRESUPUESTO_DE_LA_INSPIRACION: TokenBudget = { input: 400, output: 16 };
 
 /**
  * El peor caso de una petición **con ese modelo**: el de `TOKEN_BUDGETS` más la
@@ -391,13 +389,18 @@ export const MAX_SALIDAS_DEGREES = 32;
 export const MAX_MODEL_ATTEMPTS = 2;
 
 /**
- * Lo que cuesta, como máximo, una petición de esa clase con ese modelo.
+ * Cuántas llamadas al modelo puede llegar a hacer una petición de esa clase.
  *
- * **Incluye el reintento.** Lo que se cobra del cupo es una petición; lo que se
- * puede llegar a pagar son dos llamadas, y en las salidas tres: antes, la
- * traducción de las directrices (`traduccionMicros`). Y la reserva para pensar de
- * los modelos que no lo apagan (`presupuestoDe`).
+ * **El profesor, las dos de `MAX_MODEL_ATTEMPTS`**: valida lo que contesta el
+ * modelo y, si no vale, lo vuelve a preguntar. **Las salidas, una**: la traducción
+ * de las directrices no se reintenta —si no sale, se leen como `ninguna` y
+ * contesta el dominio igual— y las ideas no se le preguntan a nadie (adr/0155).
  */
+export const LLAMADAS_POR_PETICION: Readonly<Record<AiFeature, number>> = {
+  profesor: MAX_MODEL_ATTEMPTS,
+  salidas: 1,
+};
+
 /**
  * Un coste en micro-dólares enteros, redondeado hacia arriba.
  *
@@ -408,11 +411,17 @@ function aMicros(coste: number): number {
   return Math.ceil(Number(coste.toFixed(6)));
 }
 
+/**
+ * Lo que cuesta, como máximo, una petición de esa clase con ese modelo.
+ *
+ * **Incluye el reintento** donde lo hay (`LLAMADAS_POR_PETICION`): lo que se cobra
+ * del cupo es una petición; lo que se puede llegar a pagar son sus llamadas. Y la
+ * reserva para pensar de los modelos que no lo apagan (`presupuestoDe`).
+ */
 export function requestCostMicros(feature: AiFeature, modelId: string | undefined): number {
   // Se redondea cada llamada y no el total: lo que se asienta también va llamada
   // a llamada (`costeDeUso`).
-  const traduccion = feature === 'salidas' ? traduccionMicros(modelId) : 0;
-  return unaLlamadaMicros(feature, modelId) * MAX_MODEL_ATTEMPTS + traduccion;
+  return unaLlamadaMicros(feature, modelId) * LLAMADAS_POR_PETICION[feature];
 }
 
 /** El peor caso de **una** llamada de esa clase, con su reserva para pensar. */
@@ -420,23 +429,6 @@ function unaLlamadaMicros(feature: AiFeature, modelId: string | undefined): numb
   const price = modeloDe(modelId);
   const budget = presupuestoDe(feature, modelId);
   return aMicros(budget.input * price.inputPerToken + budget.output * price.outputPerToken);
-}
-
-/**
- * El peor caso de **traducir las directrices a una etiqueta** antes de preguntar
- * por las salidas (`PRESUPUESTO_DE_LA_INSPIRACION`, adr/0151): una llamada más, que
- * no se reintenta. Con un modelo que piensa siempre, sus dieciséis tokens de salida
- * llevan detrás la reserva entera para pensar (`server/ask-model.ts`), y eso es lo
- * que pesa. Va dentro de `requestCostMicros('salidas')`: una petición de salidas
- * puede ser la traducción y los dos intentos, y la reserva del techo y los cupos
- * tienen que contar las tres.
- */
-export function traduccionMicros(modelId: string | undefined): number {
-  const price = modeloDe(modelId);
-  const salida = PRESUPUESTO_DE_LA_INSPIRACION.output + reservaParaPensar(modelId);
-  return aMicros(
-    PRESUPUESTO_DE_LA_INSPIRACION.input * price.inputPerToken + salida * price.outputPerToken,
-  );
 }
 
 /**
@@ -462,7 +454,6 @@ export function costeDeUso(uso: UsoDelModelo, modelId: string | undefined): numb
  * sin que lo sepamos. El peor caso de una llamada, que es lo que se reservó.
  */
 export function peorLlamadaMicros(feature: AiFeature, modelId: string | undefined): number {
-  // La de la clase, no la traducción: es la más cara de las llamadas que hace.
   return unaLlamadaMicros(feature, modelId);
 }
 
@@ -612,12 +603,13 @@ const UNIDAD_DEL_CUPO: AiFeature = 'profesor';
 /**
  * Cuántas preguntas del cupo gasta una petición de esa clase con ese modelo.
  *
- * **Hacia arriba, siempre.** Con el redondeo hacia abajo, gastarse el cupo entero
- * en salidas pagaría más que el presupuesto; hacia arriba, nunca llega. Una
- * salida con un modelo que apaga el pensamiento cuesta algo más de dos preguntas, así que
- * gasta tres: el redondeo regala algo de margen, y es margen nuestro, no del
- * cliente. Con uno que piensa siempre gasta dos, porque la reserva para pensar
- * pesa lo mismo en las dos peticiones y acerca su coste.
+ * **Hacia arriba, siempre.** Con el redondeo hacia abajo, lo que cuesta más que una
+ * pregunta pagaría más que el presupuesto; hacia arriba, nunca llega. Hoy las dos
+ * clases gastan una: leer tus directrices para unas ideas es una llamada corta y
+ * sin reintento, que cuesta menos que una pregunta con cualquier modelo de la
+ * tabla, y **el redondeo la sube a una entera** (adr/0155). Es margen nuestro, no
+ * del cliente, y es lo que frena a quien la pida en bucle. Las tandas de salidas
+ * que elegía el modelo gastaban tres.
  */
 export function unidadesDe(feature: AiFeature, modelId: string | undefined): number {
   return Math.ceil(

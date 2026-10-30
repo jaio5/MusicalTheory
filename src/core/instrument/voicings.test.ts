@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { midiToPitchClass, pitchClassFromName } from '../music/notes';
 import { STANDARD_TUNING } from './guitar';
-import { cejillaDe, chordVoicings, describeVoicing, voicingToText, type Voicing } from './voicings';
+import {
+  cejillaDe,
+  chordVoicings,
+  describeVoicing,
+  valorarForma,
+  voicingToText,
+  type Voicing,
+} from './voicings';
 
 const MAJOR = [0, 4, 7];
 const MINOR = [0, 3, 7];
@@ -175,13 +182,13 @@ describe('las formas reales, con su nombre', () => {
     expect(todas.map(voicingToText)).not.toContain('103211');
   });
 
-  it('Bm sale en el 2, con cejilla y sin la primera cuerda', () => {
-    const bm = formas('B', MINOR);
-
-    expect(bm.slice(0, 2)).toEqual([
-      { forma: 'x2443x', nombre: '2.ª posición' },
-      { forma: 'x24432', nombre: '2.ª posición con cejilla' },
-    ]);
+  /**
+   * Salía primero x2443x, sin la primera cuerda: una cuerda menos que la
+   * cejilla y nada más. Rasgueando, la primera suena si no se apaga, y las
+   * formas de manual suenan del bajo a la primera.
+   */
+  it('Bm es la cejilla del 2 entera, hasta la primera cuerda', () => {
+    expect(formas('B', MINOR)[0]).toEqual({ forma: 'x24432', nombre: '2.ª posición con cejilla' });
   });
 
   /**
@@ -246,7 +253,15 @@ describe('como se llama una posicion', () => {
     expect(describeVoicing({ position: 0, open: 2, top: 0, barre: false })).toBe('Al aire');
     // G 320003: se pisa del 2 al 3, y suenan tres al aire.
     expect(describeVoicing({ position: 2, open: 3, top: 3, barre: false })).toBe('Al aire');
-    expect(describeVoicing({ position: 1, open: 1, top: 4, barre: false })).toBe('Al aire');
+  });
+
+  /**
+   * Era el cuarto, y B x21402 o C#m x42120 se llamaban «al aire»: el meñique
+   * estirado al 4 con una cuerda suelta. Ninguna forma al aire de manual pasa
+   * del tercero.
+   */
+  it('al aire no pasa del tercer traste', () => {
+    expect(describeVoicing({ position: 1, open: 1, top: 4, barre: false })).toBe('1.ª posición');
   });
 
   it('más arriba, una cuerda al aire no lo convierte en acorde al aire', () => {
@@ -279,5 +294,239 @@ describe('cómo se escribe una forma', () => {
   /** «x8710108» no se sabe si es 10-10-8 o 1-0-1-0-8. */
   it('separada en cuanto hay un traste de dos cifras', () => {
     expect(voicingToText(forma([null, 8, 7, 10, 10, 8]))).toBe('x-8-7-10-10-8');
+  });
+});
+
+/**
+ * La primera forma de cada acorde común, la que enseñaría un profesor.
+ *
+ * Es lo que ven el mástil, los diagramas del acorde y la tablatura de las ideas,
+ * y salían formas que se pueden tocar pero que no enseña nadie: B x21402, C#m
+ * x42120, C7 x35350, Bm x2443x. Las de manual son dos familias: **las formas al
+ * aire** de la primera posición, y donde no las hay, **las cejillas en forma de E
+ * y de A**, la más baja de las dos.
+ *
+ * La lista está escrita a mano, como la escribiría un profesor, y no sale del
+ * código: la puntuación no tiene tabla de excepciones, así que esto es lo que la
+ * vigila. Donde dos formas son igual de de manual se aceptan las dos, y se dice
+ * por qué:
+ *
+ * - **Eb** no tiene forma al aire: unos libros dan la de D subida al 1
+ *   (xx1343) y otros la cejilla de A en el 6 (x68886).
+ * - **Bmaj7** al aire, x21302, es B7 x21202 con la séptima subida un traste;
+ *   tan de manual como la cejilla de A en el 2.
+ * - **Em7** se enseña de las dos maneras, 020000 y 022030; **Bm7** al aire,
+ *   x20202, o con la cejilla de A, x24232.
+ * - **Gsus4** y **Csus4** llevan dos formas al aire que dan casi todos los libros.
+ * - **sus2** solo en las fundamentales que tienen forma de manual: las de F# y Ab
+ *   no salen en ningún método igual, y cualquiera que se pusiera aquí sería una
+ *   opinión. La de E sí: 024400, la mano en la segunda posición y el resto al aire.
+ */
+describe('la primera forma es la de manual', () => {
+  const ESPECIES = {
+    '': [0, 4, 7],
+    m: [0, 3, 7],
+    '7': [0, 4, 7, 10],
+    maj7: [0, 4, 7, 11],
+    m7: [0, 3, 7, 10],
+    sus4: [0, 5, 7],
+    sus2: [0, 2, 7],
+  } as const;
+
+  const DE_MANUAL: Record<keyof typeof ESPECIES, Record<string, string>> = {
+    '': {
+      C: 'x32010',
+      'C#': 'x46664',
+      D: 'xx0232',
+      Eb: 'x68886 xx1343',
+      E: '022100',
+      F: '133211',
+      'F#': '244322',
+      G: '320003',
+      Ab: '466544',
+      A: 'x02220',
+      Bb: 'x13331',
+      B: 'x24442',
+    },
+    m: {
+      C: 'x35543',
+      'C#': 'x46654',
+      D: 'xx0231',
+      Eb: 'x68876 xx1342',
+      E: '022000',
+      F: '133111',
+      'F#': '244222',
+      G: '355333',
+      Ab: '466444',
+      A: 'x02210',
+      Bb: 'x13321',
+      B: 'x24432',
+    },
+    '7': {
+      C: 'x32310',
+      'C#': 'x46464',
+      D: 'xx0212',
+      Eb: 'x68686 xx1323',
+      E: '020100',
+      F: '131211',
+      'F#': '242322',
+      G: '320001',
+      Ab: '464544',
+      A: 'x02020',
+      Bb: 'x13131',
+      B: 'x21202',
+    },
+    maj7: {
+      C: 'x32000',
+      'C#': 'x46564',
+      D: 'xx0222',
+      Eb: 'x68786 xx1333',
+      E: '021100',
+      F: 'xx3210',
+      'F#': '243322',
+      G: '320002',
+      Ab: '465544',
+      A: 'x02120',
+      Bb: 'x13231',
+      B: 'x24342 x21302',
+    },
+    m7: {
+      C: 'x35343',
+      'C#': 'x46454',
+      D: 'xx0211',
+      Eb: 'x68676 xx1322',
+      E: '020000 022030',
+      F: '131111',
+      'F#': '242222',
+      G: '353333',
+      Ab: '464444',
+      A: 'x02010',
+      Bb: 'x13121',
+      B: 'x20202 x24232',
+    },
+    sus4: {
+      C: 'x33011 x33013',
+      'C#': 'x46674',
+      D: 'xx0233',
+      Eb: 'x68896 xx1344',
+      E: '022200',
+      F: '133311',
+      'F#': '244422',
+      G: '330033 330013',
+      Ab: '466644',
+      A: 'x02230',
+      Bb: 'x13341',
+      B: 'x24452',
+    },
+    sus2: {
+      C: 'x30013 x30033',
+      'C#': 'x46644',
+      D: 'xx0230',
+      Eb: 'x68866',
+      E: '024400',
+      F: 'xx3011',
+      G: '300033 300233',
+      A: 'x02200',
+      Bb: 'x13311',
+      B: 'x24422',
+    },
+  };
+
+  const casos = Object.entries(DE_MANUAL).flatMap(([especie, porFundamental]) =>
+    Object.entries(porFundamental).map(([fundamental, formas]) => ({
+      acorde: `${fundamental}${especie}`,
+      fundamental,
+      intervalos: ESPECIES[especie as keyof typeof ESPECIES],
+      formas: formas.split(' '),
+    })),
+  );
+
+  it.each(casos)('$acorde: $formas', ({ fundamental, intervalos, formas }) => {
+    expect(formas).toContain(best(fundamental, intervalos));
+  });
+});
+
+/**
+ * Lo que hace raras a las formas que salían primero, cada cosa con su caso.
+ * Cada regla se defiende sola: la lista de arriba dice que juntas aciertan, y
+ * esto, que cada una mira lo que dice.
+ */
+describe('por qué una forma no es de manual', () => {
+  const puntos = (nombre: string, intervalos: readonly number[], texto: string): number => {
+    const frets = [...texto].map((marca) => (marca === 'x' ? null : Number(marca)));
+    return valorarForma(pitchClassFromName(nombre as never), intervalos, frets)!.score;
+  };
+  const SEPTIMA = [0, 4, 7, 10];
+
+  it('en una cuatríada se puede quitar la quinta, que cuesta poco', () => {
+    const c7 = chordVoicings(pitchClassFromName('C'), SEPTIMA)[0]!;
+    expect(voicingToText(c7)).toBe('x32310');
+    expect(soundingNotes(c7)).toEqual(new Set([0, 4, 10]));
+  });
+
+  it('en una tríada no se quita nada', () => {
+    for (const voicing of chordVoicings(pitchClassFromName('C'), MAJOR, { limit: 50 })) {
+      expect(soundingNotes(voicing).size, voicingToText(voicing)).toBe(3);
+    }
+  });
+
+  it('una cuerda al aire con la mano lejos de la cejuela estorba', () => {
+    // La de antes: C7 con el Mi al aire y la mano en el 3.
+    expect(puntos('C', SEPTIMA, 'x35350')).toBeLessThan(puntos('C', SEPTIMA, 'x35353'));
+  });
+
+  it('una cuerda pisada dos trastes lejos de las de ambos lados retuerce la mano', () => {
+    // B con el Si del 4 entre el Re# del 1 y el Fa# del 2; Cm con el índice en
+    // medio de dos dedos en el 3.
+    expect(puntos('B', MAJOR, 'x21402')).toBeLessThan(puntos('B', MAJOR, 'x24442'));
+    expect(puntos('C', MINOR, 'x31013')).toBeLessThan(puntos('C', MINOR, 'x35543'));
+  });
+
+  it('una cejilla que no va del bajo a la primera cuerda es a medias', () => {
+    expect(puntos('C#', [0, 3, 7, 10], 'x42424')).toBeLessThan(
+      puntos('C#', [0, 3, 7, 10], 'x46454'),
+    );
+  });
+
+  it('dos notas graves demasiado juntas suenan a barro', () => {
+    // La cuarta pegada al bajo, en Mi 2.
+    expect(puntos('E', [0, 5, 7], '002200')).toBeLessThan(puntos('E', [0, 5, 7], '022200'));
+    expect(puntos('A', [0, 5, 7], 'x00230')).toBeLessThan(puntos('A', [0, 5, 7], 'x02230'));
+  });
+
+  it('doblar el color pesa más que doblar la fundamental o la quinta', () => {
+    expect(puntos('Bb', [0, 5, 7], 'x11341')).toBeLessThan(puntos('Bb', [0, 5, 7], 'x13341'));
+  });
+
+  it('en una quinta no cuentan las agudas mudas: se toca con dos o tres cuerdas', () => {
+    expect(best('A', POWER)).toBe('x022xx');
+  });
+});
+
+describe('valorar una forma suelta', () => {
+  const C = pitchClassFromName('C');
+  const vale = (frets: (number | null)[], opciones = {}) =>
+    valorarForma(C, MAJOR, frets, opciones) === null ? 'no' : 'sí';
+
+  it('vale lo mismo que en la lista', () => {
+    const primera = chordVoicings(C, MAJOR)[0]!;
+    expect(valorarForma(C, MAJOR, primera.frets)).toEqual(primera);
+  });
+
+  it('no sirve si no es el acorde, si el bajo no es la fundamental o si no cabe en la mano', () => {
+    expect(vale([null, 3, 2, 0, 1, 0])).toBe('sí');
+    // Un Re en la segunda: no es del acorde.
+    expect(vale([null, 3, 2, 0, 3, 0])).toBe('no');
+    // Sin el Sol: en una tríada no se quita la quinta.
+    expect(vale([null, 3, 2, null, 1, 0])).toBe('no');
+    // Con el Mi abajo es una inversión.
+    expect(vale([0, 3, 2, 0, 1, 0])).toBe('no');
+    // Dos cuerdas no hacen una tríada.
+    expect(vale([null, 3, 2, null, null, null])).toBe('no');
+    // Del 3 al 8 no llega la mano.
+    expect(vale([null, 3, 5, 5, 5, 8])).toBe('no');
+    expect(vale([null, 3, 2, 0, 1, 0], { maxSpan: 2 })).toBe('no');
+    // Cinco dedos sin cejilla posible: la quinta al aire debajo del índice.
+    expect(valorarForma(pitchClassFromName('F'), MAJOR, [1, 0, 3, 2, 1, 1])).toBeNull();
   });
 });

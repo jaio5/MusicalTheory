@@ -2,10 +2,12 @@
 import '@testing-library/jest-dom/vitest';
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS } from '@core/billing';
 import { AccountProvider } from '@state/account';
+import { useUnidadDeTocarAbierta } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
 
 import { AppShell } from './AppShell';
@@ -61,13 +63,11 @@ vi.mock('next-auth/react', () => ({
  * espectro en el afinador sería gastar batería por gusto.
  */
 
-function pintar(pathname = '/aprender') {
+function pintar(pathname = '/aprender', contenido: ReactNode = <p>El contenido</p>) {
   ruta.mockReturnValue(pathname);
   return render(
     <AccountProvider account={ANONYMOUS} accounts={false}>
-      <AppShell>
-        <p>El contenido</p>
-      </AppShell>
+      <AppShell>{contenido}</AppShell>
     </AccountProvider>,
   );
 }
@@ -159,9 +159,31 @@ describe('el marco', () => {
 describe('el micro en la barra', () => {
   const micro = () => screen.queryByRole('button', { name: /Escuchar la guitarra/ });
 
-  it.each(['/componer', '/afinar', '/aprender/e1-escala'])('sale en %s', (donde) => {
+  it.each(['/componer', '/afinar'])('sale en %s', (donde) => {
     pintar(donde);
     expect(micro()).toBeInTheDocument();
+  });
+
+  /** Lo que pinta la unidad de tocar cuando está abierta. */
+  function UnidadAbierta() {
+    useUnidadDeTocarAbierta();
+    return <p>La escala</p>;
+  }
+
+  // La barra no sabe si la unidad está abierta —sería traerse el temario—: lo dice
+  // la unidad al pintarse abierta.
+  it('en una unidad de tocar, solo si está abierta', () => {
+    const { unmount } = pintar('/aprender/e1-escala', <UnidadAbierta />);
+    expect(micro()).toBeInTheDocument();
+    unmount();
+
+    pintar('/aprender/e1-escala', <p>Todavía no está abierta</p>);
+    expect(micro()).not.toBeInTheDocument();
+  });
+
+  it('una unidad que se va no lo deja en otra que no se toca', () => {
+    pintar('/aprender/e1-grados', <UnidadAbierta />);
+    expect(micro()).not.toBeInTheDocument();
   });
 
   // Las de oído suenan, pero se contestan pulsando: no abren el micro.
@@ -212,6 +234,19 @@ describe('la barra con el micro abierto', () => {
     expect(nombre).toHaveClass('@max-[67rem]:group-has-data-lectura/barra:sr-only');
     // Callado a la vista: el enlace sigue llamándose así para quien no ve.
     expect(screen.getByRole('link', { name: 'Caos ordenado' })).toBeInTheDocument();
+  });
+
+  /**
+   * Con el nombre callado queda el muñeco, de 32 px, y el enlace medía eso: la
+   * auditoría de componer lo daba en 32 × 44 en cada estado del teléfono.
+   */
+  it('callado el nombre, el muñeco sigue siendo una diana de dedo', () => {
+    pintar('/componer');
+
+    expect(screen.getByRole('link', { name: 'Caos ordenado' })).toHaveClass(
+      'min-h-tap',
+      'min-w-tap',
+    );
   });
 });
 

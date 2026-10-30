@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 import {
   can,
-  gastoDeUnaSalida,
+  gastoDeLasIdeas,
   MESES_GRATIS_AL_AÑO,
   monthlyAiRequests,
   PLANS,
@@ -69,7 +69,7 @@ const LO_DE_SIEMPRE: readonly string[] = [
 
 /**
  * El que se recomienda, y **por lo que hace y no por lo que elige la gente**:
- * es donde entra la IA que propone mientras compones. No dice «el más elegido»
+ * es donde entran las ideas mientras compones. No dice «el más elegido»
  * a propósito: **no se ha vendido ni uno**, así que sería inventarse un dato.
  */
 const RECOMENDADO: PlanId = 'medio';
@@ -246,8 +246,8 @@ function PlanCard({
 
       {/* El cupo no está escrito en la tabla de planes: se calcula desde el
           precio del plan y el del modelo (adr/0067), y se enseña redondeado hacia
-          abajo. Donde hay salidas se dice cuántas preguntas gasta una: sin eso, el
-          número prometería el triple. */}
+          abajo. Donde hay ideas se dice que solo gastan cuando la IA lee lo que
+          escribes (adr/0155): sin eso, parecería que cada idea cuesta una. */}
       {gratis && !hayCuentas ? (
         <p className="text-text-muted mt-3">Esta copia no tiene cuentas, y el profesor las pide.</p>
       ) : (
@@ -255,7 +255,7 @@ function PlanCard({
           {cupo.exacto ? '' : 'Unas '}
           <span className="tabular-nums">{cupo.cifra}</span> preguntas al profesor al mes
           {gratis && ', con una cuenta y el correo confirmado'}
-          {can(plan.id, 'salidas') && <>; {gastoDeUnaSalida(model)}</>}
+          {can(plan.id, 'salidas') && <>; {gastoDeLasIdeas(model)}</>}
         </p>
       )}
 

@@ -91,8 +91,11 @@ Y la regla que no se rompe: **el modelo elige y la aplicación escribe**.
 
 Cada idea (`SalidaPropuesta`, `features/salidas/contract.ts`) lleva:
 
-- `title`: **un título en llano** (`tituloEnLlano`, `core/music/salidas/consejo.ts`):
-  «Sigue y cierra en casa», «Otro color, más oscuro». Sin grados ni jerga.
+- `title`: **un título en llano** (`titulosEnLlano`, `core/music/salidas/consejo.ts`):
+  lo que hace, hacia dónde tira y qué cambia —«Sigue y cierra en casa, pasando por
+  Dm», «Más oscura: Em en el compás 2»—, en cifrados y sin grados ni jerga. Las ideas
+  de una respuesta no repiten título: con «más triste» salían tres «Otro color, más
+  oscuro», y ahora la que se repite dice el acorde que solo pone ella.
 - `consejo`: **diagnóstico, prueba y porqué** (`consejoDe`), con los acordes de tu
   tonalidad. El diagnóstico sale de un catálogo cerrado de hechos que ya calcula
   `idiomaDe` —no llega a casa, todo dentro de la escala, todos los acordes duran
@@ -173,6 +176,15 @@ alguien que lee lo que escribes.
   _Nota posterior_: `SalidasPanel` y `Salida` ya no existen; los sustituye la
   pantalla de Ideas del [ADR 0153](./0153-ideas-es-un-espacio-de-componer.md)
   (`features/salidas/Ideas.tsx` e `Idea.tsx`), que lee esos cuatro campos.
+
+_Nota posterior_ ([ADR 0155](./0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)): con las cifras de `docs/MEDIR.md` §4, **la llamada que
+elige se quitó** y las ideas las elige siempre el dominio; solo queda la traducción
+del texto libre. `origen` y `DEL_DOMINIO` se fueron —ya no hay quien elija aparte del
+dominio—, `motivo` pasó a decir por qué la IA no leyó lo que escribiste, y los
+ganchos `sinModelo` y `preparar` de `responderConModelo` los sustituye
+`responderConElDominio`. La traducción encierra ahora el texto con la marca de las
+directrices. **Pedir ideas sin texto, o con uno que lee el diccionario, ya no gasta
+cupo**; leerlo con el modelo gasta una pregunta.
 
 ## Alternativas descartadas
 

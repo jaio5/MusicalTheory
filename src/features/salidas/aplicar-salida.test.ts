@@ -59,7 +59,6 @@ const DEL_DOMINIO = {
   consejo: { diagnostico: null, prueba: '', porque: '', unidad: null },
   colores: [],
   cumple: true,
-  origen: 'modelo',
 } as const;
 
 function retoque(steps: readonly SalidaStepOut[]): SalidaPropuesta {

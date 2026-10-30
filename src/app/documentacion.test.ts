@@ -33,7 +33,7 @@ function leer(ruta: string): string {
   return readFileSync(resolve(RAIZ, ruta), 'utf8');
 }
 
-/** Los números hasta ciento cincuenta y dos, como los escribe esta casa: con letra. */
+/** Los números hasta ciento cincuenta y siete, como los escribe esta casa: con letra. */
 const EN_LETRA: Readonly<Record<number, string>> = {
   13: 'trece',
   14: 'catorce',
@@ -166,6 +166,9 @@ const EN_LETRA: Readonly<Record<number, string>> = {
   152: 'ciento cincuenta y dos',
   153: 'ciento cincuenta y tres',
   154: 'ciento cincuenta y cuatro',
+  155: 'ciento cincuenta y cinco',
+  156: 'ciento cincuenta y seis',
+  157: 'ciento cincuenta y siete',
 };
 
 describe('lo que la documentación cuenta', () => {
@@ -220,10 +223,13 @@ describe('lo que la documentación cuenta', () => {
         `Preguntas al profesor al mes\\s*\\|\\s*15\\s*\\|\\s*${basico}\\s*\\|\\s*${medio}`,
       ),
     );
-    // Y lo que gasta una salida, que es la otra mitad del número (adr/0067).
+    // Y lo que gastan las ideas, que es la otra mitad del número (adr/0067): solo
+    // cuando la IA lee lo que escribes (adr/0155).
     const k = unidadesDe('salidas', modelo);
     expect(texto).toMatch(
-      new RegExp(`Preguntas que gasta una salida\\s*\\|\\s*—\\s*\\|\\s*—\\s*\\|\\s*${k}`),
+      new RegExp(
+        `Preguntas que gasta leer tu texto en Ideas\\s*\\|\\s*—\\s*\\|\\s*—\\s*\\|\\s*${k}`,
+      ),
     );
   });
 

@@ -100,6 +100,23 @@ describe('las reglas de capas las vigila ESLint de verdad', () => {
     expect(avisos.join(' ')).toContain('no importa del navegador');
   });
 
+  it('adr/0157: @tauri-apps/api solo desde audio/, en cualquier otra capa protesta', async () => {
+    const codigo = "import { invoke } from '@tauri-apps/api/core';\nexport const x = invoke;";
+    for (const ruta of [
+      'src/core/prueba.ts',
+      'src/features/arrange/prueba.ts',
+      'src/state/prueba.ts',
+      'src/ui/prueba.ts',
+      'src/server/prueba.ts',
+      'src/app/prueba.ts',
+      'src/media/prueba.ts',
+    ]) {
+      const avisos = await capasDe(ruta, codigo);
+      expect(avisos.join(' '), ruta).toContain('solo se importa desde src/audio/');
+    }
+    expect(await capasDe('src/audio/prueba.ts', codigo)).toEqual([]);
+  });
+
   it('y lo que sí está permitido pasa sin avisos', async () => {
     const avisos = await capasDe(
       'src/features/arrange/prueba.ts',

@@ -27,7 +27,6 @@ describe('la idea de ejemplo', () => {
     const idea = ideaDeEjemplo(POP);
 
     expect(idea).not.toBeNull();
-    expect(idea!.origen).toBe('dominio');
     expect(idea!.title).not.toMatch(/Sin IA/);
     expect(idea!.consejo.prueba).not.toBe('');
     // Sigue lo tuyo: lo tuyo va delante, tal cual.

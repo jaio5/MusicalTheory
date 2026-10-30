@@ -136,14 +136,16 @@ describe('Las tarjetas de los planes', () => {
     }
   });
 
-  // El cupo se cuenta en preguntas y una salida gasta varias: lo dice donde hay
-  // salidas, y solo ahí (adr/0067).
-  it('donde hay salidas dice cuántas preguntas gasta una', () => {
+  // El cupo se cuenta en preguntas, y las ideas solo gastan cuando la IA lee lo
+  // que escribes: lo dice donde hay ideas, y solo ahí (adr/0067, adr/0155).
+  it('donde hay ideas dice cuándo gastan', () => {
     pintar(ANONIMO);
 
-    expect(tarjeta('Básico').textContent).not.toContain('una salida gasta');
+    expect(tarjeta('Básico').textContent).not.toContain('las ideas solo gastan');
     expect(can('medio', 'salidas')).toBe(true);
-    expect(tarjeta('Medio').textContent).toContain('una salida gasta 3');
+    expect(tarjeta('Medio').textContent).toContain(
+      'las ideas solo gastan una cuando la IA lee lo que escribes',
+    );
   });
 
   it('un modelo más barato enseña un cupo más grande', () => {

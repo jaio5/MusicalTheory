@@ -13,12 +13,14 @@ en [adr/](./adr/).
 Es lo primero porque todo lo demás cuelga de aquí: si lo que se oye está mal, las
 lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
 
-- **Medido con guitarras de verdad, y el techo está en un 55–60 %.** Con GuitarSet
+- **Medido con guitarras de verdad, y el techo está en un 60–69 %.** Con GuitarSet
   (una acústica, seis guitarristas, dos micros) el diferido escribe bien la tríada
-  el 55 % del tiempo con el U-87 y el 66 % con la pastilla en el ajuste, y 54 y 62 %
-  en el ciego; de lo que falla, el 98–99 % lleva «?». Con Guitar-TECHS (una
-  eléctrica, acorde a acorde) pasa del 80 %. Croma NNLS y basic-pitch no ganan lo
-  que cuestan; se quedó el motor con el pegado de subconjuntos
+  el 60 % del tiempo con el U-87 y el 69 % con la pastilla en el ajuste; de lo que
+  falla, el 97 % lleva «?». Con Guitar-TECHS (una eléctrica, acorde a acorde, sin
+  usar para ajustar) da 94–95 %. Lo subió elegir la secuencia con un Viterbi sobre
+  todas las plantillas y quitar la sexta y los suspendidos del diferido
+  ([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)); croma NNLS
+  y basic-pitch no ganaban lo que cuestan
   ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
   **Subir de ahí pide otra manera de oír, no otro ajuste**, y el conjunto ciego de
   GuitarSet ya se gastó: la próxima medida limpia es con tomas propias.
@@ -76,7 +78,7 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   mide en su propia serie y no en una tabla, se mira hasta el duodécimo y el bajo
   desempata `Am7` contra `C6`: con dos guitarras de Karplus-Strong distintas y un
   conjunto ciego, la tríada pasa del 60–75 % al 90–99 %, y el La y el Si menor, de
-  casi nunca a casi siempre. Con guitarras de verdad da el 55–60 % de arriba: la
+  casi nunca a casi siempre. Con guitarras de verdad da el 60–69 % de arriba: la
   sintética tiene justo los armónicos que se le pusieron. Y una nota sola sigue sin
   separarse de un acorde: ahora sale como su quinta (`C5`), a veces sin «?».
 - **Los umbrales del motor de tono** se ajustaron tras una sola tarde de pruebas.
@@ -172,12 +174,12 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     la tónica y un ii–V.
   - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
     sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.
-  - **El modelo no aporta nada medible al elegir ideas** frente al dominio solo: en
-    el examen de la inspiración el dominio deja 14 de 16 peticiones con alguna que
-    cumple y el modelo 11 de 16 ([MEDIR.md](./MEDIR.md), «4. Ideas»). Donde sí aporta
-    es al **traducir el texto libre** a una etiqueta: 31 de 34 en el ciego frente a
-    22 del diccionario solo. Si elegir con modelo se sigue pagando es una decisión
-    abierta.
+  - **Lo que el dominio no sabe construir**: con inspiración, 2 de 16 peticiones
+    del examen se quedan sin ninguna idea que cumpla —el flamenco en mayor y «más
+    alegre» sobre `i VI III VII`— ([MEDIR.md](./MEDIR.md), «4. Ideas»). Elegir ya no
+    lo hace un modelo
+    ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
+    lo que sube esa cifra es construir la salida que falta.
 
 ## 3. Que el lienzo llegue hasta donde se compone de verdad
 

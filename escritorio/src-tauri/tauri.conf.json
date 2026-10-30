@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Caos ordenado",
+  "version": "0.1.0",
+  "identifier": "es.caosordenado.escritorio",
+  "build": {
+    "frontendDist": "../respaldo",
+    "devUrl": "http://localhost:3000"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "principal",
+        "title": "Caos ordenado",
+        "url": "http://localhost:3000",
+        "width": 1280,
+        "height": 820
+      }
+    ],
+    "security": {
+      "capabilities": ["entrada-nativa"]
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico", "icons/icon.png"]
+  }
+}

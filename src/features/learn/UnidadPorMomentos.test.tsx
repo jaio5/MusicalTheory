@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pitchClassFromName, type PlayUnit, type TheoryUnit } from '@core/music';
 import { useSessionStore } from '@state/session-store';
 
-import { UnidadPorMomentos } from './UnidadPorMomentos';
+import { HUECO_DEL_TUTOR } from './Tutor';
+import { FUERA_DEL_HUECO_DEL_TUTOR, UnidadPorMomentos } from './UnidadPorMomentos';
 
 const DE_TOCAR: PlayUnit = {
   id: 'e1-escala',
@@ -42,6 +43,27 @@ function momentos() {
  * Los momentos son los mismos en las tres clases de unidad, y lo que cambia es
  * si hay teoría escrita en medio y cómo se pone a prueba.
  */
+describe('la fila de momentos', () => {
+  // A 390 el hueco del muñeco partía la fila y dejaba «3 Prueba» sola abajo: la fila
+  // está arriba, donde el muñeco no llega, y recupera ese hueco.
+  it('bajo el muñeco se sale de su hueco de la derecha, y sin él no', () => {
+    const { rerender } = render(
+      <UnidadPorMomentos unit={DE_TEORIA} teoria={<p>Teoría</p>} prueba={<p>P</p>} bajoElTutor />,
+    );
+    const fila = screen.getByRole('list', { name: 'Momentos de la unidad' });
+    expect(fila.className).toContain(FUERA_DEL_HUECO_DEL_TUTOR);
+
+    rerender(<UnidadPorMomentos unit={DE_TEORIA} teoria={<p>Teoría</p>} prueba={<p>P</p>} />);
+    expect(fila.className).not.toContain(FUERA_DEL_HUECO_DEL_TUTOR);
+  });
+
+  it('recupera justo lo que el hueco quita sobre el relleno normal', () => {
+    // 4rem del muñeco + 1.25rem, menos el `p-4` (1rem) de la columna.
+    expect(HUECO_DEL_TUTOR).toContain('pr-[calc(4rem+1.25rem)]');
+    expect(FUERA_DEL_HUECO_DEL_TUTOR).toContain('-mr-[calc(4rem+0.25rem)]');
+  });
+});
+
 describe('una unidad sin teoría', () => {
   it('va de la presentación a la prueba, y la prueba no se pinta antes', async () => {
     render(<UnidadPorMomentos unit={DE_TOCAR} prueba={<p>El mástil</p>} />);

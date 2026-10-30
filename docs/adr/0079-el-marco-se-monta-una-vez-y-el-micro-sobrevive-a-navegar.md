@@ -1,5 +1,7 @@
 # ADR 0079 — El marco se monta una vez, y el micro sobrevive a navegar
 
+> **Ampliado por [ADR 0157](./0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md):** el micro se abre de dos maneras —el navegador o el programa de escritorio— y se elige en `crearEntradaDeCasa`; sigue siendo uno.
+
 > **Matizado por [ADR 0147](./0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md):** el botón del micro solo sale en las pantallas que escuchan, y en todas mientras está abierto. Lo de aquí —el marco no se desmonta y el micro sobrevive a navegar— sigue igual.
 
 Fecha: 2026-10-02 · Estado: aceptada · Completa

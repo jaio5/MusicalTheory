@@ -19,7 +19,7 @@ import {
   parametroRechazado,
   rebajar,
 } from './openai-model';
-import { ANSWER_SCHEMA, salidasSchema } from './prompts';
+import { ANSWER_SCHEMA } from './prompts';
 import { RespuestaTruncada } from './respuesta-truncada';
 
 const PETICION = {
@@ -99,9 +99,16 @@ describe('el esquema, como lo pide el modo estricto', () => {
     expect(estricto.properties['example']!['required']).toEqual(['degrees']);
   });
 
-  it('el de las salidas ya era estricto, y sale igual', () => {
-    const salidas = salidasSchema(3);
-    expect(esquemaEstricto(salidas)).toEqual(salidas);
+  it('uno que ya era estricto, como el de leer las directrices, sale igual', () => {
+    // La forma de `inspiracionSchema` (`app/api/salidas/inspiracion.ts`), que desde
+    // `server/` no se puede abrir: todo obligatorio y nada de más.
+    const etiqueta = {
+      type: 'object',
+      properties: { etiqueta: { type: 'string', enum: ['rock', 'ninguna'] } },
+      required: ['etiqueta'],
+      additionalProperties: false,
+    };
+    expect(esquemaEstricto(etiqueta)).toEqual(etiqueta);
   });
 
   it('un tipo que ya era lista suma el null, y lo que no es esquema pasa tal cual', () => {

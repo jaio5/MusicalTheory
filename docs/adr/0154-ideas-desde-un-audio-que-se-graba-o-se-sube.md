@@ -34,7 +34,7 @@ Lo que había que decidir:
 
 `ComposeScreen` monta `<Ideas origenes={ORIGENES_DE_LA_CANCION} />` con dos:
 
-- **«Grabarla ahora»** (`features/salidas/GrabarlaAhora.tsx`). **El micro es uno**:
+- **«Grabarla»** (`features/salidas/GrabarlaAhora.tsx`). **El micro es uno**:
   si la barra lo tiene abierto se graba de esa entrada; si no, se abre por
   `useListening` y se cierra al acabar, porque lo abrió esto. Graba con el grabador
   de la entrada (`AudioRecorder`, el mismo que reanaliza las tomas) y, mientras
@@ -118,7 +118,9 @@ nombre del fichero.
 ## Consecuencias
 
 - El selector «De dónde sale» aparece en Ideas con tres opciones; sin nada
-  escrito, se empieza por «Grabarla ahora».
+  escrito, se empieza por «Grabarla». **Los rótulos son cortos —«Lo escrito»,
+  «Grabarla», «Subir un audio»— para que quepan en un renglón a 390**: con «Lo que
+  llevas escrito» y «Grabarla ahora» el carril se partía en dos.
 - `CorregirAcorde` vive en `ui/` y pide lo justo de un acorde (`AcordeEnDuda`), una
   `pregunta` y `children`. El lienzo no cambia.
 - Una idea usada desde un audio entra **al final de la canción** con su duda

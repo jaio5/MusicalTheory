@@ -163,8 +163,8 @@ describe('pedirle algo al modelo', () => {
   });
 
   it('con un plan que no lo incluye, se dice cuál hace falta', async () => {
-    // Las salidas no entran en el gratis: son lo más caro que se le puede pedir
-    // al modelo.
+    // Las ideas no entran en el gratis: son del plan Medio, que es lo que se cobra
+    // aunque las elija el dominio (adr/0155).
     await entrar('gratis');
 
     const verdict = await entitlements.spendAi('salidas');
@@ -192,23 +192,23 @@ describe('pedirle algo al modelo', () => {
   });
 
   /**
-   * El cupo se cuenta en preguntas al profesor y una salida gasta las que cuesta
-   * (adr/0067): con el modelo que haya puesto, `unidadesDe('salidas')`.
+   * El cupo se cuenta en preguntas al profesor (adr/0067), y leer con la IA las
+   * directrices de unas ideas gasta una: cuesta menos y el redondeo la sube a una
+   * entera (adr/0155).
    */
-  it('una tanda de salidas descuenta las preguntas que cuesta', async () => {
+  it('leer las directrices de unas ideas descuenta una pregunta', async () => {
     await entrar('medio');
     const { unidadesDe } = await import('@core/billing');
     const { configuredModel } = await import('./ai-model');
-    const k = unidadesDe('salidas', configuredModel());
 
     const pregunta = await entitlements.spendAi('profesor');
-    const salida = await entitlements.spendAi('salidas');
+    const ideas = await entitlements.spendAi('salidas');
 
-    expect(k).toBeGreaterThan(1);
-    expect(pregunta.kind === 'ok' && salida.kind === 'ok').toBe(true);
+    expect(unidadesDe('salidas', configuredModel())).toBe(1);
+    expect(pregunta.kind === 'ok' && ideas.kind === 'ok').toBe(true);
     expect(
-      pregunta.kind === 'ok' && salida.kind === 'ok' && pregunta.leftMonth - salida.leftMonth,
-    ).toBe(k);
+      pregunta.kind === 'ok' && ideas.kind === 'ok' && pregunta.leftMonth - ideas.leftMonth,
+    ).toBe(1);
   });
 
   it('con la cuenta leída pero el contador roto, no se sirve', async () => {

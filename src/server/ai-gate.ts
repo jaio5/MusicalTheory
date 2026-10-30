@@ -354,12 +354,7 @@ async function puertaDeIa(
         NextResponse.json(
           puerta.error(
             'quota_exhausted',
-            quotaMessage(
-              planOf(permiso.account.plan),
-              permiso.account.aiModel,
-              permiso.scope,
-              puerta.feature,
-            ),
+            quotaMessage(planOf(permiso.account.plan), permiso.account.aiModel, permiso.scope),
           ),
           { status: 429 },
         ),

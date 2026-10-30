@@ -10,7 +10,7 @@
  * tienes permiso» no es ninguna de las dos cosas.
  */
 
-import { dailyAiRequests, monthlyAiRequests, unidadesDe, type AiFeature } from './cost';
+import { dailyAiRequests, monthlyAiRequests, unidadesDe } from './cost';
 import { can, PLANS, priceLabel, type Plan, type PlanId } from './plans';
 
 /**
@@ -40,24 +40,29 @@ export function planAfter(id: PlanId): Plan | null {
 }
 
 /**
- * Cuántas preguntas gasta una salida, dicho para leerse: «una salida gasta 3».
+ * Lo que gastan las ideas, dicho para leerse: «las ideas solo gastan una cuando la
+ * IA lee lo que escribes».
  *
- * El cupo se cuenta en preguntas al profesor (adr/0067), y sin esta frase al
- * lado el número de un plan con salidas promete más de lo que da: quien solo
- * pide salidas hace un tercio de esas peticiones.
+ * **Las ideas las elige el dominio** (adr/0155): pedirlas no llama a ningún modelo
+ * ni gasta cupo. Lo único que lo gasta es leer con la IA lo que escribes en «Cómo
+ * quieres que suene», y solo cuando el diccionario no lo entiende. Sin esta frase
+ * al lado, quien tiene el plan Medio leería que cada idea le cuesta una pregunta.
  */
-export function gastoDeUnaSalida(modelId: string | undefined): string {
-  return `una salida gasta ${unidadesDe('salidas', modelId)}`;
+export function gastoDeLasIdeas(modelId: string | undefined): string {
+  const unidades = unidadesDe('salidas', modelId);
+  /* v8 ignore next -- leer unas directrices cuesta menos que una pregunta con cualquier modelo (cost.test.ts) */
+  const cuantas = unidades === 1 ? 'una' : String(unidades);
+  return `las ideas solo gastan ${cuantas} cuando la IA lee lo que escribes`;
 }
 
 /**
- * El cupo de un plan en una frase: «148 preguntas al profesor al mes; una salida
- * gasta 3». La segunda mitad solo si el plan tiene salidas: a quien no puede
- * pedirlas no le dice nada.
+ * El cupo de un plan en una frase: «148 preguntas al profesor al mes; las ideas
+ * solo gastan una cuando la IA lee lo que escribes». La segunda mitad solo si el
+ * plan tiene ideas: a quien no puede pedirlas no le dice nada.
  */
 export function cupoEnPalabras(planId: PlanId, modelId: string | undefined): string {
   const base = `${monthlyAiRequests(planId, modelId)} preguntas al profesor al mes`;
-  return can(planId, 'salidas') ? `${base}; ${gastoDeUnaSalida(modelId)}` : base;
+  return can(planId, 'salidas') ? `${base}; ${gastoDeLasIdeas(modelId)}` : base;
 }
 
 /**
@@ -72,26 +77,20 @@ export function cupoEnPalabras(planId: PlanId, modelId: string | undefined): str
  * ofrecer el plan siguiente con el suyo explica qué hacer. Al que ya está en el
  * último no se le ofrece nada: no hay nada que ofrecerle.
  *
- * Y si lo que se pedía gasta más de una pregunta, lo dice: con dos preguntas
- * restantes no cabe una salida que gasta tres, y «se te han acabado» sin más se
- * leería como mentira teniendo dos (adr/0067).
+ * Ya no dice cuántas gasta lo pedido: decía «una salida gasta 3» cuando las ideas
+ * las elegía el modelo (adr/0067), y desde que las elige el dominio todo lo que
+ * gasta cupo gasta una (adr/0155).
  */
-export function quotaMessage(
-  current: Plan,
-  modelId: string,
-  scope: 'dia' | 'mes',
-  feature: AiFeature = 'profesor',
-): string {
+export function quotaMessage(current: Plan, modelId: string, scope: 'dia' | 'mes'): string {
   const next = planAfter(current.id);
-  const caro = unidadesDe(feature, modelId) > 1 ? ` (${gastoDeUnaSalida(modelId)})` : '';
 
   if (scope === 'dia') {
     const hoy = dailyAiRequests(current.id, modelId);
-    return `No te quedan preguntas suficientes de las ${hoy} de hoy${caro}. Se renuevan mañana.`;
+    return `No te quedan preguntas suficientes de las ${hoy} de hoy. Se renuevan mañana.`;
   }
 
   const mes = monthlyAiRequests(current.id, modelId);
-  const base = `No te quedan preguntas suficientes de las ${mes} de este mes${caro}`;
+  const base = `No te quedan preguntas suficientes de las ${mes} de este mes`;
   if (next === null) {
     return `${base}. Se renuevan el día uno.`;
   }

@@ -81,9 +81,11 @@ deciden, así que cambiando aquí cambia en los dos sitios donde se ofrece.
 que está en el dominio: `core/music/tempo.ts`. Quien la hace sonar es
 `state/cuenta-atras.ts`, pero el número no vive ahí.
 
-**«Quiero cambiar lo que se le manda al modelo.»** Eso es servidor:
-`app/api/salidas/route.ts` para las salidas, y el texto del prompt en
-`app/api/salidas/prompt.ts` y `server/prompts.ts`.
+**«Quiero cambiar lo que se le manda al modelo.»** Eso es servidor: los prompts
+del profesor en `app/api/teacher/prompt.ts` y `server/prompts.ts`. En las salidas
+solo se le pregunta al modelo cómo leer tu texto libre, en
+`app/api/salidas/inspiracion.ts`; las ideas las elige el dominio
+(`app/api/salidas/salidas.ts`, adr/0155).
 
 ## Tres atajos que valen más que todo lo anterior
 
@@ -160,6 +162,10 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | Lo que se recuerda de una vez para otra                                       | `state/workspace.ts` (tono, estilo, escala)                                                                                                                            |
 | Quién abre el micro, y por qué es uno solo                                    | `state/use-listening.ts`                                                                                                                                               |
 | Cómo se presta ese micro a quien graba                                        | `audio/stream-source.ts` (`StreamSource`)                                                                                                                              |
+| Los filtros y analizadores, los mismos para las dos entradas                  | `audio/cadena-de-analisis.ts` (`montarCadenaDeAnalisis`, `GrabadoraDelFlujo`)                                                                                          |
+| La ventana de escritorio: el programa, cómo se compila y se prueba            | `escritorio/` (`LEEME.md`, `src-tauri/src/captura.rs`, `anillo.rs`, `espiga.rs`; adr/0157)                                                                             |
+| El sonido del programa en la página, y si se está en la ventana               | `audio/native-audio-input.ts` (`leerPaquete`, el worklet), `audio/escritorio.ts` (`enEscritorio`)                                                                      |
+| Lo que tarda el sonido en llegar, y dónde se descuenta                        | `audio/latencia-conocida.ts`, `state/use-tocar-y-apuntar.ts` (adr/0157)                                                                                                |
 | La cuenta atrás antes de apuntar, y dónde cae el compás 1                     | `state/cuenta-atras.ts`                                                                                                                                                |
 | El volumen del clic, y si hay una toma sonando                                | `state/claqueta.ts`                                                                                                                                                    |
 | El clic: ruido filtrado, y con qué se filtra                                  | `audio/metronome.ts`, `audio/biquad.ts`                                                                                                                                |
@@ -226,13 +232,13 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | El recorrido de la primera visita y dónde se recuerda                         | `features/tour/`, `state/recorrido.ts` (adr/0094)                                                                                                                      |
 | Cambiar de escala sin salir del mástil                                        | `fretboard/EscalaDelMastil.tsx` (adr/0093)                                                                                                                             |
 | El bucle de intentos al modelo y el respaldo si falla                         | `server/ai-intentos.ts` (adr/0088)                                                                                                                                     |
-| Las salidas que el dominio construye y el modelo elige                        | `core/music/salidas/menu.ts` (`salidasPosibles`), `features/salidas/menu.ts` (adr/0089)                                                                                |
+| Las salidas que el dominio construye y elige                                  | `core/music/salidas/menu.ts` (`salidasPosibles`), `features/salidas/menu.ts` (`menuDe`), `app/api/salidas/salidas.ts` (adr/0155)                                       |
 | Qué encaja de lo que se propone, y por qué (los once criterios)               | `core/music/salidas/juez/encaje.ts` (adr/0097)                                                                                                                         |
 | Lo que la petición sabe de tu canción además de los grados                    | `core/music/salidas/contexto.ts`, `salidas/menu.ts` (`contextoDe`)                                                                                                     |
 | Poner una salida en la canción, cambiando solo su parte                       | `features/salidas/aplicar-salida.ts`                                                                                                                                   |
 | Por qué no hay salidas para una canción                                       | `core/music/salidas/menu.ts` (`porQueNoHaySalidas`)                                                                                                                    |
-| Medir las salidas: dominio y modelo de verdad                                 | `core/music/salidas/corpus/`, `pnpm examen:salidas`                                                                                                                    |
-| Cuánto pesa de verdad el prompt de las salidas                                | `app/api/salidas/presupuesto.test.ts`                                                                                                                                  |
+| Medir las salidas: el dominio y lo que sirve la ruta                          | `core/music/salidas/corpus/`, `pnpm examen:salidas`                                                                                                                    |
+| Leer tu texto libre como una etiqueta, y lo que pesa                          | `app/api/salidas/inspiracion.ts` (`traducirInspiracion`, `hayQueLeerlo`), su test (adr/0155)                                                                           |
 | Que lo que dice una salida sea verdad, sitio por sitio                        | `core/music/salidas/lo-que-dice.ts` (adr/0101)                                                                                                                         |
 | El profesor, y de dónde salen sus píxeles                                     | `ui/Mascota.tsx`; los dibuja `arte/mascota/build.py`                                                                                                                   |
 | El icono de la pestaña y el de la pantalla de inicio                          | `app/icon.svg`, `favicon.ico`, `apple-icon.png`; los saca `arte/mascota/iconos.py`                                                                                     |

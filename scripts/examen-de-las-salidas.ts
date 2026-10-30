@@ -1,69 +1,47 @@
 /**
- * El examen de las salidas contra el modelo de verdad: **si lo que elige el modelo
- * es lo que propondría un arreglista**, con el corpus de
+ * El examen de las salidas: **lo que sirve la ruta**, con el corpus de
  * `core/music/salidas/corpus/corpus-de-salidas.ts`.
  *
- * El test del corpus (`corpus-de-salidas.test.ts`) mide el menú que construye el
- * dominio, y eso no dice lo que llega a la pantalla: de ese menú **elige el
- * modelo**, hasta tres, y escribe el porqué. Un menú con una buena salida en el
- * puesto siete aprueba si el modelo la encuentra y suspende si se queda con las de
- * arriba. Esto mide lo segundo, y por separado, porque se arregla con cosas
- * distintas:
+ * **Las ideas las elige el dominio, y la IA solo entiende lo que escribes**
+ * (adr/0155). Este examen medía si lo que elegía el modelo de entre el menú era lo
+ * que propondría un arreglista; medido contra la API con inspiración, el dominio
+ * solo daba alguna idea que cumplía en 14 peticiones de 16 y el modelo en 11
+ * (`docs/MEDIR.md`, §4), y la elección se quitó. Ahora mide **las tres ideas que
+ * sirve la ruta** por el mismo camino que ella (`SALIDAS`, en
+ * `app/api/salidas/salidas.ts`):
  *
- * - **contesta**: la ruta devuelve lo del modelo, y no el respaldo del dominio ni
- *   un 502;
- * - **válidas**: de lo que propuso, cuánto pasó el validador;
- * - **nota**: si las salidas elegidas cumplen el `debe` y el `noDebe` del corpus,
- *   **examinadas como las ve quien compone**: lo elegido para las dos cosas. Al
- *   lado van la nota del menú solo —las tres primeras de seis para el `debe` y las
- *   seis para el `noDebe`, la cifra de siempre— y la del respaldo, las tres mejores
- *   con variedad examinadas como lo del modelo, que es lo que se llevaría sin él:
- *   si la del modelo es más baja, elegir está restando. **Sin directrices el modelo
- *   ve justo esas tres** y solo las explica, así que su nota tiene que ser la del
- *   respaldo, y «las cuenta todas» dice cuántas veces no se calló ninguna;
- * - **porqué verdadero**: lo que escribió antes de que `loQueNoEsta` lo cambie por
- *   la frase del dominio. Lo que se ve en pantalla nunca miente; lo que se mide
- *   aquí es cuántas veces hace falta taparlo;
- * - **tiempo**, con el reintento incluido;
- * - **elige la 1**: cuántas veces pone delante la que mejor encaja según el juez;
- *   sin directrices puede ordenarlas a su criterio, así que ya no es una orden;
- * - **directrices**: ocho peticiones del corpus con lo que pide quien toca
- *   —«más triste», «que suene a jazz», «cierra fuerte»…— y una comprobación de lo
- *   que eso quiere decir en grados. Se cuenta si alguna de las elegidas lo cumple,
- *   al lado de lo mismo con las tres primeras del menú —lo que daría el respaldo—
- *   y de si había alguna en el menú que lo cumpliera, que es el techo;
+ * - **nota**: si las ideas cumplen el `debe` y el `noDebe` del corpus, examinadas
+ *   como las ve quien compone —lo servido para las dos cosas—, al lado de la nota
+ *   del menú solo, las tres primeras de seis para el `debe` y las seis para el
+ *   `noDebe`, que es la cifra de siempre;
+ * - **en pantalla verdad**: el porqué que llega a la pantalla, pasado por
+ *   `loQueNoEsta`;
+ * - **directrices**: ocho peticiones del corpus con lo que pide quien toca —«más
+ *   triste», «que suene a jazz», «cierra fuerte»…— y una comprobación de lo que eso
+ *   quiere decir en grados: si alguna de las ideas lo cumple, y si había alguna en
+ *   las seis primeras del juez, que es el techo;
  * - **inspiración**: lo que se escribe en «Ideas» —«a lo flamenco», «como Chet
- *   Baker»— leído como la ruta lo lee, con el diccionario y, si no casa, con la
- *   traducción del modelo (`SALIDAS_DE_LA_RUTA.preparar`, adr/0151). Se cuenta
- *   **cuántas de las elegidas cumplen la etiqueta** con su predicado `cumple`, el
- *   mismo que ordena el menú, frente a las tres que daría el dominio solo y a las
- *   que la cumplen en el menú que vio. Es la pregunta de si el modelo aporta algo.
+ *   Baker»— leído como lo lee la ruta: el diccionario y, si no casa, la traducción
+ *   del modelo (`SALIDAS.preparar`). Se cuenta **cuántas ideas cumplen la
+ *   etiqueta** con su predicado `cumple`, y en cuántas peticiones alguna.
  *
- * **Va por el mismo camino que la aplicación**: la petición se lee con el contrato
- * (`parseSalidasRequest`) y la pregunta es `SALIDAS` (`app/api/salidas/salidas.ts`)
- * —prompt, esquema, validador, reintento y respaldo de la ruta— por
- * `preguntarAlModelo`. Lo único que no pasa son las puertas: frecuencia, cuenta y
- * cupo, que no cambian lo que se contesta.
+ * Lo único que no pasa son las puertas: frecuencia, cuenta y cupo, que no cambian lo
+ * que se contesta.
  *
  *     pnpm examen:salidas [--api] [--detalle] [--solo <caso|familia|continuar|retocar|directrices|inspiracion>] [--tonos <mayor>:<menor>] [--json <fichero>]
  *
- * `--solo` admite varios separados por comas: `--solo pop-eje,andaluza`.
+ * `--solo` admite varios separados por comas: `--solo pop-eje,andaluza`. `--tonos
+ * D:B` pregunta en Re mayor y Si menor en vez de Do y La.
  *
- * `--tonos D:B` pregunta en Re mayor y Si menor en vez de Do y La. **Las
- * directrices son ocho peticiones**, y con la temperatura a cero un cambio pequeño
- * del prompt mueve una o dos de un lado a otro: para decidir un recorte se
- * pasaron en cinco tonalidades, cuarenta peticiones, porque el corpus está en
- * grados y lo que cambia de una a otra es lo que lee el modelo.
- *
- * Pide `OLLAMA_URL` en el `.env` y un Ollama con el modelo descargado —el modelo se
- * cambia con `OLLAMA_MODEL`—. **Contra la API de pago**, `ANTHROPIC_API_KEY` y
- * `--api`, y el modelo con `ANTHROPIC_MODEL`: sin `--api` se para y dice cuánto
- * costaría (`contra-la-api.ts`, `docs/MEDIR.md`). **No está entre los seis
- * comandos**, como el del profesor: sin modelo no hay nada que examinar.
+ * **Sin modelo, o con uno de pago y sin `--api`, no llama a nadie**: lee las
+ * directrices solo con el diccionario y no cuesta nada. Con el modelo de casa
+ * (`OLLAMA_URL`), o con la clave y `--api`, la traducción va contra él; antes dice
+ * el techo de lo que puede costar (`contra-la-api.ts`, `docs/MEDIR.md`). **No está
+ * entre los seis comandos**: el dominio lo miden ya los corpus en `pnpm test`.
  */
 import { writeFileSync } from 'node:fs';
 
-import { costeDeUso, type UsoDelModelo } from '@core/billing';
+import { costeDeUso, requestCostMicros, type UsoDelModelo } from '@core/billing';
 import {
   cumpleLoPedido,
   INSPIRACIONES,
@@ -83,69 +61,27 @@ import {
 } from '@core/music/salidas/corpus/corpus-de-salidas';
 import { loQueNoEsta, parseSalidasRequest, type SalidaPropuesta } from '@features/salidas/contract';
 import type { SalidasRequest } from '@features/salidas/peticion';
-import {
-  contextoDe,
-  lasTresMejores,
-  MAX_OPCIONES_DEL_MENU,
-  salidasDe,
-} from '@features/salidas/menu';
+import { contextoDe, MAX_OPCIONES_DEL_MENU } from '@features/salidas/menu';
 import { configuredModel, modelProvider } from '@server/ai-model';
-import { preguntarAlModelo } from '@server/ai-intentos';
 
-import { SALIDAS, SALIDAS_DE_LA_RUTA } from '@/app/api/salidas/salidas';
-
-import { puertaDelExamen } from './contra-la-api';
+import { SALIDAS } from '@/app/api/salidas/salidas';
 
 type Kind = 'continuar' | 'retocar';
-type Fuente = 'modelo' | 'dominio' | 'nada';
 
 /** Lo que salió de un caso, para el recuento. */
 interface Resultado {
   readonly caso: CasoDelCorpus;
   readonly kind: Kind;
-  readonly fuente: Fuente;
-  /** Las salidas del menú que se habrían visto, por su número en el menú (desde 1). */
-  readonly numeros: readonly number[];
-  /** Lo que propuso el modelo en el intento que valió: cuántas entradas traía. */
-  readonly propuestas: number;
-  readonly validas: number;
-  /** Por cada salida que se ve: si su porqué, tal y como lo escribió, era verdad. */
-  readonly porques: readonly {
-    numero: number;
-    dijo: string;
-    falso: string | null;
-    /** Si es una frase del prompt copiada tal cual: un motivo del juez o lo que hace. */
-    copia: boolean;
-    /** Si nombra algún acorde por su cifrado (G, Am7), que es lo que se lee en pantalla. */
-    enAcordes: boolean;
-  }[];
-  /**
-   * Por cada salida que se ve: lo falso del porqué **que llega a la pantalla**, ya
-   * pasado por el validador, sea del modelo o del respaldo. `porques` mide lo que
-   * escribe el modelo; esto, lo que se enseña, que es lo que importa a quien lo lee.
-   */
+  /** Por cada idea servida: lo falso de su porqué en pantalla, o nulo. */
   readonly enPantalla: readonly (string | null)[];
-  readonly modelo: NotaDeUnCaso;
-  /**
-   * El mismo caso con el menú de seis: las tres primeras para el `debe` y las seis
-   * para el `noDebe`. Es la cifra de siempre, para comparar con lo medido antes.
-   */
+  /** Lo servido, examinado para el `debe` y el `noDebe`. */
+  readonly servido: NotaDeUnCaso;
+  /** Las tres primeras de seis para el `debe` y las seis para el `noDebe`: la cifra de siempre. */
   readonly menu: NotaDeUnCaso;
-  /**
-   * Lo que daría el respaldo sin IA, las tres mejores con variedad, examinado como
-   * lo del modelo: lo elegido para las dos cosas. Sin directrices es el menú que ve
-   * el modelo, así que su nota es el techo de la suya.
-   */
-  readonly respaldo: NotaDeUnCaso;
-  /** Cuántas salidas tenía el menú que vio el modelo. */
-  readonly vio: number;
-  readonly segundos: number;
   /** Lo que pidió, si la petición llevaba directrices. */
   readonly directriz: Directriz | null;
-  /** Si alguna de las elegidas lo cumple. */
+  /** Si alguna de las ideas servidas lo cumple, y si había alguna en las seis. */
   readonly sigue: boolean;
-  /** Lo mismo con las tres primeras del menú, y con el menú entero. */
-  readonly sigueElMenu: boolean;
   readonly hayEnElMenu: boolean;
 }
 
@@ -236,7 +172,7 @@ const DIRECTRICES: readonly Directriz[] = [
  * Una petición con inspiración: lo que se escribe en «Ideas», sobre un caso del
  * corpus. Los textos son de aquí, no de `docs/corpus-ideas/` —ese mide la
  * traducción y su conjunto ciego no se reutiliza—; casi todos los lee el
- * diccionario, y dos de artistas pasan por el modelo.
+ * diccionario, y dos de artistas pasan por el modelo si se le pregunta.
  */
 interface ConInspiracion {
   readonly caso: string;
@@ -274,12 +210,17 @@ const solo = opcion('--solo')?.split(',');
 const [MAYOR, MENOR] = (opcion('--tonos') ?? 'C:A').split(':') as [NoteName, NoteName];
 const json = opcion('--json');
 
+const proveedor = modelProvider();
+const modelo = configuredModel();
+/** Si se le pregunta al modelo por lo que no lee el diccionario. */
+const pregunta = proveedor === 'local' || (proveedor !== 'ninguno' && argumentos.includes('--api'));
+
 /** Lo gastado de verdad, con el `usage` de cada llamada: el techo de la puerta es otra cosa. */
 let gastoMicros = 0;
 let llamadas = 0;
 function alUsar(uso: UsoDelModelo | null): void {
   llamadas += 1;
-  if (uso !== null) gastoMicros += costeDeUso(uso, configuredModel());
+  if (uso !== null) gastoMicros += costeDeUso(uso, modelo);
 }
 
 /**
@@ -315,104 +256,58 @@ function mismaCancion(salida: SalidaPosible, version: SalidaPropuesta): boolean 
   );
 }
 
-/** Lo que dijo el modelo para la opción `numero`, en el intento que valió. */
-function loQueDijo(payload: unknown, numero: number): string | null {
-  const versiones = (payload as { versions?: unknown } | null)?.versions;
-  if (!Array.isArray(versiones)) return null;
-  const suya = versiones.find(
-    (v): v is { opcion: number; why: unknown } =>
-      typeof v === 'object' && v !== null && (v as { opcion?: unknown }).opcion === numero,
-  );
-  return typeof suya?.why === 'string' ? suya.why.trim().slice(0, 200) : null;
+/** Las seis primeras del juez para esta petición: de donde se escogen las tres. */
+function lasSeis(peticion: SalidasRequest): readonly SalidaPosible[] {
+  return salidasPosibles(
+    peticion.key.mode,
+    peticion.kind,
+    peticion.progression,
+    contextoDe(peticion),
+  ).slice(0, MAX_OPCIONES_DEL_MENU);
 }
 
-/** Un cifrado escrito: `C`, `F#m`, `Bb7`. La «A» suelta delante de minúscula es la preposición. */
-const CIFRADO =
-  /(?<![\p{L}#\d/])(?:[B-G]|A(?!\s+\p{Ll}))(?:#|b)?(?:maj7|m7|m|dim|aug|sus2|sus4|7|5)?(?![\p{L}#\d])/u;
+/** La petición como la lee la ruta: el contrato y, si hace falta y se puede, el modelo. */
+async function comoLaLeeLaRuta(cuerpo: unknown, que: string): Promise<SalidasRequest> {
+  const leida = parseSalidasRequest(cuerpo);
+  /* El corpus está escrito aquí: un caso que no se lea es un fallo del corpus. */
+  if (leida === null) throw new Error(`No se lee la petición de ${que}`);
+  return pregunta && SALIDAS.necesitaElModelo(leida) ? SALIDAS.preparar(leida, { alUsar }) : leida;
+}
+
+/** Las salidas del menú que se sirvieron, por cómo suenan. */
+function lasServidas(
+  seis: readonly SalidaPosible[],
+  versiones: readonly SalidaPropuesta[],
+): SalidaPosible[] {
+  return versiones
+    .map((version) => seis.find((s) => mismaCancion(s, version)))
+    .filter((s): s is SalidaPosible => s !== undefined);
+}
 
 async function examinarUno(
   caso: CasoDelCorpus,
   kind: Kind,
   directriz: Directriz | null,
 ): Promise<Resultado | null> {
-  const peticion: SalidasRequest | null = parseSalidasRequest(
+  const peticion = await comoLaLeeLaRuta(
     cuerpoDe(caso, kind, directriz?.texto),
+    `${caso.id} (${kind})`,
   );
-  /* El corpus está escrito aquí: un caso que no se lea es un fallo del corpus. */
-  if (peticion === null) {
-    throw new Error(`El caso no se lee como petición: ${caso.id} (${kind})`);
-  }
-  // Lo que vio el modelo: sin directrices, las tres mejores; con ellas, las seis.
-  const menu = salidasDe(peticion);
-  const seis = salidasPosibles(
-    peticion.key.mode,
-    peticion.kind,
-    peticion.progression,
-    contextoDe(peticion),
-  ).slice(0, MAX_OPCIONES_DEL_MENU);
-  const tres = lasTresMejores(seis, peticion.progression).map((i) => seis[i]!);
+  const seis = lasSeis(peticion);
   const delMenu = examinarCaso(caso, kind, seis.slice(0, PRIMERAS), seis);
   if (delMenu === null) return null;
 
-  const dichos: unknown[] = [];
-  const antes = Date.now();
-  const desenlace = await preguntarAlModelo(SALIDAS, peticion, {
-    alUsar,
-    alIntentar: (dicho) => {
-      dichos.push(dicho);
-      if (detalle) console.log(`      intento: ${JSON.stringify(dicho)}`);
-    },
-  });
-  const segundos = (Date.now() - antes) / 1000;
-
-  const fuente: Fuente =
-    desenlace.kind === 'error' ? 'nada' : desenlace.kind === 'modelo' ? 'modelo' : 'dominio';
-  const versiones = desenlace.kind === 'error' ? [] : desenlace.respuesta.versions;
-  const numeros = versiones.map((version) => menu.findIndex((s) => mismaCancion(s, version)) + 1);
-  const elegidas = numeros.map((numero) => menu[numero - 1]!);
-
-  // El intento que valió es el último: el bucle para en cuanto uno pasa.
-  const valio = fuente === 'modelo' ? dichos[dichos.length - 1] : null;
-  const propuestas = Array.isArray((valio as { versions?: unknown } | null)?.versions)
-    ? (valio as { versions: unknown[] }).versions.length
-    : 0;
-  const prompt = SALIDAS.prompt(peticion);
-  const porques =
-    fuente === 'modelo'
-      ? versiones.map((version, i) => {
-          const dijo = loQueDijo(valio, numeros[i]!) ?? '';
-          return {
-            numero: numeros[i]!,
-            dijo,
-            falso: loQueNoEsta(dijo, version, peticion),
-            copia: dijo.length > 20 && prompt.includes(dijo.replace(/\.$/u, '')),
-            enAcordes: CIFRADO.test(dijo),
-          };
-        })
-      : [];
-
-  const enPantalla = versiones.map((version) => loQueNoEsta(version.why, version, peticion));
-
+  const { versions } = SALIDAS.contestar(peticion, null);
+  const servidas = lasServidas(seis, versions);
   return {
     caso,
     kind,
-    fuente,
-    numeros,
-    enPantalla,
-    propuestas,
-    validas: fuente === 'modelo' ? versiones.length : 0,
-    porques,
-    // Lo elegido para las dos cosas: es lo que llega a la pantalla.
-    modelo: examinarCaso(caso, kind, elegidas, elegidas)!,
+    enPantalla: versions.map((version) => loQueNoEsta(version.why, version, peticion)),
+    servido: examinarCaso(caso, kind, servidas, servidas)!,
     menu: delMenu,
-    respaldo: examinarCaso(caso, kind, tres, tres)!,
-    vio: menu.length,
-    segundos,
     directriz,
-    sigue: directriz !== null && elegidas.some((s) => directriz.cumple(s, peticion)),
-    // Lo que daría el respaldo, y si había algo en el menú que vio que lo cumpliera.
-    sigueElMenu: directriz !== null && tres.some((s) => directriz.cumple(s, peticion)),
-    hayEnElMenu: directriz !== null && menu.some((s) => directriz.cumple(s, peticion)),
+    sigue: directriz !== null && servidas.some((s) => directriz.cumple(s, peticion)),
+    hayEnElMenu: directriz !== null && seis.some((s) => directriz.cumple(s, peticion)),
   };
 }
 
@@ -444,11 +339,14 @@ const deInspiracion = INSPIRACIONES_DEL_EXAMEN.filter(
   ({ caso }) => solo === undefined || solo.some((s) => s === 'inspiracion' || s === caso),
 );
 
-// Cada petición de inspiración puede llevar una traducción antes: se cuenta como
-// una pregunta de salidas más, que es un techo holgado (pesa cuarenta veces menos).
-puertaDelExamen('salidas', banco.length + deInspiracion.length * 2, argumentos);
+// Solo las peticiones con texto pueden llamar al modelo, y una vez cada una.
+const conTexto = banco.filter((b) => b.directriz !== null).length + deInspiracion.length;
+const techo = requestCostMicros('salidas', modelo) * conTexto;
 console.log(
-  `Examen de las salidas contra ${configuredModel()} (${modelProvider()}), en ${MAYOR} mayor y ${MENOR} menor: ${banco.length + deInspiracion.length} peticiones.\n`,
+  `Examen de las salidas, en ${MAYOR} mayor y ${MENOR} menor: ${banco.length + deInspiracion.length} peticiones. ` +
+    (pregunta
+      ? `Lo que no lee el diccionario lo lee ${modelo} (${proveedor}): como mucho ${(techo / 1_000_000).toFixed(4)} $.\n`
+      : `Las directrices, solo con el diccionario${proveedor === 'ninguno' ? '' : `: con --api las leería ${modelo}, como mucho ${(techo / 1_000_000).toFixed(4)} $`}.\n`),
 );
 
 const resultados: Resultado[] = [];
@@ -457,117 +355,81 @@ for (const { caso, kind, directriz } of banco) {
   if (r === null) continue;
   resultados.push(r);
 
-  const marca =
-    r.fuente !== 'modelo' ? 'CALLA' : r.modelo.incumplidas.length === 0 ? 'BIEN ' : 'MAL  ';
+  const marca = r.servido.incumplidas.length === 0 ? 'BIEN ' : 'MAL  ';
   console.log(
-    `${marca} ${caso.id}:${kind}${directriz === null ? '' : ` «${directriz.texto}» ${r.sigue ? 'la sigue' : 'NO la sigue'} (respaldo ${r.sigueElMenu ? 'sí' : 'no'}, hay ${r.hayEnElMenu ? 'sí' : 'no'})`} [${grupoDe(r.modelo)}] elige ${r.numeros.join(', ') || '—'} de ${r.vio} · ${r.modelo.cumplidas}/${r.modelo.total} (menú ${r.menu.cumplidas}/${r.menu.total}, respaldo ${r.respaldo.cumplidas}/${r.respaldo.total}) · ${r.fuente}, ${r.segundos.toFixed(1)} s`,
+    `${marca} ${caso.id}:${kind}${directriz === null ? '' : ` «${directriz.texto}» ${r.sigue ? 'la sigue' : 'NO la sigue'} (hay ${r.hayEnElMenu ? 'sí' : 'no'})`} [${grupoDe(r.servido)}] · ${r.servido.cumplidas}/${r.servido.total} (menú ${r.menu.cumplidas}/${r.menu.total})`,
   );
-  if (r.fuente === 'modelo' && (detalle || r.modelo.incumplidas.length > 0)) {
-    r.modelo.elegidas.forEach((salida, i) =>
-      console.log(`      ${r.numeros[i]}. ${enGrados(caso, kind, salida)}`),
-    );
-    for (const { donde, dice } of r.modelo.incumplidas) console.log(`      ${donde}: ${dice}`);
+  if (detalle || r.servido.incumplidas.length > 0) {
+    r.servido.elegidas.forEach((salida) => console.log(`      ${enGrados(caso, kind, salida)}`));
+    for (const { donde, dice } of r.servido.incumplidas) console.log(`      ${donde}: ${dice}`);
   }
-  for (const { numero, dijo, falso } of r.porques) {
-    if (falso !== null || detalle) {
-      console.log(
-        `      porqué de la ${numero}${falso === null ? '' : ` (FALSO: ${falso})`}: ${dijo}`,
-      );
-    }
+  for (const falso of r.enPantalla) {
+    if (falso !== null) console.log(`      porqué FALSO en pantalla: ${falso}`);
   }
 }
 
 /*
-  Cinco cifras y no una, porque no se arreglan con lo mismo. **No contesta** es el
-  modelo caído o un JSON que no pasa dos veces: lo tapa el respaldo, pero el que
-  eligió fue el dominio. **Válidas** es el contrato. **La nota** es el criterio, y
-  va al lado de la del menú: el modelo solo aporta si la suya es más alta. **El
-  porqué** es la prosa que había que tapar. **El tiempo** es lo que espera quien
-  pulsa el botón.
+  La nota de lo servido va al lado de la del menú: son las mismas tres salvo que la
+  variedad o lo pedido cambien alguna. «En pantalla verdad» es lo que lee quien
+  compone.
 */
 function cifras(grupo: readonly Resultado[]): string {
   const n = grupo.length;
-  const delModelo = grupo.filter((r) => r.fuente === 'modelo');
   const suma = (f: (r: Resultado) => number) => grupo.reduce((t, r) => t + f(r), 0);
-  const porques = delModelo.flatMap((r) => r.porques);
   const por100 = (a: number, b: number) => (b === 0 ? '—' : `${Math.round((a / b) * 100)} %`);
-  const cumplidas = suma((r) => r.modelo.cumplidas);
-  const total = suma((r) => r.modelo.total);
+  const cumplidas = suma((r) => r.servido.cumplidas);
+  const total = suma((r) => r.servido.total);
   const delMenu = suma((r) => r.menu.cumplidas);
   const totalMenu = suma((r) => r.menu.total);
-  const delRespaldo = suma((r) => r.respaldo.cumplidas);
-  const totalRespaldo = suma((r) => r.respaldo.total);
+  const enPantalla = grupo.flatMap((r) => r.enPantalla);
   return [
-    `contesta ${delModelo.length}/${n}`,
-    `válidas ${suma((r) => r.validas)}/${suma((r) => r.propuestas)}`,
     `nota ${cumplidas}/${total} (${por100(cumplidas, total)})`,
-    `enteros ${grupo.filter((r) => r.modelo.incumplidas.length === 0).length}/${n}`,
+    `enteros ${grupo.filter((r) => r.servido.incumplidas.length === 0).length}/${n}`,
     `menú solo ${delMenu}/${totalMenu} (${por100(delMenu, totalMenu)})`,
-    `respaldo ${delRespaldo}/${totalRespaldo} (${por100(delRespaldo, totalRespaldo)})`,
-    // Sin directrices tiene que contarlas todas: cuántas veces lo hizo.
-    `las cuenta todas ${delModelo.filter((r) => new Set(r.numeros).size === r.vio).length}/${delModelo.length}`,
-    `porqué verdad ${porques.filter((p) => p.falso === null).length}/${porques.length}`,
-    `en pantalla verdad ${grupo.flatMap((r) => r.enPantalla).filter((f) => f === null).length}/${grupo.flatMap((r) => r.enPantalla).length}`,
-    `copiado ${porques.filter((p) => p.copia).length}`,
-    `en acordes ${porques.filter((p) => p.enAcordes).length}`,
-    `elige la 1 ${delModelo.filter((r) => r.numeros[0] === 1).length}/${delModelo.length}`,
-    `${n === 0 ? 0 : (suma((r) => r.segundos) / n).toFixed(1)} s de media`,
+    `en pantalla verdad ${enPantalla.filter((f) => f === null).length}/${enPantalla.length}`,
   ].join(' · ');
 }
 
 const sinDirectrices = resultados.filter((r) => r.directriz === null);
 const conDirectrices = resultados.filter((r) => r.directriz !== null);
-console.log(`\nTodas: ${cifras(sinDirectrices)}`);
-for (const grupo of [...new Set(sinDirectrices.map((r) => grupoDe(r.modelo)))]) {
-  console.log(`  ${grupo}: ${cifras(sinDirectrices.filter((r) => grupoDe(r.modelo) === grupo))}`);
+if (sinDirectrices.length > 0) {
+  console.log(`\nTodas: ${cifras(sinDirectrices)}`);
+  for (const grupo of [...new Set(sinDirectrices.map((r) => grupoDe(r.servido)))]) {
+    console.log(
+      `  ${grupo}: ${cifras(sinDirectrices.filter((r) => grupoDe(r.servido) === grupo))}`,
+    );
+  }
 }
 if (conDirectrices.length > 0) {
   const cuenta = (f: (r: Resultado) => boolean) => conDirectrices.filter(f).length;
   console.log(
     `Con directrices: ${cifras(conDirectrices)}\n` +
-      `  sigue lo pedido: el modelo ${cuenta((r) => r.sigue)}/${conDirectrices.length} · ` +
-      `el respaldo ${cuenta((r) => r.sigueElMenu)} · ` +
-      `había en el menú ${cuenta((r) => r.hayEnElMenu)}`,
+      `  sigue lo pedido ${cuenta((r) => r.sigue)}/${conDirectrices.length} · ` +
+      `había en las seis ${cuenta((r) => r.hayEnElMenu)}`,
   );
 }
-const enV = sinDirectrices.filter(
-  (r) => r.kind === 'continuar' && r.caso.compases[r.caso.compases.length - 1]!.degree === 'V',
-);
-if (enV.length > 0) console.log(`  continuar lo que acaba en V: ${cifras(enV)}`);
 
 /** Lo que salió de una petición con inspiración. */
 interface DeInspiracion {
   readonly pedido: ConInspiracion;
   readonly leida: InspiracionId | null;
-  readonly fuente: Fuente;
-  /** Cuántas elegidas por el modelo cumplen la etiqueta, de cuántas. */
-  readonly modelo: readonly [number, number];
-  /** Lo mismo con las tres del dominio solo, y con todo el menú que vio. */
-  readonly dominio: readonly [number, number];
-  readonly menu: readonly [number, number];
+  /** Cuántas ideas servidas cumplen la etiqueta, de cuántas. */
+  readonly servidas: readonly [number, number];
+  /** Lo mismo con las seis de donde se escogen. */
+  readonly seis: readonly [number, number];
 }
 
 async function examinarInspiracion(pedido: ConInspiracion): Promise<DeInspiracion> {
   const caso = CORPUS.find((c) => c.id === pedido.caso);
-  const leidaDelCuerpo = parseSalidasRequest(
-    caso === undefined ? null : cuerpoDe(caso, pedido.kind, pedido.texto),
+  /* Se escriben sobre casos del corpus: si falta uno, es un fallo de aquí. */
+  if (caso === undefined) throw new Error(`No hay caso ${pedido.caso} en el corpus`);
+  const peticion = await comoLaLeeLaRuta(
+    cuerpoDe(caso, pedido.kind, pedido.texto),
+    `${pedido.caso} con «${pedido.texto}»`,
   );
-  /* Se escriben sobre casos del corpus: si falta uno o no se lee, es un fallo de aquí. */
-  if (caso === undefined || leidaDelCuerpo === null) {
-    throw new Error(`No se lee la petición de ${pedido.caso} con «${pedido.texto}»`);
-  }
-  // Como la ruta: el diccionario ya leyó al parsear; si no casó, traduce el modelo.
-  const peticion = await SALIDAS_DE_LA_RUTA.preparar(leidaDelCuerpo, { alUsar });
   const leida = peticion.inspiracion ?? null;
-  const menu = salidasDe(peticion);
-  const tres = lasTresMejores(menu, peticion.progression).map((i) => menu[i]!);
-  const desenlace = await preguntarAlModelo(SALIDAS, peticion, { alUsar });
-  const fuente: Fuente =
-    desenlace.kind === 'error' ? 'nada' : desenlace.kind === 'modelo' ? 'modelo' : 'dominio';
-  const versiones = desenlace.kind === 'error' ? [] : desenlace.respuesta.versions;
-  const elegidas = versiones
-    .map((version) => menu.find((s) => mismaCancion(s, version)))
-    .filter((s): s is SalidaPosible => s !== undefined);
+  const seis = lasSeis(peticion);
+  const servidas = lasServidas(seis, SALIDAS.contestar(peticion, null).versions);
   const cuantas = (salidas: readonly SalidaPosible[]): readonly [number, number] => [
     leida === null
       ? 0
@@ -576,14 +438,7 @@ async function examinarInspiracion(pedido: ConInspiracion): Promise<DeInspiracio
         ).length,
     salidas.length,
   ];
-  return {
-    pedido,
-    leida,
-    fuente,
-    modelo: cuantas(fuente === 'modelo' ? elegidas : []),
-    dominio: cuantas(tres),
-    menu: cuantas(menu),
-  };
+  return { pedido, leida, servidas: cuantas(servidas), seis: cuantas(seis) };
 }
 
 const deLasInspiraciones: DeInspiracion[] = [];
@@ -592,7 +447,7 @@ for (const pedido of deInspiracion) {
   deLasInspiraciones.push(r);
   const nombre = r.leida === null ? 'sin leer' : INSPIRACIONES[r.leida].nombre.toLowerCase();
   console.log(
-    `${r.fuente === 'modelo' ? '     ' : 'CALLA'} ${pedido.caso}:${pedido.kind} «${pedido.texto}» → ${nombre} · cumplen: el modelo ${r.modelo[0]}/${r.modelo[1]}, el dominio ${r.dominio[0]}/${r.dominio[1]}, en el menú ${r.menu[0]}/${r.menu[1]}`,
+    `${r.servidas[0] > 0 ? '     ' : 'NINGUNA'} ${pedido.caso}:${pedido.kind} «${pedido.texto}» → ${nombre} · cumplen ${r.servidas[0]}/${r.servidas[1]} (en las seis ${r.seis[0]}/${r.seis[1]})`,
   );
 }
 if (deLasInspiraciones.length > 0) {
@@ -602,47 +457,47 @@ if (deLasInspiraciones.length > 0) {
     ] as readonly [number, number]);
   const alguna = (f: (r: DeInspiracion) => readonly [number, number]) =>
     deLasInspiraciones.filter((r) => f(r)[0] > 0).length;
-  const [m, mt] = suma((r) => r.modelo);
-  const [d, dt] = suma((r) => r.dominio);
-  const [h, ht] = suma((r) => r.menu);
+  const [s, st] = suma((r) => r.servidas);
+  const [h, ht] = suma((r) => r.seis);
   const n = deLasInspiraciones.length;
   console.log(
-    `\nCon inspiración (${n}): contesta el modelo ${deLasInspiraciones.filter((r) => r.fuente === 'modelo').length}/${n} · ` +
-      `cumplen: el modelo ${m}/${mt}, el dominio ${d}/${dt}, en el menú ${h}/${ht} · ` +
-      `alguna que cumple: el modelo ${alguna((r) => r.modelo)}, el dominio ${alguna((r) => r.dominio)}, el menú ${alguna((r) => r.menu)}`,
+    `\nCon inspiración (${n}): leídas ${deLasInspiraciones.filter((r) => r.leida !== null).length}/${n} · ` +
+      `cumplen ${s}/${st}, en las seis ${h}/${ht} · ` +
+      `alguna que cumple: servidas ${alguna((r) => r.servidas)}, en las seis ${alguna((r) => r.seis)}`,
   );
 }
 console.log(
-  `\nLlamadas a la API: ${llamadas} · gastado: ${(gastoMicros / 1_000_000).toFixed(4)} $`,
+  `\nLlamadas al modelo: ${llamadas} · gastado: ${(gastoMicros / 1_000_000).toFixed(4)} $`,
 );
 
 if (json !== undefined) {
   writeFileSync(
     json,
     JSON.stringify(
-      resultados.map((r) => ({
-        caso: r.caso.id,
-        kind: r.kind,
-        directrices: r.directriz?.texto ?? null,
-        sigue: r.sigue,
-        sigueElMenu: r.sigueElMenu,
-        hayEnElMenu: r.hayEnElMenu,
-        grupo: grupoDe(r.modelo),
-        fuente: r.fuente,
-        elige: r.numeros,
-        salidas: r.modelo.elegidas.map((s) => enGrados(r.caso, r.kind, s)),
-        propuestas: r.propuestas,
-        validas: r.validas,
-        porques: r.porques,
-        enPantalla: r.enPantalla,
-        cumplidas: r.modelo.cumplidas,
-        total: r.modelo.total,
-        incumplidas: r.modelo.incumplidas,
-        menu: { cumplidas: r.menu.cumplidas, total: r.menu.total },
-        respaldo: { cumplidas: r.respaldo.cumplidas, total: r.respaldo.total },
-        vio: r.vio,
-        segundos: r.segundos,
-      })),
+      {
+        resultados: resultados.map((r) => ({
+          caso: r.caso.id,
+          kind: r.kind,
+          directrices: r.directriz?.texto ?? null,
+          sigue: r.sigue,
+          hayEnElMenu: r.hayEnElMenu,
+          grupo: grupoDe(r.servido),
+          salidas: r.servido.elegidas.map((s) => enGrados(r.caso, r.kind, s)),
+          enPantalla: r.enPantalla,
+          cumplidas: r.servido.cumplidas,
+          total: r.servido.total,
+          incumplidas: r.servido.incumplidas,
+          menu: { cumplidas: r.menu.cumplidas, total: r.menu.total },
+        })),
+        inspiraciones: deLasInspiraciones.map((r) => ({
+          caso: r.pedido.caso,
+          kind: r.pedido.kind,
+          texto: r.pedido.texto,
+          leida: r.leida,
+          servidas: r.servidas,
+          seis: r.seis,
+        })),
+      },
       null,
       2,
     ),

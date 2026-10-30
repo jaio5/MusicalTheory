@@ -198,6 +198,34 @@ describe('la partitura de los acordes', () => {
     act(() => avisos.forEach((aviso) => aviso([{ contentRect: { width: 200 } }])));
     expect(container.querySelectorAll('[data-sistema]')).toHaveLength(4);
   });
+
+  // En Ideas va al lado de la tablatura, que pinta el cifrado a 16: aquí salía a 13
+  // porque la hoja se encogía para meter más compases por sistema.
+  it.each([630, 900, 1400])('a %i de ancho, el cifrado se ve a 16 px', (ancho) => {
+    const avisos: ((entradas: unknown) => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(aviso: (entradas: unknown) => void) {
+          avisos.push(aviso);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <PartituraDeAcordes
+        tablatura={tab(['C', 4], ['G', 4], ['Am', 4], ['F', 4])}
+        patron={PATRONES.rock}
+      />,
+    );
+    act(() => avisos.forEach((aviso) => aviso([{ contentRect: { width: ancho } }])));
+    const svg = container.querySelector('svg')!;
+    const escala =
+      Number(svg.getAttribute('width')) / Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+    const cuerpo = Number(container.querySelector('text.font-display')!.getAttribute('font-size'));
+    expect(cuerpo * escala).toBeCloseTo(16, 5);
+  });
 });
 
 describe('el grabado del acorde', () => {

@@ -190,6 +190,29 @@ describe('Sin tonalidad', () => {
       }),
     ).toBeInTheDocument();
   });
+
+  /**
+   * Aquí no hay panel que ponga el relleno, y `CuatroTonalidades` no lleva el
+   * suyo: a 390 los cuatro botones iban de canto a canto de la pantalla. jsdom
+   * no mide, así que se mira que la caja de fuera lleve el de la columna.
+   */
+  it('deja el relleno de la columna a los lados de los cuatro botones', () => {
+    pintar(conUnFallo(0));
+
+    const grupo = screen.getByRole('group', { name: 'Tonalidades para empezar' });
+    expect(grupo.closest('.px-4')).not.toBeNull();
+  });
+
+  /**
+   * Abajo, para el pulgar, mientras la rueda va encima; desde `lg` la rueda está
+   * al lado, y abajo eran los cuatro botones al fondo de una columna vacía.
+   */
+  it('en un teléfono van abajo y desde lg arriba, junto a la cabecera', () => {
+    pintar(conUnFallo(0));
+
+    const caja = screen.getByRole('group', { name: 'Tonalidades para empezar' }).closest('.px-4')!;
+    expect(caja).toHaveClass('mt-auto', 'lg:mt-0');
+  });
 });
 
 describe('el repaso de una unidad de tocar', () => {

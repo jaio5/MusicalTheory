@@ -9,6 +9,7 @@ import { microfonoElegido, useMicrofono } from './microfono';
 import type { Recording, SessionRecorder } from '@media/session-recorder';
 import { StreamRecorder } from '@media/stream-recorder';
 
+import { latenciaDeEntrada } from '@audio/latencia-conocida';
 import { canShareStream } from '@audio/stream-source';
 import { WebAudioMetronome, type Metronome } from '@audio/metronome';
 import { frequencyToMidi, type FotogramaDeTono } from '@core/music';
@@ -320,7 +321,12 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
         setFase('quieto');
         return;
       }
-      const { empiezaEn } = cuentaAtras;
+      // **Lo que tarda el sonido en llegar, descontado** (adr/0072 lo dejaba
+      // fuera, adr/0157 lo trae): lo tocado en el compás uno llega al análisis
+      // esos milisegundos después, así que la rejilla se corre lo mismo. Solo lo
+      // sabe la entrada de escritorio; con la del navegador es cero y no cambia
+      // nada.
+      const empiezaEn = cuentaAtras.empiezaEn + latenciaDeEntrada(entradaActiva());
 
       // El micro de análisis ya está abierto: se le pide prestado el flujo en vez
       // de abrir otro. Solo si no tiene —una entrada de mentira en un test, o un

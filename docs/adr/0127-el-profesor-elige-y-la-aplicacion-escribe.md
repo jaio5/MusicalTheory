@@ -100,6 +100,13 @@ ruta con un mock que le pone `PROFESOR` en lugar de `PROFESOR_VERIFICADO`.
 - El banco del examen se corrigió en tres patrones más (`sus4` acepta «4.ª»; la G
   del acorde de Re solo cuenta entre sus notas; el Bdim).
 
+_Nota posterior_ ([ADR 0155](./0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)): en las salidas **el modelo ya no elige**: medido con
+inspiración, elegía peor que el dominio solo, y las ideas las elige el dominio. La
+regla se cumple ahí sin excepción —no hay texto del modelo que tirar— y la marca por
+identidad `DEL_DOMINIO` desapareció con ella; `SELECCIONES_SIN_IA` del profesor sigue.
+Lo único que pregunta al modelo en las salidas es leer tus directrices como una
+etiqueta de un enumerado.
+
 ## Alternativas descartadas
 
 1. **Seguir con texto libre comprobado a posteriori.** Es lo que había. Cinco tandas

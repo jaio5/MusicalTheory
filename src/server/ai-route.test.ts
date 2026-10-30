@@ -37,7 +37,7 @@ vi.mock('./ai-intentos', () => ({
   preguntarAlModelo: (...args: unknown[]) => preguntarAlModelo(...args),
 }));
 
-const { responderConModelo } = await import('./ai-route');
+const { responderConElDominio, responderConModelo } = await import('./ai-route');
 const { SlidingWindowRateLimiter } = await import('./rate-limit');
 
 const MENSAJES = {
@@ -307,82 +307,127 @@ describe('lo barato va antes que la sesión', () => {
 });
 
 /**
- * **Una ruta que sabe contestar con el dominio solo** (adr/0151): sin modelo, sin
- * cupo o con el techo de gasto, contesta él, después de las puertas de la cuenta.
+ * **Una ruta que contesta el dominio** (adr/0155): pasa las puertas de la cuenta y
+ * el plan, y solo toca el cupo y el techo cuando la petición necesita al modelo.
  */
-describe('cuando contesta el dominio solo', () => {
-  const sinModelo = vi.fn();
-  const conDominio = () => ({ ...ruta(), sinModelo });
-
-  beforeEach(() => {
-    sinModelo.mockReset();
-    sinModelo.mockReturnValue({ ideas: 'del dominio' });
+describe('cuando contesta el dominio', () => {
+  const contestar = vi.fn();
+  const preparar = vi.fn();
+  const necesitaElModelo = vi.fn();
+  const delDominio = () => ({
+    limiter: new SlidingWindowRateLimiter(),
+    error: (code: AiErrorCode, message?: string) => aiError(code, MENSAJES, message),
+    puerta: { feature: 'salidas' as const, loQueEs: 'Las ideas', plural: true },
+    parse: (body: unknown) =>
+      (body as { vale?: boolean }).vale === true ? 'peticion' : (null as string | null),
+    necesitaElModelo,
+    preparar,
+    contestar,
   });
 
-  it('sin modelo, pasa la cuenta y el plan sin gastar y contesta el dominio', async () => {
-    comprobarProveedor.mockReturnValue(new NextResponse(null, { status: 503 }));
+  beforeEach(() => {
+    contestar.mockReset();
+    contestar.mockImplementation((peticion: string, porque: string | null) => ({
+      ideas: peticion,
+      porque,
+    }));
+    preparar.mockReset();
+    preparar.mockImplementation(
+      async (_peticion: string, { alUsar }: { alUsar: (u: null) => void }) => {
+        alUsar(null);
+        return 'leida';
+      },
+    );
+    necesitaElModelo.mockReset();
+    necesitaElModelo.mockReturnValue(false);
+  });
 
-    const res = await responderConModelo(pedir({ vale: true }), conDominio());
+  it('sin nada que leer, contesta el dominio sin tocar el cupo ni el modelo', async () => {
+    const res = await responderConElDominio(pedir({ vale: true }), delDominio());
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ideas: 'del dominio' });
-    expect(sinModelo).toHaveBeenCalledWith('peticion', 'sin-modelo');
-    expect(currentSession).toHaveBeenCalled();
+    expect(await res.json()).toEqual({ ideas: 'peticion', porque: null });
     expect(exigirPlan.mock.calls[0]![1]).toBe(SESION.account);
+    expect(comprobarProveedor).not.toHaveBeenCalled();
     expect(abrirPuertaDeIa).not.toHaveBeenCalled();
-    expect(preguntarAlModelo).not.toHaveBeenCalled();
+    expect(preparar).not.toHaveBeenCalled();
+    expect(aviso).not.toHaveBeenCalled();
+  });
+
+  it('las puertas de la cuenta, del minuto y del cuerpo son las de siempre', async () => {
+    frenarPorDireccion.mockResolvedValueOnce(new NextResponse(null, { status: 429 }));
+    expect((await responderConElDominio(pedir({ vale: true }), delDominio())).status).toBe(429);
+
+    currentSession.mockResolvedValueOnce(null);
+    expect((await responderConElDominio(pedir({ vale: true }), delDominio())).status).toBe(401);
+
+    expect((await responderConElDominio(pedir({ vale: false }), delDominio())).status).toBe(400);
+    expect(contestar).not.toHaveBeenCalled();
+  });
+
+  it('sin el plan, el 402 aunque no haga falta ningún modelo', async () => {
+    exigirPlan.mockReturnValue(new NextResponse(null, { status: 402 }));
+
+    expect((await responderConElDominio(pedir({ vale: true }), delDominio())).status).toBe(402);
+    expect(contestar).not.toHaveBeenCalled();
+  });
+
+  it('si hace falta y la copia no tiene modelo, contesta el dominio con su motivo', async () => {
+    necesitaElModelo.mockReturnValue(true);
+    comprobarProveedor.mockReturnValue(new NextResponse(null, { status: 503 }));
+
+    const res = await responderConElDominio(pedir({ vale: true }), delDominio());
+
+    expect(await res.json()).toEqual({ ideas: 'peticion', porque: 'sin-modelo' });
+    expect(abrirPuertaDeIa).not.toHaveBeenCalled();
     expect(String(aviso.mock.calls[0]![0])).toContain('codigo=200 motivo=sin-modelo');
   });
 
-  it('sin modelo y sin cuenta, 401 igual', async () => {
-    comprobarProveedor.mockReturnValue(new NextResponse(null, { status: 503 }));
-    currentSession.mockResolvedValue(null);
-
-    expect((await responderConModelo(pedir({ vale: true }), conDominio())).status).toBe(401);
-    expect(sinModelo).not.toHaveBeenCalled();
-  });
-
-  it('sin modelo y sin el plan, el 402', async () => {
-    comprobarProveedor.mockReturnValue(new NextResponse(null, { status: 503 }));
-    exigirPlan.mockReturnValue(new NextResponse(null, { status: 402 }));
-
-    expect((await responderConModelo(pedir({ vale: true }), conDominio())).status).toBe(402);
-    expect(sinModelo).not.toHaveBeenCalled();
-  });
-
-  it('si el dominio no tiene nada que decir, el error que tocaba', async () => {
-    comprobarProveedor.mockReturnValue(new NextResponse(null, { status: 503 }));
-    sinModelo.mockReturnValue(null);
-
-    expect((await responderConModelo(pedir({ vale: true }), conDominio())).status).toBe(503);
-  });
-
-  it('sin cupo, contesta el dominio con su motivo', async () => {
+  it('si hace falta y no queda cupo, contesta el dominio con su motivo', async () => {
+    necesitaElModelo.mockReturnValue(true);
     abrirPuertaDeIa.mockResolvedValue({
       sinModelo: 'sin-cupo',
       respuesta: new NextResponse(null, { status: 429 }),
     });
 
-    const res = await responderConModelo(pedir({ vale: true }), conDominio());
+    const res = await responderConElDominio(pedir({ vale: true }), delDominio());
 
-    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ideas: 'peticion', porque: 'sin-cupo' });
     expect(abrirPuertaDeIa.mock.calls[0]![2]).toEqual({ conDominio: true });
-    expect(sinModelo).toHaveBeenCalledWith('peticion', 'sin-cupo');
-    expect(preguntarAlModelo).not.toHaveBeenCalled();
+    expect(preparar).not.toHaveBeenCalled();
   });
 
-  it('antes de preguntar, prepara la petición dentro de la puerta y con el gasto contado', async () => {
-    const preparar = vi.fn(
-      async (_peticion: string, { alUsar }: { alUsar?: (u: null) => void }) => {
-        alUsar?.(null);
-        return 'preparada';
-      },
-    );
-    preguntarAlModelo.mockResolvedValue({ kind: 'modelo', respuesta: {} });
+  it('si no se ha podido contar, el 503 de la puerta', async () => {
+    necesitaElModelo.mockReturnValue(true);
+    abrirPuertaDeIa.mockResolvedValue(new NextResponse(null, { status: 503 }));
 
-    await responderConModelo(pedir({ vale: true }), { ...conDominio(), preparar });
+    expect((await responderConElDominio(pedir({ vale: true }), delDominio())).status).toBe(503);
+    expect(contestar).not.toHaveBeenCalled();
+  });
 
+  it('con la puerta abierta, lee con el modelo, asienta lo gastado y contesta con lo leído', async () => {
+    const reserva = { mes: '2026-10', dia: '2026-10-30', micros: 9_999, gratis: false };
+    necesitaElModelo.mockReturnValue(true);
+    abrirPuertaDeIa.mockResolvedValue({ reserva });
+
+    const res = await responderConElDominio(pedir({ vale: true }), delDominio());
+
+    expect(await res.json()).toEqual({ ideas: 'leida', porque: null });
     expect(preparar.mock.calls[0]![0]).toBe('peticion');
-    expect(preguntarAlModelo.mock.calls[0]![1]).toBe('preparada');
+    const { configuredModel } = await import('./ai-model');
+    const { peorLlamadaMicros } = await import('@core/billing');
+    expect(asentarGasto).toHaveBeenCalledWith(
+      reserva,
+      peorLlamadaMicros('salidas', configuredModel()),
+    );
+  });
+
+  it('sin reserva —el modelo de casa— lee igual y no asienta nada', async () => {
+    necesitaElModelo.mockReturnValue(true);
+
+    await responderConElDominio(pedir({ vale: true }), delDominio());
+
+    expect(preparar).toHaveBeenCalled();
+    expect(asentarGasto).not.toHaveBeenCalled();
   });
 });

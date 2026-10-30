@@ -30,10 +30,9 @@ import {
   netoDeUnCobroMicros,
   modeloDe,
   MODELO_DESCONOCIDO,
+  LLAMADAS_POR_PETICION,
   presupuestoDe,
-  PRESUPUESTO_DE_LA_INSPIRACION,
   requestCostMicros,
-  traduccionMicros,
   RESERVA_PARA_PENSAR,
   reservaParaPensar,
   TOKEN_BUDGETS,
@@ -141,9 +140,14 @@ describe('el precio del modelo', () => {
 });
 
 describe('el coste de una petición', () => {
-  it('una tanda de salidas cuesta más que una pregunta al profesor', () => {
-    for (const model of MODELOS) {
-      expect(requestCostMicros('salidas', model)).toBeGreaterThan(
+  /**
+   * Las ideas las elige el dominio y la IA solo lee tus directrices (adr/0155): una
+   * llamada corta, sin reintento, que cuesta menos que una pregunta al profesor con
+   * cualquier modelo. Cuando la IA elegía, una tanda costaba más del doble.
+   */
+  it('leer las directrices de unas ideas cuesta menos que una pregunta al profesor', () => {
+    for (const model of [...MODELOS, 'claude-vete-a-saber']) {
+      expect(requestCostMicros('salidas', model), model).toBeLessThan(
         requestCostMicros('profesor', model),
       );
     }
@@ -181,8 +185,8 @@ describe('el coste de una petición', () => {
   });
 
   it('el mismo trabajo con Haiku cuesta bastante menos', () => {
-    const opus = requestCostMicros('salidas', 'claude-opus-5');
-    const haiku = requestCostMicros('salidas', 'claude-haiku-4-5');
+    const opus = requestCostMicros('profesor', 'claude-opus-5');
+    const haiku = requestCostMicros('profesor', 'claude-haiku-4-5');
     expect(haiku * 4).toBeLessThan(opus);
   });
 });
@@ -233,22 +237,22 @@ describe('el margen', () => {
    * Medio con Sonnet 5.5 (2 µ$ el token de entrada, 10 el de salida):
    *
    * - Una pregunta al profesor: (1180 × 2 + 400 × 10) × 2 intentos = 12.720 µ$.
-   * - Unas salidas: (1880 × 2 + 900 × 10) × 2 = 25.520 µ$, que gastan
-   *   ⌈25.520 / 12.720⌉ = 3 preguntas del cupo.
+   * - Leer las directrices de unas ideas: 880 × 2 + 16 × 10 = 1.920 µ$, una sola
+   *   llamada —400 del prompt y 480 del peor texto libre—, que gasta
+   *   ⌈1.920 / 12.720⌉ = 1 pregunta del cupo (adr/0155).
    * - El cupo: 2.455.687 µ$ de presupuesto / 12.720 = 193 preguntas.
-   * - Gastado en el profesor: 193 × 12.720 = 2.454.960 µ$. En salidas:
-   *   ⌊193 / 3⌋ = 64 × 26.480 = 1.694.720 µ$. El peor mes es el del profesor.
+   * - Gastado en el profesor: 193 × 12.720 = 2.454.960 µ$. En leer directrices:
+   *   193 × 1.920 = 370.560 µ$. El peor mes es el del profesor.
    * - Lo que entra: 99,90 € al año (diez meses de 9,99), sin el 21 % de IVA y sin
    *   la comisión (8,65 % y 25 céntimos), entre doce: 6.139.219 µ$.
    */
   describe('Medio con Sonnet 5.5, a mano', () => {
     const MODELO = 'claude-sonnet-5-5';
 
-    it('una pregunta, unas salidas y el cupo', () => {
+    it('una pregunta, leer unas directrices y el cupo', () => {
       expect(requestCostMicros('profesor', MODELO)).toBe(12_720);
-      expect(requestCostMicros('salidas', MODELO)).toBe(26_480);
-      expect(traduccionMicros(MODELO)).toBe(960);
-      expect(unidadesDe('salidas', MODELO)).toBe(3);
+      expect(requestCostMicros('salidas', MODELO)).toBe(1_920);
+      expect(unidadesDe('salidas', MODELO)).toBe(1);
       expect(monthlyBudgetMicros('medio')).toBe(2_455_687);
       expect(monthlyAiRequests('medio', MODELO)).toBe(193);
     });
@@ -382,23 +386,24 @@ describe('lo caro gasta más de una pregunta', () => {
     }
   });
 
-  it('una tanda de salidas gasta lo que cuesta, redondeado hacia arriba', () => {
+  it('leer las directrices de unas ideas gasta lo que cuesta, redondeado hacia arriba', () => {
     for (const model of MODELOS) {
       const k = unidadesDe('salidas', model);
       const proporcion = requestCostMicros('salidas', model) / requestCostMicros('profesor', model);
 
       expect(k, model).toBe(Math.ceil(proporcion));
       expect(k, model).toBeGreaterThanOrEqual(proporcion);
+      // Con los precios de hoy, una con cualquier modelo de la tabla: el redondeo
+      // sube a una entera lo que cuesta menos (adr/0155).
+      expect(k, model).toBe(1);
     }
-    // Con los precios de hoy, tres con cualquier modelo de la tabla.
-    expect(unidadesDe('salidas', 'claude-opus-5')).toBe(3);
   });
 
   /**
    * Lo que el redondeo hacia arriba tiene que garantizar: quien se gaste el cupo
-   * entero en salidas no pasa del presupuesto del plan.
+   * entero en ideas que la IA tiene que leer no pasa del presupuesto del plan.
    */
-  it('con el cupo entero gastado en salidas, el gasto no pasa del presupuesto', () => {
+  it('con el cupo entero gastado en ideas, el gasto no pasa del presupuesto', () => {
     for (const model of [...MODELOS, 'claude-vete-a-saber']) {
       for (const id of ['medio'] as const) {
         const tandas = Math.floor(monthlyAiRequests(id, model) / unidadesDe('salidas', model));
@@ -453,41 +458,36 @@ describe('el reintento también se paga', () => {
    * caso, que es el mismo fallo de no multiplicar que este fichero vino a
    * arreglar en la fase 11.
    */
-  it('el coste de una petición son los dos intentos', () => {
+  it('el coste de una pregunta al profesor son los dos intentos', () => {
     const price = MODEL_PRICES['claude-opus-5']!;
-    const budget = presupuestoDe('salidas', 'claude-opus-5');
+    const budget = presupuestoDe('profesor', 'claude-opus-5');
     const unaLlamada = budget.input * price.inputPerToken + budget.output * price.outputPerToken;
 
-    // Y en las salidas, la traducción de las directrices delante (adr/0151).
-    expect(requestCostMicros('salidas', 'claude-opus-5')).toBe(
-      unaLlamada * MAX_MODEL_ATTEMPTS + traduccionMicros('claude-opus-5'),
-    );
-    expect(requestCostMicros('profesor', 'claude-opus-5')).toBe(
-      peorLlamadaMicros('profesor', 'claude-opus-5') * MAX_MODEL_ATTEMPTS,
-    );
+    expect(LLAMADAS_POR_PETICION.profesor).toBe(MAX_MODEL_ATTEMPTS);
+    expect(requestCostMicros('profesor', 'claude-opus-5')).toBe(unaLlamada * MAX_MODEL_ATTEMPTS);
   });
 
   /**
-   * Una petición de salidas son **tres** llamadas en el peor caso: la traducción de
-   * las directrices y los dos intentos. Con un modelo que piensa siempre, los
-   * dieciséis tokens de la etiqueta llevan detrás la reserva entera para pensar
+   * Una petición de ideas es **una** llamada en el peor caso: la traducción de tus
+   * directrices, que no se reintenta (adr/0155). Con un modelo que piensa siempre,
+   * los dieciséis tokens de la etiqueta llevan detrás la reserva entera para pensar
    * (`server/ask-model.ts`), y eso es casi todo lo que cuesta.
    */
-  it('la traducción de las directrices entra en el peor caso, con su reserva para pensar', () => {
+  it('leer las directrices es una llamada, con su reserva para pensar', () => {
+    expect(LLAMADAS_POR_PETICION.salidas).toBe(1);
     for (const model of [...MODELOS, 'claude-vete-a-saber']) {
       const price = modeloDe(model);
-      const salida = PRESUPUESTO_DE_LA_INSPIRACION.output + reservaParaPensar(model);
-      expect(traduccionMicros(model), model).toBe(
-        Math.ceil(
-          PRESUPUESTO_DE_LA_INSPIRACION.input * price.inputPerToken + salida * price.outputPerToken,
-        ),
-      );
+      const salida = TOKEN_BUDGETS.salidas.output + reservaParaPensar(model);
+      const entrada = TOKEN_BUDGETS.salidas.input + peorTextoLibreEnTokens('salidas');
       expect(requestCostMicros('salidas', model), model).toBe(
-        peorLlamadaMicros('salidas', model) * MAX_MODEL_ATTEMPTS + traduccionMicros(model),
+        Math.ceil(entrada * price.inputPerToken + salida * price.outputPerToken),
       );
+      expect(requestCostMicros('salidas', model), model).toBe(peorLlamadaMicros('salidas', model));
     }
-    // Fable piensa siempre: 400 × 10 + (16 + 1024) × 50.
-    expect(traduccionMicros('claude-fable-5-1')).toBe(400 * 10 + (16 + RESERVA_PARA_PENSAR) * 50);
+    // Fable piensa siempre: (400 + 480) × 10 + (16 + 1024) × 50.
+    expect(requestCostMicros('salidas', 'claude-fable-5-1')).toBe(
+      880 * 10 + (16 + RESERVA_PARA_PENSAR) * 50,
+    );
   });
 
   /**
@@ -531,7 +531,7 @@ describe('los precios de los modelos', () => {
 
   it('cada modelo cuesta menos que el de encima', () => {
     const orden = ['claude-fable-5', 'claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5'];
-    const costes = orden.map((modelo) => requestCostMicros('salidas', modelo));
+    const costes = orden.map((modelo) => requestCostMicros('profesor', modelo));
 
     for (let i = 1; i < costes.length; i += 1) {
       expect(costes[i]!, `${orden[i]} no es más barato que ${orden[i - 1]}`).toBeLessThan(

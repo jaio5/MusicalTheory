@@ -115,7 +115,9 @@ Los cupos de IA no se escriben a mano: se calculan desde lo que entra de cada pl
 —el precio sin IVA ni comisión—, el precio del modelo y el peor caso de tokens de
 cada petición (`core/billing/cost.ts`, [adr/0008](./adr/0008-los-cupos-salen-del-precio.md),
 [adr/0106](./adr/0106-el-margen-se-cuenta-sin-iva-y-con-pago-anual.md)), y se cuentan
-en preguntas al profesor: una salida gasta tres ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
+en preguntas al profesor ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)): pedir
+ideas no gasta, y que la IA lea lo que escribes en ellas gasta una
+([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
 Cambiar el precio de un plan cambia su cupo solo; cambiar de modelo también. Y un
 test comprueba que ningún plan pierde dinero ni gastándose el cupo entero.
 
@@ -161,6 +163,17 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
   probado.
 
 ## Lo que exige publicar y hoy no existe
+
+- **El programa de escritorio está sin firmar y sin instalador**
+  ([adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md),
+  [DESPLIEGUE.md](./DESPLIEGUE.md#el-escritorio-una-ventana-sobre-la-web-publicada)).
+  Para un particular en España, firmar en Windows es **un certificado OV**
+  (150–300 $ al año, con la clave en un token o un HSM) **o la Microsoft Store**
+  (gratis y sin aviso de SmartScreen desde el primer día, pero pide MSIX o firmar el
+  `.exe` igualmente). Azure Artifact Signing no se da a particulares fuera de EE. UU.
+  y Canadá; el EV ya no quita el aviso antes que el OV. Precios y condiciones según
+  la página de Microsoft leída el 30-10-2026, sin haber comprado nada. **Nada de
+  esto se ha hecho**, y abre `localhost:3000` hasta que la web tenga dirección.
 
 - **«Descargar mis datos» (`/cuenta#privacidad`) cubre lo que hay en la base**
   ([adr/0139](./adr/0139-descargar-mis-datos.md)); lo que vive solo en el navegador

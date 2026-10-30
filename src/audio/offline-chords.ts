@@ -29,12 +29,17 @@
  */
 
 import {
+  CHORD_SHAPES,
   degreeOfChord,
+  matchChords,
   nextDegrees,
+  normalizePitchClass,
   readChord,
   triadQuality,
   type Accidental,
   type CapturedChord,
+  type DegreeMove,
+  type DegreeSymbol,
   type KeyMode,
   type PitchClass,
 } from '@core/music';
@@ -67,6 +72,12 @@ export interface AnalysisOptions {
    * grado, a dónde se suele ir—, que es lo que descarta un acorde suelto que no
    * pega con sus vecinos. Sin ella se sigue suavizando, pero solo premiando que
    * un acorde dure.
+   *
+   * **Medido con guitarras de verdad, no mueve nada**: en GuitarSet da lo mismo
+   * con ella que sin ella, al decimal, con la programación dinámica de antes y con
+   * el Viterbi de ahora ([adr/0152](../../docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md),
+   * [adr/0156](../../docs/adr/0156-el-diferido-elige-entre-todos-los-acordes.md)).
+   * Se deja porque tampoco estorba.
    */
   readonly key?: { readonly tonic: PitchClass; readonly mode: KeyMode };
   readonly accidental?: Accidental;
@@ -94,17 +105,50 @@ const DEFAULTS = {
 } as const;
 
 /**
- * Cuánto se premia que un acorde siga sonando, frente a cambiar.
+ * Las especies que busca el diferido: menos que en vivo.
  *
- * Alto a propósito. Los acordes duran compases y las ventanas duran un tercio de
- * segundo, así que lo normal —con diferencia— es que la ventana siguiente traiga
- * el mismo acorde. Sin este premio, cualquier temblor del espectro parte un
- * acorde en dos, que es exactamente el defecto que se viene a arreglar.
+ * Fuera quedan la sexta (`6`, `m6`) y los suspendidos. **La sexta tiene las
+ * mismas notas que una séptima menor** —`C6` es `Am7`—, y con una guitarra real
+ * un La menor con la séptima por simpatía se escribía Do un rato; con la cejilla
+ * de un Do, al revés. Los suspendidos ganaban las ventanas en que la tercera se
+ * apaga antes que las demás cuerdas. Con guitarras de verdad (GuitarSet), quitar
+ * las cuatro sube la tríada por tiempo de 56 a 59 % con el U-87 y de 67 a 69 %
+ * con la pastilla ([adr/0156](../../docs/adr/0156-el-diferido-elige-entre-todos-los-acordes.md)).
+ *
+ * El precio está dicho: un `Csus4` tocado sale `C` o `C5`, y un `C6`, `C` o
+ * `Am7`. El motor en vivo sigue buscándolos.
  */
-const STAY_BONUS = 1.2;
+export const ESPECIES_DEL_DIFERIDO: readonly string[] = [
+  '',
+  'm',
+  '7',
+  'm7',
+  'maj7',
+  '5',
+  'm7b5',
+  'dim',
+  'aug',
+];
 
-/** Lo que cuesta un cambio que el dominio no conoce, frente a uno que sí. */
-const ODD_STEP_PENALTY = 0.5;
+/**
+ * Lo que cuesta cambiar de acorde de una ventana a la siguiente, en unidades de
+ * parecido (el coseno de `matchChords`, de 0 a 1).
+ *
+ * Con 0,3, un acorde nuevo tiene que parecerse más que el de antes durante un
+ * par de ventanas seguidas para ganar: un temblor de una ventana no parte un
+ * acorde, y un cambio de verdad entra en cuanto suena. Medido en GuitarSet: con
+ * 0,15 salen el doble de acordes en los punteos sin acertar más, y con 0,6 se
+ * comen cambios de verdad.
+ */
+const CAMBIAR_CUESTA = 0.3;
+
+/**
+ * Cuánto se abarata o encarece un cambio según el grafo del dominio, si se
+ * sabe la tonalidad: un salto que el grafo conoce cuesta menos cuanto más se
+ * usa, y uno que no conoce, la mitad más.
+ */
+const PASO_CONOCIDO_DESCUENTA = 0.5;
+const PASO_RARO_ENCARECE = 1.5;
 
 /**
  * El ruido de fondo de esta grabación, medido en ella misma.
@@ -146,31 +190,28 @@ function rms(samples: Float32Array, from: number, howMany: number): number {
 }
 
 /**
- * Lo que vale pasar de un acorde al siguiente, con el grafo del dominio.
+ * Por cuánto se multiplica lo que cuesta pasar de un acorde a otro, con el
+ * grafo del dominio.
  *
  * El grado sale de `triadQuality` y `degreeOfChord`, que es lo que ya usa
  * `capture.ts` para lo mismo. Aquí hubo un rato una tabla propia de semitonos a
  * grados, y no solo era teoría musical duplicada fuera de `core/`: deducía «es
  * menor» de si el cifrado llevaba una eme, y `Cmaj7` lleva una eme.
  */
-function stepWeight(before: HeardChord, after: HeardChord, key: AnalysisOptions['key']): number {
-  if (sameChord(before, after)) {
-    return STAY_BONUS;
-  }
-  if (key === undefined) {
-    return 1;
-  }
-  const from = degreeOfHeard(before, key);
-  const to = degreeOfHeard(after, key);
+function factorDelPaso(
+  from: DegreeSymbol | null,
+  to: DegreeSymbol | null,
+  movimientos: (grado: DegreeSymbol) => readonly DegreeMove[],
+): number {
   if (from === null || to === null) {
     // Uno de los dos no es de esta tonalidad. Puede pasar y no se castiga a
     // ciegas: un préstamo modal es música, no un error de lectura.
     return 1;
   }
-  const step = nextDegrees(key.mode, from).find((move) => move.to === to);
+  const step = movimientos(from).find((move) => move.to === to);
   // El peso del grafo es de 0 a 1 y dice cuánto se usa ese movimiento. Un salto
   // que no está no se prohíbe: se le pone cuesta arriba.
-  return step === undefined ? ODD_STEP_PENALTY : 1 + step.weight;
+  return step === undefined ? PASO_RARO_ENCARECE : 1 - PASO_CONOCIDO_DESCUENTA * step.weight;
 }
 
 /** Un acorde tal y como se ha oído: su fundamental y las notas que suenan. */
@@ -236,8 +277,12 @@ export function chordsOfRecording(
   }
   const floor = noiseFloor(energies);
 
-  // --- 2. Una ventana por salto: espectro, croma y el acorde que más se parece.
+  // --- 2. Una ventana por salto: espectro, croma, cuánto se parece a cada
+  // acorde y el que más.
+  const estados = estadosDe(ESPECIES_DEL_DIFERIDO);
+  const indiceDe = new Map(estados.map((estado, i) => [claveDe(estado), i]));
   const frames: Frame[] = [];
+  const parecidos: (Float64Array | null)[] = [];
   const block = new Float32Array(fftSize);
   const spectrum = new Float32Array(fftSize / 2);
 
@@ -247,6 +292,7 @@ export function chordsOfRecording(
 
     if (energy < floor) {
       frames.push({ at, chord: null, score: 0, margin: 0 });
+      parecidos.push(null);
       continue;
     }
 
@@ -258,7 +304,12 @@ export function chordsOfRecording(
       fftSize,
       maxHz: ACORDES_HASTA_HZ,
     });
-    const reading = readChord(croma, { accidental, minScore, bajo });
+    const reading = readChord(croma, {
+      accidental,
+      minScore,
+      bajo,
+      suffixes: ESPECIES_DEL_DIFERIDO,
+    });
     const match = reading?.best ?? null;
 
     frames.push({
@@ -267,10 +318,11 @@ export function chordsOfRecording(
       score: match?.score ?? 0,
       margin: reading?.margin ?? 0,
     });
+    parecidos.push(parecidoConCadaUno(croma, indiceDe, minScore));
   }
 
   // --- 3 y 4. La secuencia entera de una vez, y de ventanas a tramos.
-  const tramos = tramosDeLasVentanas(frames, {
+  const tramos = tramosDeLasVentanas(frames, parecidos, estados, {
     key: options.key,
     minFrames: options.minFrames ?? DEFAULTS.minFrames,
   }).map((tramo) => ({
@@ -391,20 +443,20 @@ interface TramoDeVentanas {
  */
 function tramosDeLasVentanas(
   frames: readonly Frame[],
+  parecidos: readonly (Float64Array | null)[],
+  estados: readonly HeardChord[],
   options: {
     readonly key?: AnalysisOptions['key'];
     readonly minFrames: number;
   },
 ): TramoDeVentanas[] {
-  // Programación dinámica hacia delante: para cada ventana se guarda, por cada
-  // acorde candidato, lo mejor que se puede haber llegado hasta ahí. Al final se
-  // deshace el camino. Es lo que permite que una ventana con un acorde raro se
-  // corrija con lo que vino después, que en tiempo real es imposible.
-  const chosen = chooseSequence(frames, options.key);
+  const chosen = elegirLaSecuencia(parecidos, costesDeCambiar(estados, options.key)).map(
+    (estado) => (estado < 0 ? null : estados[estado]!),
+  );
 
   // Ventanas seguidas con el mismo acorde son un solo acorde, y los tramos
   // demasiado cortos no son ningún acorde.
-  const runs: { chord: NonNullable<Candidate>; from: number; largo: number }[] = [];
+  const runs: { chord: HeardChord; from: number; largo: number }[] = [];
 
   for (const [i, chord] of chosen.entries()) {
     if (chord === null) {
@@ -458,7 +510,7 @@ function tramosDeLasVentanas(
  */
 export function confianzaDelTramo(
   frames: readonly Frame[],
-  run: { readonly chord: NonNullable<Candidate>; readonly from: number; readonly largo: number },
+  run: { readonly chord: HeardChord; readonly from: number; readonly largo: number },
 ): { readonly score: number; readonly margin: number } {
   const propias = frames
     .slice(run.from, run.from + run.largo)
@@ -473,88 +525,169 @@ export function confianzaDelTramo(
   };
 }
 
-type Candidate = Frame['chord'];
+/**
+ * Los acordes entre los que se elige, en orden fijo: fundamental por
+ * fundamental, y en cada una las especies en el orden de la lista. Las notas van
+ * como las escribe `matchChords`, para que un acorde oído y su estado sean
+ * `sameChord`.
+ */
+export function estadosDe(especies: readonly string[]): HeardChord[] {
+  const estados: HeardChord[] = [];
+  for (let root = 0; root < 12; root += 1) {
+    for (const especie of especies) {
+      const shape = CHORD_SHAPES[especie]!;
+      estados.push({
+        root: normalizePitchClass(root),
+        notes: [...new Set(shape.intervals.map((i) => normalizePitchClass(root + i)))],
+      });
+    }
+  }
+  return estados;
+}
 
-function chooseSequence(frames: readonly Frame[], key: AnalysisOptions['key']): Candidate[] {
-  const chosen: Candidate[] = new Array<Candidate>(frames.length).fill(null);
+/**
+ * Cuánto se parece una ventana a cada acorde, y al último hueco, que es «ninguno».
+ *
+ * **Esto es lo que cambió** ([adr/0156](../../docs/adr/0156-el-diferido-elige-entre-todos-los-acordes.md)).
+ * Antes, cada ventana votaba solo por su mejor candidato y los demás valían cero
+ * en ella: si una ventana de un `Am` largo se parecía un pelo más a `C6`, para la
+ * programación dinámica el `Am` no estaba sonando ahí. Ahora cada acorde lleva su
+ * parecido en cada ventana, y un `Am` que pierde por una centésima en una
+ * ventana sigue sumando casi lo mismo: lo que decide es quién explica mejor el
+ * tramo entero. Es el Viterbi de manual sobre plantillas de croma.
+ *
+ * «Ninguno» vale lo mismo que el parecido mínimo: una ventana que no se parece a
+ * nada lo bastante se queda sin acorde, como antes, pero ya no corta la
+ * secuencia en dos.
+ */
+function parecidoConCadaUno(
+  croma: readonly number[],
+  indiceDe: ReadonlyMap<string, number>,
+  minScore: number,
+): Float64Array {
+  const fila = new Float64Array(indiceDe.size + 1);
+  for (const match of matchChords(croma, {
+    suffixes: ESPECIES_DEL_DIFERIDO,
+    limit: Infinity,
+  })) {
+    fila[indiceDe.get(claveDe(match))!] = match.score;
+  }
+  fila[indiceDe.size] = minScore;
+  return fila;
+}
 
-  // Los tramos con sonido se resuelven por separado: un silencio corta la
-  // canción, y arrastrar el acorde de antes de un silencio al de después sería
-  // inventarse una continuidad que no existe.
+function claveDe(acorde: HeardChord): string {
+  return `${acorde.root}:${acorde.notes.join(',')}`;
+}
+
+/**
+ * Lo que cuesta pasar de cada estado a cada otro, en una tabla de
+ * `(n + 1) × (n + 1)`: el último es «ninguno». Quedarse no cuesta nada.
+ */
+export function costesDeCambiar(
+  estados: readonly HeardChord[],
+  key: AnalysisOptions['key'],
+): Float64Array {
+  const n = estados.length + 1;
+  const costes = new Float64Array(n * n).fill(CAMBIAR_CUESTA);
+  for (let i = 0; i < n; i += 1) {
+    costes[i * n + i] = 0;
+  }
+  if (key === undefined) {
+    return costes;
+  }
+
+  // El grado de cada estado y los saltos de cada grado, una vez: la tabla tiene
+  // diez mil casillas y preguntarlo en cada una costaba más que el análisis.
+  const grados = estados.map((estado) => degreeOfHeard(estado, key));
+  const saltos = new Map<DegreeSymbol, readonly DegreeMove[]>();
+  const movimientos = (grado: DegreeSymbol) => {
+    const conocidos = saltos.get(grado) ?? nextDegrees(key.mode, grado);
+    saltos.set(grado, conocidos);
+    return conocidos;
+  };
+  for (const [de, desde] of grados.entries()) {
+    for (const [a, hasta] of grados.entries()) {
+      if (de !== a) {
+        costes[de * n + a] = CAMBIAR_CUESTA * factorDelPaso(desde, hasta, movimientos);
+      }
+    }
+  }
+  return costes;
+}
+
+/**
+ * La secuencia de estados que mejor explica las ventanas, de una vez: Viterbi.
+ *
+ * Para cada ventana se guarda, por cada estado, lo mejor que se puede haber
+ * llegado hasta ahí —lo que se parecían las ventanas de antes, menos lo que
+ * costaron los cambios—, y al final se deshace el camino. Es lo que permite que
+ * una ventana con un acorde raro se corrija con lo que vino después, que en
+ * tiempo real es imposible.
+ *
+ * Devuelve el índice del estado de cada ventana, o -1 en las de silencio. **Los
+ * tramos con sonido se resuelven por separado**: un silencio corta la canción, y
+ * arrastrar el acorde de antes de un silencio al de después sería inventarse una
+ * continuidad que no existe.
+ */
+export function elegirLaSecuencia(
+  parecidos: readonly (Float64Array | null)[],
+  costes: Float64Array,
+): number[] {
+  const elegidos = new Array<number>(parecidos.length).fill(-1);
   let inicio = 0;
-  while (inicio < frames.length) {
-    if (frames[inicio]!.chord === null) {
+  while (inicio < parecidos.length) {
+    if (parecidos[inicio] === null) {
       inicio += 1;
       continue;
     }
     let fin = inicio;
-    while (fin < frames.length && frames[fin]!.chord !== null) {
+    while (fin < parecidos.length && parecidos[fin] !== null) {
       fin += 1;
     }
-    for (const [i, chord] of solveRun(frames.slice(inicio, fin), key).entries()) {
-      chosen[inicio + i] = chord;
+    const tramo = parecidos.slice(inicio, fin) as Float64Array[];
+    for (const [i, estado] of viterbi(tramo, costes).entries()) {
+      elegidos[inicio + i] = estado;
     }
     inicio = fin;
   }
-
-  return chosen;
+  return elegidos;
 }
 
-function solveRun(run: readonly Frame[], key: AnalysisOptions['key']): Candidate[] {
-  /* v8 ignore next 3 -- los tramos salen de agrupar fotogramas, asi que ninguno viene vacio */
-  if (run.length === 0) {
-    return [];
-  }
+function viterbi(tramo: readonly Float64Array[], costes: Float64Array): number[] {
+  const n = tramo[0]!.length;
+  let mejor = Float64Array.from(tramo[0]!);
+  const vieneDe: Int32Array[] = [];
 
-  // Los candidatos del tramo son los acordes que alguna ventana ha propuesto. No
-  // hace falta considerar los doce por doce: si nadie lo ha oído, no está.
-  const candidates: NonNullable<Candidate>[] = [];
-  for (const frame of run) {
-    const a = frame.chord;
-    if (a !== null && !candidates.some((c) => sameChord(c, a))) {
-      candidates.push(a);
-    }
-  }
-
-  const best: number[][] = [];
-  const cameFrom: number[][] = [];
-
-  for (const [t, frame] of run.entries()) {
-    best.push(new Array<number>(candidates.length).fill(-Infinity));
-    cameFrom.push(new Array<number>(candidates.length).fill(0));
-
-    for (const [c, candidate] of candidates.entries()) {
-      // Lo bien que ese candidato explica lo que se oye en esta ventana.
-      const fits = frame.chord !== null && sameChord(frame.chord, candidate) ? frame.score : 0;
-
-      if (t === 0) {
-        best[t]![c] = fits;
-        continue;
-      }
-      for (const [p, previous] of candidates.entries()) {
-        const value = best[t - 1]![p]! + stepWeight(previous, candidate, key) * 0.5 + fits;
-        if (value > best[t]![c]!) {
-          best[t]![c] = value;
-          cameFrom[t]![c] = p;
+  for (const parecido of tramo.slice(1)) {
+    const ahora = new Float64Array(n);
+    const desde = new Int32Array(n);
+    for (let a = 0; a < n; a += 1) {
+      let valor = -Infinity;
+      for (let de = 0; de < n; de += 1) {
+        const v = mejor[de]! - costes[de * n + a]!;
+        if (v > valor) {
+          valor = v;
+          desde[a] = de;
         }
       }
+      ahora[a] = valor + parecido[a]!;
     }
+    vieneDe.push(desde);
+    mejor = ahora;
   }
 
-  // Deshacer el camino from el mejor final.
-  const lastIndex = run.length - 1;
-  let index = 0;
-  for (let c = 1; c < candidates.length; c += 1) {
-    if (best[lastIndex]![c]! > best[lastIndex]![index]!) {
-      index = c;
+  let estado = 0;
+  for (let i = 1; i < n; i += 1) {
+    if (mejor[i]! > mejor[estado]!) {
+      estado = i;
     }
   }
-
-  const out: Candidate[] = new Array<Candidate>(run.length).fill(null);
-  for (let t = lastIndex; t >= 0; t -= 1) {
-    /* v8 ignore next -- el indice sale del propio camino, asi que siempre apunta a un candidato */
-    out[t] = candidates[index] ?? null;
-    index = cameFrom[t]![index]!;
+  const camino = new Array<number>(tramo.length);
+  for (let t = tramo.length - 1; t >= 0; t -= 1) {
+    // El último hueco es «ninguno», que se escribe como silencio.
+    camino[t] = estado === n - 1 ? -1 : estado;
+    estado = vieneDe[t - 1]?.[estado] ?? estado;
   }
-  return out;
+  return camino;
 }

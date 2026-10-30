@@ -75,6 +75,8 @@ export interface AudioInput {
   subscribe(listener: (state: AudioInputState) => void): () => void;
 }
 
-// Quien lo implementa es `web-audio-input.ts`, sobre getUserMedia y AnalyserNode,
-// con echoCancellation, noiseSuppression y autoGainControl desactivados. El porqué
+// Lo implementan dos: `web-audio-input.ts`, sobre getUserMedia, con
+// echoCancellation, noiseSuppression y autoGainControl desactivados, y
+// `native-audio-input.ts`, con el sonido que captura el programa de escritorio
+// (adr/0157). Las dos montan la misma cadena (`cadena-de-analisis.ts`). El porqué
 // de cada parámetro está en docs/AUDIO-PITCH.md.

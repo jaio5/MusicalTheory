@@ -2,6 +2,8 @@
 
 > **Ampliado más abajo, en «Ampliación: el primer acorde»**. Lo que dice de la pantalla sencilla es historia: [ADR 0095](./0095-se-quita-componer-sencillo.md) la quitó.
 >
+> **Ampliado por [ADR 0157](./0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md):** con la entrada de escritorio la latencia de entrada se sabe y se descuenta; con la del navegador sigue sin descontarse.
+>
 > **Ampliado por [ADR 0082](./0082-ensayar-cuenta-dos-compases-con-el-mismo-metronomo.md):** Ensayar cuenta también dos compases con el mismo metrónomo y marca la toma en la claqueta.
 
 Fecha: 2026-10-01 · Estado: aceptada · Sustituye en parte a

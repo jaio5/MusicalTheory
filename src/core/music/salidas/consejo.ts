@@ -7,7 +7,8 @@
  * escribe el modelo no llega a la pantalla (adr/0127), así que lo llano también lo
  * escribe la aplicación (adr/0151):
  *
- * - **un título** de cuatro a seis palabras, sin grados ni jerga (`tituloEnLlano`);
+ * - **un título** corto que dice qué cambia y dónde, sin jerga y distinto de las otras
+ *   ideas de la respuesta (`titulosEnLlano`), en grados que la pantalla lee en acordes;
  * - **un consejo** de tres frases (`consejoDe`): lo que tiene tu parte, qué probar y
  *   qué cambia en cómo suena, y la unidad que lo explica.
  *
@@ -84,12 +85,8 @@ const PRIMERO: Readonly<Record<SalidaPosible['path'], readonly Color[]>> = {
   rearmonizar: ['oscurece', 'aclara', 'tension', 'prestado', 'mas-lento', 'mas-rapido'],
 };
 
-/**
- * Un título en llano para una idea, de cuatro a seis palabras: lo que hace y hacia
- * dónde tira, **sin grados ni nombres de movimiento**. Los nombres de oficio siguen
- * en `nombre`, para «Por qué funciona».
- */
-export function tituloEnLlano(salida: Pick<SalidaPosible, 'path' | 'colores'>): string {
+/** Cómo empieza el título según lo que hace la salida y hacia dónde tira. */
+function cabezaDelTitulo(salida: Pick<SalidaPosible, 'path' | 'colores'>): string {
   const tiene = (color: Color) => salida.colores.includes(color);
   switch (salida.path) {
     case 'seguir':
@@ -108,13 +105,132 @@ export function tituloEnLlano(salida: Pick<SalidaPosible, 'path' | 'colores'>): 
             : 'Los mismos acordes, otro reparto';
     case 'rearmonizar':
       return tiene('oscurece')
-        ? 'Otro color, más oscuro'
+        ? 'Más oscura'
         : tiene('aclara')
-          ? 'Otro color, más claro'
+          ? 'Más luminosa'
           : tiene('tension')
-            ? 'Otro color, con más tensión'
-            : 'Otros acordes para lo mismo';
+            ? 'Con más tensión'
+            : 'Otros acordes';
   }
+}
+
+/** Un acorde que pone la idea y el compás de la canción donde suena. */
+interface Cambio {
+  readonly grado: string;
+  readonly compas: number;
+}
+
+/**
+ * Lo que pone la idea, acorde a acorde y con su compás: **lo nuevo** al continuar
+ * —todas las partes que no son tuyas— y **lo que cambia** al retocar. Los compases
+ * se cuentan en la canción entera y por sus pulsos: con un acorde partido en dos, el
+ * compás de cada uno no es su número de orden.
+ */
+function cambiosDe(
+  id: Idioma,
+  kind: PathKind,
+  original: readonly PathStep[],
+  salida: SalidaPosible,
+): Cambio[] {
+  const cancion = salida.secciones.flatMap((seccion) => seccion.steps);
+  const pone = (i: number) => {
+    if (kind === 'continuar') {
+      return i >= original.length;
+    }
+    const antes = original[i];
+    return antes?.degree !== cancion[i]!.degree || antes.beats !== cancion[i]!.beats;
+  };
+  return cancion.flatMap((paso, i) =>
+    pone(i) ? [{ grado: paso.degree, compas: compasDelAcorde(id, cancion, i) }] : [],
+  );
+}
+
+const enSuCompas = (cambio: Cambio) => `${cambio.grado} en el compás ${cambio.compas}`;
+
+/**
+ * El título corto de una idea: lo que hace, hacia dónde tira y lo primero que pone.
+ * Al continuar, el primer acorde que no estaba en lo tuyo —la casa no cuenta, que ya
+ * la dice «cierra en casa»—, o los primeros que suenan; al retocar, el primer cambio
+ * con su compás, y si hay más, se dice.
+ */
+function tituloCorto(
+  cabeza: string,
+  kind: PathKind,
+  original: readonly PathStep[],
+  salida: SalidaPosible,
+  cambios: readonly Cambio[],
+): string {
+  if (kind === 'continuar') {
+    const tuyos = new Set<string>(original.map((paso) => paso.degree));
+    const grados = cambios
+      .map((cambio) => cambio.grado)
+      .filter((grado, i, todos) => i === 0 || grado !== todos[i - 1]);
+    const deFuera = grados.find((grado) => !tuyos.has(grado) && grado !== 'I' && grado !== 'i');
+    return deFuera === undefined
+      ? `${cabeza}: ${grados.slice(0, 4).join(' ')}`
+      : `${cabeza}, pasando por ${deFuera}`;
+  }
+  // Estirar no cambia de acorde: lo que cambia lo dice su cabeza.
+  if (salida.path === 'estirar' || cambios.length === 0) {
+    return cabeza;
+  }
+  return `${cabeza}: ${enSuCompas(cambios[0]!)}${cambios.length > 1 ? ' y algo más' : ''}`;
+}
+
+/**
+ * El título en llano de una idea sola, de cuatro a ocho palabras: lo que hace,
+ * hacia dónde tira y qué cambia —«Más oscura: vi en el compás 2»—, **sin nombres de
+ * movimiento**. Va en grados, como el consejo, y la pantalla lo lee con los acordes
+ * de tu tonalidad (`conAcordes`): así nunca llega un grado a quien no sabe teoría.
+ * Los nombres de oficio siguen en `nombre`, para «Por qué funciona».
+ */
+export function tituloEnLlano(
+  mode: KeyMode,
+  kind: PathKind,
+  original: readonly PathStep[],
+  contexto: ContextoDeSalidas,
+  salida: SalidaPosible,
+): string {
+  return titulosEnLlano(mode, kind, original, contexto, [salida])[0]!;
+}
+
+/**
+ * Los títulos de las ideas de **una misma respuesta**, todos distintos.
+ *
+ * Con el título dicho solo por el color, «más triste» daba tres «Otro color, más
+ * oscuro» seguidos: verdad las tres veces, y no servían para elegir. Cada idea lleva
+ * su título corto y, si se repite, **lo que solo pone ella**: el primer acorde, con
+ * su compás, que ninguna de las que se llaman igual pone en ese compás. Si no pone
+ * nada que las otras no pongan —es el principio de otra más larga—, su largo.
+ */
+export function titulosEnLlano(
+  mode: KeyMode,
+  kind: PathKind,
+  original: readonly PathStep[],
+  contexto: ContextoDeSalidas,
+  salidas: readonly SalidaPosible[],
+): string[] {
+  const id = idiomaDe(mode, original, { ...contexto, papel: contexto.papel ?? DEFAULT_ROLE });
+  const ideas = salidas.map((salida) => {
+    const cabeza = cabezaDelTitulo(salida);
+    const cambios = cambiosDe(id, kind, original, salida);
+    return { salida, cabeza, cambios, corto: tituloCorto(cabeza, kind, original, salida, cambios) };
+  });
+  return ideas.map((idea, i) => {
+    const iguales = ideas.filter((otra, j) => j !== i && otra.corto === idea.corto);
+    if (iguales.length === 0) {
+      return idea.corto;
+    }
+    const mismo = (a: Cambio, b: Cambio) => a.grado === b.grado && a.compas === b.compas;
+    const suyo = idea.cambios.find((cambio) =>
+      iguales.every((otra) => !otra.cambios.some((suya) => mismo(suya, cambio))),
+    );
+    if (suyo !== undefined) {
+      return `${idea.cabeza}: ${enSuCompas(suyo)}`;
+    }
+    const cancion = idea.salida.secciones.flatMap((seccion) => seccion.steps);
+    return `${idea.cabeza}, en ${compasDelAcorde(id, cancion, cancion.length - 1)} compases`;
+  });
 }
 
 /**

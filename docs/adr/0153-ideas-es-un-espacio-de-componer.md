@@ -95,7 +95,7 @@ El usuario pidió después que a Ideas se llegue también **con lo que se graba 
 aplicación o con un audio que se sube**. Lo construye otro lote; aquí queda el
 hueco. `Ideas` acepta `origenes` (`OrigenDeLaCancion`: `id` `grabada` o `subida`,
 su nombre y su `Panel`). Con alguno, «Tu canción» lleva el selector «De dónde
-sale» —«Lo que llevas escrito» delante— y el `Panel` del elegido va en
+sale» —«Lo escrito» delante, corto para que el selector quepa en un renglón a 390— y el `Panel` del elegido va en
 `data-hueco="analisis-de-la-cancion"`. El panel hace el análisis **en el equipo** y
 la revisión de acordes, y llama a `onLista` con una `CancionAnalizada` —un nombre
 que no viaja y `CapturedStep[]`—; hasta entonces no hay botón de pedir. Lo que

@@ -11,6 +11,7 @@ import { UnidadPorMomentos } from '@features/learn/UnidadPorMomentos';
 import { UnitDone } from '@features/learn/UnitDone';
 import { useProgress, type Celebration } from '@features/learn/use-progress';
 import { BarraDeTonalidad } from '@features/wheel';
+import { useUnidadDeTocarAbierta } from '@state/micro-de-la-unidad';
 import { useAccount } from '@state/account';
 import { TONALIDAD_DE_PARTIDA } from '@state/session-store';
 import { estiloBoton } from '@ui/Button';
@@ -284,6 +285,8 @@ function UnidadDeTocar({
   useEffect(() => {
     void cargarLaPrueba();
   }, []);
+  // Abierta y de tocar: la barra puede ofrecer el micro (`AppShell`).
+  useUnidadDeTocarAbierta();
 
   return (
     <div className="p-4">

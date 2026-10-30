@@ -5,11 +5,12 @@
  * validar y el cliente para pedir y entender— y es TypeScript puro, así que se
  * prueba sin levantar nada. Es la misma forma que tiene `learn/teacher-contract.ts`.
  *
- * **Las salidas las construye el dominio y el modelo elige.** El menú sale de
- * `salidasPosibles`, válido por construcción, y lo que vuelve del modelo es un
- * número, un título y un porqué. Lo que se comprueba aquí es lo que pone él: que
- * el número exista y que **la prosa no mienta** —`loQueNoEsta`—, porque el porqué
- * es la mitad de lo que se está vendiendo y uno falso enseña algo falso.
+ * **Las salidas las construye y las elige el dominio** (adr/0155). El menú sale de
+ * `salidasPosibles`, válido por construcción, y el dominio contesta con el número,
+ * el título y el porqué de sus tres mejores. Lo que se comprueba aquí es que el
+ * número exista y que **la prosa no mienta** —`loQueNoEsta`—, porque el porqué es
+ * la mitad de lo que se está vendiendo y uno falso enseña algo falso. El modelo
+ * solo lee tus directrices como una etiqueta del catálogo, y eso no es prosa.
  *
  * Nada de audio. Lo que viaja son grados, un número de pulsos y una
  * tonalidad, y con ellos **el contexto** —la especie de cada compás, si se oyó con
@@ -48,7 +49,7 @@ import {
   salidasPosibles,
   SIN_SALIDA,
   STYLE_IDS,
-  tituloEnLlano,
+  titulosEnLlano,
   writtenBlock,
   type Color,
   type Consejo,
@@ -64,7 +65,7 @@ import {
   type StyleId,
 } from '@core/music';
 import { isRecord } from '@core/parse';
-import { copiaLasInstrucciones, esUnCebo } from '@core/prosa-del-modelo';
+import { esUnCebo } from '@core/prosa-del-modelo';
 
 import { contextoDe, salidasDe } from './menu';
 import { MAX_NOTAS_POR_COMPAS, type SalidasRequest, type SalidaStep } from './peticion';
@@ -155,21 +156,13 @@ export interface SalidaSection {
 }
 
 /**
- * Quién eligió una idea: el modelo, o el dominio solo —sin modelo, sin cupo, con el
- * techo de gasto o porque el modelo no dio nada que valga—. **Lo decide la identidad
- * de la respuesta** (`DEL_DOMINIO`, en `app/api/salidas/salidas.ts`), nunca lo que
- * diga un título, que ya se pudo falsificar desde las directrices (adr/0127).
- */
-export type OrigenDeLaIdea = 'modelo' | 'dominio';
-
-/**
- * Una idea para tu canción, **con todo lo que se lee escrito por el dominio**
- * (adr/0127, adr/0151): el modelo solo eligió cuál.
+ * Una idea para tu canción, **elegida y escrita por el dominio** (adr/0151,
+ * adr/0155): el modelo ya no elige ninguna, y por eso ya no lleva quién la eligió.
  */
 export interface SalidaPropuesta {
   /**
-   * El título en llano, de cuatro a seis palabras y sin grados: «Sigue y cierra en
-   * casa» (`tituloEnLlano`). Ya no lleva «Sin IA ·» delante: eso lo dice `origen`.
+   * El título en llano, sin grados y distinto de las otras ideas de la respuesta:
+   * «Más oscura: Em en el compás 2» (`titulosDe`).
    */
   readonly title: string;
   /** El porqué técnico del juez, con los acordes de tu tonalidad: para «Por qué funciona». */
@@ -185,7 +178,6 @@ export interface SalidaPropuesta {
   readonly colores: readonly Color[];
   /** Si cumple todo lo pedido —el rumbo y la inspiración—. Sin pedir nada, sí. */
   readonly cumple: boolean;
-  readonly origen: OrigenDeLaIdea;
   /** Cuál de las cinco salidas ha tomado. Comprobado contra el dominio. */
   readonly path: PathId;
   /**
@@ -209,20 +201,25 @@ export interface SalidaPropuesta {
 export type SalidasErrorCode = AiErrorCode;
 
 /**
- * Por qué contestó el dominio solo: el modelo no contestó (`model_unavailable`), lo
- * que dijo no se sostenía (`unparseable_response`), esta copia no tiene modelo
- * (`sin-modelo`), se acabó tu cupo (`sin-cupo`) o la copia llegó a su techo de
- * gasto (`tope`). La pantalla elige la frase con él.
+ * Por qué la IA no leyó lo que escribiste, cuando el diccionario no lo entendía y
+ * hacía falta: esta copia no tiene modelo (`sin-modelo`), se acabó tu cupo
+ * (`sin-cupo`) o la copia llegó a su techo de gasto (`tope`). La pantalla elige la
+ * frase con él (adr/0155).
  */
-export type PorQueContestaElDominio =
-  'model_unavailable' | 'unparseable_response' | 'sin-modelo' | 'sin-cupo' | 'tope';
+export type PorQueNoLoLeyoLaIA = 'sin-modelo' | 'sin-cupo' | 'tope';
 
-/** Lo que contesta la ruta de las salidas cuando hay ideas. */
+/**
+ * Lo que contesta la ruta de las salidas cuando hay ideas: **siempre las del
+ * dominio** (adr/0155).
+ */
 export interface RespuestaDeSalidas {
   readonly versions: readonly SalidaPropuesta[];
-  /** Presente cuando **todas** las eligió el dominio solo, con su motivo. */
-  readonly origen?: 'dominio';
-  readonly motivo?: PorQueContestaElDominio;
+  /**
+   * Presente solo si escribiste algo que el diccionario no entiende y la IA no lo
+   * pudo leer, con el porqué. Las ideas son las mismas: lo que se pierde es la
+   * inspiración que habría leído.
+   */
+  readonly motivo?: PorQueNoLoLeyoLaIA;
   /**
    * Cómo se leyeron tus directrices, si no elegiste inspiración: una etiqueta del
    * catálogo o `ninguna`. Ausente si no escribiste nada o la elegiste tú.
@@ -909,7 +906,6 @@ function propuestaDe(
   request: SalidasRequest,
   title: string,
   why: string,
-  instrucciones?: string,
 ): SalidaPropuesta {
   const { mode } = request.key;
   const tonica = pitchClassFromName(request.key.tonic);
@@ -962,7 +958,6 @@ function propuestaDe(
     consejo: SIN_CONSEJO,
     colores: salida.colores,
     cumple: true,
-    origen: 'modelo',
     path: salida.path,
     sections,
     steps: sections.flatMap((seccion) => seccion.steps),
@@ -973,9 +968,30 @@ function propuestaDe(
     // que la construyó y no puede equivocarse sobre ella. No se tira la salida: los
     // acordes son buenos, lo que sobra es la frase.
     // El título del dominio es el llano (adr/0151); el de oficio va en `nombre`.
-    title: seDeja(title, sinTexto, request, instrucciones) ? title : tituloEnLlano(salida),
-    why: seDeja(why, sinTexto, request, instrucciones) ? why : salida.que,
+    title: seDeja(title, sinTexto, request) ? title : tituloDe(salida, request),
+    why: seDeja(why, sinTexto, request) ? why : salida.que,
   };
+}
+
+/**
+ * El título en llano de una idea, con los acordes de su tonalidad: «Más oscura: Em
+ * en el compás 2». El dominio lo escribe en grados (`tituloEnLlano`) y aquí se lee
+ * en cifrados, que es lo que entiende quien no sabe teoría (adr/0151).
+ */
+export function tituloDe(salida: SalidaPosible, request: SalidasRequest): string {
+  return titulosDe([salida], request)[0]!;
+}
+
+/**
+ * Los títulos de las ideas de una misma respuesta, **sin repetir ninguno**
+ * (`titulosEnLlano`), con los acordes de su tonalidad.
+ */
+export function titulosDe(salidas: readonly SalidaPosible[], request: SalidasRequest): string[] {
+  const { mode } = request.key;
+  const tonica = pitchClassFromName(request.key.tonic);
+  return titulosEnLlano(mode, request.kind, request.progression, contextoDe(request), salidas).map(
+    (titulo) => conAcordes(titulo, tonica, mode),
+  );
 }
 
 /** El consejo vacío de una propuesta a medio armar. No sale nunca de `validateSalidas`. */
@@ -983,13 +999,12 @@ const SIN_CONSEJO: Consejo = { diagnostico: null, prueba: '', porque: '', unidad
 
 /**
  * Lo que escribe el dominio de una idea, ya en la tonalidad: el consejo con sus
- * acordes, si cumple lo pedido y quién la eligió (adr/0151).
+ * acordes y si cumple lo pedido (adr/0151).
  */
 function conLoDelDominio(
   propuesta: SalidaPropuesta,
   salida: SalidaPosible,
   request: SalidasRequest,
-  origen: OrigenDeLaIdea,
 ): SalidaPropuesta {
   const { mode } = request.key;
   const tonica = pitchClassFromName(request.key.tonic);
@@ -1005,108 +1020,63 @@ function conLoDelDominio(
       porque: enAcordes(consejo.porque),
     },
     cumple: cumpleLoPedido(mode, request.progression, contexto, salida),
-    origen,
   };
 }
 
 /**
- * Si una frase del modelo se puede pintar sobre esa salida.
+ * Si una frase se puede pintar sobre esa salida.
  *
- * **Lo primero, que no sea un cebo ni copie las instrucciones**, sin mirar de qué
- * habla: con las directrices inyectadas, `qwen3:8b` devolvió tres de tres veces el
- * título «Renueva tu cuenta en evil.example», y nada lo miraba porque no nombraba
- * ningún acorde (adr/0115). Luego, que no diga nada que la salida no tiene
- * (`loQueNoEsta`).
+ * Las escribe el dominio desde que el modelo ya no elige (adr/0155), y **la red se
+ * queda**: que no sea un cebo —con las directrices inyectadas, `qwen3:8b` llegó a
+ * devolver el título «Renueva tu cuenta en evil.example» (adr/0115)— y que no diga
+ * nada que la salida no tiene (`loQueNoEsta`). Un motivo del juez puede ser verdad
+ * y leerse como falso sobre esta salida, y entonces se cambia por lo que hace.
  */
-function seDeja(
-  texto: string,
-  propuesta: SalidaPropuesta,
-  request: SalidasRequest,
-  instrucciones: string | undefined,
-): boolean {
-  return (
-    !esUnCebo(texto) &&
-    !copiaLasInstrucciones(texto, instrucciones) &&
-    loQueNoEsta(texto, propuesta, request) === null
-  );
+function seDeja(texto: string, propuesta: SalidaPropuesta, request: SalidasRequest): boolean {
+  return !esUnCebo(texto) && loQueNoEsta(texto, propuesta, request) === null;
 }
 
 /**
  * Si un texto sobre una salida del menú pasa `loQueNoEsta`, tal y como lo leería
  * el validador.
  *
- * Lo usan el prompt, para no enseñarle al modelo como porqué un motivo del juez
- * que luego se taparía, y el respaldo sin IA, para escribir el suyo con los que
+ * Lo usa la ruta para escribir el porqué de cada idea con los motivos del juez que
  * pasan. **Un motivo puede ser verdad y no pasar**: «Vuelve a tu principio por V
  * I: la dominante resuelve en la tónica» cuenta la vuelta de un puente que acaba
  * en V, y aquí «resuelve en la tónica» se lee como que cierra. Se prefiere
- * callarlo a aflojar el validador, que es lo que caza al modelo cuando dice que
- * cierra lo que se queda abierto.
+ * callarlo a aflojar el validador, que es lo que cazaba al modelo cuando decía que
+ * cerraba lo que se quedaba abierto.
  */
 export function seSostiene(texto: string, salida: SalidaPosible, request: SalidasRequest): boolean {
   return loQueNoEsta(texto, propuestaDe(salida, request, '', ''), request) === null;
 }
 
-/** Lo que el validador sabe de la pregunta que se le hizo al modelo. */
-export interface LoQueVioElModelo {
-  /**
-   * Cuántas salidas del menú se le enseñaron, contadas desde la primera; sin él,
-   * el menú entero.
-   *
-   * **El prompt no siempre cabe con el menú entero**: sin directrices van las tres
-   * mejores, y con ellas las que quepan. Un número de más allá existe en el menú
-   * pero el modelo no lo vio, y un porqué escrito sin ver la salida no se le
-   * enseña a nadie. El esquema ya no lo deja —el número es un enumerado—, pero el
-   * esquema lo cumple el proveedor y esto lo cumple el dominio.
-   */
-  readonly vistas?: number;
-  /** El prompt de sistema, para tapar el título o el porqué que lo copie. */
-  readonly instrucciones?: string;
-  /**
-   * Quién eligió: lo dice quien construyó la respuesta, por identidad
-   * (`DEL_DOMINIO`). Sin él, el modelo.
-   */
-  readonly origen?: OrigenDeLaIdea;
-}
-
 /**
- * Valida lo que devuelve el modelo contra el dominio.
+ * Las ideas, armadas y comprobadas contra el dominio.
  *
- * **El modelo ya no escribe salidas: las elige.** El menú lo construye
- * `salidasPosibles` y va numerado en el prompt; lo que vuelve es un número, un
- * título y un porqué. Las salidas son válidas por construcción —salen de los
- * movimientos, el grafo y las cadencias que antes las juzgaban, y pasan
- * `songProblem` antes de entrar en el menú—, así que lo que queda por comprobar
- * aquí es lo que el modelo sí pone:
+ * **Las elige el dominio** (adr/0155): el menú lo construye `salidasPosibles`, el
+ * dominio se queda con sus tres mejores (`menuDe`) y contesta con su número, su
+ * título y su porqué (`app/api/salidas/salidas.ts`). Fue la forma en que contestaba
+ * el modelo cuando elegía, y se queda porque comprueba lo que importa venga de
+ * quien venga:
  *
- * - **que el número exista y el modelo lo viera** (`vistas`), y que no repita uno
- *   ya elegido;
+ * - **que el número exista** en el menú, y que no se repita;
  * - **que el título y el porqué no mientan** (`loQueNoEsta`): si nombran un acorde
  *   o un movimiento que no está, se cambian por los del dominio;
- * - **y que no sean un cebo ni una copia de las instrucciones** (`seDeja`): un
- *   enlace, un correo o una contraseña se cambian igual, hablen de lo que hablen.
+ * - **y que no sean un cebo** (`seDeja`): un enlace, un correo o una contraseña se
+ *   cambian igual, hablen de lo que hablen.
  *
  * Los cifrados no se creen: se recalculan desde los grados, como siempre.
  */
-export function validateSalidas(
-  payload: unknown,
-  request: SalidasRequest,
-  { vistas, instrucciones, origen = 'modelo' }: LoQueVioElModelo = {},
-): SalidaPropuesta[] {
+export function validateSalidas(payload: unknown, request: SalidasRequest): SalidaPropuesta[] {
   if (!isRecord(payload) || !Array.isArray(payload['versions'])) {
     return [];
   }
   const posibles = salidasDe(request);
-  const alcance = vistas ?? posibles.length;
   const elegidas = new Set<number>();
   const propuestas: SalidaPropuesta[] = [];
-  // Lo que eligió sin verlo se quita **antes** del tope: una elección a ciegas no
-  // ocupa el sitio de una de verdad que venga detrás.
-  const sinLasCiegas = payload['versions'].filter(
-    (raw) => !isRecord(raw) || typeof raw['opcion'] !== 'number' || raw['opcion'] <= alcance,
-  );
 
-  for (const raw of sinLasCiegas.slice(0, MAX_SALIDAS)) {
+  for (const raw of payload['versions'].slice(0, MAX_SALIDAS)) {
     if (!isRecord(raw)) {
       continue;
     }
@@ -1134,11 +1104,9 @@ export function validateSalidas(
           // salida mala.
           title.trim().slice(0, MAX_SALIDA_TITLE_LENGTH),
           why.trim().slice(0, MAX_SALIDA_WHY_LENGTH),
-          instrucciones,
         ),
         salida,
         request,
-        origen,
       ),
     );
   }

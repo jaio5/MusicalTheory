@@ -1,0 +1,19 @@
+# La envoltura de escritorio de Caos ordenado: la ventana carga la web y el
+# binario solo añade la captura nativa del micro (docs/adr/0157).
+#
+# Las versiones van fijadas con `=`: lo que se mide con este programa no puede
+# cambiar de respuesta porque salió un parche entre dos compilaciones.
+[package]
+name = "caos-ordenado"
+version = "0.1.0"
+description = "Caos ordenado en el escritorio"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "=2.7.3", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.4", features = [] }
+serde = { version = "=1.0.228", features = ["derive"] }
+cpal = "=0.18.2"

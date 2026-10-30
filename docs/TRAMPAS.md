@@ -24,6 +24,31 @@ hacerlo.
 `pnpm db:generate` escribe la migración y `pnpm db:migrate` la aplica; no se aplican
 solas al arrancar.
 
+## El escritorio: compilar en `C:`, no en `\\wsl`
+
+La envoltura de Tauri (`escritorio/`, [adr/0157](adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md))
+vive en este repositorio pero **se compila en una copia en el disco de Windows**:
+`cargo.exe` sobre `\\wsl.localhost\...` es lento y `cmd.exe` no acepta una ruta
+UNC como directorio de trabajo. `escritorio/sincronizar.sh` copia a
+`C:\Users\javie\caos-escritorio\` con `rsync --delete`: **lo que cambie allí se
+pierde en la siguiente copia**, así que un `Cargo.lock` nuevo se trae de vuelta a
+mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, en
+`escritorio/LEEME.md`.
+
+- **`set X=1&& programa`, sin espacio antes de `&&`**, o la variable vale `1 ` y
+  no `1`. Y una URL con `&` no cabe en `cmd.exe /c` desde WSL: va en un `.bat`.
+- **La consola de la ventana apunta tres violaciones de `connect-src`** al abrir
+  el micro. Son los `fetch` a `ipc.localhost` que la CSP no deja y que Tauri
+  cambia por `postMessage`: esperadas, y por eso el canal da arrays de números y
+  no `ArrayBuffer` (`leerPaquete` lee los dos).
+- **Un comando nuevo del programa pide tres sitios**: `generate_handler!` en
+  `main.rs`, su nombre en `build.rs` (que le da el permiso `allow-…`) y el permiso
+  en `capabilities/entrada-nativa.json`. Sin el último, la página no lo alcanza y
+  no lo dice en ningún sitio visible.
+- **Un aparato puede mentir sobre su frecuencia**: la M-Track dice 44,1 kHz y da 48. El programa la mide al abrir y manda lo medido (`frecuencia_de_verdad`).
+- **`@tauri-apps/api` solo se importa desde `src/audio/`**, y la versión va fijada
+  con la de `tauri` en `Cargo.toml`: si sube una, sube la otra.
+
 ## Lo que muerde en el código
 
 - **Después de tocar cualquier `.md`, `pnpm format`**, o `format:check` falla. Es
@@ -401,9 +426,10 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   el bucle. Una inversión sigue siendo su acorde (`C/E` se lee Do). **El margen se
   mide contra el primer candidato que se escribiría distinto**, no contra el
   segundo de la lista: `C` contra `Cmaj7` no es una duda. Y **con guitarras reales
-  el acierto de la tríada es un 55–60 %**, no el 90–99 % de la sintética
+  el acierto de la tríada es un 60–69 %** en diferido, no el 90–99 % de la sintética
   ([adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md),
   [adr/0152](adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md),
+  [adr/0156](adr/0156-el-diferido-elige-entre-todos-los-acordes.md),
   `docs/MEDIR.md`).
 - **Los exámenes de la IA solo van a la API con `--api`**, e imprimen antes el
   techo de lo que pueden costar; sin el argumento se paran. Los scripts de `.ts`
@@ -499,6 +525,6 @@ nombres viejos de los planes**.
   ([adr/0020](adr/0020-lo-que-se-oyo-y-lo-que-se-supo.md),
   [adr/0043](adr/0043-dos-maneras-de-equivocarse.md),
   [adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md)). **Con guitarras de
-  verdad (GuitarSet) escribe bien la tríada un 55–60 % del tiempo**, y de lo que
+  verdad (GuitarSet) el diferido escribe bien la tríada un 60–69 % del tiempo**, y no busca la sexta ni los suspendidos, y de lo que
   falla casi todo lleva «?» (`docs/MEDIR.md`). Lo medido tocando está en `docs/ROADMAP.md`; el porqué, en
   `docs/AUDIO-PITCH.md`.

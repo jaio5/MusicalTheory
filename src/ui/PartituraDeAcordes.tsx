@@ -37,9 +37,19 @@ const COLUMNA_ALTERACION = 9;
 const RELLENO = 10;
 const BANDA_CIFRADO = 26;
 const ENTRE_SISTEMAS = 10;
+/** El cuerpo del cifrado en unidades de la hoja, como mucho: más ancho pisaría al siguiente. */
 const CUERPO_CIFRADO = 17;
-/** Lo menos que se encoge: el cifrado no baja de los doce píxeles de todo lo que se lee. */
-const ESCALA_MINIMA = 12 / CUERPO_CIFRADO + 0.02;
+/**
+ * Lo que mide el cifrado **en pantalla**: lo mismo que en la tablatura, su vecina
+ * en Ideas, que lo pinta a 16. Con el mínimo de la hoja en los doce píxeles de todo
+ * lo que se lee, metía todos los compases que podía y a 1440 los cifrados salían a
+ * 13 al lado de los 16 de la tablatura. Ahora la hoja se encoge menos —caben menos
+ * compases por sistema— y el cuerpo se corrige con la escala, como en el lienzo
+ * (`CIFRADO_PX / escala`, adr/0119): al crecer la hoja tampoco se hace cartel.
+ */
+const CIFRADO_EN_PANTALLA = 16;
+/** Lo menos que se encoge: lo justo para que el cifrado quepa a `CIFRADO_EN_PANTALLA`. */
+const ESCALA_MINIMA = CIFRADO_EN_PANTALLA / CUERPO_CIFRADO;
 const ESCALA_MAXIMA = 1.6;
 const COMPASES_SIN_MEDIR = 2;
 
@@ -180,6 +190,11 @@ export function PartituraDeAcordes({
   const altoTotal = sistemas * (altoSistema + ENTRE_SISTEMAS) - ENTRE_SISTEMAS;
   const anchoEnPantalla = ancho > 0 ? Math.min(ancho, anchoTotal * ESCALA_MAXIMA) : anchoTotal;
   const cuerpoCifras = (4 * PASO) / PROPORCION_CIFRA;
+  // Más estrecha que un compás a la escala mínima, el cifrado se encoge con la hoja.
+  const cuerpoCifrado = Math.min(
+    CUERPO_CIFRADO,
+    CIFRADO_EN_PANTALLA / (anchoEnPantalla / anchoTotal),
+  );
 
   const xDe = (enLaLinea: number, inicio: number) =>
     margen + enLaLinea * anchoCompas + RELLENO + HUECO_ALTERACION + inicio * pulso;
@@ -305,7 +320,14 @@ export function PartituraDeAcordes({
                       return figura.notas.length === 0 ? (
                         <Silencio key={figura.inicio} figura={figura} x={x} y={y} />
                       ) : (
-                        <Acorde key={figura.inicio} figura={figura} x={x} y={y} hastaX={hastaX} />
+                        <Acorde
+                          key={figura.inicio}
+                          figura={figura}
+                          x={x}
+                          y={y}
+                          hastaX={hastaX}
+                          cuerpoCifrado={cuerpoCifrado}
+                        />
                       );
                     })}
                   </g>
@@ -325,11 +347,14 @@ function Acorde({
   x,
   y,
   hastaX,
+  cuerpoCifrado,
 }: {
   readonly figura: FiguraEscrita;
   readonly x: number;
   readonly y: (paso: number) => number;
   readonly hastaX: number;
+  /** En unidades de la hoja, para que en pantalla mida `CIFRADO_EN_PANTALLA`. */
+  readonly cuerpoCifrado: number;
 }) {
   const { hueca, plica, corchetes, punto } = figuraDe(figura.duracion);
   const pasos = figura.notas.map((nota) => nota.paso);
@@ -357,7 +382,7 @@ function Acorde({
         <text
           x={x - CABEZA_MEDIO_ANCHO}
           y={18}
-          fontSize={CUERPO_CIFRADO}
+          fontSize={cuerpoCifrado}
           fill="currentColor"
           className="font-display"
         >

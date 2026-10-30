@@ -35,7 +35,8 @@ Cada pantalla hace una cosa:
 - **Ideas** — pides por dónde seguir lo que llevas, o lo que grabas o subes en un
   audio que se lee en el navegador: dices qué tenías pensado y en qué inspirarte, y
   te propone caminos en llano, con su tablatura o su partitura, comprobados contra
-  la teoría antes de enseñártelos. Sin IA, o sin cupo, contesta la teoría sola.
+  la teoría antes de enseñártelos. Las elige la teoría; la IA solo entiende lo que
+  escribes cuando el diccionario no basta, como «tipo Coldplay».
 - **Afinar** — ocho afinaciones, de la estándar al open D, y nada más en
   pantalla.
 
@@ -47,8 +48,9 @@ La portada cuenta qué es y trae el afinador de verdad para probarlo sin entrar.
 metrónomo, los acordes y la grabación pasan enteros en tu navegador, así que servirlos
 no cuesta nada y van a seguir siendo gratis.
 
-Lo que cuesta es la IA: cada pregunta al profesor y cada tanda de ideas es una llamada
-a un modelo que se paga, y el temario del Grado Profesional. De eso van los dos
+Lo que cuesta es la IA: cada pregunta al profesor es una llamada a un modelo que se
+paga, y en Ideas lo es solo leer lo que escribes cuando el diccionario no lo entiende.
+Y el temario del Grado Profesional. De eso van los dos
 planes de pago —**Básico** y **Medio**, desde 4,99 € al mes o 49,90 € al año—, que se
 leen y se contratan en `/planes`. La tabla completa está en
 [docs/CUENTAS-Y-PLANES.md](./docs/CUENTAS-Y-PLANES.md).
@@ -65,8 +67,9 @@ Dos cosas que conviene saber antes de nada:
 - **Los cupos de IA se calculan, no se escriben.** Salen de dividir lo que se puede
   gastar de cada plan entre lo que cuesta una petición con el modelo configurado, así
   que `ANTHROPIC_MODEL` los cambia sin tocar código. Se cuentan en
-  preguntas al profesor, y una tanda de ideas gasta tres porque cuesta más servirla
-  ([adr/0067](./docs/adr/0067-el-cupo-se-cuenta-en-preguntas.md)). Con el modelo por
+  preguntas al profesor ([adr/0067](./docs/adr/0067-el-cupo-se-cuenta-en-preguntas.md)):
+  pedir ideas no gasta, y que la IA lea lo que escribes gasta una
+  ([adr/0155](./docs/adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)). Con el modelo por
   defecto, Sonnet 5.5, son 96 preguntas al mes en Básico y 193 en Medio; con Haiku
   4.5, el doble. Un test comprueba que ningún plan deja menos de un 60 % de margen
   sobre lo que entra, sin IVA ni comisión.

@@ -10,8 +10,7 @@ import { useAccount } from '@state/account';
  * **Se ve antes de gastarlo**, que es lo que pide
  * [adr/0033](../../docs/adr/0033-el-copiloto-propone-y-no-escribe.md): quien
  * paga tiene derecho a saber cuánto le queda sin entrar en su cuenta, y a quien
- * le quedan dos preguntas le cambia lo que pide —una salida gasta varias
- * (adr/0067)—. Estaba solo **dentro** de los
+ * le quedan dos preguntas le cambia lo que pide. Estaba solo **dentro** de los
  * paneles que lo gastan, así que para saberlo había que abrir el que ibas a
  * usar.
  *

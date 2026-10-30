@@ -9,8 +9,9 @@
  * la interfaz diga que sí y la ruta diga que no.
  *
  * Lo que se cobra es lo que **cuesta dinero al servir**: cada pregunta al
- * profesor y cada tanda de salidas son una llamada al modelo. Todo lo que
- * ocurre en el navegador —afinador, rueda, mástil, metrónomo, acordes,
+ * profesor es una llamada al modelo, y las ideas de componer llaman al modelo
+ * para leer lo que escribes cuando el diccionario no lo entiende (adr/0155). Todo
+ * lo que ocurre en el navegador —afinador, rueda, mástil, metrónomo, acordes,
  * grabación— es gratis en todos los planes y lo seguirá siendo, porque servirlo
  * no cuesta nada.
  */
@@ -37,9 +38,9 @@ export type Capability =
   /** Guardar tus canciones en la cuenta en vez de en este navegador. */
   | 'canciones'
   /**
-   * Pedirle a la IA salidas de tu canción —por dónde puede seguir—. Se llama
-   * `versiones` por el nombre que tuvo (adr/0016). Cada tanda es una llamada al
-   * modelo.
+   * Pedir ideas para tu canción —por dónde puede seguir—, en «Ideas» de
+   * `/componer`. Las elige el dominio, y la IA solo lee lo que escribes cuando el
+   * diccionario no lo entiende: es lo único que llama al modelo (adr/0155).
    */
   | 'salidas'
   /** El profesor sabe qué unidades llevas hechas antes de contestar. */
@@ -142,7 +143,7 @@ export const PLANS: readonly Plan[] = [
     id: 'medio',
     name: 'Medio',
     claim:
-      'Lo de Básico, ideas de la IA para tu canción mientras compones y un profesor que sabe por dónde vas.',
+      'Lo de Básico, ideas para tu canción que entienden cómo quieres que suene y un profesor que sabe por dónde vas.',
     monthlyCents: 999,
     capabilities: [
       'profesor',

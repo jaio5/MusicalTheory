@@ -428,67 +428,75 @@ export default function Portada() {
         {/* Los del pie **también se pulsan con el dedo**. Eran renglones de
             veinte píxeles: en un teléfono, cinco destinos pegados y ninguno con
             alto de dedo es la manera de acabar entrando donde no querías. */}
-        <div className={`${MARCO} flex flex-wrap items-center gap-x-1 gap-y-1 py-6`}>
-          <span className="font-display text-text min-h-tap mr-3 inline-flex items-center px-1">
-            Caos ordenado
-          </span>
-          <Link
-            href="/aprender"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Aprender
-          </Link>
-          <Link
-            href="/profesor"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Profesor
-          </Link>
-          <Link
-            href="/componer"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Componer
-          </Link>
-          <Link
-            href="/afinar"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Afinar
-          </Link>
-          <Link
-            href="/planes"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Planes
-          </Link>
-          <Link
-            href="/privacidad"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Privacidad
-          </Link>
-          <Link
-            href="/aviso-legal"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Aviso legal
-          </Link>
-          <Link
-            href="/condiciones"
-            className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
-          >
-            Condiciones
-          </Link>
-          {/* Sin `TITULAR_CORREO` no se pinta: no hay a quién avisar. */}
-          <AvisarDeUnFallo className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors" />
-          {/* Que es una versión de prueba, aquí a cualquier ancho: en la barra
+        {/* **El texto, al canto del de las secciones.** Cada enlace lleva doce
+            píxeles de relleno para su diana, y el nombre y la frase de la beta
+            llevaban cuatro: al partirse la fila en un teléfono, cada renglón
+            empezaba en un sitio distinto. Todos llevan el mismo relleno, y la fila
+            se sale ese mismo relleno del marco para que la letra caiga en su
+            borde. */}
+        <div className={`${MARCO} py-6`}>
+          <div className="-mx-3 flex flex-wrap items-center gap-x-1 gap-y-1">
+            <span className="font-display text-text min-h-tap mr-1 inline-flex items-center px-3">
+              Caos ordenado
+            </span>
+            <Link
+              href="/aprender"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Aprender
+            </Link>
+            <Link
+              href="/profesor"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Profesor
+            </Link>
+            <Link
+              href="/componer"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Componer
+            </Link>
+            <Link
+              href="/afinar"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Afinar
+            </Link>
+            <Link
+              href="/planes"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Planes
+            </Link>
+            <Link
+              href="/privacidad"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Privacidad
+            </Link>
+            <Link
+              href="/aviso-legal"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Aviso legal
+            </Link>
+            <Link
+              href="/condiciones"
+              className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
+            >
+              Condiciones
+            </Link>
+            {/* Sin `TITULAR_CORREO` no se pinta: no hay a quién avisar. */}
+            <AvisarDeUnFallo className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors" />
+            {/* Que es una versión de prueba, aquí a cualquier ancho: en la barra
               de las pantallas de trabajo solo cabe a partir de 1280. Lo apaga
               `BETA=0` (`server/beta.ts`). */}
-          <span className="ml-auto flex flex-wrap gap-x-4 px-1">
-            {enBeta() && <span>Versión de prueba: puede fallar y cambiar.</span>}
-            <span>Hecho para tocar de noche</span>
-          </span>
+            <span className="ml-auto flex flex-wrap gap-x-4 px-3">
+              {enBeta() && <span>Versión de prueba: puede fallar y cambiar.</span>}
+              <span>Hecho para tocar de noche</span>
+            </span>
+          </div>
         </div>
       </footer>
     </div>

@@ -7,6 +7,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { seTocaLaUnidad } from '@core/music';
 import { AccountMenu } from '@features/account';
 import { MicButton } from '@features/workspace';
+import { useHayUnidadDeTocarAbierta } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
 import { IconoAfinar, IconoCamino, IconoComponer, IconoProfesor } from '@ui/icons';
 import { Mascota } from '@ui/Mascota';
@@ -70,14 +71,18 @@ const SCREENS: ReadonlyArray<{
  * botón que no cambia nada de lo que pasa en la pantalla es lo que se quita.
  *
  * Con `seTocaLaUnidad` y no con `findUnit`: la barra va en todas las rutas, y
- * preguntándole al temario se lo llevaba entero a cada una.
+ * preguntándole al temario se lo llevaba entero a cada una. **Y solo si la unidad
+ * está abierta**: en una de tocar todavía cerrada ofrecía un micro para nada. Eso
+ * lo dice la unidad al pintarse abierta (`unidadAbierta`, de
+ * `state/micro-de-la-unidad.ts`), y la dirección sigue mirándose para que una que
+ * se va no lo deje encendido en la pantalla que llega.
  */
-function seEscuchaAqui(pathname: string): boolean {
+function seEscuchaAqui(pathname: string, unidadAbierta: boolean): boolean {
   if (pathname === '/componer' || pathname === '/afinar') {
     return true;
   }
   const unidad = /^\/aprender\/([^/]+)$/.exec(pathname)?.[1];
-  return unidad !== undefined && seTocaLaUnidad(unidad);
+  return unidadAbierta && unidad !== undefined && seTocaLaUnidad(unidad);
 }
 
 /**
@@ -116,7 +121,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const abierto = useSessionStore(
     (state) => state.listening === 'listening' || state.listening === 'requesting',
   );
-  const conMicro = abierto || seEscuchaAqui(pathname);
+  const unidadAbierta = useHayUnidadDeTocarAbierta();
+  const conMicro = abierto || seEscuchaAqui(pathname, unidadAbierta);
 
   // La configuración guardada se recupera después de pintar: leerla durante el
   // render daría un HTML distinto en servidor y en cliente. Una vez por carga, y
@@ -224,10 +230,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             `sm` la marca va sin margen, con 6 entre el muñeco y el nombre y la
             letra a 14 px —158—, y los huecos de la derecha a 6: 158 + 8 + 194 =
             360, y quedan seis. De ahí los 22,5 rem: es lo que necesita esa
-            cuenta, y por debajo se calla el nombre. */}
+            cuenta, y por debajo se calla el nombre.
+
+            **Callado, el muñeco solo sigue midiendo 44 de ancho** (`min-w-tap`):
+            el enlace era su dibujo, 32 px, y en componer y en las pantallas de
+            lectura de un teléfono es lo único que queda de él. Con el nombre a la
+            vista no cambia nada, que ya pasa de 44. */}
         <Link
           href="/"
-          className="group text-text hover:text-brass-bright min-h-tap barra-arriba:max-lg:mr-0 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap transition-colors sm:mr-1 sm:gap-2 @max-[20.75rem]:group-has-data-lectura/barra:hidden"
+          className="group text-text hover:text-brass-bright min-h-tap min-w-tap barra-arriba:max-lg:mr-0 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap transition-colors sm:mr-1 sm:gap-2 @max-[20.75rem]:group-has-data-lectura/barra:hidden"
           title="Volver a la portada"
         >
           <Mascota decorativa className="size-8 shrink-0 filter-none" />

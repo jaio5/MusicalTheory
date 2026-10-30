@@ -6,7 +6,7 @@ import {
   can,
   cheapestPlanWith,
   dailyAiRequests,
-  gastoDeUnaSalida,
+  gastoDeLasIdeas,
   monthlyAiRequests,
   planOf,
 } from '@core/billing';
@@ -102,7 +102,7 @@ export function TeacherScreen() {
         Tu plan {plan.name}: {monthlyAiRequests(plan.id, account.aiModel)} preguntas al profesor al
         mes, hasta {dailyAiRequests(plan.id, account.aiModel)} en un mismo día
         {can(plan.id, 'salidas') && (
-          <>, y las salidas de componer salen de ahí: {gastoDeUnaSalida(account.aiModel)}</>
+          <>, y de ahí salen también las ideas de componer: {gastoDeLasIdeas(account.aiModel)}</>
         )}
         . A la IA solo viajan símbolos: la tonalidad, la escala y lo que escribas. Nada de audio.
       </p>

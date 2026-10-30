@@ -7,7 +7,7 @@ import {
   can,
   cupoEnPalabras,
   displayName,
-  gastoDeUnaSalida,
+  gastoDeLasIdeas,
   monthlyAiRequests,
   planOf,
   priceLabel,
@@ -66,7 +66,11 @@ export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
       <Screen
         cabecera="compacta"
         title="Entrar"
-        lead="Sin cuenta todo funciona; el avance se queda en este navegador."
+        // Sin cuentas en esta copia, lo dice el formulario debajo —que no las hay y
+        // que el avance se queda en el navegador—, y la línea lo decía dos veces.
+        {...(accounts
+          ? { lead: 'Sin cuenta todo funciona; el avance se queda en este navegador.' }
+          : {})}
         ancho="lectura"
         aside={<QueTeDaLaCuenta accounts={accounts} />}
       >
@@ -173,7 +177,7 @@ export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
               {account.aiLeftMonth === null
                 ? cupoEnPalabras(plan.id, account.aiModel)
                 : `Te quedan ${account.aiLeftMonth} de ${monthlyAiRequests(plan.id, account.aiModel)} preguntas al profesor este mes${
-                    can(plan.id, 'salidas') ? `; ${gastoDeUnaSalida(account.aiModel)}` : ''
+                    can(plan.id, 'salidas') ? `; ${gastoDeLasIdeas(account.aiModel)}` : ''
                   }`}
             </p>
           </div>

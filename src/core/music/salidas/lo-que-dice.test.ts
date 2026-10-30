@@ -88,6 +88,8 @@ describe('los enlaces', () => {
     expect(enlaceNombrado('V I: la dominante resuelve en la tónica.')?.donde).toBe('suelto');
     expect(enlaceNombrado('Vuelve a tu principio por la vuelta: nada.')).toBeNull();
     expect(enlaceNombrado('Lo que llevas en el 8: nada.')).toBeNull();
+    // Con la forma de un compás y sin grados: no es un enlace.
+    expect(enlaceNombrado('Lo pone en el 8: nada.')).toBeNull();
     expect(enlaceNombrado('Acaba bien: nada.')).toBeNull();
   });
 

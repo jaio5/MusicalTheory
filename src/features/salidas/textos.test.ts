@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import type { AiErrorCode } from '@core/ai-errors';
 
-import type { PorQueContestaElDominio, SalidaStepOut } from './contract';
+import { inspiracionDeTexto } from '@core/music';
+
+import type { PorQueNoLoLeyoLaIA, SalidaStepOut } from './contract';
 import {
   cabeceraDeLasIdeas,
   cambioDe,
   compasesQueNoViajan,
   loQueHaFallado,
   NO_CABEN_LAS_PARTES,
-  porQueLasEligioLaAplicacion,
+  porQueNoLoLeyoLaIA,
 } from './textos';
 
 /** Lo que dice la pantalla de Ideas, en llano y sin jerga (adr/0153). */
@@ -21,24 +23,23 @@ describe('la cabecera de lo que llega', () => {
   });
 });
 
-describe('por qué las eligió la aplicación', () => {
-  it('una frase por motivo, y ninguna habla de modelos ni dominios', () => {
-    const motivos: (PorQueContestaElDominio | undefined)[] = [
-      'model_unavailable',
-      'unparseable_response',
-      'sin-modelo',
-      'sin-cupo',
-      'tope',
-      undefined,
-    ];
-    const frases = motivos.map(porQueLasEligioLaAplicacion);
-    expect(new Set(frases.slice(0, 5)).size).toBe(5);
+describe('por qué la IA no ha leído lo que escribiste', () => {
+  it('una frase por motivo, ninguna habla de modelos ni dominios, y todas dicen qué hacer', () => {
+    const motivos: PorQueNoLoLeyoLaIA[] = ['sin-modelo', 'sin-cupo', 'tope'];
+    const frases = motivos.map(porQueNoLoLeyoLaIA);
+    expect(new Set(frases).size).toBe(3);
     for (const frase of frases) {
-      expect(frase).toMatch(/aplicación sola/);
+      expect(frase).toMatch(/Elige cómo quieres que suene/);
       expect(frase).not.toMatch(/modelo|dominio/);
     }
-    expect(porQueLasEligioLaAplicacion('model_unavailable')).toMatch(/en un minuto/);
-    expect(porQueLasEligioLaAplicacion('sin-cupo')).toMatch(/sin gastar nada/);
+    expect(porQueNoLoLeyoLaIA('sin-cupo')).toMatch(/Hoy ya no te quedan/);
+  });
+
+  // Las palabras que pone de ejemplo las lee el diccionario sin IA: si no, la
+  // frase pediría algo que tampoco funciona.
+  it('las palabras de ejemplo se entienden sin IA', () => {
+    expect(inspiracionDeTexto('triste')).not.toBeNull();
+    expect(inspiracionDeTexto('rock')).not.toBeNull();
   });
 });
 

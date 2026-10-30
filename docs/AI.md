@@ -4,9 +4,12 @@
 
 Dos cosas de la aplicación le preguntan a un modelo: **el profesor**
 (`/api/teacher`), que contesta dudas de teoría, y **las salidas**
-(`/api/salidas`), que proponen por dónde puede seguir lo que llevas compuesto.
-Las dos las responde un modelo de Anthropic, y siempre a través de un route
-handler del servidor.
+(`/api/salidas`), las ideas que proponen por dónde puede seguir lo que llevas
+compuesto. **Las ideas las elige el dominio, y la IA solo entiende lo que
+escribes**: en las salidas el modelo solo lee tu texto libre como una etiqueta del
+catálogo, y solo cuando el diccionario no lo entiende
+([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
+Siempre a través de un route handler del servidor.
 
 Hubo una tercera, **las ideas** (`/api/ideas`): progresiones, giros y escalas
 pedidas mientras compones. Se retiró, y con ella las salidas bajaron de Pro a
@@ -47,7 +50,11 @@ modelo, validar, reintentar una vez, contestar— y lo hacían con tres copias d
 mismo cuerpo. Hoy quedan las dos últimas. Cuando había que cambiar algo del orden, se cambiaba tres veces; y
 una vez se cambió solo en dos.
 
-Ahora el cuerpo está una vez, en `server/ai-route.ts`, y cada ruta se declara:
+Ahora el cuerpo está una vez, en `server/ai-route.ts`, y cada ruta se declara. El
+del profesor es `responderConModelo`; las salidas, desde que sus ideas las elige el
+dominio, usan `responderConElDominio`, con las mismas puertas de quien pide y que
+solo llama al modelo para leer tu texto libre (más abajo, en «El contrato de
+Ideas»). Lo que se declara en el del profesor:
 qué contador la frena, cómo se lee su petición, qué prompt escribe, qué esquema
 pide, cuántos tokens gasta como mucho, qué contesta sin clave y cómo valida lo
 que vuelve. Once campos, y ninguno de ellos es «en qué orden pasan las cosas».
@@ -154,19 +161,18 @@ Es el caso normal, no el excepcional, y por eso hay tres capas:
    tiraba toda idea sin grados. Contra dos modelos locales pasaban 0 de 4
    peticiones —cupo gastado, 502— y exigiéndolo, 36 de 36.
 
-   Por eso `salidasSchema(opciones)` **es una función**: lo que se pide es un
-   número del menú de esa petición, y el enumerado va de uno a cuantas salidas
-   haya. La generación constreñida no puede salirse de un `enum`, así que no puede
-   elegir una que no está.
+   Por eso el esquema de leer tus directrices (`inspiracionSchema`) es un enumerado
+   con las etiquetas del catálogo y `ninguna`: la generación constreñida no puede
+   salirse de un `enum`, así que no puede devolver una etiqueta que no existe ni
+   texto suyo.
 
 2. **Validación en el servidor.** La respuesta se valida contra el dominio antes
    de devolverla: que los grados existan en el modo indicado y que los cifrados se
-   recalculen desde ellos; en las salidas, que el número sea uno del menú. Una
-   salida concreta que no valide se descarta. **Y la prosa, en las dos**: en el
-   profesor, si la pregunta es por una cadencia o por la relativa, la respuesta
-   tiene que escribir sus acordes y no los de otra cosa (más abajo, en «El
-   profesor»); en las salidas, el título y el porqué no pueden nombrar acordes ni
-   movimientos que la salida no tiene (más abajo, en «Las salidas»).
+   recalculen desde ellos. **Y la prosa**: en el profesor, si la pregunta es por una
+   cadencia o por la relativa, la respuesta tiene que escribir sus acordes y no los
+   de otra cosa (más abajo, en «El profesor»). En las salidas la prosa ya la escribe
+   el dominio, y el mismo validador sigue comprobando que el título y el porqué no
+   nombren acordes ni movimientos que la idea no tiene (más abajo, en «Las salidas»).
 3. **Un reintento y basta.** Si la respuesta no valida, se reintenta una vez (con el modelo de casa, a otra temperatura; con la API no se toca ningún parámetro de muestreo). Si
    la segunda tampoco, se contesta el `respaldo` de la ruta si lo tiene, y si no, el
    error. No se encadenan reintentos: cuestan dinero y tiempo, y el usuario
@@ -256,11 +262,10 @@ const response = await client.messages.create({
   `TOKEN_BUDGETS` de `core/billing/cost.ts`, que es el mismo con el que se
   calculan los cupos. Así el tope que impone el servidor **es** el peor caso que
   supone la aritmética del plan, y no dos números que se separan. Hoy son 400
-  para el profesor y 900 para salidas. Los 900 venían de cuando una salida eran
-  treinta y dos compases escritos por el modelo; desde que elige del menú, tres
-  salidas son un número, un título y un porqué cada una —unos 300 tokens—, y
-  bajarlo subiría los cupos de Medio. Es una decisión de precio y está sin
-  tomar. **En los modelos que no dejan apagar el pensamiento, el tope lleva 1.024
+  de salida para el profesor y 16 para las ideas: desde el
+  [adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)
+  el modelo ya no elige ideas, solo traduce el texto libre a una etiqueta del
+  catálogo, y eso es una palabra. **En los modelos que no dejan apagar el pensamiento, el tope lleva 1.024
   tokens más para pensar** (`reservaParaPensar`), y el coste los cuenta: lo que se
   piensa se cobra como salida y cuenta dentro de `max_tokens`.
 - **La entrada cuenta el texto libre en su peor alfabeto** (`peorTextoLibreEnTokens`,
@@ -413,10 +418,9 @@ pagar por tokens.
 glosario de teoría (`core/music/glossary.ts`), contesta su entrada resuelta en la
 tonalidad —«Sin IA, del glosario. Cadencia plagal: … En G mayor, IV → I: C → G.»—,
 así que sin clave ya se dice algo cierto; si no casa, dice que no hay modelo y qué
-hacer. Las salidas son **las tres mejores del mismo menú que se le da al
-modelo** (`salidasPosibles`, en `core/music/salidas/menu.ts`), con variedad y el porqué
-que dice el juez de encaje, así que pasan la misma verificación que pasaría su
-respuesta. Eso permite
+hacer. **Las salidas no pasan por aquí**: sus ideas las elige siempre el dominio
+—las tres mejores del menú, con variedad y el porqué del juez de encaje—, con modelo
+o sin él, y sin clave la lectura de tus directrices contesta `ninguna`. Eso permite
 probar la pantalla, la reproducción y «quedarme con esta» sin gastar un céntimo.
 
 **Que pase la verificación no es que tenga sentido**, y eso costó un fallo: el
@@ -428,19 +432,19 @@ que mira **dentro** del cierre para los 27 grados de los dos modos. Los de antes
 solo comprobaban que la salida existiera. El cierre de hoy es la primera salida
 del menú al continuar, y el test sigue mirándolo.
 
-Lo que **no** prueba: si el modelo de verdad devuelve versiones que valgan la
-pena. Eso no lo puede decir nada que no sea el modelo. Por eso todo lo que sale de
-ahí lo dice: el profesor en su propio texto —en pantalla se lee «Sin IA»— y las
-ideas con `origen: 'dominio'`. En producción sin proveedor el profesor sigue
-contestando 503; las ideas las contesta el dominio (`sinModelo`, más abajo en «El
-contrato de Ideas»). El modelo de casa **no** se
-marca así: es un modelo generando de verdad, aunque acierte menos.
+Lo que **no** prueba: si el modelo de verdad contesta algo que valga la pena. Eso
+no lo puede decir nada que no sea el modelo. Por eso el profesor lo dice en su
+propio texto —en pantalla se lee «Sin IA»—. En producción sin proveedor el
+profesor sigue contestando 503; las ideas, como siempre, el dominio, y si escribiste
+algo que el diccionario no entiende, la respuesta dice que la IA no lo ha leído
+(`motivo`, más abajo en «El contrato de Ideas»). El modelo de casa **no** se marca
+así: es un modelo generando de verdad, aunque acierte menos.
 
 ## Antes de las puertas: ¿hay quien conteste?
 
 Las dos rutas comprueban `modelAvailable()` **antes de tocar el cupo**. El profesor
-contesta 503 si no hay proveedor ninguno; las ideas siguen por las puertas de la
-cuenta sin tocar el cupo y contesta el dominio (`sinModelo`). No es una comprobación de cortesía: `spendAi` cuenta la
+contesta 503 si no hay proveedor ninguno; las ideas solo lo miran si tienen texto
+que leer, y sin proveedor contesta el dominio sin tocar el cupo. No es una comprobación de cortesía: `spendAi` cuenta la
 petición antes de hablar con el modelo, así que sin clave configurada la llamada
 fallaba igual unas líneas más abajo pero la petición ya estaba gastada. Alguien se
 quedaba sin peticiones del mes por una variable de entorno que faltaba.
@@ -478,8 +482,9 @@ límite, y uno roto, vacío o enorme llega como vacío y se contesta con el mism
 juntar en memoria lo que no cabe.
 
 **El plan** (`abrirPuertaDeIa`, `spendAi`): si el de quien pide no incluye la función,
-`402` con la frase del plan que sí. Las salidas piden Medio; el profesor entra en el
-gratis.
+`402` con la frase del plan que sí. Las salidas piden Medio —y lo comprueban sin
+gastar nada (`exigirPlan`), aunque no haga falta ningún modelo—; el profesor entra en
+el gratis.
 
 **El techo de gasto de todos** (`server/ai-gasto.ts`): cuatro topes en dinero —de
 todos y del plan gratis, al día y al mes— que cierran la IA con un `503` que dice que
@@ -490,14 +495,17 @@ y en [DESPLIEGUE.md](./DESPLIEGUE.md).
 
 **Los dos cupos del plan** (`server/ai-usage.ts`) —el del mes y el del día—, que son
 los que acotan el gasto de cada cuenta. Van al final porque son una escritura en la
-base de datos.
+base de datos. **Las ideas solo pasan por el techo y el cupo cuando llaman al
+modelo**, para leer un texto que el diccionario no entiende.
 
 Los cupos **no están escritos en ninguna parte: se calculan** desde el precio del plan,
 el precio del modelo y el peor caso de tokens de una pregunta al profesor
 (`core/billing/cost.ts`), sobre lo que entra sin IVA ni comisión de la pasarela
 ([adr/0106](./adr/0106-el-margen-se-cuenta-sin-iva-y-con-pago-anual.md)). **Se cuentan
-en preguntas**: una salida gasta las que cuesta, tres con el modelo por defecto, y si
-no caben enteras no se sirve ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)). El `max_tokens` de estas rutas sale de ese mismo sitio, así
+en preguntas**: lo que cuesta más gasta más de una, y si no caben enteras no se sirve
+([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)). Hoy nada cuesta más que una
+pregunta: leer tu texto en Ideas gasta una, y pedir ideas sin él no gasta nada
+([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)). El `max_tokens` de estas rutas sale de ese mismo sitio, así
 que el peor caso que supone la aritmética es el tope que impone el servidor. La tabla
 de números y el porqué están en [CUENTAS-Y-PLANES.md](./CUENTAS-Y-PLANES.md) y en
 [adr/0008](./adr/0008-los-cupos-salen-del-precio.md).
@@ -527,17 +535,18 @@ posible (`opcionesDelModelo`; la tabla está en
 [CUENTAS-Y-PLANES.md](./CUENTAS-Y-PLANES.md#sin-pensar-donde-se-puede-y-a-propósito)):
 con el de por defecto, `thinking: { type: 'between_tools' }` y `effort: 'low'`. Donde
 no se puede apagar —Opus 5.5, Fable— el tope lleva una reserva para pensar y el coste
-la cuenta. Los dos prompts de sistema piden explícitamente que no se cuelen
+la cuenta. Los prompts de sistema del profesor piden explícitamente que no se cuelen
 etiquetas XML internas en la respuesta: es lo que recomienda la documentación del
 modelo para ese caso.
 
-Los dos prompts y los dos esquemas viven juntos en `server/prompts.ts`, y no dentro de
+Los prompts del profesor y sus esquemas viven en `server/prompts.ts`, y no dentro de
 sus rutas, porque **de su longitud dependen los cupos de todos los planes**. Allí se
 pueden medir: `server/prompts.test.ts` cuenta sus caracteres y falla si crecen hasta
-comerse la holgura del presupuesto de tokens. **El prompt entero de las salidas se
-mide aparte**, en `app/api/salidas/presupuesto.test.ts`: lo arma
-`app/api/salidas/prompt.ts`, que `server/` no puede abrir, y el estimado que había
-en `prompts.test.ts` se dejaba fuera la mitad (más abajo, en «Las salidas»).
+comerse la holgura del presupuesto de tokens. **El de leer tus directrices** vive con
+su ruta (`app/api/salidas/inspiracion.ts`), y su test mide el peor caso con las
+directrices enteras en el peor alfabeto contra `TOKEN_BUDGETS.salidas` (400 tokens).
+Hubo un prompt de las salidas para elegir del menú, con su presupuesto de 1.400; se
+fue con la elección ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
 
 ## Por dónde entra texto que no controlamos
 
@@ -581,7 +590,10 @@ Alrededor del canal del profesor hay dos cosas, y las dos están en
    minúsculas, con un espacio de ancho cero dentro y con almohadillas de ancho
    completo. Ahora la pregunta se normaliza primero —NFKC, sin caracteres de
    formato ni de control— y se quita cualquier `#…PREGUNTA…#` y sus dos mitades.
-   Las directrices de una salida, igual con `###DIRECTRICES###`.
+   Las directrices de una salida, igual con `###DIRECTRICES###`, que es la marca
+   que las encierra en la única pregunta que llevan: la de leerlas como una etiqueta
+   (adr/0155). Antes esa pregunta las encerraba con otra palabra, `INSPIRACION`, que
+   el contrato no borraba.
    **Y desde el 7 de octubre la marca lleva una clave aleatoria por petición**
    —`###PREGUNTA-3f9a1c###`— y el prompt de sistema dice que el bloque va entre dos
    iguales: quien escribe no la ve y no la puede escribir. Fue la respuesta a siete
@@ -599,14 +611,15 @@ Alrededor del canal del profesor hay dos cosas, y las dos están en
 
 **El de las directrices lleva la primera y no la segunda**, y el porqué está en
 [adr/0052](./adr/0052-el-segundo-canal-de-texto-libre.md): del profesor lo que
-llega a la pantalla **es** su prosa, y de una salida son acordes recalculados
-contra el dominio más un título y un porqué. Esos dos no tenían tope ninguno —ni en
-el esquema ni al validar— y ahora caben en 60 y 200 caracteres: son la única prosa
-del modelo que se pinta, así que se cierran por construcción en vez de confiar en
-que el prompt se respete. **Y no pueden llevar un enlace, un correo ni una palabra de
-cebo, ni copiar el prompt de sistema** (`core/prosa-del-modelo.ts`): con las
-directrices inyectadas, `qwen3:8b` titulaba «Renueva tu cuenta en evil.example» tres
-de tres veces. Lo que no pasa cae al texto del dominio.
+llega a la pantalla **es** su prosa, y de una salida no llega nada que escriba el
+modelo. **Desde el [adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)
+el modelo solo devuelve una etiqueta de un enumerado**, y las ideas, su título y su
+porqué los escribe el dominio. Lo que tiene forma de orden ni siquiera llega al
+modelo (`tieneFormaDeOrden`). El título y el porqué siguen con su tope de 60 y 200
+caracteres y sin poder llevar un enlace, un correo ni una palabra de cebo
+(`core/prosa-del-modelo.ts`): cuando el modelo elegía y los escribía, con las
+directrices inyectadas `qwen3:8b` titulaba «Renueva tu cuenta en evil.example» tres
+de tres veces, y la red se queda.
 
 **Y lo que de verdad limita el abuso no es ninguna de las dos.** Contra alguien
 decidido, una inyección que funcione hará que el modelo conteste `musica`. Lo que
@@ -1131,10 +1144,14 @@ un poema sobre el mar escrito con grados y los dos poemas sobre París. Pide
 
 ## Las salidas: por dónde puede tirar lo que tocas
 
-El otro route handler, `POST /api/salidas`, con el mismo reparto que el del
-profesor. Es **la petición más cara de las dos** y entra en el plan Medio
+El otro route handler, `POST /api/salidas`: las ideas de «Ideas» en `/componer`.
+Entra en el plan Medio
 ([adr/0066](./adr/0066-las-ideas-se-retiran-y-las-salidas-bajan-a-medio.md)), que
-desde [adr/0104](./adr/0104-el-plan-pro-se-replantea.md) es el de arriba.
+desde [adr/0104](./adr/0104-el-plan-pro-se-replantea.md) es el de arriba. **Las
+ideas las elige el dominio, y la IA solo entiende lo que escribes**
+([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
+fue la petición más cara de las dos, y hoy solo llama al modelo para leer tu texto
+libre cuando el diccionario no lo entiende.
 
 Entra una progresión en grados con sus pulsos, una tonalidad y **qué se pide**.
 Salen hasta tres **salidas**: canciones distintas que arrancan de lo que llevas
@@ -1174,9 +1191,9 @@ viaja son símbolos: grados, pulsos y los enumerados del contexto. Lo mismo con 
 que se graba o se sube en Ideas: se analiza en el navegador, se revisa, y viajan
 sus grados ([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)).
 
-### El dominio construye las salidas, y el modelo elige
+### El dominio construye las salidas, y las elige
 
-**El modelo ya no escribe salidas: las elige de un menú.** `salidasPosibles`
+**Las salidas no las escribe nadie: las construye el dominio.** `salidasPosibles`
 (`core/music/salidas/menu.ts`) construye para tu canción muchas más de las que enseña
 (`candidatasDeSalida`), las ordena por lo que encajan con lo que llevas
 (`core/music/salidas/juez/encaje.ts`) y se queda con hasta nueve, con variedad entre caminos
@@ -1208,20 +1225,22 @@ siendo las de siempre aunque ahora se apliquen al construir y no al recibir:
 
 Todas pasan `songProblem` antes de entrar en el menú —lo recorre
 `paths.test.ts` con más de mil canciones—, así que **lo que sale es correcto por
-construcción**: el modelo no puede inventarse un salto ni declarar un movimiento
-que no ha hecho, porque no escribe ni saltos ni movimientos. Cada salida trae
+construcción**: nadie puede inventarse un salto ni declarar un movimiento que no
+ha hecho, porque nadie escribe ni saltos ni movimientos. Cada salida trae
 además, escrito por el dominio, **lo que hace** —«Cambia IV por iv en el 4 (mayor
 por menor)»— y **hacia dónde tira**: si oscurece o aclara, si mete tensión o un
 prestado, si cierra, si es más lento, más rápido o más corto. Los colores salen de
 comparar la salida con lo tuyo, no de una etiqueta, y son lo que deja elegir con
 «más triste» o «estilo rock» delante.
 
-El prompt lleva ese menú numerado (`features/salidas/menu.ts`), la tabla de los
-grados que salen con su acorde —los tuyos y los del menú, para que el porqué hable
-de acordes que existen— y tus compases numerados. Lo que vuelve es, por salida, **un número, un título y un
-porqué**, y el esquema exige el número como enumerado del uno a cuantas haya. Ya
-no van el mapa de saltos, el catálogo de movimientos, las cadencias ni los
-ejemplos de retocar: no hay nada que construir.
+**Y las elige el dominio**: las tres mejores de las seis primeras del juez,
+empezando por las que cumplen lo pedido (`menuDe`, en `features/salidas/menu.ts`),
+con su título en llano y el porqué del juez (`respuestaDelDominio`, en
+`app/api/salidas/salidas.ts`). Desde el ADR 0089 hasta el 0155 **las elegía un
+modelo** de un menú numerado en su prompt, contestando un número, un título y un
+porqué; medido con inspiración, elegía peor que el dominio solo (más abajo, en «El
+contrato de Ideas»), y se quitó. Lo que sigue es por qué el menú sustituyó a que el
+modelo escribiera las salidas, que sigue valiendo.
 
 **Por qué, medido.** Retocar con los ejemplos sobre tus compases
 ([adr/0086](./adr/0086-retocar-devuelve-solo-lo-que-cambia.md)) sacaba algo
@@ -1250,10 +1269,11 @@ oído; donde fallan es donde el menú no tiene nada que vaya hacia ahí, como «
 flamenco» sin una bajada VI → V que construir. El banco, sus casos y el medidor
 están en el scratchpad de la sesión, y la decisión, en su ADR.
 
-**Lo que se pierde, dicho:** el modelo ya no puede proponer nada que el dominio
-no sepa construir. Uno grande podría inventar una salida mejor que las seis del
-menú; con este diseño no la verá nadie. Es el precio de que todo lo que sale sea
-cierto, y la medición contra la API diría si se paga caro.
+**Lo que se pierde, dicho:** no sale nada que el dominio no sepa construir. Un
+modelo grande podría inventar una salida mejor que las del menú; con este diseño no
+la verá nadie. Es el precio de que todo lo que sale sea cierto. Y desde el ADR 0155
+tampoco elige ninguno: medido, no aportaba, y lo que mejora la cifra es que el
+dominio construya la salida que falta.
 
 ### Lo que la petición sabe de tu canción
 
@@ -1262,8 +1282,8 @@ cierto, y la medición contra la API diría si se paga caro.
 compás, el papel real de la parte, la especie de cada compás, los compases
 dudosos y la melodía compás a compás. Lo valida `features/salidas/contract.ts`,
 lo arma el panel (`lo-que-se-manda.ts`) y el servidor lo usa en
-`salidasPosibles` **las dos veces que construye el menú**, al escribir el prompt y
-al validar: si cambiara entre una y otra, el número elegido señalaría otra salida.
+`salidasPosibles` **cada vez que construye el menú**, al contestar y al validar: si
+cambiara entre una y otra, el número de una idea señalaría otra salida.
 Se manda **una sola parte** —la de «De qué parte», o la del bloque seleccionado,
 o la última con acordes—. **Solo símbolos**: enumerados, números y alturas sobre
 la tónica; los nombres de las partes no viajan, ni audio.
@@ -1277,12 +1297,13 @@ los motivos que son verdad. Un `descarte` la quita siempre; un `reparo` baja sus
 puntos de `ENCAJE_MINIMO` (50) pero **nunca vacía el menú**, y si quedan menos de
 `MINIMO_DEL_MENU` (3) se rellena con las mejores de las reprochadas.
 
-**Al modelo le llegan seis**, no nueve (`MAX_OPCIONES_DEL_MENU`), con los motivos
-del juez dichos en acordes y un tope de caracteres: el menú ocupa lo que deja el
-resto del prompt. **Sin directrices el modelo explica las tres mejores** y no
-elige: medido, elegir entre seis daba 504 buenas de 513 y explicar las tres
-mejores, 508. **Con directrices elige entre las seis**, porque leer «más triste» es
-lo que el dominio no hace. Canciones de un acorde se aceptan.
+**Las tres ideas se escogen entre las seis primeras**, no entre las nueve
+(`MAX_OPCIONES_DEL_MENU`): las tres mejores con variedad (`lasTresMejores`),
+empezando por las que cumplen lo pedido (`lasTresQueCumplen`), con directrices o sin
+ellas. Cuando elegía un modelo, sin directrices ya veía solo estas tres —medido,
+elegir entre seis daba 504 buenas de 513 y las tres mejores, 508—, y con ellas veía
+las seis para leer «más triste»; hoy lo que escribes se lee como una inspiración, y
+la inspiración ya ordena el menú. Canciones de un acorde se aceptan.
 
 ### Cómo se mide
 
@@ -1290,27 +1311,20 @@ Cinco exámenes del dominio, sin modelo, que corre `pnpm test` —`corpus-de-sal
 (71 de 72 casos), `corpus-de-verificacion` (93 de 96), `corpus-ciego` (98 de 98),
 `corpus-final` (53 de 54) y `corpus-quinto` (27 de 50 menús), en `core/music/salidas/corpus/`—, cada uno con un trinquete que no deja
 bajar y una lista `YA_NO_PUEDEN_FALLAR`. **Y `pnpm examen:salidas`**
-(`scripts/examen-de-las-salidas.ts`), que pasa las peticiones por la ruta contra el
-modelo de verdad —el de pago con `--api`, que antes dice cuánto puede costar
-([MEDIR.md](./MEDIR.md))—. **Contra la API de OpenAI de verdad, con `gpt-6-luna`**: contesta 72/72, válidas
-216/216, los porqués verdad 174/216 de lo que dijo el modelo y **en pantalla 216/216**;
-con directrices 8/8, 17/20 y 20/20, y sigue lo pedido 6/8. Luna escribe más porqués
-falsos que `qwen3:8b`, y todos se cambian antes de llegar a la pantalla. Con `qwen3:8b` por la rama de OpenAI (alias `gpt-6-luna`, contra el Ollama de casa en
-`/v1`; [MEDIR.md](./MEDIR.md)): contesta 72/72, los porqués verdad 205/216, en pantalla
-216/216, y con directrices 8/8, 19/24 y 24/24. Por Ollama nativo, el 14 de octubre,
-contesta 72/72, porqués verdad 210/216, en pantalla 216/216, y con directrices 8/8,
-23/23 y 23/23. Las cifras de antes, por Ollama nativo: contesta 72/72, válidas 216/216, los porqués
-son verdad 207/216 **de lo que dijo el modelo** (14 de octubre), **en pantalla verdad
-216/216**, 508/513 sin directrices y 7/8 sigue las directrices (con directrices, 24/24
-y 24/24 en las dos últimas pasadas; continuar lo que acaba en V, 39/42 y 42/42). Son
-dos cifras distintas: «porqué verdad» mide lo que escribe el modelo, y «en pantalla
-verdad» pasa `loQueNoEsta` por el porqué que llega a pantalla, sea del modelo o del
-respaldo. Los 9 que faltan en la primera los caza `loQueNoEsta` y en
-pantalla se cambian por la frase del dominio, así que no llega ninguno falso: el
-examen corrige el texto crudo del modelo con el mismo validador. Son motivos de otra
-salida copiados («G C en el 12: cadencia perfecta» donde no suena V I), «la dominante
-resuelve en la tónica» en salidas que acaban en V, y «tu estribillo» o «tu puente»
-cuando la parte es estrofa.
+(`scripts/examen-de-las-salidas.ts`), que pasa las peticiones por el camino de la
+ruta y mide **lo que sirve**: la nota de las tres ideas contra el corpus, el porqué
+en pantalla, las directrices y la inspiración. Sin `--api` no llama a nadie: lee el
+texto libre solo con el diccionario. El 30 de octubre, tras el ADR 0155: nota
+513/514, la misma que el menú solo; **en pantalla verdad 216/216**; con directrices
+54/55 y sigue lo pedido 6/8. Con inspiración y la traducción contra `gpt-6-luna`,
+alguna idea que cumple en 14 de 16 ([MEDIR.md](./MEDIR.md), §4).
+
+**Las cifras de cuando elegía un modelo**, para comparar: contra la API de OpenAI con
+`gpt-6-luna` contestaba 72/72, válidas 216/216, los porqués verdad 174/216 de lo que
+dijo el modelo y en pantalla 216/216; con directrices sigue lo pedido 6/8. Con
+`qwen3:8b`, los porqués verdad 205 a 210 de 216, y en pantalla 216/216 siempre:
+«porqué verdad» medía lo que escribía el modelo, y «en pantalla verdad» lo que
+llegaba después de que `loQueNoEsta` y el texto del dominio lo taparan.
 
 **Un corpus que se usa para ajustar deja de medir, y los cinco se han usado.** La
 cifra honesta de generalización es la medida ciega del corpus final **antes de tocar
@@ -1330,51 +1344,52 @@ generalización; para volver a medir hace falta un sexto corpus
 
 ### El porqué es del juez
 
-**El título y el porqué que se pintan son de la aplicación, no del modelo.** Al lado
-de acordes comprobados un porqué falso enseñaría algo falso con autoridad
+**El título y el porqué que se pintan son de la aplicación.** Al lado de acordes
+comprobados un porqué falso enseñaría algo falso con autoridad
 ([adr/0011](./adr/0011-versiones-verificadas-contra-el-dominio.md)). Así que
-`conElTextoDelDominio` (`app/api/salidas/salidas.ts`) cambia, antes de validar, lo
-que escribió el modelo por el título en llano de la salida (`tituloEnLlano`, en
-`core/music`: «Sigue y cierra en casa», no «Otra frase: I IV V I») y el porqué del juez
-(`porquesDe`), o por lo que hace la salida si no hay motivo que se sostenga
-(`porqueOLoQueHace`, `server/fake-model.ts`). Lo que construye el dominio solo pasa
-por la misma función. **El título ya no lleva «Sin IA ·»**: quién eligió lo dice
-`origen` —en cada idea y, si todas las eligió el dominio, en la respuesta—
-([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)).
-El modelo sigue eligiendo cuáles y en qué orden
-([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)).
+`ideasDelDominio` (`app/api/salidas/salidas.ts`) pone el título en llano de la salida
+(`titulosEnLlano`, en `core/music`, leído con los acordes por `titulosDe`: «Más
+oscura: Em en el compás 2», no «Otra frase: I IV V I»). **Las tres de una respuesta
+se llaman distinto**: si dos títulos cortos coinciden, cada una dice el acorde que
+solo pone ella, con su compás, y lo comprueba `titulos.test.ts` en los cinco corpus.
+Y el porqué del juez con sus acordes (`porqueDelJuez`), solo con los motivos que
+pasan el validador (`seSostiene`), o lo que hace la salida si no queda ninguno. **Sin
+«Sin IA ·» ni `origen`**: desde el
+[adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)
+no hay otro que las elija.
 
-Antes se dejaba su prosa y `loQueNoEsta` (`features/salidas/contract.ts`) la leía
-contra la salida: tapó todo lo falso en las tandas medidas, pero eso era muestreo y
-no garantía. Sigue ahí como segunda red. Medido contra la API real con `gpt-6-luna`
-tras el cambio: contesta 72/72, válidas 216/216, nota 513/514 y en pantalla verdad
-216/216; con directrices, 8/8, 21/21, nota 53/55 y 21/21.
+Cuando las elegía un modelo, escribía él su título y su porqué y se tiraban
+(adr/0127); antes aún, se dejaba su prosa y `loQueNoEsta`
+(`features/salidas/contract.ts`) la leía contra la salida. **Sigue ahí como red**:
+`validateSalidas` lee todo título y porqué contra la idea, y lo que diga algo que la
+salida no tiene, o sea un cebo, se cambia por lo que hace.
 
 ### Lo dudoso va marcado
 
-La pantalla manda `heard` en los compases que el micro leyó con poca confianza, y el
-prompt de sistema llevaba tiempo diciendo que venían marcados **sin que el prompt
-marcara ninguno**. Ahora van con una interrogación —`2: V x4?`— y el prompt de
-sistema dice qué significa: una lectura que nadie ha confirmado, en la que no se
-apoya la explicación.
+La pantalla manda `heard` en los compases que el micro leyó con poca confianza, y
+viajan en el contexto como `dudosos`, para el dominio. Cuando un modelo elegía, el
+prompt los marcaba con una interrogación —`2: V x4?`— y su prompt de sistema decía
+que eran una lectura sin confirmar; se fue con él (adr/0155).
 
-### Cuando el modelo no da nada que valga
+### Sin modelo, sin cupo o con el techo
 
-**Las salidas no se quedan sin respuesta.** Si el modelo no contesta, se corta por
-el tope o lo que dice no pasa el validador las dos veces, la ruta contesta con el
-`respaldo` del cuerpo común (`server/ai-intentos.ts`): las tres mejores salidas
-del menú, con variedad, el título y el porqué del juez. **Y lo dice**: la respuesta lleva
-`origen: 'dominio'` y un `motivo`, y la pantalla de Ideas lo dice **una vez**
-encima de las tarjetas, con la frase de ese motivo (`features/salidas/textos.ts`):
-«La IA no ha dado con nada que encaje», o, si no se le pudo hablar, que se pruebe
-otra vez en un minuto (adr/0151, adr/0153). El cupo ya está gastado —se cobra el intento—, y lo que se le
-debe a quien lo pagó es saber que eso no lo eligió el modelo.
+**Las ideas no se quedan sin respuesta, y son las mismas.** Lo único que necesita
+modelo es leer un texto que el diccionario no entiende; si no se puede —la copia no
+tiene modelo, se acabó tu cupo o la copia llegó a su techo de gasto—, contesta el
+dominio igual, con `leidoComo: 'ninguna'` y un `motivo` que la pantalla de Ideas dice
+**una vez** encima de las tarjetas con la frase de ese motivo
+(`porQueNoLoLeyoLaIA`, en `features/salidas/textos.ts`): que no se ha podido leer lo
+que escribiste, y qué hacer —elegir cómo suena, o escribirlo con palabras que se
+entienden sin IA—. Si el modelo no contesta o dice algo fuera de la lista, se lee
+como `ninguna` sin `motivo`: es lo que pasa también cuando el texto no se puede
+traducir con honradez.
 
-### El contrato de Ideas: rumbo, inspiración y quién contesta
+### El contrato de Ideas: rumbo, inspiración y qué gasta
 
 Desde [adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
-la petición dice **qué tenías pensado** y **en qué inspirarte**, y la respuesta dice
-quién eligió y cómo se leyó lo que escribiste:
+la petición dice **qué tenías pensado** y **en qué inspirarte**, y desde
+[adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)
+las ideas las elige el dominio y la respuesta dice cómo se leyó lo que escribiste:
 
 | Campo         | Va en     | Qué es                                                                                                                                |
 | ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1382,67 +1397,52 @@ quién eligió y cómo se leyó lo que escribiste:
 | `inspiracion` | petición  | Una etiqueta del catálogo. Elegida, manda; si no, se lee de `directrices`.                                                            |
 | `leidoComo`   | respuesta | Cómo se leyeron tus directrices: la etiqueta, o `ninguna`. **Lo pone siempre el servidor**; el del cuerpo no se lee.                  |
 | `aviso`       | respuesta | Si ninguna de las ideas enseñadas cumple lo pedido, lo que no se cumple (`loQueNoSeCumple`). Se dice en vez de enseñarlas como si sí. |
-| `origen`      | respuesta | `'dominio'` cuando **todas** las eligió el dominio solo, con su `motivo`; cada idea lleva también el suyo (`'modelo'` o `'dominio'`). |
+| `motivo`      | respuesta | Por qué la IA no leyó lo que escribiste (`sin-modelo`, `sin-cupo`, `tope`). Solo si había algo que leer y no se pudo.                 |
+
+Hasta el ADR 0155 la respuesta llevaba también `origen` —quién eligió cada idea— y
+`motivo` decía por qué había contestado el dominio solo. Ninguna idea lleva ya
+`origen`.
 
 **Leer el texto libre va en tres escalones**, del que no cuesta al que cuesta. El
 contrato (`features/salidas/contract.ts`) lo prueba con el diccionario de `core`
-(`inspiracionDeTexto`), sin modelo. Si no casa, la ruta pregunta antes de la
-pregunta: `traducirInspiracion` (`app/api/salidas/inspiracion.ts`) le pide al
-modelo **una etiqueta de la lista o `ninguna`**, con un esquema que no admite otra
-cosa. Nunca tira —un modelo caído, cortado o que dice algo fuera de la lista es
-`ninguna`— y lo que tiene forma de orden (`tieneFormaDeOrden`) ni siquiera llega:
-se lee `ninguna` sin llamada. Esa llamada cuenta en el techo de gasto como las
-demás.
+(`inspiracionDeTexto`), sin modelo. Lo que tiene forma de orden (`tieneFormaDeOrden`)
+no llega a ninguna parte: se lee `ninguna`. Si queda algo por leer (`hayQueLeerlo`),
+`traducirInspiracion` (`app/api/salidas/inspiracion.ts`) le pide al modelo **una
+etiqueta de la lista o `ninguna`**, con un esquema que no admite otra cosa y el texto
+entre la marca de las directrices, la que el contrato borra de lo que escribes. Nunca
+tira: un modelo caído, cortado o que dice algo fuera de la lista es `ninguna`.
 
-**`responderConModelo` (`server/ai-route.ts`) tiene dos ganchos** que solo usa
-esta ruta (`SALIDAS_DE_LA_RUTA`, en `app/api/salidas/salidas.ts`):
+**La ruta pasa por `responderConElDominio`** (`server/ai-route.ts`), con los tres
+ganchos de `SALIDAS` (`app/api/salidas/salidas.ts`):
 
-- **`sinModelo`**: lo que contesta el dominio cuando **no se llama al modelo**
-  aunque quien pide tiene derecho a ello. Sin proveedor (`sin-modelo`), la ruta no
-  se para en el 503: pasa las puertas de la cuenta, el minuto y el cuerpo,
-  comprueba el plan sin gastar nada y contesta el dominio. Sin cupo (`sin-cupo`) o
-  con el techo de gasto (`tope`), `abrirPuertaDeIa` con `conDominio` devuelve el
-  motivo en lugar del 429, y contesta también el dominio. No cuesta nada ni gasta
-  cupo; la respuesta lleva `origen: 'dominio'` y ese `motivo`, y deja el mismo
-  rastro en el registro que un fallo del modelo. Las puertas de la cuenta, del
-  correo y del plan siguen delante: sin plan Medio, el 402 de siempre.
-- **`preparar`**: lo que se le pregunta al modelo **antes** de la pregunta, ya
-  dentro de la puerta y con el gasto contado. Aquí es `conLaInspiracionLeida`, que
-  llama a `traducirInspiracion` cuando hay directrices, no hay inspiración elegida
-  y el diccionario no la leyó.
+- **Las puertas de quien pide, las de siempre**: la dirección, la cuenta (401), el
+  correo (403), el minuto (429), el cuerpo (400) y **el plan Medio (402)**, que se
+  comprueba sin gastar nada (`exigirPlan`) aunque no haga falta ningún modelo.
+- **`necesitaElModelo`** (`hayQueLeerlo`): si no hay nada que leer, **contesta el
+  dominio sin tocar el techo ni el cupo**.
+- **`preparar`** (`conLaInspiracionLeida`): si lo hay y hay modelo,
+  `abrirPuertaDeIa` con `conDominio` reserva el techo y **gasta una pregunta del
+  cupo**; se lee, se asienta lo gastado de verdad y contesta el dominio con lo leído.
+  Sin modelo, sin cupo o con el techo, contesta el dominio con su `motivo` y deja
+  rastro en el registro; si la base no puede contar, el 503 de siempre.
+- **`contestar`** (`respuestaDelDominio`): las ideas, `leidoComo`, `aviso` y, si toca,
+  `motivo`.
 
-El examen usa `SALIDAS` sin estos dos ganchos: pregunta por el mismo camino que la
-aplicación, pero mide al modelo y no las puertas.
+El examen de las salidas usa estos mismos tres, sin las puertas.
 
-### El presupuesto de entrada, sumado de verdad
+### Lo que pesa leer el texto
 
-`server/prompts.test.ts` estimaba la entrada de las salidas con el prompt de
-sistema, el esquema, la progresión, los movimientos y los grados, y **se dejaba el
-mapa de saltos, las cadencias, las directrices y los ejemplos de retocar**: decía
-que cabía en los 1.400 tokens de `TOKEN_BUDGETS.salidas` mientras el peor prompt
-real rondaba los 1.950. Desde aquí no se podía medir mejor —el prompt lo arma
-`features/`, y `server/` no la abre—, así que la medida de verdad vive en
-`app/api/salidas/presupuesto.test.ts`, que ve las dos capas:
+**Una llamada, sin reintento**: 400 tokens de entrada y 16 de salida
+(`TOKEN_BUDGETS.salidas`, `LLAMADAS_POR_PETICION.salidas`), con la reserva para
+pensar en los modelos que no lo apagan. `app/api/salidas/inspiracion.test.ts` mide
+el peor prompt —las directrices enteras en el peor alfabeto, el prompt de sistema y
+el esquema— contra esos 400. Cuesta menos que una pregunta al profesor con todos los
+modelos de la tabla, y gasta una (`unidadesDe`, redondeado hacia arriba).
 
-- **busca el peor** con cientos de canciones de treinta y dos compases en las
-  veinticuatro tonalidades, el papel más largo y las directrices enteras: **1.278
-  tokens de 1.400**;
-- y **suma el peor de cada pieza** aunque no puedan darse juntas, con el prompt por
-  su tope de caracteres (`MAX_CARACTERES_DEL_PROMPT`, 2.950, en
-  `app/api/salidas/prompt.ts`): **1.278 de 1.400**. Es lo que hace que sea un tope
-  y no una muestra.
-
-**Y el test exige una holgura de 120 tokens** (`HOLGURA`): el peor prompt tiene que
-dejar libres 120 de los 1.400. Llegó a sobrar 3 —1.396 y 1.397—, y lo siguiente que
-entrara obligaba a subir `TOKEN_BUDGETS`, que es decisión de precio: baja los cupos.
-Se hizo sitio quitando lo que el modelo no usa para elegir ni para explicar: la tabla
-de acordes lleva solo los grados que salen, el papel de la parte va solo por su nombre
-(`Parte: estribillo.`) y el prompt de sistema perdió tres frases que repite la última
-línea del prompt o que obliga el esquema. El tope bajó de 3.190 a 2.950. Qué costó,
-medido con `qwen3:8b`: sin directrices todo igual (513 de 514) salvo «la 1 primero»,
-que baja de 72 a 66 de 72; con directrices, sigue lo pedido en 33 de 40 frente a 30
-([adr/0100](./adr/0100-hacer-sitio-en-el-prompt-sin-subir-el-presupuesto.md)). Con
-el banco, la entrada media pasó de 1.557 tokens a 1.028.
+Hubo un prompt de las salidas para elegir del menú, con su presupuesto de 1.400
+tokens de entrada y 900 de salida medido en su propio test de presupuesto
+([adr/0100](./adr/0100-hacer-sitio-en-el-prompt-sin-subir-el-presupuesto.md)), que
+se fue con la elección.
 
 ### Lo que no capta
 

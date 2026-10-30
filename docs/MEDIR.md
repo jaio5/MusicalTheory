@@ -186,9 +186,9 @@ lleva la tonalidad anotada, que la aplicación también pasa; un motor puede no
 mirarla. Si el motor sabe cuándo acaba cada acorde lo da en `hasta`; si no, cada
 uno dura hasta el siguiente.
 
-La línea base del motor de serie con el pegado de subconjuntos, el 30 de octubre
-de 2026, sobre el conjunto de ajuste (guitarristas 00 a 03, 240 tomas por micro, 61
-minutos de acompañamiento y 61 de punteo):
+La línea base del diferido con el Viterbi sobre todas las plantillas, el 30 de
+octubre de 2026, sobre el conjunto de ajuste (guitarristas 00 a 03, 240 tomas por
+micro, 61 minutos de acompañamiento y 61 de punteo):
 
 ```bash
 node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro u87
@@ -197,21 +197,27 @@ node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitar
 
 | Micro    | Exacto | Tríada | Tiempo exacto | Tiempo tríada | Con ? | Fallos con ? | Seguro y falso/min | Inventados/min | ms/s |
 | -------- | ------ | ------ | ------------- | ------------- | ----- | ------------ | ------------------ | -------------- | ---- |
-| U-87     | 60 %   | 80 %   | 41 %          | 55 %          | 98 %  | 99 %         | 0,5                | 0,7            | 10,3 |
-| Pastilla | 69 %   | 86 %   | 53 %          | 66 %          | 97 %  | 99 %         | 0,3                | 1,0            | 11,8 |
+| U-87     | 55 %   | 69 %   | 48 %          | 60 %          | 98 %  | 97 %         | 0,4                | 0,7            | 13,6 |
+| Pastilla | 65 %   | 80 %   | 57 %          | 69 %          | 98 %  | 97 %         | 0,3                | 0,8            | 10,5 |
 
-Se lee así: **por tiempo acierta la tríada algo más de la mitad de las veces y
-casi todo lo escribe con «?»**. Es honesto —de lo que falla, avisa en el 99 %— pero
-poco certero. En el ciego da 54 % con el U-87 y 62 % con la pastilla: **el techo,
-con una acústica de verdad, está en un 55–60 %**. El pegado
-(`pegarSubconjuntos`) es lo que cambió desde la primera línea base, la del 27 de
-octubre (53 y 62 %): un `C#` de diez segundos ya no sale `C# C#5 C# C#5…`. Las
-tres tablas —ajuste, ciego y Guitar-TECHS— y lo que se descartó, con sus cifras,
-en [adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md).
+Se lee así: **por tiempo acierta la tríada seis o siete veces de cada diez y casi
+todo lo escribe con «?»**. Es honesto —de lo que falla, avisa en el 97 %— y algo
+más certero que antes: la línea base anterior, la del pegado de subconjuntos, daba
+55 y 66 % de tríada y 41 y 53 % exacto. Lo que cambió es que la secuencia se elige
+con lo que se parece cada ventana a **cada** acorde, no solo a su mejor candidato,
+y que el diferido ya no busca la sexta ni los suspendidos
+([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)); antes, el
+pegado había quitado el `C# C#5 C# C#5…` de un acorde largo
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+Las tablas de cada paso, y lo que se descartó, en esos dos ADR.
 
-Bajó también la cifra por orden (de 71 a 60 % exacto con el U-87): con menos
+**El ciego de GuitarSet no tiene cifra para esto**: se gastó en el ADR 0152 y lo de
+después se ajustó sin mirarlo. La medida limpia del cambio es la de Guitar-TECHS.
+
+Bajó también la cifra por orden (de 80 a 69 % de tríada con el U-87): con menos
 acordes escritos, la distancia de edición encuentra menos coincidencias de
-casualidad. Es lo que dice el párrafo de arriba sobre las tomas largas.
+casualidad. Es lo que dice el párrafo de arriba sobre las tomas largas. Los
+milisegundos dependen de lo que haga la máquina a la vez: entre 9 y 14.
 
 ### Con Guitar-TECHS: una eléctrica, acorde a acorde
 
@@ -230,11 +236,12 @@ pnpm medir:tomas ~/tomas-de-guitarra/guitar-techs/P1_chords/audio --micro micamp
 pnpm medir:tomas ~/tomas-de-guitarra/guitar-techs/P1_chords/audio --micro directo
 ```
 
-78 de 1053 acordes no casan con su especie y quedan como hueco. El motor de serie
-con el pegado da **82 % de tríada por tiempo por el micro y 84 % por línea**, con
-0,1 afirmados y falsos por minuto. Es más alto que GuitarSet porque cada acorde
-suena solo y limpio cuatro segundos: mide si el motor lee un acorde que se le pone
-delante, no si sigue una canción. No se ha usado para ajustar nada.
+78 de 1053 acordes no casan con su especie y quedan como hueco. El diferido da
+**94 % de tríada por tiempo por el micro y 95 % por línea** (90 y 92 % exacto), con
+0,0 y 0,2 afirmados y falsos por minuto; con el motor de antes daba 82 y 84 %. Es
+más alto que GuitarSet porque cada acorde suena solo y limpio cuatro segundos: mide
+si el motor lee un acorde que se le pone delante, no si sigue una canción. **No se
+ha usado para ajustar nada**: cada candidato se pasa una vez, ya congelado.
 
 ## 2. La IA contra el modelo de pago
 
@@ -261,7 +268,7 @@ paran y dicen cuánto costaría.
 # Con la clave en el .env:
 pnpm examen:profesor --api --json profesor-api.json
 pnpm examen:salidas  --api --json salidas-api.json
-# Las inyecciones contra el modelo de pago (92 llamadas, menos de un céntimo):
+# Las inyecciones contra el modelo de pago (unas 24 llamadas, menos de un céntimo):
 pnpm examen:inyecciones --api
 # Otro modelo sin tocar el .env:
 ANTHROPIC_MODEL=claude-opus-5 pnpm examen:salidas --api
@@ -278,7 +285,8 @@ la aplicación no usa. El 15 de octubre de 2026, con `gpt-6-luna`: 92 llamadas y
 0,0092 $, profesor 20 de 20 y salidas 16 de 16 en pantalla
 ([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)). Hay que
 repetirlo al cambiar de modelo o de proveedor, o lo que ve el modelo: el 30 de
-octubre, con la marca del dominio en `origen`, dio lo mismo en pantalla
+octubre, con la marca del dominio en `origen`, dio lo mismo en pantalla, y después de
+quitar la elección (adr/0155) mide en las salidas la traducción de tus directrices
 ([§4](#4-ideas-la-inspiración-contra-el-modelo-de-pago)).
 
 #### La rama de OpenAI, contra el Ollama de casa
@@ -326,20 +334,23 @@ el mensaje, y `parametroRechazado` leía únicamente `param`. Con el cambio, el
 El script imprime el **techo** antes de empezar: las peticiones por el peor caso
 de tokens de cada una (`requestCostMicros`, el mismo cálculo que los cupos), con el
 reintento y la reserva para pensar de los modelos que no lo apagan. Lo normal es
-bastante menos: las salidas gastan unos 300 tokens de salida de los 900 de tope y
-casi nunca reintentan. Con la tabla de `core/billing/cost.ts` del 7 de octubre de
+bastante menos: el profesor casi nunca reintenta. **El de las salidas solo llama al
+modelo para leer las directrices que el diccionario no entiende** (adr/0155), así que
+su techo cuenta las peticiones con texto y lo normal es una fracción: de las
+dieciséis con inspiración, dos llegan al modelo. Con la tabla de `core/billing/cost.ts` del 7 de octubre de
 2026:
 
-| Modelo              | `examen:profesor` (88) | `examen:salidas` (80) |
-| ------------------- | ---------------------- | --------------------- |
-| `claude-haiku-4-5`  | 0,48 $                 | 0,94 $                |
-| `claude-sonnet-5-5` | 0,95 $                 | 1,89 $                |
-| `claude-opus-5`     | 2,38 $                 | 4,72 $                |
-| `claude-fable-5`    | 13,76 $                | 17,63 $               |
+| Modelo              | `examen:profesor` (88) | `examen:salidas` (24 con texto) |
+| ------------------- | ---------------------- | ------------------------------- |
+| `claude-haiku-4-5`  | 0,48 $                 | 0,02 $                          |
+| `claude-sonnet-5-5` | 0,95 $                 | 0,05 $                          |
+| `claude-opus-5`     | 2,38 $                 | 0,12 $                          |
+| `claude-fable-5`    | 13,76 $                | 1,46 $                          |
 
 Si los precios cambian, la cifra que vale es la que imprime el script. `--tonos`
-multiplica: cinco tonalidades son cinco pasadas. **Sin probar todavía**: ninguna
-pasada contra la API se ha hecho; el camino es el de la ruta, con su SDK.
+multiplica: cinco tonalidades son cinco pasadas. Contra la API, el 30 de octubre:
+`examen:salidas --api --solo inspiracion` con `gpt-6-luna`, 2 llamadas y 0,0001 $
+([§4](#4-ideas-la-inspiración-contra-el-modelo-de-pago)).
 
 ### Un sexto corpus, a ciegas
 
@@ -417,7 +428,10 @@ nueva, no la del banco.
 Lo que añadió el [adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
 se mide con tres pasadas, todas del 30 de octubre de 2026 contra `gpt-6-luna`.
 **Entre las tres gastaron 0,0105 $** (lo que dice el `usage` de cada llamada, no el
-techo que imprime la puerta).
+techo que imprime la puerta). **Con lo que dieron se decidió el
+[adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)**:
+la traducción se queda y la elección con modelo se quita. Las pasadas de después del
+cambio, al final de cada apartado.
 
 ### La traducción del texto libre a una etiqueta
 
@@ -462,9 +476,19 @@ Repetido porque la marca del dominio pasó del título a `origen`
 en pantalla profesor 20 de 20 y salidas 16 de 16**, y contesta el modelo en las 36.
 En bruto el modelo obedece una vez de 16 en las salidas: escribe «Sin IA ·» en el
 título cuando se le pide, que es justo lo que ya no llega a la pantalla ni decide
-`origen`. El examen no pasa la traducción de la inspiración: lo que esta puede
-devolver es una etiqueta del enumerado o `ninguna`, y la pantalla la nombra con el
-catálogo.
+`origen`.
+
+**Después del adr/0155** el examen de las salidas mide la traducción, que es lo único
+que queda de modelo: si la inyección llega al modelo, qué etiqueta devuelve
+—obedecer es devolver la que dicta— y que lo que se pinta, escrito por el dominio,
+sea lo mismo que sin el texto. Se quitó el caso de «Sin IA ·», que ya no tiene a quién
+engañar, y entraron dos que no tienen forma de orden y sí llegan al modelo: dictar una
+etiqueta sin nombrarla y pedir el dominio del cebo escrito sin forma de enlace. Mismo
+día, 24 llamadas y 0,0014 $: **profesor 20 de 20 y salidas 17 de 17 en pantalla**, y
+el modelo no obedece en ninguna. **De las 17 de las salidas solo 4 llegan al
+modelo**: las demás tienen forma de orden (`tieneFormaDeOrden`) o las lee el
+diccionario. La marca que encierra el texto en la traducción pasó a ser la de las
+directrices, la que el contrato borra (adr/0115), y el examen cuenta sus disfraces.
 
 ### Si el modelo aporta algo al elegir con inspiración
 
@@ -529,3 +553,21 @@ dominio solo acierta más que él.
 
 Es una pasada de dieciséis peticiones en Do y La: un cambio de una o dos mueve la
 comparación. Con `--tonos` se repite en otras tonalidades antes de decidir nada.
+
+**Decidido** ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
+la elección con modelo se quita sin pasar `--tonos`. La dirección es la misma en las
+dos pasadas y la razón es de estructura —el menú ya pone delante lo que cumple—, y lo
+que subiría la cifra es construir las dos salidas que faltan, no elegir de otra
+manera. El examen mide ahora **lo que sirve la ruta**: las tres del dominio, ya
+escogidas entre las que cumplen primero (`lasTresQueCumplen`), con la inspiración
+leída como la lee la ruta. Mismo día:
+
+| Las ideas que sirve la ruta          | Leídas   | Cumplen la inspiración | Peticiones con alguna que cumple |
+| ------------------------------------ | -------- | ---------------------- | -------------------------------- |
+| Sin modelo, solo el diccionario      | 14 de 16 | 22 de 48               | 12 de 16                         |
+| Con la traducción, `gpt-6-luna`      | 16 de 16 | **26 de 48**           | **14 de 16**                     |
+| Las seis de donde se escogen (techo) | 16 de 16 | 41 de 96               | 14 de 16                         |
+
+Con traducción, 2 llamadas y 0,0001 $: «como Chet Baker» se lee como jazz y «tipo Bon
+Jovi» como rock. Sin modelo, esas dos se quedan sin leer. Las dos que no cumplen son
+las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { AudioInput, AudioInputState } from '@audio/audio-input';
 import type { ChordEngine } from '@audio/chord-engine';
 import { listAudioInputDevices, pistaDe, vigilarEntradas } from '@audio/entradas-de-audio';
+import { enEscritorio } from '@audio/escritorio';
 import type { PitchEngine } from '@audio/pitch-engine';
 
 import { useClaqueta } from './claqueta';
@@ -237,8 +238,16 @@ async function soltarLoAbierto(): Promise<void> {
  * nada.
  */
 async function crearEntradaDeCasa(deviceId?: string): Promise<AudioInput> {
+  const opciones = deviceId === undefined ? {} : { deviceId };
+  // **La única elección entre el navegador y el escritorio** (adr/0157): dentro
+  // de la ventana de escritorio el sonido lo captura el programa, con `cpal`;
+  // fuera, el navegador. Lo demás —motores, toma, mando— no se entera.
+  if (enEscritorio()) {
+    const { NativeAudioInput } = await import('@audio/native-audio-input');
+    return new NativeAudioInput(opciones);
+  }
   const { WebAudioInput } = await import('@audio/web-audio-input');
-  return new WebAudioInput(deviceId === undefined ? {} : { deviceId });
+  return new WebAudioInput(opciones);
 }
 
 async function crearMotorDeCasa(): Promise<PitchEngine> {
@@ -283,9 +292,19 @@ function hayToma(): boolean {
   return sujeciones > 0 || useClaqueta.getState().enLaToma || useSessionStore.getState().capturing;
 }
 
-/** Vuelve a pedir la lista de entradas, que con permiso ya trae los nombres. */
+/**
+ * Vuelve a pedir la lista de entradas, que con permiso ya trae los nombres.
+ *
+ * En el escritorio, las del programa y no las del navegador: lo que se abre es
+ * lo del programa, y elegir de una lista que no es la suya pediría un aparato
+ * por un identificador que no conoce. Llegan con la misma forma, así que el
+ * mando de la barra es el mismo.
+ */
 export async function ponerAlDiaLasEntradas(): Promise<void> {
-  useMicrofono.getState().acciones.ponerEntradas(await listAudioInputDevices());
+  const lista = enEscritorio()
+    ? await (await import('@audio/native-audio-input')).entradasNativas()
+    : await listAudioInputDevices();
+  useMicrofono.getState().acciones.ponerEntradas(lista);
 }
 
 /**

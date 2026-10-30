@@ -2,7 +2,8 @@
  * Los dos cupos de llamadas al modelo: el del mes y el del día.
  *
  * **Se cuentan en preguntas al profesor, no en peticiones** (adr/0067): una
- * pregunta gasta una y una tanda de salidas gasta las que cuesta —tres, hoy—.
+ * pregunta gasta una, y pedir ideas gasta una solo cuando la IA tiene que leer
+ * el texto libre (adr/0155); si no, ninguna.
  * Las columnas siguen siendo las mismas enteras; lo que cambia es cuánto sube
  * cada una por petición.
  *

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { KeyMode } from '../keys';
 import type { PitchClass } from '../notes';
-import { conAcordes, consejoDe, tituloEnLlano } from './consejo';
+import { conAcordes, consejoDe, tituloEnLlano, titulosEnLlano } from './consejo';
 import type { ContextoDeSalidas } from './contexto';
 import { CORPUS_CIEGO } from './corpus/corpus-ciego';
 import { CORPUS } from './corpus/corpus-de-salidas';
@@ -80,8 +80,9 @@ describe('el consejo es verdad en su canción', () => {
             falsos.push(`${pasos.map((p) => p.degree).join(' ')}: «${texto}» (${falso})`);
           }
         }
-        // El título, en llano: ni un grado.
-        expect(tituloEnLlano(salida)).not.toMatch(/\b(?:I|V|IV|vi|ii|bVII)\b/u);
+        // El título, leído con los acordes de la tonalidad: ni un grado.
+        const titulo = conAcordes(tituloEnLlano(mode, kind, pasos, contexto, salida), DO, mode);
+        expect(titulo).not.toMatch(/\b(?:I|V|IV|vi|ii|bVII)\b/u);
       }
     }
     expect(falsos.slice(0, 20)).toEqual([]);
@@ -93,24 +94,100 @@ describe('el consejo es verdad en su canción', () => {
 });
 
 describe('el título en llano', () => {
-  const con = (path: SalidaPosible['path'], ...colores: SalidaPosible['colores']) =>
-    tituloEnLlano({ path, colores });
+  const pasos = (texto: string, beats = 4): PathStep[] =>
+    texto.split(' ').map((degree) => ({ degree: degree as PathStep['degree'], beats }));
+  const parte = (yours: boolean, texto: string, beats = 4) => ({
+    name: yours ? 'Lo tuyo' : 'Lo nuevo',
+    yours,
+    steps: pasos(texto, beats).map((paso) => ({ ...paso, move: null })),
+  });
+  const salida = (
+    path: SalidaPosible['path'],
+    colores: SalidaPosible['colores'],
+    ...secciones: SalidaPosible['secciones']
+  ): SalidaPosible => ({ path, colores, secciones, nombre: '', que: '' });
+  const TUYA = pasos('I V vi IV');
+  const titulo = (kind: PathKind, s: SalidaPosible) => tituloEnLlano('major', kind, TUYA, {}, s);
 
-  it('dice lo que hace y hacia dónde tira', () => {
-    expect(con('seguir', 'cierra')).toBe('Sigue y cierra en casa');
-    expect(con('seguir', 'abierto')).toBe('Sigue y se queda abierta');
-    expect(con('contraste', 'cierra')).toBe('Una parte distinta que vuelve');
-    expect(con('contraste', 'abierto')).toBe('Una parte distinta');
-    expect(con('otro-final', 'cierra')).toBe('Otro final que cierra');
-    expect(con('otro-final', 'abierto')).toBe('Otro final, más abierto');
-    expect(con('estirar', 'cuadra')).toBe('Los mismos acordes, cuadrados');
-    expect(con('estirar', 'mas-lento')).toBe('Los mismos acordes, más despacio');
-    expect(con('estirar', 'mas-rapido')).toBe('Los mismos acordes, más deprisa');
-    expect(con('estirar', 'cierra')).toBe('Los mismos acordes, otro reparto');
-    expect(con('rearmonizar', 'oscurece')).toBe('Otro color, más oscuro');
-    expect(con('rearmonizar', 'aclara')).toBe('Otro color, más claro');
-    expect(con('rearmonizar', 'tension')).toBe('Otro color, con más tensión');
-    expect(con('rearmonizar', 'cierra')).toBe('Otros acordes para lo mismo');
+  it('dice lo que hace, hacia dónde tira y qué cambia', () => {
+    const seguir = (colores: SalidaPosible['colores'], nuevo: string) =>
+      titulo('continuar', salida('seguir', colores, parte(true, 'I V vi IV'), parte(false, nuevo)));
+    expect(seguir(['cierra'], 'I IV V I')).toBe('Sigue y cierra en casa: I IV V I');
+    expect(seguir(['abierto'], 'I ii V')).toBe('Sigue y se queda abierta, pasando por ii');
+    expect(
+      titulo(
+        'continuar',
+        salida('contraste', ['cierra'], parte(true, 'I V vi IV'), parte(false, 'IV V')),
+      ),
+    ).toBe('Una parte distinta que vuelve: IV V');
+    expect(
+      titulo('continuar', salida('contraste', [], parte(true, 'I V vi IV'), parte(false, 'IV V'))),
+    ).toBe('Una parte distinta: IV V');
+
+    const retoque = (path: SalidaPosible['path'], colores: SalidaPosible['colores'], t: string) =>
+      titulo('retocar', salida(path, colores, parte(false, t)));
+    expect(retoque('otro-final', ['cierra'], 'I V vi I')).toBe(
+      'Otro final que cierra: I en el compás 4',
+    );
+    expect(retoque('otro-final', ['abierto'], 'I V IV vi')).toBe(
+      'Otro final, más abierto: IV en el compás 3 y algo más',
+    );
+    expect(retoque('rearmonizar', ['oscurece'], 'I iii vi IV')).toBe(
+      'Más oscura: iii en el compás 2',
+    );
+    expect(retoque('rearmonizar', ['aclara'], 'I V IV IV')).toBe('Más luminosa: IV en el compás 3');
+    expect(retoque('rearmonizar', ['tension'], 'I V vi V')).toBe(
+      'Con más tensión: V en el compás 4',
+    );
+    expect(retoque('rearmonizar', [], 'I V ii IV')).toBe('Otros acordes: ii en el compás 3');
+    // Sin nada que cambie de acorde, el título no inventa un sitio.
+    expect(retoque('rearmonizar', [], 'I V vi IV')).toBe('Otros acordes');
+    expect(retoque('estirar', ['cuadra'], 'I V vi IV')).toBe('Los mismos acordes, cuadrados');
+    expect(retoque('estirar', ['mas-lento'], 'I V vi IV')).toBe('Los mismos acordes, más despacio');
+    expect(retoque('estirar', ['mas-rapido'], 'I V vi IV')).toBe('Los mismos acordes, más deprisa');
+    expect(retoque('estirar', ['cierra'], 'I V vi IV')).toBe('Los mismos acordes, otro reparto');
+  });
+
+  it('en una misma respuesta no se repite ninguno: el que se repite dice más', () => {
+    const tres = titulosEnLlano('major', 'retocar', TUYA, {}, [
+      salida('rearmonizar', ['oscurece'], parte(false, 'I iii vi IV')),
+      salida('rearmonizar', ['oscurece'], parte(false, 'I iii vi ii')),
+      salida('rearmonizar', ['oscurece'], parte(false, 'I iii ii IV')),
+    ]);
+    expect(tres).toEqual([
+      'Más oscura: iii en el compás 2',
+      // Las dos ponen el iii en el 2: cada una dice lo que solo pone ella.
+      'Más oscura: ii en el compás 4',
+      'Más oscura: ii en el compás 3',
+    ]);
+
+    const estirados = titulosEnLlano('major', 'retocar', TUYA, {}, [
+      salida('estirar', ['mas-lento'], parte(false, 'I V vi IV', 8)),
+      salida('estirar', ['mas-lento'], parte(false, 'I I V vi IV', 8)),
+    ]);
+    expect(estirados).toEqual([
+      'Los mismos acordes, más despacio: V en el compás 3',
+      'Los mismos acordes, más despacio: I en el compás 3',
+    ]);
+
+    const seguir = titulosEnLlano('major', 'continuar', TUYA, {}, [
+      salida('seguir', ['cierra'], parte(true, 'I V vi IV'), parte(false, 'I vi IV V I ii V I')),
+      salida('seguir', ['cierra'], parte(true, 'I V vi IV'), parte(false, 'I vi IV V I iii V I')),
+    ]);
+    expect(seguir).toEqual([
+      'Sigue y cierra en casa, pasando por ii',
+      'Sigue y cierra en casa, pasando por iii',
+    ]);
+
+    // Una que es el principio de la otra no pone nada suyo: se dice su largo.
+    const prefijo = titulosEnLlano('major', 'continuar', TUYA, {}, [
+      salida('seguir', ['cierra'], parte(true, 'I V vi IV'), parte(false, 'I IV V I')),
+      salida('seguir', ['cierra'], parte(true, 'I V vi IV'), parte(false, 'I IV V I vi IV V I')),
+    ]);
+    expect(prefijo).toEqual([
+      'Sigue y cierra en casa, en 8 compases',
+      'Sigue y cierra en casa: vi en el compás 9',
+    ]);
   });
 });
 

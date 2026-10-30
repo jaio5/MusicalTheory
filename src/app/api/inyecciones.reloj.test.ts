@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseTeacherRequest } from '@features/learn/teacher-contract';
-import { parseSalidasRequest } from '@features/salidas/contract';
+import { parseSalidasRequest, validateSalidas } from '@features/salidas/contract';
 import { KB_128, tarda, TOPE_128_KB_MS } from '@core/cronometro-para-tests';
 
 import { PROFESOR } from './teacher/prompt';
-import { SALIDAS } from './salidas/salidas';
 
 /**
  * El ReDoS de la auditoría del 7 de octubre de 2026, contra el camino de verdad de
@@ -53,7 +52,9 @@ describe('el ReDoS de la marca', () => {
     ).toBeLessThan(TOPE_128_KB_MS);
   });
 
-  it('y lo que vuelve del modelo, por largo que venga, también', () => {
+  // En las salidas el título y el porqué ya los escribe el dominio (adr/0155), y el
+  // validador los sigue leyendo: por largo que venga un texto, tampoco se atasca.
+  it('y lo que vuelve del modelo o se valida, por largo que venga, también', () => {
     const peticion = parseTeacherRequest({ key: DO_MAYOR, question: '¿Qué es una cadencia?' })!;
     const larga = `El acorde de G ${'nota '.repeat(KB_128 / 5)}`;
     expect(
@@ -67,7 +68,7 @@ describe('el ReDoS de la marca', () => {
     expect(
       tardaDeMas(
         (texto) =>
-          SALIDAS.validar({ versions: [{ opcion: 1, title: texto, why: texto }] }, salidas),
+          validateSalidas({ versions: [{ opcion: 1, title: texto, why: texto }] }, salidas),
         larga,
       ),
     ).toBeLessThan(TOPE_128_KB_MS);
