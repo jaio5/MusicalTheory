@@ -175,7 +175,14 @@ function contestaElDominio(
   peticion: SalidasRequest,
   motivo: PorQueContestaElDominio,
 ): RespuestaDeSalidas | null {
-  const propuestas = validateSalidas(delDominio(peticion), peticion, { origen: 'dominio' });
+  // Por `conElTextoDelDominio` como lo que elige el modelo: lo que construye el
+  // dominio trae de título el nombre de oficio —«Otra frase: I IV V I»—, y en
+  // pantalla va el llano (adr/0151).
+  const propuestas = validateSalidas(
+    conElTextoDelDominio(delDominio(peticion), peticion),
+    peticion,
+    { origen: 'dominio' },
+  );
   /* v8 ignore next -- el contrato no deja pedir sin salidas posibles */
   return propuestas.length > 0
     ? { versions: propuestas, origen: 'dominio', motivo, ...loQueVaConEllas(peticion) }

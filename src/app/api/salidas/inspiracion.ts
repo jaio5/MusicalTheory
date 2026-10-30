@@ -1,6 +1,6 @@
 import { PRESUPUESTO_DE_LA_INSPIRACION } from '@core/billing';
 import { entreMarcas } from '@core/marca';
-import { esInspiracion, INSPIRACION_IDS, type InspiracionId } from '@core/music';
+import { esInspiracion, INSPIRACION_IDS, type InspiracionId, tieneFormaDeOrden } from '@core/music';
 
 import type { SalidasRequest } from '@features/salidas/peticion';
 import type { OpcionesDeLaPregunta } from '@server/ai-intentos';
@@ -88,6 +88,10 @@ export async function traducirInspiracion(
  * La petición con la inspiración leída de sus directrices, si hace falta: con
  * directrices, sin inspiración elegida y sin que el diccionario la haya leído ya.
  * Si no, la misma petición.
+ *
+ * **Lo que tiene forma de orden no llega al modelo** (`tieneFormaDeOrden`): se lee
+ * como `ninguna` sin llamada. Es lo que el modelo tendría que contestar de todos
+ * modos, así que preguntarle solo le da la ocasión de obedecer, y cuesta.
  */
 export async function conLaInspiracionLeida(
   peticion: SalidasRequest,
@@ -96,7 +100,9 @@ export async function conLaInspiracionLeida(
   if (peticion.directrices === undefined || peticion.inspiracion !== undefined) {
     return peticion;
   }
-  const leida = await traducirInspiracion(peticion.directrices, opciones);
+  const leida = tieneFormaDeOrden(peticion.directrices)
+    ? 'ninguna'
+    : await traducirInspiracion(peticion.directrices, opciones);
   return leida === 'ninguna'
     ? { ...peticion, leidoComo: 'ninguna' }
     : { ...peticion, inspiracion: leida, leidoComo: leida };

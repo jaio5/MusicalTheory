@@ -40,9 +40,10 @@ interface PinnedKey {
  * rem: guardando píxeles, quien sube el tamaño de letra del navegador se
  * encuentra las columnas donde estaban y el contenido sin caber.
  *
- * **Y hay un reparto por espacio de trabajo, no uno solo.** Las tres maneras de
- * escribir no necesitan lo mismo delante: tocando hace falta la rueda y poco
- * más; escribiendo, la canción y a dónde seguir; ensayando, solo la canción. Con
+ * **Y hay un reparto por espacio de trabajo, no uno solo.** Los cuatro espacios
+ * no necesitan lo mismo delante: tocando hace falta la rueda y poco más;
+ * escribiendo, la canción y a dónde seguir; en Ideas, la columna de las ideas
+ * (adr/0153); ensayando, solo la canción. Con
  * un reparto único, cada modo enseñaba las cinco áreas y la pantalla se leía
  * como un panel de control. Es la idea de los espacios de trabajo de siempre:
  * **vienen repartidos de fábrica** para quien no quiere montarse nada, y quien
@@ -68,13 +69,13 @@ export interface BancoLayout {
   readonly repartos: Readonly<Record<EspacioDeTrabajo, RepartoDeAreas>>;
 }
 
-/** Las medidas, que son las mismas en los tres espacios. */
+/** Las medidas, que son las mismas en los cuatro espacios. */
 const MEDIDAS = { izquierda: 20, derecha: 23, alto: 16 } as const;
 
 /**
- * Los tres repartos de fábrica, y por qué cada uno enseña lo que enseña.
+ * Los cuatro repartos de fábrica, y por qué cada uno enseña lo que enseña.
  *
- * El área de abajo empieza **cerrada** en los tres: en un portátil de 768 de
+ * El área de abajo empieza **cerrada** en los cuatro: en un portátil de 768 de
  * alto son doscientos y pico píxeles que no ha pedido nadie, y abrirla cuesta un
  * clic. Lo que no cuesta un clic es entender por qué la canción se ve a la mitad
  * la primera vez que entras.

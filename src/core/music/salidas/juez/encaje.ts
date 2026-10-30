@@ -35,6 +35,7 @@
 import type { KeyMode } from '../../keys';
 import { degreesFor } from '../../progressions';
 import type { ContextoDeSalidas } from '../contexto';
+import { pideLaSensible } from '../inspiracion';
 import { gruposPorPulsos } from '../partir';
 import type { CandidataAJuzgar, Criterio, CriterioId, Encaje, PathKind, PathStep } from '../tipos';
 import { tonicaDe } from '../tonica';
@@ -274,7 +275,10 @@ export function encaje(
     ...compasesNuevos(kind, original, candidata.cancion),
     largo: pulsos(candidata.cancion) / pc,
     largoOriginal: pulsos(original) / pc,
-    modal: modalDe(mode, kind, tuyos, contexto.papel, contexto.estilo),
+    // Lo pedido que quiere la sensible no protege la llegada sin ella (`pideLaSensible`).
+    modal: pideLaSensible(contexto)
+      ? null
+      : modalDe(mode, kind, tuyos, contexto.papel, contexto.estilo),
     vamp: vampDe(tuyos),
     bucle: false,
     frase: 4,

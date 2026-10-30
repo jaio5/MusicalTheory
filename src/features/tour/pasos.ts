@@ -83,7 +83,7 @@ export const PASOS: readonly Paso[] = [
     tramo: 'componer',
     titulo: 'Cuatro maneras de llevarla',
     texto:
-      'Escribir es por donde se empieza; Tocando apunta lo que suena por el micro, que ayuda pero duda con los acordes. Ensayar te la hace tocar contra el metrónomo y te dice cómo ha ido.',
+      'Escribir es por donde se empieza; Tocando apunta lo que suena por el micro, que ayuda pero duda con los acordes. Ideas te propone por dónde seguir, y Ensayar te la hace tocar contra el metrónomo.',
     objetivo: '[data-tour="componer-espacios"]',
     nombre: 'los espacios de trabajo',
   },

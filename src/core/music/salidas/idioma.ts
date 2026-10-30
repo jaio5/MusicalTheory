@@ -15,6 +15,7 @@ import { resolveDegree, type DegreeSymbol } from '../progressions';
 import type { SectionRole } from '../song';
 import { STYLES, type StyleId } from '../styles';
 import type { ContextoDeSalidas, NotaDelCompas } from './contexto';
+import { pideLaSensible } from './inspiracion';
 import { cadenciaPropia } from './juez/cadencia';
 import { vivePrestado } from './juez/novedad';
 import { pulsosHabituales } from './juez/ritmo-armonico';
@@ -421,7 +422,8 @@ export function idiomaDe(
     disminuido: pesos.diminished,
     tuyos,
     mixolidio: mode === 'major' && tuyos.has('bVII') && !tuyos.has('V'),
-    modales: llegadasModales(mode, original, especies),
+    // Lo que pide la sensible no guarda la llegada sin ella (`pideLaSensible`).
+    modales: pideLaSensible(contexto) ? [] : llegadasModales(mode, original, especies),
     cadenciaPropia: cadenciaPropia(
       mode,
       original.map((paso) => paso.degree),

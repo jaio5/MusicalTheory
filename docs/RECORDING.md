@@ -28,6 +28,17 @@ Esto no es una promesa de la interfaz: es que no existe código de subida, ni lo
 habrá sin una decisión explícita registrada como ADR. Es la regla 4 de la
 arquitectura.
 
+### Para pedir ideas: grabar o subir, y se lee aquí
+
+Ideas acepta la canción grabada en el momento («Grabarla ahora») o un audio que se
+sube («Subir un audio»), y las dos siguen esta regla
+([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)). Lo grabado
+sale del grabador de la entrada que ya está abierta —el micro es uno—; lo subido lo
+decodifica el propio navegador (`audio/leer-un-audio.ts`, `decodeAudioData`),
+mezclado a un canal. Los dos se analizan en el worker y se revisan antes de pedir.
+**Ni el fichero ni el sonido viajan**: a la IA van los acordes revisados, en grados.
+Topes: 50 MB y 5 minutos lo subido, 3 minutos lo grabado.
+
 ## Permisos
 
 El micrófono se pide **dos veces y por separado**, y es a propósito:

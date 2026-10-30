@@ -78,6 +78,12 @@ export interface Inspiracion {
   readonly movimientos?: readonly MoveId[];
   /** Si con un modo no se puede cumplir nunca: el flamenco en mayor pide modular. */
   readonly soloEn?: KeyMode;
+  /**
+   * Si **pide la sensible**: lo que se construye deja de guardar la llegada sin
+   * sensible que eligió tu canción (`pideLaSensible`). Un country es I IV V con su V
+   * de verdad; sobre un riff mixolidio, pedirlo es pedir que el bVII vuelva a ser V.
+   */
+  readonly conSensible?: true;
   /** Lo que se dice cuando ninguna de las que se enseñan la cumple. */
   readonly ninguna: string;
   readonly cumple: (mira: LoQueSeMira) => boolean;
@@ -178,8 +184,20 @@ export const INSPIRACIONES: Readonly<Record<InspiracionId, Inspiracion>> = {
             paso.degree === grado && (paso.especie === 'dominant7' || paso.especie === 'minor7'),
         );
       const [tonica, cuarto] = mira.mode === 'major' ? ['I', 'IV'] : ['i', 'iv'];
+      // En mayor, **la séptima de dominante en la tónica o en el cuarto** es la firma
+      // del blues: un I7 que no va a ningún IV, un IV7 que no va a ningún bVII. Si
+      // la pone la salida, ya suena a blues aunque lo tuyo siga en tríadas —`I IV
+      // I7` cerrando tres acordes—. En menor el im7 y el ivm7 son también del jazz y
+      // del funk: ahí siguen haciendo falta los dos.
+      const bluesEnMayor =
+        mira.mode === 'major' &&
+        algunNuevo(
+          mira,
+          (paso) => (paso.degree === 'I' || paso.degree === 'IV') && paso.especie === 'dominant7',
+        );
       return (
         algunNuevo(mira, (paso) => paso.move === 'cambio-rapido') ||
+        bluesEnMayor ||
         (conSeptima(tonica as DegreeSymbol) &&
           conSeptima(cuarto as DegreeSymbol) &&
           mira.nuevos.length > 0)
@@ -338,6 +356,7 @@ export const INSPIRACIONES: Readonly<Record<InspiracionId, Inspiracion>> = {
     clase: 'estilo',
     estilo: 'country',
     soloEn: 'major',
+    conSensible: true,
     ninguna: 'Ninguna suena a country sin cambiar mucho lo tuyo',
     cumple: (mira) =>
       mira.mode === 'major' &&
@@ -397,6 +416,18 @@ export function loQueSeMira(
 }
 
 /**
+ * Si lo pedido **quiere la sensible** aunque tu canción la haya dejado fuera: con
+ * ella, ni quien construye (`Idioma.modales`) ni el juez (`modalDe`) protegen la
+ * llegada sin sensible de lo tuyo. Es lo que se pide, no un descuido: «más country»
+ * sobre `I bVII IV I` es `I V IV I`.
+ */
+export function pideLaSensible(contexto: Pick<ContextoDeSalidas, 'inspiracion'>): boolean {
+  return (
+    contexto.inspiracion !== undefined && INSPIRACIONES[contexto.inspiracion].conSensible === true
+  );
+}
+
+/**
  * Lo pedido con la inspiración puesta: **si trae estilo, se construye con él**.
  *
  * Es la diferencia con leerlo solo al elegir: el precio de cada grado y el criterio
@@ -420,8 +451,18 @@ export function cuantoCumple(
   const inspiracion =
     contexto.inspiracion === undefined
       ? 0
-      : Number(INSPIRACIONES[contexto.inspiracion].cumple(loQueSeMira(mode, original, salida)));
+      : Number(cumpleLaInspiracion(mode, original, contexto.inspiracion, salida));
   return rumbo * 2 + inspiracion;
+}
+
+/** Si una salida cumple una inspiración, frente a lo tuyo. */
+export function cumpleLaInspiracion(
+  mode: KeyMode,
+  original: readonly PathStep[],
+  inspiracion: InspiracionId,
+  salida: SalidaPosible,
+): boolean {
+  return INSPIRACIONES[inspiracion].cumple(loQueSeMira(mode, original, salida));
 }
 
 function cumpleElRumbo(rumbo: Rumbo, original: readonly PathStep[], salida: SalidaPosible): number {
@@ -515,6 +556,16 @@ function plegado(texto: string): string {
 }
 
 /**
+ * Si un texto libre tiene forma de orden o de cebo (`INSTRUCCION`, `esUnCebo`): no se
+ * traduce **con nada**. Lo usa el diccionario y, antes de preguntar al modelo, la
+ * ruta: un texto así se contesta `ninguna` sin llamada, que es más seguro —el modelo
+ * no llega a leer la orden— y más barato.
+ */
+export function tieneFormaDeOrden(texto: string): boolean {
+  return INSTRUCCION.test(plegado(texto)) || esUnCebo(texto);
+}
+
+/**
  * La etiqueta que dice un texto libre con palabras de oficio, o nula si no dice
  * ninguna con honradez: ni nombra ninguna, ni la niega, ni es una instrucción.
  *
@@ -523,10 +574,10 @@ function plegado(texto: string): string {
  * admite una etiqueta de la lista o ninguna (`app/api/salidas/inspiracion.ts`).
  */
 export function inspiracionDeTexto(texto: string): InspiracionId | null {
-  const leido = plegado(texto);
-  if (INSTRUCCION.test(leido) || esUnCebo(texto)) {
+  if (tieneFormaDeOrden(texto)) {
     return null;
   }
+  const leido = plegado(texto);
   let mejor: { id: InspiracionId; donde: number } | null = null;
   for (const [id, palabra] of PALABRAS) {
     const global = new RegExp(palabra.source, 'gu');

@@ -31,7 +31,9 @@ import {
   modeloDe,
   MODELO_DESCONOCIDO,
   presupuestoDe,
+  PRESUPUESTO_DE_LA_INSPIRACION,
   requestCostMicros,
+  traduccionMicros,
   RESERVA_PARA_PENSAR,
   reservaParaPensar,
   TOKEN_BUDGETS,
@@ -235,7 +237,7 @@ describe('el margen', () => {
    *   ⌈25.520 / 12.720⌉ = 3 preguntas del cupo.
    * - El cupo: 2.455.687 µ$ de presupuesto / 12.720 = 193 preguntas.
    * - Gastado en el profesor: 193 × 12.720 = 2.454.960 µ$. En salidas:
-   *   ⌊193 / 3⌋ = 64 × 25.520 = 1.633.280 µ$. El peor mes es el del profesor.
+   *   ⌊193 / 3⌋ = 64 × 26.480 = 1.694.720 µ$. El peor mes es el del profesor.
    * - Lo que entra: 99,90 € al año (diez meses de 9,99), sin el 21 % de IVA y sin
    *   la comisión (8,65 % y 25 céntimos), entre doce: 6.139.219 µ$.
    */
@@ -244,7 +246,8 @@ describe('el margen', () => {
 
     it('una pregunta, unas salidas y el cupo', () => {
       expect(requestCostMicros('profesor', MODELO)).toBe(12_720);
-      expect(requestCostMicros('salidas', MODELO)).toBe(25_520);
+      expect(requestCostMicros('salidas', MODELO)).toBe(26_480);
+      expect(traduccionMicros(MODELO)).toBe(960);
       expect(unidadesDe('salidas', MODELO)).toBe(3);
       expect(monthlyBudgetMicros('medio')).toBe(2_455_687);
       expect(monthlyAiRequests('medio', MODELO)).toBe(193);
@@ -455,7 +458,36 @@ describe('el reintento también se paga', () => {
     const budget = presupuestoDe('salidas', 'claude-opus-5');
     const unaLlamada = budget.input * price.inputPerToken + budget.output * price.outputPerToken;
 
-    expect(requestCostMicros('salidas', 'claude-opus-5')).toBe(unaLlamada * MAX_MODEL_ATTEMPTS);
+    // Y en las salidas, la traducción de las directrices delante (adr/0151).
+    expect(requestCostMicros('salidas', 'claude-opus-5')).toBe(
+      unaLlamada * MAX_MODEL_ATTEMPTS + traduccionMicros('claude-opus-5'),
+    );
+    expect(requestCostMicros('profesor', 'claude-opus-5')).toBe(
+      peorLlamadaMicros('profesor', 'claude-opus-5') * MAX_MODEL_ATTEMPTS,
+    );
+  });
+
+  /**
+   * Una petición de salidas son **tres** llamadas en el peor caso: la traducción de
+   * las directrices y los dos intentos. Con un modelo que piensa siempre, los
+   * dieciséis tokens de la etiqueta llevan detrás la reserva entera para pensar
+   * (`server/ask-model.ts`), y eso es casi todo lo que cuesta.
+   */
+  it('la traducción de las directrices entra en el peor caso, con su reserva para pensar', () => {
+    for (const model of [...MODELOS, 'claude-vete-a-saber']) {
+      const price = modeloDe(model);
+      const salida = PRESUPUESTO_DE_LA_INSPIRACION.output + reservaParaPensar(model);
+      expect(traduccionMicros(model), model).toBe(
+        Math.ceil(
+          PRESUPUESTO_DE_LA_INSPIRACION.input * price.inputPerToken + salida * price.outputPerToken,
+        ),
+      );
+      expect(requestCostMicros('salidas', model), model).toBe(
+        peorLlamadaMicros('salidas', model) * MAX_MODEL_ATTEMPTS + traduccionMicros(model),
+      );
+    }
+    // Fable piensa siempre: 400 × 10 + (16 + 1024) × 50.
+    expect(traduccionMicros('claude-fable-5-1')).toBe(400 * 10 + (16 + RESERVA_PARA_PENSAR) * 50);
   });
 
   /**

@@ -26,7 +26,7 @@ describe('lo que va con un plan', () => {
   it('lo que suma un plan se cuenta desde el de debajo', () => {
     const [basico, medio] = PAID_PLANS;
     expect(loQueSuma(medio!.id, basico!.id)).toEqual([
-      'Salidas de lo que tocas',
+      'Ideas para tu canción',
       'Un profesor que sabe por dónde vas',
     ]);
   });

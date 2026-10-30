@@ -30,7 +30,7 @@ export function PlanLock({
 }: {
   /** El plan más barato que lo incluye, o nulo si no lo incluye ninguno. */
   readonly needed: Plan | null;
-  /** El sujeto de la frase, escrito entero: «Las salidas de lo que tocas». */
+  /** El sujeto de la frase, escrito entero: «Las ideas para tu canción». */
   readonly what: string;
   readonly signedIn: boolean;
   /** Si ese sujeto es plural, para que el verbo concuerde. */

@@ -164,6 +164,13 @@ razonamiento entero, con lo que se descartó, está en
 **El audio no sale del equipo.** Las muestras se quedan en memoria, se analizan
 ahí y lo que sale son símbolos.
 
+El mismo diferido lee lo que se graba o se sube para pedir ideas
+([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)), y por eso
+lo leído **se revisa antes de pedir**: con guitarras reales acierta entre un 55 y
+un 66 % por tiempo, y eso con una guitarra sola. Una canción con voz y batería se
+lee peor, y la pantalla lo dice. Si el audio está en otra tonalidad que la
+canción, `tonalidadDeLoOido` lo nota por lo que no cabe y lo propone.
+
 ## La toma: el clic suena, y se transcribe todo
 
 En «Tocando» se cuentan dos compases y **el clic sigue sonando toda la toma**,

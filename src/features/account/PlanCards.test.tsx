@@ -123,10 +123,7 @@ describe('Las tarjetas de los planes', () => {
     expect(filas('Básico')).toEqual(loQueSuma('basico', 'gratis'));
     expect(tarjeta('Medio')).toHaveTextContent('Todo lo de Básico, y:');
     expect(filas('Medio')).toEqual(loQueSuma('medio', 'basico'));
-    expect(filas('Medio')).toEqual([
-      'Salidas de lo que tocas',
-      'Un profesor que sabe por dónde vas',
-    ]);
+    expect(filas('Medio')).toEqual(['Ideas para tu canción', 'Un profesor que sabe por dónde vas']);
     expect(document.body).not.toHaveTextContent(/nuevo/);
   });
 

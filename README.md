@@ -24,16 +24,18 @@ Cada pantalla hace una cosa:
 - **Profesor** — pregunta lo que sea de teoría y te lo explica en tres frases con los
   acordes de tu tonalidad.
 - **Componer** — un banco de trabajo con áreas que se pliegan y se arrastran, y
-  **tres maneras de escribir la misma canción**: _tocando_ —abres el micro, tocas, y
+  **cuatro espacios sobre la misma canción**: _tocando_ —abres el micro, tocas, y
   lo que suena entra con sus acordes, sus duraciones y su punteo, con la toma de
-  audio al lado—, _escribiendo_ por bloques o en la partitura, y _ensayando_, que la
-  toca contra el metrónomo y te dice cuántos compases salieron, tu racha y cuál se
-  te atragantó. Al lado, la rueda para elegir tonalidad, de cuántas maneras se hace
-  cada acorde a lo largo del mástil y a dónde puedes ir desde ahí. Y **graba un
-  trozo**: solo el sonido,
-  que te suena ahí mismo y te descargas si vale; al parar lo vuelve a escuchar
-  entero con calma y te ofrece salidas —canciones distintas que arrancan de lo que
-  llevas, con sus partes—, comprobadas contra la teoría antes de enseñártelas.
+  audio al lado—, _escribiendo_ por bloques o en la partitura, _Ideas_, y
+  _ensayando_, que la toca contra el metrónomo y te dice cuántos compases salieron,
+  tu racha y cuál se te atragantó. Al lado, la rueda para elegir tonalidad, de
+  cuántas maneras se hace cada acorde a lo largo del mástil y a dónde puedes ir
+  desde ahí. Y **graba un trozo**: solo el sonido, que te suena ahí mismo y te
+  descargas si vale.
+- **Ideas** — pides por dónde seguir lo que llevas, o lo que grabas o subes en un
+  audio que se lee en el navegador: dices qué tenías pensado y en qué inspirarte, y
+  te propone caminos en llano, con su tablatura o su partitura, comprobados contra
+  la teoría antes de enseñártelos. Sin IA, o sin cupo, contesta la teoría sola.
 - **Afinar** — ocho afinaciones, de la estándar al open D, y nada más en
   pantalla.
 
@@ -45,7 +47,7 @@ La portada cuenta qué es y trae el afinador de verdad para probarlo sin entrar.
 metrónomo, los acordes y la grabación pasan enteros en tu navegador, así que servirlos
 no cuesta nada y van a seguir siendo gratis.
 
-Lo que cuesta es la IA: cada pregunta al profesor y cada tanda de salidas es una llamada
+Lo que cuesta es la IA: cada pregunta al profesor y cada tanda de ideas es una llamada
 a un modelo que se paga, y el temario del Grado Profesional. De eso van los dos
 planes de pago —**Básico** y **Medio**, desde 4,99 € al mes o 49,90 € al año—, que se
 leen y se contratan en `/planes`. La tabla completa está en
@@ -56,14 +58,14 @@ Dos cosas que conviene saber antes de nada:
 - **Las cuentas son opcionales para casi todo, obligatorias para la IA.** Sin base de
   datos configurada la aplicación funciona entera —afinador, rueda, mástil, metrónomo,
   acordes, grabación y el Grado Elemental— con el avance en `localStorage`; lo único
-  que pide cuenta es el profesor y las salidas, porque sin cliente no hay a quién
+  que pide cuenta es el profesor e Ideas, porque sin cliente no hay a quién
   contarle el gasto del modelo. Se crea en `/registro`, a donde lleva el avatar de
   arriba a la derecha, y una vez dentro ese mismo avatar abre tu perfil, tu
   suscripción, tu contraseña y qué se guarda de ti.
 - **Los cupos de IA se calculan, no se escriben.** Salen de dividir lo que se puede
   gastar de cada plan entre lo que cuesta una petición con el modelo configurado, así
   que `ANTHROPIC_MODEL` los cambia sin tocar código. Se cuentan en
-  preguntas al profesor, y una salida gasta tres porque cuesta más servirla
+  preguntas al profesor, y una tanda de ideas gasta tres porque cuesta más servirla
   ([adr/0067](./docs/adr/0067-el-cupo-se-cuenta-en-preguntas.md)). Con el modelo por
   defecto, Sonnet 5.5, son 96 preguntas al mes en Básico y 193 en Medio; con Haiku
   4.5, el doble. Un test comprueba que ningún plan deja menos de un 60 % de margen
@@ -193,7 +195,7 @@ La detección de tono es **monofónica** y necesita señal sin distorsión.
 
 **El audio no sale del dispositivo.** No hay una línea de código de subida. A la IA
 viajan símbolos —tonalidad, escala, grados, pulsos— y el texto que tú escribes si lo
-escribes: la pregunta al profesor o las directrices de una salida, de hasta 240
+escribes: la pregunta al profesor o lo que tenías pensado al pedir ideas, de hasta 240
 caracteres cada una. Con cuenta, la base guarda tu correo, tu nombre si lo has dicho,
 tu contraseña cifrada, tu avance del temario (identificadores de unidad, números y
 fechas) y tus canciones con los nombres de sección que les pusiste; nunca una muestra
@@ -215,7 +217,7 @@ dónde está cada cosa y qué muerde. El porqué está en `docs/`:
 - [AUDIO-PITCH.md](./docs/AUDIO-PITCH.md) — cómo se detecta el tono y el acorde y qué
   limitaciones tiene.
 - [RECORDING.md](./docs/RECORDING.md) — permisos, formatos y descarga local del sonido.
-- [AI.md](./docs/AI.md) — contrato de las rutas del profesor y las salidas, y las
+- [AI.md](./docs/AI.md) — contrato de las rutas del profesor y de Ideas, y las
   puertas que acotan el gasto.
 - [CUENTAS-Y-PLANES.md](./docs/CUENTAS-Y-PLANES.md) — qué da cada plan, quién comprueba
   qué y qué se guarda de ti.

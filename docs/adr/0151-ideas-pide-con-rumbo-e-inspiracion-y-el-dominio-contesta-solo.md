@@ -76,7 +76,10 @@ Y la regla que no se rompe: **el modelo elige y la aplicación escribe**.
 2. **Si no casa, una llamada corta aparte** (`traducirInspiracion`, en
    `app/api/salidas/inspiracion.ts`) por `askModel`, cuyo esquema **solo admite una
    etiqueta del catálogo o `ninguna`**. El texto va entre marcas con clave
-   (adr/0115). Va después de abrir la puerta de la IA —es parte de la misma
+   (adr/0115). **Lo que tiene forma de orden o de cebo no llega al modelo**
+   (`tieneFormaDeOrden`): se lee como `ninguna` sin llamada, que es lo que tendría
+   que contestar de todos modos, sin darle ocasión de obedecer y sin pagarlo. Va
+   después de abrir la puerta de la IA —es parte de la misma
    petición, ya contada— y su gasto se asienta en el techo con `alUsar`. Tiene su
    propio presupuesto, `PRESUPUESTO_DE_LA_INSPIRACION` (400 de entrada, 16 de
    salida), y su prompt se mide en un test.
@@ -138,21 +141,38 @@ alguien que lee lo que escribes.
   o sin modelo y con o sin cupo, y la pantalla sabe por qué (`motivo`).
 - El dominio contestando sin cupo **no cuesta nada**: no llama al modelo ni gasta
   cupo. La puerta del minuto sigue delante.
+- **El título en llano es el de todos los caminos**: también cuando contesta el
+  dominio solo (sin modelo, sin cupo, con el techo o de respaldo), que pasa por el
+  mismo `conElTextoDelDominio` que lo que elige el modelo. Antes llegaba el nombre de
+  oficio, «Otra frase: I IV V I», y lo vigila un test que recorre los corpus.
+- **Los huecos que vio el examen** (`docs/MEDIR.md`, «Ideas»): cinco de siete se
+  cierran con teoría —el I7 del blues en mayor, `pideLaSensible` del country, la
+  vuelta con el giro del vamp de funk, el bII del metal y **la red de lo pedido**,
+  que deja entrar la mejor que cumple a `HOLGURA_DE_LO_PEDIDO` puntos del mínimo si
+  ninguna buena lo hace—. Con eso el dominio solo pasa de 9 a 14 peticiones de 16 con
+  alguna que cumple.
 - **Lo que no se implementa**: `reggae` no entra en el catálogo, porque lo que lo
   distingue es el ritmo, y la armonía sola no permite comprobarlo. `bossa` es un
   jazz con maj7 en la tónica y un ii–V hasta que haya especies 6 y add9 (lote K);
   `flamenco` en mayor no se cumple nunca sin modular (el sexto camino, lote J), y se
-  dice; `que-suba` es la dominante de la dominante o un color de tensión, no una
+  dice; «más alegre» sobre un eólico que solo tiene menor la tónica tampoco, sin el IV
+  dórico ni la tercera de picardía en el catálogo menor; `que-suba` es la dominante de la dominante o un color de tensión, no una
   modulación.
 - **La traducción con modelo cuesta una llamada más** por petición con texto que el
-  diccionario no lee: unos 250 tokens de entrada y 16 de salida. No cambia los
-  cupos; el techo la cuenta por lo gastado de verdad. El peor caso de la reserva del
-  techo no la incluye, y se mide con el examen antes de cobrar.
+  diccionario no lee: unos 250 tokens de entrada y 16 de salida. **Su peor caso va
+  dentro del de las salidas** (`traduccionMicros`, en `core/billing/cost.ts`): una
+  petición puede ser la traducción y los dos intentos, y con un modelo que no apaga
+  el pensamiento los 16 tokens llevan detrás la reserva de 1.024. La reserva del
+  techo y los cupos cuentan las tres llamadas; lo que gasta una salida del cupo no
+  cambia con ningún modelo de la tabla. El techo asienta lo gastado de verdad.
 - **Hay que repetir `pnpm examen:inyecciones --api`**: la marca del dominio ya no
   está en el título sino en `origen`, y el examen lo mira ahí. Sin `--api` pasa.
 - La pantalla (`SalidasPanel`, `Salida`) tiene que leer `origen`, `motivo`,
   `leidoComo` y `aviso`; mientras no lo haga, los títulos salen en llano y sin
   «Sin IA ·».
+  _Nota posterior_: `SalidasPanel` y `Salida` ya no existen; los sustituye la
+  pantalla de Ideas del [ADR 0153](./0153-ideas-es-un-espacio-de-componer.md)
+  (`features/salidas/Ideas.tsx` e `Idea.tsx`), que lee esos cuatro campos.
 
 ## Alternativas descartadas
 

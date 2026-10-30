@@ -43,7 +43,8 @@ vi.mock('@features/arrange/ArrangeCanvas', async () => {
 // aquí lo que se mira es dónde se monta y qué se quita al entrar (adr/0153).
 vi.mock('./componer/diferidos', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Ideas: () => 'Aquí van las ideas',
+  Ideas: ({ origenes = [] }: { origenes?: readonly { nombre: string }[] }) =>
+    `Aquí van las ideas${origenes.map((origen) => `, ${origen.nombre}`).join('')}`,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -1750,7 +1751,8 @@ describe('El espacio de ideas', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Ideas' }));
 
-    expect(screen.getByText('Aquí van las ideas')).toBeVisible();
+    // Con lo escrito, lo que se graba y lo que se sube (adr/0154).
+    expect(screen.getByText('Aquí van las ideas, Grabarla ahora, Subir un audio')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Qué se ve' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Escuchar la canción' })).not.toBeInTheDocument();
   });

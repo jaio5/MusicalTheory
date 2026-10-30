@@ -53,6 +53,7 @@ import {
   type EspecieDeBloque,
   type LeadNote,
   type KeyMode,
+  type PitchClass,
   type SectionRole,
 } from '@core/music';
 
@@ -135,6 +136,18 @@ export interface ArrangementActions {
    * antes, y lo que se apilaba ya venía con los bloques que el modo tira.
    */
   abrirCopia(copia: CopiaDeLaCancion): void;
+  /**
+   * Pone la canción entera en otra tonalidad, **con deshacer detrás**.
+   *
+   * La tonalidad vive en `session-store` y un montaje son grados, así que
+   * cambiarla cambia también todo lo ya escrito: cada bloque suena en la nueva.
+   * Hecho desde la rueda es un gesto que se ve y se deshace volviéndola a pulsar;
+   * hecho desde un botón de otra pantalla —«Poner la canción en Mi mayor», al
+   * revisar un audio (adr/0154)— no, y sin un paso en la pila no había vuelta.
+   * Se apila como abrir una copia: el montaje de antes con los ajustes al lado,
+   * y antes de poner la tonalidad, que la vigilancia del modo traduciría.
+   */
+  cambiarTonalidad(tonalidad: { readonly tonic: PitchClass; readonly mode: KeyMode }): void;
   /**
    * Pasa el montaje al modo pedido, traduciendo cada grado por su función.
    *
@@ -446,6 +459,16 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
           selectedBlockId: null,
           llegoDeOtraPestana: false,
         });
+      },
+      cambiarTonalidad(tonalidad) {
+        const { pinnedKey, bpm, beatsPerBar, actions: sesion } = useSessionStore.getState();
+        const { arrangement, past } = get();
+        const antes: PasoAtras = {
+          ...arrangement,
+          ajustesDeAntes: { pinnedKey, bpm, beatsPerBar },
+        };
+        set({ past: [antes, ...past].slice(0, MAX_UNDO) });
+        sesion.pinKey(tonalidad);
       },
       keepMode(mode) {
         const { arrangement, selectedBlockId } = get();

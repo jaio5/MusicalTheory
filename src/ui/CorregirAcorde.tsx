@@ -9,14 +9,28 @@
  *
  * Lo que decide es de qué acorde se pregunta y en qué orden, y eso vive en el
  * dominio (`bloquesEnDuda`). Aquí solo se pinta.
+ *
+ * Vive en `ui/` y no en el lienzo porque **la usan dos sitios**: el lienzo, con
+ * lo que oye el micro al tocar, e Ideas, con lo que se lee de un audio grabado o
+ * subido antes de pedir nada (adr/0154). Por eso pide lo justo de un acorde —su
+ * identificador, su grado y lo que también pudo ser— y no un bloque entero, y por
+ * eso deja sitio debajo (`children`) para lo que cada uno añade.
  */
 
-import { resolveDegree, type Block, type DegreeSymbol, type KeyMode } from '@core/music';
-import type { PitchClass } from '@core/music';
+import type { ReactNode } from 'react';
+
+import { resolveDegree, type DegreeSymbol, type KeyMode, type PitchClass } from '@core/music';
+
+/** Lo que hace falta saber del acorde que se pregunta. */
+export interface AcordeEnDuda {
+  readonly id: string;
+  readonly degree: DegreeSymbol;
+  readonly alternatives: readonly DegreeSymbol[];
+}
 
 export interface CorregirAcordeProps {
   /** El acorde del que se pregunta, o nulo si no hay ninguno que preguntar. */
-  readonly enDuda: Block | null;
+  readonly enDuda: AcordeEnDuda | null;
   /** Cuántos quedan por resolver, contando este. */
   readonly cuantos: number;
   /** Dónde está, dicho como se busca: «Estrofa, compás 3». */
@@ -24,9 +38,16 @@ export interface CorregirAcordeProps {
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
   /** Cambiarlo por otro de los que el motor consideró. */
-  readonly onCorregir: (blockId: string, degree: DegreeSymbol) => void;
+  readonly onCorregir: (id: string, degree: DegreeSymbol) => void;
   /** Darlo por bueno: deja de preguntar y pasa a valer como escrito. */
-  readonly onConfirmar: (blockId: string) => void;
+  readonly onConfirmar: (id: string) => void;
+  /**
+   * La pregunta, si no es la de siempre. Revisando lo leído de un audio también
+   * se corrige lo que se oyó claro, y ahí «no lo oí claro» sería mentira.
+   */
+  readonly pregunta?: string;
+  /** Lo que va debajo de las opciones: otro acorde de la lista, quitarlo… */
+  readonly children?: ReactNode;
 }
 
 export function CorregirAcorde({
@@ -37,6 +58,8 @@ export function CorregirAcorde({
   mode,
   onCorregir,
   onConfirmar,
+  pregunta = 'No lo oí claro. ¿Era esto?',
+  children,
 }: CorregirAcordeProps) {
   if (enDuda === null) {
     return null;
@@ -48,7 +71,7 @@ export function CorregirAcorde({
       className="border-brass-dim mb-4 rounded-md border border-dashed p-3"
     >
       <h3 className="rotulo">
-        No lo oí claro. ¿Era esto?
+        {pregunta}
         {cuantos > 1 && (
           // Cuántas quedan, para que se vea que esto se acaba. Sin el número,
           // arreglar uno y ver aparecer otro parece que no avanza.
@@ -83,6 +106,7 @@ export function CorregirAcorde({
           </button>
         </li>
       </ul>
+      {children}
     </section>
   );
 }

@@ -271,8 +271,8 @@ export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
  * (`app/api/salidas/inspiracion.ts`, adr/0151).
  *
  * Aparte de `TOKEN_BUDGETS` porque **no es una capacidad que se cobre**: es parte
- * de la misma petición de salidas, ya contada en el cupo, y el techo de gasto la
- * asienta por lo que dice su `usage`. La salida es una etiqueta de un enumerado:
+ * de la misma petición de salidas, y su peor caso va dentro del de las salidas
+ * (`traduccionMicros`); el techo de gasto la asienta por lo que dice su `usage`. La salida es una etiqueta de un enumerado:
  * dieciséis tokens sobran. La entrada la mide un test con las directrices enteras
  * en el peor alfabeto.
  */
@@ -394,8 +394,9 @@ export const MAX_MODEL_ATTEMPTS = 2;
  * Lo que cuesta, como máximo, una petición de esa clase con ese modelo.
  *
  * **Incluye el reintento.** Lo que se cobra del cupo es una petición; lo que se
- * puede llegar a pagar son dos llamadas. Y la reserva para pensar de los modelos
- * que no lo apagan (`presupuestoDe`).
+ * puede llegar a pagar son dos llamadas, y en las salidas tres: antes, la
+ * traducción de las directrices (`traduccionMicros`). Y la reserva para pensar de
+ * los modelos que no lo apagan (`presupuestoDe`).
  */
 /**
  * Un coste en micro-dólares enteros, redondeado hacia arriba.
@@ -408,12 +409,34 @@ function aMicros(coste: number): number {
 }
 
 export function requestCostMicros(feature: AiFeature, modelId: string | undefined): number {
+  // Se redondea cada llamada y no el total: lo que se asienta también va llamada
+  // a llamada (`costeDeUso`).
+  const traduccion = feature === 'salidas' ? traduccionMicros(modelId) : 0;
+  return unaLlamadaMicros(feature, modelId) * MAX_MODEL_ATTEMPTS + traduccion;
+}
+
+/** El peor caso de **una** llamada de esa clase, con su reserva para pensar. */
+function unaLlamadaMicros(feature: AiFeature, modelId: string | undefined): number {
   const price = modeloDe(modelId);
   const budget = presupuestoDe(feature, modelId);
-  const unaLlamada = budget.input * price.inputPerToken + budget.output * price.outputPerToken;
-  // Se redondea cada llamada y no el total, para que `peorLlamadaMicros`, que
-  // divide entre los intentos, siga saliendo entera.
-  return aMicros(unaLlamada) * MAX_MODEL_ATTEMPTS;
+  return aMicros(budget.input * price.inputPerToken + budget.output * price.outputPerToken);
+}
+
+/**
+ * El peor caso de **traducir las directrices a una etiqueta** antes de preguntar
+ * por las salidas (`PRESUPUESTO_DE_LA_INSPIRACION`, adr/0151): una llamada más, que
+ * no se reintenta. Con un modelo que piensa siempre, sus dieciséis tokens de salida
+ * llevan detrás la reserva entera para pensar (`server/ask-model.ts`), y eso es lo
+ * que pesa. Va dentro de `requestCostMicros('salidas')`: una petición de salidas
+ * puede ser la traducción y los dos intentos, y la reserva del techo y los cupos
+ * tienen que contar las tres.
+ */
+export function traduccionMicros(modelId: string | undefined): number {
+  const price = modeloDe(modelId);
+  const salida = PRESUPUESTO_DE_LA_INSPIRACION.output + reservaParaPensar(modelId);
+  return aMicros(
+    PRESUPUESTO_DE_LA_INSPIRACION.input * price.inputPerToken + salida * price.outputPerToken,
+  );
 }
 
 /**
@@ -439,7 +462,8 @@ export function costeDeUso(uso: UsoDelModelo, modelId: string | undefined): numb
  * sin que lo sepamos. El peor caso de una llamada, que es lo que se reservó.
  */
 export function peorLlamadaMicros(feature: AiFeature, modelId: string | undefined): number {
-  return requestCostMicros(feature, modelId) / MAX_MODEL_ATTEMPTS;
+  // La de la clase, no la traducción: es la más cara de las llamadas que hace.
+  return unaLlamadaMicros(feature, modelId);
 }
 
 /**

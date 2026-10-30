@@ -16,7 +16,7 @@ import { esUnBluesAMedias } from './coros';
 import { tuyo } from './especies';
 import { estiramientos } from './estirar';
 import { idiomaDe, PIDEN_LLEGADA, type Idioma } from './idioma';
-import { cuantoCumple } from './inspiracion';
+import { cuantoCumple, cumpleLaInspiracion } from './inspiracion';
 import { encaje, ENCAJE_MINIMO } from './juez/encaje';
 import { esUnaBajada } from './juez/notas-comunes';
 import { otrosFinales } from './otro-final';
@@ -233,7 +233,52 @@ export function salidasPosibles(
         b.prioridad - a.prioridad,
     )
     .slice(0, faltan);
-  return [...conLoPedidoDelante(mode, original, contexto, buenas), ...red].map((c) => c.salida);
+  const pedida = laRedDeLoPedido(mode, original, contexto, buenas, juzgadas);
+  return [
+    ...conLoPedidoDelante(mode, original, contexto, [...buenas, ...pedida]),
+    ...red.filter((c) => !pedida.includes(c)),
+  ].map((c) => c.salida);
+}
+
+/**
+ * Lo que se le perdona al juez por lo que se pidió: diez puntos por debajo del
+ * mínimo (`laRedDeLoPedido`).
+ */
+export const HOLGURA_DE_LO_PEDIDO = 10;
+
+/**
+ * **La red de lo pedido**: si se pidió una inspiración y **ninguna de las buenas la
+ * cumple**, entra la mejor de las que sí la cumplen y se quedaron cerca del mínimo
+ * —sin descarte, y a `HOLGURA_DE_LO_PEDIDO` puntos como mucho—.
+ *
+ * Lo que las deja debajo suele ser justo lo pedido: «tipo Bon Jovi» sobre una
+ * andaluza cierra `VI VII i`, la escalera del rock menor, y el juez le resta que
+ * cierre la andaluza «como un pop»; «más country» sobre `I bVII IV I` pone el V, y le
+ * resta quitar el bVII que hacía tuya la canción. Es teoría correcta con un reparo
+ * que quien pide ya ha decidido, y mejor eso que decir que no se sabe. **Lo que
+ * rompe algo que el juez sabe nombrar** (`descarte`) sigue fuera, y sin
+ * inspiración el menú es el de siempre.
+ */
+function laRedDeLoPedido<C extends CandidataDelMenu & { readonly salida: SalidaPosible }>(
+  mode: KeyMode,
+  original: readonly PathStep[],
+  contexto: ContextoDeSalidas,
+  buenas: readonly C[],
+  juzgadas: readonly C[],
+): C[] {
+  const { inspiracion } = contexto;
+  if (inspiracion === undefined) {
+    return [];
+  }
+  const cumple = (c: C) => cumpleLaInspiracion(mode, original, inspiracion, c.salida);
+  if (buenas.some(cumple)) {
+    return [];
+  }
+  const cerca = juzgadas
+    .filter((c) => c.puntos < ENCAJE_MINIMO && c.puntos >= ENCAJE_MINIMO - HOLGURA_DE_LO_PEDIDO)
+    .filter(cumple)
+    .sort((a, b) => b.puntos - a.puntos || b.prioridad - a.prioridad);
+  return cerca.slice(0, 1);
 }
 
 /**

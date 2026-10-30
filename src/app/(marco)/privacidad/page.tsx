@@ -114,6 +114,11 @@ export default function Privacidad() {
             sitio, ni con cuenta.
           </li>
           <li>
+            <strong className="text-text">Los audios para pedir ideas.</strong> Los audios que subes
+            o grabas para pedir ideas se analizan en tu navegador y no salen de él. A la IA solo
+            viajan los acordes que has revisado.
+          </li>
+          <li>
             <strong className="text-text">Sin cuenta, tu avance y tus ajustes</strong> —la
             tonalidad, el tema, el micrófono elegido, el lienzo de componer— se guardan en tu
             navegador. Son lo que hace funcionar la aplicación, no sirven para nada más y se borran

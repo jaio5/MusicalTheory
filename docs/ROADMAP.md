@@ -162,6 +162,22 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
 - **Cambiar de tonalidad sería el sexto camino.** `circle-of-fifths.ts` ya sabría
   comprobar que la vecina es vecina y que el pivote existe en las dos. Descartado
   por ahora, no para siempre.
+- **Lo que queda de Ideas**
+  ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
+  a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
+  - **Modular**, que es ese sexto camino: sin él, `que-suba` es la dominante de la
+    dominante o un color de tensión, no un cambio de tonalidad, y el `flamenco` en
+    mayor no se cumple nunca; la pantalla lo dice con el aviso.
+  - **Las especies 6 y add9**: hasta que existan, la `bossa` es un jazz con maj7 en
+    la tónica y un ii–V.
+  - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
+    sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.
+  - **El modelo no aporta nada medible al elegir ideas** frente al dominio solo: en
+    el examen de la inspiración el dominio deja 14 de 16 peticiones con alguna que
+    cumple y el modelo 11 de 16 ([MEDIR.md](./MEDIR.md), «4. Ideas»). Donde sí aporta
+    es al **traducir el texto libre** a una etiqueta: 31 de 34 en el ciego frente a
+    22 del diccionario solo. Si elegir con modelo se sigue pagando es una decisión
+    abierta.
 
 ## 3. Que el lienzo llegue hasta donde se compone de verdad
 
@@ -179,13 +195,14 @@ hace, y falta:
 ## 4. Que componer sea un banco de trabajo, y no dos caras
 
 Hecho lo gordo. `/componer` es una pantalla de áreas que se pliegan y se
-arrastran, con tres espacios de trabajo que son **tres maneras de escribir la
-misma canción** —tocando, por bloques y partitura, y ensayando—, cada uno con su
-reparto de fábrica. El porqué está en
+arrastran, con cuatro espacios de trabajo sobre **la misma canción** —tocando,
+por bloques y partitura, Ideas y ensayando—, cada uno con su reparto de fábrica.
+El porqué está en
 [adr/0031](./adr/0031-componer-es-un-banco-de-trabajo.md),
 [adr/0032](./adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md),
 [adr/0033](./adr/0033-el-copiloto-propone-y-no-escribe.md) y
-[adr/0034](./adr/0034-tres-maneras-de-escribir-la-misma-cancion.md).
+[adr/0034](./adr/0034-tres-maneras-de-escribir-la-misma-cancion.md) y
+[adr/0153](./adr/0153-ideas-es-un-espacio-de-componer.md).
 
 Lo que queda, en el orden en que se hace:
 

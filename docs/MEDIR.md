@@ -496,5 +496,36 @@ al continuar una bajada menor y «tipo Bon Jovi» (rock) sobre la andaluza. Ahí
 pantalla dice el aviso (`loQueNoSeCumple`), y lo que mejoraría la cifra es que el
 dominio construyera esas salidas, no que eligiera otro.
 
+**Después de cerrar cinco huecos** (mismo día, otra pasada: 18 llamadas y 0,0024 $):
+
+| Quién elige     | Cumplen la inspiración | Peticiones con alguna que cumple |
+| --------------- | ---------------------- | -------------------------------- |
+| El modelo       | 20 de 36 elegidas      | 11 de 16                         |
+| El dominio solo | 25 de 48               | 14 de 16                         |
+| El menú que vio | 41 de 96               | 14 de 16 (el techo)              |
+
+Lo que se cerró, todo con su test en `inspiracion.test.ts` («los huecos del examen
+de la inspiración») y sin bajar ningún trinquete de los corpus:
+
+- **Blues sobre `I IV V`**: en mayor basta un I7 o un IV7 que ponga la salida (el
+  predicado pedía los dos); `I IV I7` cierra con la firma del blues.
+- **Country sobre `I bVII IV I`**: lo que pide la sensible (`pideLaSensible`) deja de
+  proteger la llegada sin ella de lo tuyo, al construir y al juzgar: sale `I V IV I`.
+- **Funk al continuar un vaivén**: otra vuelta del vamp con su giro, `I7 IV7 bVII7
+I7` (`otraVueltaConElGiro`, en `seguir.ts`), en cualquier vamp de funk.
+- **Metal sobre una bajada menor**: el bII pesa en el metal lo que en su resumen
+  (`neapolitan` de 0,8 a 1) y la frase llega a casa por él.
+- **Rock sobre la andaluza**: `VI VII i` existía con 49 puntos, por el reparo de
+  cerrar la andaluza «como un pop». **La red de lo pedido** (`laRedDeLoPedido`, en
+  `menu.ts`): si ninguna buena cumple la inspiración, entra la mejor que la cumple a
+  diez puntos del mínimo como mucho y sin descarte. Lo mismo deja entrar el `I V IV I`
+  del country, que el juez baja a 49 por quitar el bVII.
+
+Quedan dos: **flamenco en mayor**, que pide modular, y **más alegre sobre `i VI III
+VII`**, que no tiene arreglo honrado: el único acorde menor es tu tónica del compás 1,
+y el catálogo menor no tiene ni el IV dórico ni la tercera de picardía. El modelo no
+eligió la que cumplía en el funk ni en el metal, aunque la tenía delante: ahí el
+dominio solo acierta más que él.
+
 Es una pasada de dieciséis peticiones en Do y La: un cambio de una o dos mueve la
 comparación. Con `--tonos` se repite en otras tonalidades antes de decidir nada.

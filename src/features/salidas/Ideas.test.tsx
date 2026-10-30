@@ -270,8 +270,21 @@ describe('pedir', () => {
     expect(screen.getByText(/^0\/240/)).toBeInTheDocument();
     fireEvent.change(campo, { target: { value: 'a'.repeat(239) } });
     expect(screen.getByText(/^239\/240/)).toHaveTextContent('queda un carácter');
+    fireEvent.change(campo, { target: { value: 'a'.repeat(225) } });
+    expect(screen.getByText(/^225\/240/)).toHaveTextContent('quedan 15 caracteres');
+    // Lejos del tope no avisa: anunciar cada tecla tapaba lo que se escribía.
     fireEvent.change(campo, { target: { value: 'ab' } });
-    expect(screen.getByText(/^2\/240/)).toHaveTextContent('quedan 238 caracteres');
+    expect(screen.getByText(/^2\/240/)).toHaveTextContent(/^2\/240$/);
+  });
+
+  it('los dos grupos de inspiración tienen nombre, y la elegida dice qué es', async () => {
+    pintar();
+    expect(screen.getByRole('group', { name: 'Una sensación' })).toBeInTheDocument();
+    const estilos = screen.getByRole('group', { name: 'Un estilo' });
+    const rock = within(estilos).getAllByRole('button')[0]!;
+    await userEvent.click(rock);
+    // La frase, a la vista y no solo en el `title`.
+    expect(screen.getByText(rock.getAttribute('title')!, { selector: 'p' })).toBeInTheDocument();
   });
 
   it('con dos partes se elige de cuál, y se manda esa con su papel', async () => {

@@ -20,9 +20,11 @@ import {
   inspiracionDeTexto,
   loQueNoSeCumple,
   loQueSeMira,
+  pideLaSensible,
   type InspiracionId,
 } from './inspiracion';
-import { salidasPosibles } from './menu';
+import { HOLGURA_DE_LO_PEDIDO, salidasPosibles } from './menu';
+import { MAX_PATH_STEPS } from './validar';
 import { RUMBO_IDS } from './rumbo';
 import type { PasoPosible, PathKind, PathStep, SalidaPosible } from './tipos';
 
@@ -144,6 +146,22 @@ describe('lo que cumple cada etiqueta', () => {
       ),
     ).toBe(true);
     expect(cumple('blues', 'major', 'I', salida('seguir', 'IV V I', { tuya: 'I' }))).toBe(false);
+  });
+
+  it('blues en mayor: basta un I7 o un IV7 que ponga la salida, aunque lo tuyo vaya en tríadas', () => {
+    // `I IV V` cerrado en un I7: la séptima de dominante en la tónica es la firma.
+    const cierraEnI7 = salida('otro-final', 'I IV I', {
+      pasos: [{}, {}, { especie: 'dominant7' }],
+    });
+    expect(cumple('blues', 'major', 'I IV V', cierraEnI7)).toBe(true);
+    const conIV7 = salida('rearmonizar', 'I IV V', { pasos: [{}, { especie: 'dominant7' }, {}] });
+    expect(cumple('blues', 'major', 'I ii V', conIV7)).toBe(true);
+    // El V7 es el de todas las músicas, y un I7 tuyo no es suyo.
+    const conV7 = salida('rearmonizar', 'I ii V', { pasos: [{}, {}, { especie: 'dominant7' }] });
+    expect(cumple('blues', 'major', 'I IV V', conV7)).toBe(false);
+    // En menor un im7 solo es también del jazz: hacen falta los dos.
+    const im7 = salida('otro-final', 'i iv i', { pasos: [{}, {}, { especie: 'minor7' }] });
+    expect(cumple('blues', 'minor', 'i iv v', im7)).toBe(false);
   });
 
   it('jazz y bossa', () => {
@@ -344,6 +362,102 @@ describe('el menú con lo pedido', () => {
     }
     const menu = salidasPosibles('major', 'retocar', pasos('I V vi IV'), { rumbo: 'otro-final' });
     expect(menu[0]!.path).toBe('otro-final');
+  });
+});
+
+/**
+ * **Los huecos del examen** (`pnpm examen:salidas --api --solo inspiracion`, 30 de
+ * octubre de 2026): en siete de dieciséis peticiones el menú no tenía nada que
+ * cumpliera. Cinco se cierran con teoría; dos no tienen arreglo honrado y se dicen.
+ */
+describe('los huecos del examen de la inspiración', () => {
+  const menuDe = (id: string, kind: PathKind, inspiracion: InspiracionId) => {
+    const caso = CORPUS.find((c) => c.id === id)!;
+    const pedido = conLaInspiracion({ ...caso.contexto, inspiracion });
+    const menu = salidasPosibles(caso.mode, kind, caso.compases, pedido);
+    return {
+      menu,
+      cumplen: menu.filter((s) => cumpleLoPedido(caso.mode, caso.compases, pedido, s)),
+      sinPedir: salidasPosibles(caso.mode, kind, caso.compases, caso.contexto),
+    };
+  };
+  const grados = (s: SalidaPosible) =>
+    s.secciones
+      .filter((seccion) => !seccion.yours)
+      .flatMap((seccion) => seccion.steps.map((paso) => paso.degree))
+      .join(' ');
+
+  it('un blues sobre tres acordes: los cierra en un I7', () => {
+    const { menu, cumplen } = menuDe('tres-acordes', 'retocar', 'blues');
+    expect(cumplen.map(grados)).toContain('I IV I');
+    expect(menu[0]).toBe(cumplen[0]);
+  });
+
+  it('más country sobre un riff mixolidio: el bVII vuelve a ser V', () => {
+    const { menu, cumplen, sinPedir } = menuDe('rock-mixo', 'retocar', 'country');
+    expect(cumplen.map(grados)).toContain('I V IV I');
+    expect(menu[0]).toBe(cumplen[0]);
+    // Sin pedirlo, la llegada sin sensible de lo tuyo se guarda.
+    expect(sinPedir.map(grados)).not.toContain('I V IV I');
+  });
+
+  it('algo funk sobre un vaivén de dos acordes: otra vuelta con el giro del vamp', () => {
+    const { cumplen } = menuDe('dos-acordes', 'continuar', 'funk');
+    const vuelta = cumplen.find((s) => s.nombre.startsWith('Otra vuelta con el giro'))!;
+    expect(grados(vuelta)).toBe('I IV bVII I');
+    const pasosNuevos = vuelta.secciones.at(-1)!.steps;
+    expect(pasosNuevos[2]).toMatchObject({ move: 'vaiven', especie: 'dominant7' });
+  });
+
+  it('heavy metal sobre una bajada menor: llega a casa por el bII', () => {
+    const { cumplen } = menuDe('descenso-menor', 'continuar', 'metal');
+    expect(cumplen.some((s) => grados(s).includes('bII'))).toBe(true);
+  });
+
+  it('rock sobre la andaluza: la escalera VI VII i, de la red de lo pedido', () => {
+    const { menu, cumplen, sinPedir } = menuDe('andaluza', 'continuar', 'rock');
+    expect(cumplen).toHaveLength(1);
+    expect(menu[0]).toBe(cumplen[0]);
+    expect(grados(cumplen[0]!)).toMatch(/VI VII i$/u);
+    // Entra por debajo del mínimo, cerca y sin descarte: el reparo es lo que se pidió.
+    const puntos = cumplen[0]!.encaje!.puntos;
+    expect(puntos).toBeLessThan(50);
+    expect(puntos).toBeGreaterThanOrEqual(50 - HOLGURA_DE_LO_PEDIDO);
+    expect(sinPedir.some((s) => grados(s) === grados(cumplen[0]!))).toBe(false);
+  });
+
+  it('más alegre sobre un eólico y flamenco en mayor no tienen arreglo, y se dice', () => {
+    // En `i VI III VII` el único acorde menor es tu tónica del compás 1, y el
+    // catálogo menor no tiene el IV dórico ni la tercera de picardía.
+    const alegre = menuDe('eolico-pop', 'retocar', 'mas-alegre');
+    expect(alegre.cumplen).toEqual([]);
+    const flamenco = menuDe('pop-eje', 'continuar', 'flamenco');
+    expect(flamenco.cumplen).toEqual([]);
+  });
+});
+
+describe('lo que pide la sensible', () => {
+  it('solo el country, y sin inspiración nada', () => {
+    expect(pideLaSensible({ inspiracion: 'country' })).toBe(true);
+    expect(pideLaSensible({ inspiracion: 'rock' })).toBe(false);
+    expect(pideLaSensible({})).toBe(false);
+  });
+});
+
+describe('otra vuelta de un vamp de funk', () => {
+  const vueltas = (texto: string) =>
+    salidasPosibles('major', 'continuar', pasos(texto), { estilo: 'funk' }).filter((s) =>
+      s.nombre.startsWith('Otra vuelta con el giro'),
+    );
+
+  it('sale en un vamp de funk, también sin pedirlo', () => {
+    expect(vueltas('I IV I IV')).toHaveLength(1);
+  });
+
+  it('no con dos compases, que no dejan vuelta, ni si no cabe en el tope', () => {
+    expect(vueltas('I IV')).toEqual([]);
+    const largo = Array.from({ length: MAX_PATH_STEPS / 2 + 1 }, (_, i) => (i % 2 ? 'IV' : 'I'));
+    expect(vueltas(largo.join(' '))).toEqual([]);
   });
 });
 

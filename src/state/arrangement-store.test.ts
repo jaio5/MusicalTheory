@@ -203,6 +203,29 @@ describe('abrir una copia', () => {
   });
 });
 
+// «Poner la canción en Mi mayor», al revisar un audio (adr/0154), cambia también
+// lo ya escrito: sin un paso en la pila, no había manera de volver.
+describe('poner la canción en otra tonalidad', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ pinnedKey: { tonic: 0, mode: 'major' }, bpm: 120, beatsPerBar: 4 });
+  });
+
+  it('se deshace en un paso, con la tonalidad de antes', () => {
+    const parte = acciones().addPart('Mía');
+    acciones().addBlock(parte, 'I', 4);
+    acciones().addBlock(parte, 'vi', 4);
+    const antes = montaje();
+
+    acciones().cambiarTonalidad({ tonic: 4, mode: 'minor' });
+    expect(useSessionStore.getState().pinnedKey).toEqual({ tonic: 4, mode: 'minor' });
+    expect(selectCanUndo(useArrangementStore.getState())).toBe(true);
+
+    acciones().undo();
+    expect(useSessionStore.getState().pinnedKey).toEqual({ tonic: 0, mode: 'major' });
+    expect(montaje()).toEqual(antes);
+  });
+});
+
 describe('cambiar de modo', () => {
   it('dice cada grado en el modo nuevo en vez de tirarlo', () => {
     const parte = acciones().addPart();

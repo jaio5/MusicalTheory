@@ -34,7 +34,8 @@ import { compasesDe, formasDe, pasosDelTramo, type LoQueFalta } from './formas';
 import { LARGO_DE_UNA_FRASE, type Idioma } from './idioma';
 import { esUnaBajada } from './juez/notas-comunes';
 import type { ParteDeSalida, PathStep } from './tipos';
-import { canFollow, MAX_PATH_STEPS, pulsosDe, saltosDe } from './validar';
+import { destinosDelMovimiento } from './movimientos';
+import { canFollow, esUnVampDeFunk, MAX_PATH_STEPS, pulsosDe, saltosDe } from './validar';
 import { deDominantes, valorDeCierre } from './valor';
 
 /**
@@ -310,7 +311,10 @@ export function continuaciones(id: Idioma, original: readonly PathStep[]): Borra
   const s = loQueSigueDe(id, original);
   // El vamp va delante: si una cadencia construye lo mismo, el nombre que vale es
   // el de ir al IV y volver.
-  const borradores: Borrador[] = [...alCuartoYVuelta(id, original)];
+  const borradores: Borrador[] = [
+    ...alCuartoYVuelta(id, original),
+    ...otraVueltaConElGiro(id, original),
+  ];
   for (const añadir of largosQueCuadran(id, original)) {
     // Sin tope de acordes: el de compases ya lo pone `largosQueCuadran`, dos frases
     // como mucho. Contarlo en acordes dejaba sin frase nueva todo lo que va a dos
@@ -371,6 +375,63 @@ function alCuartoYVuelta(id: Idioma, original: readonly PathStep[]): Borrador[] 
       prioridad: prioridadDe(2.5),
       familia: 'vamp',
       loQueSeAnade: 'otra',
+    },
+  ];
+}
+
+/**
+ * **Otra vuelta de tu vamp de funk, con su giro, que llega a casa**: lo tuyo otra
+ * vez, con la tónica en el último compás y, en el de antes que lo admite, el vecino
+ * sin sensible del giro del vamp (`vaiven`): `I7 IV7 bVII7 I7` detrás de `I7 IV7 I7
+ * IV7`.
+ *
+ * Es lo que se hace al seguir un vamp: no se cierra con un V7–I7, que es la cadencia
+ * que el vamp evita, sino que se repite, se varía y vuelve a casa por el bVII7.
+ * Rearmonizando ya salía; al continuar, el giro no tenía nombre y «algo funk» sobre
+ * un vaivén de dos acordes se quedaba sin nada que lo cumpliera (el examen de las
+ * inspiraciones). Solo en un vamp de funk (`esUnVampDeFunk`), la misma vara que el
+ * giro.
+ */
+function otraVueltaConElGiro(id: Idioma, original: readonly PathStep[]): Borrador[] {
+  // Con menos de tres compases no queda vuelta que repetir: el giro sería todo.
+  if (
+    !esUnVampDeFunk(id.mode, original, id.estilo) ||
+    original.length < 3 ||
+    original.length * 2 > MAX_PATH_STEPS
+  ) {
+    return [];
+  }
+  const largo = original.length;
+  // La vuelta acaba en casa, como pide seguir.
+  const grados = original.map((paso, i) => (i === largo - 1 ? id.tonica : paso.degree));
+  // El giro va en el penúltimo, el que lleva a casa: en un vamp de funk siempre hay
+  // vecino para él —la tónica va al bVII o al IV, y el cuarto al bVII—, porque lo
+  // que le sigue es la tónica.
+  const giro = {
+    i: largo - 2,
+    destino: destinosDelMovimiento(id.mode, grados[largo - 2]!, 'vaiven', {
+      anterior: grados[largo - 3]!,
+      siguiente: id.tonica,
+      vampDeTonica: true,
+    })[0]!,
+  };
+  // Con la especie de lo nuevo en todos: es una frase nueva del vamp, y lo que suena
+  // con séptima en él (`especieNueva`) suena igual en los cuatro compases.
+  const steps = grados.map((grado, i) =>
+    i === giro.i
+      ? paso(giro.destino, original[i]!.beats, 'vaiven', especieNueva(id, giro.destino, 'vaiven'))
+      : paso(grado, original[i]!.beats, null, especieNueva(id, grado, null)),
+  );
+  const dicho = steps.map((p) => p.degree).join(' ');
+  return [
+    {
+      path: 'seguir',
+      partes: [{ name: 'Otra vuelta', yours: false, steps }],
+      nombre: `Otra vuelta con el giro: ${dicho}`,
+      que: `Repite tu vamp con ${giro.destino} en el compás ${giro.i + 1}: un vecino sin sensible que va y vuelve a la ${id.tonica}.`,
+      prioridad: prioridadDe(2.4),
+      familia: 'vamp',
+      loQueSeAnade: 'misma',
     },
   ];
 }

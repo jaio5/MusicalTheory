@@ -56,15 +56,29 @@ import {
   Abriendo,
   Ensayo,
   FretboardPanel,
+  GrabarlaAhora,
   Ideas,
   precargar,
   RotulosDelMastil,
   SessionsPanel,
   SongsPanel,
+  SubirUnAudio,
   TocarParaEscribir,
   usePrecargarEnReposo,
 } from './componer/diferidos';
 import { useArrastreDelBanco, variablesDelBanco } from './componer/use-arrastre-del-banco';
+import type { OrigenDeLaCancion } from '@features/salidas/Ideas';
+
+/**
+ * **A Ideas se llega también con lo que suena** (adr/0154): grabándolo aquí o
+ * subiendo un audio. Los dos se leen en el navegador y se revisan antes de pedir;
+ * su código llega al elegirlos. Fuera del componente, para que sea la misma lista
+ * en cada pintada.
+ */
+const ORIGENES_DE_LA_CANCION: readonly OrigenDeLaCancion[] = [
+  { id: 'grabada', nombre: 'Grabarla ahora', Panel: GrabarlaAhora },
+  { id: 'subida', nombre: 'Subir un audio', Panel: SubirUnAudio },
+];
 
 interface Editor {
   readonly id: EditorDeAbajo;
@@ -953,7 +967,7 @@ export function ComposeScreen() {
             inert={tapadoPorLaRueda}
           >
             <Suspense fallback={<Abriendo que="las ideas" />}>
-              <Ideas />
+              <Ideas origenes={ORIGENES_DE_LA_CANCION} />
             </Suspense>
           </div>
           <div className="relative shrink-0">

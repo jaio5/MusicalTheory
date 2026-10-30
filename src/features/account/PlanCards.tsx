@@ -53,7 +53,7 @@ export const ETIQUETAS: ReadonlyArray<{ capability: Capability; label: string }>
   { capability: 'canciones', label: 'Guardar tus canciones en la cuenta' },
   { capability: 'repaso', label: 'El repaso de lo que fallaste' },
   { capability: 'grado-profesional', label: 'Los seis cursos del Grado Profesional' },
-  { capability: 'salidas', label: 'Salidas de lo que tocas' },
+  { capability: 'salidas', label: 'Ideas para tu canción' },
   { capability: 'profesor-con-progreso', label: 'Un profesor que sabe por dónde vas' },
 ];
 

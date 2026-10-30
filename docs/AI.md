@@ -120,7 +120,7 @@ el glosario o con un aviso que dice que no ha salido (más abajo, en «El profes
 Los 502 quedan para las rutas sin respaldo.
 
 **`plan_required` y `quota_exhausted` llegan con el mensaje ya escrito por la ruta**,
-con el plan y el número concretos: «Las salidas de lo que tocas entran en el plan
+con el plan y el número concretos: «Las ideas para tu canción entran en el plan
 Medio: 9,99 € al mes», «No te quedan preguntas suficientes de las 96 de este mes:
 se renuevan el día uno, y con el plan Medio son 193 al mes». La frase la construye
 `core/billing/messages.ts`, que es la misma que usa la pantalla para pintar el
@@ -430,14 +430,17 @@ del menú al continuar, y el test sigue mirándolo.
 
 Lo que **no** prueba: si el modelo de verdad devuelve versiones que valgan la
 pena. Eso no lo puede decir nada que no sea el modelo. Por eso todo lo que sale de
-ahí lo lleva escrito en su propio texto —en pantalla se lee «Sin IA»— y en
-producción sin proveedor se sigue contestando 503. El modelo de casa **no** se
+ahí lo dice: el profesor en su propio texto —en pantalla se lee «Sin IA»— y las
+ideas con `origen: 'dominio'`. En producción sin proveedor el profesor sigue
+contestando 503; las ideas las contesta el dominio (`sinModelo`, más abajo en «El
+contrato de Ideas»). El modelo de casa **no** se
 marca así: es un modelo generando de verdad, aunque acierte menos.
 
 ## Antes de las puertas: ¿hay quien conteste?
 
-Las dos rutas comprueban `modelAvailable()` **antes de tocar el cupo**, y
-contestan 503 si no hay proveedor ninguno. No es una comprobación de cortesía: `spendAi` cuenta la
+Las dos rutas comprueban `modelAvailable()` **antes de tocar el cupo**. El profesor
+contesta 503 si no hay proveedor ninguno; las ideas siguen por las puertas de la
+cuenta sin tocar el cupo y contesta el dominio (`sinModelo`). No es una comprobación de cortesía: `spendAi` cuenta la
 petición antes de hablar con el modelo, así que sin clave configurada la llamada
 fallaba igual unas líneas más abajo pero la petición ya estaba gastada. Alguien se
 quedaba sin peticiones del mes por una variable de entorno que faltaba.
@@ -1167,7 +1170,9 @@ contra la API, que sigue pendiente.
 **Aunque por delante se llame «grabar un trozo», aquí no sube nada de audio.** La
 aplicación ya sabe qué acorde suena —el motor de croma lo dice y `core/music/capture.ts`
 lo convierte en grados con sus pulsos—, así que grabar es apuntar símbolos. Lo que
-viaja son símbolos: grados, pulsos y los enumerados del contexto.
+viaja son símbolos: grados, pulsos y los enumerados del contexto. Lo mismo con lo
+que se graba o se sube en Ideas: se analiza en el navegador, se revisa, y viajan
+sus grados ([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)).
 
 ### El dominio construye las salidas, y el modelo elige
 
@@ -1329,10 +1334,14 @@ generalización; para volver a medir hace falta un sexto corpus
 de acordes comprobados un porqué falso enseñaría algo falso con autoridad
 ([adr/0011](./adr/0011-versiones-verificadas-contra-el-dominio.md)). Así que
 `conElTextoDelDominio` (`app/api/salidas/salidas.ts`) cambia, antes de validar, lo
-que escribió el modelo por el nombre de la salida y el porqué del juez
+que escribió el modelo por el título en llano de la salida (`tituloEnLlano`, en
+`core/music`: «Sigue y cierra en casa», no «Otra frase: I IV V I») y el porqué del juez
 (`porquesDe`), o por lo que hace la salida si no hay motivo que se sostenga
-(`porqueOLoQueHace`, `server/fake-model.ts`). La marca «Sin IA · » del dominio se
-conserva. El modelo sigue eligiendo cuáles y en qué orden
+(`porqueOLoQueHace`, `server/fake-model.ts`). Lo que construye el dominio solo pasa
+por la misma función. **El título ya no lleva «Sin IA ·»**: quién eligió lo dice
+`origen` —en cada idea y, si todas las eligió el dominio, en la respuesta—
+([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)).
+El modelo sigue eligiendo cuáles y en qué orden
 ([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)).
 
 Antes se dejaba su prosa y `loQueNoEsta` (`features/salidas/contract.ts`) la leía
@@ -1360,6 +1369,50 @@ encima de las tarjetas, con la frase de ese motivo (`features/salidas/textos.ts`
 «La IA no ha dado con nada que encaje», o, si no se le pudo hablar, que se pruebe
 otra vez en un minuto (adr/0151, adr/0153). El cupo ya está gastado —se cobra el intento—, y lo que se le
 debe a quien lo pagó es saber que eso no lo eligió el modelo.
+
+### El contrato de Ideas: rumbo, inspiración y quién contesta
+
+Desde [adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
+la petición dice **qué tenías pensado** y **en qué inspirarte**, y la respuesta dice
+quién eligió y cómo se leyó lo que escribiste:
+
+| Campo         | Va en     | Qué es                                                                                                                                |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `rumbo`       | petición  | Uno de `RUMBOS` (`core/music/salidas/rumbo.ts`). Si viene, decide `kind` (`kindDelRumbo`) y lo que se manda en `kind` no se lee.      |
+| `inspiracion` | petición  | Una etiqueta del catálogo. Elegida, manda; si no, se lee de `directrices`.                                                            |
+| `leidoComo`   | respuesta | Cómo se leyeron tus directrices: la etiqueta, o `ninguna`. **Lo pone siempre el servidor**; el del cuerpo no se lee.                  |
+| `aviso`       | respuesta | Si ninguna de las ideas enseñadas cumple lo pedido, lo que no se cumple (`loQueNoSeCumple`). Se dice en vez de enseñarlas como si sí. |
+| `origen`      | respuesta | `'dominio'` cuando **todas** las eligió el dominio solo, con su `motivo`; cada idea lleva también el suyo (`'modelo'` o `'dominio'`). |
+
+**Leer el texto libre va en tres escalones**, del que no cuesta al que cuesta. El
+contrato (`features/salidas/contract.ts`) lo prueba con el diccionario de `core`
+(`inspiracionDeTexto`), sin modelo. Si no casa, la ruta pregunta antes de la
+pregunta: `traducirInspiracion` (`app/api/salidas/inspiracion.ts`) le pide al
+modelo **una etiqueta de la lista o `ninguna`**, con un esquema que no admite otra
+cosa. Nunca tira —un modelo caído, cortado o que dice algo fuera de la lista es
+`ninguna`— y lo que tiene forma de orden (`tieneFormaDeOrden`) ni siquiera llega:
+se lee `ninguna` sin llamada. Esa llamada cuenta en el techo de gasto como las
+demás.
+
+**`responderConModelo` (`server/ai-route.ts`) tiene dos ganchos** que solo usa
+esta ruta (`SALIDAS_DE_LA_RUTA`, en `app/api/salidas/salidas.ts`):
+
+- **`sinModelo`**: lo que contesta el dominio cuando **no se llama al modelo**
+  aunque quien pide tiene derecho a ello. Sin proveedor (`sin-modelo`), la ruta no
+  se para en el 503: pasa las puertas de la cuenta, el minuto y el cuerpo,
+  comprueba el plan sin gastar nada y contesta el dominio. Sin cupo (`sin-cupo`) o
+  con el techo de gasto (`tope`), `abrirPuertaDeIa` con `conDominio` devuelve el
+  motivo en lugar del 429, y contesta también el dominio. No cuesta nada ni gasta
+  cupo; la respuesta lleva `origen: 'dominio'` y ese `motivo`, y deja el mismo
+  rastro en el registro que un fallo del modelo. Las puertas de la cuenta, del
+  correo y del plan siguen delante: sin plan Medio, el 402 de siempre.
+- **`preparar`**: lo que se le pregunta al modelo **antes** de la pregunta, ya
+  dentro de la puerta y con el gasto contado. Aquí es `conLaInspiracionLeida`, que
+  llama a `traducirInspiracion` cuando hay directrices, no hay inspiración elegida
+  y el diccionario no la leyó.
+
+El examen usa `SALIDAS` sin estos dos ganchos: pregunta por el mismo camino que la
+aplicación, pero mide al modelo y no las puertas.
 
 ### El presupuesto de entrada, sumado de verdad
 

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type ComponentType } from 'react';
 
 import { can, MAX_DIRECTRICES_LENGTH, MAX_SALIDAS_DEGREES } from '@core/billing';
 import {
@@ -139,6 +139,9 @@ const VISTAS = [
   { valor: 'partitura', texto: 'Partitura' },
 ] as const satisfies readonly { valor: VistaDeLasIdeas; texto: string }[];
 
+/** Desde cuántos caracteres por escribir avisa el contador al lector de pantalla. */
+const AVISAR_DESDE = 20;
+
 /** Las sensaciones primero y los estilos después: son dos preguntas distintas. */
 const SENSACIONES = INSPIRACION_IDS.filter((id) => INSPIRACIONES[id].clase === 'sensacion');
 const ESTILOS = INSPIRACION_IDS.filter((id) => INSPIRACIONES[id].clase === 'estilo');
@@ -216,6 +219,10 @@ export function Ideas({
   const [errorDeLaIdea, setErrorDeLaIdea] = useState<SalidaPropuesta | null>(null);
   const [ejemplo, setEjemplo] = useState<SalidaPropuesta | null>(null);
   const [vista, setVista] = useVistaDeLasIdeas();
+  // Los ids de los dos grupos de inspiración: sin espacios, que `aria-labelledby`
+  // parte por ellos y «Una sensación» eran dos ids que no existen.
+  const idSensacion = useId();
+  const idEstilo = useId();
   /**
    * La última idea puesta, y cómo estaba la canción antes. En una referencia porque
    * no se pinta: solo sirve para que **probar otra la sustituya** en vez de
@@ -728,7 +735,11 @@ export function Ideas({
         )}
         {otro !== null && (
           <div data-hueco="analisis-de-la-cancion" className="flex flex-col gap-2">
-            <otro.Panel onLista={setAnalizada} />
+            {/* El panel llega en su trozo (`diferidos.tsx`): mientras, se dice
+                qué viene aquí mismo, sin tapar el resto de Ideas. */}
+            <Suspense fallback={<p className="text-text-muted">Abriendo…</p>}>
+              <otro.Panel onLista={setAnalizada} />
+            </Suspense>
           </div>
         )}
         {otro === null && conAcordes.length > 1 && (
@@ -792,10 +803,17 @@ export function Ideas({
           onChange={(event) => setDirectrices(event.target.value)}
           placeholder="Que suba al final, como una canción de verano"
           hint={
-            <span aria-live="polite" className="tabular-nums">
+            <span className="tabular-nums">
               {directrices.length}/{MAX_DIRECTRICES_LENGTH}
-              <span className="sr-only">
-                {queda === 1 ? ', queda un carácter' : `, quedan ${queda} caracteres`}
+              {/* **Solo avisa cerca del tope.** Anunciando cada tecla, el lector
+                  de pantalla decía «quedan 231 caracteres» encima de lo que se
+                  escribía. La región está montada siempre y se llena al final. */}
+              <span aria-live="polite" className="sr-only">
+                {queda > AVISAR_DESDE
+                  ? ''
+                  : queda === 1
+                    ? ', queda un carácter'
+                    : `, quedan ${queda} caracteres`}
               </span>
             </span>
           }
@@ -808,15 +826,15 @@ export function Ideas({
         </h2>
         {(
           [
-            ['Una sensación', SENSACIONES],
-            ['Un estilo', ESTILOS],
+            ['Una sensación', SENSACIONES, idSensacion],
+            ['Un estilo', ESTILOS, idEstilo],
           ] as const
-        ).map(([rotulo, ids]) => (
+        ).map(([rotulo, ids, idDelRotulo]) => (
           <div key={rotulo} className="flex flex-col gap-2">
-            <span id={`ideas-${rotulo}`} className="rotulo">
+            <span id={idDelRotulo} className="rotulo">
               {rotulo}
             </span>
-            <div role="group" aria-labelledby={`ideas-${rotulo}`} className="flex flex-wrap gap-2">
+            <div role="group" aria-labelledby={idDelRotulo} className="flex flex-wrap gap-2">
               {ids.map((id) => (
                 <Chip
                   key={id}
@@ -832,6 +850,12 @@ export function Ideas({
             </div>
           </div>
         ))}
+        {/* **Qué es la elegida, a la vista.** Solo estaba en el `title`, que no
+            sale con el teclado ni en un teléfono. Montada siempre, para que el
+            lector de pantalla diga la frase al elegir. */}
+        <p aria-live="polite" className="text-text-muted empty:hidden">
+          {inspiracion === null ? '' : INSPIRACIONES[inspiracion].queEs}
+        </p>
       </section>
 
       {/* **En un teléfono, la acción fija abajo**, a todo el ancho: con los chips y

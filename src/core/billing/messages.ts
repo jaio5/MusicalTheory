@@ -17,7 +17,7 @@ import { can, PLANS, priceLabel, type Plan, type PlanId } from './plans';
  * Qué plan hace falta y cuánto cuesta.
  *
  * `what` es el sujeto de la frase y se escribe entero por quien llama —«Las
- * salidas de lo que tocas», «El Grado Profesional»— porque una frase armada a trozos suena a
+ * ideas para tu canción», «El Grado Profesional»— porque una frase armada a trozos suena a
  * formulario.
  *
  * Y por eso hay `plural`: el verbo concuerda con ese sujeto, y estuvo fijo en

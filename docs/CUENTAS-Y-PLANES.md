@@ -34,7 +34,7 @@ coinciden, manda el código y este documento está mal.
 | Repaso de lo que fallaste      | —        | sí      | sí      |
 | Tu canción en este navegador   | sí       | sí      | sí      |
 | Tus canciones en la cuenta     | —        | sí      | sí      |
-| Salidas de lo que tocas        | —        | —       | sí      |
+| Ideas para tu canción          | —        | —       | sí      |
 | El profesor sabe por dónde vas | —        | —       | sí      |
 | Preguntas al profesor al mes   | 15       | 96      | 193     |
 | Preguntas que gasta una salida | —        | —       | 3       |
@@ -356,13 +356,20 @@ lo que gasta una petición = su coste / coste de una pregunta, hacia arriba
 - **El peor caso, no el típico.** Quien quiera gastar gastará el máximo, así que el
   cupo cuadra con el máximo: gastado entero en lo más caro, no pasa del presupuesto.
   Lo garantiza redondear hacia arriba lo que gasta cada petición —una salida cuesta
-  2,01 preguntas y gasta 3—. Calcularlo sobre el gasto medio funciona hasta que
+  2,08 preguntas y gasta 3—. Calcularlo sobre el gasto medio funciona hasta que
   aparece el primer usuario que aprieta.
 - **El tope de salida no es una estimación**: es el `max_tokens` que imponen las
   rutas, leído del mismo sitio que el cálculo. Escritos por separado se separarían.
   **Y en los modelos que no dejan apagar el pensamiento lleva una reserva de 1.024
   tokens para pensar**, que el coste paga entera: lo que piensan se cobra como salida
   y cuenta dentro del tope.
+- **Una tanda de salidas son tres llamadas en el peor caso**: la traducción de tus
+  directrices a una etiqueta (400 tokens de entrada y 16 de salida,
+  `PRESUPUESTO_DE_LA_INSPIRACION`) y los dos intentos. Con un modelo que no apaga el
+  pensamiento, los 16 llevan detrás la reserva entera de 1.024, y es lo que pesa:
+  con Fable 5.1 la traducción sola cuesta 5,6 cts. Va dentro del peor caso de las
+  salidas (`traduccionMicros`), con el que se reserva el techo y se calculan los
+  cupos ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)).
 - **El texto libre se cuenta en su peor alfabeto.** La pregunta y las directrices se
   medían como castellano, a 3,2 caracteres por token: 75 tokens. Con caracteres chinos
   o yi eran hasta 587, y el cupo no los pagaba. Un token es al menos un byte, y el
@@ -381,7 +388,7 @@ Con eso, y los precios de la API a 7 de octubre de 2026 (entrada/salida por mill
 | ------------------------ | ------------------- | ----------------- | --------------- | ----------------- | ------------------- |
 | Pensamiento              | se apaga            | no piensa         | se apaga        | no se apaga       | no se apaga         |
 | Una pregunta al profesor | 1,27 cts            | 0,64 cts          | 3,18 cts        | 6,64 cts          | 16,60 cts           |
-| Una tanda de salidas     | 2,55 cts            | 1,28 cts          | 6,38 cts        | 9,20 cts          | 23,00 cts           |
+| Una tanda de salidas     | 2,65 cts            | 1,32 cts          | 6,62 cts        | 11,44 cts         | 28,60 cts           |
 | Una salida gasta         | 3 preguntas         | 3                 | 3               | 2                 | 2                   |
 | Básico                   | 96/mes · 16/día     | 192 · 31          | 38 · 7          | 18 · 3            | 7 · 2               |
 | Medio                    | 193/mes · 32/día    | 386 · 63          | 77 · 13         | 36 · 6            | 14 · 3              |

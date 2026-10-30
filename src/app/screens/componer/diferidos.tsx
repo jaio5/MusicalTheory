@@ -2,6 +2,8 @@
 
 import { lazy, useEffect, type ComponentType, type LazyExoticComponent } from 'react';
 
+import type { OrigenDeLaCancion } from '@features/salidas/Ideas';
+
 /**
  * **Lo que no se ve al entrar llega después** ([adr/0058](../../../../docs/adr/0058-componer-se-descarga-por-partes.md)).
  *
@@ -21,6 +23,8 @@ const CARGAS = {
   ensayo: () => import('@features/arrange/Ensayo'),
   mastil: () => import('@features/fretboard/FretboardPanel'),
   ideas: () => import('@features/salidas/Ideas'),
+  grabarla: () => import('@features/salidas/GrabarlaAhora'),
+  subirla: () => import('@features/salidas/SubirUnAudio'),
   canciones: () => import('@features/songs/SongsPanel'),
   sesiones: () => import('@features/sessions/SessionsPanel'),
 } as const;
@@ -55,6 +59,20 @@ export const Ensayo = diferido(CARGAS.ensayo, 'Ensayo');
 export const FretboardPanel = diferido(CARGAS.mastil, 'FretboardPanel');
 export const RotulosDelMastil = diferido(CARGAS.mastil, 'RotulosDelMastil');
 export const Ideas = diferido(CARGAS.ideas, 'Ideas');
+/**
+ * Lo mismo para el panel de un origen de Ideas, que recibe `onLista`: sin
+ * propiedades no cabría en `diferido`.
+ */
+function panelDiferido<K extends string, M extends Record<K, OrigenDeLaCancion['Panel']>>(
+  cargar: () => Promise<M>,
+  nombre: K,
+): LazyExoticComponent<OrigenDeLaCancion['Panel']> {
+  return lazy(() => cargar().then((modulo) => ({ default: modulo[nombre] })));
+}
+
+/** Los dos orígenes de Ideas que no son lo escrito (adr/0154): llegan al elegirlos. */
+export const GrabarlaAhora = panelDiferido(CARGAS.grabarla, 'GrabarlaAhora');
+export const SubirUnAudio = panelDiferido(CARGAS.subirla, 'SubirUnAudio');
 export const SongsPanel = diferido(CARGAS.canciones, 'SongsPanel');
 export const SessionsPanel = diferido(CARGAS.sesiones, 'SessionsPanel');
 

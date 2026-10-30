@@ -39,7 +39,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   return responderConModelo(request, {
     limiter,
     error: salidasError,
-    puerta: { feature: 'salidas', loQueEs: 'Las salidas de lo que tocas', plural: true },
+    puerta: { feature: 'salidas', loQueEs: 'Las ideas para tu canción', plural: true },
     parse: parseSalidasRequest,
     // Treinta y un compases y «Continuar» no son «nos falta la progresión».
     porQueNoVale: porQueNoValeLaPeticion,

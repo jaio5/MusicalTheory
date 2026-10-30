@@ -142,7 +142,7 @@ export const PLANS: readonly Plan[] = [
     id: 'medio',
     name: 'Medio',
     claim:
-      'Lo de Básico, las salidas de la IA mientras compones y un profesor que sabe por dónde vas.',
+      'Lo de Básico, ideas de la IA para tu canción mientras compones y un profesor que sabe por dónde vas.',
     monthlyCents: 999,
     capabilities: [
       'profesor',

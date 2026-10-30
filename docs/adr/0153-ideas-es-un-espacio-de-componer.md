@@ -124,9 +124,10 @@ y solo cuando no hay plan.
 - **Queda fuera**: los diagramas de «Acordes nuevos para ti» que proponía el
   diseño (la tablatura ya dice cómo se toca), la melodía propuesta y el «Te quedan
   N hoy» al lado del botón (ya está en la cabecera, `CupoDeIA`).
-- **Los orígenes grabar y subir todavía no existen**: `ComposeScreen` monta `Ideas`
-  sin `origenes`, así que hoy no sale el selector. El hueco está probado con
-  paneles de prueba (`Ideas.test.tsx`).
+- **Los orígenes grabar y subir los llena el
+  [ADR 0154](./0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)**: se leen en el
+  navegador y se revisan antes de pedir. El hueco sigue probado con paneles de
+  prueba (`Ideas.test.tsx`).
 
 ## Alternativas descartadas
 

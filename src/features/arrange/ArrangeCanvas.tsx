@@ -27,7 +27,7 @@ import { Vacio } from '@ui/Vacio';
 
 import { BarraDelLienzo } from './BarraDelLienzo';
 import { ChordEntry } from './ChordEntry';
-import { CorregirAcorde } from './CorregirAcorde';
+import { CorregirAcorde } from '@ui/CorregirAcorde';
 import { FantasmaDeBloque, FantasmaDeSugerencia } from './Fantasmas';
 import { LoElegido } from './LoElegido';
 import { NotaSiguiente } from './NotaSiguiente';

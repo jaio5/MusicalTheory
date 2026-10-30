@@ -19,6 +19,7 @@ export {
   INSPIRACIONES,
   inspiracionDeTexto,
   loQueNoSeCumple,
+  tieneFormaDeOrden,
 } from './inspiracion';
 export { esRumbo, kindDelRumbo, type Rumbo, RUMBO_IDS, RUMBOS } from './rumbo';
 export { formaDeBlues } from './juez/forma';

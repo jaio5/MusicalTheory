@@ -139,7 +139,10 @@ export const STYLES: Readonly<Record<StyleId, StyleDefinition>> = {
       diatonic: 0.8,
       power: 1,
       borrowed: 0.85,
-      neapolitan: 0.8,
+      // El bII es la firma del metal, no un color de paso: con 0,8 costaba lo
+      // bastante para que ninguna frase que sigue llegara a casa por él, y «heavy
+      // metal» detrás de un `i VII VI VII` no tenía nada frigio (adr/0151).
+      neapolitan: 1,
       diminished: 0.6,
       seventh: 0.5,
       suspended: 0.3,

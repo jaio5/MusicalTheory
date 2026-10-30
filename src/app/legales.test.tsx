@@ -107,6 +107,12 @@ describe('la política de privacidad', () => {
     expect(
       screen.getByText(/Lo que oye el micrófono se analiza en tu navegador/),
     ).toBeInTheDocument();
+    // Y lo que se sube o se graba para pedir ideas (adr/0154).
+    expect(
+      screen.getByText(
+        /Los audios que subes o grabas para pedir ideas se analizan en tu navegador y no salen de él/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('dice que se habla con una IA (AI Act, art. 50)', () => {

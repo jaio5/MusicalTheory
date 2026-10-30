@@ -143,6 +143,49 @@ describe('sin modelo o sin cupo, contesta el dominio solo', () => {
 });
 
 describe('lo que vuelve con cada idea', () => {
+  it('el título en llano por todos los caminos del dominio: sin modelo, sin cupo, techo, respaldo y sin clave', async () => {
+    const titulos = async () => {
+      const { body } = await leer(await POST(pedir({ ...CUATRO, kind: 'retocar' })));
+      expect(body.origen).toBe('dominio');
+      return body.versions.map((v) => v.title);
+    };
+    const porCamino: Record<string, string[]> = {};
+
+    hayModelo = false;
+    porCamino['sin-modelo'] = await titulos();
+    hayModelo = true;
+
+    spendAi.mockResolvedValueOnce({ kind: 'cupo', account: { plan: 'medio' }, scope: 'dia' });
+    porCamino['sin-cupo'] = await titulos();
+
+    spendAi.mockResolvedValueOnce({
+      kind: 'tope-global',
+      account: { plan: 'medio' },
+      quien: 'todos',
+      cuando: 'dia',
+    });
+    porCamino['tope'] = await titulos();
+
+    // El modelo no da nada que valga las dos veces: contesta el respaldo.
+    askModel.mockImplementation(async () => ({ versions: [] }));
+    porCamino['respaldo'] = await titulos();
+
+    askModel.mockImplementation(async (input: { sinClave: () => unknown }) => input.sinClave());
+    porCamino['sin-clave'] = await titulos();
+
+    // Antes, sin modelo, sin cupo o con el techo daban el nombre de oficio en grados:
+    // «Su dominante delante, en el 2».
+    for (const [camino, lista] of Object.entries(porCamino)) {
+      expect({ camino, lista }).toEqual({ camino, lista: porCamino['sin-clave'] });
+      for (const titulo of lista) {
+        expect(titulo).not.toMatch(
+          /(?<![\p{L}\d])[b#]?(?:VII|VI|IV|V|III|II|I|vii|vi|iv|iii|ii)°?(?![\p{L}\d])/u,
+        );
+        expect(titulo).not.toMatch(/delante, en el/u);
+      }
+    }
+  });
+
   it('el título en llano, el consejo con acordes, los colores y quién la eligió', async () => {
     const { body } = await leer(await POST(pedir({ ...CUATRO, kind: 'retocar' })));
     const [idea] = body.versions;
