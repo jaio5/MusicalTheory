@@ -62,12 +62,14 @@ Dos pasos y una acción en cada uno (`features/salidas/Ideas.tsx`):
    chips de `RUMBOS` (uno siempre puesto); el texto libre de 240 caracteres con su
    contador; «¿Cómo quieres que suene?», los de `INSPIRACIONES` partidos en
    sensaciones y estilos (uno como mucho, opcional); y **un solo latón**, «Pedir
-   ideas». En un teléfono va fijo abajo. Con la canción en el tope, los rumbos que
+   ideas». Va fijo abajo, en un teléfono y desde el
+   [ADR 0158](./0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md)
+   también en escritorio. Con la canción en el tope, los rumbos que
    añaden no se pintan y se dice por qué (adr/0145).
 2. **Las ideas**: una tarjeta por idea (`Idea.tsx`) con el título y el consejo en
    llano, los chips de color, **tu parte y la idea compás con compás** con lo que
    cambia resaltado, «Escuchar», «Oír la mía», «Usar esta» (`aplicarSalida`, sin
-   cambios) y «Por qué funciona» plegado, con el nombre técnico, el porqué del
+   cambios; de latón solo en la primera y mientras no hay ninguna puesta, adr/0158) y «Por qué funciona» plegado, con el nombre técnico, el porqué del
    juez y la unidad. Encima, un conmutador común —Acordes · Tablatura · Partitura—
    que se recuerda en `localStorage`; la tablatura y la partitura llegan en su
    trozo al elegirlas (`DibujoDeLaIdea.tsx`), con el rasgueo del estilo pedido o

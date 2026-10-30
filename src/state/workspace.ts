@@ -69,8 +69,14 @@ export interface BancoLayout {
   readonly repartos: Readonly<Record<EspacioDeTrabajo, RepartoDeAreas>>;
 }
 
-/** Las medidas, que son las mismas en los cuatro espacios. */
-const MEDIDAS = { izquierda: 20, derecha: 23, alto: 16 } as const;
+/**
+ * Las medidas, que son las mismas en los cuatro espacios.
+ *
+ * **La de la izquierda la pone la rueda de quintas**, que es lo único que vive
+ * ahí: con 20 rem, quitado el relleno, la rueda medía 295 px y sus dianas 41, por
+ * debajo de los 44 de todo lo que se pulsa. Con 22, 327 y 45 (adr/0158).
+ */
+const MEDIDAS = { izquierda: 22, derecha: 23, alto: 16 } as const;
 
 /**
  * Los cuatro repartos de fábrica, y por qué cada uno enseña lo que enseña.
@@ -116,9 +122,15 @@ export const DEFAULT_BANCO: BancoLayout = {
   repartos: REPARTOS_DE_FABRICA,
 };
 
-/** Lo que puede medir cada área, en rem. Fuera de esto no se guarda. */
+/**
+ * Lo que puede medir cada área, en rem. Fuera de esto no se guarda.
+ *
+ * **La izquierda no encoge por debajo de la rueda con dianas de 44**: 318 px de
+ * rueda y 25 de relleno y borde son 21,5 rem (adr/0158). Más estrecha se pliega,
+ * no se encoge, y un reparto guardado más estrecho se lee ya en el tope.
+ */
 export const TOPES_DEL_BANCO = {
-  izquierda: { min: 13, max: 34 },
+  izquierda: { min: 21.5, max: 34 },
   derecha: { min: 15, max: 38 },
   alto: { min: 9, max: 32 },
 } as const;

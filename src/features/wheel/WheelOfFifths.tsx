@@ -47,6 +47,15 @@ export const HOLGURA = 2;
 export const INNER_RADIUS = Math.ceil((DIANA + HOLGURA) / (2 * Math.sin(Math.PI / 12)));
 /** Y el de fuera, una diana y una holgura más allá; su diana acaba en el borde. */
 export const RING_RADIUS = INNER_RADIUS + DIANA + HOLGURA;
+
+/**
+ * Lo que mide en pantalla una diana con la rueda a ese ancho, en píxeles. Lo usan
+ * las pruebas de las columnas donde vive la rueda, que tienen que dejarla en 44
+ * (`docs/ESTILO.md`, adr/0158).
+ */
+export function dianaEnPantalla(anchoDeLaRueda: number): number {
+  return (anchoDeLaRueda * DIANA) / SIZE;
+}
 const INNER_SCALE = INNER_RADIUS / RING_RADIUS;
 
 /**

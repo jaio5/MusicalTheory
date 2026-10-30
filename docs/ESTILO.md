@@ -79,10 +79,13 @@ diagramas grandes, y el significado de un color al lado del color.
   36 unidades del lienzo de 260 en los dos anillos —el de dentro se agranda lo
   que su escala le quita—, que es lo máximo que cabe sin que se pisen, y lo que
   se ve es un disco más pequeño dentro. En pantalla, la diana mide `36 × ancho de
-la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfono
-  de 390 pasa en todas partes** (44 a 50 px) **y en uno de 320 no puede** (35 a
-  41): dos anillos de doce que comparten ángulo no caben en 288 px con dianas de 44. Tampoco en la columna de componer de escritorio (41), que con su relleno
-  deja la rueda en 295.
+la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas donde
+  vive se miden por ella**: el área de la tonalidad de componer mide 22 rem y no
+  baja de 21,5, y la de al lado del profesor no baja de 22,5. Medido: 45 px en el
+  banco de componer y en el profesor desde 1024, de 46 a 53 en el repaso, y de 44 a
+  50 en un teléfono de 390. **En uno de 320 no puede** (35 a 41): dos anillos de
+  doce que comparten ángulo no caben en 288 px con dianas de 44, y es la única
+  excepción ([adr/0158](./adr/0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md)).
 - **Con el dedo, lo que se arrastra se sujeta primero (300 ms);
   `touch-action: none` solo en lo que no tiene eje que ceder.** Siete `none` pensados
   para el ratón dejaban la tira de acordes sin desplazarse en un teléfono

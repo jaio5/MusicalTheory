@@ -348,6 +348,16 @@ describe('pedir', () => {
     expect(screen.getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
   });
 
+  it('«Pedir ideas» va fijo abajo en todos los anchos, no solo en un teléfono', () => {
+    pintar();
+    // jsdom no mide: se mira que la caja de la acción pida quedarse fija sin
+    // variante de ancho delante (adr/0158).
+    const caja = screen.getByRole('button', { name: 'Pedir ideas' }).parentElement!;
+    const clases = caja.className.split(/\s+/);
+    expect(clases).toEqual(expect.arrayContaining(['sticky', 'bottom-0', 'border-t']));
+    expect(clases.filter((clase) => clase.includes(':sticky'))).toEqual([]);
+  });
+
   it('lo que se manda se dice, plegado al pie', () => {
     pintar();
 
@@ -705,6 +715,20 @@ describe('las ideas', () => {
     await userEvent.click(within(seguir).getByRole('button', { name: 'Deshacer' }));
     expect(useArrangementStore.getState().arrangement).toBe(antes);
     expect(within(seguir).getByRole('button', { name: 'Usar esta' })).toBeInTheDocument();
+  });
+
+  it('un solo latón: el «Usar esta» de la primera, y ninguno con una ya puesta', async () => {
+    await llegan({ versions: [OTRO_FINAL, SEGUIR] });
+    // El relleno de latón es la firma de la acción principal (adr/0142, adr/0158).
+    const laton = (boton: HTMLElement) => /(^|\s)bg-brass(\s|$)/.test(boton.className);
+    const usar = () => screen.getAllByRole('button', { name: 'Usar esta' });
+
+    expect(usar().map(laton)).toEqual([true, false]);
+
+    await userEvent.click(usar()[1]!);
+    // La que queda sigue siendo un botón, en contorno: la acción ya está hecha.
+    expect(usar().map(laton)).toEqual([false]);
+    expect(screen.getAllByRole('button').filter(laton)).toEqual([]);
   });
 
   it('si debajo de la melodía han cambiado acordes, se dice', async () => {

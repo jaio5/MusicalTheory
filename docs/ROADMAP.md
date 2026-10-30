@@ -291,10 +291,10 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 - **Trastes igual de anchos.** En una guitarra se estrechan hacia el puente. Se
   queda así a propósito: el diagrama se lee mejor.
 
-- **Las dianas de la rueda, fuera de la portada.** Valen 44 px o más en la
-  portada ([adr/0074](./adr/0074-la-diana-de-la-rueda-sale-de-una-cuenta.md)); en
-  el panel de componer del teléfono y en la columna de escritorio salen en 41 px, y
-  a 320 de ventana no se puede pasar de 38.
+- **Las dianas de la rueda, en un teléfono de 320.** Valen 44 px o más en todas
+  partes desde 390 de ancho
+  ([adr/0158](./adr/0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md));
+  a 320 de ventana no se puede pasar de 41.
 - **Sin plan, el repaso no apunta lo fallado**, y el texto ya lo dice. Falta que
   decida el usuario si debería apuntarse.
 - **`lectura` entre 768 y 1023** deja el `aside` en unos 200 px

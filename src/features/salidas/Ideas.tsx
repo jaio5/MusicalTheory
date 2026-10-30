@@ -639,6 +639,9 @@ export function Ideas({
                   compas={sonando?.step ?? null}
                   suenaLaTuya={sonando?.cual === 'mia' && sonando.desde === propuesta}
                   puesta={puesta?.propuesta === propuesta}
+                  // La primera es la que el dominio pone delante por lo que
+                  // pides; con una ya puesta, la acción está hecha y no hay latón.
+                  destacada={indice === 0 && puesta === null}
                   error={errorDeLaIdea === propuesta ? NO_CABEN_LAS_PARTES : null}
                   onEscuchar={() => void escuchar(propuesta, propuesta.steps)}
                   onOirLaTuya={() => void escuchar('mia', llegado.peticion.progression, propuesta)}
@@ -858,9 +861,12 @@ export function Ideas({
         </p>
       </section>
 
-      {/* **En un teléfono, la acción fija abajo**, a todo el ancho: con los chips y
-          el texto, «Pedir ideas» se quedaba debajo del pliegue. */}
-      <div className="bg-background border-border flex flex-col gap-2 max-lg:sticky max-lg:bottom-0 max-lg:border-t max-lg:py-3">
+      {/* **La acción, fija abajo en todos los anchos** (adr/0153, adr/0158): con
+          los chips y el texto, «Pedir ideas» se quedaba debajo del pliegue en un
+          teléfono y también a 1440 × 900, detrás de diecisiete estilos. Fija, se
+          ve sin desplazarse sea cual sea el alto, la canción o lo elegido; cuando
+          se llega a su sitio, se queda en él. */}
+      <div className="bg-background border-border sticky bottom-0 flex flex-col gap-2 border-t py-3">
         {accion}
         {error !== null && (
           <p

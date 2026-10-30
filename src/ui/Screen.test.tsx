@@ -82,7 +82,7 @@ describe('El marco de pantalla', () => {
     const principal = screen.getByText('la pregunta');
     expect(principal.compareDocumentPosition(lado) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(lado.parentElement!.className).toContain(
-      'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]',
+      'lg:grid-cols-[minmax(0,1fr)_minmax(22.5rem,32%)]',
     );
   });
 

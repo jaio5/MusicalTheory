@@ -38,6 +38,12 @@ export interface IdeaProps {
   readonly suenaLaTuya: boolean;
   /** Si esta es la que está puesta en la canción. */
   readonly puesta: boolean;
+  /**
+   * Si su «Usar esta» es **el latón de la pantalla**: el de la primera, que es la
+   * que el dominio pone delante por lo que pides, y solo mientras no hay ninguna
+   * puesta (adr/0158). Las demás lo llevan en contorno.
+   */
+  readonly destacada?: boolean;
   /** Lo que ha salido mal al usarla, dicho en la tarjeta. */
   readonly error: string | null;
   /**
@@ -71,6 +77,7 @@ export function Idea({
   compas,
   suenaLaTuya,
   puesta,
+  destacada = false,
   error,
   ejemplo = false,
   onEscuchar,
@@ -201,7 +208,15 @@ export function Idea({
             </Button>
           </p>
         ) : (
-          <Button tamano="compacto" onClick={onUsar} className="max-sm:w-full sm:self-start">
+          // **Un latón por pantalla, no uno por tarjeta** (adr/0142, adr/0158): tres
+          // rellenos seguidos son tres acciones principales, o sea ninguna. Lleva
+          // el latón la que va delante; las demás, el mismo botón en contorno.
+          <Button
+            variant={destacada ? 'primary' : 'quiet'}
+            tamano="compacto"
+            onClick={onUsar}
+            className="max-sm:w-full sm:self-start"
+          >
             Usar esta
           </Button>
         )}

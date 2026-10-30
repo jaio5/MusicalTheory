@@ -98,6 +98,10 @@ fichero nuevo y también si uno de la lista ya cumple, para que se borre.
   sesenta palabras. Suben al cuerpo, `coherencia.test.ts` mira ahora cualquier
   etiqueta pequeña con una frase escrita (un punto que cierra o seis palabras), y
   lo que sale de una variable lo miden en lo pintado las pruebas de esas dos listas.
+- **Revisado el 30-10-2026: tres «Usar esta» de latón en Ideas**, uno por tarjeta,
+  pasaban el test porque cada uno es un `ui/Button`. La regla dice una acción, no
+  un componente: lleva el latón el de la primera idea y los demás van en contorno
+  ([ADR 0158](./0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md)).
 
 ## Alternativas descartadas
 

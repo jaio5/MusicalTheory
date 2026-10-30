@@ -50,7 +50,7 @@ export type Ancho = keyof typeof ANCHOS;
  * Las dos columnas cuando hay algo que va al lado.
  *
  * Con `completo`, lo de al lado es una columna que acompaña —una tercera parte
- * del ancho, nunca menos de 20 rem—; con `lectura`, lo principal se queda en
+ * del ancho, nunca menos de 22,5 rem por la rueda—; con `lectura`, lo principal se queda en
  * **lo que mide**, hasta la medida de lectura (`fit-content`), y lo de al lado se
  * lleva lo que sobre. Con una columna fija de 44 rem, un formulario de 28 dejaba
  * dieciséis de negro entre él y lo que lo acompaña.
@@ -62,7 +62,10 @@ export type Ancho = keyof typeof ANCHOS;
  */
 const CON_LADO: Readonly<Record<Ancho, string>> = {
   lectura: 'md:grid-cols-[fit-content(44rem)_minmax(0,1fr)]',
-  completo: 'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]',
+  // **22,5 rem por la rueda del profesor**, que es el único `completo` con lado:
+  // con 20, a 1024 px la columna dejaba la rueda en 286 px y sus dianas en 40
+  // (adr/0158). Con 22,5 queda en 326 y 45.
+  completo: 'lg:grid-cols-[minmax(0,1fr)_minmax(22.5rem,32%)]',
 };
 
 /**
