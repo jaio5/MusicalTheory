@@ -75,9 +75,16 @@ describe('si la unidad se escribe en una tonalidad', () => {
       const cambia = TONALIDADES.some(
         ([tonica, modo]) => respuestas(kind, tonica, modo) !== respuestas(kind, 0, modo),
       );
-      expect(escribeEnTonalidad({ id: kind, title: kind, kind: 'ear', ear: kind, xp: 0 })).toBe(
-        cambia,
-      );
+      expect(
+        escribeEnTonalidad({
+          id: kind,
+          title: kind,
+          kind: 'ear',
+          ear: kind,
+          xp: 0,
+          asignatura: 'armonia',
+        }),
+      ).toBe(cambia);
     }
   });
 });

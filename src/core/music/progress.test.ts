@@ -395,7 +395,10 @@ describe('missQuestion y hitQuestion', () => {
     progress = hitQuestion(progress, 'e1-grados', 1, '2026-07-30');
     expect(isUnitCracked(progress.review, 'e1-grados', '2026-07-30')).toBe(false);
 
-    progress = hitQuestion(progress, 'e1-grados', 1, '2026-07-31');
+    // Y sale al acertarla una vez por espera: la última, a las cinco semanas.
+    for (let acierto = 1; acierto < MASTERED_HITS; acierto += 1) {
+      progress = hitQuestion(progress, 'e1-grados', 1, '2026-07-31');
+    }
     expect(progress.review).toHaveLength(0);
   });
 

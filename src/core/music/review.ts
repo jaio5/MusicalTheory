@@ -31,27 +31,56 @@ export type ReviewQueue = readonly ReviewItem[];
 export const EMPTY_REVIEW: ReviewQueue = [];
 
 /**
- * Cuántos días hay que esperar según los aciertos que lleve.
+ * Cuántos días se espera tras cada acierto: 1, 3, 7, 16 y 35.
  *
- * Dos pasos y fuera, no siete. Una cola de siete pasos necesita meses de
- * constancia para vaciarse, y una cola que no se vacía nunca deja de ser un
- * repaso y pasa a ser una deuda. Con dos pasos —hoy y mañana— el efecto se nota
- * y se puede llegar a tenerlo todo limpio, que es lo que hace que apetezca.
+ * **Espaciado de verdad**, y no los [0, 1] de antes. Con dos pasos —hoy y
+ * mañana— la pregunta salía de la cola al segundo día, y a la semana no volvía
+ * nada: era repasar, no recordar. Cada acierto alarga la espera más o menos al
+ * doble, que es lo que mide la investigación de la práctica espaciada (Cepeda y
+ * otros, 2006; la *half-life regression* de Duolingo, Settles y Meeder, 2016): lo
+ * que se recuerda tras una espera larga se recuerda más tiempo.
+ *
+ * El argumento de antes —«una cola que no se vacía es una deuda»— sigue valiendo,
+ * y se resuelve con un **tope diario** (`REPASO_DIARIO`), no acortando la espera.
+ * El porqué y las alternativas, en
+ * [adr/0162](../../../docs/adr/0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md).
  */
-const REVIEW_INTERVALS: readonly number[] = [0, 1];
+export const REVIEW_INTERVALS: readonly number[] = [1, 3, 7, 16, 35];
 
-/** Con estos aciertos seguidos, la pregunta sale de la cola. */
-export const MASTERED_HITS = REVIEW_INTERVALS.length;
+/**
+ * La espera según los aciertos que lleve: lo recién fallado, ninguna —toca hoy,
+ * como siempre—, y después las de `REVIEW_INTERVALS`.
+ */
+const ESPERAS: readonly number[] = [0, ...REVIEW_INTERVALS];
+
+/**
+ * Con estos aciertos seguidos, la pregunta sale de la cola: uno por cada espera,
+ * el último después de cinco semanas.
+ *
+ * Lo guardado con los dos pasos de antes sigue valiendo: un acierto de entonces
+ * es el primero de ahora, y la pregunta vuelve al día siguiente como esperaba.
+ */
+export const MASTERED_HITS = ESPERAS.length;
 
 /**
  * Tope de la cola.
  *
  * Sin tope, quien contesta a bulto durante un mes acumula cientos de preguntas
  * pendientes y el repaso se vuelve imposible de terminar. Al pasarse, se suelta
- * lo más viejo: lo que fallaste hace tres semanas ya no dice nada sobre lo que
- * te cuesta hoy.
+ * lo más viejo. Con la espera larga, una pregunta vive en la cola unos dos meses
+ * (1 + 3 + 7 + 16 + 35 días), y por eso el tope subió de 60 a 150: con 60, quien
+ * falla cinco al día perdía a las dos semanas lo que estaba a medio aprender.
  */
-export const REVIEW_LIMIT = 60;
+export const REVIEW_LIMIT = 150;
+
+/**
+ * Cuántas preguntas de la cola se repasan como mucho en un día.
+ *
+ * Es lo que deja que la espera sea larga sin que el repaso pese: un día de vuelta
+ * tras una semana fuera no son cuarenta preguntas, son diez, y las demás esperan
+ * a mañana —lo más viejo primero—.
+ */
+export const REPASO_DIARIO = 10;
 
 function isSame(item: ReviewItem, unitId: string, index: number): boolean {
   return item.unitId === unitId && item.index === index;
@@ -103,7 +132,7 @@ export function recordHit(
 /** Si a esa pregunta le toca hoy. */
 export function isDue(item: ReviewItem, day: string): boolean {
   /* v8 ignore next -- el indice va recortado al ultimo de la lista, asi que siempre hay espera */
-  const wait = REVIEW_INTERVALS[Math.min(item.hits, REVIEW_INTERVALS.length - 1)] ?? 0;
+  const wait = ESPERAS[Math.min(item.hits, ESPERAS.length - 1)] ?? 0;
   const gap = daysBetween(item.seenOn, day);
   // Una fecha imposible no puede dejar una pregunta atrapada para siempre: si no
   // se puede calcular la espera, toca.
@@ -122,6 +151,26 @@ export function dueReview(queue: ReviewQueue, day: string): readonly ReviewItem[
   return [...queue]
     .filter((item) => isDue(item, day))
     .sort((a, b) => (a.seenOn === b.seenOn ? a.index - b.index : a.seenOn < b.seenOn ? -1 : 1));
+}
+
+/**
+ * Lo que toca repasar hoy **sin pasar del tope diario**: lo más viejo primero, y
+ * solo lo que quede del tope.
+ *
+ * Lo ya repasado hoy se cuenta en la propia cola: es lo acertado hoy que sigue
+ * dentro (`seenOn` de hoy y algún acierto). Lo que salió de la cola hoy por
+ * dominarlo no se cuenta, y lo fallado hoy tampoco —un fallo de una lección se
+ * apunta igual y no es un repaso—: el tope deja pasar alguna de más, nunca de
+ * menos. Guardar un contador aparte daría otro número que subir y validar
+ * (adr/0116) por una diferencia de dos o tres preguntas.
+ */
+export function repasoDeHoy(
+  queue: ReviewQueue,
+  day: string,
+  tope: number = REPASO_DIARIO,
+): readonly ReviewItem[] {
+  const hechasHoy = queue.filter((item) => item.seenOn === day && item.hits > 0).length;
+  return dueReview(queue, day).slice(0, Math.max(0, tope - hechasHoy));
 }
 
 /**

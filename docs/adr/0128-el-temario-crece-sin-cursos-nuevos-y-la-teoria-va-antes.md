@@ -3,6 +3,12 @@
 Fecha: 2026-10-15 · Estado: aceptada · Completa:
 [ADR 0096](./0096-el-temario-sigue-al-conservatorio.md)
 
+> El reparto del Profesional por cursos lo cambia
+> [ADR 0160](./0160-cada-unidad-dice-su-asignatura-y-el-profesional-sigue-al-decreto.md):
+> 1.º y 2.º Lenguaje Musical, 3.º y 4.º Armonía, 5.º y 6.º Análisis y Guitarra. La
+> regla de orden de este ADR sigue mandando, y fue la que decidió dónde iba cada
+> unidad cuando la propuesta del decreto chocaba con ella.
+
 ## Contexto
 
 El temario de [ADR 0096](./0096-el-temario-sigue-al-conservatorio.md) eran 41

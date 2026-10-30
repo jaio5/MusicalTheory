@@ -1,0 +1,47 @@
+/**
+ * La lección de tres partes: los tipos, el generador y cómo se hace una lección.
+ *
+ * El índice nombra cada export, como el de `salidas/`: `@core/music` hace
+ * `export *` de aquí, y así se ve de un vistazo qué sale y qué se queda dentro.
+ */
+
+export {
+  MOMENTOS,
+  NOMBRE_DEL_MOMENTO,
+  type Cantar,
+  type DictadoRitmico,
+  type Ejercicio,
+  type Elegir,
+  type Emparejar,
+  type EscucharYElegir,
+  type Leccion,
+  type LeerPentagrama,
+  type LoQuePide,
+  type MarcarMastil,
+  type Momento,
+  type Ordenar,
+  type Origen,
+  type Paso,
+  type PasoDeEjercicio,
+  type Tarjeta,
+  type TipoDeEjercicio,
+  type Tocar,
+  type VerdaderoOFalso,
+} from './tipos';
+export { companeras, intercalar, leccionesDeLaUnidad, NOTAS_POR_TRAMO } from './generar';
+export { fichasBarajadas, TOLERANCIA_AL_CANTAR } from './derivar';
+export {
+  avanceDeLaLeccion,
+  comprobar,
+  empezarLeccion,
+  leccionCompleta,
+  leccionTerminada,
+  loQuePide,
+  otraCara,
+  pasoActual,
+  saltarLosQuePiden,
+  seguir,
+  type ConPasos,
+  type EnLaLeccion,
+  type Respuesta,
+} from './en-la-leccion';

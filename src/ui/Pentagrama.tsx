@@ -1,7 +1,9 @@
 import {
   describirPentagrama,
+  figuraDe,
   pasoDeLaArmadura,
   pasoEnElPentagrama,
+  type Golpe,
   type PentagramaDibujado,
 } from '@core/music';
 
@@ -13,6 +15,7 @@ import {
   ESPACIO_CLAVE,
   PUNTOS_DE_FA,
 } from './clef';
+import * as G from './grabado';
 
 /** Medio espacio: lo que sube una nota de una línea al espacio de encima. */
 const PASO = 6;
@@ -219,6 +222,455 @@ export function Pentagrama({
           </g>
         );
       })}
+    </svg>
+  );
+}
+
+/*
+  ─── El ritmo: figuras sueltas sobre una línea ───
+
+  El dictado rítmico se escribe como en los métodos de Lenguaje Musical: en una
+  sola línea, sin clave ni alturas, porque lo que se pregunta es cuánto dura cada
+  cosa y no dónde está. Las medidas son las del grabado de la casa (`ui/grabado`),
+  así que una negra mide aquí lo mismo que en la partitura de componer.
+*/
+
+/** Dónde va la línea: debajo de lo que sube la plica y por encima de las marcas. */
+const Y_LINEA = G.PLICA_LARGO + 10;
+const ALTO_RITMO = Y_LINEA + 26;
+/** Una figura sola no lleva marca debajo: le basta con lo que baja el silencio de negra. */
+const ALTO_FIGURA = Y_LINEA + 20;
+/** Lo que ocupa una negra a lo ancho; las figuras cortas no bajan de `ANCHO_MINIMO`. */
+const ANCHO_NEGRA = 34;
+const ANCHO_MINIMO = 22;
+const MARGEN_RITMO = 10;
+/** Lo que avanza cada golpe dentro de una ficha, dure lo que dure (el puntillo cabe). */
+const ANCHO_EN_FICHA = (golpe: Golpe) => (figuraDe(golpe.negras).punto ? 26 : 20);
+
+/** Una celda de ritmo: los golpes que van juntos y cómo se llaman. */
+export interface CeldaDeRitmo {
+  readonly golpes: readonly Golpe[];
+  /** «dos corcheas», «silencio de negra»: lo que dice el lector de pantalla. */
+  readonly nombre: string;
+  /** Ya corregida: bien o mal, con forma además de color. */
+  readonly marca?: 'bien' | 'mal';
+}
+
+/** Un tercio de negra es una corchea de tresillo: se escribe como corchea con su tres. */
+function esDeTresillo(negras: number): boolean {
+  return Math.abs(negras - 1 / 3) < 1e-6;
+}
+
+function anchoDe(golpe: Golpe): number {
+  return Math.max(ANCHO_MINIMO, golpe.negras * ANCHO_NEGRA);
+}
+
+/** Lo que dibuja cada golpe: lo de `figuraDe`, con el tresillo leído como corchea. */
+function rasgos(negras: number) {
+  if (esDeTresillo(negras)) {
+    return { hueca: false, plica: true, corchetes: 1, punto: false };
+  }
+  const { hueca, plica, corchetes, punto } = figuraDe(negras);
+  return { hueca, plica, corchetes, punto };
+}
+
+/**
+ * Los golpes de una celda, colocados: dónde va cada cabeza y qué golpes se unen
+ * con barra. Se barran los que suenan seguidos y duran menos de una negra, que es
+ * como se escribe una parte partida (dos corcheas, un tresillo); uno solo lleva
+ * su corchete.
+ */
+function colocarCelda(golpes: readonly Golpe[], desde: number, ancho = anchoDe) {
+  let x = desde;
+  const colocados = golpes.map((golpe) => {
+    const cabeza = x + G.CABEZA_MEDIO_ANCHO + 2;
+    x += ancho(golpe);
+    return { golpe, x: cabeza };
+  });
+  const barrados: number[][] = [];
+  let tramo: number[] = [];
+  colocados.forEach(({ golpe }, indice) => {
+    if (golpe.suena && golpe.negras < 1) {
+      tramo.push(indice);
+      return;
+    }
+    barrados.push(tramo);
+    tramo = [];
+  });
+  barrados.push(tramo);
+  return { colocados, barras: barrados.filter((grupo) => grupo.length > 1), hasta: x };
+}
+
+function SilencioDeRitmo({ negras, x }: { readonly negras: number; readonly x: number }) {
+  const y = (paso: number) => Y_LINEA - (paso - 4) * G.PASO;
+  const { punto } = figuraDe(negras);
+  const base = punto ? (negras * 2) / 3 : negras;
+  return (
+    <g data-silencio={negras} fill="currentColor" stroke="currentColor">
+      {base >= 4 && <rect x={x - 6} y={Y_LINEA} width={12} height={G.PASO * 0.9} stroke="none" />}
+      {base === 2 && (
+        <rect x={x - 6} y={Y_LINEA - G.PASO * 0.9} width={12} height={G.PASO * 0.9} stroke="none" />
+      )}
+      {base === 1 && (
+        <path
+          d={`M ${x - 2} ${y(7)} L ${x + 3} ${y(5.5)} L ${x - 2} ${y(4)} L ${x + 3} ${y(2.5)} Q ${x - 5} ${y(2.5)} ${x} ${y(1)}`}
+          fill="none"
+          strokeWidth={2.2}
+          strokeLinejoin="round"
+        />
+      )}
+      {base <= 0.5 && (
+        <>
+          <circle cx={x - 2} cy={y(5)} r={2.2} stroke="none" />
+          {base <= 0.25 && <circle cx={x - 4} cy={y(3)} r={2.2} stroke="none" />}
+          <path
+            d={`M ${x - 2} ${y(5) + 1} Q ${x + 1} ${y(5) + 2} ${x + 3} ${y(5.5)} L ${x - 1} ${y(base <= 0.25 ? 0 : 2)}`}
+            fill="none"
+            strokeWidth={1.4}
+          />
+        </>
+      )}
+      {punto && <circle cx={x + 9} cy={y(5)} r={1.6} stroke="none" />}
+    </g>
+  );
+}
+
+/** Una celda dibujada: cabezas, plicas, corchetes o barras, silencios y su tres. */
+function CeldaDibujada({
+  golpes,
+  desde,
+  ancho,
+}: {
+  readonly golpes: readonly Golpe[];
+  readonly desde: number;
+  readonly ancho?: (golpe: Golpe) => number;
+}) {
+  const { colocados, barras } = colocarCelda(golpes, desde, ancho);
+  const barrado = new Set(barras.flat());
+  const finPlica = Y_LINEA - G.PLICA_LARGO;
+  const xPlica = (x: number) => x + G.CABEZA_MEDIO_ANCHO;
+
+  return (
+    <>
+      {colocados.map(({ golpe, x }, indice) => {
+        if (!golpe.suena) {
+          return <SilencioDeRitmo key={indice} negras={golpe.negras} x={x} />;
+        }
+        const { hueca, plica, corchetes, punto } = rasgos(golpe.negras);
+        return (
+          <g key={indice} data-golpe={golpe.negras}>
+            <ellipse
+              cx={x}
+              cy={Y_LINEA}
+              rx={G.CABEZA_RX}
+              ry={G.CABEZA_RY}
+              transform={`rotate(-${G.INCLINACION} ${x} ${Y_LINEA})`}
+              fill={hueca ? 'none' : 'currentColor'}
+              stroke="currentColor"
+              strokeWidth={hueca ? 1.6 : 1}
+            />
+            {punto && (
+              <circle
+                cx={x + G.CABEZA_MEDIO_ANCHO + 5}
+                cy={Y_LINEA - 3}
+                r={1.6}
+                fill="currentColor"
+              />
+            )}
+            {plica && (
+              <line
+                x1={xPlica(x)}
+                x2={xPlica(x)}
+                y1={Y_LINEA}
+                y2={finPlica}
+                stroke="currentColor"
+                strokeWidth={1.3}
+              />
+            )}
+            {!barrado.has(indice) &&
+              Array.from({ length: corchetes }, (_, cual) => (
+                <path
+                  key={cual}
+                  data-corchete
+                  d={`M ${xPlica(x)} ${finPlica + cual * G.SEPARACION_CORCHETES} q 9 5 8 14`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.6}
+                />
+              ))}
+          </g>
+        );
+      })}
+      {barras.map((grupo) => {
+        const primero = colocados[grupo[0]!]!;
+        const ultimo = colocados[grupo.at(-1)!]!;
+        const tresillo = grupo.every((indice) => esDeTresillo(colocados[indice]!.golpe.negras));
+        // La segunda barra une las semicorcheas vecinas; una sola entre corcheas
+        // lleva un trozo hacia la de al lado, como en cualquier partitura.
+        const semi = (posicion: number) =>
+          grupo[posicion] !== undefined &&
+          rasgos(colocados[grupo[posicion]!]!.golpe.negras).corchetes >= 2;
+        const segundas = grupo.flatMap((indice, posicion) => {
+          if (!semi(posicion) || semi(posicion - 1)) {
+            return [];
+          }
+          const desdeX = xPlica(colocados[indice]!.x);
+          if (semi(posicion + 1)) {
+            return [[desdeX, xPlica(colocados[grupo[posicion + 1]!]!.x)] as const];
+          }
+          return [[desdeX, desdeX + (posicion + 1 < grupo.length ? 8 : -8)] as const];
+        });
+        return (
+          <g key={grupo[0]} data-barra={grupo.length}>
+            <rect
+              x={xPlica(primero.x) - 0.65}
+              y={finPlica}
+              width={xPlica(ultimo.x) - xPlica(primero.x) + 1.3}
+              height={4}
+              fill="currentColor"
+            />
+            {segundas.map(([a, b]) => (
+              <rect
+                key={`${a}-${b}`}
+                x={Math.min(a, b) - 0.65}
+                y={finPlica + G.SEPARACION_CORCHETES}
+                width={Math.abs(b - a) + 1.3}
+                height={4}
+                fill="currentColor"
+              />
+            ))}
+            {tresillo && (
+              <text
+                x={(xPlica(primero.x) + xPlica(ultimo.x)) / 2}
+                y={finPlica - 4}
+                fontSize={12}
+                textAnchor="middle"
+                fill="currentColor"
+                className="font-display"
+                aria-hidden
+              >
+                3
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+function duracionDe(golpes: readonly Golpe[]): number {
+  return golpes.reduce((suma, golpe) => suma + golpe.negras, 0);
+}
+
+/**
+ * Dónde va cada celda de un ritmo y dónde caen las barras de compás: una cuenta
+ * hecha fuera del pintado, que acumula de izquierda a derecha.
+ */
+function colocarRitmo(
+  celdas: readonly CeldaDeRitmo[],
+  pulsos: number | undefined,
+  compases: number,
+) {
+  let x = MARGEN_RITMO;
+  let negras = 0;
+  const barrasDeCompas: number[] = [];
+  const dibujadas: { celda: CeldaDeRitmo; desde: number; hasta: number; indice: number }[] = [];
+  celdas.forEach((celda, indice) => {
+    const desde = x;
+    x = colocarCelda(celda.golpes, desde).hasta;
+    negras += duracionDe(celda.golpes);
+    if (
+      pulsos !== undefined &&
+      negras < pulsos * compases &&
+      Math.abs(negras / pulsos - Math.round(negras / pulsos)) < 1e-6
+    ) {
+      barrasDeCompas.push(x - 4);
+    }
+    dibujadas.push({ celda, desde, hasta: x, indice });
+  });
+  return { dibujadas, barrasDeCompas, x, negras };
+}
+
+/**
+ * Un ritmo escrito en una línea: lo que se ha construido en un dictado, o el de
+ * una opción.
+ *
+ * Con `pulsos`, pinta la barra de compás cada tantas negras, y lo que falta hasta
+ * llenar los `compases` va como un hueco punteado: se ve cuánto queda por
+ * escribir sin contarlo. Las celdas ya corregidas llevan debajo su marca con
+ * forma —círculo bien, rombo mal— y su color, nunca solo el color.
+ *
+ * Como el pentagrama de arriba, **no sabe qué se pregunta**: recibe las celdas
+ * con su nombre y las dibuja. El nombre es lo que lee el lector de pantalla, que
+ * aquí sí puede decirse: lo escrito es lo que tú has puesto, no la respuesta.
+ */
+export function PentagramaDeRitmo({
+  celdas,
+  pulsos,
+  compases = 1,
+  etiqueta,
+  className = '',
+}: {
+  readonly celdas: readonly CeldaDeRitmo[];
+  /** Negras por compás. Sin él no hay barras ni hueco: es un ritmo suelto. */
+  readonly pulsos?: number;
+  readonly compases?: number;
+  /** El nombre accesible; por defecto, los nombres de las celdas. */
+  readonly etiqueta?: string;
+  readonly className?: string;
+}) {
+  const { dibujadas, barrasDeCompas, x, negras } = colocarRitmo(celdas, pulsos, compases);
+
+  const capacidad = pulsos === undefined ? negras : pulsos * compases;
+  const queda = Math.max(0, capacidad - negras);
+  const anchoHueco = queda * ANCHO_NEGRA;
+  const ancho = Math.max(60, x + anchoHueco + MARGEN_RITMO + (pulsos === undefined ? 0 : 6));
+  const nombre =
+    etiqueta ??
+    (celdas.length === 0
+      ? 'Ritmo sin escribir'
+      : `Ritmo: ${celdas.map((celda) => celda.nombre).join(', ')}`);
+
+  return (
+    <svg
+      viewBox={`0 0 ${ancho} ${ALTO_RITMO}`}
+      width={ancho}
+      height={ALTO_RITMO}
+      className={`text-text h-auto max-w-full ${className}`}
+      role="img"
+      aria-label={queda > 0 && pulsos !== undefined ? `${nombre}. Faltan ${queda} negras.` : nombre}
+    >
+      <line
+        x1={2}
+        x2={ancho - 2}
+        y1={Y_LINEA}
+        y2={Y_LINEA}
+        stroke="currentColor"
+        strokeOpacity={0.7}
+        strokeWidth={1}
+      />
+      {dibujadas.map(({ celda, desde, hasta, indice }) => (
+        <g
+          key={indice}
+          data-celda={indice}
+          className={
+            celda.marca === 'bien'
+              ? 'text-tube-bright'
+              : celda.marca === 'mal'
+                ? 'text-oxblood-bright'
+                : undefined
+          }
+        >
+          <CeldaDibujada golpes={celda.golpes} desde={desde} />
+          {celda.marca === 'bien' && (
+            <circle
+              data-marca="bien"
+              cx={(desde + hasta) / 2}
+              cy={ALTO_RITMO - 7}
+              r={4}
+              fill="currentColor"
+            />
+          )}
+          {celda.marca === 'mal' && (
+            <rect
+              data-marca="mal"
+              x={(desde + hasta) / 2 - 3.5}
+              y={ALTO_RITMO - 10.5}
+              width={7}
+              height={7}
+              transform={`rotate(45 ${(desde + hasta) / 2} ${ALTO_RITMO - 7})`}
+              fill="currentColor"
+            />
+          )}
+        </g>
+      ))}
+      {barrasDeCompas.map((xBarra) => (
+        <line
+          key={xBarra}
+          data-barra-de-compas
+          x1={xBarra}
+          x2={xBarra}
+          y1={Y_LINEA - 2 * G.PASO * 2}
+          y2={Y_LINEA + 2 * G.PASO * 2}
+          stroke="currentColor"
+          strokeWidth={1}
+        />
+      ))}
+      {queda > 0 && (
+        <rect
+          data-hueco={queda}
+          x={x + 2}
+          y={Y_LINEA - 2 * G.PASO * 2}
+          width={anchoHueco - 4}
+          height={4 * G.PASO * 2}
+          rx={4}
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity={0.5}
+          strokeDasharray="4 4"
+        />
+      )}
+      {pulsos !== undefined && (
+        <g data-doble-barra>
+          <line
+            x1={ancho - 8}
+            x2={ancho - 8}
+            y1={Y_LINEA - 2 * G.PASO * 2}
+            y2={Y_LINEA + 2 * G.PASO * 2}
+            stroke="currentColor"
+            strokeWidth={1}
+          />
+          <line
+            x1={ancho - 4}
+            x2={ancho - 4}
+            y1={Y_LINEA - 2 * G.PASO * 2}
+            y2={Y_LINEA + 2 * G.PASO * 2}
+            stroke="currentColor"
+            strokeWidth={3}
+          />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Una celda sola, para ponerla dentro de una ficha: el dibujo y nada más.
+ *
+ * Va `aria-hidden` porque la ficha ya se llama como la celda; con las dos, el
+ * lector diría «dos corcheas, imagen, dos corcheas».
+ */
+export function FiguraRitmica({
+  golpes,
+  className = '',
+}: {
+  readonly golpes: readonly Golpe[];
+  readonly className?: string;
+}) {
+  // Junta y no proporcional: en una ficha lo que dura ya lo dice la figura, y una
+  // blanca el doble de ancha que una negra dejaba la cabeza pegada a un lado.
+  const { hasta } = colocarCelda(golpes, 4, ANCHO_EN_FICHA);
+  const ancho = hasta + 8;
+  return (
+    <svg
+      viewBox={`0 0 ${ancho} ${ALTO_FIGURA}`}
+      width={ancho}
+      height={ALTO_FIGURA}
+      className={`h-auto max-w-full ${className}`}
+      aria-hidden
+      focusable={false}
+    >
+      <line
+        x1={0}
+        x2={ancho}
+        y1={Y_LINEA}
+        y2={Y_LINEA}
+        stroke="currentColor"
+        strokeOpacity={0.35}
+        strokeWidth={1}
+      />
+      <CeldaDibujada golpes={golpes} desde={4} ancho={ANCHO_EN_FICHA} />
     </svg>
   );
 }

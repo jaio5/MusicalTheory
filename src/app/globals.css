@@ -693,6 +693,110 @@
 }
 
 /*
+ * Las piezas de la lección (`ui/BarraDeLeccion`, `ui/HojaDeRespuesta`,
+ * `ui/ejercicios/`, `ui/ValvulaDeRacha`).
+ *
+ * **El movimiento va a la respuesta y a lo ganado, no a la entrada de cada
+ * cosa.** Se mueven cuatro: la barra de la lección crece, la hoja de respuesta
+ * sube, la opción buena salta y la mala tiembla (la insignia y la celebración
+ * son de `ui/arte-de-pixel.css`). Las dos últimas, y el filamento de la racha,
+ * son de píxel y van **a saltos** (`step-end`, `steps()`) y a píxeles
+ * enteros: un dibujo de píxel a medio camino sale borroso. Las dos primeras son
+ * vector y llevan la curva de la casa.
+ *
+ * Todas se piden solo con movimiento aceptado, y la regla global de
+ * `prefers-reduced-motion` es el segundo cerrojo: con menos movimiento, la hoja
+ * aparece ya arriba y la barra salta a su sitio.
+ */
+@layer components {
+  /*
+   * La barra de la lección: el relleno es una tira entera que se desliza dentro
+   * de su carril, no un ancho que cambia. Mover `translate` no recoloca nada y
+   * no deforma la punta redonda, que es lo que haría estirarla con `scale`.
+   */
+  .barra-leccion-relleno {
+    transition: translate var(--duracion-entrada) var(--ease-salida);
+  }
+  /*
+   * La tecla de un atajo: el 1 al lado de la primera opción. Solo se pinta donde
+   * hay ratón (quien la monta pide `pointer-fine`): en un teléfono no hay
+   * teclas que pulsar y sería ruido.
+   */
+  .tecla {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding-inline: 0.25rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 -2px 0 var(--color-border);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1;
+    color: var(--color-text-muted);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Sube desde abajo, tapando la barra de acción y no la pregunta. */
+    .hoja-sube {
+      animation: hoja-sube var(--duracion-quick) var(--ease-salida) both;
+    }
+    /* La buena da un salto de dos píxeles y vuelve: dos fotogramas. */
+    .salto-pixel {
+      animation: salto-pixel 280ms step-end 1;
+    }
+    /* La elegida y mala tiembla tres píxeles a cada lado, dos veces, y para. */
+    .temblor {
+      animation: temblor 120ms step-end 2;
+    }
+    /* El filamento se enciende en tres golpes, como una válvula de verdad. */
+    .valvula-calienta {
+      animation: valvula-calienta 600ms steps(3, end) both;
+    }
+  }
+
+  @keyframes hoja-sube {
+    from {
+      opacity: 0.4;
+      translate: 0 100%;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes salto-pixel {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 -2px;
+    }
+  }
+  @keyframes temblor {
+    0% {
+      translate: -3px 0;
+    }
+    50% {
+      translate: 3px 0;
+    }
+    100% {
+      translate: 0 0;
+    }
+  }
+  @keyframes valvula-calienta {
+    from {
+      opacity: 0.25;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/*
  * El filo de luz de arriba: es lo que hace que el latón parezca metal.
  *
  * **Son utilidades y no componentes**, y la diferencia se notaba sin verse: el

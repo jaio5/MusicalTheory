@@ -142,6 +142,30 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas don
 - **Fallar dice cuál era la buena, entre comillas**: «La buena era «X».» (`Question`).
   La buena puede ser una nota, un acorde o una frase entera, y pegada a «Era» salía
   «Era La sube un semitono».
+- **Una lección se monta con las piezas de `ui/`, y ninguna corrige.** La barra
+  de arriba es `ui/BarraDeLeccion` (un `progressbar` que dice «Paso 3 de 7»); la
+  de abajo, `ui/HojaDeRespuesta`, que enseña la acción —`ui/Comprobar`— mientras
+  se contesta y, al comprobar, **sube tapando la barra y no la pregunta**: verde
+  con círculo al acertar, granate con rombo al fallar, el porqué al cuerpo,
+  «Continuar» siempre en el mismo sitio y con el foco, y la región viva montada y
+  vacía desde el principio. «Comprobar» no nace apagado: sin respuesta va en
+  contorno y dice qué falta. Cada tipo de ejercicio es una pieza de
+  `ui/ejercicios/` —`OpcionMultiple`, `VerdaderoOFalso`, `LeerPentagrama`,
+  `Ordenar`, `Emparejar`, `DictadoRitmico`— que lleva lo elegido por props y avisa
+  de cada cambio; **lo bueno lo decide el dominio** y llega en `corregida`. Lo que
+  se toca para construir es `ui/Ficha`, una tecla con el canto grueso, y **es un
+  botón siempre**: ordenar se toca para poner y quitar, y arrastrar es un extra
+  del ratón (WCAG 2.5.7); con el teclado, las flechas mueven la ficha, y en
+  emparejar cada columna es una parada del tabulador. La pareja se ve por un
+  número, no por un color. Las opciones se eligen también con 1-4, y la tecla
+  (`.tecla`) solo se pinta donde hay ratón (`pointer-fine`).
+- **La racha es una válvula que se calienta** (`ui/ValvulaDeRacha`, de píxel: fría,
+  tibia, naranja y blanca de calor), **la semana son siete pilotos**
+  (`ui/SemanaDePilotos`: encendido, aro para hoy sin hacer, apagado y un punto para
+  lo que falta por llegar, cuatro formas). La insignia es `ui/Insignia`, que trae
+  su canto y su versión sin ganar. El ritmo de un dictado se escribe
+  en una línea con `PentagramaDeRitmo` y cada ficha lleva su `FiguraRitmica`, los
+  dos de `ui/Pentagrama` y con las medidas de `ui/grabado`.
 - **La monoespaciada es para lo que se alinea en columna, no para la interfaz.**
   Notas, cifrados, cents, hercios, compases, XP, un correo: cosas que se comparan
   dígito a dígito o que crecen y encogen sin descolocar lo de al lado. Todo lo
@@ -464,6 +488,32 @@ tamaño a un múltiplo entero, que en la portada elige una consulta de contenedo
 [adr/0069](adr/0069-la-portada-es-una-escena-de-pixel.md)). Por eso la escena no
 lleva `entra`, como el resto del encabezado: su desplazamiento de 0,75 rem la
 movía por fracciones de píxel.
+
+**El arte de aprender es la sala en pequeño, y sale de un script**
+(`arte/aprender/build.py`): una viñeta por curso (`ui/Vineta`, que exporta
+`Viñeta`), una insignia por medalla (`ui/Insignia`) y la celebración de un segundo
+(`ui/EscenaDeCelebracion`). Es **PNG con paleta y con los colores de `tokens.ts`,
+ni uno más** —`ui/arte.test.tsx` lee la paleta de cada imagen—, de noche en los dos
+temas como la portada, y se pinta como fondo a una `escala` entera con
+`.pixel-arte` (`ui/arte-de-pixel.css`), así que solo se descarga lo que se pinta.
+Cada viñeta es su imagen, de unos dos kilobytes; las quince insignias, una hoja.
+**La celebración es la sala en PNG y el profesor en SVG encima**, con los
+`--mascota-*` del oscuro: se mueve con `steps()` y a píxeles enteros, una vez, y
+lo quieto es el final —con movimiento reducido sale ya encendida—. Las caras de la
+lección son `gesto` en `ui/Mascota` (`contenta`, `pensando`, `celebrando`): un
+fotograma quieto cada una, sin parpadeo; si tiene que saltar, lo mueve quien la
+pone. Cambiar un dibujo es cambiar el script y ejecutarlo; con `--muestra` deja la
+hoja de contacto en los dos fondos.
+
+**En la lección se mueven cuatro cosas y nada más**, todas en `globals.css` y solo
+con movimiento aceptado: la barra crece deslizando su tira
+(`.barra-leccion-relleno`, la curva de la casa), la hoja de respuesta sube
+(`.hoja-sube`, 180 ms), la opción buena salta dos píxeles (`.salto-pixel`) y la
+elegida mala tiembla tres a cada lado dos veces (`.temblor`). Las dos últimas, y el
+filamento de la racha al encenderse (`.valvula-calienta`), son de píxel y van con
+`step-end` o `steps()` y a píxeles enteros; lo vigila `ui/tokens.test.ts`. Con
+menos movimiento, la hoja aparece ya arriba y la barra salta a su sitio. La
+celebración y el arte son aparte (`ui/arte-de-pixel.css`).
 
 **El encabezado de la portada es un escenario oscuro en los dos temas**
 ([adr/0071](adr/0071-la-sala-va-a-sangre-detras-del-titular.md)): la sala va a

@@ -440,18 +440,26 @@ práctica, y cada concepto detrás de lo que necesita**
   especies de tríada, los grados y su cifrado, el oído de ambos, el I, el IV y el V
   arpegiados, la relativa y la vecina de oído, el cifrado americano, los esquemas
   del pop y su oído, armonizar una melodía, transporte y cejilla, y el CAGED.
-- **Profesional, Armonía** (46 unidades). 1º, seis: funciones y su oído,
-  cadencias y su oído, el modo menor con la cadencia andaluza, y analizar una
-  canción. 2º, seis: inversiones, su oído y su arpegio, el enlace de acordes, las
-  notas extrañas y la pedal. 3º, ocho: especies de séptima y la séptima de
-  dominante (7, 6/5, +6, +4), su oído, el arpegio de las tres séptimas, las
-  cuatríadas de la tonalidad con el ii–V–I, y las quintas. 4º, siete: dominantes
-  secundarias (con oído y arpegio), modulación, intercambio modal con su oído, y
-  la plagal del rock con el bVII. 5º, nueve: napolitana y sextas aumentadas,
-  sustituciones y su oído, rearmonizar, intervalos compuestos, tensiones, la
-  escala de tonos tocada, los disminuidos y la modulación cromática y enarmónica.
-  6º, diez: los siete modos, su oído, cinco tocados (dórico, frigio, mixolidio,
-  lidio y locrio) y esos modos enteros de oído, la escala de cada acorde y el jazz.
+- **Profesional** (46 unidades), repartido como el decreto valenciano 158/2007
+  ([adr/0160](./adr/0160-cada-unidad-dice-su-asignatura-y-el-profesional-sigue-al-decreto.md)).
+  **Lenguaje Musical** en 1.º, seis: las cadencias y su oído, los modos y su oído, y
+  el dórico y el frigio tocados; y en 2.º, cinco: el mixolidio, el lidio y el locrio
+  tocados, los modos enteros de oído y la escala de tonos. **Armonía** en 3.º,
+  catorce: funciones y su oído, el modo menor con la andaluza, inversiones (oído y
+  arpegio), enlace, notas extrañas, pedal, las especies de séptima y la séptima de
+  dominante (7, 6/5, +6, +4), su oído, el de las especies y su arpegio; y en 4.º,
+  trece: las cuatríadas de la tonalidad con el ii–V–I, las quintas, dominantes
+  secundarias (con oído y arpegio), modulación, intercambio modal con su oído, la
+  plagal del rock, la napolitana, los disminuidos y la modulación cromática.
+  **Análisis** en 5.º: analizar una canción, con los intervalos compuestos, las
+  tensiones y las sustituciones de Guitarra; y 6.º, de Guitarra: rearmonizar, la
+  escala de cada acorde y el jazz.
+
+**Cada unidad dice su asignatura** (`asignatura`: Lenguaje Musical, Armonía,
+Análisis o Guitarra) y, en Lenguaje Musical, su **destreza** (ritmo, entonación,
+audición o teoría), que son las cuatro partes de la prueba de acceso. Lo que se toca
+y lo de música moderna —pentatónicas, cifrado americano, CAGED, tensiones, jazz— es
+Guitarra. Entonación no la tiene hoy ninguna unidad: aquí todavía no se canta.
 
 Las pentatónicas y el blues no son de conservatorio, pero esto es para tocar, así
 que van donde ya se tiene la teoría que las explica
@@ -512,6 +520,23 @@ hasta dos líneas adicionales, la nota en clave de fa, un intervalo y la armadur
 clave de fa para preguntar la relativa. Van aparte del tope de preguntas de palabras,
 con un máximo de dos por lección
 ([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).
+
+### Tres lecciones por unidad (`ejercicios/`)
+
+Cada unidad se parte en **Aprende, Practica y Úsalo**, listas de pasos: una tarjeta
+con una idea o un ejercicio de uno de diez tipos (elegir, leer en el pentagrama,
+verdadero o falso, ordenar, emparejar, escuchar y elegir, dictado rítmico
+construido, marcar en el mástil, tocar y cantar). Salen de lo que ya hay —los
+`points` y las preguntas, el oído, la escala— y un paso que sale de una pregunta
+guarda su unidad y su posición, la llave de la cola de repaso. Lo fallado vuelve al
+final de la lección hasta acertarlo
+([adr/0161](./adr/0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md)). La cola
+espera 1, 3, 7, 16 y 35 días tras cada acierto, con un tope de diez al día, y la
+práctica del día se construye gratis con lo hecho
+([adr/0162](./adr/0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md)).
+Las notas se escriben con letra en el dominio y se pintan en Do-Re-Mi o C-D-E, como
+elija cada uno (`notacion.ts`,
+[adr/0163](./adr/0163-las-notas-se-nombran-como-elija-cada-uno.md)).
 
 ### Cada unidad se presenta
 

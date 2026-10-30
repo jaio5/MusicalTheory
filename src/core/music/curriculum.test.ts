@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { ARPEGIO_IDS } from './arpegios';
-import { COURSES, findUnit, GRADES, TOTAL_XP, UNIT_ORDER, type Unit } from './curriculum';
+import {
+  ASIGNATURAS,
+  COURSES,
+  DESTREZAS,
+  findUnit,
+  GRADES,
+  porAsignatura,
+  TOTAL_XP,
+  UNIT_ORDER,
+  type Asignatura,
+  type Unit,
+} from './curriculum';
 import { LESSONS } from './lessons';
 
 /**
@@ -121,6 +132,66 @@ const LAS_QUE_HABIA = [
   'e2-oido-sincopa',
   'e3-oido-escalas',
   'p6-oido-modos',
+  // El reparto del Profesional por asignatura (adr/0160) no añadió ni renombró
+  // ninguna: movió 46 de curso y les puso asignatura. Si una se renombrara aquí,
+  // el avance de quien la hizo se perdería sin avisar.
+];
+
+/**
+ * Las unidades que eran del Profesional antes del reparto por asignatura.
+ *
+ * El reparto las cambió de curso **dentro del mismo grado**, y eso es lo que deja
+ * igual lo que abre cada plan: el plan cuelga del grado (`core/billing/access.ts`).
+ * Una que saltara al Elemental se regalaría, y una que saltara al Profesional se
+ * cerraría a quien la tenía gratis.
+ */
+const DEL_PROFESIONAL_ANTES_DEL_REPARTO = [
+  'p1-funciones',
+  'p1-oido',
+  'p6-cadencias',
+  'p6-oido',
+  'p1-menor-andaluza',
+  'p1-analisis',
+  'p2-inversiones',
+  'p2-oido-inversiones',
+  'p2-arpegio-inversiones',
+  'p2-enlaces',
+  'p2-notas-extranas',
+  'p2-pedal',
+  'p2-cuatriadas',
+  'p2-cifrado',
+  'p2-oido',
+  'p3-oido-especies',
+  'p3-arpegio-septimas',
+  'p3-cuatriadas-diatonicas',
+  'p3-arpegio-ii-v-i',
+  'p3-quintas',
+  'p4-secundarias',
+  'p4-oido-secundarias',
+  'p4-arpegio-secundaria',
+  'p4-modulacion',
+  'p3-prestados',
+  'p3-oido',
+  'p1-plagal-rock',
+  'p5-napolitana',
+  'p4-sustituciones',
+  'p4-oido',
+  'p4-rearmonizar',
+  'e4-compuestos',
+  'p5-tensiones',
+  'p5-tonos',
+  'p5-disminuidos',
+  'p5-modulacion-cromatica',
+  'p5-modos',
+  'p5-oido',
+  'p5-dorico',
+  'p5-frigio',
+  'p3-mixolidio',
+  'p6-lidio',
+  'p6-locrio',
+  'p6-oido-modos',
+  'p6-acorde-escala',
+  'p6-jazz',
 ];
 
 /**
@@ -336,8 +407,102 @@ describe('lo que el avance de alguien pudo guardar', () => {
     }
   });
 
+  it('el reparto por asignatura no cambió de grado ninguna unidad, y por eso tampoco de plan', () => {
+    const delProfesional = UNIDADES.filter(
+      (unit) => findUnit(unit.id)!.course.grade === 'profesional',
+    ).map((unit) => unit.id);
+    expect([...delProfesional].sort()).toEqual([...DEL_PROFESIONAL_ANTES_DEL_REPARTO].sort());
+  });
+
   it('los cursos por los que se pudo elegir empezar siguen existiendo', () => {
     const ahora = COURSES.map((course) => course.id);
     expect(ahora).toEqual(expect.arrayContaining(CURSOS_QUE_HABIA));
+  });
+});
+
+/**
+ * La asignatura de cada unidad (adr/0160): la del decreto valenciano 158/2007 en
+ * el Profesional, Lenguaje Musical en el Elemental, y Guitarra para lo que se toca
+ * y lo de música moderna.
+ */
+describe('la asignatura de cada unidad', () => {
+  const asignaturasDelCurso = (courseId: string): ReadonlySet<Asignatura> =>
+    new Set(COURSES.find((course) => course.id === courseId)!.units.map((u) => u.asignatura));
+
+  it('cada unidad tiene una asignatura que existe', () => {
+    for (const unit of UNIDADES) {
+      expect(Object.keys(ASIGNATURAS), unit.id).toContain(unit.asignatura);
+    }
+  });
+
+  it('solo Lenguaje Musical lleva destreza, y la lleva siempre', () => {
+    for (const unit of UNIDADES) {
+      if (unit.asignatura === 'lenguaje') {
+        expect(Object.keys(DESTREZAS), unit.id).toContain(unit.destreza);
+      } else {
+        expect(unit.destreza, unit.id).toBeUndefined();
+      }
+    }
+  });
+
+  it('lo que se toca es de Guitarra', () => {
+    for (const unit of UNIDADES.filter((u) => u.kind === 'play')) {
+      expect(unit.asignatura, unit.id).toBe('guitarra');
+    }
+  });
+
+  it('el Elemental es Lenguaje Musical, con la guitarra al lado', () => {
+    for (const course of COURSES.filter((c) => c.grade === 'elemental')) {
+      const asignaturas = asignaturasDelCurso(course.id);
+      expect(asignaturas, course.id).toContain('lenguaje');
+      for (const asignatura of asignaturas) {
+        expect(['lenguaje', 'guitarra'], course.id).toContain(asignatura);
+      }
+    }
+  });
+
+  it('el Profesional sigue al decreto: Lenguaje en 1.º y 2.º, Armonía en 3.º y 4.º, Análisis en 5.º', () => {
+    const delDecreto: Readonly<Record<string, Asignatura>> = {
+      'profesional-1': 'lenguaje',
+      'profesional-2': 'lenguaje',
+      'profesional-3': 'armonia',
+      'profesional-4': 'armonia',
+      'profesional-5': 'analisis',
+      'profesional-6': 'analisis',
+    };
+    for (const [curso, asignatura] of Object.entries(delDecreto)) {
+      for (const otra of asignaturasDelCurso(curso)) {
+        // Lo que no es del decreto en ese curso solo puede ser Guitarra.
+        expect([asignatura, 'guitarra'], `${curso}: ${otra}`).toContain(otra);
+      }
+    }
+    // Y cada asignatura del decreto tiene al menos una unidad en su sitio. 6.º es
+    // hoy solo Guitarra: Análisis tiene una unidad, y está en 5.º.
+    for (const curso of ['profesional-1', 'profesional-2', 'profesional-3', 'profesional-5']) {
+      expect(asignaturasDelCurso(curso), curso).toContain(delDecreto[curso]);
+    }
+  });
+
+  it('las cuatro destrezas tienen nombre, y entonar no lo pide hoy ninguna unidad', () => {
+    expect(Object.keys(DESTREZAS).sort()).toEqual(['audicion', 'entonacion', 'ritmo', 'teoria']);
+    expect(UNIDADES.some((unit) => unit.destreza === 'entonacion')).toBe(false);
+  });
+
+  it('agrupar un curso por asignatura no pierde ni repite unidades, y respeta el orden', () => {
+    for (const course of COURSES) {
+      const grupos = porAsignatura(course);
+      const todas = grupos.flatMap((grupo) => grupo.units.map((unit) => unit.id));
+      expect([...todas].sort(), course.id).toEqual(course.units.map((u) => u.id).sort());
+      for (const grupo of grupos) {
+        expect(grupo.units.length).toBeGreaterThan(0);
+        const puestos = grupo.units.map((unit) => UNIT_ORDER.indexOf(unit.id));
+        expect(puestos).toEqual([...puestos].sort((a, b) => a - b));
+        expect(grupo.units.every((unit) => unit.asignatura === grupo.asignatura)).toBe(true);
+      }
+      // En el orden de las asignaturas, no en el de aparición.
+      const orden = Object.keys(ASIGNATURAS);
+      const vistas = grupos.map((grupo) => orden.indexOf(grupo.asignatura));
+      expect(vistas).toEqual([...vistas].sort((a, b) => a - b));
+    }
   });
 });

@@ -267,8 +267,8 @@ para sola escribiendo lo tocado.
 
 ### Lo medido
 
-Con una guitarra sintética de Karplus-Strong (`audio/guitarra-sintetica.ts`, y el
-mismo algoritmo en Python para los WAV) a 90 pulsos, en Chromium con el sonido
+Con una guitarra sintética de Karplus-Strong (`audio/guitarra-sintetica.ts`, con
+la cuerda de `audio/cuerda-pulsada.ts`, y el mismo algoritmo en Python para los WAV) a 90 pulsos, en Chromium con el sonido
 metido como micrófono, el clic de la aplicación colándose en él a 0,6 de su
 nivel, y comparando lo escrito en la partitura con lo tocado:
 
@@ -297,6 +297,18 @@ partida en dos iguales; y con la entrada del navegador la latencia del micro no
 se descuenta, porque el navegador no la da de forma fiable. **Con la de escritorio
 sí**: se sabe, y el compás uno se corre esos milisegundos
 (`state/use-tocar-y-apuntar.ts`, `audio/latencia-conocida.ts`, adr/0157).
+
+## Los avisos de la lección callan con el micro abierto
+
+La lección suena al acertar (una tercera mayor), al acabar (V–I) y al cerrar la
+unidad (I–IV–V–I), con la misma cuerda pulsada (`audio/avisos-sonoros.ts`,
+[adr/0159](adr/0159-los-avisos-de-la-leccion-son-musica-y-callan-con-el-micro.md)).
+Son notas afinadas, y **por el altavoz entran en el micro y se leen como notas**:
+en un paso de tocar, el acierto de la pregunta anterior escribiría un Do y un Mi
+que nadie ha tocado. A diferencia del clic, no hay forma de distinguirlos de la
+guitarra, así que no se filtran: **no suenan mientras haya una entrada abierta**
+(`entradaActiva()` de `state/use-listening.ts`, la fuente única del micro,
+adr/0079). Se mira al pedirlo y otra vez justo antes de programarlo.
 
 ## Limitaciones que hay que asumir
 

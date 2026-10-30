@@ -23,63 +23,24 @@
  * No usa `vi`, como `para-tests.ts`: el reloj lo mueve quien lo llama.
  */
 
-import { midiToFrequency, msPerBeat } from '@core/music';
+import { msPerBeat } from '@core/music';
 
 import type { AudioInput, AudioInputState } from './audio-input';
 import { filtrar } from './biquad';
+import { aleatorio, cuerda as cuerdaPulsada } from './cuerda-pulsada';
 import { spectrumDb } from './fft';
 import { muestrasDelClic } from './metronome';
 
 const SAMPLE_RATE = 48_000;
 
-/** Un generador de números que siempre da los mismos: la semilla manda. */
-export function aleatorio(semilla: number): () => number {
-  let estado = semilla >>> 0;
-  return () => {
-    estado = (Math.imul(estado, 1_664_525) + 1_013_904_223) >>> 0;
-    return estado / 2_147_483_648 - 1;
-  };
-}
-
 /**
- * Una cuerda pulsada, con su caída y apagada con la mano al final.
- *
- * El retardo se redondea al entero: a 48 kHz eso desafina menos de diez
- * centésimas en la zona aguda, que es menos de lo que se desafina una guitarra.
+ * La cuerda de `cuerda-pulsada.ts`, a la frecuencia de muestreo de estas tomas.
+ * `aleatorio` se reexporta porque las pruebas lo piden aquí.
  */
-function cuerda(midi: number, segundos: number, amplitud = 0.35, semilla = 1): Float32Array {
-  const azar = aleatorio(semilla * 1000 + midi);
-  const periodo = Math.max(2, Math.round(SAMPLE_RATE / midiToFrequency(midi) - 0.5));
-  let anillo = Float32Array.from({ length: periodo }, () => azar());
-  // Una púa blanda: la excitación suavizada dos veces.
-  for (let pasada = 0; pasada < 2; pasada += 1) {
-    const previa = anillo;
-    anillo = previa.map((valor, i) => (valor + previa[(i + periodo - 1) % periodo]!) / 2);
-  }
-  // **Sin continua.** El ruido de la excitación casi nunca suma cero, y en este
-  // algoritmo la media no se apaga nunca: la cuerda quedaría montada sobre un
-  // escalón que ninguna cuerda de verdad tiene —un micro no deja pasar la
-  // continua—. Se mide aquí porque costó una tarde: con ese escalón la
-  // autocorrelación no encontraba periodo y la nota se perdía a los 200 ms.
-  const media = anillo.reduce((suma, valor) => suma + valor, 0) / periodo;
-  anillo = anillo.map((valor) => valor - media);
+export { aleatorio };
 
-  const total = Math.round(segundos * SAMPLE_RATE);
-  const salida = new Float32Array(total);
-  const caida = midiToFrequency(midi) > 300 ? 0.996 : 0.998;
-  for (let i = 0; i < total; i += 1) {
-    const indice = i % periodo;
-    const valor = anillo[indice]!;
-    anillo[indice] = caida * 0.5 * (valor + anillo[(indice + 1) % periodo]!);
-    salida[i] = valor * amplitud;
-  }
-
-  // Apagarla con la mano: veinticinco milisegundos, que no suene a chasquido.
-  const apagado = Math.min(total, Math.round(0.025 * SAMPLE_RATE));
-  for (let i = 0; i < apagado; i += 1) {
-    salida[total - apagado + i]! *= 1 - i / apagado;
-  }
-  return salida;
+function cuerda(midi: number, segundos: number, amplitud: number, semilla: number): Float32Array {
+  return cuerdaPulsada(midi, segundos, amplitud, semilla, SAMPLE_RATE);
 }
 
 /** Suma un trozo a la señal empezando en ese instante, en segundos. */

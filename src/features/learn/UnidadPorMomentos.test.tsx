@@ -19,6 +19,7 @@ const DE_TOCAR: PlayUnit = {
   kind: 'play',
   scaleId: 'major',
   xp: 35,
+  asignatura: 'guitarra',
 };
 
 const DE_TEORIA: TheoryUnit = {
@@ -27,6 +28,8 @@ const DE_TEORIA: TheoryUnit = {
   kind: 'theory',
   lesson: 'degrees',
   xp: 20,
+  asignatura: 'lenguaje',
+  destreza: 'teoria',
 };
 
 beforeEach(() => {
@@ -98,6 +101,7 @@ describe('una unidad de arpegio', () => {
       kind: 'play',
       arpegio: 'tonales',
       xp: 35,
+      asignatura: 'guitarra',
     };
     render(<UnidadPorMomentos unit={DE_ARPEGIO} prueba={<p>El mástil</p>} />);
 

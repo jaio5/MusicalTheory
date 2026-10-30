@@ -146,6 +146,38 @@ describe('las piezas de la hoja', () => {
   it('la sombra del muñeco sale de la noche, no del negro de Tailwind', () => {
     expect(CSS).toMatch(/\.sombra-pixel\s*\{\s*filter: drop-shadow\([^)]*var\(--color-night\)/);
   });
+
+  /**
+   * El movimiento de la lección: lo de píxel a saltos, todo solo con movimiento
+   * aceptado. Un `ease` en el salto de la buena o en el temblor la pinta a medio
+   * camino entre dos píxeles, y sale borrosa (ESTILO, «El movimiento»).
+   */
+  it('lo de píxel de la lección se mueve a saltos, y solo con movimiento aceptado', () => {
+    const bloque =
+      /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\/\* Sube desde abajo[^]*?\n  \}\n/.exec(
+        CSS,
+      )![0];
+    const animacion = (clase: string) =>
+      new RegExp(`\\.${clase}\\s*\\{\\s*animation: ([^;]+);`).exec(bloque)![1]!;
+    for (const clase of ['salto-pixel', 'temblor', 'valvula-calienta']) {
+      expect(animacion(clase)).toMatch(/step-end|steps\(\d/);
+    }
+    // La hoja es vector: lleva la curva de la casa y la duración corta.
+    expect(animacion('hoja-sube')).toBe('hoja-sube var(--duracion-quick) var(--ease-salida) both');
+    // Y los desplazamientos de píxel, a píxeles enteros.
+    for (const nombre of ['salto-pixel', 'temblor']) {
+      const fotogramas = new RegExp(`@keyframes ${nombre}\\s*\\{([^]*?)\\n  \\}`).exec(CSS)![1]!;
+      for (const [, valor] of fotogramas.matchAll(/translate: (-?[\d.]+)px/g)) {
+        expect(Number.isInteger(Number(valor))).toBe(true);
+      }
+    }
+  });
+
+  it('la barra de la lección se desliza, no cambia de ancho', () => {
+    expect(CSS).toMatch(
+      /\.barra-leccion-relleno\s*\{\s*transition: translate var\(--duracion-entrada\) var\(--ease-salida\);/,
+    );
+  });
 });
 
 describe('la sala no cambia con el tema', () => {

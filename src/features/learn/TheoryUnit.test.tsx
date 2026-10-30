@@ -23,6 +23,8 @@ const GRADOS: TheoryUnitDef = {
   kind: 'theory',
   lesson: 'degrees',
   xp: 20,
+  asignatura: 'lenguaje',
+  destreza: 'teoria',
 };
 
 function pintarUnidad(props: Partial<Parameters<typeof TheoryUnit>[0]> = {}) {

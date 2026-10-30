@@ -25,6 +25,8 @@ const GRADOS: EarUnitDef = {
   kind: 'ear',
   ear: 'degree',
   xp: 25,
+  asignatura: 'lenguaje',
+  destreza: 'audicion',
 };
 
 /**

@@ -536,8 +536,10 @@ describe('Su sitio en el temario', () => {
   });
 
   it('cada una va detrás de lo que usa', () => {
-    // La séptima disminuida se lee como un V7b9, y la b9 se explica en las tensiones.
-    expect(puesto('p5-disminuidos')).toBeGreaterThan(puesto('p5-tensiones'));
+    // La séptima disminuida se lee como un V7b9 sin fundamental: pide la séptima de
+    // dominante. La novena menor la explica la propia lección, con sus notas, porque
+    // las tensiones son de Guitarra y van después (adr/0160).
+    expect(puesto('p5-disminuidos')).toBeGreaterThan(puesto('p2-cifrado'));
     expect(puesto('p5-disminuidos')).toBeGreaterThan(puesto('p4-secundarias'));
     // Las cuatro tónicas de la séptima disminuida y la sexta alemana.
     expect(puesto('p5-modulacion-cromatica')).toBeGreaterThan(puesto('p5-disminuidos'));

@@ -1,0 +1,131 @@
+/*
+ * El arte de aprender: las viñetas de los cursos, las insignias de las medallas y
+ * la escena de la celebración (`arte/aprender/build.py`).
+ *
+ * Todo es PNG con paleta pintado a un múltiplo entero, como la escena de la
+ * portada (adr/0069): `image-rendering: pixelated` para que el navegador no lo
+ * suavice, y la escala la pone cada pieza en píxeles enteros. La hoja vive
+ * aparte de `globals.css` y solo la importan las tres piezas, así que no viaja a
+ * las pantallas que no las pintan.
+ */
+
+.pixel-arte {
+  display: block;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+/*
+ * La celebración: la sala que se enciende en fotogramas y el profesor que salta
+ * encima del ampli. Un segundo, una vez, y se queda en el último fotograma.
+ *
+ * `--pixel` es lo que mide en pantalla cada píxel del dibujo, y lo pone el
+ * componente; `--ancho` y `--fotogramas`, lo que mide la hoja.
+ *
+ * **Lo quieto es el final.** Sin animación —con movimiento reducido, o en un
+ * navegador que no la corra— la sala sale ya entera y encendida y el profesor en
+ * su sitio, celebrando. La animación solo se pide con movimiento aceptado y va de
+ * la sala apagada a ese final, con `both`: antes de empezar está en el primer
+ * fotograma y al acabar se queda en el último.
+ */
+.escena-celebracion {
+  position: relative;
+  overflow: hidden;
+  /*
+   * La sala es de noche en los dos temas, y el profesor encima también tiene que
+   * serlo: con los colores del claro, el contorno de grafito desaparece sobre la
+   * pared. Son los cuatro `--mascota-*` que cambian con el tema, con su valor del
+   * oscuro; `ui/arte.test.tsx` vigila que sean los de `globals.css`.
+   */
+  --mascota-contorno: #3a4454;
+  --mascota-cristal: #c7d6e2;
+  --mascota-cristal-sombra: #8496aa;
+  --mascota-cristal-encendido: #b9e4c9;
+}
+
+.escena-celebracion-sala {
+  position: absolute;
+  inset: 0;
+  background-position: calc(var(--pixel) * var(--ancho) * (1 - var(--fotogramas))) 0;
+}
+
+.escena-celebracion-mascota {
+  position: absolute;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Cinco saltos para seis fotogramas: el primero es el de partida. */
+  .escena-celebracion-sala {
+    animation: celebracion-se-enciende var(--duracion) steps(5, end) both;
+  }
+
+  .escena-celebracion-mascota {
+    animation: celebracion-salta var(--duracion) step-end both;
+  }
+
+  /* En la unidad, dos saltos; en la lección, uno. */
+  .escena-celebracion[data-momento='unidad'] .escena-celebracion-mascota {
+    animation-name: celebracion-salta-dos-veces;
+  }
+}
+
+@keyframes celebracion-se-enciende {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: calc(var(--pixel) * var(--ancho) * (1 - var(--fotogramas))) 0;
+  }
+}
+
+/* Sube y baja a píxeles enteros del dibujo: dos, cinco, dos y al suelo. */
+@keyframes celebracion-salta {
+  0% {
+    transform: translateY(0);
+  }
+  20% {
+    transform: translateY(calc(var(--pixel) * -2));
+  }
+  35% {
+    transform: translateY(calc(var(--pixel) * -5));
+  }
+  55% {
+    transform: translateY(calc(var(--pixel) * -2));
+  }
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes celebracion-salta-dos-veces {
+  0% {
+    transform: translateY(0);
+  }
+  10% {
+    transform: translateY(calc(var(--pixel) * -2));
+  }
+  20% {
+    transform: translateY(calc(var(--pixel) * -5));
+  }
+  30% {
+    transform: translateY(calc(var(--pixel) * -2));
+  }
+  40% {
+    transform: translateY(0);
+  }
+  55% {
+    transform: translateY(calc(var(--pixel) * -2));
+  }
+  65% {
+    transform: translateY(calc(var(--pixel) * -4));
+  }
+  75% {
+    transform: translateY(calc(var(--pixel) * -2));
+  }
+  85%,
+  100% {
+    transform: translateY(0);
+  }
+}

@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+
+import { COURSES, UNIT_ORDER } from './curriculum';
+import { practicaCon, practicaDelDia, repasoDelCurso } from './practica-del-dia';
+import { EMPTY_PROGRESS, type Progress } from './progress';
+import type { ReviewItem } from './review';
+
+const HOY = '2026-10-30';
+const ELEMENTAL = COURSES.filter((course) => course.grade === 'elemental').flatMap((course) =>
+  course.units.map((unit) => unit.id),
+);
+const conHecho = (done: readonly string[]): Progress => ({ ...EMPTY_PROGRESS, done });
+
+describe('la práctica del día', () => {
+  it('sin nada hecho no se ofrece', () => {
+    expect(practicaDelDia(EMPTY_PROGRESS, HOY, 0, 'major')).toBeNull();
+  });
+
+  it('se construye con lo hecho: oído, tocar y leer, ocho pasos como mucho', () => {
+    const practica = practicaDelDia(conHecho(ELEMENTAL), HOY, 0, 'major')!;
+    expect(practica.dia).toBe(HOY);
+    expect(practica.pasos.length).toBeGreaterThan(3);
+    expect(practica.pasos.length).toBeLessThanOrEqual(8);
+    const tipos = practica.pasos.map((paso) => paso.ejercicio.tipo);
+    expect(tipos).toContain('escuchar-y-elegir');
+    expect(tipos).toContain('tocar');
+    expect(tipos).toContain('leer-pentagrama');
+    // Todo sale de unidades hechas y conserva su origen.
+    for (const paso of practica.pasos) {
+      expect(ELEMENTAL).toContain(paso.origen!.unitId);
+    }
+  });
+
+  it('hoy sale igual cada vez, y otro día sale otra', () => {
+    const hoy = practicaDelDia(conHecho(ELEMENTAL), HOY, 0, 'major');
+    expect(practicaDelDia(conHecho(ELEMENTAL), HOY, 0, 'major')).toEqual(hoy);
+    expect(practicaDelDia(conHecho(ELEMENTAL), '2026-10-31', 0, 'major')).not.toEqual(hoy);
+  });
+
+  it('con plan, lo de la cola va delante y no se repite', () => {
+    const cola: ReviewItem[] = [
+      { unitId: 'e1-notas', index: 0, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-oido-ritmo', index: 1, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-escala', index: 3, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-notas', index: 1, seenOn: HOY, hits: 0 },
+    ];
+    const practica = practicaDelDia(conHecho(['e1-notas']), HOY, 0, 'major', cola)!;
+    expect(practica.pasos.slice(0, 3).map((paso) => paso.origen)).toEqual([
+      { unitId: 'e1-notas', index: 0 },
+      { unitId: 'e1-oido-ritmo', index: 1 },
+      { unitId: 'e1-escala', index: 3 },
+    ]);
+    // Lo de tocar vuelve como su nota sola.
+    expect(practica.pasos[2]!.ejercicio).toMatchObject({ tipo: 'tocar', desde: 3, hasta: 4 });
+    const ids = practica.pasos.map((paso) => paso.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('lo de la cola que ya no se puede generar se salta', () => {
+    const cola: ReviewItem[] = [
+      { unitId: 'retirada', index: 0, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-notas', index: 999, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-oido-ritmo', index: 999, seenOn: HOY, hits: 0 },
+    ];
+    expect(practicaCon([], HOY, 0, 'major', cola)).toBeNull();
+    const deTocar = [{ unitId: 'e1-escala', index: 999, seenOn: HOY, hits: 0 }];
+    expect(practicaCon([], HOY, 0, 'major', deTocar)).toBeNull();
+  });
+
+  it('sin preguntas dibujadas, lee otra pregunta de teoría', () => {
+    const practica = practicaCon(['p1-funciones'], HOY, 0, 'major')!;
+    expect(practica.pasos.map((paso) => paso.ejercicio.tipo)).toEqual(['elegir']);
+  });
+
+  it('una unidad que no existe en lo hecho se ignora', () => {
+    expect(practicaCon(['no-existe'], HOY, 0, 'major')).toBeNull();
+  });
+});
+
+describe('el repaso del curso', () => {
+  it('solo con lo hecho de ese curso', () => {
+    const todo = conHecho(UNIT_ORDER);
+    const repaso = repasoDelCurso(todo, 'elemental-2', HOY, 0, 'major')!;
+    const delCurso = COURSES.find((course) => course.id === 'elemental-2')!.units.map((u) => u.id);
+    for (const paso of repaso.pasos) {
+      expect(delCurso).toContain(paso.origen!.unitId);
+    }
+    expect(repaso.dia).toBe(HOY);
+  });
+
+  it('sin nada hecho del curso, o con un curso que no existe, no hay repaso', () => {
+    expect(repasoDelCurso(conHecho(['e1-notas']), 'elemental-2', HOY, 0, 'major')).toBeNull();
+    expect(repasoDelCurso(conHecho(UNIT_ORDER), 'no-existe', HOY, 0, 'major')).toBeNull();
+  });
+});

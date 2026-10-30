@@ -85,24 +85,24 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 
 Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqué.**
 
-| Fichero                        | Contesta                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests             |
-| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»               |
-| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces          |
-| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular                |
-| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico                |
-| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen           |
-| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                            |
-| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                   |
-| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                 |
-| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API                |
-| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar      |
-| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                   |
-| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar    |
-| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron         |
-| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                  |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento cincuenta y ocho |
+| Fichero                        | Contesta                                                               |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests           |
+| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»             |
+| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces        |
+| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular              |
+| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico              |
+| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen         |
+| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                          |
+| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                 |
+| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti               |
+| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API              |
+| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar    |
+| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                 |
+| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar  |
+| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron       |
+| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento sesenta y tres |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 

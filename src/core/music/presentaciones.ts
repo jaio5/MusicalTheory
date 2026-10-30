@@ -229,14 +229,7 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'En qué traste va el acorde de tu tonalidad',
     'El orden C–A–G–E–D por el mástil',
   ],
-  // 1º de Profesional: Funciones tonales y cadencias
-  'p1-funciones': [
-    'Las tres funciones y qué grados hacen cada una',
-    'Por qué el VI puede hacer de tónica y el II de subdominante',
-    'El tritono de la dominante',
-    'La dominante en modo menor, que se trae del menor armónico',
-  ],
-  'p1-oido': ['Reconocer de oído tónica, subdominante y dominante'],
+  // 1º de Profesional: Las cadencias y los modos
   'p6-cadencias': [
     'Cadencia perfecta: V–I, y por qué es la más conclusiva',
     'Cadencia imperfecta: el mismo enlace sin tanto peso',
@@ -250,18 +243,52 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Distinguir de oído una cadencia conclusiva de una suspensiva',
     'Reconocer la plagal y la rota',
   ],
+  'p5-modos': [
+    'Jónico, dórico, frigio, lidio, mixolidio, eólico y locrio',
+    'La nota característica de cada uno',
+    'Modos mayores y modos menores',
+  ],
+  /*
+    Prometía una melodía modal y reconocer el modo por su nota, y lo que suena
+    son tres acordes que vuelven a casa: la pregunta es si traen sensible. Es
+    lo que separa el jónico del mixolidio y el menor armónico del eólico, y es
+    lo que se dice. Las dos últimas preguntan la nota característica, pero solo
+    la de los dos modos que caben sobre la tónica de quien estudia.
+  */
+  'p5-oido': [
+    'Oír si una vuelta a casa lleva sensible',
+    'El V, con sensible, y el VII, sin ella',
+    'Volver por descanso: el IV',
+    'La nota característica: lidio y mixolidio sobre una tónica mayor, dórico y frigio sobre una menor',
+  ],
+  'p5-dorico': ['Subir y bajar el modo dórico', 'Oír su sexta mayor'],
+  'p5-frigio': ['Subir y bajar el modo frigio', 'Oír su segunda menor'],
+  // 2º de Profesional: Los modos enteros
+  'p3-mixolidio': ['Subir y bajar el modo mixolidio', 'Oír su séptima menor'],
+  'p6-lidio': ['Subir y bajar el modo lidio', 'Oír su cuarta aumentada'],
+  'p6-locrio': ['Subir y bajar el modo locrio', 'Oír su segunda menor y su quinta disminuida'],
+  'p6-oido-modos': [
+    'Los modos menores: dórico, frigio, eólico y locrio',
+    'Los modos mayores: lidio, mixolidio y jónico',
+    'Reconocer cada uno por su nota característica',
+  ],
+  'p5-tonos': [
+    'Subir y bajar la escala de tonos enteros',
+    'Oír que ninguna nota tira hacia la tónica',
+  ],
+  // 3º de Profesional: Funciones, inversiones y séptimas
+  'p1-funciones': [
+    'Las tres funciones y qué grados hacen cada una',
+    'Por qué el VI puede hacer de tónica y el II de subdominante',
+    'El tritono de la dominante',
+    'La dominante en modo menor, que se trae del menor armónico',
+  ],
+  'p1-oido': ['Reconocer de oído tónica, subdominante y dominante'],
   'p1-menor-andaluza': [
     'Los acordes del modo menor y el V de la armónica',
     'La cadencia andaluza: i–VII–VI–V',
     'La cadencia frigia: iv6–V',
   ],
-  'p1-analisis': [
-    'Encontrar la tónica: dónde reposa la música',
-    'El grado y la función de cada acorde',
-    'Las cadencias al final de cada frase',
-    'Dos frases que forman un periodo',
-  ],
-  // 2º de Profesional: Inversiones y enlace de acordes
   'p2-inversiones': [
     'Estado fundamental, primera y segunda inversión',
     'El cifrado: 6 y 6/4, y el acorde con barra del cifrado americano',
@@ -293,7 +320,6 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'El acorde con barra: un acorde sobre un bajo',
     'Cuándo la barra es una inversión y cuándo no',
   ],
-  // 3º de Profesional: Acordes de séptima
   'p2-cuatriadas': [
     'Las cuatríadas de cada grado',
     'Séptima mayor, de dominante, menor, semidisminuida y disminuida',
@@ -326,6 +352,7 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'La séptima que baja de maj7 a 7, y la tercera que baja de 7 a m7',
     'En menor, dos de las tres no son de la tonalidad: aquí se comparan especies, no grados',
   ],
+  // 4º de Profesional: Dominantes secundarias, modulación y cromatismo
   'p3-cuatriadas-diatonicas': [
     'La cuatríada de cada grado, en mayor y en menor',
     'Qué grados llevan séptima mayor',
@@ -340,7 +367,6 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'La quinta disminuida del círculo diatónico, y por qué está',
     'Qué es una secuencia',
   ],
-  // 4º de Profesional: Dominantes secundarias y modulación
   'p4-secundarias': [
     'Qué es una dominante secundaria: el V de otro grado',
     'Cómo se escribe: V/V, V/II, V/VI',
@@ -379,42 +405,10 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'El doble plagal, bVII–IV–I',
     'El giro mixolidio, I–bVII–IV',
   ],
-  // 5º de Profesional: Cromatismo y armonía moderna
   'p5-napolitana': [
     'La sexta napolitana: el II rebajado en primera inversión',
     'Las sextas aumentadas: italiana, francesa y alemana',
     'Hacia dónde resuelven las dos',
-  ],
-  'p4-sustituciones': [
-    'Sustituir por función y por notas comunes',
-    'El VI por el I y el II por el IV',
-    'El sustituto tritonal de la dominante',
-  ],
-  'p4-oido': [
-    'Reconocer de oído si suena el acorde o su sustituto',
-    'El VI en lugar de la tónica y el II en lugar del IV',
-    'La dominante y su sustituto tritonal, juntos y cada uno por su lado',
-  ],
-  'p4-rearmonizar': [
-    'La condición: la nota de la melodía sigue en el acorde nuevo',
-    'Un sustituto de la misma función',
-    'Un préstamo del modo paralelo',
-    'Una dominante secundaria, y cuándo choca',
-  ],
-  'e4-compuestos': [
-    'Simple más octava: la novena, la undécima y la decimotercera',
-    'Cuántos semitonos miden',
-    'Las tensiones de un acorde, y add9 frente a sus2',
-  ],
-  'p5-tensiones': [
-    'Las notas añadidas: add9 y la sexta',
-    'Las suspendidas: sus2 y sus4',
-    'Las tensiones 9, 11 y 13 sobre la dominante',
-    'Por qué la 11.ª choca con la tercera mayor',
-  ],
-  'p5-tonos': [
-    'Subir y bajar la escala de tonos enteros',
-    'Oír que ninguna nota tira hacia la tónica',
   ],
   'p5-disminuidos': [
     'La séptima disminuida sobre la sensible, y cómo resuelve',
@@ -428,34 +422,40 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'La sexta alemana leída como dominante',
     'La subida de tono del último estribillo',
   ],
-  // 6º de Profesional: Los modos
-  'p5-modos': [
-    'Jónico, dórico, frigio, lidio, mixolidio, eólico y locrio',
-    'La nota característica de cada uno',
-    'Modos mayores y modos menores',
+  // 5º de Profesional: Analizar, y la armonía de la guitarra
+  'p1-analisis': [
+    'Encontrar la tónica: dónde reposa la música',
+    'El grado y la función de cada acorde',
+    'Las cadencias al final de cada frase',
+    'Dos frases que forman un periodo',
   ],
-  /*
-    Prometía una melodía modal y reconocer el modo por su nota, y lo que suena
-    son tres acordes que vuelven a casa: la pregunta es si traen sensible. Es
-    lo que separa el jónico del mixolidio y el menor armónico del eólico, y es
-    lo que se dice. Las dos últimas preguntan la nota característica, pero solo
-    la de los dos modos que caben sobre la tónica de quien estudia.
-  */
-  'p5-oido': [
-    'Oír si una vuelta a casa lleva sensible',
-    'El V, con sensible, y el VII, sin ella',
-    'Volver por descanso: el IV',
-    'La nota característica: lidio y mixolidio sobre una tónica mayor, dórico y frigio sobre una menor',
+  'e4-compuestos': [
+    'Simple más octava: la novena, la undécima y la decimotercera',
+    'Cuántos semitonos miden',
+    'Las tensiones de un acorde, y add9 frente a sus2',
   ],
-  'p5-dorico': ['Subir y bajar el modo dórico', 'Oír su sexta mayor'],
-  'p5-frigio': ['Subir y bajar el modo frigio', 'Oír su segunda menor'],
-  'p3-mixolidio': ['Subir y bajar el modo mixolidio', 'Oír su séptima menor'],
-  'p6-lidio': ['Subir y bajar el modo lidio', 'Oír su cuarta aumentada'],
-  'p6-locrio': ['Subir y bajar el modo locrio', 'Oír su segunda menor y su quinta disminuida'],
-  'p6-oido-modos': [
-    'Los modos menores: dórico, frigio, eólico y locrio',
-    'Los modos mayores: lidio, mixolidio y jónico',
-    'Reconocer cada uno por su nota característica',
+  'p5-tensiones': [
+    'Las notas añadidas: add9 y la sexta',
+    'Las suspendidas: sus2 y sus4',
+    'Las tensiones 9, 11 y 13 sobre la dominante',
+    'Por qué la 11.ª choca con la tercera mayor',
+  ],
+  'p4-sustituciones': [
+    'Sustituir por función y por notas comunes',
+    'El VI por el I y el II por el IV',
+    'El sustituto tritonal de la dominante',
+  ],
+  'p4-oido': [
+    'Reconocer de oído si suena el acorde o su sustituto',
+    'El VI en lugar de la tónica y el II en lugar del IV',
+    'La dominante y su sustituto tritonal, juntos y cada uno por su lado',
+  ],
+  // 6º de Profesional: Rearmonizar y el jazz
+  'p4-rearmonizar': [
+    'La condición: la nota de la melodía sigue en el acorde nuevo',
+    'Un sustituto de la misma función',
+    'Un préstamo del modo paralelo',
+    'Una dominante secundaria, y cuándo choca',
   ],
   'p6-acorde-escala': [
     'Un modo para cada cuatríada de la tonalidad',

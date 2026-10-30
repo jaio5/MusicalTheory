@@ -91,20 +91,33 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Una canción se puede cantar más aguda o más grave sin dejar de ser ella: se mueve entera la misma distancia. La cejilla hace lo mismo con la guitarra sin cambiar las formas.',
   'e4-caged':
     'Con cinco formas de acorde abierto y la cejilla se toca cualquier acorde en cualquier zona del mástil. Basta saber dónde cae su fundamental.',
-  // 1º de Profesional: Funciones tonales y cadencias
-  'p1-funciones':
-    'Cada acorde hace un papel: reposa, se aleja o aprieta para volver. Ese papel es su función, y vale más que su nombre.',
-  'p1-oido':
-    'La función es lo que menos se puede estudiar leyendo. Aquí suena un acorde dentro de su tonalidad y hay que decir si reposa, se aleja o aprieta.',
+  // 1º de Profesional: Las cadencias y los modos
   'p6-cadencias':
     'Una cadencia es el final de una frase, y hay pocas formas de hacerlo. Unas cierran del todo, otras dejan la frase en el aire.',
   'p6-oido':
     'Suena el final de una frase y hay que decir si ha terminado o se ha quedado a medias.',
+  'p5-modos':
+    'Un modo son las notas de la escala mayor tomando otra como centro. Lo que cambia es dónde caen los semitonos, y con ellos el carácter.',
+  'p5-oido':
+    'Suenan tres acordes que vuelven a casa por caminos distintos, y hay que oír si traen la sensible: es la nota que separa el modo mayor del mixolidio, y el menor armónico del eólico. Luego, qué modo pinta la nota de fuera.',
+  'p5-dorico': 'Un menor con la sexta mayor. Tócalo y escucha esa sexta.',
+  'p5-frigio': 'Un menor con la segunda menor pegada a la tónica, el color del flamenco.',
+  // 2º de Profesional: Los modos enteros
+  'p3-mixolidio': 'Un mayor con la séptima menor. Es la escala del rock y de la dominante.',
+  'p6-lidio': 'Un mayor con la cuarta aumentada. Tócalo y escucha cómo esa cuarta no baja.',
+  'p6-locrio':
+    'Un menor con la segunda y la quinta bemoles. Sin quinta justa la tónica no asienta, y por eso casi nadie compone en él.',
+  'p6-oido-modos':
+    'Suena un modo entero desde tu tónica, como los acabas de tocar, y hay que decir cuál es. Cada uno se reconoce por una nota: la que lo separa del mayor o del menor.',
+  'p5-tonos':
+    'Seis notas a un tono cada una. Sin semitonos no hay sensible ni nada que pida resolver, y por eso suena a sueño.',
+  // 3º de Profesional: Funciones, inversiones y séptimas
+  'p1-funciones':
+    'Cada acorde hace un papel: reposa, se aleja o aprieta para volver. Ese papel es su función, y vale más que su nombre.',
+  'p1-oido':
+    'La función es lo que menos se puede estudiar leyendo. Aquí suena un acorde dentro de su tonalidad y hay que decir si reposa, se aleja o aprieta.',
   'p1-menor-andaluza':
     'El modo menor saca sus acordes de dos escalas: la natural da el VII y el VI, y la armónica, la dominante que cierra. Con ellos se hace la cadencia más reconocible de la música española.',
-  'p1-analisis':
-    'Todo lo estudiado, junto y sobre una canción: de qué tonalidad es, qué hace cada acorde, cómo acaba cada frase y cómo se ordenan.',
-  // 2º de Profesional: Inversiones y enlace de acordes
   'p2-inversiones':
     'Un acorde no cambia de nombre por cambiar de bajo, pero sí de color. Cada inversión tiene su cifrado y su uso.',
   'p2-oido-inversiones':
@@ -117,7 +130,6 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Una melodía no canta solo las notas del acorde. Las que se cuelan entre ellas tienen nombre, según cómo llegan y cómo se van.',
   'p2-pedal':
     'A veces el bajo se queda quieto y los acordes cambian encima. La barra del cifrado lo escribe, y no siempre significa lo mismo.',
-  // 3º de Profesional: Acordes de séptima
   'p2-cuatriadas':
     'Añadiendo otra tercera sale un acorde de cuatro notas. Según la tríada y la séptima que lleve, cambia lo que hace.',
   'p2-cifrado':
@@ -128,13 +140,13 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suena una cuatríada y hay que decir de qué especie es. Las cuatro que más se usan se separan por una sola nota, y esa nota se oye.',
   'p3-arpegio-septimas':
     'Tres cuatríadas sobre la misma fundamental, nota a nota. De una a la siguiente cambia una sola nota, y bajo los dedos se nota cuál.',
+  // 4º de Profesional: Dominantes secundarias, modulación y cromatismo
   'p3-cuatriadas-diatonicas':
     'Cada grado de la escala da una cuatríada, y no todas son iguales. Encadenadas como ii–V–I, son la cadencia del jazz.',
   'p3-arpegio-ii-v-i':
     'La cadencia del jazz en el mástil, nota a nota. Tres cuatríadas que caen por quintas hasta la tónica.',
   'p3-quintas':
     'El V–I se puede encadenar hacia atrás: cada acorde, una quinta por encima del siguiente. Así se recorren los siete grados sin salir de la tonalidad.',
-  // 4º de Profesional: Dominantes secundarias y modulación
   'p4-secundarias':
     'Cualquier grado mayor o menor puede tener su propia dominante. Durante un momento ese grado hace de tónica.',
   'p4-oido-secundarias':
@@ -149,38 +161,26 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suena la casa y luego otro acorde, y hay que decir si es de la tonalidad o viene de fuera, y si lo de fuera aclara u oscurece.',
   'p1-plagal-rock':
     'La armonía clásica cierra con la dominante; el rock, muchas veces, con la subdominante. Sin sensible, el final suena más abierto y más de guitarra.',
-  // 5º de Profesional: Cromatismo y armonía moderna
   'p5-napolitana':
     'Dos acordes alterados que la armonía clásica usa para llegar a la dominante con más fuerza.',
-  'p4-sustituciones':
-    'Un acorde puede ir donde iría otro cuando hace su mismo papel y comparte sus notas. La sustitución tritonal lleva la idea al extremo.',
-  'p4-oido':
-    'Lo único que justifica una sustitución es que suene igual de bien en ese sitio. Aquí se oye la diferencia: el VI por la tónica, el II por el IV y el sustituto tritonal por la dominante.',
-  'p4-rearmonizar':
-    'La misma melodía puede contar otra cosa con otros acordes debajo. Las herramientas ya las tienes —funciones, préstamos, dominantes secundarias—; aquí se usan sin que la melodía choque.',
-  'e4-compuestos':
-    'Pasada la octava los intervalos siguen contando. Hacen falta para nombrar las notas que se suman encima de un acorde de séptima: la 9, la 11 y la 13.',
-  'p5-tensiones':
-    'Los cifrados de la guitarra moderna llevan números que no son grados: dicen qué nota se suma al acorde, contando desde su fundamental.',
-  'p5-tonos':
-    'Seis notas a un tono cada una. Sin semitonos no hay sensible ni nada que pida resolver, y por eso suena a sueño.',
   'p5-disminuidos':
     'Tres terceras menores apiladas dan el acorde más inestable de la tonalidad. Hace de dominante, une dos acordes de paso y, por simétrico, solo hay tres distintos.',
   'p5-modulacion-cromatica':
     'No siempre se modula por un acorde común. Una nota que sube un semitono, un acorde que se lee con otras notas o un salto sin aviso llevan también a otra tonalidad, y más lejos.',
-  // 6º de Profesional: Los modos
-  'p5-modos':
-    'Un modo son las notas de la escala mayor tomando otra como centro. Lo que cambia es dónde caen los semitonos, y con ellos el carácter.',
-  'p5-oido':
-    'Suenan tres acordes que vuelven a casa por caminos distintos, y hay que oír si traen la sensible: es la nota que separa el modo mayor del mixolidio, y el menor armónico del eólico. Luego, qué modo pinta la nota de fuera.',
-  'p5-dorico': 'Un menor con la sexta mayor. Tócalo y escucha esa sexta.',
-  'p5-frigio': 'Un menor con la segunda menor pegada a la tónica, el color del flamenco.',
-  'p3-mixolidio': 'Un mayor con la séptima menor. Es la escala del rock y de la dominante.',
-  'p6-lidio': 'Un mayor con la cuarta aumentada. Tócalo y escucha cómo esa cuarta no baja.',
-  'p6-locrio':
-    'Un menor con la segunda y la quinta bemoles. Sin quinta justa la tónica no asienta, y por eso casi nadie compone en él.',
-  'p6-oido-modos':
-    'Suena un modo entero desde tu tónica, como los acabas de tocar, y hay que decir cuál es. Cada uno se reconoce por una nota: la que lo separa del mayor o del menor.',
+  // 5º de Profesional: Analizar, y la armonía de la guitarra
+  'p1-analisis':
+    'Todo lo estudiado, junto y sobre una canción: de qué tonalidad es, qué hace cada acorde, cómo acaba cada frase y cómo se ordenan.',
+  'e4-compuestos':
+    'Pasada la octava los intervalos siguen contando. Hacen falta para nombrar las notas que se suman encima de un acorde de séptima: la 9, la 11 y la 13.',
+  'p5-tensiones':
+    'Los cifrados de la guitarra moderna llevan números que no son grados: dicen qué nota se suma al acorde, contando desde su fundamental.',
+  'p4-sustituciones':
+    'Un acorde puede ir donde iría otro cuando hace su mismo papel y comparte sus notas. La sustitución tritonal lleva la idea al extremo.',
+  'p4-oido':
+    'Lo único que justifica una sustitución es que suene igual de bien en ese sitio. Aquí se oye la diferencia: el VI por la tónica, el II por el IV y el sustituto tritonal por la dominante.',
+  // 6º de Profesional: Rearmonizar y el jazz
+  'p4-rearmonizar':
+    'La misma melodía puede contar otra cosa con otros acordes debajo. Las herramientas ya las tienes —funciones, préstamos, dominantes secundarias—; aquí se usan sin que la melodía choque.',
   'p6-acorde-escala':
     'Sobre cada acorde de la tonalidad cabe una escala: sus mismas notas empezando por la fundamental. Saber cuál es dice qué se puede tocar encima, y qué nota le da su color.',
   'p6-jazz':

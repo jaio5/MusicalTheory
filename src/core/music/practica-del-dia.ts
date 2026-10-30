@@ -1,0 +1,173 @@
+/**
+ * La práctica del día y el repaso del curso: cinco minutos que se construyen
+ * solos con lo que ya has hecho, para el día que no toca avanzar.
+ *
+ * **Gratis, con lo hecho** (adr/0162): sale de las unidades terminadas y no de la
+ * cola guardada, que es de pago. Con plan, quien llama pasa además lo que toca de
+ * la cola (`repasoDeHoy`) y va delante; sin plan pasa una lista vacía. Este
+ * fichero no sabe de planes —`core/music` no sabe que el dinero existe—: solo
+ * construye con lo que le dan.
+ *
+ * Dominio puro, con el día por parámetro y una semilla de ese día: hoy y mañana
+ * no salen iguales, y hoy sale igual cada vez que se abre.
+ */
+
+import { barajada, semillaDe } from './baraja';
+import { COURSES, findUnit, type Unit } from './curriculum';
+import { earExercises } from './ear';
+import { deLaPregunta, escuchar, queDeLaUnidad, tocarUnTramo } from './ejercicios/derivar';
+import { NOTAS_POR_TRAMO } from './ejercicios/generar';
+import type { PasoDeEjercicio } from './ejercicios/tipos';
+import type { KeyMode } from './keys';
+import { lessonNotes } from './lessons';
+import type { PitchClass } from './notes';
+import { posicionesDeLaUnidad } from './posiciones';
+import type { Progress } from './progress';
+import type { ReviewItem } from './review';
+
+/** Una práctica hecha de pasos sueltos de varias unidades, con su día. */
+export interface Practica {
+  readonly dia: string;
+  readonly pasos: readonly PasoDeEjercicio[];
+}
+
+/** Cuánto de cada cosa lleva una práctica: unos ocho pasos, cinco minutos. */
+const DE_LA_COLA = 3;
+const DE_OIDO = 3;
+const DE_TOCAR = 1;
+const DE_LEER = 2;
+const COMO_MUCHO = 8;
+
+/** Una pregunta guardada, vuelta a generar en la tonalidad de hoy, o nula. */
+function pasoDe(
+  unit: Unit,
+  index: number,
+  tonic: PitchClass,
+  mode: KeyMode,
+): PasoDeEjercicio | null {
+  const origen = { unitId: unit.id, index };
+  if (unit.kind === 'theory') {
+    const pregunta = lessonNotes(unit.lesson, tonic, mode).exercises[index];
+    return pregunta === undefined ? null : deLaPregunta(origen, pregunta);
+  }
+  if (unit.kind === 'ear') {
+    const oido = earExercises(unit.ear, tonic, mode)[index];
+    return oido === undefined ? null : escuchar(origen, oido);
+  }
+  // De lo que se toca vuelve la nota que costó, sola: es lo que guarda la cola.
+  return index < posicionesDeLaUnidad(unit)
+    ? tocarUnTramo(unit.id, queDeLaUnidad(unit), index, index + 1, false)
+    : null;
+}
+
+/**
+ * Construye una práctica con las unidades dadas, ya hechas, y lo que toque de la
+ * cola. Nula si no hay nada con qué construirla: sin nada hecho no se ofrece.
+ */
+export function practicaCon(
+  hechas: readonly string[],
+  dia: string,
+  tonic: PitchClass,
+  mode: KeyMode,
+  cola: readonly ReviewItem[] = [],
+  sal = '',
+): Practica | null {
+  const semilla = semillaDe(`practica|${sal}|${dia}|${hechas.join(',')}`);
+  /** Un número del día para cada unidad: así dos unidades no eligen el mismo sitio. */
+  const deLaUnidad = (unit: Unit) => semillaDe(`${dia}|${sal}|${unit.id}`);
+  const unidades = barajada(
+    hechas.map((id) => findUnit(id)?.unit).filter((unit): unit is Unit => unit !== undefined),
+    semilla,
+  );
+
+  const deLaCola = cola
+    .slice(0, DE_LA_COLA)
+    .map((item) => {
+      const unit = findUnit(item.unitId)?.unit;
+      return unit === undefined ? null : pasoDe(unit, item.index, tonic, mode);
+    })
+    .filter((paso): paso is PasoDeEjercicio => paso !== null);
+
+  const deOido = unidades
+    .filter((unit) => unit.kind === 'ear')
+    .slice(0, DE_OIDO)
+    .map((unit) => {
+      const ejercicios = earExercises(unit.ear, tonic, mode);
+      const index = deLaUnidad(unit) % ejercicios.length;
+      return escuchar({ unitId: unit.id, index }, ejercicios[index]!);
+    });
+
+  const deTocar = unidades
+    .filter((unit) => unit.kind === 'play')
+    .slice(0, DE_TOCAR)
+    .map((unit) => {
+      const total = posicionesDeLaUnidad(unit);
+      const desde = (deLaUnidad(unit) % Math.ceil(total / NOTAS_POR_TRAMO)) * NOTAS_POR_TRAMO;
+      return tocarUnTramo(
+        unit.id,
+        queDeLaUnidad(unit),
+        desde,
+        Math.min(total, desde + NOTAS_POR_TRAMO),
+        false,
+      );
+    });
+
+  // Leer: las preguntas con pentagrama de la teoría hecha, y si no hay, otra
+  // pregunta de teoría cualquiera, que también es recordar.
+  const deTeoria = unidades
+    .filter((unit) => unit.kind === 'theory')
+    .map((unit) => {
+      const preguntas = lessonNotes(unit.lesson, tonic, mode).exercises;
+      const dibujada = preguntas.findIndex((pregunta) => pregunta.pentagrama !== undefined);
+      const index = dibujada >= 0 ? dibujada : deLaUnidad(unit) % preguntas.length;
+      return {
+        dibujada: dibujada >= 0,
+        paso: deLaPregunta({ unitId: unit.id, index }, preguntas[index]!),
+      };
+    });
+  const deLeer = [
+    ...deTeoria.filter((una) => una.dibujada),
+    ...deTeoria.filter((una) => !una.dibujada),
+  ]
+    .slice(0, DE_LEER)
+    .map((una) => una.paso);
+
+  // Sin repetir un paso: lo que viene de la cola puede ser lo mismo que se eligió.
+  const vistos = new Set<string>();
+  const pasos = [...deLaCola, ...deOido, ...deTocar, ...deLeer].filter((paso) => {
+    const repetido = vistos.has(paso.id);
+    vistos.add(paso.id);
+    return !repetido;
+  });
+  return pasos.length === 0 ? null : { dia, pasos: pasos.slice(0, COMO_MUCHO) };
+}
+
+/** La práctica del día: con todo lo hecho, y con la cola si quien llama la pasa. */
+export function practicaDelDia(
+  progress: Progress,
+  dia: string,
+  tonic: PitchClass,
+  mode: KeyMode,
+  cola: readonly ReviewItem[] = [],
+): Practica | null {
+  return practicaCon(progress.done, dia, tonic, mode, cola);
+}
+
+/**
+ * El repaso de un curso, el hito que lo cierra: lo mismo, pero solo con lo hecho
+ * de ese curso. No examina ni coloca: no suspende ni bloquea nada.
+ */
+export function repasoDelCurso(
+  progress: Progress,
+  courseId: string,
+  dia: string,
+  tonic: PitchClass,
+  mode: KeyMode,
+): Practica | null {
+  const course = COURSES.find((candidate) => candidate.id === courseId);
+  if (course === undefined) {
+    return null;
+  }
+  const delCurso = course.units.map((unit) => unit.id).filter((id) => progress.done.includes(id));
+  return practicaCon(delCurso, dia, tonic, mode, [], courseId);
+}

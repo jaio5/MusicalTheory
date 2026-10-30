@@ -102,6 +102,58 @@ describe('El profesor', () => {
 });
 
 /**
+ * Las tres caras de la lección. Cada una cambia ojos, cejas y boca, y ninguna
+ * parpadea ni mueve la boca sola: un gesto es un fotograma quieto.
+ */
+describe('los gestos de la lección', () => {
+  function trazos(svg: Element): Array<string | null> {
+    return [...svg.querySelectorAll('path')].map((trazo) => trazo.getAttribute('d'));
+  }
+
+  it('contenta cierra los ojos de gusto y abre la sonrisa', () => {
+    render(<Mascota gesto="contenta" />);
+    const svg = screen.getByRole('img', { name: 'El profesor' });
+
+    expect(trazos(svg)).toContain(CAPAS_MASCOTA.ojosContentos[0].d);
+    expect(trazos(svg)).toContain(CAPAS_MASCOTA.bocaContenta[0].d);
+    expect(trazos(svg)).not.toContain(CAPAS_MASCOTA.bocaCallada[0].d);
+    expect(svg.querySelector('.mascota-ojos-abiertos')).toBeNull();
+    expect(colores(svg)).toContain('var(--mascota-filamento)');
+  });
+
+  it('pensando mira a un lado, levanta una ceja y echa burbujas', () => {
+    render(<Mascota gesto="pensando" />);
+    const svg = screen.getByRole('img');
+
+    expect(trazos(svg)).toContain(CAPAS_MASCOTA.cejasPensando[0].d);
+    expect(trazos(svg)).toContain(CAPAS_MASCOTA.puntosPensando[0].d);
+    expect(trazos(svg)).not.toContain(CAPAS_MASCOTA.ojosAbiertos[1].d);
+    expect(svg.querySelector('.mascota-ojos-cerrados')).toBeNull();
+  });
+
+  /** Celebrar calienta la válvula como escuchar, pero sin el cerco que late. */
+  it('celebrando enciende el filamento, abre la boca y echa destellos, todo quieto', () => {
+    render(<Mascota gesto="celebrando" />);
+    const svg = screen.getByRole('img');
+
+    expect(colores(svg)).toContain('var(--mascota-cristal-encendido)');
+    expect(colores(svg)).not.toContain('var(--mascota-filamento)');
+    expect(trazos(svg)).toContain(CAPAS_MASCOTA.chispas[0].d);
+    expect(trazos(svg)).toContain(CAPAS_MASCOTA.bocaAbierta[0].d);
+    expect(svg.querySelector('.mascota-brasa')).toBeNull();
+    expect(svg.querySelector('.mascota-boca-abierta')).toBeNull();
+  });
+
+  it('el gesto manda sobre hablando', () => {
+    render(<Mascota gesto="pensando" hablando />);
+    const svg = screen.getByRole('img');
+
+    expect(trazos(svg)).toContain(CAPAS_MASCOTA.bocaPensando[0].d);
+    expect(svg.querySelector('.mascota-boca-entornada')).toBeNull();
+  });
+});
+
+/**
  * Los colores del dibujo existen en la hoja, y valen lo mismo que en el script
  * que pinta la muestra.
  *

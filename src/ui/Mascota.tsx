@@ -1,6 +1,17 @@
 import { CAPAS_MASCOTA, LADO_MASCOTA, type ColorMascota, type Trazo } from './mascota-pixeles';
 
 /**
+ * Las tres caras de la lección, además del callado de siempre.
+ *
+ * - `contenta`: los ojos cerrados de gusto y la sonrisa abierta. Al acertar.
+ * - `pensando`: mira arriba y a un lado, con una ceja levantada y tres burbujas.
+ *   Mientras se contesta.
+ * - `celebrando`: el filamento encendido, la boca abierta y cuatro destellos de
+ *   latón. Al terminar una lección o una unidad.
+ */
+export type GestoDeLaMascota = 'contenta' | 'pensando' | 'celebrando';
+
+/**
  * El muñeco: una válvula encendida, dibujada píxel a píxel.
  *
  * **Lo que se conserva es la válvula.** Fue un amplificador entero con cara, y a
@@ -41,6 +52,14 @@ import { CAPAS_MASCOTA, LADO_MASCOTA, type ColorMascota, type Trazo } from './ma
  * globals.css (`mascota-*`) y con movimiento reducido no corren; queda el gesto
  * quieto.
  *
+ * **Los gestos son la cara de la lección** (`gesto`): contenta, pensando y
+ * celebrando. Son capas como las demás —otros ojos, otras cejas, otra boca y un
+ * añadido— sobre el mismo vidrio y el mismo zócalo, y **no se mueven solos**: un
+ * gesto es un fotograma quieto, y quien quiera que salte lo mueve por fuera a
+ * píxeles enteros (`ui/EscenaDeCelebracion`). Con un gesto no parpadea: los ojos
+ * contentos ya están cerrados, y un parpadeo a mitad de «pensando» se lee como un
+ * tic.
+ *
  * Vive en `ui/` y no dentro de aprender porque lo usan dos sitios que no se
  * conocen: el profesor que asoma en las unidades y la bienvenida de la pantalla
  * de registro. Un feature no importa de otro, y dibujar el muñeco dos veces
@@ -50,6 +69,7 @@ export function Mascota({
   hablando = false,
   atento = false,
   decorativa = false,
+  gesto,
   className = 'size-16',
 }: {
   /** Con la boca abierta y las cejas levantadas. */
@@ -62,8 +82,13 @@ export function Mascota({
    * leería «El profesor Caos ordenado». Decorativa, el lector se lo salta.
    */
   readonly decorativa?: boolean;
+  /** Una de las caras de la lección; manda sobre `hablando` en los ojos, las cejas y la boca. */
+  readonly gesto?: GestoDeLaMascota;
   readonly className?: string;
 }) {
+  // Celebrar enciende el filamento como escuchar: es la misma válvula caliente.
+  const encendido = atento || gesto === 'celebrando';
+
   return (
     <svg
       viewBox={`0 0 ${LADO_MASCOTA} ${LADO_MASCOTA}`}
@@ -76,17 +101,38 @@ export function Mascota({
         : { role: 'img', 'aria-label': 'El profesor' })}
     >
       {/* El vidrio liso es aparte porque es lo que cambia de color al escuchar. */}
-      <Capa trazos={CAPAS_MASCOTA.vidrio} tono={atento ? 'cristal-encendido' : undefined} />
+      <Capa trazos={CAPAS_MASCOTA.vidrio} tono={encendido ? 'cristal-encendido' : undefined} />
       <Capa trazos={CAPAS_MASCOTA.cuerpo} />
 
-      {atento && (
-        <>
-          <Capa trazos={CAPAS_MASCOTA.haloLejos} className="mascota-brasa" />
-          <Capa trazos={CAPAS_MASCOTA.halo} />
-        </>
-      )}
-      <Capa trazos={atento ? CAPAS_MASCOTA.filamentoEncendido : CAPAS_MASCOTA.filamentoApagado} />
+      {/* El cerco que late es de escuchar; al celebrar el halo se queda quieto. */}
+      {atento && <Capa trazos={CAPAS_MASCOTA.haloLejos} className="mascota-brasa" />}
+      {encendido && <Capa trazos={CAPAS_MASCOTA.halo} />}
+      <Capa
+        trazos={encendido ? CAPAS_MASCOTA.filamentoEncendido : CAPAS_MASCOTA.filamentoApagado}
+      />
 
+      {gesto === undefined ? (
+        <Cara hablando={hablando} />
+      ) : (
+        CAPAS_DEL_GESTO[gesto].map((nombre) => <Capa key={nombre} trazos={CAPAS_MASCOTA[nombre]} />)
+      )}
+    </svg>
+  );
+}
+
+/** Las capas de cada gesto, encima del vidrio, el cuerpo y el filamento. */
+const CAPAS_DEL_GESTO: Readonly<
+  Record<GestoDeLaMascota, ReadonlyArray<keyof typeof CAPAS_MASCOTA>>
+> = {
+  contenta: ['cejasArriba', 'ojosContentos', 'bocaContenta'],
+  pensando: ['cejasPensando', 'ojosPensando', 'bocaPensando', 'puntosPensando'],
+  celebrando: ['cejasArriba', 'ojosContentos', 'bocaAbierta', 'chispas'],
+};
+
+/** La cara de siempre: callada o hablando, y con su parpadeo. */
+function Cara({ hablando }: { readonly hablando: boolean }) {
+  return (
+    <>
       <Capa trazos={hablando ? CAPAS_MASCOTA.cejasArriba : CAPAS_MASCOTA.cejas} />
       <Capa trazos={CAPAS_MASCOTA.ojosAbiertos} className="mascota-ojos-abiertos" />
       <Capa trazos={CAPAS_MASCOTA.ojosCerrados} className="mascota-ojos-cerrados" />
@@ -99,7 +145,7 @@ export function Mascota({
       ) : (
         <Capa trazos={CAPAS_MASCOTA.bocaCallada} />
       )}
-    </svg>
+    </>
   );
 }
 
