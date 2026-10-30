@@ -35,12 +35,14 @@ import {
   abrirPuertaDeIa,
   comprobarProveedor,
   exigirCorreoConfirmado,
+  exigirPlan,
   frenarPorCuenta,
   frenarPorDireccion,
   type ConstructorDeError,
+  type SinModelo,
 } from './ai-gate';
 import { asentarGasto } from './ai-gasto';
-import { preguntarAlModelo, type PreguntaAlModelo } from './ai-intentos';
+import { preguntarAlModelo, type OpcionesDeLaPregunta, type PreguntaAlModelo } from './ai-intentos';
 import { configuredModel } from './ai-model';
 import { currentSession } from './entitlements';
 import type { PuertaDeIa } from './ai-gate';
@@ -75,6 +77,22 @@ export interface RutaDeIa<Peticion, Respuesta> extends PreguntaAlModelo<Peticion
    * progresión», son «ya no cabe otra parte».
    */
   readonly porQueNoVale?: (body: unknown) => string | null;
+  /**
+   * Lo que contesta el dominio solo cuando **no se llama al modelo** aunque quien
+   * pide tiene derecho a ello: la copia no tiene modelo, se le acabó el cupo o la
+   * copia llegó a su techo de gasto (adr/0151). No cuesta nada ni gasta cupo.
+   *
+   * Opcional: sin él, esos casos contestan su 503 o su 429 de siempre. Nulo es «no
+   * tengo nada que decir», y sale el error. Las puertas de la cuenta, del correo y
+   * del plan siguen delante.
+   */
+  readonly sinModelo?: (peticion: Peticion, porque: SinModelo) => Respuesta | null;
+  /**
+   * Lo que se le pregunta al modelo **antes** de la pregunta, ya dentro de la puerta
+   * y con el gasto contado: en las salidas, leer el texto libre como una etiqueta
+   * del catálogo. Devuelve la petición con lo que haya sacado.
+   */
+  readonly preparar?: (peticion: Peticion, opciones: OpcionesDeLaPregunta) => Promise<Peticion>;
 }
 
 /**
@@ -89,6 +107,25 @@ function avisarDelFallo(ruta: string, codigo: number, motivo: string): void {
   console.warn(
     `[ia] el modelo no ha dado nada que valga: ruta=${ruta} codigo=${codigo} motivo=${motivo}`,
   );
+}
+
+/**
+ * Lo que contesta el dominio solo, o el error que tocaba si no sabe decir nada.
+ * Deja rastro como un fallo del modelo: desde fuera, un 200 sin modelo no se ve.
+ */
+function contestaElDominio<Peticion, Respuesta>(
+  ruta: RutaDeIa<Peticion, Respuesta>,
+  peticion: Peticion,
+  porque: SinModelo,
+  siNo: NextResponse,
+): NextResponse {
+  /* v8 ignore next -- solo se llega aquí con `sinModelo`, que es lo que abre este camino */
+  const respuesta = ruta.sinModelo?.(peticion, porque) ?? null;
+  if (respuesta === null) {
+    return siNo;
+  }
+  avisarDelFallo(ruta.puerta.feature, 200, porque);
+  return NextResponse.json(respuesta);
 }
 
 /**
@@ -110,6 +147,11 @@ function avisarDelFallo(ruta: string, codigo: number, motivo: string): void {
  * 6. **El plan, el techo de gasto y el cupo** (`abrirPuertaDeIa`), que escriben
  *    en la base: lo último antes del modelo.
  *
+ * **Si la ruta sabe contestar con el dominio** (`sinModelo`, adr/0151), sin modelo
+ * no se para en el 2: pasa las puertas de la cuenta, el minuto y el cuerpo,
+ * comprueba el plan sin gastar nada y contesta el dominio. Y sin cupo o con el techo
+ * de gasto, en el 6, también contesta él.
+ *
  * Y después del modelo, **lo gastado de verdad** se asienta en el techo.
  */
 export async function responderConModelo<Peticion, Respuesta>(
@@ -124,8 +166,10 @@ export async function responderConModelo<Peticion, Respuesta>(
     return porDireccion;
   }
 
+  // Sin modelo, la ruta que sabe contestar con el dominio sigue por las puertas de
+  // la cuenta; la que no, se para aquí, antes de leer nada.
   const sinModelo = comprobarProveedor(puerta);
-  if (sinModelo !== null) {
+  if (sinModelo !== null && ruta.sinModelo === undefined) {
     return sinModelo;
   }
 
@@ -155,9 +199,23 @@ export async function responderConModelo<Peticion, Respuesta>(
     return NextResponse.json(ruta.error('invalid_request', motivo), { status: 400 });
   }
 
-  const abierta = await abrirPuertaDeIa(puerta, session);
+  // Sin modelo no se toca el cupo ni el techo: solo el plan, y contesta el dominio.
+  if (sinModelo !== null) {
+    return (
+      exigirPlan(puerta, session.account) ??
+      contestaElDominio(ruta, peticion, 'sin-modelo', sinModelo)
+    );
+  }
+
+  const abierta =
+    ruta.sinModelo === undefined
+      ? await abrirPuertaDeIa(puerta, session)
+      : await abrirPuertaDeIa(puerta, session, { conDominio: true });
   if (abierta instanceof NextResponse) {
     return abierta;
+  }
+  if ('sinModelo' in abierta) {
+    return contestaElDominio(ruta, peticion, abierta.sinModelo, abierta.respuesta);
   }
 
   // Lo que dice `usage` de cada llamada, o su peor caso si no lo dice.
@@ -168,7 +226,9 @@ export async function responderConModelo<Peticion, Respuesta>(
     gastado += uso === null ? peor : costeDeUso(uso, modelo);
   };
 
-  const desenlace = await preguntarAlModelo(ruta, peticion, { alUsar });
+  const preparada =
+    ruta.preparar === undefined ? peticion : await ruta.preparar(peticion, { alUsar });
+  const desenlace = await preguntarAlModelo(ruta, preparada, { alUsar });
   if (abierta.reserva !== null) {
     await asentarGasto(abierta.reserva, gastado);
   }

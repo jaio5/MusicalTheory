@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
-import { cejillaDe, chordVoicings } from '@core/instrument';
+import { cejillaDe, chordVoicings, relativeIntervals } from '@core/instrument';
 import {
   accidentalForKey,
   comoBloque,
@@ -92,11 +92,6 @@ function safetyTone(notes: readonly PitchClass[], inKey: ReadonlySet<PitchClass>
 
 /** Lo mínimo para dibujar un acorde: da igual si lo elegiste o si lo tocaste. */
 export type ShowableChord = Pick<PathChord, 'symbol' | 'root' | 'notes'>;
-
-/** Los intervalos del acorde respecto a su fundamental, para buscar formas. */
-function relativeIntervals(chord: ShowableChord): number[] {
-  return chord.notes.map((note) => (note - chord.root + 12) % 12).sort((a, b) => a - b);
-}
 
 /**
  * Todas las maneras de hacer un acorde a lo largo del mástil.

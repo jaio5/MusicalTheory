@@ -16,8 +16,8 @@
  *
  * Lo que **no** prueba, y hay que tenerlo claro: si el modelo de verdad devuelve
  * versiones que valgan la pena. Eso no lo puede decir nada que no sea el modelo.
- * Por eso cada cosa que sale de aquí lo dice en su propio texto: en pantalla se
- * lee «Sin IA», no un título que parezca escrito por alguien.
+ * Por eso cada cosa que sale de aquí lo dice: el profesor, «Sin IA» en su texto;
+ * las salidas, `origen: 'dominio'`, que la ruta decide por identidad (adr/0151).
  */
 
 import { MAX_SALIDAS } from '@core/billing';
@@ -70,7 +70,7 @@ interface Peticion {
  * no hay motivo que se sostenga, lo que hace, en grados.
  *
  * Lo que **no** prueban sigue siendo lo de siempre: si el criterio de un modelo de
- * verdad vale la pena. Por eso todas llevan «Sin IA» escrito en su título.
+ * verdad vale la pena. Por eso la ruta las marca con `origen: 'dominio'`.
  */
 export function salidasSinIA(peticion: Peticion): {
   readonly versions: readonly { opcion: number; title: string; why: string }[];
@@ -84,7 +84,9 @@ export function salidasSinIA(peticion: Peticion): {
       const salida = menu[numero - 1]!;
       return {
         opcion: numero,
-        title: `${SIN_IA} · ${salida.nombre}`,
+        // Sin «Sin IA ·» delante: la ruta cambia el título por el suyo en llano, y
+        // quién la eligió lo dice `origen`, por identidad (adr/0151).
+        title: salida.nombre,
         why: porqueOLoQueHace(peticion.porques?.[numero - 1] ?? '', salida),
       };
     }),

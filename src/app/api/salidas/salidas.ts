@@ -1,27 +1,23 @@
 import { TOKEN_BUDGETS } from '@core/billing';
-import type { SalidaPosible } from '@core/music';
+import { loQueNoSeCumple, tituloEnLlano, type SalidaPosible } from '@core/music';
 
 import {
   MAX_SALIDA_WHY_LENGTH,
   seSostiene,
   validateSalidas,
-  type SalidaPropuesta,
+  type PorQueContestaElDominio,
+  type RespuestaDeSalidas,
 } from '@features/salidas/contract';
 import type { SalidasRequest } from '@features/salidas/peticion';
-import { lasTresMejores, menuDe, soloExplica } from '@features/salidas/menu';
+import { contextoDe, lasTresMejores, menuDe, soloExplica } from '@features/salidas/menu';
+import { conLaInspiracionLeida } from './inspiracion';
 import { enAcordes, menuDelPrompt, promptDeSalidas } from './prompt';
-import type { FalloDelModelo, PreguntaAlModelo } from '@server/ai-intentos';
-import { porqueOLoQueHace, SIN_IA, salidasSinIA } from '@server/fake-model';
+import type { PreguntaAlModelo } from '@server/ai-intentos';
+import type { SinModelo } from '@server/ai-gate';
+import { porqueOLoQueHace, salidasSinIA } from '@server/fake-model';
 import { lineaDeTonalidad, salidasSchema, SALIDAS_SYSTEM_PROMPT } from '@server/prompts';
 
-/** Lo que contesta la ruta: las salidas y, si las eligió el dominio, por qué. */
-export type RespuestaDeSalidas =
-  | { readonly versions: readonly SalidaPropuesta[] }
-  | {
-      readonly versions: readonly SalidaPropuesta[];
-      readonly origen: 'dominio';
-      readonly motivo: FalloDelModelo;
-    };
+export type { RespuestaDeSalidas };
 
 /** La cabecera del prompt de las salidas: la línea de la tonalidad. */
 function cabeceraDe(peticion: SalidasRequest): string[] {
@@ -124,7 +120,6 @@ function conElTextoDelDominio(payload: unknown, peticion: SalidasRequest): unkno
   }
   const vistas = lasQueSeVen(peticion);
   const porques = porquesDe(peticion);
-  const sinIA = DEL_DOMINIO.has(payload);
   return {
     ...payload,
     versions: versions.map((raw: unknown) => {
@@ -135,16 +130,56 @@ function conElTextoDelDominio(payload: unknown, peticion: SalidasRequest): unkno
       }
       // Hay un porqué por salida del menú, aunque sea vacío.
       const porque = porques[(opcion as number) - 1]!;
-      // La marca de lo que contestó el dominio sin modelo se conserva: quien lo lee
-      // tiene que saber que no lo eligió una IA. Y solo esa: la decide quién
-      // construyó la respuesta, no lo que diga su título (`DEL_DOMINIO`).
+      // El título, en llano (adr/0151). Ya no lleva «Sin IA ·»: quién la eligió lo
+      // dice `origen`, que decide quién construyó la respuesta (`DEL_DOMINIO`).
       return {
         opcion,
-        title: sinIA ? `${SIN_IA} · ${salida.nombre}` : salida.nombre,
+        title: tituloEnLlano(salida),
         why: porqueOLoQueHace(porque, salida),
       };
     }),
   };
+}
+
+/**
+ * Lo que va con las ideas además de ellas: cómo se leyeron tus directrices
+ * (`leidoComo`) y, si ninguna de las que se enseñaron cumple lo pedido, el aviso.
+ */
+function loQueVaConEllas(
+  peticion: SalidasRequest,
+): Pick<RespuestaDeSalidas, 'leidoComo' | 'aviso'> {
+  // Con directrices y sin inspiración elegida, se dice cómo se leyeron: lo que
+  // salió, o `ninguna` si no salió nada —también sin modelo que lo intentara—.
+  const leidoComo =
+    peticion.leidoComo ??
+    (peticion.directrices !== undefined && peticion.inspiracion === undefined
+      ? 'ninguna'
+      : undefined);
+  const aviso = loQueNoSeCumple(
+    peticion.key.mode,
+    peticion.progression,
+    contextoDe(peticion),
+    lasQueSeVen(peticion),
+  );
+  return {
+    ...(leidoComo === undefined ? {} : { leidoComo }),
+    ...(aviso === null ? {} : { aviso }),
+  };
+}
+
+/**
+ * Lo que contesta el dominio solo, con su motivo: el modelo no dio nada que valga,
+ * la copia no lo tiene, se acabó el cupo o se llegó al techo de gasto.
+ */
+function contestaElDominio(
+  peticion: SalidasRequest,
+  motivo: PorQueContestaElDominio,
+): RespuestaDeSalidas | null {
+  const propuestas = validateSalidas(delDominio(peticion), peticion, { origen: 'dominio' });
+  /* v8 ignore next -- el contrato no deja pedir sin salidas posibles */
+  return propuestas.length > 0
+    ? { versions: propuestas, origen: 'dominio', motivo, ...loQueVaConEllas(peticion) }
+    : null;
 }
 
 /**
@@ -179,11 +214,23 @@ export const SALIDAS: PreguntaAlModelo<SalidasRequest, RespuestaDeSalidas> = {
     // los dos casos, y el contrato numera el mismo (`salidasDe`). Y con el prompt
     // de sistema, para tapar el título o el porqué que lo copie (adr/0115), como
     // hace el profesor con su respuesta.
+    //
+    // Quién la eligió, por identidad: sin clave, `askModel` devuelve tal cual lo que
+    // construyó el dominio (`delDominio`), y solo eso está en `DEL_DOMINIO`.
+    const delDominioSolo = DEL_DOMINIO.has(payload as object);
     const propuestas = validateSalidas(conElTextoDelDominio(payload, peticion), peticion, {
       vistas: lasQueSeVen(peticion).length,
       instrucciones: SALIDAS_SYSTEM_PROMPT,
+      origen: delDominioSolo ? 'dominio' : 'modelo',
     });
-    return propuestas.length > 0 ? { versions: propuestas } : null;
+    if (propuestas.length === 0) {
+      return null;
+    }
+    return {
+      versions: propuestas,
+      ...(delDominioSolo ? { origen: 'dominio' as const, motivo: 'sin-modelo' as const } : {}),
+      ...loQueVaConEllas(peticion),
+    };
   },
   /**
    * **Que nunca se quede sin salida.** Si el modelo no contesta, se corta o lo
@@ -191,7 +238,7 @@ export const SALIDAS: PreguntaAlModelo<SalidasRequest, RespuestaDeSalidas> = {
    * las mismas salidas que se le ofrecieron al modelo, con sus títulos y su
    * porqué, que son verdad porque los escribe quien las construyó.
    *
-   * Y lo dice: `origen: 'dominio'` en la respuesta y «Sin IA» en cada título. El
+   * Y lo dice: `origen: 'dominio'` en la respuesta y en cada idea. El
    * cupo ya se ha gastado —se cobra el intento—, y lo que se le debe a quien lo
    * pagó es saber que esto no lo eligió el modelo.
    *
@@ -199,11 +246,15 @@ export const SALIDAS: PreguntaAlModelo<SalidasRequest, RespuestaDeSalidas> = {
    * sostiene no piden lo mismo de quien lo lee —esperar un minuto o volver a
    * pedirlo—, y la pantalla elige la frase con él.
    */
-  respaldo: (peticion, motivo) => {
-    const propuestas = validateSalidas(delDominio(peticion), peticion);
-    /* v8 ignore next -- el contrato no deja pedir sin salidas posibles */
-    return propuestas.length > 0
-      ? { versions: propuestas, origen: 'dominio' as const, motivo }
-      : null;
-  },
+  respaldo: (peticion, motivo) => contestaElDominio(peticion, motivo),
 };
+
+/**
+ * Lo que la ruta añade a `SALIDAS` y el examen no usa: **contestar con el dominio
+ * cuando no se llama al modelo** —sin modelo, sin cupo o con el techo de gasto— y
+ * **leer tus directrices como una etiqueta** antes de preguntar (adr/0151).
+ */
+export const SALIDAS_DE_LA_RUTA = {
+  sinModelo: (peticion: SalidasRequest, porque: SinModelo) => contestaElDominio(peticion, porque),
+  preparar: conLaInspiracionLeida,
+} as const;

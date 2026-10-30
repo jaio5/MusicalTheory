@@ -8,9 +8,11 @@ caben en una tarde. Lo que decide si la aplicación sirve a alguien más está e
 
 ## 1. El motor de acordes, con guitarras de verdad
 
-Lo medido hasta hoy sale de una guitarra sintética y de un solo rodaje con una
-guitarra (23 de septiembre de 2026). La sintética no sirve para calibrar: tiene
-justo los armónicos que se le pusieron.
+Lo medido con guitarras de verdad sale de dos conjuntos anotados por otros,
+GuitarSet y Guitar-TECHS (más abajo), y de un rodaje con una guitarra (23 de
+septiembre de 2026). La guitarra sintética no sirve para calibrar: tiene justo los
+armónicos que se le pusieron. Lo que sigue es el protocolo para grabar las tomas
+propias, que siguen sin hacerse.
 
 ### Qué hace falta
 
@@ -155,7 +157,10 @@ acorde lleva sus segundos, `D#@0-7.442`, y la forma es `acompañamiento` o `punt
 
 **Los guitarristas 04 y 05 son el conjunto ciego** (`conjunto=ciego`): sin
 `--ciego` ni se analizan, y con `--ciego` se mide solo eso. Se pasa una vez, al
-final de ajustar.
+final de ajustar. **Ya se gastó una vez**, el 30 de octubre de 2026, para elegir
+entre el motor de serie, NNLS y basic-pitch
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)):
+lo que se ajuste desde entonces no se puede medir limpio con él.
 
 Con tiempos, el script saca además **la tabla del banco**
 (`core/music/medir-por-tiempo.ts`):
@@ -181,20 +186,55 @@ lleva la tonalidad anotada, que la aplicación también pasa; un motor puede no
 mirarla. Si el motor sabe cuándo acaba cada acorde lo da en `hasta`; si no, cada
 uno dura hasta el siguiente.
 
-La línea base del motor de serie, el 27 de octubre de 2026, sobre el conjunto de
-ajuste (guitarristas 00 a 03, 240 tomas por micro, 61 minutos de acompañamiento y
-61 de punteo):
+La línea base del motor de serie con el pegado de subconjuntos, el 30 de octubre
+de 2026, sobre el conjunto de ajuste (guitarristas 00 a 03, 240 tomas por micro, 61
+minutos de acompañamiento y 61 de punteo):
+
+```bash
+node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro u87
+node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro pastilla
+```
 
 | Micro    | Exacto | Tríada | Tiempo exacto | Tiempo tríada | Con ? | Fallos con ? | Seguro y falso/min | Inventados/min | ms/s |
 | -------- | ------ | ------ | ------------- | ------------- | ----- | ------------ | ------------------ | -------------- | ---- |
-| U-87     | 71 %   | 85 %   | 38 %          | 53 %          | 97 %  | 98 %         | 0,8                | 0,9            | 13,6 |
-| Pastilla | 82 %   | 92 %   | 47 %          | 62 %          | 96 %  | 98 %         | 0,9                | 1,3            | 11,3 |
+| U-87     | 60 %   | 80 %   | 41 %          | 55 %          | 98 %  | 99 %         | 0,5                | 0,7            | 10,3 |
+| Pastilla | 69 %   | 86 %   | 53 %          | 66 %          | 97 %  | 99 %         | 0,3                | 1,0            | 11,8 |
 
-Se lee así: **por tiempo acierta la tríada la mitad de las veces y casi todo lo
-escribe con «?»**. Es honesto —de lo que falla, avisa en el 98 %— pero poco
-certero: parte un acorde largo en muchos tramos (un `C#` de diez segundos sale
-`C# C#5 C# C#5…`) y en un punteo escribe 75 acordes por minuto, casi todos con
-duda.
+Se lee así: **por tiempo acierta la tríada algo más de la mitad de las veces y
+casi todo lo escribe con «?»**. Es honesto —de lo que falla, avisa en el 99 %— pero
+poco certero. En el ciego da 54 % con el U-87 y 62 % con la pastilla: **el techo,
+con una acústica de verdad, está en un 55–60 %**. El pegado
+(`pegarSubconjuntos`) es lo que cambió desde la primera línea base, la del 27 de
+octubre (53 y 62 %): un `C#` de diez segundos ya no sale `C# C#5 C# C#5…`. Las
+tres tablas —ajuste, ciego y Guitar-TECHS— y lo que se descartó, con sus cifras,
+en [adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md).
+
+Bajó también la cifra por orden (de 71 a 60 % exacto con el U-87): con menos
+acordes escritos, la distancia de edición encuentra menos coincidencias de
+casualidad. Es lo que dice el párrafo de arriba sobre las tomas largas.
+
+### Con Guitar-TECHS: una eléctrica, acorde a acorde
+
+[Guitar-TECHS](https://zenodo.org/records/14963133) (CC BY 4.0) graba una eléctrica
+a la vez por el ampli con micro y por línea. De él se usa `P1_chords`: 28 tandas
+de acordes de una especie —mayores, menores, séptimas, disminuidos, aumentados—,
+un acorde cada cuatro segundos. Se baja **fuera del repositorio**, en
+`~/tomas-de-guitarra/guitar-techs/`, y las etiquetas salen del MIDI de la pastilla
+hexafónica con el conversor del banco, que vive fuera del repositorio junto a él
+(`~/tomas-de-guitarra/banco/guitar-techs/etiquetas.py`, Python sin dependencias):
+
+```bash
+python3 -I ~/tomas-de-guitarra/banco/guitar-techs/etiquetas.py \
+  ~/tomas-de-guitarra/guitar-techs/P1_chords > ~/tomas-de-guitarra/guitar-techs/P1_chords/audio/etiquetas.csv
+pnpm medir:tomas ~/tomas-de-guitarra/guitar-techs/P1_chords/audio --micro micamp
+pnpm medir:tomas ~/tomas-de-guitarra/guitar-techs/P1_chords/audio --micro directo
+```
+
+78 de 1053 acordes no casan con su especie y quedan como hueco. El motor de serie
+con el pegado da **82 % de tríada por tiempo por el micro y 84 % por línea**, con
+0,1 afirmados y falsos por minuto. Es más alto que GuitarSet porque cada acorde
+suena solo y limpio cuatro segundos: mide si el motor lee un acorde que se le pone
+delante, no si sigue una canción. No se ha usado para ajustar nada.
 
 ## 2. La IA contra el modelo de pago
 

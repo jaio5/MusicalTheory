@@ -145,6 +145,13 @@ Y lo de la secuencia usa el grafo que ya estaba escrito, `nextDegrees` —de cad
 grado, adónde se suele ir y cuánto—, con programación dinámica. Un acorde suelto
 que no pega con sus vecinos se cae aunque el espectro lo apoye.
 
+Y al final, **dos acordes seguidos con la misma fundamental y las notas de uno
+dentro del otro se pegan** —`C#` y `C#5`, `C` y `Cmaj7`— y queda la cifra que más
+ha durado (`pegarSubconjuntos`). Con guitarras de verdad, un acorde largo se leía a
+ratos sin la tercera o con una nota de paso, y salía partido en cuatro. En vivo no
+se hace: hasta que un acorde acaba no se sabe cuánto ha durado
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+
 El espectro lo calcula una FFT propia (`audio/fft.ts`): en vivo lo da el
 navegador, pero un `AnalyserNode` mira lo que entra ahora, no un trozo de memoria
 de hace dos minutos.
@@ -364,9 +371,30 @@ está en el [ROADMAP](./ROADMAP.md).
 
 ### Lo medido: qué acorde es
 
-**Todo esto es con guitarra sintética, y con una guitarra de verdad está sin
-medir.** Es lo primero que hay que hacer con una en la mano: el modelo de armónicos
-es justo lo que más cambia de una guitarra a otra.
+**Con guitarras de verdad, el diferido escribe bien la tríada un 55–60 % del tiempo
+con una acústica**, y casi todo lo que escribe lleva «?». Medido con GuitarSet —seis
+guitarristas, una acústica, un U-87 y la pastilla— y con Guitar-TECHS —una
+eléctrica, acorde a acorde—, por segundos de lo que sonaba
+([MEDIR.md](./MEDIR.md),
+[adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)):
+
+| Conjunto                  | Entrada  | Tríada | Exacto | Fallos con ? | Seguro y falso/min |
+| ------------------------- | -------- | ------ | ------ | ------------ | ------------------ |
+| GuitarSet, ajuste (00–03) | U-87     | 55 %   | 41 %   | 99 %         | 0,5                |
+| GuitarSet, ajuste         | Pastilla | 66 %   | 53 %   | 99 %         | 0,3                |
+| GuitarSet, ciego (04–05)  | U-87     | 54 %   | 43 %   | 99 %         | 0,4                |
+| GuitarSet, ciego          | Pastilla | 62 %   | 53 %   | 98 %         | 0,5                |
+| Guitar-TECHS, `P1_chords` | Micro    | 82 %   | 79 %   | 99 %         | 0,1                |
+| Guitar-TECHS              | Directo  | 84 %   | 81 %   | 99 %         | 0,1                |
+
+Guitar-TECHS da más porque cada acorde suena solo cuatro segundos: mide si se lee
+un acorde puesto delante, no si se sigue una canción. Se probaron croma NNLS y
+basic-pitch en su lugar, y ninguno gana lo que cuesta. El en vivo no se ha medido
+con estos conjuntos.
+
+**Con guitarra sintética**, el modelo de armónicos se ajustó así. Estas cifras dicen
+que el modelo es coherente consigo mismo, no que acierte: la sintética tiene justo
+los armónicos que se le pusieron.
 
 Dos guitarras de Karplus-Strong distintas: la del repositorio
 (`audio/guitarra-sintetica.ts`) para ajustar, y otra escrita aparte —retardo

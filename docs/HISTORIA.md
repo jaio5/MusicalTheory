@@ -107,6 +107,7 @@ Después de la veinte, en un solo día (26 de agosto de 2026):
 | Preparar la beta pública: el correo se confirma antes de la IA, el lienzo es de quien mira, «Descargar mis datos», `pnpm listo` y `pnpm humo` con los ficheros de Vercel y de Caddy, un rótulo de versión de prueba y las condiciones de uso; las marcas de «sin IA» dejan de leerse del texto del modelo (adr/0137 a 0141).                                                             |
 | El profesor cuenta los saltos, cifra cada grado, completa con el glosario, comprueba las notas de un acorde y las que dos comparten, tira poemas e inyecciones y OpenAI va estricto con vuelta atrás en tres escalones, vista contestar a modelos reales, y probado contra la API de OpenAI con Luna: el profesor 88/88, y cinco tandas ciegas de 40 preguntas leídas a mano (adr/0126). |
 | Rediseño minimalista: menos chapa (cabecera compacta, una tarjeta nunca dentro de otra, un solo sistema de radios), portada en cuatro apartados, tema que sigue al sistema, planes que dicen la diferencia y el marco de componer en un raíl (adr/0142 a 0150).                                                                                                                          |
+| Los acordes se miden con guitarras reales (GuitarSet y Guitar-TECHS): el diferido acierta la tríada un 55–60 % del tiempo con una acústica; se queda el motor con el pegado de subconjuntos, y NNLS y basic-pitch se descartan (adr/0152).                                                                                                                                               |
 | Aviso legal y política de privacidad escritos, con el titular leído del entorno (adr/0111).                                                                                                                                                                                                                                                                                              |
 | Entrar tiene tope de intentos antes de comprobar la contraseña (adr/0054), por correo y dirección juntos (adr/0078).                                                                                                                                                                                                                                                                     |
 
@@ -300,3 +301,9 @@ ninguno se veía leyendo el código:
   - **Una unidad de oído se aprobaba pulsando siempre la primera**, y una forma de F
     pedía la cejilla encima de una cuerda al aire
     ([adr/0085](./adr/0085-la-baraja-es-por-unidad-y-las-formas-se-eligen-por-nombre.md)).
+- **El 90–99 % de los acordes era de una guitarra que no existe.** La sintética tiene
+  justo los armónicos que se le pusieron, y con GuitarSet la tríada por tiempo salió
+  en un 53–62 %. Y un conjunto anotado por otros puede no ser ciego para todos:
+  basic-pitch se entrenó con GuitarSet, así que su cifra ahí no valía y hubo que
+  medirlo con Guitar-TECHS
+  ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).

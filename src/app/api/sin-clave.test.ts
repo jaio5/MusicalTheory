@@ -14,6 +14,8 @@ import { validateSalidas } from '@features/salidas/contract';
 import type { SalidasRequest } from '@features/salidas/peticion';
 import { lasTresMejores, salidasDe } from '@features/salidas/menu';
 
+import { SALIDAS } from './salidas/salidas';
+
 import { respuestaSinIA, SIN_IA, salidasSinIA } from '@server/fake-model';
 
 const EN_DO: SalidasRequest = {
@@ -54,9 +56,16 @@ describe('las versiones sin IA', () => {
     }
   });
 
+  /**
+   * Lo dicen por su origen, que pone la ruta por identidad (`DEL_DOMINIO`), y no en
+   * el título, que ya se pudo falsificar desde las directrices (adr/0151).
+   */
   it('dicen que no son de un modelo, para que no engañen en pantalla', () => {
-    for (const version of sinIA(EN_DO)) {
-      expect(version.title).toContain(SIN_IA);
+    const respuesta = SALIDAS.validar(SALIDAS.sinClave(EN_DO), EN_DO)!;
+    expect(respuesta.origen).toBe('dominio');
+    for (const version of respuesta.versions) {
+      expect(version.origen).toBe('dominio');
+      expect(version.title).not.toContain(SIN_IA);
     }
   });
 

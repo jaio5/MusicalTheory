@@ -59,7 +59,17 @@ const PASOS = [
   { degree: 'bII', beats: 4, symbol: 'Db', from: 'V', move: 'tritono' },
 ] as const;
 
+/** Lo que escribe el dominio de cada idea, que este panel todavía no pinta. */
+const DEL_DOMINIO = {
+  nombre: 'n',
+  consejo: { diagnostico: null, prueba: '', porque: '', unidad: null },
+  colores: [],
+  cumple: true,
+  origen: 'modelo',
+} as const;
+
 const UNA: SalidaPropuesta = {
+  ...DEL_DOMINIO,
   path: 'rearmonizar',
   title: 'Más oscura',
   why: 'Cambia la dominante por la que está a un tritono.',
@@ -140,6 +150,7 @@ const RETOCADA_PASOS = [
 ] as const;
 
 const RETOCADA: SalidaPropuesta = {
+  ...DEL_DOMINIO,
   path: 'otro-final',
   title: 'Acaba en el IV',
   why: 'Deja la frase abierta.',
@@ -154,6 +165,7 @@ const CIERRE = [
 ] as const;
 
 const CONTINUADA: SalidaPropuesta = {
+  ...DEL_DOMINIO,
   path: 'seguir',
   title: 'Un cierre',
   why: 'Vuelve a la tónica.',

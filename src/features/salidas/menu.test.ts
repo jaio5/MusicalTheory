@@ -369,3 +369,40 @@ describe('las tres mejores', () => {
     expect(lasTresMejores([], TUYO)).toEqual([]);
   });
 });
+
+/**
+ * **Con rumbo, las tres que se enseñan empiezan por las que lo cumplen** (adr/0151):
+ * la variedad de `lasTresMejores` no puede cambiar el tercer final por un retoque
+ * que nadie pidió.
+ */
+describe('las tres que cumplen lo pedido', () => {
+  const final = (nombre: string, puntos: number): Music.SalidaPosible => ({
+    ...salida(nombre, []),
+    path: 'otro-final',
+    encaje: { puntos, descarte: null, criterios: [] },
+  });
+
+  it('con «Otro final», los tres finales aunque sean del mismo camino', () => {
+    salidasPosibles.mockReturnValue([
+      final('uno', 90),
+      final('dos', 89),
+      { ...salida('retoque', []), encaje: { puntos: 88, descarte: null, criterios: [] } },
+      final('tres', 87),
+    ]);
+
+    const conRumbo = menuDe({ ...PETICION, rumbo: 'otro-final' }).map((o) => o.salida.nombre);
+    expect(conRumbo).toEqual(['uno', 'dos', 'tres']);
+    // Sin rumbo, la variedad mete el retoque.
+    expect(menuDe(PETICION).map((o) => o.salida.nombre)).toContain('retoque');
+  });
+
+  it('si no llegan a tres, las mejores de las demás detrás', () => {
+    salidasPosibles.mockReturnValue([salida('a', []), final('fin', 80), salida('b', [])]);
+
+    expect(menuDe({ ...PETICION, rumbo: 'otro-final' }).map((o) => o.salida.nombre)).toEqual([
+      'fin',
+      'a',
+      'b',
+    ]);
+  });
+});

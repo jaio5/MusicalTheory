@@ -65,6 +65,21 @@ function fretPitchClass(string: GuitarString, fret: number): PitchClass {
 }
 
 /**
+ * Los intervalos de un acorde respecto a su fundamental, de menor a mayor: lo
+ * que pide `chordVoicings`.
+ *
+ * Vivía dentro de `features/path/PathPanel.tsx`, y la tablatura de las ideas
+ * necesita lo mismo para digitar los acordes que propone: un feature no importa
+ * de otro, así que sube aquí, al lado de quien lo consume.
+ */
+export function relativeIntervals(chord: {
+  readonly root: PitchClass;
+  readonly notes: readonly PitchClass[];
+}): number[] {
+  return chord.notes.map((note) => (note - chord.root + 12) % 12).sort((a, b) => a - b);
+}
+
+/**
  * Busca las formas de tocar un acorde.
  *
  * Reglas que se aplican, y que son las que separan una digitación real de una
@@ -369,7 +384,7 @@ export function describeVoicing(forma: {
  * cualquier cancionero. **Con uno de dos cifras se separan**: «x8710108» no se
  * sabe si es 10-10-8 o 1-0-1-0-8, y es justo la que hay que leer bien.
  */
-export function voicingToText(voicing: Voicing): string {
+export function voicingToText(voicing: Pick<Voicing, 'frets'>): string {
   const marcas = voicing.frets.map((fret) => (fret === null ? 'x' : String(fret)));
   const separar = voicing.frets.some((fret) => fret !== null && fret >= 10);
   return marcas.join(separar ? '-' : '');

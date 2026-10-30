@@ -5,9 +5,9 @@ unidades cortas y, con lo que llevas tocado, te propone por dónde puede seguir 
 canción: te la continúa, le hace sus partes y te explica por qué.
 
 El micro es cómo entra lo que tocas: te oye, dice qué nota suena en el afinador y,
-al componer, intenta leer el acorde que tocas (acierta con tríadas y séptimas
-sostenidas y limpias, y duda con lo demás, y entonces te lo pregunta). No hace falta
-escribir nada ni saber solfeo para empezar. Nada de lo que suena sale de tu equipo.
+al componer, intenta leer el acorde que tocas: con una guitarra acústica de verdad
+acierta la tríada algo más de la mitad del tiempo, y casi todo lo que falla lo marca
+con «?» para preguntártelo. No hace falta escribir nada ni saber solfeo para empezar. Nada de lo que suena sale de tu equipo.
 
 Hoy corre en un equipo y la usa una persona. La idea es publicarla y cobrar por
 suscripción; lo que eso pide está en
@@ -180,8 +180,10 @@ La detección de tono es **monofónica** y necesita señal sin distorsión.
 
 - Una sola nota cada vez. Un acorde rasgueado no lo identifica el afinador: la
   autocorrelación devuelve un periodo, no varios. Para acordes hay otro análisis
-  —espectro y plantillas— y solo en componer; acierta con tríadas y séptimas
-  sostenidas en limpio y duda con inversiones.
+  —espectro y plantillas— y solo en componer. Con guitarras acústicas de verdad
+  escribe bien la tríada un 55–60 % del tiempo, y de lo que falla, casi todo va con
+  «?» ([docs/MEDIR.md](./docs/MEDIR.md)); las inversiones las lee como el acorde
+  sin invertir.
 - **Sin distorsión.** Un previo saturado genera armónicos que pueden superar a
   la fundamental, y entonces el analizador detecta la octava de arriba. Con
   Guitar Rig, usa el canal limpio antes de los pedales.

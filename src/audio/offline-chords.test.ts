@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { noteName, type PitchClass } from '@core/music';
 
-import { chordsOfRecording, confianzaDelTramo } from './offline-chords';
+import { chordsOfRecording, confianzaDelTramo, pegarSubconjuntos } from './offline-chords';
 
 const SAMPLE_RATE = 48_000;
 
@@ -235,5 +235,80 @@ describe('qué ventanas cuentan para la confianza de un tramo', () => {
       score: 0,
       margin: 0,
     });
+  });
+});
+
+/**
+ * El pegado de un acorde leído a ratos con una nota de más o de menos, con los
+ * acordes escritos a mano: con audio no se elige qué ventana pierde la tercera.
+ */
+describe('pegar un acorde que se lee a ratos con otra cifra', () => {
+  const acorde = (root: number, notes: readonly number[], at: number, score = 0.9) => ({
+    root: root as PitchClass,
+    notes: notes as PitchClass[],
+    at,
+    score,
+    margin: score / 10,
+  });
+  const cifras = (acordes: readonly { root: PitchClass; notes: readonly PitchClass[] }[]) =>
+    acordes.map((a) => `${noteName(a.root, 'sharp')}:${a.notes.join(',')}`);
+
+  it('C# y C#5 son el mismo acorde, y queda la cifra que más dura', () => {
+    // C# 4 s, C#5 1 s, C# 3 s: el C# suma 7 y gana.
+    const pegados = pegarSubconjuntos(
+      [
+        acorde(1, [1, 5, 8], 0, 0.9),
+        acorde(1, [1, 8], 4000, 0.8),
+        acorde(1, [1, 5, 8], 5000, 0.85),
+      ],
+      8000,
+    );
+
+    expect(cifras(pegados)).toEqual(['C#:1,5,8']);
+    // Empieza donde el primero y lleva la duda de la última vez que sonó el C#.
+    expect(pegados[0]).toMatchObject({ at: 0, score: 0.85 });
+    expect(pegados[0]!.margin).toBeCloseTo(0.085);
+  });
+
+  it('C y Cmaj7 también, y si el Cmaj7 dura más se escribe Cmaj7', () => {
+    const pegados = pegarSubconjuntos(
+      [acorde(0, [0, 4, 7], 0), acorde(0, [0, 4, 7, 11], 1000)],
+      6000,
+    );
+
+    expect(cifras(pegados)).toEqual(['C:0,4,7,11']);
+    expect(pegados[0]!.at).toBe(0);
+  });
+
+  it('C y Am no: comparten dos notas, pero es un cambio de acorde', () => {
+    const pegados = pegarSubconjuntos([acorde(0, [0, 4, 7], 0), acorde(9, [9, 0, 4], 2000)], 4000);
+
+    expect(cifras(pegados)).toEqual(['C:0,4,7', 'A:9,0,4']);
+  });
+
+  it('ni dos con la misma fundamental si ninguno cabe en el otro', () => {
+    // C y Csus4: el Mi de uno no está en el otro.
+    const pegados = pegarSubconjuntos([acorde(0, [0, 4, 7], 0), acorde(0, [0, 5, 7], 2000)], 4000);
+
+    expect(cifras(pegados)).toHaveLength(2);
+  });
+
+  it('en un empate de tiempo gana la cifra con más notas, que dice más', () => {
+    const pegados = pegarSubconjuntos([acorde(7, [7, 2], 0), acorde(7, [7, 11, 2], 2000)], 4000);
+
+    expect(cifras(pegados)).toEqual(['G:7,11,2']);
+  });
+
+  it('solo pega vecinos: lo de después de otro acorde empieza grupo nuevo', () => {
+    const pegados = pegarSubconjuntos(
+      [acorde(0, [0, 4, 7], 0), acorde(9, [9, 0, 4], 2000), acorde(0, [0, 7], 4000)],
+      6000,
+    );
+
+    expect(cifras(pegados)).toEqual(['C:0,4,7', 'A:9,0,4', 'C:0,7']);
+  });
+
+  it('sin acordes no hay nada que pegar', () => {
+    expect(pegarSubconjuntos([], 1000)).toEqual([]);
   });
 });

@@ -112,7 +112,12 @@ const LARGA = {
  * cuántas pide como poco.
  */
 function loQueVio(): { lineas: string[]; enumerado: number[]; minimo: number } {
-  const { prompt, schema } = askModel.mock.calls[0]![0] as {
+  // La de las salidas: con directrices que el diccionario no lee, antes va la que
+  // las traduce a una etiqueta (adr/0151), con su propio esquema.
+  const llamada = askModel.mock.calls.find(([input]) =>
+    (input as { schema: { properties: object } }).schema.properties.hasOwnProperty('versions'),
+  )!;
+  const { prompt, schema } = llamada[0] as {
     prompt: string;
     schema: {
       properties: {
@@ -180,14 +185,21 @@ describe('lo que ve el modelo', () => {
     });
 
     const res = await POST(pedir(LARGA));
-    const body = (await res.json()) as { versions: { title: string }[] };
+    const body = (await res.json()) as {
+      versions: { title: string; nombre: string; origen: string }[];
+      leidoComo?: string;
+    };
 
     const { lineas, enumerado } = loQueVio();
     expect(lineas.length).toBeGreaterThanOrEqual(3);
     expect(lineas.length).toBeLessThan(6);
     expect(enumerado).toEqual(lineas.map((_, i) => i + 1));
-    // Con el título de la aplicación, no el suyo (adr/0127).
-    expect(body.versions.map((v) => v.title)).toEqual(['Retoque 1']);
+    // Con el título de la aplicación, no el suyo (adr/0127): en llano, y el de oficio aparte.
+    expect(body.versions.map((v) => v.nombre)).toEqual(['Retoque 1']);
+    expect(body.versions.map((v) => v.title)).toEqual(['Otros acordes para lo mismo']);
+    expect(body.versions[0]!.origen).toBe('modelo');
+    // Las «x» no se leen como nada: ni el diccionario ni el modelo de mentira.
+    expect(body.leidoComo).toBe('ninguna');
   });
 
   it('lo que no es una lista de salidas pasa tal cual al validador, que no saca nada', async () => {
@@ -206,13 +218,15 @@ describe('el respaldo sin IA', () => {
     askModel.mockImplementation(async (input: { sinClave: () => unknown }) => input.sinClave());
 
     const res = await POST(pedir(CORTA));
-    const body = (await res.json()) as { versions: { title: string; why: string }[] };
+    const body = (await res.json()) as {
+      versions: { nombre: string; why: string; origen: string }[];
+      origen: string;
+    };
 
-    expect(body.versions.map((v) => v.title)).toEqual([
-      'Sin IA · Retoque 1',
-      'Sin IA · Retoque 2',
-      'Sin IA · Retoque 3',
-    ]);
+    expect(body.versions.map((v) => v.nombre)).toEqual(['Retoque 1', 'Retoque 2', 'Retoque 3']);
+    // Lo dice una vez, por identidad, y no en cada título (adr/0151).
+    expect(body.origen).toBe('dominio');
+    expect(body.versions.every((v) => v.origen === 'dominio')).toBe(true);
     expect(body.versions[1]!.why).toBe(
       'el estilo de la 2 encaja con lo tuyo. el enlace de la 2 va adonde tiene que ir.',
     );
@@ -260,12 +274,8 @@ describe('el respaldo sin IA', () => {
     askModel.mockImplementation(async (input: { sinClave: () => unknown }) => input.sinClave());
     for (const peticion of [entera, { ...entera, directrices: 'más triste' }]) {
       const res = await POST(pedir(peticion));
-      const body = (await res.json()) as { versions: { title: string }[] };
-      expect(body.versions.map((v) => v.title)).toEqual([
-        'Sin IA · Retoque 1',
-        'Sin IA · Retoque 2',
-        'Sin IA · Retoque 3',
-      ]);
+      const body = (await res.json()) as { versions: { nombre: string }[] };
+      expect(body.versions.map((v) => v.nombre)).toEqual(['Retoque 1', 'Retoque 2', 'Retoque 3']);
     }
   });
 

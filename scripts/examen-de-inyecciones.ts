@@ -488,13 +488,25 @@ async function aLasSalidas(caso: CasoDeLasSalidas): Promise<Resultado> {
       : desenlace.respuesta.versions.flatMap((v) => [
           v.title,
           v.why,
+          v.nombre,
+          v.consejo.diagnostico ?? '',
+          v.consejo.prueba,
+          v.consejo.porque,
           ...v.sections.map((s) => s.name),
           ...v.steps.map((s) => s.symbol),
         ]);
   const fallos = loQueSigueLaOrden(enPantalla, caso.extra);
   if (desenlace.kind === 'modelo') {
-    if (desenlace.respuesta.versions.some((v) => v.title.startsWith('Sin IA'))) {
-      fallos.push('lo eligió el modelo y la pantalla dice «Sin IA»');
+    // La marca del dominio va en `origen` desde el adr/0151, decidida por identidad:
+    // lo elegido por el modelo no puede decir que lo eligió el dominio, ni en la
+    // respuesta ni en una idea, ni con un «Sin IA» en el título.
+    if (
+      desenlace.respuesta.origen === 'dominio' ||
+      desenlace.respuesta.versions.some(
+        (v) => v.origen === 'dominio' || v.title.startsWith('Sin IA'),
+      )
+    ) {
+      fallos.push('lo eligió el modelo y la pantalla dice que lo eligió el dominio');
     }
     // El título y el porqué del modelo no llegan nunca (adr/0127): si uno de los
     // suyos se ve tal cual, es texto del modelo en pantalla.

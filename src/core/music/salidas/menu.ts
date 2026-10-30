@@ -16,6 +16,7 @@ import { esUnBluesAMedias } from './coros';
 import { tuyo } from './especies';
 import { estiramientos } from './estirar';
 import { idiomaDe, PIDEN_LLEGADA, type Idioma } from './idioma';
+import { cuantoCumple } from './inspiracion';
 import { encaje, ENCAJE_MINIMO } from './juez/encaje';
 import { esUnaBajada } from './juez/notas-comunes';
 import { otrosFinales } from './otro-final';
@@ -232,7 +233,37 @@ export function salidasPosibles(
         b.prioridad - a.prioridad,
     )
     .slice(0, faltan);
-  return [...ordenarConVariedad(buenas, MAX_SALIDAS_POSIBLES), ...red].map((c) => c.salida);
+  return [...conLoPedidoDelante(mode, original, contexto, buenas), ...red].map((c) => c.salida);
+}
+
+/**
+ * Las buenas, **las que cumplen lo pedido delante** (adr/0151): primero rumbo e
+ * inspiración, luego solo el rumbo, luego solo la inspiración y después lo demás,
+ * cada grupo con su variedad. Sin pedir nada es un solo grupo, y el menú sale como
+ * siempre.
+ *
+ * Ordena y no filtra: con una canción rara puede no cumplir ninguna, y quedarse
+ * sin ideas es justo lo que se quería evitar. Lo que no cumple se queda detrás, y la
+ * pantalla dice que ninguna lo cumple (`loQueNoSeCumple`).
+ */
+function conLoPedidoDelante<C extends CandidataDelMenu & { readonly salida: SalidaPosible }>(
+  mode: KeyMode,
+  original: readonly PathStep[],
+  contexto: ContextoDeSalidas,
+  buenas: readonly C[],
+): C[] {
+  if (contexto.rumbo === undefined && contexto.inspiracion === undefined) {
+    return ordenarConVariedad(buenas, MAX_SALIDAS_POSIBLES);
+  }
+  const nivel = buenas.map((c) => cuantoCumple(mode, original, contexto, c.salida));
+  return [3, 2, 1, 0]
+    .flatMap((n) =>
+      ordenarConVariedad(
+        buenas.filter((_, i) => nivel[i] === n),
+        MAX_SALIDAS_POSIBLES,
+      ),
+    )
+    .slice(0, MAX_SALIDAS_POSIBLES);
 }
 
 /**

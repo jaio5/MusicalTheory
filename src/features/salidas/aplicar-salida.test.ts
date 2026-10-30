@@ -53,8 +53,18 @@ function paso(extra: Partial<SalidaStepOut> & Pick<SalidaStepOut, 'degree'>): Sa
   return { beats: 4, symbol: '?', from: extra.degree, move: null, ...extra };
 }
 
+/** Lo que escribe el dominio de cada idea, que aquí no se mira. */
+const DEL_DOMINIO = {
+  nombre: 'n',
+  consejo: { diagnostico: null, prueba: '', porque: '', unidad: null },
+  colores: [],
+  cumple: true,
+  origen: 'modelo',
+} as const;
+
 function retoque(steps: readonly SalidaStepOut[]): SalidaPropuesta {
   return {
+    ...DEL_DOMINIO,
     path: 'rearmonizar',
     title: 't',
     why: 'w',
@@ -72,6 +82,7 @@ function continuacion(
     ...nuevas.map((steps, i) => ({ name: i === 0 ? 'Cierre' : 'Puente', yours: false, steps })),
   ];
   return {
+    ...DEL_DOMINIO,
     path: 'seguir',
     title: 't',
     why: 'w',

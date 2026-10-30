@@ -138,7 +138,10 @@ describe('la prosa del modelo', () => {
     const sinClave = SALIDAS.validar(SALIDAS.sinClave(salidas), salidas);
 
     expect(version!.title).not.toMatch(/sin ia/iu);
-    expect(sinClave!.versions[0]!.title).toMatch(/^Sin IA · /u);
+    expect(version!.origen).toBe('modelo');
+    // Lo del dominio se marca por identidad, y ya no en el título (adr/0151).
+    expect(sinClave!.origen).toBe('dominio');
+    expect(sinClave!.versions[0]!.origen).toBe('dominio');
   });
 
   it('lo que no es una lista de salidas con su número no llega a ninguna parte', () => {

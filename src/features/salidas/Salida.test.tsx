@@ -41,6 +41,11 @@ function pintar(
         propuesta={{
           title: 'La relativa',
           why: 'Cambia el color sin cambiar de sitio.',
+          nombre: 'Su relativa',
+          consejo: { diagnostico: null, prueba: '', porque: '', unidad: null },
+          colores: [],
+          cumple: true,
+          origen: 'modelo',
           path: 'rearmonizar',
           sections: [{ name: 'Lo que llevas', yours: true, steps: [TUYO] }],
           steps: [TUYO],

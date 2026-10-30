@@ -31,6 +31,7 @@
 import {
   accidentalForKey,
   blockChord,
+  conAcordes,
   DEFAULT_ROLE,
   degreesFor,
   normalizePitchClass,
@@ -226,14 +227,11 @@ const GRADO =
  * porqués eran un motivo del menú palabra por palabra, y pedirle en el prompt de
  * sistema que lo contara con acordes no cambió ni uno. Así lo que copia se lee
  * como se lee el panel, con los acordes que suenan. Los grados que no son de este
- * modo se quedan como están.
+ * modo se quedan como están. La cuenta es la de `conAcordes`, la misma con la que
+ * se escribe el consejo de cada idea (adr/0151).
  */
 export function enAcordes(texto: string, request: SalidasRequest): string {
-  const { mode } = request.key;
-  const grados = degreesFor(mode) as readonly DegreeSymbol[];
-  const acordes = resolveProgression(pitchClassFromName(request.key.tonic), mode, grados);
-  const acorde = new Map<string, string>(grados.map((grado, i) => [grado, acordes[i]!.symbol]));
-  return texto.replace(GRADO, (grado: string) => acorde.get(grado) ?? grado);
+  return conAcordes(texto, pitchClassFromName(request.key.tonic), request.key.mode);
 }
 
 /**

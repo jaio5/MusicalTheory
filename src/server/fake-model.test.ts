@@ -39,9 +39,11 @@ describe('las salidas sin IA', () => {
     ).toEqual([1, 3]);
   });
 
-  it('cada una lleva escrito que no las ha escrito nadie, y lo que hace', () => {
+  it('cada una con su nombre, sin «Sin IA» delante, y lo que hace', () => {
+    // Quién la eligió lo dice la ruta con `origen`, por identidad (adr/0151).
     versiones().forEach((version, i) => {
-      expect(version.title).toBe(`${SIN_IA} · ${MENU[i]!.nombre}`);
+      expect(version.title).toBe(MENU[i]!.nombre);
+      expect(version.title).not.toContain(SIN_IA);
       expect(version.why).toBe(MENU[i]!.que);
     });
   });

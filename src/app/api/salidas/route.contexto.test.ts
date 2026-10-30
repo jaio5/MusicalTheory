@@ -113,11 +113,12 @@ describe('el contexto llega al menú', () => {
     askModel.mockResolvedValue({ versions: [{ opcion: 2, title: 'Por el IV', why: 'Plagal.' }] });
 
     const res = await POST(pedir(CON_CONTEXTO));
-    const body = (await res.json()) as { versions: { title: string }[] };
+    const body = (await res.json()) as { versions: { title: string; nombre: string }[] };
 
     expect(res.status).toBe(200);
-    // Con el título de la aplicación, no el suyo (adr/0127).
-    expect(body.versions.map((v) => v.title)).toEqual(['Cierre IV I']);
+    // Con el título de la aplicación, no el suyo (adr/0127): en llano, y el de oficio aparte.
+    expect(body.versions.map((v) => v.nombre)).toEqual(['Cierre IV I']);
+    expect(body.versions.map((v) => v.title)).toEqual(['Sigue y cierra en casa']);
     // Leer, prompt, esquema y validar: cuatro veces, y las cuatro con lo mismo.
     expect(contextos().length).toBeGreaterThanOrEqual(4);
     for (const contexto of contextos()) {

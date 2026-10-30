@@ -9,10 +9,12 @@
 import type {
   DegreeSymbol,
   EspecieDeBloque,
+  InspiracionId,
   KeyMode,
   NotaDelCompas,
   NoteName,
   PathKind,
+  Rumbo,
   SectionRole,
   StyleId,
 } from '@core/music';
@@ -108,4 +110,23 @@ export interface SalidasRequest {
   readonly estilo?: StyleId;
   /** Pulsos de un compás de verdad (3 en un vals). Solo los de `BEATS_PER_BAR`. */
   readonly pulsosPorCompas?: number;
+  /**
+   * Lo que tenías pensado, de una lista cerrada (`RUMBOS`): seguirla, otro final,
+   * más lenta… **Decide el `kind`**: con rumbo, el que llegue se ignora. Pone delante
+   * las salidas que lo cumplen (adr/0151).
+   */
+  readonly rumbo?: Rumbo;
+  /**
+   * Cómo quieres que suene, de una lista cerrada (`INSPIRACIONES`): más triste,
+   * flamenco, pop luminoso… La que trae estilo construye con él, y el menú pone
+   * delante lo que la cumple. La eliges tú o sale de leer tus directrices.
+   */
+  readonly inspiracion?: InspiracionId;
+  /**
+   * Si la inspiración **salió de leer tus directrices** y no la elegiste: cuál, o
+   * `ninguna` si no se pudo leer con honradez. **La pone el servidor**: lo que
+   * mande el navegador aquí se ignora. Es lo que la pantalla cuenta con «Lo he
+   * leído como…».
+   */
+  readonly leidoComo?: InspiracionId | 'ninguna';
 }

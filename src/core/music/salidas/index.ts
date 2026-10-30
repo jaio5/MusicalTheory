@@ -7,7 +7,20 @@
  * cada export en vez de `export *`: lo que no está en esta lista no sale de
  * `salidas/`, y `@core/music` lo reexporta tal cual (adr/0124).
  */
+export { conAcordes, type Consejo, consejoDe, tituloEnLlano } from './consejo';
 export { type ContextoDeSalidas, type NotaDelCompas } from './contexto';
+export {
+  conLaInspiracion,
+  cumpleLoPedido,
+  esInspiracion,
+  type Inspiracion,
+  INSPIRACION_IDS,
+  type InspiracionId,
+  INSPIRACIONES,
+  inspiracionDeTexto,
+  loQueNoSeCumple,
+} from './inspiracion';
+export { esRumbo, kindDelRumbo, type Rumbo, RUMBO_IDS, RUMBOS } from './rumbo';
 export { formaDeBlues } from './juez/forma';
 export { hablaDeUnSitio, loQueNoEsVerdad } from './lo-que-dice';
 export { esRelleno, porQueNoHaySalidas, salidasPosibles, SIN_SALIDA } from './menu';

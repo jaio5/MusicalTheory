@@ -217,22 +217,25 @@ describe('lo que sale', () => {
 
 /**
  * **Que nunca se quede sin salida.** Si el modelo no da nada que valga en los dos
- * intentos, contesta el dominio con su menú, y lo dice: `origen: 'dominio'` y
- * «Sin IA» en cada título.
+ * intentos, contesta el dominio con su menú, y lo dice: `origen: 'dominio'` en la
+ * respuesta y en cada idea.
  */
 describe('cuando el modelo no da nada que valga', () => {
   it('dos respuestas que no valen: contesta el dominio, y lo dice', async () => {
     askModel.mockResolvedValue({ versions: [{ opcion: 99, title: 'x', why: 'y' }] });
 
     const { status, body } = await leer(await POST(pedir({ ...TOCADO, kind: 'continuar' })));
-    const titulos = (body['versions'] as { title: string }[]).map((v) => v.title);
+    const versiones = body['versions'] as { title: string; origen: string }[];
 
     expect(status).toBe(200);
     expect(askModel).toHaveBeenCalledTimes(2);
     expect(body['origen']).toBe('dominio');
     expect(body['motivo']).toBe('unparseable_response');
-    expect(titulos.length).toBeGreaterThan(0);
-    expect(titulos.every((titulo) => titulo.startsWith('Sin IA · '))).toBe(true);
+    expect(versiones.length).toBeGreaterThan(0);
+    // Lo dice cada idea por su origen, y ya no el título (adr/0151).
+    expect(versiones.every((v) => v.origen === 'dominio' && !v.title.startsWith('Sin IA'))).toBe(
+      true,
+    );
   });
 
   it('un fallo del proveedor no se reintenta, y también contesta el dominio', async () => {

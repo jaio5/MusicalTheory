@@ -37,6 +37,7 @@ vi.mock('./rate-limit-db', async (original) => {
 const {
   abrirPuertaDeIa,
   exigirCorreoConfirmado,
+  exigirPlan,
   fraseDelTope,
   frenarPorCuenta,
   frenarPorDireccion,
@@ -335,6 +336,61 @@ describe('la puerta del cupo', () => {
  * las peticiones comparten dirección, y diez anónimas seguidas dejaban sin IA a
  * todas las cuentas a la vez.
  */
+/**
+ * **Una ruta que sabe contestar con el dominio solo** (adr/0151): sin cupo o con el
+ * techo de gasto, la puerta no contesta el error; lo devuelve con su motivo para
+ * que la ruta conteste con el dominio. Lo demás, igual.
+ */
+describe('la puerta, para quien sabe contestar con el dominio', () => {
+  const conDominio = { conDominio: true } as const;
+
+  it('sin cupo, la puerta cerrada al modelo con el 429 que habría dado', async () => {
+    spendAi.mockResolvedValue({ kind: 'cupo', account: CUENTA, scope: 'dia' });
+
+    const cerrada = (await abrirPuertaDeIa(puerta(), null, conDominio)) as {
+      sinModelo: string;
+      respuesta: Response;
+    };
+
+    expect(cerrada.sinModelo).toBe('sin-cupo');
+    expect(cerrada.respuesta.status).toBe(429);
+  });
+
+  it('con el techo de gasto, también, con su motivo', async () => {
+    spendAi.mockResolvedValue({
+      kind: 'tope-global',
+      account: CUENTA,
+      quien: 'todos',
+      cuando: 'dia',
+    });
+
+    const cerrada = (await abrirPuertaDeIa(puerta(), null, conDominio)) as { sinModelo: string };
+
+    expect(cerrada.sinModelo).toBe('tope');
+  });
+
+  it('sin plan, sin contador o con la puerta abierta, lo de siempre', async () => {
+    spendAi.mockResolvedValue({ kind: 'plan', account: CUENTA, needed: null });
+    expect((await leer(await abrirPuertaDeIa(puerta(), null, conDominio))).status).toBe(402);
+
+    spendAi.mockResolvedValue({ kind: 'sin-contador', account: CUENTA });
+    expect((await leer(await abrirPuertaDeIa(puerta(), null, conDominio))).status).toBe(503);
+
+    spendAi.mockResolvedValue({ kind: 'ok', account: CUENTA, leftMonth: 3, reserva: null });
+    expect(await abrirPuertaDeIa(puerta(), null, conDominio)).toEqual({ reserva: null });
+  });
+
+  it('el plan se comprueba sin gastar nada', async () => {
+    expect(exigirPlan(puerta(), { plan: 'medio', aiModel: 'claude-opus-5' } as never)).toBeNull();
+
+    const { status, code, message } = await leer(exigirPlan(puerta(), CUENTA));
+    expect(status).toBe(402);
+    expect(code).toBe('plan_required');
+    expect(message).toContain('Medio');
+    expect(spendAi).not.toHaveBeenCalled();
+  });
+});
+
 describe('la puerta de la frecuencia, por cuenta', () => {
   it('deja pasar las primeras y frena después, con cuánto esperar', async () => {
     const limiter = new SlidingWindowRateLimiter();

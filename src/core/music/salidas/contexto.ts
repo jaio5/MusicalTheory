@@ -21,6 +21,8 @@
 import type { EspecieDeBloque } from '../chords';
 import type { SectionRole } from '../song';
 import type { StyleId } from '../styles';
+import type { InspiracionId } from './inspiracion';
+import type { Rumbo } from './rumbo';
 
 /**
  * Una nota del punteo que suena durante un compás de la canción.
@@ -55,6 +57,16 @@ export interface ContextoDeSalidas {
   readonly dudosos?: readonly boolean[];
   /** Las notas del punteo que suenan en cada compás, si hay punteo. */
   readonly melodia?: readonly (readonly NotaDelCompas[])[];
+  /**
+   * Lo que tenías pensado (`rumbo.ts`): pone delante las salidas que lo cumplen.
+   * No construye nada distinto; ordena (adr/0151).
+   */
+  readonly rumbo?: Rumbo;
+  /**
+   * En qué inspirarse (`inspiracion.ts`): pone delante las que la cumplen. Su estilo,
+   * si lo trae, ya está en `estilo` (`conLaInspiracion`).
+   */
+  readonly inspiracion?: InspiracionId;
 }
 
 export const SIN_CONTEXTO: ContextoDeSalidas = {};

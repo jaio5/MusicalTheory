@@ -400,9 +400,11 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   `Am7` y `C6` son las mismas cuatro notas y antes ganaba el que salía primero en
   el bucle. Una inversión sigue siendo su acorde (`C/E` se lee Do). **El margen se
   mide contra el primer candidato que se escribiría distinto**, no contra el
-  segundo de la lista: `C` contra `Cmaj7` no es una duda. Y **el acierto solo está
-  medido con guitarra sintética**
-  ([adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md), `docs/MEDIR.md`).
+  segundo de la lista: `C` contra `Cmaj7` no es una duda. Y **con guitarras reales
+  el acierto de la tríada es un 55–60 %**, no el 90–99 % de la sintética
+  ([adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md),
+  [adr/0152](adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md),
+  `docs/MEDIR.md`).
 - **Los exámenes de la IA solo van a la API con `--api`**, e imprimen antes el
   techo de lo que pueden costar; sin el argumento se paran. Los scripts de `.ts`
   piden el **Node 24 de `nvm`**: con el de WSL, un 22, fallan con «Unknown file
@@ -496,7 +498,7 @@ nombres viejos de los planes**.
   candidato que se escribiría distinto y lo poco que se parece
   ([adr/0020](adr/0020-lo-que-se-oyo-y-lo-que-se-supo.md),
   [adr/0043](adr/0043-dos-maneras-de-equivocarse.md),
-  [adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md)). **El acierto solo
-  está medido con guitarra sintética**; con una guitarra de verdad está sin medir
-  (`docs/MEDIR.md`). Lo medido tocando está en `docs/ROADMAP.md`; el porqué, en
+  [adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md)). **Con guitarras de
+  verdad (GuitarSet) escribe bien la tríada un 55–60 % del tiempo**, y de lo que
+  falla casi todo lleva «?» (`docs/MEDIR.md`). Lo medido tocando está en `docs/ROADMAP.md`; el porqué, en
   `docs/AUDIO-PITCH.md`.

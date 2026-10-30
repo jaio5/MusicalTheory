@@ -9,6 +9,8 @@
  */
 import { MAX_SALIDAS } from '@core/billing';
 import {
+  conLaInspiracion,
+  cumpleLoPedido,
   DEFAULT_ROLE,
   esRelleno,
   salidasPosibles,
@@ -185,7 +187,9 @@ export const MAX_CARACTERES_DEL_MENU = 2100;
  */
 export function contextoDe(request: SalidasRequest): ContextoDeSalidas {
   const pasos = request.progression;
-  return {
+  // La inspiración que trae estilo construye con él (`conLaInspiracion`): lo mismo
+  // para el menú, el juez y lo que se comprueba de lo que dice cada salida.
+  return conLaInspiracion({
     ...(request.estilo === undefined ? {} : { estilo: request.estilo }),
     ...(request.pulsosPorCompas === undefined ? {} : { pulsosPorCompas: request.pulsosPorCompas }),
     papel: request.role ?? DEFAULT_ROLE,
@@ -198,7 +202,9 @@ export function contextoDe(request: SalidasRequest): ContextoDeSalidas {
     ...(pasos.some((paso) => paso.notas !== undefined)
       ? { melodia: pasos.map((paso) => paso.notas ?? []) }
       : {}),
-  };
+    ...(request.rumbo === undefined ? {} : { rumbo: request.rumbo }),
+    ...(request.inspiracion === undefined ? {} : { inspiracion: request.inspiracion }),
+  });
 }
 
 /** Los compases de una salida que no son los tuyos tal cual: lo que pone ella. */
@@ -313,6 +319,28 @@ export function lasTresMejores(
     .sort((a, b) => a - b);
 }
 
+/**
+ * Las tres mejores **empezando por las que cumplen lo pedido** (adr/0151): las tres
+ * mejores de las que cumplen y, si no llegan a tres, las mejores de las demás.
+ *
+ * Sin esto la variedad de `lasTresMejores` deshacía el rumbo: con «Otro final» el
+ * menú ya traía delante tres finales, y el tope de dos por camino cambiaba el
+ * tercero por un retoque que nadie había pedido. Sin pedir nada todas cumplen, y
+ * son las tres mejores de siempre.
+ */
+function lasTresQueCumplen(
+  request: SalidasRequest,
+  seis: readonly SalidaPosible[],
+): readonly SalidaPosible[] {
+  const contexto = contextoDe(request);
+  const tuyos = request.progression;
+  const tres = (lista: readonly SalidaPosible[]) =>
+    lasTresMejores(lista, tuyos).map((i) => lista[i]!);
+  const cumplen = seis.filter((s) => cumpleLoPedido(request.key.mode, tuyos, contexto, s));
+  const resto = seis.filter((s) => !cumplen.includes(s));
+  return [...tres(cumplen), ...tres(resto)].slice(0, MAX_SALIDAS);
+}
+
 /** Una salida del menú con los motivos del juez que se le enseñan al modelo. */
 export interface OpcionDelMenu {
   readonly salida: SalidaPosible;
@@ -356,9 +384,7 @@ export function menuDe(
     request.progression,
     contextoDe(request),
   ).slice(0, MAX_OPCIONES_DEL_MENU);
-  const primeras = soloExplica(request)
-    ? lasTresMejores(seis, request.progression).map((i) => seis[i]!)
-    : seis;
+  const primeras = soloExplica(request) ? lasTresQueCumplen(request, seis) : seis;
   const caben: OpcionDelMenu[] = [];
   let ocupado = 0;
   for (const salida of primeras) {

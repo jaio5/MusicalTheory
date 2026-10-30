@@ -13,6 +13,15 @@ en [adr/](./adr/).
 Es lo primero porque todo lo demás cuelga de aquí: si lo que se oye está mal, las
 lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
 
+- **Medido con guitarras de verdad, y el techo está en un 55–60 %.** Con GuitarSet
+  (una acústica, seis guitarristas, dos micros) el diferido escribe bien la tríada
+  el 55 % del tiempo con el U-87 y el 66 % con la pastilla en el ajuste, y 54 y 62 %
+  en el ciego; de lo que falla, el 98–99 % lleva «?». Con Guitar-TECHS (una
+  eléctrica, acorde a acorde) pasa del 80 %. Croma NNLS y basic-pitch no ganan lo
+  que cuestan; se quedó el motor con el pegado de subconjuntos
+  ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+  **Subir de ahí pide otra manera de oír, no otro ajuste**, y el conjunto ciego de
+  GuitarSet ya se gastó: la próxima medida limpia es con tomas propias.
 - **Medir con cinco guitarras y tres micros: el script está, faltan las tomas.**
   `pnpm medir:tomas` pasa una carpeta de grabaciones por el motor en diferido y da
   acierto, dudas y «seguro y falso» por acorde, guitarra y micro; el protocolo y el
@@ -28,8 +37,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   sigue durante la toma y lo apuntado empieza donde cae el compás uno
   ([adr/0072](./adr/0072-la-claqueta-suena-toda-la-toma.md), que sustituye en parte
   al [0053](./adr/0053-la-claqueta-cuenta-y-se-calla.md)). **Lo que queda es
-  tocar con una guitarra de verdad**: el acierto de los acordes está medido solo
-  con guitarras sintéticas; los retrasos de 40 y 520 ms están calibrados con una guitarra sintética; la latencia
+  tocar con una guitarra de verdad**: el acierto de los acordes está medido con
+  grabaciones ajenas, no tocando con la claqueta; los retrasos de 40 y 520 ms están calibrados con una guitarra sintética; la latencia
   de entrada del micro no se descuenta; y no hay tresillos ni ligaduras
   (`LeadNote`, `Staff` y el reproductor no los tienen).
 - **«Traer punteo» del lienzo sigue leyendo el historial de 24 entradas**
@@ -62,13 +71,13 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   maneras de equivocarse —el empate y el mal parecido— en vez de solo la primera, y
   lo analizado en diferido lleva por fin su duda en vez de llegar como certeza.
   Ahora un acorde mal tocado sale con «?» en vez de afirmarse.
-- **El modelo de armónicos está cambiado, y medido solo con guitarra sintética**
+- **El modelo de armónicos está cambiado**
   ([adr/0107](./adr/0107-los-armonicos-se-miden-en-su-serie.md)). Cada armónico se
   mide en su propia serie y no en una tabla, se mira hasta el duodécimo y el bajo
   desempata `Am7` contra `C6`: con dos guitarras de Karplus-Strong distintas y un
   conjunto ciego, la tríada pasa del 60–75 % al 90–99 %, y el La y el Si menor, de
-  casi nunca a casi siempre. **Lo que falta es medirlo con una guitarra de verdad**,
-  que tiene otros armónicos que ninguna de las dos. Y una nota sola sigue sin
+  casi nunca a casi siempre. Con guitarras de verdad da el 55–60 % de arriba: la
+  sintética tiene justo los armónicos que se le pusieron. Y una nota sola sigue sin
   separarse de un acorde: ahora sale como su quinta (`C5`), a veces sin «?».
 - **Los umbrales del motor de tono** se ajustaron tras una sola tarde de pruebas.
   Hay medidor para afinarlos con datos, y eso sigue sin hacerse.

@@ -11,6 +11,7 @@ import {
   resolveProgression,
   salidasPosibles,
   STYLE_IDS,
+  tituloEnLlano,
   type DegreeSymbol,
   type EspecieDeBloque,
   type KeyMode,
@@ -86,6 +87,11 @@ function hecha(
   return {
     title: '',
     why: '',
+    nombre: '',
+    consejo: { diagnostico: null, prueba: '', porque: '', unidad: null },
+    colores: [],
+    cumple: true,
+    origen: 'modelo',
     path: 'rearmonizar',
     sections: [{ name: 'Lo que llevas', yours: false, steps }],
     steps,
@@ -1111,7 +1117,9 @@ describe('el porqué tiene que ser verdad', () => {
     );
     const [primera] = menu(EN_DO);
 
-    expect(salida?.title).toBe(primera?.nombre);
+    // El título del dominio es el llano (adr/0151), y el de oficio sigue en `nombre`.
+    expect(salida?.title).toBe(tituloEnLlano(primera!));
+    expect(salida?.nombre).toBe(primera?.nombre);
     expect(salida?.why).toBe(primera?.que);
   });
 
@@ -1206,5 +1214,90 @@ describe('los mensajes de error', () => {
       expect(mensaje).not.toMatch(/versi[oó]n/iu);
     }
     expect(ERROR_MESSAGES.rate_limited).toContain('salidas');
+  });
+});
+
+/**
+ * **Lo que pide «Ideas»** (adr/0151): el rumbo, que decide el `kind`; la inspiración,
+ * elegida o leída de las directrices con el diccionario; y `leidoComo`, que solo
+ * pone el servidor.
+ */
+describe('el rumbo y la inspiración en la petición', () => {
+  const base = { key: EN_DO.key, progression: EN_DO.progression };
+
+  it('el rumbo decide el kind, aunque llegue otro o ninguno', () => {
+    expect(parseSalidasRequest({ ...base, rumbo: 'otro-final' })).toMatchObject({
+      kind: 'retocar',
+      rumbo: 'otro-final',
+    });
+    expect(parseSalidasRequest({ ...base, kind: 'retocar', rumbo: 'contraste' })?.kind).toBe(
+      'continuar',
+    );
+    // Uno que no es de la lista no viaja, y sin kind no hay petición.
+    expect(parseSalidasRequest({ ...base, kind: 'retocar', rumbo: 'cualquiera' })?.rumbo).toBe(
+      undefined,
+    );
+    expect(parseSalidasRequest({ ...base, rumbo: 'cualquiera' })).toBeNull();
+  });
+
+  it('la inspiración elegida manda sobre lo que digan las directrices', () => {
+    const elegida = parseSalidasRequest({
+      ...base,
+      kind: 'retocar',
+      inspiracion: 'jazz',
+      directrices: 'más triste',
+    });
+    expect(elegida?.inspiracion).toBe('jazz');
+    expect(elegida?.leidoComo).toBeUndefined();
+  });
+
+  it('sin elegirla, se lee de las directrices; y el leidoComo del cuerpo no se cree', () => {
+    const leida = parseSalidasRequest({
+      ...base,
+      kind: 'retocar',
+      directrices: 'algo más triste',
+      leidoComo: 'rock',
+    });
+    expect(leida?.inspiracion).toBe('mas-triste');
+    expect(leida?.leidoComo).toBe('mas-triste');
+
+    const sinLeer = parseSalidasRequest({
+      ...base,
+      kind: 'retocar',
+      directrices: 'como Coldplay',
+      leidoComo: 'rock',
+      inspiracion: 'reggae',
+    });
+    expect(sinLeer?.inspiracion).toBeUndefined();
+    expect(sinLeer?.leidoComo).toBeUndefined();
+  });
+});
+
+describe('lo que escribe el dominio de cada idea', () => {
+  it('el consejo con acordes, los colores, si cumple y quién la eligió', () => {
+    const pedida: SalidasRequest = { ...EN_DO, inspiracion: 'mas-triste' };
+    const [del, otra] = [
+      validateSalidas({ versions: [eleccion(1)] }, pedida, { origen: 'dominio' })[0]!,
+      validateSalidas({ versions: [eleccion(1)] }, pedida)[0]!,
+    ];
+    expect(del.origen).toBe('dominio');
+    expect(otra.origen).toBe('modelo');
+    expect(del.colores).toEqual(menu(pedida)[0]!.colores);
+    expect(del.cumple).toBe(del.colores.includes('oscurece'));
+    expect(del.consejo.prueba).not.toMatch(/\b(?:vi|IV|V|I)\b/u);
+    expect(del.nombre).toBe(menu(pedida)[0]!.nombre);
+  });
+
+  it('un consejo con diagnóstico lo trae con los acordes', () => {
+    const vaiven: SalidasRequest = {
+      key: { tonic: 'C', mode: 'major' },
+      kind: 'continuar',
+      progression: ['ii', 'V', 'ii', 'V'].map((degree) => ({
+        degree: degree as DegreeSymbol,
+        beats: 4,
+      })),
+    };
+    const [idea] = validateSalidas({ versions: [eleccion(1)] }, vaiven);
+    expect(idea!.consejo.diagnostico).toBe('Tu idea va y viene entre Dm y G.');
   });
 });

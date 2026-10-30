@@ -25,14 +25,21 @@ import { entreMarcas, textoLibre } from '@core/marca';
 import {
   BEATS_PER_BAR,
   blockChord,
+  conAcordes,
+  consejoDe,
   cuerpoConTonalidad,
+  cumpleLoPedido,
   DEFAULT_ROLE,
   degreesFor,
   esEspecieDeBloque,
+  esInspiracion,
+  esRumbo,
   formaDeBlues,
   gruposPorPulsos,
   hablaDeUnSitio,
+  inspiracionDeTexto,
   isSectionRole,
+  kindDelRumbo,
   loQueNoEsVerdad,
   pitchClassFromName,
   porQueNoHaySalidas,
@@ -41,9 +48,13 @@ import {
   salidasPosibles,
   SIN_SALIDA,
   STYLE_IDS,
+  tituloEnLlano,
   writtenBlock,
+  type Color,
+  type Consejo,
   type DegreeSymbol,
   type EspecieDeBloque,
+  type InspiracionId,
   type KeyMode,
   type MoveId,
   type NotaDelCompas,
@@ -143,9 +154,38 @@ export interface SalidaSection {
   readonly steps: readonly SalidaStepOut[];
 }
 
+/**
+ * Quién eligió una idea: el modelo, o el dominio solo —sin modelo, sin cupo, con el
+ * techo de gasto o porque el modelo no dio nada que valga—. **Lo decide la identidad
+ * de la respuesta** (`DEL_DOMINIO`, en `app/api/salidas/salidas.ts`), nunca lo que
+ * diga un título, que ya se pudo falsificar desde las directrices (adr/0127).
+ */
+export type OrigenDeLaIdea = 'modelo' | 'dominio';
+
+/**
+ * Una idea para tu canción, **con todo lo que se lee escrito por el dominio**
+ * (adr/0127, adr/0151): el modelo solo eligió cuál.
+ */
 export interface SalidaPropuesta {
+  /**
+   * El título en llano, de cuatro a seis palabras y sin grados: «Sigue y cierra en
+   * casa» (`tituloEnLlano`). Ya no lleva «Sin IA ·» delante: eso lo dice `origen`.
+   */
   readonly title: string;
+  /** El porqué técnico del juez, con los acordes de tu tonalidad: para «Por qué funciona». */
   readonly why: string;
+  /** El nombre de oficio de la salida —«Su dominante delante, en el 2»—, también para «Por qué funciona». */
+  readonly nombre: string;
+  /**
+   * El consejo personal, con los acordes de tu tonalidad: lo que tiene tu parte, qué
+   * probar, qué cambia en cómo suena y la unidad que lo explica (`consejoDe`).
+   */
+  readonly consejo: Consejo;
+  /** Hacia dónde tira, comparada con lo tuyo: los chips «Más triste», «Cierra». */
+  readonly colores: readonly Color[];
+  /** Si cumple todo lo pedido —el rumbo y la inspiración—. Sin pedir nada, sí. */
+  readonly cumple: boolean;
+  readonly origen: OrigenDeLaIdea;
   /** Cuál de las cinco salidas ha tomado. Comprobado contra el dominio. */
   readonly path: PathId;
   /**
@@ -167,6 +207,30 @@ export interface SalidaPropuesta {
  * haga falta uno nuevo se añade en `core/ai-errors.ts` y lo tienen las tres.
  */
 export type SalidasErrorCode = AiErrorCode;
+
+/**
+ * Por qué contestó el dominio solo: el modelo no contestó (`model_unavailable`), lo
+ * que dijo no se sostenía (`unparseable_response`), esta copia no tiene modelo
+ * (`sin-modelo`), se acabó tu cupo (`sin-cupo`) o la copia llegó a su techo de
+ * gasto (`tope`). La pantalla elige la frase con él.
+ */
+export type PorQueContestaElDominio =
+  'model_unavailable' | 'unparseable_response' | 'sin-modelo' | 'sin-cupo' | 'tope';
+
+/** Lo que contesta la ruta de las salidas cuando hay ideas. */
+export interface RespuestaDeSalidas {
+  readonly versions: readonly SalidaPropuesta[];
+  /** Presente cuando **todas** las eligió el dominio solo, con su motivo. */
+  readonly origen?: 'dominio';
+  readonly motivo?: PorQueContestaElDominio;
+  /**
+   * Cómo se leyeron tus directrices, si no elegiste inspiración: una etiqueta del
+   * catálogo o `ninguna`. Ausente si no escribiste nada o la elegiste tú.
+   */
+  readonly leidoComo?: InspiracionId | 'ninguna';
+  /** Si ninguna de las ideas cumple lo pedido, lo que se dice (`loQueNoSeCumple`). */
+  readonly aviso?: string;
+}
 
 export type SalidasError = AiError;
 
@@ -288,8 +352,11 @@ function leerPeticion(body: unknown): Leido {
     return NO_VALE;
   }
 
-  // Sin clase no hay petición: es lo que decide qué esquema se le manda.
-  const kind = campos['kind'];
+  // Sin clase no hay petición: es lo que decide qué esquema se le manda. **Con
+  // rumbo, la decide el rumbo** (adr/0151): quien pide «Otro final» no tiene por qué
+  // saber que eso es retocar, y uno que no case con el `kind` que llegue gana.
+  const rumbo = esRumbo(campos['rumbo']) ? campos['rumbo'] : null;
+  const kind = rumbo === null ? campos['kind'] : kindDelRumbo(rumbo);
   if (kind !== 'continuar' && kind !== 'retocar') {
     return NO_VALE;
   }
@@ -317,6 +384,24 @@ function leerPeticion(body: unknown): Leido {
   const directrices = leerDirectrices(campos['directrices']);
   if (directrices !== null) {
     request.directrices = directrices;
+  }
+
+  if (rumbo !== null) {
+    request.rumbo = rumbo;
+  }
+  // La inspiración elegida manda; si no hay, se lee de tus directrices con el
+  // diccionario de `core`, sin modelo. Si tampoco casa, la ruta pregunta al modelo
+  // con un esquema que solo admite una etiqueta o ninguna (`app/api/salidas`).
+  // `leidoComo` lo pone siempre el servidor: el del cuerpo no se lee.
+  const inspiracion = campos['inspiracion'];
+  if (esInspiracion(inspiracion)) {
+    request.inspiracion = inspiracion;
+  } else if (directrices !== null) {
+    const leida = inspiracionDeTexto(directrices);
+    if (leida !== null) {
+      request.inspiracion = leida;
+      request.leidoComo = leida;
+    }
   }
 
   // Sin ninguna salida posible no hay nada que pedir, y el modelo solo podría elegir
@@ -870,6 +955,14 @@ function propuestaDe(
   const sinTexto: SalidaPropuesta = {
     title: '',
     why: '',
+    nombre: salida.nombre,
+    // Lo que escribe el dominio de la idea se pone al final, en `conLoDelDominio`:
+    // aquí se arma también para comprobar frases sueltas (`seSostiene`), y ahí no
+    // hace falta.
+    consejo: SIN_CONSEJO,
+    colores: salida.colores,
+    cumple: true,
+    origen: 'modelo',
     path: salida.path,
     sections,
     steps: sections.flatMap((seccion) => seccion.steps),
@@ -879,8 +972,40 @@ function propuestaDe(
     // Lo que diga algo que la salida no tiene se cambia por lo que dice el dominio,
     // que la construyó y no puede equivocarse sobre ella. No se tira la salida: los
     // acordes son buenos, lo que sobra es la frase.
-    title: seDeja(title, sinTexto, request, instrucciones) ? title : salida.nombre,
+    // El título del dominio es el llano (adr/0151); el de oficio va en `nombre`.
+    title: seDeja(title, sinTexto, request, instrucciones) ? title : tituloEnLlano(salida),
     why: seDeja(why, sinTexto, request, instrucciones) ? why : salida.que,
+  };
+}
+
+/** El consejo vacío de una propuesta a medio armar. No sale nunca de `validateSalidas`. */
+const SIN_CONSEJO: Consejo = { diagnostico: null, prueba: '', porque: '', unidad: null };
+
+/**
+ * Lo que escribe el dominio de una idea, ya en la tonalidad: el consejo con sus
+ * acordes, si cumple lo pedido y quién la eligió (adr/0151).
+ */
+function conLoDelDominio(
+  propuesta: SalidaPropuesta,
+  salida: SalidaPosible,
+  request: SalidasRequest,
+  origen: OrigenDeLaIdea,
+): SalidaPropuesta {
+  const { mode } = request.key;
+  const tonica = pitchClassFromName(request.key.tonic);
+  const contexto = contextoDe(request);
+  const consejo = consejoDe(mode, request.kind, request.progression, contexto, salida);
+  const enAcordes = (texto: string) => conAcordes(texto, tonica, mode);
+  return {
+    ...propuesta,
+    consejo: {
+      ...consejo,
+      diagnostico: consejo.diagnostico === null ? null : enAcordes(consejo.diagnostico),
+      prueba: enAcordes(consejo.prueba),
+      porque: enAcordes(consejo.porque),
+    },
+    cumple: cumpleLoPedido(mode, request.progression, contexto, salida),
+    origen,
   };
 }
 
@@ -937,6 +1062,11 @@ export interface LoQueVioElModelo {
   readonly vistas?: number;
   /** El prompt de sistema, para tapar el título o el porqué que lo copie. */
   readonly instrucciones?: string;
+  /**
+   * Quién eligió: lo dice quien construyó la respuesta, por identidad
+   * (`DEL_DOMINIO`). Sin él, el modelo.
+   */
+  readonly origen?: OrigenDeLaIdea;
 }
 
 /**
@@ -961,7 +1091,7 @@ export interface LoQueVioElModelo {
 export function validateSalidas(
   payload: unknown,
   request: SalidasRequest,
-  { vistas, instrucciones }: LoQueVioElModelo = {},
+  { vistas, instrucciones, origen = 'modelo' }: LoQueVioElModelo = {},
 ): SalidaPropuesta[] {
   if (!isRecord(payload) || !Array.isArray(payload['versions'])) {
     return [];
@@ -994,15 +1124,21 @@ export function validateSalidas(
       continue;
     }
     elegidas.add(opcion);
+    const salida = posibles[opcion - 1]!;
     propuestas.push(
-      propuestaDe(
-        posibles[opcion - 1]!,
+      conLoDelDominio(
+        propuestaDe(
+          salida,
+          request,
+          // Recortados y no descartados: un porqué de más es prosa de sobra, no una
+          // salida mala.
+          title.trim().slice(0, MAX_SALIDA_TITLE_LENGTH),
+          why.trim().slice(0, MAX_SALIDA_WHY_LENGTH),
+          instrucciones,
+        ),
+        salida,
         request,
-        // Recortados y no descartados: un porqué de más es prosa de sobra, no una
-        // salida mala.
-        title.trim().slice(0, MAX_SALIDA_TITLE_LENGTH),
-        why.trim().slice(0, MAX_SALIDA_WHY_LENGTH),
-        instrucciones,
+        origen,
       ),
     );
   }

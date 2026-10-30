@@ -266,6 +266,19 @@ export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
 };
 
 /**
+ * El peor caso de **leer las directrices de una petición de salidas como una
+ * etiqueta** del catálogo de inspiraciones, cuando el diccionario no casa
+ * (`app/api/salidas/inspiracion.ts`, adr/0151).
+ *
+ * Aparte de `TOKEN_BUDGETS` porque **no es una capacidad que se cobre**: es parte
+ * de la misma petición de salidas, ya contada en el cupo, y el techo de gasto la
+ * asienta por lo que dice su `usage`. La salida es una etiqueta de un enumerado:
+ * dieciséis tokens sobran. La entrada la mide un test con las directrices enteras
+ * en el peor alfabeto.
+ */
+export const PRESUPUESTO_DE_LA_INSPIRACION: TokenBudget = { input: 400, output: 16 };
+
+/**
  * El peor caso de una petición **con ese modelo**: el de `TOKEN_BUDGETS` más la
  * reserva para pensar si el modelo no puede dejar de hacerlo.
  *

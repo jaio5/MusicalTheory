@@ -270,7 +270,7 @@ export function chordsOfRecording(
   }
 
   // --- 3 y 4. La secuencia entera de una vez, y de ventanas a tramos.
-  return tramosDeLasVentanas(frames, {
+  const tramos = tramosDeLasVentanas(frames, {
     key: options.key,
     minFrames: options.minFrames ?? DEFAULTS.minFrames,
   }).map((tramo) => ({
@@ -280,19 +280,106 @@ export function chordsOfRecording(
     score: tramo.score,
     margin: tramo.margin,
   }));
+
+  // --- 5. Un acorde largo que se lee a ratos con una nota de más o de menos.
+  return pegarSubconjuntos(tramos, (samples.length / sampleRate) * 1000);
+}
+
+/**
+ * Pega dos acordes seguidos que son el mismo acorde leído a ratos con una nota
+ * de más o de menos, y se queda con la cifra que más ha sonado.
+ *
+ * Es lo que enseñaron las guitarras de verdad (GuitarSet,
+ * [adr/0152](../../docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)):
+ * un `C#` de diez segundos salía `C# C#5 C# C#5…`: en unas ventanas la tercera
+ * pesa poco y se parecen más a la quinta sola, y en otras se cuela una nota de
+ * paso y un `C` sale `Cmaj7` un rato. La programación dinámica no lo arregla:
+ * para ella son dos acordes distintos y los dos tienen buena nota.
+ *
+ * **Se pegan solo si tienen la misma fundamental y las notas de uno caben en las
+ * del otro.** `C` con `C5` o con `Cmaj7` sí; `C` con `Am`, no, aunque compartan
+ * dos notas: eso es un cambio de acorde y es justo lo que se viene a escribir. Y
+ * solo dos seguidos: lo que hay en medio de otro acorde no se toca.
+ *
+ * **Gana la cifra que más ha durado en total**, sumando todas las veces que
+ * apareció en el grupo, y en un empate la de más notas, que es la que dice más.
+ * El tramo pegado empieza donde empezaba el primero, y lleva la duda de la última
+ * vez que sonó la cifra ganadora: es esa lectura la que se escribe.
+ *
+ * Medido en el conjunto ciego, la tríada acertada por tiempo pasa del 52 al 54 %
+ * con el U-87 y del 59 al 62 % con la pastilla, y lo escrito sin «?» y falso se
+ * queda en la mitad; cuesta lo mismo.
+ *
+ * Cada acorde dura hasta el siguiente, y el último hasta `duracionMs`: el
+ * diferido dice cuándo empieza un acorde, no cuándo acaba.
+ */
+export function pegarSubconjuntos(
+  acordes: readonly CapturedChord[],
+  duracionMs: number,
+): CapturedChord[] {
+  const grupos: GrupoDeSubconjuntos[] = [];
+
+  for (const [i, acorde] of acordes.entries()) {
+    const lectura: LecturaDelGrupo = {
+      acorde,
+      dura: (acordes[i + 1]?.at ?? duracionMs) - acorde.at,
+    };
+    const grupo = grupos[grupos.length - 1];
+    if (grupo !== undefined && cabeUnoEnOtro(grupo.escrito, acorde)) {
+      grupo.lecturas.push(lectura);
+      grupo.escrito = laQueMasDura(grupo.lecturas, grupo.empieza);
+    } else {
+      grupos.push({ empieza: acorde.at, escrito: acorde, lecturas: [lectura] });
+    }
+  }
+
+  return grupos.map((grupo) => grupo.escrito);
+}
+
+interface LecturaDelGrupo {
+  readonly acorde: CapturedChord;
+  readonly dura: number;
+}
+
+interface GrupoDeSubconjuntos {
+  readonly empieza: number;
+  escrito: CapturedChord;
+  readonly lecturas: LecturaDelGrupo[];
+}
+
+function cabeUnoEnOtro(a: CapturedChord, b: CapturedChord): boolean {
+  const dentro = (menor: CapturedChord, mayor: CapturedChord) =>
+    menor.notes.every((nota) => mayor.notes.includes(nota));
+  return a.root === b.root && (dentro(a, b) || dentro(b, a));
+}
+
+/** La clave de una cifra: las mismas notas en cualquier orden son la misma. */
+function cifraDe(acorde: CapturedChord): string {
+  return [...acorde.notes].sort((x, y) => x - y).join(',');
+}
+
+function laQueMasDura(lecturas: readonly LecturaDelGrupo[], empieza: number): CapturedChord {
+  const porCifra = new Map<string, { dura: number; ultima: CapturedChord }>();
+  for (const { acorde, dura } of lecturas) {
+    const clave = cifraDe(acorde);
+    porCifra.set(clave, { dura: (porCifra.get(clave)?.dura ?? 0) + dura, ultima: acorde });
+  }
+
+  // `reduce` sin valor inicial: el grupo lleva al menos dos lecturas.
+  const ganadora = [...porCifra.values()].reduce((mejor, cifra) =>
+    cifra.dura > mejor.dura ||
+    (cifra.dura === mejor.dura && cifra.ultima.notes.length > mejor.ultima.notes.length)
+      ? cifra
+      : mejor,
+  ).ultima;
+  return { ...ganadora, at: empieza };
 }
 
 /** Un acorde escrito, en ventanas: dónde empieza, cuántas ocupa y su duda. */
-export interface TramoDeVentanas {
+interface TramoDeVentanas {
   readonly chord: HeardChord;
   /** La primera ventana del tramo. */
   readonly from: number;
-  /**
-   * La última ventana que cubre, **contando las de un tramo igual que se le ha
-   * pegado detrás**. El diferido no lo usa —dice cuándo empieza un acorde, no
-   * cuándo acaba—; lo usa un motor que sí sabe cuándo se calla.
-   */
-  readonly hasta: number;
   readonly score: number;
   readonly margin: number;
 }
@@ -301,27 +388,12 @@ export interface TramoDeVentanas {
  * De las ventanas leídas a los acordes escritos: la secuencia entera de una vez,
  * las ventanas seguidas del mismo acorde en un solo tramo y los tramos cortos
  * fuera.
- *
- * Suelto de `chordsOfRecording` para que **otro modo de leer cada ventana pase
- * por la misma decisión** —el prototipo con basic-pitch (`acordes-basic-pitch.ts`)
- * lee las ventanas de las notas y no del espectro—: medidos en el banco, la
- * diferencia tiene que ser la lectura y no el suavizado.
  */
-export function tramosDeLasVentanas(
+function tramosDeLasVentanas(
   frames: readonly Frame[],
   options: {
     readonly key?: AnalysisOptions['key'];
     readonly minFrames: number;
-    /**
-     * Pegar dos tramos del mismo acorde solo si entre ellos cabe, como mucho, un
-     * tramo de los que se tiran por cortos; no por encima de un silencio.
-     *
-     * El diferido los pega siempre, y le da igual: no dice cuándo acaba un
-     * acorde, así que pegar dos La menor separados por un silencio solo evita
-     * escribir el mismo dos veces. Un motor que sí dice cuándo acaba estiraría
-     * el primero por encima del silencio.
-     */
-    readonly soloPegaVecinos?: boolean;
   },
 ): TramoDeVentanas[] {
   // Programación dinámica hacia delante: para cada ventana se guarda, por cada
@@ -353,24 +425,15 @@ export function tramosDeLasVentanas(
     if (run.largo < options.minFrames) {
       continue;
     }
-    // Dos tramos del mismo acorde separadas solo por una que se ha caído son el
-    // mismo acorde: se pegan en vez de aparecer dos veces.
+    // Dos tramos del mismo acorde separados solo por uno que se ha caído son el
+    // mismo acorde: se pegan en vez de aparecer dos veces. Da igual que en medio
+    // haya un silencio: el diferido no dice cuándo acaba un acorde, así que
+    // pegarlos solo evita escribir el mismo dos veces.
     const previous = out[out.length - 1];
-    const vecinos = previous !== undefined && run.from - previous.hasta - 1 < options.minFrames;
-    if (
-      previous !== undefined &&
-      sameChord(previous.chord, run.chord) &&
-      (vecinos || options.soloPegaVecinos !== true)
-    ) {
-      out[out.length - 1] = { ...previous, hasta: run.from + run.largo - 1 };
+    if (previous !== undefined && sameChord(previous.chord, run.chord)) {
       continue;
     }
-    out.push({
-      chord: run.chord,
-      from: run.from,
-      hasta: run.from + run.largo - 1,
-      ...confianzaDelTramo(frames, run),
-    });
+    out.push({ chord: run.chord, from: run.from, ...confianzaDelTramo(frames, run) });
   }
 
   return out;

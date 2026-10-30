@@ -19,7 +19,22 @@ import {
   type PitchClass,
 } from '@core/music';
 
-import { BOLITA, CLAVE_DE_SOL, ESPACIO_CLAVE } from '@ui/clef';
+import { BOLITA, CLAVE_DE_SOL } from '@ui/clef';
+import {
+  CABEZA_MEDIO_ANCHO,
+  CABEZA_RX,
+  CABEZA_RY,
+  CIFRADO_PX,
+  CLAVE_HASTA,
+  ESCALA_CLAVE,
+  INCLINACION,
+  LARGO_ADICIONAL,
+  MARGEN_CLAVE,
+  PASO,
+  PLICA_LARGO,
+  PROPORCION_CIFRA,
+  SEPARACION_CORCHETES,
+} from '@ui/grabado';
 import { useAncho } from '@ui/use-medida';
 
 import { useArrastre } from './arrastrar';
@@ -108,22 +123,6 @@ const PAPEL = 18;
  */
 const ESCALA_MAXIMA = 2;
 
-/**
- * El cuerpo de los cifrados **en pantalla**, se escale la hoja o no.
- *
- * Iban a dieciséis en la monoespaciada, que medida en pantalla se leía como de
- * catorce al lado de un pentagrama cinco veces más alto. Ahora van a veintidós
- * en la letra de los títulos —la misma con la que el ensayo y «A dónde ir»
- * escriben los acordes grandes—: la mono es para lo que se alinea en columna, y
- * un cifrado encima de un compás se lee, no se compara dígito a dígito
- * ([adr/0024](../../../docs/adr/0024-la-interfaz-se-lee-primero.md)). Se divide
- * por la escala para que una hoja grande no los convierta en carteles.
- */
-const CIFRADO_PX = 22;
-
-/** Medio espacio del pentagrama: lo que sube una nota al pasar de línea a espacio. */
-const PASO = 6;
-
 /** Dónde cae la línea de abajo del pentagrama, contando desde arriba del dibujo. */
 const BASE = 82;
 
@@ -143,109 +142,16 @@ const BASE = 82;
  */
 const ALTO_DEL_AGARRE = 44;
 
-/**
- * Lo que baja el segundo corchete por la plica.
- *
- * Seis píxeles: lo justo para que se lean dos y no un borrón. Menos y parecen
- * uno grueso, que es exactamente la confusión que hay que evitar —un corchete o
- * dos es la diferencia entre una corchea y una semicorchea—.
- */
-const SEPARACION_CORCHETES = 6;
-
-/**
- * Dónde acaba la clave y puede empezar la armadura.
- *
- * La clave se ensancha a los dos lados de su espiral; este número es el canto
- * derecho más un respiro.
- */
-const CLAVE_HASTA = 44;
-
 /** Lo que ocupa cada alteración de la armadura a lo ancho. */
 const PASO_ARMADURA = 8;
 
 const ALTO = 130;
 
-/**
- * Cuánto se encoge la clave para caber en el pentagrama.
- *
- * **Sale de una división, no de probar números.** El dibujo se hizo con un
- * espacio de pentagrama que vale `ESPACIO_CLAVE`, y aquí un espacio son dos
- * pasos; la escala es el cociente. Si algún día el pentagrama crece, la clave
- * crece con él y sigue midiendo lo que debe: una clave de sol ocupa algo más que
- * las cinco líneas, porque sobresale con el gancho por arriba y con la cola por
- * abajo.
- */
-const ESCALA_CLAVE = (2 * PASO) / ESPACIO_CLAVE;
-
-/**
- * A qué distancia del borde se planta el centro de la espiral.
- *
- * Es el centro y no el canto izquierdo: la clave se ensancha hacia la izquierda
- * con la panza de la espiral, así que este número tiene que dejarle sitio a eso.
- *
- * Sale de la caja del contorno, no del gusto: la clave llega a 24,4 unidades por
- * la izquierda, que al 0,6 de escala son 14,6 píxeles, y las cinco líneas
- * empiezan en el cuatro. Cada vez que cambie el trazo hay que volver a medirla.
- */
-const MARGEN_CLAVE = 19;
-
 /** El `step` de la línea de abajo del pentagrama en clave de sol: el Mi de la 4.ª. */
 const STEP_BASE = 2;
 
-/**
- * La cabeza de la nota, en medidas de pentagrama y no en píxeles sueltos.
- *
- * Una cabeza negra **llena el espacio**: un espacio de alto —que aquí son dos
- * pasos, o sea `ry = PASO`— y algo más de ancho, inclinada unos veinte grados.
- *
- * Estaba en `ry 3.8` sobre un espacio de doce, o sea al 63 %, y de ahí venía
- * media impresión de partitura pobre: las notas flotaban en medio del hueco en
- * vez de ocuparlo, y el pentagrama se leía como cinco rayas con puntitos.
- */
-const CABEZA_RY = PASO;
-const CABEZA_RX = PASO * 1.32;
-const INCLINACION = 20;
-
-/**
- * Medio ancho de la cabeza **ya girada**, que no es `CABEZA_RX`.
- *
- * De aquí salen la plica —que se pega al canto de la cabeza, no a su centro— y
- * el puntillo. Girar una elipse la ensancha menos de lo que parece, y ponerlo a
- * ojo deja la plica despegada o metida dentro de la cabeza.
- */
-const CABEZA_MEDIO_ANCHO = Math.hypot(
-  CABEZA_RX * Math.cos((INCLINACION * Math.PI) / 180),
-  CABEZA_RY * Math.sin((INCLINACION * Math.PI) / 180),
-);
-
-/**
- * Medio largo de una línea adicional.
- *
- * Sobresale de la cabeza por los dos lados: una adicional que muere justo en el
- * canto parece un tachón, y es lo que pasaba desde que la cabeza creció —los
- * ocho píxeles de antes daban para una cabeza de cinco, no para una de siete—.
- */
-const LARGO_ADICIONAL = CABEZA_MEDIO_ANCHO + 4;
-
-/**
- * Lo que mide una plica: tres espacios y medio, que es la medida de toda la vida.
- *
- * Estaba en 26 píxeles, que sobre un espacio de doce son 2,2 espacios: cortas, y
- * todas iguales aunque la nota estuviera lejos del pentagrama.
- */
-const PLICA_LARGO = 3.5 * 2 * PASO;
-
 /** Lo que ocupa la indicación de compás, con su respiro antes de la música. */
 const ANCHO_COMPAS = 24;
-
-/**
- * Lo alta que es una cifra respecto de su cuerpo de letra, en la sans de casa.
- *
- * Un `fontSize` no es la altura de lo que se ve: es la caja entera, con el
- * hueco de los rasgos que bajan y el de los acentos. Una cifra ocupa algo menos
- * de tres cuartos, y es esa altura la que tiene que llenar dos espacios.
- */
-const PROPORCION_CIFRA = 0.72;
 
 /**
  * Dónde se asienta y cuánto mide cada cifra de la indicación de compás.

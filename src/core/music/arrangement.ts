@@ -182,7 +182,11 @@ export function writtenBlock(
  * séptima devuelve exactamente lo que devolvía `resolveDegree`, que es lo que
  * hace que un montaje viejo no cambie en nada.
  */
-export function blockChord(tonic: PitchClass, mode: KeyMode, block: Block): ResolvedChord {
+export function blockChord(
+  tonic: PitchClass,
+  mode: KeyMode,
+  block: Pick<Block, 'degree' | 'especie'>,
+): ResolvedChord {
   const chord = resolveDegree(tonic, mode, block.degree);
   if (block.especie === undefined) {
     return chord;

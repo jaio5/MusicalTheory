@@ -8,7 +8,7 @@ import {
 import { responderConModelo } from '@server/ai-route';
 import { SlidingWindowRateLimiter } from '@server/rate-limit';
 
-import { SALIDAS } from './salidas';
+import { SALIDAS, SALIDAS_DE_LA_RUTA } from './salidas';
 
 /**
  * Route handler de las salidas. Como el del profesor: el SDK y la clave solo se
@@ -46,5 +46,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     // El prompt, el esquema, el validador y el respaldo, en `salidas.ts`: los usa
     // tal cual un examen de las salidas, como el del profesor usa `PROFESOR`.
     ...SALIDAS,
+    // Sin modelo, sin cupo o con el techo, contesta el dominio solo; y antes de
+    // preguntar, las directrices se leen como una etiqueta (adr/0151).
+    ...SALIDAS_DE_LA_RUTA,
   });
 }
