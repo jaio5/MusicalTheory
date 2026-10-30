@@ -108,7 +108,7 @@ describe('Las tarjetas de los planes', () => {
     expect(filas('Gratis')).toContain('Los cuatro cursos del Grado Elemental');
     expect(filas('Gratis')).toContain('Preguntar al profesor');
     expect(gratis).toHaveTextContent(
-      `${monthlyAiRequests('gratis', ANONIMO.aiModel)} preguntas al profesor al mes, con una cuenta`,
+      `${monthlyAiRequests('gratis', ANONIMO.aiModel)} preguntas al profesor al mes, con una cuenta y el correo confirmado`,
     );
   });
 
@@ -202,6 +202,11 @@ describe('Las tarjetas de los planes', () => {
     pintar(ANONIMO, false);
 
     expect(within(tarjeta('Gratis')).getByText('Es el que tienes')).toBeInTheDocument();
+    // Y no promete el profesor: sin cuentas, `spendAi` contesta `sin-cuenta`.
+    expect(within(tarjeta('Gratis')).queryByText('Preguntar al profesor')).not.toBeInTheDocument();
+    expect(
+      within(tarjeta('Gratis')).getByText('Esta copia no tiene cuentas, y el profesor las pide.'),
+    ).toBeInTheDocument();
   });
 
   it('marca el que ya tienes y no ofrece comprarlo otra vez', () => {

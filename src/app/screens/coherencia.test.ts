@@ -573,14 +573,16 @@ describe('En toda la interfaz', () => {
    * ninguno de los dos: un mando que se pulsa con la guitarra puesta no se lee a
    * esa letra.
    *
-   * Se mira desde cada `<Button` o `<Chip` hasta la siguiente etiqueta, que es
-   * donde caben sus atributos aunque ocupen varias líneas.
+   * Se mira desde cada `<Button`, `<Chip` o `<button` escrito a mano hasta la
+   * siguiente etiqueta, que es donde caben sus atributos aunque ocupen varias
+   * líneas. El `<button` a mano entró después: el raíl de componer y «Lo he oído»
+   * lo escribían así y pasaban a 12 px sin que nadie los viera.
    */
   it('ningún botón ni pastilla baja la letra con text-xs', () => {
     const pendientes: string[] = [];
 
     for (const { ruta, codigo } of FICHEROS) {
-      for (const etiqueta of codigo.matchAll(/<(?:Button|Chip)\b[^<]*/g)) {
+      for (const etiqueta of codigo.matchAll(/<(?:Button|Chip|button)\b[^<]*/g)) {
         if (/className=[^]*?\btext-xs\b/.test(etiqueta[0])) {
           pendientes.push(`${ruta}: ${etiqueta[0].trim().slice(0, 60)}`);
         }

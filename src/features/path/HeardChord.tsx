@@ -146,7 +146,7 @@ export function HeardChord({
                 }}
                 // `min-h-tap`: se pulsa con la guitarra colgada y medía lo que
                 // su letra, veintidós píxeles.
-                className="border-brass-bright text-brass-bright hover:bg-brass-dim/20 min-h-tap ml-auto rounded-md border px-3 py-1 text-xs font-medium"
+                className="border-brass-bright text-brass-bright hover:bg-brass-dim/20 min-h-tap ml-auto rounded-md border px-3 py-1 text-sm font-medium"
               >
                 {bloque !== null && onPoner !== undefined ? 'Meterlo en la canción' : 'Probarlo'}
               </button>

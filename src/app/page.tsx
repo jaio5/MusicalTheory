@@ -108,11 +108,11 @@ const QUESTIONS: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: '¿Mi audio sale de aquí?',
-    a: 'No. El micro se analiza en tu navegador y no se guarda en ningún servidor. A la IA solo viajan los nombres de los acordes y la tonalidad.',
+    a: 'No. El micro se analiza en tu navegador y no se guarda en ningún servidor. A la IA viajan símbolos —tus acordes, tus notas, la tonalidad— y lo que escribas tú; el sonido, nunca.',
   },
   {
     q: '¿Cuánto cuesta?',
-    a: 'Afinar, la rueda, grabar y el Grado Elemental son gratis. Se pagan la IA y el Grado Profesional, en dos planes desde 4,99 € al mes. Con una cuenta gratis, 15 preguntas al profesor al mes y 3 al día como mucho.',
+    a: 'Afinar, la rueda, grabar y el Grado Elemental son gratis. Se pagan la IA y el Grado Profesional, en dos planes desde 4,99 € al mes. Con una cuenta gratis y el correo confirmado, 15 preguntas al profesor al mes y 3 al día como mucho.',
   },
 ];
 

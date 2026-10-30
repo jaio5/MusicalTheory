@@ -2,6 +2,9 @@
 #
 # esbuild sí: lo trae drizzle-kit, que es el que genera las migraciones, y sin
 # su script de instalación no se descarga el binario y el comando no arranca.
+#
+# core-js no: lo arrastra basic-pitch (el banco de acordes) y su script solo
+# imprime publicidad; pnpm 11 dejó la línea a medias y sin ella no lee el fichero.
 allowBuilds:
   core-js: false
   esbuild: true

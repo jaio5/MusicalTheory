@@ -267,7 +267,7 @@ function BotonDelRail({
       aria-label={nombre}
       title={atajo === undefined ? llamado : `${llamado} · ${atajo}`}
       aria-keyshortcuts={atajo}
-      className={`min-h-tap flex w-full shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border px-1 pt-2 pb-3 text-center text-xs leading-tight font-medium transition-colors ${
+      className={`min-h-tap flex w-full shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border px-1 pt-2 pb-3 text-center text-sm leading-tight font-medium transition-colors ${
         abierto
           ? 'border-brass-dim text-brass-bright bg-surface-raised piloto'
           : 'text-text-muted hover:bg-surface-raised hover:text-text border-transparent'

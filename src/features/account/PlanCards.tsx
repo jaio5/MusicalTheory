@@ -124,6 +124,7 @@ export function PlanCards() {
             // elegido o que ya no puedes cambiar: con la sesión abierta, o en una
             // copia sin cuentas. Sin entrar, lo que toca es crear la cuenta.
             tienesElGratis={signedIn || !accounts}
+            hayCuentas={accounts}
             recomendado={plan.id === RECOMENDADO}
             // Quien ya paga ya eligió: encender otra tarjeta además de la suya
             // pondría dos encendidas, y la que manda es la que tiene.
@@ -156,6 +157,7 @@ function PlanCard({
   anterior,
   current,
   tienesElGratis,
+  hayCuentas,
   recomendado,
   destacada,
   model,
@@ -165,6 +167,11 @@ function PlanCard({
   readonly anterior: Plan | undefined;
   readonly current: boolean;
   readonly tienesElGratis: boolean;
+  /**
+   * Si esta copia tiene cuentas. Sin ellas el profesor no contesta a nadie
+   * (`spendAi` da `sin-cuenta`), y la tarjeta gratis no puede prometerlo.
+   */
+  readonly hayCuentas: boolean;
   readonly recomendado: boolean;
   readonly destacada: boolean;
   /** El modelo que hay puesto: de su precio sale el cupo que se enseña. */
@@ -177,7 +184,9 @@ function PlanCard({
     anterior === undefined
       ? [
           ...LO_DE_SIEMPRE,
-          ...ETIQUETAS.filter((e) => can(plan.id, e.capability)).map((e) => e.label),
+          ...ETIQUETAS.filter(
+            (e) => can(plan.id, e.capability) && (hayCuentas || e.capability !== 'profesor'),
+          ).map((e) => e.label),
         ]
       : ETIQUETAS.filter((e) => can(plan.id, e.capability) && !can(anterior.id, e.capability)).map(
           (e) => e.label,
@@ -239,12 +248,16 @@ function PlanCard({
           precio del plan y el del modelo (adr/0067), y se enseña redondeado hacia
           abajo. Donde hay salidas se dice cuántas preguntas gasta una: sin eso, el
           número prometería el triple. */}
-      <p className="text-brass-bright mt-3">
-        {cupo.exacto ? '' : 'Unas '}
-        <span className="tabular-nums">{cupo.cifra}</span> preguntas al profesor al mes
-        {gratis && ', con una cuenta'}
-        {can(plan.id, 'salidas') && <>; {gastoDeUnaSalida(model)}</>}
-      </p>
+      {gratis && !hayCuentas ? (
+        <p className="text-text-muted mt-3">Esta copia no tiene cuentas, y el profesor las pide.</p>
+      ) : (
+        <p className="text-brass-bright mt-3">
+          {cupo.exacto ? '' : 'Unas '}
+          <span className="tabular-nums">{cupo.cifra}</span> preguntas al profesor al mes
+          {gratis && ', con una cuenta y el correo confirmado'}
+          {can(plan.id, 'salidas') && <>; {gastoDeUnaSalida(model)}</>}
+        </p>
+      )}
 
       {/* `mt-auto`: empuja el pie hasta abajo para que los botones queden a
           la misma altura aunque una tarjeta tenga menos que contar. */}
