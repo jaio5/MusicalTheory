@@ -1,180 +1,246 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import { can, cheapestPlanWith, needsPlanMessage } from '@core/billing';
-import { dueReview, keyName } from '@core/music';
-import {
-  ComoFuncionaElRepaso,
-  HUECO_DEL_TUTOR,
-  LaColaDeHoy,
-  ReviewSession,
-  UnitDone,
-  useProgress,
-} from '@features/learn';
-import { KeyPanel } from '@features/wheel';
+import { dueReview, type Progress } from '@core/music';
+import { ComoFuncionaElRepaso, LaColaDeHoy } from '@features/learn/ComoFuncionaElRepaso';
+import { FinDeLaPractica } from '@features/learn/FinDeLaPractica';
+import { POR_TANDA, ReviewSession, tandaDelRepaso } from '@features/learn/ReviewSession';
+import { resumenDePasos, type FinDeLaSesion } from '@features/learn/SesionDePasos';
+import { useProgress } from '@features/learn/use-progress';
+import { BarraDeTonalidad } from '@features/wheel';
 import { useAccount } from '@state/account';
-import { selectActiveKey, useSessionStore } from '@state/session-store';
+import {
+  selectTonalidadParaAprender,
+  TONALIDAD_DE_PARTIDA,
+  useSessionStore,
+} from '@state/session-store';
+import { Button, estiloBoton } from '@ui/Button';
+import { Mascota } from '@ui/Mascota';
 import { PlansLink } from '@ui/PlansLink';
 import { Screen, WorkHeader } from '@ui/Screen';
+import { Vacio } from '@ui/Vacio';
 
 /**
- * El repaso, en su propia pantalla.
+ * El repaso, en su propia pantalla, hecho como una lección más.
  *
- * Propia porque es una sesión con principio y final, como una unidad: la cola se
- * congela al entrar, se contesta y se sale. Metida en una pestaña del camino se
- * olvidaba, y era justo lo que no podía pasar con lo que uno ya ha fallado una vez.
+ * Propia porque es una sesión con principio y final: se ve qué vuelve hoy, se
+ * empieza, se contesta una tanda con la barra y la hoja de respuesta de la
+ * lección, y al final se cuenta lo ganado como en una lección hecha. **No pide
+ * tonalidad**: va en la de la unidad o en Do mayor de partida, con la barra
+ * plegada arriba para quien quiera otra (adr/0109, adr/0164). La rueda a
+ * pantalla completa y los cuatro botones de tonalidad que salían antes de empezar
+ * se han ido.
+ *
+ * Con plan, **la cola espaciada de verdad** (adr/0162): lo que toca hoy, sin pasar
+ * del tope diario, en tandas de ocho. Sin plan, el aviso del plan, y la salida
+ * gratis: la práctica del día.
  */
 export function ReviewScreen() {
   const router = useRouter();
-  const activeKey = useSessionStore(selectActiveKey);
+  const tonalidad = useSessionStore(selectTonalidadParaAprender);
   const { account } = useAccount();
   const { progress, day, celebration, dismissCelebration, hit, miss, finishReview } = useProgress();
-  // `day` es nulo hasta que el avance se ha leído del navegador: sin él no hay
-  // día con el que comparar y la cola no se puede contar todavía.
-  const esperando = day === null ? 0 : dueReview(progress.review, day).length;
-
-  // Qué vuelve hoy: con plan y sin él, va junto a cómo funciona.
-  const loQueVuelve = <LaColaDeHoy progress={progress} day={day} />;
+  const [haciendo, setHaciendo] = useState(false);
+  // Cada tanda es una sesión nueva: el número es su `key`.
+  const [tanda, setTanda] = useState(0);
+  const [fin, setFin] = useState<FinDeLaSesion | null>(null);
+  const [tapadoPorLaRueda, setTapadoPorLaRueda] = useState(false);
 
   if (!can(account.plan, 'repaso')) {
+    return <SinPlan progress={progress} day={day} />;
+  }
+
+  const volver = () => router.push('/aprender');
+  const { tonic, mode } = tonalidad;
+
+  if (fin !== null && celebration !== null && celebration.unitId === 'repaso' && day !== null) {
+    // Recontada con el avance de ahora: lo acertado ya ha salido de hoy.
+    const otra = tandaDelRepaso(progress, day, tonic, mode);
+    const quedan = otra.pasos.length + otra.quedan;
     return (
-      <Screen
-        cabecera="compacta"
-        title="El repaso va con plan"
-        lead="Lo que fallas vuelve en la tonalidad de hoy, hasta que lo aciertas."
-        back={{ href: '/aprender', label: 'Camino' }}
-        ancho="lectura"
-      >
-        {/*
-          **Una columna: lo que cuesta, la salida y cómo funciona.** Era un
-          titular de 48 px, un párrafo a la izquierda, el candado en su tarjeta
-          con una frase de 12 px debajo, y al lado tres tarjetas más contando lo
-          mismo que el párrafo (adr/0142). El párrafo se ha ido dentro de los
-          tres pasos, y el candado es una frase y un botón.
-
-          **Y dice la verdad.** «Lo que fallas se apunta de todas formas» no es
-          lo que hace la unidad: sin plan no apunta nada (`UnitScreen`, y lo
-          fijan sus pruebas). Lo que sí puede haber es una cola de antes —de
-          cuando hubo plan, o traída de la cuenta—, y esa se cuenta.
-
-          **«Ver los planes», y no «los tres»**: de pago son dos. Sin el aviso
-          de que el plan va con una cuenta: se entra desde la propia pantalla de
-          planes, que es a donde lleva el botón.
-        */}
-        <div className="flex max-w-prose flex-col gap-10">
-          <div className="flex flex-col items-start gap-3">
-            <p className="text-text">
-              {needsPlanMessage(cheapestPlanWith('repaso'), 'El repaso de lo que fallaste')} Sin
-              plan, fallar se explica igual, pero la pregunta no se apunta.
-            </p>
-            {esperando > 0 && (
-              <p className="text-text">
-                Aun así,{' '}
-                <span className="text-brass-bright font-mono">
-                  {esperando === 1 ? 'hay 1 pregunta' : `hay ${esperando} preguntas`}
-                </span>{' '}
-                esperando en tu cola de antes.
-              </p>
+      <FinDeLaPractica
+        titulo="Repaso hecho"
+        celebration={celebration}
+        fin={fin}
+        progress={progress}
+        day={day}
+        tonic={tonic}
+        acciones={
+          <>
+            {quedan > 0 && (
+              <Button
+                onClick={() => {
+                  dismissCelebration();
+                  setFin(null);
+                  setTanda(tanda + 1);
+                  setHaciendo(true);
+                }}
+              >
+                Otra tanda · {Math.min(quedan, POR_TANDA)} más
+              </Button>
             )}
-            <PlansLink label="Ver los planes" />
-          </div>
-          <ComoFuncionaElRepaso />
-          {loQueVuelve}
-        </div>
-      </Screen>
+            <Button
+              variant={quedan > 0 ? 'quiet' : 'primary'}
+              onClick={() => {
+                dismissCelebration();
+                volver();
+              }}
+            >
+              Volver al camino
+            </Button>
+          </>
+        }
+      />
     );
   }
 
-  if (celebration !== null && celebration.unitId === 'repaso') {
+  if (haciendo && day !== null) {
     return (
-      <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-        <UnitDone
-          celebration={celebration}
-          progress={progress}
-          day={day}
-          nextLabel="Volver al camino"
-          onNext={() => {
-            dismissCelebration();
-            router.push('/aprender');
-          }}
-        />
-      </div>
+      <ReviewSession
+        key={tanda}
+        progress={progress}
+        day={day}
+        tonic={tonic}
+        mode={mode}
+        onHit={hit}
+        onMiss={miss}
+        onDone={(lo, cleared) => {
+          setFin(lo);
+          setHaciendo(false);
+          finishReview(cleared);
+        }}
+        onLeave={volver}
+      />
     );
   }
+
+  const deHoy = day === null ? null : tandaDelRepaso(progress, day, tonic, mode);
+  const cuantas = deHoy === null ? 0 : deHoy.pasos.length + deHoy.quedan;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <WorkHeader
         title="Repaso"
-        lead="Lo que fallaste, otra vez y en la tonalidad de hoy."
+        lead="Lo que fallaste, otra vez y con otros acordes."
         back={{ href: '/aprender', label: 'Camino' }}
-        actions={
-          <p className="text-text-muted">
-            {activeKey === null ? 'sin tonalidad' : keyName(activeKey.tonic, activeKey.mode)}
-          </p>
-        }
       />
+      <BarraDeTonalidad
+        className="border-border bg-surface shrink-0 border-b px-4"
+        onAbrirse={setTapadoPorLaRueda}
+        dePartida={TONALIDAD_DE_PARTIDA}
+      >
+        <p className="text-text-muted max-w-prose text-center text-base">
+          Cámbiala y las mismas preguntas hablan de otros acordes.
+        </p>
+      </BarraDeTonalidad>
 
-      {/* Sin tonalidad, la rueda arriba en una franja. **Solo hasta `lg`**: desde
-          ahí va en la columna de al lado, a la vista mientras se contesta. */}
-      {activeKey === null && (
-        <div className="border-border flex shrink-0 flex-col items-center gap-2 border-b p-3 lg:hidden">
-          <KeyPanel compact />
+      <div
+        className="flex min-h-0 grow overflow-y-auto inert:opacity-50 inert:saturate-50"
+        inert={tapadoPorLaRueda}
+      >
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-4 lg:flex-row lg:gap-16 lg:py-10">
+          <div className="flex min-w-0 grow flex-col gap-8">
+            {deHoy === null ? (
+              // El día se lee después de pintar, igual que el avance. Un instante.
+              <p className="text-text-muted">Un momento...</p>
+            ) : cuantas === 0 ? (
+              <Vacio
+                icono={<Mascota gesto="contenta" decorativa className="size-16" />}
+                titulo="Nada que repasar hoy"
+                accion={
+                  <Link href="/aprender/practica" className={estiloBoton('primary')}>
+                    Práctica del día
+                  </Link>
+                }
+              >
+                Lo que falles en una lección volverá aquí.
+              </Vacio>
+            ) : (
+              <>
+                <div className="flex flex-col items-start gap-4">
+                  <p className="text-fluid-subtitle text-text">
+                    {cuantas === 1 ? 'Hoy vuelve 1 pregunta' : `Hoy vuelven ${cuantas} preguntas`}
+                  </p>
+                  <p className="text-text-muted max-w-prose">
+                    {resumenDePasos(deHoy.pasos)}
+                    {deHoy.quedan > 0 ? `, en tandas de ${POR_TANDA}.` : '.'} Lo fallado vuelve al
+                    final hasta que lo aciertes.
+                  </p>
+                  <Button
+                    className="w-full sm:w-auto sm:min-w-48"
+                    onClick={() => setHaciendo(true)}
+                  >
+                    Empezar
+                  </Button>
+                </div>
+                <LaColaDeHoy progress={progress} day={day} />
+              </>
+            )}
+          </div>
+          <aside
+            aria-label="Lo que acompaña al repaso"
+            className="flex shrink-0 flex-col gap-8 lg:w-80"
+          >
+            <ComoFuncionaElRepaso />
+          </aside>
         </div>
-      )}
-
-      {/*
-        **La pregunta en su columna y, desde `lg`, lo que la acompaña al lado.**
-
-        Era la columna de la unidad, 672 px centrados, con el resto de la
-        pantalla en negro. La pregunta se queda igual de estrecha —se lee de una
-        pasada—, y al lado va lo que se consulta mientras se contesta: en qué
-        tonalidad, qué vuelve hoy y cómo sale una pregunta de la cola. Es un
-        panel con su borde y su propio desplazamiento, como las áreas de componer,
-        porque esto es un taller y no un documento.
-
-        En un teléfono no hay lado: la pregunta es lo único que cabe y lo único a
-        lo que se viene.
-      */}
-      <div className="flex min-h-0 grow">
-        <div className="mx-auto min-h-0 w-full max-w-2xl grow overflow-y-auto">
-          {day === null ? (
-            // El día se lee después de pintar, igual que el avance. Un instante.
-            <p className="text-text-muted p-4">Un momento...</p>
-          ) : (
-            <ReviewSession
-              progress={progress}
-              day={day}
-              onHit={hit}
-              onMiss={miss}
-              onDone={finishReview}
-              onLeave={() => router.push('/aprender')}
-            />
-          )}
-        </div>
-
-        {/* Con el hueco del muñeco al pie, como la columna de la pregunta: flota
-            encima de las dos y puede estar en este lado. */}
-        <aside
-          aria-label="Lo que acompaña al repaso"
-          className={`border-border hidden min-h-0 w-[clamp(20rem,36%,40rem)] shrink-0 flex-col gap-8 overflow-y-auto border-l p-4 lg:flex ${HUECO_DEL_TUTOR}`}
-        >
-          <section aria-label="Tonalidad del repaso" className="flex flex-col gap-3">
-            <h2 className="rotulo">Tonalidad</h2>
-            <div className="w-full max-w-sm">
-              <KeyPanel compact />
-            </div>
-            <p className="text-text-muted max-w-prose">
-              {activeKey === null
-                ? 'Elige una y las preguntas se escriben con sus acordes.'
-                : 'Cámbiala y las mismas preguntas hablan de otros acordes.'}
-            </p>
-          </section>
-          {loQueVuelve}
-          <ComoFuncionaElRepaso />
-        </aside>
       </div>
     </div>
+  );
+}
+
+/**
+ * Sin plan: lo que cuesta, la salida gratis y cómo funciona.
+ *
+ * **Y dice la verdad.** Sin plan la unidad no apunta lo fallado (`UnitScreen`, y
+ * lo fijan sus pruebas); lo que sí puede haber es una cola de antes —de cuando
+ * hubo plan, o traída de la cuenta—, y esa se cuenta. **La práctica del día es
+ * gratis** con lo hecho (adr/0162), y se ofrece aquí: quien llega al candado
+ * buscando repasar tiene dónde hacerlo hoy.
+ */
+function SinPlan({ progress, day }: { readonly progress: Progress; readonly day: string | null }) {
+  const esperando = day === null ? 0 : dueReview(progress.review, day).length;
+  return (
+    <Screen
+      cabecera="compacta"
+      title="El repaso va con plan"
+      lead="Lo que fallas vuelve espaciado, hasta que lo aciertas."
+      back={{ href: '/aprender', label: 'Camino' }}
+      ancho="lectura"
+    >
+      <div className="flex max-w-prose flex-col gap-10">
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-text">
+            {needsPlanMessage(cheapestPlanWith('repaso'), 'El repaso de lo que fallaste')} Sin plan,
+            fallar se explica igual, pero la pregunta no se apunta.
+          </p>
+          {esperando > 0 && (
+            <p className="text-text">
+              Aun así,{' '}
+              <span className="text-brass-bright tabular-nums">
+                {esperando === 1 ? 'hay 1 pregunta' : `hay ${esperando} preguntas`}
+              </span>{' '}
+              esperando en tu cola de antes.
+            </p>
+          )}
+          <PlansLink label="Ver los planes" />
+        </div>
+        <div className="flex flex-col items-start gap-3">
+          <h2 className="titulo-apartado text-text">Gratis: la práctica del día</h2>
+          <p className="text-text">
+            Cinco minutos con lo que ya has terminado: oído, leer y un poco de guitarra.
+          </p>
+          <Link href="/aprender/practica" className={estiloBoton('quiet')}>
+            Ir a la práctica del día
+          </Link>
+        </div>
+        <ComoFuncionaElRepaso />
+        <LaColaDeHoy progress={progress} day={day} />
+      </div>
+    </Screen>
   );
 }

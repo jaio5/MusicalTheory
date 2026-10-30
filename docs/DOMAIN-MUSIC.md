@@ -540,10 +540,10 @@ elija cada uno (`notacion.ts`,
 
 ### Cada unidad se presenta
 
-Toda unidad lleva un `resumen` y la lista de `contenidos` que va a tocar. La
-pantalla la recorre en tres momentos —presentación, teoría y prueba— y lo
-prometido es lo que se explica y se pregunta. Ninguna lección sirve a dos
-unidades.
+Toda unidad lleva un `resumen` y la lista de `contenidos` que va a tocar. En las
+de oído y de tocar son las tarjetas de su primera lección, Aprende, entre los
+primeros pasos; en las de teoría lo son sus `points`. Lo prometido es lo que se
+explica y se pregunta. Ninguna lección sirve a dos unidades.
 
 ## El glosario del profesor (`glossary.ts`)
 

@@ -227,6 +227,20 @@ describe('el punto de partida', () => {
   });
 });
 
+describe('elegir la meta del día', () => {
+  it('se guarda la elegida, y elegir la misma no vuelve a guardar', () => {
+    const { result } = montar(CON_SINCRONIA);
+
+    act(() => result.current.chooseGoal(60));
+    expect(result.current.progress.metaDiaria).toBe(60);
+    expect(loadProgress().metaDiaria).toBe(60);
+    const llamadas = fetchFalso.mock.calls.length;
+
+    act(() => result.current.chooseGoal(60));
+    expect(fetchFalso.mock.calls.length).toBe(llamadas);
+  });
+});
+
 describe('borrar el avance', () => {
   it('lo deja como el primer dia, sin celebracion colgando', () => {
     const { result } = montar();
@@ -372,5 +386,39 @@ describe('la fusion de entrada es una por cuenta, no por pantalla', () => {
     montar({ ...CON_SINCRONIA, plan: 'gratis' });
 
     expect(fetchFalso).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Las lecciones de una unidad (adr/0161): cada una suma su parte y la tercera
+ * cierra la unidad. Repetir una ya hecha no suma ni se celebra.
+ */
+describe('terminar una lección', () => {
+  it('la apunta, dice lo que sumó y la tercera cierra la unidad', () => {
+    const { result } = montar(CON_SINCRONIA);
+    const unidad = findUnit(PRIMERA)!.unit;
+
+    let primera: ReturnType<typeof result.current.completarLeccion> = null;
+    act(() => {
+      primera = result.current.completarLeccion(PRIMERA, 0, true);
+    });
+    expect(primera).toMatchObject({ unidadCerrada: false, streak: 1 });
+    expect(primera!.xp).toBeGreaterThan(0);
+    expect(loadProgress().lecciones[PRIMERA]).toBe(1);
+
+    // Otra vez la misma: no cuenta.
+    act(() => {
+      primera = result.current.completarLeccion(PRIMERA, 0, true);
+    });
+    expect(primera).toBeNull();
+
+    let tercera: ReturnType<typeof result.current.completarLeccion> = null;
+    act(() => {
+      result.current.completarLeccion(PRIMERA, 1, true);
+      tercera = result.current.completarLeccion(PRIMERA, 2, true);
+    });
+    expect(tercera).toMatchObject({ unidadCerrada: true });
+    expect(loadProgress().done).toContain(PRIMERA);
+    expect(loadProgress().xpToday).toBe(unidad.xp);
   });
 });

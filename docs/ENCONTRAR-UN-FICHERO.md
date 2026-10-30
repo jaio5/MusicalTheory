@@ -59,7 +59,7 @@ porque pinta su propia sala, sin barra.
 
 ```
 /            /afinar        /componer     /profesor
-/aprender    /aprender/[unidad]           /aprender/repaso
+/aprender    /aprender/[unidad]           /aprender/repaso   /aprender/practica
 /planes      /planes/[plan]  /registro    /cuenta      /olvidada
 /privacidad  /aviso-legal   /condiciones
 ```
@@ -148,10 +148,10 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | El dictado de intervalos y las demás clases de oído                           | `core/music/ear.ts` (`EarKind`, `EarInversion`, adr/0044)                                                                                                              |
 | El dictado rítmico y las escalas enteras de oído, y su grafía                 | `core/music/ear.ts` (`EarRitmo`, `CELDAS`, `EarEscala`, `escalaEscrita`, adr/0134)                                                                                     |
 | La octava de una nota con su letra (B#2, Cb4)                                 | `core/music/notes.ts` (`octavaEscrita`)                                                                                                                                |
-| Los arpegios que se tocan, y la unidad de tocar (`PlayUnit`)                  | `core/music/arpegios.ts`, `curriculum.ts`, `learn/exercise.ts` (`ejercicioDeLaUnidad`, adr/0130)                                                                       |
+| Los arpegios que se tocan, y la unidad de tocar (`PlayUnit`)                  | `core/music/arpegios.ts`, `curriculum.ts`, `learn/exercise.ts` (`createArpeggioExercise`, adr/0130)                                                                    |
 | Hacer sonar una pregunta de oído, en la unidad y en el repaso                 | `learn/Escuchar.tsx` (`useEscuchar`, adr/0131)                                                                                                                         |
 | El camino plegable por cursos y el icono de cada tipo                         | `learn/LearnPath.tsx`, `learn/TipoDeUnidad.tsx` (adr/0133)                                                                                                             |
-| Presentación → teoría → prueba, y «Ir directo a las preguntas»                | `learn/UnidadPorMomentos.tsx`, `PresentacionDeUnidad.tsx`                                                                                                              |
+| La lección: un paso cada vez, y su final                                      | `learn/Leccion.tsx`, `learn/pasos/PasoDeLeccion.tsx` (un paso de cualquier tipo), `learn/LeccionHecha.tsx` (adr/0161, adr/0166)                                        |
 | Qué posiciones de una lección sobreviven en la cola de repaso                 | `core/music/posiciones.ts` (`parseProgress`)                                                                                                                           |
 | Detección de tono (autocorrelación)                                           | `src/audio/autocorrelation.ts`                                                                                                                                         |
 | Detección de acordes en vivo (croma + plantillas)                             | `audio/chroma.ts`, `audio/chord-engine.ts`                                                                                                                             |
@@ -207,6 +207,7 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | Meta diaria, racha, medallas, y lo que suma componer                          | `core/music/progress.ts` (`practiceCompose`)                                                                                                                           |
 | Que lo compuesto llegue al avance sin saltarse capas                          | `state/hechos-de-componer.ts`, `learn/use-ganancia-al-componer`                                                                                                        |
 | La cola de repaso de lo fallado                                               | `core/music/review.ts`                                                                                                                                                 |
+| El repaso y la práctica del día, hechos como una lección                      | `learn/SesionDePasos.tsx`, `ReviewSession.tsx` (`tandaDelRepaso`), `FinDeLaPractica.tsx`, `screens/PracticaScreen.tsx` (adr/0164)                                      |
 | Por qué una pregunta sale o vuelve a la cola                                  | `core/music/review.ts` (`mergeReview` manda)                                                                                                                           |
 | Cuentas, contraseñas, base de datos y cupos                                   | `src/server/`                                                                                                                                                          |
 | El tope de intentos al entrar, y por qué son dos claves                       | `server/auth.ts`, `core/auth-errors.ts`                                                                                                                                |

@@ -41,6 +41,10 @@ del profesor tapaba el final de los renglones del resumen del curso.
 abierto**. Plegado lleva `py-2` y mide 64 px en ancho (eran 112 con `py-8` para
 una línea); abierto conserva los 32 px que separan su sendero del de al lado.
 
+**Matizado por [ADR 0165](./0165-el-camino-se-recorre-y-el-dia-se-abre-aparte.md):** el
+botón de seguir pasa al nodo de «aquí», y la meta, «Empiezo por», las medallas y el
+recorrido, a la hoja del día. `data-tour="aprender-hoy"` envuelve ahora ese nodo.
+
 ## Consecuencias
 
 - La columna de la izquierda cabe sin desplazarse en un portátil y el camino

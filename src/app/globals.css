@@ -754,6 +754,24 @@
     .valvula-calienta {
       animation: valvula-calienta 600ms steps(3, end) both;
     }
+    /*
+     * El nodo de «aquí» en el camino respira: de 1 a 1,04 y vuelta, cada dos
+     * segundos. Es lo único del camino que se mueve sin que nadie lo toque, y lo
+     * hace para decir dónde estás. Es vector y no píxel: va con curva, no a saltos.
+     */
+    .latido {
+      animation: latido 2s ease-in-out infinite;
+    }
+  }
+
+  @keyframes latido {
+    0%,
+    100% {
+      scale: 1;
+    }
+    50% {
+      scale: 1.04;
+    }
   }
 
   @keyframes hoja-sube {

@@ -1,7 +1,8 @@
 'use client';
 
 import { isCourseIncluded, type PlanId } from '@core/billing';
-import { COURSES, GRADES, type Progress } from '@core/music';
+import { COURSES, GRADES, enNotacion, type Progress } from '@core/music';
+import { useNotacion } from '@state/notacion';
 import { Field } from '@ui/Field';
 
 /**
@@ -36,6 +37,7 @@ export function StartPicker({
   // a 12 px y en tres versiones; es lo que pasa y se ve en el camino —lo de antes
   // sigue abierto—, y a 16 px eran tres renglones entre la meta y el camino
   // (adr/0142).
+  const notacion = useNotacion();
   return (
     <Field
       label="Empiezo por"
@@ -53,7 +55,7 @@ export function StartPicker({
             const incluido = isCourseIncluded(plan, course);
             return (
               <option key={course.id} value={course.id} disabled={!incluido}>
-                {course.year}º · {course.title}
+                {course.year}º · {enNotacion(course.title, notacion)}
                 {incluido ? '' : ' · va con plan'}
               </option>
             );

@@ -1,10 +1,23 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apuntarSitio, leerSitio, olvidarSitio, usePreguntaEnCurso } from './sitio-en-la-unidad';
+import { empezarLeccion, findUnit, leccionesDeLaUnidad, seguir } from '@core/music';
 
-const CLAVE = 'caos-ordenado:sitio:e1-grados';
+import {
+  apuntarSitio,
+  leerSitio,
+  olvidarSitio,
+  retomar,
+  sitioDe,
+  useSitioGuardado,
+} from './sitio-en-la-unidad';
+
+const CLAVE = 'caos-ordenado:leccion:e1-notas';
+
+/** La primera lección de la primera unidad: una tarjeta y una pregunta, alternadas. */
+const APRENDE = leccionesDeLaUnidad(findUnit('e1-notas')!.unit, 0, 'major')[0];
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -26,73 +39,128 @@ describe('leer por dónde iba', () => {
     expect(leerSitio('null')).toBeNull();
   });
 
+  // El sitio de la unidad por momentos de antes no tenía lección: no se lee
+  // como una, que saltaría a la tercera.
+  it('sin una lección que exista, es nada', () => {
+    expect(leerSitio(JSON.stringify({ momento: 2, pregunta: 4 }))).toBeNull();
+    expect(leerSitio(JSON.stringify({ leccion: 3 }))).toBeNull();
+  });
+
   it('se queda con los números que caben y descarta los demás', () => {
-    expect(leerSitio(JSON.stringify({ momento: 2, pregunta: 4, fallada: 1 }))).toEqual({
-      momento: 2,
-      pregunta: 4,
-      fallada: true,
-    });
-    expect(leerSitio(JSON.stringify({ momento: 7, pregunta: -1, fallada: 'sí' }))).toEqual({
-      momento: 0,
-      pregunta: 0,
-      fallada: false,
-    });
-    expect(leerSitio(JSON.stringify({ momento: 1.5, pregunta: '3' }))).toEqual({
-      momento: 0,
-      pregunta: 0,
+    expect(
+      leerSitio(JSON.stringify({ leccion: 1, paso: 4, pendientes: [1, 2], fallada: 1 })),
+    ).toEqual({ leccion: 1, paso: 4, pendientes: [1, 2], fallada: true });
+    expect(
+      leerSitio(JSON.stringify({ leccion: 0, paso: -1, pendientes: [1.5, 'a', 3], fallada: 'sí' })),
+    ).toEqual({ leccion: 0, paso: 0, pendientes: [3], fallada: false });
+    expect(leerSitio(JSON.stringify({ leccion: 2, pendientes: 'no' }))).toEqual({
+      leccion: 2,
+      paso: 0,
+      pendientes: [],
       fallada: false,
     });
   });
 });
 
-describe('apuntar y olvidar', () => {
-  it('apunta solo números, sumando lo nuevo a lo que había', () => {
-    apuntarSitio('e1-grados', { momento: 2 });
-    apuntarSitio('e1-grados', { pregunta: 3, fallada: true });
-
+describe('apuntarlo y olvidarlo', () => {
+  it('se guarda con la fallada como número, y se olvida al terminar', () => {
+    apuntarSitio('e1-notas', { leccion: 1, paso: 3, pendientes: [0], fallada: true });
     expect(JSON.parse(sessionStorage.getItem(CLAVE)!)).toEqual({
-      momento: 2,
-      pregunta: 3,
+      leccion: 1,
+      paso: 3,
+      pendientes: [0],
       fallada: 1,
     });
 
-    olvidarSitio('e1-grados');
+    olvidarSitio('e1-notas');
     expect(sessionStorage.getItem(CLAVE)).toBeNull();
   });
 
-  // Navegación privada estricta: sin almacenamiento no se retoma, y nada se rompe.
-  it('sin almacenamiento no rompe nada', () => {
-    for (const metodo of ['getItem', 'setItem', 'removeItem'] as const) {
-      vi.spyOn(Storage.prototype, metodo).mockImplementation(() => {
-        throw new Error('bloqueado');
-      });
-    }
+  // Navegación privada estricta: sin almacenamiento se empieza por el principio,
+  // y nada se rompe.
+  it('sin almacenamiento no se rompe nada', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('no');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('no');
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('no');
+    });
 
-    expect(() => apuntarSitio('e1-grados', { momento: 1 })).not.toThrow();
-    expect(() => olvidarSitio('e1-grados')).not.toThrow();
+    expect(() =>
+      apuntarSitio('e1-notas', { leccion: 0, paso: 1, pendientes: [], fallada: false }),
+    ).not.toThrow();
+    expect(() => olvidarSitio('e1-notas')).not.toThrow();
+
+    function Sitio() {
+      return <p>{JSON.stringify(useSitioGuardado('e1-notas'))}</p>;
+    }
+    render(<Sitio />);
+    expect(screen.getByText('null')).toBeTruthy();
+  });
+
+  it('en el servidor no hay nada guardado', () => {
+    apuntarSitio('e1-notas', { leccion: 2, paso: 1, pendientes: [], fallada: false });
+    function Sitio() {
+      return <p>{JSON.stringify(useSitioGuardado('e1-notas'))}</p>;
+    }
+    expect(renderToString(<Sitio />)).toContain('null');
+  });
+
+  it('lo guardado se lee después de hidratar', () => {
+    apuntarSitio('e1-notas', { leccion: 2, paso: 1, pendientes: [], fallada: false });
+    function Sitio() {
+      return <p>{useSitioGuardado('e1-notas')?.leccion}</p>;
+    }
+    render(<Sitio />);
+    expect(screen.getByText('2')).toBeTruthy();
   });
 });
 
-describe('la pregunta en curso', () => {
-  function Pregunta({ total }: { readonly total: number }) {
-    const { at } = usePreguntaEnCurso('e1-grados', total);
-    return <p>Pregunta {at + 1}</p>;
-  }
+/**
+ * Se guardan posiciones en la lista de pasos, no textos: así, en otra tonalidad,
+ * se retoma por el mismo paso (adr/0123).
+ */
+describe('retomar la lección', () => {
+  it('lo de la primera vuelta es un número, y lo fallado, sus posiciones', () => {
+    // Una tarjeta leída y la primera pregunta fallada: vuelve al final.
+    let estado = seguir(empezarLeccion(APRENDE));
+    estado = seguir(estado, false);
 
-  // Otra tonalidad puede tener menos preguntas que la del día que se guardó.
-  it('si lo guardado ya no existe en la lección de ahora, empieza por la primera', () => {
-    apuntarSitio('e1-grados', { momento: 2, pregunta: 5 });
+    const sitio = sitioDe(0, APRENDE.pasos, estado);
+    expect(sitio).toEqual({ leccion: 0, paso: 2, pendientes: [1], fallada: true });
 
-    render(<Pregunta total={3} />);
-
-    expect(screen.getByText('Pregunta 1')).toBeTruthy();
+    const retomada = retomar(APRENDE.pasos, sitio);
+    expect(retomada.cola.map((paso) => paso.id)).toEqual(estado.cola.map((paso) => paso.id));
+    expect(retomada.hechos).toBe(estado.hechos);
+    expect(retomada.fallados).toEqual([APRENDE.pasos[1]!.id]);
+    expect(retomada.vueltas[APRENDE.pasos[1]!.id]).toBe(1);
   });
 
-  it('si existe, sigue en ella', () => {
-    apuntarSitio('e1-grados', { momento: 2, pregunta: 2 });
+  it('lo fallado que ya se acertó no vuelve, pero la lección ya no sale sin fallos', () => {
+    const retomada = retomar(APRENDE.pasos, { leccion: 0, paso: 4, pendientes: [], fallada: true });
 
-    render(<Pregunta total={3} />);
+    expect(retomada.cola).toHaveLength(APRENDE.pasos.length - 4);
+    expect(retomada.fallados.length).toBeGreaterThan(0);
+    // Lo pasado cuenta como a la primera: dos preguntas en los cuatro primeros.
+    expect(retomada.aLaPrimera).toBe(2);
+    expect(sitioDe(0, APRENDE.pasos, retomada).fallada).toBe(true);
+  });
 
-    expect(screen.getByText('Pregunta 3')).toBeTruthy();
+  // Otra tonalidad puede dar menos pasos que la del día que se guardó.
+  it('lo que no cuadra con la lista de hoy se descarta', () => {
+    const retomada = retomar(APRENDE.pasos, {
+      leccion: 0,
+      paso: 99,
+      pendientes: [1, 50],
+      fallada: false,
+    });
+
+    expect(retomada.cola.map((paso) => paso.id)).toEqual([APRENDE.pasos[1]!.id]);
+    expect(retomada.aLaPrimera).toBe(
+      APRENDE.pasos.filter((paso) => paso.clase === 'ejercicio').length - 1,
+    );
   });
 });

@@ -4,7 +4,14 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_PROGRESS, findUnit, MASTERED_HITS, REVIEW_LIMIT, UNIT_ORDER } from '@core/music';
+import {
+  EMPTY_PROGRESS,
+  findUnit,
+  MASTERED_HITS,
+  REPASO_DIARIO,
+  REVIEW_LIMIT,
+  UNIT_ORDER,
+} from '@core/music';
 
 import { ComoFuncionaElRepaso, LaColaDeHoy } from './ComoFuncionaElRepaso';
 
@@ -22,6 +29,16 @@ describe('como funciona el repaso', () => {
     expect(document.querySelector('.superficie')).toBeNull();
     expect(screen.getByText(`Acertada ${MASTERED_HITS} veces seguidas, sale.`)).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`caben ${REVIEW_LIMIT}`))).toBeInTheDocument();
+  });
+
+  // Decía «vuelve hoy, y otra vez mañana», de cuando la espera era de dos pasos
+  // (adr/0162): ahora las esperas crecen, y hay tope diario.
+  it('dice las esperas de verdad y el tope del día', () => {
+    render(<ComoFuncionaElRepaso />);
+
+    expect(screen.getByText(/a 1, 3, 7, 16 y 35 días/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`Como mucho ${REPASO_DIARIO} al día`))).toBeInTheDocument();
+    expect(screen.queryByText(/otra vez mañana/)).toBeNull();
   });
 });
 

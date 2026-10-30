@@ -88,7 +88,7 @@ export function AccountProvider({
 
   // Si el servidor vuelve a pintar con otra cuenta —al entrar, al salir, al
   // cambiar de plan— gana la del servidor. Se compara durante el render, que es
-  // lo que React recomienda para esto, igual que hace LearnPanel al cambiar de
+  // lo que React recomienda para esto, igual que hacía el ejercicio de tocar al cambiar de
   // escala.
   const [tracked, setTracked] = useState(account);
   if (tracked !== account) {

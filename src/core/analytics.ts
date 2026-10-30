@@ -53,6 +53,7 @@ const KNOWN_ROUTES = [
   '/',
   '/aprender',
   '/aprender/repaso',
+  '/aprender/practica',
   '/aprender/[unidad]',
   '/componer',
   '/afinar',

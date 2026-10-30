@@ -47,7 +47,6 @@ export * from './copia-de-la-cancion';
 export * from './glossary';
 export * from './la-unidad-que-lo-explica';
 export * from './la-tonalidad-de-la-unidad';
-export * from './unidades-que-se-tocan';
 export * from './ejercicios';
 export * from './practica-del-dia';
 export * from './notacion';

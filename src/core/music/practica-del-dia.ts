@@ -61,6 +61,27 @@ function pasoDe(
 }
 
 /**
+ * Lo guardado en la cola, vuelto a generar en la tonalidad de hoy como pasos de
+ * lección, en el mismo orden. Es lo que repasa `/aprender/repaso` y lo que va
+ * delante en la práctica del día con plan.
+ *
+ * Lo que ya no se puede generar —la unidad se retiró o su lista tiene menos
+ * preguntas— se salta: preguntar otra cosa no es repasar lo que se falló.
+ */
+export function pasosDeLaCola(
+  cola: readonly ReviewItem[],
+  tonic: PitchClass,
+  mode: KeyMode,
+): readonly PasoDeEjercicio[] {
+  return cola
+    .map((item) => {
+      const unit = findUnit(item.unitId)?.unit;
+      return unit === undefined ? null : pasoDe(unit, item.index, tonic, mode);
+    })
+    .filter((paso): paso is PasoDeEjercicio => paso !== null);
+}
+
+/**
  * Construye una práctica con las unidades dadas, ya hechas, y lo que toque de la
  * cola. Nula si no hay nada con qué construirla: sin nada hecho no se ofrece.
  */
@@ -80,13 +101,7 @@ export function practicaCon(
     semilla,
   );
 
-  const deLaCola = cola
-    .slice(0, DE_LA_COLA)
-    .map((item) => {
-      const unit = findUnit(item.unitId)?.unit;
-      return unit === undefined ? null : pasoDe(unit, item.index, tonic, mode);
-    })
-    .filter((paso): paso is PasoDeEjercicio => paso !== null);
+  const deLaCola = pasosDeLaCola(cola.slice(0, DE_LA_COLA), tonic, mode);
 
   const deOido = unidades
     .filter((unit) => unit.kind === 'ear')

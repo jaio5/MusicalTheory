@@ -1,28 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS, type Account } from '@core/billing';
-import {
-  EMPTY_PROGRESS,
-  findUnit,
-  pitchClassFromName,
-  posicionesDeLaUnidad,
-  UNIT_ORDER,
-} from '@core/music';
+import { EMPTY_PROGRESS, findUnit, lessonNotes, UNIT_ORDER, type Exercise } from '@core/music';
 import { AccountProvider } from '@state/account';
-import { useSessionStore } from '@state/session-store';
+import { today } from '@state/hoy';
 
 import { ReviewScreen } from './ReviewScreen';
-
-/** La primera unidad de teoría cuya lección ya genera preguntas. */
-const DE_TEORIA = UNIT_ORDER.find((id) => {
-  const unit = findUnit(id)?.unit;
-  return unit?.kind === 'theory' && posicionesDeLaUnidad(unit) > 0;
-})!;
 
 const empujar = vi.fn();
 
@@ -31,18 +19,23 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/aprender/repaso',
 }));
 
+vi.mock('@state/avisos-sonoros', () => ({
+  useAvisosSonoros: () => ({
+    acierto: vi.fn(async () => true),
+    leccionHecha: vi.fn(async () => true),
+    unidadCerrada: vi.fn(async () => true),
+  }),
+}));
+
 /**
  * El repaso.
  *
- * Pantalla propia porque es una sesión con principio y final, como una unidad: la
- * cola se congela al entrar, se contesta y se sale. Metida en una pestaña del
- * camino se olvidaba, y era justo lo que no podía pasar con lo que uno ya ha
- * fallado una vez.
+ * Una sesión con principio y final, como una lección: se ve qué vuelve hoy, se
+ * empieza, se contesta con la hoja de respuesta y se cuenta lo ganado. **Ya no
+ * pide tonalidad** (adr/0109): va en la de partida.
  *
- * Lo que se prueba con más cuidado es el candado, y **que diga la verdad**. Decía
- * que lo fallado se apuntaba igual sin plan, y no se apunta: la unidad solo lo
- * hace con plan (`UnitScreen`, y lo fijan sus pruebas). Prometerlo y no cumplirlo
- * era lo peor de las dos cosas, así que ahora se dice lo que pasa.
+ * Sin plan, lo que se prueba con más cuidado es el candado, y **que diga la
+ * verdad**: sin plan lo fallado no se apunta, y la práctica del día es gratis.
  */
 
 const CON_PLAN: Account = {
@@ -54,12 +47,52 @@ const CON_PLAN: Account = {
   aiLeftMonth: 300,
 };
 
+/** Las preguntas de teoría del temario en Do mayor, con su sitio. */
+const DE_TEORIA: ReadonlyArray<{ unitId: string; index: number; pregunta: Exercise }> =
+  UNIT_ORDER.flatMap((unitId) => {
+    const unit = findUnit(unitId)!.unit;
+    return unit.kind === 'theory'
+      ? lessonNotes(unit.lesson, 0, 'major').exercises.map((pregunta, index) => ({
+          unitId,
+          index,
+          pregunta,
+        }))
+      : [];
+  });
+
+/** Guarda una cola con las `n` primeras preguntas de teoría, falladas en `dia`. */
+function conCola(n: number, dia = today()) {
+  localStorage.setItem(
+    'caos-ordenado:aprender',
+    JSON.stringify({
+      ...EMPTY_PROGRESS,
+      review: DE_TEORIA.slice(0, n).map(({ unitId, index }) => ({
+        unitId,
+        index,
+        seenOn: dia,
+        hits: 0,
+      })),
+    }),
+  );
+}
+
 function pintar(account: Account = ANONYMOUS) {
   return render(
     <AccountProvider account={account} accounts>
       <ReviewScreen />
     </AccountProvider>,
   );
+}
+
+/** Contesta bien la pregunta que haya en pantalla y sigue. */
+async function contestarBien() {
+  const enunciado = screen.getByRole('heading', { level: 2 }).textContent!;
+  const { pregunta } = DE_TEORIA.find((una) => una.pregunta.prompt === enunciado)!;
+  const grupo = screen.getByRole('group', { name: enunciado });
+  const buena = pregunta.choices.find((una) => una.correct)!.text;
+  await userEvent.click(within(grupo).getByRole('button', { name: buena }));
+  await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 }
 
 beforeEach(() => {
@@ -73,11 +106,22 @@ describe('sin plan', () => {
 
     expect(screen.getByRole('heading', { name: /va con plan/ })).toBeInTheDocument();
     expect(screen.getByText(/la pregunta no se apunta/)).toBeInTheDocument();
-    expect(screen.queryByText(/se apunta de todas formas/)).toBeNull();
   });
 
-  // Debajo de la salida, qué es el repaso: quien llega desde el camino veía que
-  // era de pago y no qué era. En una columna y sin tarjetas (adr/0142).
+  // La salida gratis: quien llega al candado buscando repasar tiene dónde
+  // hacerlo hoy (adr/0162).
+  it('ofrece la práctica del día, que es gratis', () => {
+    pintar();
+
+    expect(
+      screen.getByRole('heading', { name: /Gratis: la práctica del día/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a la práctica del día' })).toHaveAttribute(
+      'href',
+      '/aprender/practica',
+    );
+  });
+
   it('y debajo se cuenta como funciona, en la misma columna', () => {
     pintar();
 
@@ -85,43 +129,21 @@ describe('sin plan', () => {
     expect(screen.getByRole('region', { name: 'Cómo funciona el repaso' })).toBeInTheDocument();
   });
 
-  // Son dos planes de pago, no tres; y la letra pequeña de la cuenta sobraba.
   it('la salida es «Ver los planes», sin letra pequeña debajo', () => {
     pintar();
 
     expect(screen.getByRole('link', { name: 'Ver los planes' })).toHaveAttribute('href', '/planes');
-    expect(screen.queryByText(/tres planes/)).toBeNull();
-    expect(screen.queryByText(/El plan va con una cuenta/)).toBeNull();
     expect(screen.getByText(/entra en el plan/)).toBeInTheDocument();
   });
 
-  /**
-   * Y cuántas hay esperando: «se apunta de todas formas» era una promesa
-   * abstracta, y el número la hace comprobable. En singular con una, que es el
-   * caso de quien acaba de fallar la primera.
-   */
   it('dice cuantas hay esperando, en singular y en plural', () => {
-    const cola = (cuantas: number) =>
-      JSON.stringify({
-        done: [],
-        // De una unidad de tocar, que tiene un paso por nota: cuántas preguntas
-        // tiene una lección lo decide su texto, y una posición que no tiene se
-        // suelta al leer.
-        review: Array.from({ length: cuantas }, (_, indice) => ({
-          unitId: UNIT_ORDER.find((id) => findUnit(id)?.unit.kind === 'play')!,
-          index: indice,
-          seenOn: '1970-01-01',
-          hits: 0,
-        })),
-      });
-
-    localStorage.setItem('caos-ordenado:aprender', cola(1));
+    conCola(1, '1970-01-01');
     pintar();
     expect(screen.getByText('hay 1 pregunta')).toBeInTheDocument();
 
     cleanup();
 
-    localStorage.setItem('caos-ordenado:aprender', cola(3));
+    conCola(3, '1970-01-01');
     pintar();
     expect(screen.getByText('hay 3 preguntas')).toBeInTheDocument();
   });
@@ -134,99 +156,67 @@ describe('sin plan', () => {
 });
 
 describe('con plan', () => {
-  it('se entra al repaso, con la tonalidad a la vista', () => {
-    // La cola se genera otra vez en la tonalidad de hoy, así que hay que verla.
+  it('no pide tonalidad: va en la de partida, con la barra plegada', () => {
+    conCola(1);
     pintar(CON_PLAN);
 
     expect(screen.getByRole('heading', { name: 'Repaso' })).toBeInTheDocument();
-    expect(screen.getAllByText(/sin tonalidad/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/de partida/)).toBeInTheDocument();
+    expect(screen.queryByText(/Elige una tonalidad/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeInTheDocument();
   });
 
-  // Al lado de la pregunta, lo que se consulta mientras se contesta: la
-  // tonalidad, lo que vuelve hoy y cómo sale una pregunta de la cola.
-  it('al lado de la pregunta va la tonalidad y como funciona', () => {
+  it('vacía, la válvula tranquila y la práctica del día como salida', () => {
     pintar(CON_PLAN);
 
-    const lado = screen.getByRole('complementary', { name: 'Lo que acompaña al repaso' });
-    expect(within(lado).getByRole('region', { name: 'Tonalidad del repaso' })).toBeInTheDocument();
-    expect(within(lado).getByText(/Elige una y las preguntas/)).toBeInTheDocument();
+    expect(screen.getByText('Nada que repasar hoy')).toBeInTheDocument();
+    expect(screen.getByText(/volverá aquí/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Práctica del día' })).toHaveAttribute(
+      'href',
+      '/aprender/practica',
+    );
     expect(
-      within(lado).getByRole('region', { name: 'Cómo funciona el repaso' }),
+      screen.getByRole('complementary', { name: 'Lo que acompaña al repaso' }),
     ).toBeInTheDocument();
   });
 
-  it('sin tonalidad puesta se ofrece la rueda para elegir una', () => {
+  it('cuenta lo que vuelve hoy, y se repasa como una lección hasta su final', async () => {
+    conCola(1);
     pintar(CON_PLAN);
 
-    expect(screen.getByText(/Lo que fallaste, otra vez/)).toBeInTheDocument();
-  });
-});
+    expect(screen.getByText('Hoy vuelve 1 pregunta')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Lo que vuelve hoy' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
 
-describe('la cola de lo que fallaste', () => {
-  beforeEach(() => {
-    useSessionStore.getState().actions.reset();
-    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
-  });
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Paso 1 de 1');
+    await contestarBien();
 
-  it('vacia se dice, y se explica como se llena', () => {
-    // Lo que falles vuelve el mismo día y otra vez al siguiente. Sin decirlo,
-    // una pantalla vacía parece una avería.
-    pintar(CON_PLAN);
-
-    expect(screen.getByText('No hay nada que repasar.')).toBeInTheDocument();
-    expect(screen.getByText(/vuelve el mismo día/)).toBeInTheDocument();
-    // Con tonalidad puesta, lo de al lado dice para qué sirve cambiarla.
-    expect(screen.getByText(/Cámbiala y las mismas preguntas/)).toBeInTheDocument();
-  });
-
-  it('con algo pendiente se pregunta, y al terminar se celebra', async () => {
-    // La celebración vive aquí, como en una unidad: el repaso es una sesión con
-    // principio y final.
-    const hoy = new Date();
-    const dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(
-      hoy.getDate(),
-    ).padStart(2, '0')}`;
-    localStorage.setItem(
-      'caos-ordenado:aprender',
-      JSON.stringify({
-        ...EMPTY_PROGRESS,
-        // De teoría y con preguntas: una posición que su lección no tiene se
-        // suelta al leer, y el repaso saldría vacío sin preguntar nada.
-        review: [{ unitId: DE_TEORIA, index: 0, seenOn: dia, hits: 0 }],
-      }),
-    );
-
-    pintar(CON_PLAN);
-    expect(screen.queryByText('No hay nada que repasar.')).not.toBeInTheDocument();
-
-    for (let vuelta = 0; vuelta < 20; vuelta += 1) {
-      const seguir = screen.queryByRole('button', { name: /Siguiente|Terminar el repaso/ });
-      if (seguir !== null) {
-        await userEvent.click(seguir);
-        continue;
-      }
-      const pregunta = screen.queryAllByRole('group').find((grupo) => grupo.tagName === 'FIELDSET');
-      const opciones = pregunta === undefined ? [] : within(pregunta).queryAllByRole('button');
-      if (opciones.length === 0) {
-        break;
-      }
-      await userEvent.click(opciones[0]!);
-    }
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Volver al camino' })).toBeInTheDocument(),
-    );
-
+    expect(await screen.findByRole('heading', { name: 'Repaso hecho' })).toBeInTheDocument();
+    expect(screen.getByText('+10 XP')).toBeInTheDocument();
+    // Sin otra tanda, la salida es volver.
+    expect(screen.queryByRole('button', { name: /Otra tanda/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Volver al camino' }));
 
     expect(empujar).toHaveBeenCalledWith('/aprender');
   });
 
-  it('se puede salir sin terminar, sin perder lo contestado', async () => {
+  it('con más de una tanda, al final se ofrece otra', async () => {
+    conCola(10);
     pintar(CON_PLAN);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Volver al camino' }));
+    expect(screen.getByText('Hoy vuelven 10 preguntas')).toBeInTheDocument();
+    expect(screen.getByText(/en tandas de 8/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    for (let vez = 0; vez < 8; vez += 1) {
+      await contestarBien();
+    }
 
+    await userEvent.click(await screen.findByRole('button', { name: 'Otra tanda · 2 más' }));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Paso 1 de 2');
+
+    // Y dejarla a medias lleva al camino, con lo contestado ya guardado.
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarlo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
     expect(empujar).toHaveBeenCalledWith('/aprender');
   });
 });

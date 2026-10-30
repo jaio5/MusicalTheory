@@ -61,9 +61,11 @@ export const PASOS: readonly Paso[] = [
     tramo: 'aprender',
     titulo: 'Por dónde seguir',
     texto:
-      'El botón grande te lleva a la siguiente unidad, y la primera empieza por las notas. Si ya sabes teoría, con «Empiezo por» saltas al curso que quieras.',
-    objetivo: '[data-tour="aprender-hoy"]',
-    nombre: 'la meta de hoy y el botón de seguir',
+      'El nodo que brilla es por donde vas, y su botón te lleva a la lección siguiente. Arriba tienes tu día: la racha, la meta y «Empiezo por», si ya sabes teoría y quieres saltar.',
+    // El nodo de «aquí» con su botón; con el temario hecho no lo hay, y se señala
+    // la barra del día, que en ancho es la columna de la izquierda (adr/0165).
+    objetivo: '[data-tour="aprender-hoy"], [data-tour="aprender-dia"]',
+    nombre: 'el nodo de seguir y la barra del día',
   },
   {
     id: 'componer-empezar',

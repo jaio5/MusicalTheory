@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS } from '@core/billing';
 import { AccountProvider } from '@state/account';
-import { useUnidadDeTocarAbierta } from '@state/micro-de-la-unidad';
+import { usePasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
 
 import { AppShell } from './AppShell';
@@ -164,25 +164,25 @@ describe('el micro en la barra', () => {
     expect(micro()).toBeInTheDocument();
   });
 
-  /** Lo que pinta la unidad de tocar cuando está abierta. */
-  function UnidadAbierta() {
-    useUnidadDeTocarAbierta();
-    return <p>La escala</p>;
+  /** Lo que pinta un paso de tocar o de cantar en pantalla. */
+  function PasoQueEscucha() {
+    usePasoQueEscucha(true);
+    return <p>Toca estas cuatro notas</p>;
   }
 
-  // La barra no sabe si la unidad está abierta —sería traerse el temario—: lo dice
-  // la unidad al pintarse abierta.
-  it('en una unidad de tocar, solo si está abierta', () => {
-    const { unmount } = pintar('/aprender/e1-escala', <UnidadAbierta />);
+  // La barra no sabe qué paso hay —sería traerse el temario—: lo dice el paso al
+  // pintarse (adr/0161).
+  it('en una lección, solo en el paso que escucha', () => {
+    const { unmount } = pintar('/aprender/e1-escala', <PasoQueEscucha />);
     expect(micro()).toBeInTheDocument();
     unmount();
 
-    pintar('/aprender/e1-escala', <p>Todavía no está abierta</p>);
+    pintar('/aprender/e1-escala', <p>Pon en orden las notas</p>);
     expect(micro()).not.toBeInTheDocument();
   });
 
-  it('una unidad que se va no lo deja en otra que no se toca', () => {
-    pintar('/aprender/e1-grados', <UnidadAbierta />);
+  it('un paso que se va no lo deja en otra pantalla', () => {
+    pintar('/aprender', <PasoQueEscucha />);
     expect(micro()).not.toBeInTheDocument();
   });
 
@@ -193,6 +193,7 @@ describe('el micro en la barra', () => {
     '/aprender/e1-oido-ritmo',
     '/aprender/no-existe',
     '/aprender/repaso',
+    '/aprender/practica',
     '/profesor',
     '/planes',
     '/cuenta',

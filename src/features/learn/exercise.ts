@@ -16,7 +16,7 @@ import {
   spellScaleOf,
   spelledName,
 } from '@core/music';
-import type { ArpegioId, KeyMode, PitchClass, PitchReading, PlayUnit, ScaleId } from '@core/music';
+import type { ArpegioId, KeyMode, PitchClass, PitchReading, ScaleId } from '@core/music';
 
 /**
  * Cuánto hay que sostener la nota para que cuente. El ataque de la púa tarda
@@ -175,21 +175,6 @@ export function createArpeggioExercise(
 }
 
 /**
- * El ejercicio de una unidad de tocar en una tonalidad: el de su escala o el de
- * su arpegio. Lo leen la unidad y el repaso, que tienen que generar el mismo:
- * el repaso vuelve al paso que se apuntó, y si los dos lo armaran por su cuenta
- * acabarían preguntando por notas distintas.
- *
- * La escala mira el modo solo para escribir la de tonos —trae el suyo puesto— y
- * el arpegio, para todo, porque sus acordes son los de la tonalidad.
- */
-export function ejercicioDeLaUnidad(unit: PlayUnit, tonic: PitchClass, mode: KeyMode): Exercise {
-  return unit.arpegio === undefined
-    ? createExercise(tonic, unit.scaleId, mode)
-    : createArpeggioExercise(tonic, mode, unit.arpegio);
-}
-
-/**
  * Si lo que suena es la nota del paso. Se compara la clase de altura y no el
  * número MIDI: la misma nota vale en cualquier octava, que en la guitarra es lo
  * razonable porque cae en varias cuerdas.
@@ -265,32 +250,4 @@ export function advanceExercise(
     done: index >= exercise.steps.length,
     stumbles: progress.stumbles,
   };
-}
-
-/** De 0 a 1, para pintar una barra de avance. */
-export function exerciseCompletion(progress: ExerciseProgress, exercise: Exercise): number {
-  if (exercise.steps.length === 0) {
-    return 0;
-  }
-  return Math.min(1, progress.index / exercise.steps.length);
-}
-
-/**
- * Lo que toda pregunta de una unidad necesita, sea de las que se contestan
- * pulsando o de las que se contestan tocando.
- *
- * Estaba escrito igual en `Question` y en `PlayNote`, y quien las coloca
- * —`TheoryUnit`, `EarUnit`, `ReviewSession`— les pasa exactamente lo mismo. Un
- * tipo compartido es lo que impide que una de las dos se quede sin `position`
- * el día que se añada la tercera.
- */
-export interface PasoContestable {
-  /** Cuál es de cuántas, para poder decir «3 de 4». Empieza en 1. */
-  readonly position: number;
-  readonly total: number;
-  /** Qué dice el botón en la última: «Terminar la unidad», «Terminar el repaso». */
-  readonly lastLabel: string;
-  /** Se avisa una vez, al contestar, diciendo si se acertó. */
-  readonly onAnswered: (correct: boolean) => void;
-  readonly onNext: () => void;
 }

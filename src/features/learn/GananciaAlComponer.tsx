@@ -9,7 +9,7 @@ import type { ComposeGain } from './use-ganancia-al-componer';
 /**
  * El aviso de que lo que acabas de hacer componiendo ha contado.
  *
- * **Un aviso y no una pantalla**, que es toda la diferencia con `UnitDone`. Una
+ * **Un aviso y no una pantalla**, que es toda la diferencia con `LeccionHecha`. Una
  * unidad tiene final: se termina, se celebra y se sale. Componer no termina
  * nunca, así que cualquier cosa que tape el lienzo o pida un clic para
  * quitarse está interrumpiendo lo único que la pantalla quiere que hagas. Este

@@ -394,9 +394,11 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   su espera, el `notFound()` ya no sale como 404. Por eso no hay; la precarga de la
   barra se hace con `prefetch` al ir a pulsar (`EnlaceDePantalla`,
   [adr/0120](adr/0120-la-primera-visita-no-se-mueve-y-cada-pantalla-trae-lo-suyo.md)).
-- **La unidad se retoma por donde iba**, en `sessionStorage` y con tres números
+- **La unidad se retoma por donde iba**, en `sessionStorage` y solo con números —la
+  lección, cuántos pasos se pasaron y las posiciones de lo que vuelve—
   (`learn/sitio-en-la-unidad.ts`); se aplica una vez, al llegar, y retomar no mueve el
-  foco ([adr/0123](adr/0123-la-unidad-se-retoma-por-donde-iba.md)).
+  foco ([adr/0123](adr/0123-la-unidad-se-retoma-por-donde-iba.md),
+  [adr/0166](adr/0166-un-paso-se-pinta-de-una-sola-manera-y-el-micro-sale-en-el-paso.md)).
 
 - **Aprender no pide tonalidad**: parte de Do mayor (`selectTonalidadParaAprender`),
   y **la escala se lee con `selectEscala`, nunca con `scaleId` a pelo**, porque

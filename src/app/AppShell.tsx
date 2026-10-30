@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 
-import { seTocaLaUnidad } from '@core/music';
 import { AccountMenu } from '@features/account';
 import { MicButton } from '@features/workspace';
-import { useHayUnidadDeTocarAbierta } from '@state/micro-de-la-unidad';
+import { useHayPasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
 import { IconoAfinar, IconoCamino, IconoComponer, IconoProfesor } from '@ui/icons';
 import { Mascota } from '@ui/Mascota';
@@ -60,29 +59,28 @@ const SCREENS: ReadonlyArray<{
 ];
 
 /**
- * Si en esta pantalla se escucha la guitarra: componer, afinar y las unidades
- * que se tocan.
+ * Si en esta pantalla se escucha la guitarra: componer, afinar y los pasos de una
+ * lección que se tocan o se cantan.
  *
  * **El micro solo sale donde sirve**
  * ([adr/0147](../../docs/adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
  * En privacidad, en los planes o en el profesor era un botón que encendía algo
- * que nadie iba a usar, y la esquina más cara de la pantalla. Las unidades de
- * oído no están: suenan, pero no abren el micro —se contesta pulsando—, y un
- * botón que no cambia nada de lo que pasa en la pantalla es lo que se quita.
+ * que nadie iba a usar, y la esquina más cara de la pantalla. Los pasos de oído
+ * no están: suenan, pero no abren el micro —se contestan pulsando—, y un botón que
+ * no cambia nada de lo que pasa en la pantalla es lo que se quita.
  *
- * Con `seTocaLaUnidad` y no con `findUnit`: la barra va en todas las rutas, y
- * preguntándole al temario se lo llevaba entero a cada una. **Y solo si la unidad
- * está abierta**: en una de tocar todavía cerrada ofrecía un micro para nada. Eso
- * lo dice la unidad al pintarse abierta (`unidadAbierta`, de
- * `state/micro-de-la-unidad.ts`), y la dirección sigue mirándose para que una que
- * se va no lo deje encendido en la pantalla que llega.
+ * **En una lección, solo en el paso que escucha**: lo dice el paso al pintarse
+ * (`pasoQueEscucha`, de `state/micro-de-la-unidad.ts`), porque una unidad de tocar
+ * empieza ordenando notas y una de teoría puede acabar cantando
+ * ([adr/0161](../../docs/adr/0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md)).
+ * La dirección sigue mirándose para que un paso que se va no lo deje encendido en
+ * la pantalla que llega.
  */
-function seEscuchaAqui(pathname: string, unidadAbierta: boolean): boolean {
+function seEscuchaAqui(pathname: string, pasoQueEscucha: boolean): boolean {
   if (pathname === '/componer' || pathname === '/afinar') {
     return true;
   }
-  const unidad = /^\/aprender\/([^/]+)$/.exec(pathname)?.[1];
-  return unidadAbierta && unidad !== undefined && seTocaLaUnidad(unidad);
+  return pasoQueEscucha && /^\/aprender\/[^/]+$/.test(pathname);
 }
 
 /**
@@ -121,8 +119,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const abierto = useSessionStore(
     (state) => state.listening === 'listening' || state.listening === 'requesting',
   );
-  const unidadAbierta = useHayUnidadDeTocarAbierta();
-  const conMicro = abierto || seEscuchaAqui(pathname, unidadAbierta);
+  const pasoQueEscucha = useHayPasoQueEscucha();
+  const conMicro = abierto || seEscuchaAqui(pathname, pasoQueEscucha);
 
   // La configuración guardada se recupera después de pintar: leerla durante el
   // render daría un HTML distinto en servidor y en cliente. Una vez por carga, y

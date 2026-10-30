@@ -1,45 +1,55 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
+
+import { empezarLeccion, type EnLaLeccion, type Paso } from '@core/music';
 
 /**
- * Por dónde iba uno dentro de una unidad: el momento, la pregunta y si ya falló.
+ * Por dónde iba uno dentro de una unidad: la lección, el paso y lo que vuelve.
  *
- * Recargar a mitad de una unidad la montaba de cero —la presentación y la
- * pregunta 1—, y quien iba por la séptima de diez tenía que volver a contestar
- * seis que ya sabía. Ahora se retoma donde se dejó.
+ * Recargar a mitad de una lección la montaba de cero, y quien iba por el sexto
+ * paso de ocho tenía que volver a contestar cinco que ya sabía. Ahora se retoma
+ * donde se dejó ([adr/0123](../../../docs/adr/0123-la-unidad-se-retoma-por-donde-iba.md)).
  *
- * **Solo números.** Ni el texto de la pregunta ni lo contestado: las preguntas
- * se generan en la tonalidad en la que se esté, así que se guarda la
- * **posición**, igual que la cola de repaso (adr/0096). Cambiar de tonalidad y
- * recargar sigue en la misma pregunta, escrita con los acordes de la nueva.
+ * **Solo números.** Ni el texto de la pregunta ni lo contestado: los pasos se
+ * generan en la tonalidad en la que se esté, así que se guardan **posiciones** en
+ * la lista de pasos, igual que la cola de repaso guarda la de cada pregunta.
+ * Cambiar de tonalidad y recargar sigue en el mismo paso, escrito con los acordes
+ * de la nueva.
+ *
+ * - `leccion`: cuál de las tres (0 Aprende, 1 Practica, 2 Úsalo).
+ * - `paso`: cuántos pasos de la lista se han pasado ya en la primera vuelta. Lo
+ *   que no se ha intentado es siempre el final de la lista, así que basta un número.
+ * - `pendientes`: las posiciones de lo fallado que aún tiene que volver.
+ * - `fallada`: si se ha fallado algo: la lección ya no sale sin fallos.
  *
  * **En `sessionStorage` y no en el avance**: no es algo ganado ni tiene que
  * viajar a la cuenta, es por dónde iba uno hace un rato en esta pestaña. Se
- * olvida al terminar la unidad, y con la pestaña.
+ * olvida al terminar la lección, y con la pestaña. La clave no es la de la
+ * unidad por momentos de antes: aquel número de «momento» no era una lección, y
+ * leído como tal saltaba a la tercera.
  */
-export interface SitioEnLaUnidad {
-  /** El momento, por su posición: 0 la presentación, 1 la teoría, 2 la prueba. */
-  readonly momento: number;
-  /** La pregunta en la que se estaba, desde 0. */
-  readonly pregunta: number;
-  /** Si ya se ha fallado alguna: decide si la unidad sale sin fallos. */
+export interface SitioEnLaLeccion {
+  readonly leccion: number;
+  readonly paso: number;
+  readonly pendientes: readonly number[];
   readonly fallada: boolean;
 }
 
-const CLAVE = (unitId: string) => `caos-ordenado:sitio:${unitId}`;
+/** El id de lo fallado antes de recargar, que ya no está en la cola. */
+const FALLADA_ANTES = 'fallada-antes-de-recargar';
 
-const VACIO: SitioEnLaUnidad = { momento: 0, pregunta: 0, fallada: false };
+const CLAVE = (unitId: string) => `caos-ordenado:leccion:${unitId}`;
 
-/** Un entero en un rango, o el de partida: lo guardado puede venir de otra versión. */
-function entero(valor: unknown, maximo: number): number {
+/** Un entero en un rango, o nulo: lo guardado puede venir de otra versión. */
+function entero(valor: unknown, maximo: number): number | null {
   return typeof valor === 'number' && Number.isInteger(valor) && valor >= 0 && valor <= maximo
     ? valor
-    : 0;
+    : null;
 }
 
 /** Lee lo guardado. Algo que no se entiende vale lo mismo que nada. */
-export function leerSitio(crudo: string | null): SitioEnLaUnidad | null {
+export function leerSitio(crudo: string | null): SitioEnLaLeccion | null {
   if (crudo === null) {
     return null;
   }
@@ -48,11 +58,21 @@ export function leerSitio(crudo: string | null): SitioEnLaUnidad | null {
     if (typeof leido !== 'object' || leido === null) {
       return null;
     }
-    const { momento, pregunta, fallada } = leido as Record<string, unknown>;
+    const { leccion, paso, pendientes, fallada } = leido as Record<string, unknown>;
+    const laLeccion = entero(leccion, 2);
+    if (laLeccion === null) {
+      return null;
+    }
     return {
-      momento: entero(momento, 2),
-      // Un tope holgado y no el de la lección: el que manda lo pone quien la pinta.
-      pregunta: entero(pregunta, 99),
+      leccion: laLeccion,
+      // Un tope holgado y no el de la lección: el que manda lo pone quien la monta.
+      paso: entero(paso, 99) ?? 0,
+      pendientes: Array.isArray(pendientes)
+        ? pendientes.flatMap((sitio) => {
+            const bueno = entero(sitio, 99);
+            return bueno === null ? [] : [bueno];
+          })
+        : [],
       fallada: fallada === 1,
     };
   } catch {
@@ -69,9 +89,8 @@ function crudoDe(unitId: string): string | null {
   }
 }
 
-/** Apunta un cambio sobre lo que ya hubiera. */
-export function apuntarSitio(unitId: string, cambio: Partial<SitioEnLaUnidad>): void {
-  const sitio = { ...(leerSitio(crudoDe(unitId)) ?? VACIO), ...cambio };
+/** Apunta por dónde se va. */
+export function apuntarSitio(unitId: string, sitio: SitioEnLaLeccion): void {
   try {
     sessionStorage.setItem(
       CLAVE(unitId),
@@ -82,7 +101,7 @@ export function apuntarSitio(unitId: string, cambio: Partial<SitioEnLaUnidad>): 
   }
 }
 
-/** Terminada la unidad, la próxima vez se empieza de nuevo. */
+/** Terminada la lección, la próxima vez se empieza de nuevo. */
 export function olvidarSitio(unitId: string): void {
   try {
     sessionStorage.removeItem(CLAVE(unitId));
@@ -91,7 +110,7 @@ export function olvidarSitio(unitId: string): void {
   }
 }
 
-/** Nadie más escribe esto mientras la unidad está montada: no hay a quién avisar. */
+/** Nadie más escribe esto mientras la lección está montada: no hay a quién avisar. */
 const sinAvisos = () => () => {};
 
 /**
@@ -101,7 +120,7 @@ const sinAvisos = () => () => {};
  * render daría un HTML distinto del de la primera pintura. Quien lo usa lo
  * aplica una vez, al llegar, y a partir de ahí manda su propio estado.
  */
-export function useSitioGuardado(unitId: string): SitioEnLaUnidad | null {
+export function useSitioGuardado(unitId: string): SitioEnLaLeccion | null {
   const crudo = useSyncExternalStore(
     sinAvisos,
     () => crudoDe(unitId),
@@ -110,39 +129,47 @@ export function useSitioGuardado(unitId: string): SitioEnLaUnidad | null {
   return useMemo(() => leerSitio(crudo), [crudo]);
 }
 
-/**
- * La pregunta en la que se está y si ya se falló alguna, **retomadas** de lo
- * guardado y apuntadas a cada paso. Lo comparten las dos unidades que preguntan
- * —teoría y oído— para que retomen igual.
- *
- * Lo guardado se aplica una sola vez, al llegar. «Al llegar» es hasta que se
- * hace algo: lo que se apunta al contestar también cambia lo guardado, y sin la
- * marca se volvería a aplicar encima de lo que ya se lleva.
- */
-export function usePreguntaEnCurso(unitId: string, total: number) {
-  const guardado = useSitioGuardado(unitId);
-  const [at, setAt] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const [retomada, setRetomada] = useState(false);
-  if (!retomada && guardado !== null) {
-    setRetomada(true);
-    // Otra tonalidad puede tener menos preguntas que la del día que se guardó.
-    setAt(guardado.pregunta < total ? guardado.pregunta : 0);
-    setFailed(guardado.fallada);
-  }
-
+/** Por dónde se va en una lección, para guardarlo. */
+export function sitioDe(
+  leccion: number,
+  pasos: readonly Paso[],
+  estado: EnLaLeccion,
+): SitioEnLaLeccion {
+  const posicion = (paso: Paso) => pasos.findIndex((otro) => otro.id === paso.id);
+  const sinIntentar = estado.cola.filter((paso) => estado.vueltas[paso.id] === undefined).length;
   return {
-    at,
-    failed,
-    fallar(): void {
-      setRetomada(true);
-      setFailed(true);
-      apuntarSitio(unitId, { fallada: true });
-    },
-    siguiente(): void {
-      setRetomada(true);
-      setAt(at + 1);
-      apuntarSitio(unitId, { pregunta: at + 1 });
-    },
+    leccion,
+    paso: pasos.length - sinIntentar,
+    pendientes: estado.cola.filter((paso) => estado.vueltas[paso.id] !== undefined).map(posicion),
+    fallada: estado.fallados.length > 0,
+  };
+}
+
+/**
+ * La lección retomada desde lo guardado: lo que quedaba sin intentar y, detrás,
+ * lo fallado que tenía que volver. Lo que no cuadra con la lista de hoy —otra
+ * tonalidad con menos pasos— se descarta en vez de romper.
+ */
+export function retomar(pasos: readonly Paso[], sitio: SitioEnLaLeccion): EnLaLeccion {
+  const inicio = empezarLeccion({ pasos });
+  const desde = Math.min(sitio.paso, pasos.length);
+  const vuelven = sitio.pendientes.flatMap((posicion) => {
+    const paso = pasos[posicion];
+    return paso === undefined || posicion >= desde ? [] : [paso];
+  });
+  return {
+    ...inicio,
+    cola: [...pasos.slice(desde), ...vuelven],
+    hechos: desde - vuelven.length,
+    vueltas: Object.fromEntries(vuelven.map((paso) => [paso.id, 1])),
+    // Lo fallado que ya se acertó antes de recargar no vuelve, pero la lección
+    // tampoco sale ya sin fallos: lo recuerda una marca que no es de ningún paso.
+    fallados:
+      sitio.fallada && vuelven.length === 0 ? [FALLADA_ANTES] : vuelven.map((paso) => paso.id),
+    // Lo pasado antes de recargar cuenta como a la primera salvo lo que vuelve: si
+    // algo se falló y ya se acertó al volver, eso no se sabe y se da por bueno.
+    aLaPrimera: pasos
+      .slice(0, desde)
+      .filter((paso) => paso.clase === 'ejercicio' && !vuelven.includes(paso)).length,
   };
 }

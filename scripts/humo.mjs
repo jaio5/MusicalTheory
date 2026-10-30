@@ -31,6 +31,7 @@ const RUTAS = [
   '/aprender',
   '/aprender/e1-grados',
   '/aprender/repaso',
+  '/aprender/practica',
   '/componer',
   '/afinar',
   '/profesor',

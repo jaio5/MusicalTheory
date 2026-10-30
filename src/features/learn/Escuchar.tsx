@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import { WebAudioProgressionPlayer, type ProgressionPlayer } from '@audio/progression-player';
-import { programaDe, sonidoDe, type EarExercise, type KeyMode, type PitchClass } from '@core/music';
+import {
+  enNotacion,
+  NOTACION_DE_PARTIDA,
+  programaDe,
+  sonidoDe,
+  type EarExercise,
+  type KeyMode,
+  type Notacion,
+  type PitchClass,
+} from '@core/music';
 import { useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 
@@ -68,17 +77,20 @@ export function Escuchar({
   mode,
   oido,
   onEscuchar,
+  notacion = NOTACION_DE_PARTIDA,
 }: {
   readonly ejercicio: EarExercise;
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
+  /** Cómo se escribe la referencia: Do-Re-Mi o C-D-E (adr/0163). */
+  readonly notacion?: Notacion;
   /** Si esta pregunta ya se ha oído alguna vez, para saber qué decir en el botón. */
   readonly oido: boolean;
   readonly onEscuchar: () => void;
 }) {
   const referencia = ejercicio.degrees
     .slice(0, ejercicio.reference)
-    .map((step) => sonidoDe(step, tonic, mode).symbol);
+    .map((step) => enNotacion(sonidoDe(step, tonic, mode).symbol, notacion));
 
   return (
     <div className="flex flex-wrap items-center gap-3">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { COURSES, UNIT_ORDER } from './curriculum';
-import { practicaCon, practicaDelDia, repasoDelCurso } from './practica-del-dia';
+import { pasosDeLaCola, practicaCon, practicaDelDia, repasoDelCurso } from './practica-del-dia';
 import { EMPTY_PROGRESS, type Progress } from './progress';
 import type { ReviewItem } from './review';
 
@@ -74,6 +74,24 @@ describe('la práctica del día', () => {
 
   it('una unidad que no existe en lo hecho se ignora', () => {
     expect(practicaCon(['no-existe'], HOY, 0, 'major')).toBeNull();
+  });
+});
+
+describe('la cola como pasos', () => {
+  it('toda la cola, en su orden y sin el tope de la práctica', () => {
+    const cola: ReviewItem[] = [
+      { unitId: 'e1-notas', index: 0, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-notas', index: 1, seenOn: HOY, hits: 0 },
+      { unitId: 'retirada', index: 0, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-oido-ritmo', index: 1, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-escala', index: 3, seenOn: HOY, hits: 0 },
+    ];
+    expect(pasosDeLaCola(cola, 0, 'major').map((paso) => paso.origen)).toEqual([
+      { unitId: 'e1-notas', index: 0 },
+      { unitId: 'e1-notas', index: 1 },
+      { unitId: 'e1-oido-ritmo', index: 1 },
+      { unitId: 'e1-escala', index: 3 },
+    ]);
   });
 });
 

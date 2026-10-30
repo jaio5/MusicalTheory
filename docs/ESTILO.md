@@ -138,8 +138,10 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas don
 - **El muñeco del profesor tapa una esquina**, y lo que se lee se aparta de ella con
   `HUECO_DEL_TUTOR` (`features/learn/Tutor.tsx`): hueco debajo y, por debajo de `lg`,
   también **a la derecha**; desde `lg` la columna va centrada y él cabe al lado. Lo
-  llevan la unidad, el oído y el repaso.
-- **Fallar dice cuál era la buena, entre comillas**: «La buena era «X».» (`Question`).
+  lleva el camino; **en la lección no flota**: se sienta en la hoja de respuesta, y
+  «¿Te lo explico?» trae al profesor debajo del paso.
+- **Fallar dice cuál era la buena, entre comillas**: «La buena era «X».»
+  (`ui/HojaDeRespuesta`).
   La buena puede ser una nota, un acorde o una frase entera, y pegada a «Era» salía
   «Era La sube un semitono».
 - **Una lección se monta con las piezas de `ui/`, y ninguna corrige.** La barra
@@ -158,7 +160,10 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas don
   del ratón (WCAG 2.5.7); con el teclado, las flechas mueven la ficha, y en
   emparejar cada columna es una parada del tabulador. La pareja se ve por un
   número, no por un color. Las opciones se eligen también con 1-4, y la tecla
-  (`.tecla`) solo se pinta donde hay ratón (`pointer-fine`).
+  (`.tecla`) solo se pinta donde hay ratón (`pointer-fine`). **Un paso se pinta de
+  una sola manera**, `features/learn/pasos/PasoDeLeccion`, en la lección, el repaso
+  y la práctica; el mástil donde se marcan notas es la primera posición, del aire
+  al cuarto traste, con las casillas sin nombre: es la respuesta.
 - **La racha es una válvula que se calienta** (`ui/ValvulaDeRacha`, de píxel: fría,
   tibia, naranja y blanca de calor), **la semana son siete pilotos**
   (`ui/SemanaDePilotos`: encendido, aro para hoy sin hacer, apagado y un punto para

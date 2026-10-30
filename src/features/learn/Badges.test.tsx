@@ -12,8 +12,8 @@ import { Badges } from './Badges';
  * Las medallas, las que se tienen y las que faltan.
  *
  * Se enseñan todas y no solo las conseguidas: una lista de lo que falta es lo
- * que dice por dónde se puede seguir. Lo que separa una de otra es el punto
- * —lleno cuando está, hueco cuando falta— y no solo el color.
+ * que dice por dónde se puede seguir. Lo que separa una de otra es la insignia
+ * —a color la ganada, en gris la que falta— y no solo el color del nombre.
  */
 describe('la lista de medallas', () => {
   // Abiertas eran quince renglones al lado del botón de seguir: van plegadas en
@@ -36,14 +36,20 @@ describe('la lista de medallas', () => {
     }
   });
 
-  it('la que se tiene se distingue de la que falta', () => {
+  it('la que se tiene se distingue de la que falta, con su insignia dibujada', () => {
     const primera = BADGES[0]!;
     const { container } = render(<Badges progress={{ ...EMPTY_PROGRESS, badges: [primera.id] }} />);
 
-    const puntos = [...container.querySelectorAll('li [aria-hidden]')];
-    // Una llena y el resto huecas: el punto lo dice sin depender del color.
-    expect(puntos.filter((p) => p.className.includes('bg-brass-bright'))).toHaveLength(1);
-    expect(puntos.filter((p) => p.className.includes('border'))).toHaveLength(BADGES.length - 1);
+    const insignias = [...container.querySelectorAll('[data-insignia]')];
+    expect(insignias).toHaveLength(BADGES.length);
+    // Una a color y el resto en gris: el dibujo lo dice sin depender del nombre.
+    expect(insignias.filter((una) => una.hasAttribute('data-ganada'))).toHaveLength(1);
+    expect(container.querySelector(`[data-insignia="${primera.id}"]`)).toHaveAttribute(
+      'data-ganada',
+    );
+    // Y la que falta dice cómo se consigue; la ganada, no.
+    expect(screen.queryByText(primera.how)).not.toBeInTheDocument();
+    expect(screen.getByText(BADGES[1]!.how)).toBeInTheDocument();
   });
 
   // Apiladas van al final de la columna que se desplaza, y el muñeco flota abajo

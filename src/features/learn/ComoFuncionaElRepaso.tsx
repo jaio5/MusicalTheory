@@ -2,6 +2,8 @@ import {
   dueReview,
   findUnit,
   MASTERED_HITS,
+  REPASO_DIARIO,
+  REVIEW_INTERVALS,
   REVIEW_LIMIT,
   type Progress,
   type ReviewItem,
@@ -17,19 +19,21 @@ import {
  * sino contestar lo que se pregunta quien está delante: **¿qué es esto, y qué me
  * espera?**
  *
- * Cada frase sale de lo que hace el código, no de lo que sonaría bien: los dos
- * días y el tope salen de `core/music/review.ts`, y lo de tocar y lo de oído, de
- * `ReviewSession`. Si cambian allí, cambian aquí solos.
+ * Cada frase sale de lo que hace el código, no de lo que sonaría bien: las
+ * esperas, el tope del día y el de la cola salen de `core/music/review.ts`. Si
+ * cambian allí, cambian aquí solos. Decía «vuelve hoy, y otra vez mañana», que
+ * era verdad con la espera de dos pasos y dejó de serlo con la de cinco
+ * (adr/0162).
  */
 export function ComoFuncionaElRepaso() {
   const pasos = [
     {
       titulo: 'Fallas una pregunta',
-      texto: 'Se apunta su sitio, no la frase: vuelve escrita con otros acordes.',
+      texto: 'Se apunta su sitio, no la frase: vuelve con los acordes de la tonalidad que tengas.',
     },
     {
-      titulo: 'Vuelve hoy, y otra vez mañana',
-      texto: 'En la tonalidad que tengas puesta.',
+      titulo: 'Vuelve el mismo día',
+      texto: `Y cada vez que la aciertas, más tarde: a ${enDias(REVIEW_INTERVALS)} días. Como mucho ${REPASO_DIARIO} al día.`,
     },
     {
       titulo: `Acertada ${MASTERED_HITS} veces seguidas, sale`,
@@ -60,6 +64,11 @@ export function ComoFuncionaElRepaso() {
       </ol>
     </section>
   );
+}
+
+/** «1, 3, 7, 16 y 35»: las esperas dichas como se dicen. */
+function enDias(esperas: readonly number[]): string {
+  return `${esperas.slice(0, -1).join(', ')} y ${esperas.at(-1)}`;
 }
 
 /**

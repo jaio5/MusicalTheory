@@ -20,8 +20,6 @@ import {
   advanceExercise,
   createArpeggioExercise,
   createExercise,
-  ejercicioDeLaUnidad,
-  exerciseCompletion,
   HOLD_MS,
   INITIAL_PROGRESS,
   stepMatches,
@@ -206,21 +204,6 @@ describe('el ejercicio de un arpegio', () => {
     expect(progress.done).toBe(true);
     expect(stumbledSteps(progress)).toEqual([]);
   });
-
-  it('la unidad elige el ejercicio de su escala o el de su arpegio', () => {
-    const escala = COURSES.flatMap((course) => course.units).find(
-      (unit) => unit.id === 'e1-escala',
-    )!;
-    const arpegio = COURSES.flatMap((course) => course.units).find(
-      (unit) => unit.id === 'e4-arpegio-tonales',
-    )!;
-    expect(escala.kind === 'play' && ejercicioDeLaUnidad(escala, C, 'minor')).toEqual(
-      createExercise(C, 'major'),
-    );
-    expect(arpegio.kind === 'play' && ejercicioDeLaUnidad(arpegio, A, 'minor')).toEqual(
-      createArpeggioExercise(A, 'minor', 'tonales'),
-    );
-  });
 });
 
 describe('cuándo se da una nota por buena', () => {
@@ -299,16 +282,6 @@ describe('avance del ejercicio', () => {
     const done = { index: exercise.steps.length, heldSince: null, done: true, stumbles: {} };
     expect(advanceExercise(done, exercise, playing(45), 1000)).toBe(done);
   });
-
-  it('mide el avance de cero a uno', () => {
-    expect(exerciseCompletion(INITIAL_PROGRESS, exercise)).toBe(0);
-    expect(
-      exerciseCompletion(
-        { index: exercise.steps.length, heldSince: null, done: true, stumbles: {} },
-        exercise,
-      ),
-    ).toBe(1);
-  });
 });
 
 describe('las notas que se atragantan', () => {
@@ -366,18 +339,6 @@ describe('las notas que se atragantan', () => {
   });
 });
 
-describe('un ejercicio sin pasos', () => {
-  /**
-   * Una escala sin notas no tiene avance que pintar. Mejor una barra a cero que
-   * una división por cero llegando hasta el ancho de un `div`.
-   */
-  it('no tiene avance que pintar', () => {
-    const vacio = { steps: [], scaleId: 'major' as const, tonic: A, name: 'Vacía' };
-
-    expect(exerciseCompletion(INITIAL_PROGRESS, vacio as never)).toBe(0);
-  });
-});
-
 /**
  * La cola de repaso apunta a pasos de este ejercicio, y el dominio los cuenta
  * por su cuenta para soltar los que ya no existen: si las dos cuentas se
@@ -390,7 +351,10 @@ describe('lo que cuenta el dominio para el repaso', () => {
         for (const tonic of [A, C]) {
           for (const mode of ['major', 'minor'] as const) {
             expect(posicionesDeLaUnidad(unit), unit.id).toBe(
-              ejercicioDeLaUnidad(unit, tonic, mode).steps.length,
+              (unit.arpegio === undefined
+                ? createExercise(tonic, unit.scaleId, mode)
+                : createArpeggioExercise(tonic, mode, unit.arpegio)
+              ).steps.length,
             );
           }
         }

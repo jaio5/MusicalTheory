@@ -26,6 +26,7 @@ describe('las rutas que se guardan', () => {
     expect(normalizeRoute('/componer/')).toBe('/componer');
     expect(normalizeRoute('/afinar?x=1#y')).toBe('/afinar');
     expect(normalizeRoute('/aprender/repaso')).toBe('/aprender/repaso');
+    expect(normalizeRoute('/aprender/practica?curso=elemental-1')).toBe('/aprender/practica');
   });
 
   it('las que llevan un trozo variable se guardan con el hueco, no con lo de dentro', () => {

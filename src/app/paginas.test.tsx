@@ -400,3 +400,21 @@ describe('una direccion que no lleva a ninguna parte', () => {
     expect(screen.queryByRole('button', { name: /Escuchar la guitarra/ })).not.toBeInTheDocument();
   });
 });
+
+describe('la práctica del día', () => {
+  it('con un curso del temario es el repaso de ese curso; con otro, la de siempre', async () => {
+    const { default: Practica, metadata } = await import('./(marco)/aprender/practica/page');
+    const conCurso = (curso?: string | string[]) =>
+      Practica({ searchParams: Promise.resolve(curso === undefined ? {} : { curso }) });
+
+    expect(metadata.title).toBe('Práctica del día');
+    expect((await conCurso('elemental-1')).props).toEqual({ cursoId: 'elemental-1' });
+    // Un curso que no existe no es un 404: la práctica del día sí existe.
+    expect((await conCurso('no-existe')).props).toEqual({ cursoId: null });
+    expect((await conCurso(['elemental-1', 'elemental-2'])).props).toEqual({ cursoId: null });
+    expect((await conCurso()).props).toEqual({ cursoId: null });
+
+    pintar(await conCurso());
+    expect(document.querySelectorAll('h1').length).toBeGreaterThan(0);
+  });
+});

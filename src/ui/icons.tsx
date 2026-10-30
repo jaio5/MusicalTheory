@@ -187,6 +187,22 @@ export function IconoLlave() {
   );
 }
 
+/**
+ * El repaso del curso, al final de cada curso del camino: un cofre, que es el hito
+ * de los caminos de este tipo y dice «aquí se junta todo lo de atrás» sin texto.
+ */
+export function IconoCofre() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M4 10.5h16V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+        <path d="M4 10.5V8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2.5" />
+        <path d="M10.5 10.5v3h3v-3" />
+      </g>
+    </Trazo>
+  );
+}
+
 /** Cerrada por temario: se abre estudiando, y eso es un candado y no una llave. */
 export function IconoCandado() {
   return (

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS, type Account } from '@core/billing';
 import { COURSES, EMPTY_PROGRESS, findUnit, pitchClassFromName, UNIT_ORDER } from '@core/music';
-import { IconoDeUnidad, enLetraAlEmpezar } from '@features/learn';
+import { enLetraAlEmpezar } from '@features/learn';
 import { AccountProvider } from '@state/account';
 import { CLAVE_RECORRIDO, SIN_EMPEZAR, estadoDelRecorrido } from '@state/recorrido';
 import { useSessionStore } from '@state/session-store';
@@ -48,11 +48,10 @@ describe('El profesor dentro del camino', () => {
 /**
  * Lo que se lee al abrir el camino.
  *
- * El botón grande de seguir va arriba y siempre a la misma altura: es lo que se
- * pulsa nueve de cada diez veces que se abre esta pantalla. Y cuando no queda
- * nada abierto por delante hay que decir por qué, que son dos motivos distintos
- * —el temario se acabó, o lo que viene va con plan— y solo uno de ellos se
- * arregla pagando.
+ * El botón de seguir vive en el nodo de «aquí», y encima del camino solo va la
+ * barra del día (adr/0165). Cuando no queda nada abierto por delante hay que
+ * decir por qué, que son dos motivos distintos —el temario se acabó, o lo que
+ * viene va con plan— y solo uno de ellos se arregla pagando.
  */
 
 const UNIDAD = findUnit(UNIT_ORDER[0]!)!;
@@ -75,23 +74,37 @@ function pintar(account: Account = ANONYMOUS) {
   );
 }
 
+/**
+ * Lo de la hoja del día. En un teléfono es un `popover` cerrado y en ancho la
+ * columna de la izquierda; jsdom no lee las clases de `lg` y la deja escondida
+ * como el navegador la deja en un teléfono, así que se busca también lo oculto.
+ */
+const OCULTO = { hidden: true } as const;
+
+/** El día de hoy como lo guarda el avance, para fingir lo hecho hoy. */
+function hoy(): string {
+  const ahora = new Date();
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(
+    ahora.getDate(),
+  ).padStart(2, '0')}`;
+}
+
 describe('lo que se pulsa nueve de cada diez veces', () => {
   beforeEach(() => {
     localStorage.clear();
+    empujar.mockReset();
   });
 
-  it('el boton de seguir lleva a la siguiente unidad abierta', () => {
+  it('el botón de seguir, en el nodo de «aquí», lleva a la siguiente unidad abierta', async () => {
     pintar();
 
-    const seguir = screen.getAllByRole('link').find((a) => a.textContent?.includes('seguir'));
+    const aqui = document.querySelector<HTMLElement>('[data-tour="aprender-hoy"]')!;
+    await userEvent.click(within(aqui).getByRole('button', { name: 'Empezar' }));
 
-    expect(seguir).toHaveAttribute('href', `/aprender/${UNIT_ORDER[0]!}`);
+    expect(empujar).toHaveBeenCalledWith(`/aprender/${UNIT_ORDER[0]!}`);
   });
 
   it('sin plan, al acabar el Elemental lo siguiente es el Profesional', () => {
-    // Y se ofrece: aquí sí se arregla pagando.
-    // Por el grado de su curso y no por la letra del id: el id se conserva aunque
-    // la unidad cambie de grado, y las de blues empiezan por «e» y se cobran.
     const elemental = UNIT_ORDER.filter((id) => findUnit(id)?.course.grade === 'elemental');
     localStorage.setItem(
       'caos-ordenado:aprender',
@@ -105,7 +118,6 @@ describe('lo que se pulsa nueve de cada diez veces', () => {
   });
 
   it('con el temario entero hecho no se ofrece nada que comprar', () => {
-    // Ya está todo pagado: enseñar un candado ahí sería vender lo que ya tiene.
     localStorage.setItem(
       'caos-ordenado:aprender',
       JSON.stringify({ ...EMPTY_PROGRESS, done: [...UNIT_ORDER] }),
@@ -118,12 +130,22 @@ describe('lo que se pulsa nueve de cada diez veces', () => {
   });
 
   it('el camino entero esta a la vista, no solo la siguiente', () => {
-    // Las unidades del camino se pulsan, no se enlazan: la navegación la lleva
-    // el router para no perder la tonalidad ni el micro abierto.
     pintar();
 
     expect(screen.getByRole('heading', { name: /Aprender/ })).toBeInTheDocument();
     expect(screen.getAllByRole('button').length).toBeGreaterThan(UNIT_ORDER.length / 2);
+  });
+
+  // Entre la cabecera y el camino solo va la barra del día: lo demás está en la
+  // hoja, que en un teléfono se abre y en ancho es la columna de la izquierda.
+  it('encima del camino, solo la barra del día', () => {
+    pintar();
+
+    const barra = screen.getByRole('button', { name: /Tu día$/ });
+    const camino = screen.getByRole('region', { name: 'Grado Elemental' });
+    expect(barra.compareDocumentPosition(camino) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(barra).toHaveClass('lg:hidden');
+    expect(document.querySelector('[data-tour="aprender-dia"]')).toContainElement(barra);
   });
 });
 
@@ -134,86 +156,101 @@ describe('moverse por el camino', () => {
   });
 
   it('pulsar una unidad abierta lleva a su direccion', async () => {
-    // Con `router.push` y no con un enlace: así no se recarga la página y no se
-    // pierde la tonalidad detectada ni el micro abierto.
     pintar();
 
-    // El nombre accesible es el que oye quien no ve el camino, así que es por
-    // donde se busca aquí también.
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(UNIDAD.unit.title, 'i') }));
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${UNIDAD.unit.title}`, 'i') }),
+    );
 
     expect(empujar).toHaveBeenCalledWith(`/aprender/${UNIT_ORDER[0]!}`);
   });
 
-  it('con plan y algo pendiente, la meta del dia ofrece repasar', async () => {
-    const hoy = new Date();
-    const dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(
-      hoy.getDate(),
-    ).padStart(2, '0')}`;
+  it('el repaso de un curso lleva a la práctica de ese curso', async () => {
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({ ...EMPTY_PROGRESS, done: [UNIT_ORDER[0]!] }),
+    );
+    pintar();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Repaso del curso, 1º de Elemental$/ }),
+    );
+
+    expect(empujar).toHaveBeenCalledWith(`/aprender/practica?curso=${COURSES[0]!.id}`);
+  });
+
+  it('con plan y algo pendiente, la hoja del día ofrece repasar', async () => {
     localStorage.setItem(
       'caos-ordenado:aprender',
       JSON.stringify({
         ...EMPTY_PROGRESS,
-        // De una de tocar, que siempre tiene pasos a los que volver: una posición
-        // que su lección no tiene se suelta al leer, y no habría nada pendiente.
-        review: [{ unitId: DE_TOCAR, index: 0, seenOn: dia, hits: 0 }],
+        review: [{ unitId: DE_TOCAR, index: 0, seenOn: hoy(), hits: 0 }],
       }),
     );
 
     pintar(PRO);
 
-    const repasar = screen
-      .getAllByRole('button', { name: /repas/i })
-      .find((boton) => boton.tagName === 'BUTTON')!;
-    await userEvent.click(repasar);
+    expect(screen.getByRole('button', { name: /1 para repasar/ })).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: /Tienes una pregunta para repasar/, ...OCULTO }),
+    );
 
     expect(empujar).toHaveBeenCalledWith('/aprender/repaso');
   });
 
+  it('sin plan, lo pendiente no se anuncia ni se ofrece', () => {
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({
+        ...EMPTY_PROGRESS,
+        review: [{ unitId: DE_TOCAR, index: 0, seenOn: hoy(), hits: 0 }],
+      }),
+    );
+
+    pintar();
+
+    expect(
+      screen.queryByRole('button', { name: /Tienes .* para repasar|\d para repasar/, ...OCULTO }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('con algo hecho, la práctica del día está a mano', async () => {
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({ ...EMPTY_PROGRESS, done: [UNIT_ORDER[0]!] }),
+    );
+    pintar();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Práctica del día', ...OCULTO }));
+
+    expect(empujar).toHaveBeenCalledWith('/aprender/practica');
+  });
+
+  it('sin nada hecho no hay práctica que ofrecer', () => {
+    pintar();
+
+    expect(
+      screen.queryByRole('button', { name: 'Práctica del día', ...OCULTO }),
+    ).not.toBeInTheDocument();
+  });
+
   it('el punto de partida se puede mover desde aqui', async () => {
-    // Elegirlo no da por hechas las unidades anteriores: es de dónde arrancas,
-    // no lo que ya sabes.
     pintar(PRO);
 
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'elemental-2');
+    await userEvent.selectOptions(screen.getByRole('combobox', OCULTO), 'elemental-2');
 
     expect(JSON.parse(localStorage.getItem('caos-ordenado:aprender')!).startCourse).toBe(
       'elemental-2',
     );
   });
-});
 
-describe('el rótulo del botón de seguir', () => {
-  it('dice el curso, el grado y si es de tocar o de teoría', () => {
-    // El icono lo distingue de un vistazo y el rótulo lo dice con palabras: son
-    // dos cosas distintas que se hacen —leer una lección y tocar una escala— y
-    // saber cuál viene cambia si te pones la guitarra.
-    const deTocar = UNIT_ORDER.find((id) => findUnit(id)?.unit.kind === 'play')!;
-    const antes = UNIT_ORDER.slice(0, UNIT_ORDER.indexOf(deTocar));
-    localStorage.setItem(
-      'caos-ordenado:aprender',
-      JSON.stringify({ ...EMPTY_PROGRESS, done: antes }),
-    );
-
+  it('la meta se elige en la hoja y se guarda en el avance', async () => {
     pintar();
 
-    const seguir = screen.getAllByRole('link').find((a) => a.textContent?.includes('seguir'));
-    expect(seguir?.textContent).toContain('Elemental');
-    expect(seguir).toHaveAttribute('href', `/aprender/${deTocar}`);
-  });
+    await userEvent.click(screen.getByRole('button', { name: /^Intensa/, ...OCULTO }));
 
-  it('y en el Profesional lo dice también', () => {
-    const profesional = UNIT_ORDER.find((id) => findUnit(id)?.course.grade === 'profesional')!;
-    const antes = UNIT_ORDER.slice(0, UNIT_ORDER.indexOf(profesional));
-    localStorage.setItem(
-      'caos-ordenado:aprender',
-      JSON.stringify({ ...EMPTY_PROGRESS, done: antes }),
-    );
-
-    pintar(PRO);
-
-    const seguir = screen.getAllByRole('link').find((a) => a.textContent?.includes('seguir'));
-    expect(seguir?.textContent).toContain('Profesional');
+    expect(JSON.parse(localStorage.getItem('caos-ordenado:aprender')!).metaDiaria).toBe(60);
+    expect(screen.getByRole('button', { name: /de 60 XP/ })).toBeInTheDocument();
   });
 });
 
@@ -222,18 +259,6 @@ describe('lo que se lee y se alcanza con el teclado', () => {
     localStorage.clear();
   });
 
-  // Con `opacity-80` la línea de encima del título quedaba en 3,74:1 sobre el
-  // latón del tema claro.
-  it('la linea del boton de seguir no se apaga con opacidad', () => {
-    pintar();
-
-    const linea = screen.getByText(/· seguir/);
-
-    expect(linea.className).not.toMatch(/opacity/);
-  });
-
-  // Las medallas iban abiertas en ancho y plegadas en estrecho, en dos copias:
-  // ahora una sola, plegada siempre (adr/0149).
   it('las medallas van plegadas, una sola vez, y dicen cuántas llevas', () => {
     pintar();
 
@@ -245,44 +270,24 @@ describe('lo que se lee y se alcanza con el teclado', () => {
     expect(resumenes[0]!.closest('details')).not.toHaveAttribute('open');
   });
 
-  // Era un botón con borde justo debajo del de seguir, compitiendo con él: se
-  // usa una vez, y pasa a enlace de texto al pie, con su alto de dedo.
-  it('volver a ver el recorrido es un enlace de texto, y va después del camino', () => {
+  it('volver a ver el recorrido es un enlace de texto, en la hoja del día', () => {
     pintar();
 
-    const recorrido = screen.getByRole('button', { name: 'Ver otra vez el recorrido' });
+    const recorrido = screen.getByRole('button', { name: 'Ver otra vez el recorrido', ...OCULTO });
     expect(recorrido).toHaveClass('underline', 'min-h-tap');
     expect(recorrido).not.toHaveClass('border');
-    const camino = screen.getByRole('region', { name: 'Grado Elemental' });
-    expect(
-      camino.compareDocumentPosition(recorrido) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  // El botón de seguir va primero, debajo de la meta, y es el de la casa.
-  it('el botón de seguir va antes que «Empiezo por», con el estilo de los botones', () => {
-    pintar();
-
-    const hoy = document.querySelector('[data-tour="aprender-hoy"]')!;
-    const seguir = within(hoy as HTMLElement)
-      .getAllByRole('link')
-      .find((a) => a.textContent?.includes('seguir'))!;
-    const empiezo = within(hoy as HTMLElement).getByRole('combobox', { name: 'Empiezo por' });
-    expect(seguir.compareDocumentPosition(empiezo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(seguir).toHaveClass('filo-luz', 'min-h-tap');
+    expect(document.querySelector('section[aria-label="Tu día"]')).toContainElement(recorrido);
   });
 });
 
-/**
- * El recorrido de la primera visita se vuelve a ver desde aquí: es la pantalla
- * por la que se empieza y la que está en la navegación con cualquier ancho.
- */
 describe('volver a ver el recorrido', () => {
   it('el botón lo vuelve a poner en marcha desde el principio', async () => {
     localStorage.setItem(CLAVE_RECORRIDO, 'visto');
     pintar();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Ver otra vez el recorrido' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ver otra vez el recorrido', ...OCULTO }),
+    );
 
     expect(estadoDelRecorrido()).toEqual(SIN_EMPEZAR);
   });
@@ -299,23 +304,5 @@ describe('lo que dice la cabecera', () => {
     expect(
       screen.getByText(`${enLetraAlEmpezar(COURSES.length)} cursos, y empiezas por donde quieras.`),
     ).toBeInTheDocument();
-  });
-
-  it('el botón de seguir a una de oído lleva la oreja, no el libro de la teoría', () => {
-    const deOido = UNIT_ORDER.find((id) => findUnit(id)?.unit.kind === 'ear')!;
-    localStorage.setItem(
-      'caos-ordenado:aprender',
-      JSON.stringify({
-        ...EMPTY_PROGRESS,
-        done: UNIT_ORDER.slice(0, UNIT_ORDER.indexOf(deOido)),
-      }),
-    );
-
-    pintar(PRO);
-
-    const seguir = screen.getAllByRole('link').find((a) => a.textContent?.includes('seguir'))!;
-    const { container: oreja } = render(<IconoDeUnidad kind="ear" />);
-    expect(seguir).toHaveAttribute('href', `/aprender/${deOido}`);
-    expect(seguir.querySelector('svg')!.innerHTML).toBe(oreja.querySelector('svg')!.innerHTML);
   });
 });

@@ -2,45 +2,53 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 
 import { can, cheapestPlanWith, nextAllowedUnit, unitAccess } from '@core/billing';
-import { escribeEnTonalidad, findUnit, type PlayUnit, type Unit } from '@core/music';
-import { olvidarSitio } from '@features/learn/sitio-en-la-unidad';
-import { UnidadPorMomentos } from '@features/learn/UnidadPorMomentos';
-import { UnitDone } from '@features/learn/UnitDone';
-import { useProgress, type Celebration } from '@features/learn/use-progress';
+import {
+  empezarLeccion,
+  escribeEnTonalidad,
+  findUnit,
+  LECCIONES_POR_UNIDAD,
+  leccionesDeLaUnidad,
+  leccionesHechas,
+  MOMENTOS,
+  NOMBRE_DEL_MOMENTO,
+  type Course,
+  type Unit,
+} from '@core/music';
+import type { ResumenDeLaLeccion } from '@features/learn/Leccion';
+import { retomar, useSitioGuardado } from '@features/learn/sitio-en-la-unidad';
+import { useProgress, type LeccionCelebrada } from '@features/learn/use-progress';
 import { BarraDeTonalidad } from '@features/wheel';
-import { useUnidadDeTocarAbierta } from '@state/micro-de-la-unidad';
 import { useAccount } from '@state/account';
-import { TONALIDAD_DE_PARTIDA } from '@state/session-store';
+import { useAvisosSonoros } from '@state/avisos-sonoros';
+import { useNotacion } from '@state/notacion';
+import {
+  selectTonalidadParaAprender,
+  TONALIDAD_DE_PARTIDA,
+  useSessionStore,
+} from '@state/session-store';
 import { estiloBoton } from '@ui/Button';
-import { IconoCamino, IconoCandado } from '@ui/icons';
+import { Chip } from '@ui/Chip';
+import { IconoAcierto, IconoCamino, IconoCandado } from '@ui/icons';
 import { PlanLock } from '@ui/PlanLock';
-import { Screen, WorkHeader } from '@ui/Screen';
+import { Screen } from '@ui/Screen';
 import { Vacio } from '@ui/Vacio';
 
 /**
- * **Cada unidad descarga lo de su tipo, y nada más.** Las tres venían en el
- * paquete de la pantalla: una unidad de teoría se traía los ejercicios de oído
- * de todo el temario y el afinador de la de tocar, y una de oído, todas las
- * lecciones. Era un trozo de 111 KB —34 comprimido— y `/aprender/[unidad]` la
- * ruta más pesada de la aplicación. Ahora cada tipo llega en el suyo, pedido de
- * su módulo y no del índice de `features/learn`, que lo traería de golpe
+ * **La lección llega aparte, y su final también.** Traen las piezas de los diez
+ * tipos de ejercicio, el motor de tocar y la escena de la celebración: con la
+ * pantalla viajarían también a quien llega a una unidad cerrada o sin plan
  * ([adr/0120](../../../docs/adr/0120-la-primera-visita-no-se-mueve-y-cada-pantalla-trae-lo-suyo.md)).
- *
- * No choca con que el texto del Grado Profesional viaje
- * ([adr/0116](../../../docs/adr/0116-el-avance-que-sube-se-comprueba.md)): sigue
- * viajando, solo que a quien abre una unidad de ese tipo.
+ * Se piden de su módulo y no del índice de `features/learn`, que lo traería todo.
  */
-const TheoryUnit = lazy(() =>
-  import('@features/learn/TheoryUnit').then((modulo) => ({ default: modulo.TheoryUnit })),
+const Leccion = lazy(() =>
+  import('@features/learn/Leccion').then((modulo) => ({ default: modulo.Leccion })),
 );
-const EarUnit = lazy(() =>
-  import('@features/learn/EarUnit').then((modulo) => ({ default: modulo.EarUnit })),
+const FinDeLeccion = lazy(() =>
+  import('@features/learn/FinDeLeccion').then((modulo) => ({ default: modulo.FinDeLeccion })),
 );
-const cargarLaPrueba = () => import('@features/learn/LearnPanel');
-const LearnPanel = lazy(() => cargarLaPrueba().then((modulo) => ({ default: modulo.LearnPanel })));
 
 /** Lo que cambia al elegir otra tonalidad, dicho debajo de la rueda. */
 const LO_QUE_CAMBIA: Readonly<Record<Unit['kind'], string>> = {
@@ -59,38 +67,23 @@ function Abriendo({ que }: { readonly que: string }) {
 }
 
 /**
- * Una unidad, a pantalla completa y con su propia dirección.
+ * Una unidad, a pantalla completa y con su propia dirección: **sus tres
+ * lecciones, una cada vez**
+ * ([adr/0161](../../../docs/adr/0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md)).
  *
  * Con dirección propia se puede enlazar, volver atrás con el botón del navegador y
  * dejarla a medias sin perder el sitio. Y sobre todo: mientras se contesta no hay
  * nada más en pantalla, que es la mitad de por qué esto funciona.
  *
- * La tonalidad está aquí porque casi todas las preguntas se generan con los
- * acordes de la tonalidad en la que estés —las de ritmo y casi todas las de oído
- * no, y en esas no sale—. En una barra que se despliega, no ocupando media
- * pantalla, y **sin pedirla**: mientras no elijas una, la unidad va en Do mayor
- * (`TONALIDAD_DE_PARTIDA`). Pedirla bloqueaba la primera unidad, la de las notas,
- * a quien todavía no sabía qué es una tonalidad
- * ([adr/0109](../../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)).
+ * Aquí se decide si se puede entrar; lo de dentro es `UnidadPorLecciones`.
  */
 export function UnitScreen({ unitId }: { readonly unitId: string }) {
-  const router = useRouter();
   const { account, signedIn } = useAccount();
-  const { progress, day, celebration, dismissCelebration, complete, miss } = useProgress();
-  /**
-   * Si la rueda está abierta tapando la unidad.
-   *
-   * La barra flota sobre la pregunta, así que abierta la tapa entera: verla no
-   * se ve, pero seguía recibiendo el foco, y el tabulador caía en botones que
-   * no se veían (WCAG 2.4.11). Mientras dura, lo de abajo va `inert`. Es el
-   * mismo trato que en componer. Nace plegada —con la de partida no hay nada
-   * que pedir— y a partir de ahí manda ella.
-   */
-  const [tapadoPorLaRueda, setTapadoPorLaRueda] = useState(false);
+  const avance = useProgress();
+  const { progress } = avance;
 
   const found = findUnit(unitId);
   const acceso = unitAccess(progress, account.plan, unitId);
-  const repasa = can(account.plan, 'repaso');
 
   // La página ya contesta 404 a una unidad que no está en el temario; esto queda
   // para la pantalla montada suelta, que no sabe de dónde le llega el nombre.
@@ -160,162 +153,246 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
     );
   }
 
-  // Terminada: se enseña lo ganado y se ofrece la siguiente. La celebración vive en
-  // esta pantalla y no en el camino porque es el final de lo que se acaba de hacer.
-  if (celebration !== null && celebration.unitId === unitId) {
-    return (
-      <Siguiente
-        celebration={celebration}
-        progress={progress}
-        day={day}
-        onNext={() => {
-          dismissCelebration();
-          const siguiente = nextAllowedUnit(progress, account.plan);
-          router.push(siguiente === null ? '/aprender' : `/aprender/${siguiente}`);
-        }}
-      />
-    );
+  // Hasta leer el avance no se sabe qué lección toca: empezar por la primera y
+  // saltar a la tercera al hidratar era enseñar una lección que no era.
+  if (!avance.loaded) {
+    return <Abriendo que="la unidad" />;
   }
 
+  // `key`: otra unidad es otra unidad, aunque la pantalla siga montada al ir de
+  // una a otra. Sin ella se heredaban la lección y el paso de la anterior.
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <WorkHeader
-        title={found.unit.title}
-        lead={`${found.course.year}º de ${
-          found.course.grade === 'elemental' ? 'Elemental' : 'Profesional'
-        } · ${found.course.title}`}
-        back={{ href: '/aprender', label: 'Camino' }}
-      />
+    <UnidadPorLecciones key={unitId} unit={found.unit} course={found.course} avance={avance} />
+  );
+}
 
-      {/* La tonalidad, en una barra que se abre. Cerrada ocupa una línea y dice en
-          qué tonalidad estás, que es lo único que hay que saber mientras contestas.
-          **Solo donde la unidad escribe en ella** (`escribeEnTonalidad`): sobre
-          un dictado rítmico decía «C mayor» de algo que no cambia con ella, y a
-          quien no sabe aún qué es una tonalidad le pedía pensar en una
-          (adr/0146). El «de partida» de la barra ya dice que va en Do mayor
-          mientras no elijas; debajo de la rueda queda lo que cambia al elegir. */}
-      {/* `shrink-0`: lo que se abre flota sobre la pregunta en vez de quitarle
-          altura, así que la barra mide su rótulo y no negocia nada. */}
-      {escribeEnTonalidad(found.unit) && (
-        <BarraDeTonalidad
-          className="border-border bg-surface shrink-0 border-b px-4"
-          onAbrirse={setTapadoPorLaRueda}
-          dePartida={TONALIDAD_DE_PARTIDA}
-        >
-          <p className="text-text-muted max-w-prose text-center text-base">
-            {LO_QUE_CAMBIA[found.unit.kind]}
-          </p>
-        </BarraDeTonalidad>
-      )}
+/** Lo que se está viendo: una lección, o el final de la que se acaba de hacer. */
+type Fase =
+  | { readonly es: 'leccion' }
+  | {
+      readonly es: 'fin';
+      readonly resumen: ResumenDeLaLeccion;
+      readonly celebrada: LeccionCelebrada | null;
+    };
 
-      {/* **Y se ve que está apagado.** Con `inert` a secas la tarjeta de la
-          presentación seguía entera y a todo color bajo el panel, con su
-          «Empezar» pidiendo que lo pulsaran: parecía viva y no respondía.
-          La variante `inert:` la atenúa mientras dure —la misma que usa
-          componer—, que es lo que dice «ahora no» sin una palabra, y sin una
-          clase que cambie al hidratar. */}
-      <div
-        className="mx-auto min-h-0 w-full max-w-2xl grow overflow-y-auto inert:opacity-50 inert:saturate-50"
-        inert={tapadoPorLaRueda}
-      >
-        {/* `key`: otra unidad es otra unidad, aunque la pantalla siga montada al
-            ir de una a otra. Sin ella se heredaban el momento y la pregunta en
-            la que iba la anterior. */}
-        <Suspense fallback={<Abriendo que="la unidad" />}>
-          <UnidadDeSuTipo
-            key={unitId}
-            unit={found.unit}
-            yaHecha={acceso === 'hecha'}
-            onDone={(flawless) => {
-              // Terminada, la próxima vez se empieza de nuevo y no por donde iba.
-              olvidarSitio(unitId);
-              complete(unitId, flawless);
+/**
+ * Las tres lecciones de una unidad, y el final de cada una.
+ *
+ * Se entra en la que toca —la primera sin hacer— o en la que se dejó a medias en
+ * esta pestaña (adr/0123). Con la unidad hecha se entra por la primera, y
+ * cualquiera de las hechas se puede rehacer desde las muescas de arriba.
+ *
+ * La tonalidad está aquí porque casi todo se genera con los acordes de la
+ * tonalidad en la que estés. En una barra que se despliega y **sin pedirla**:
+ * mientras no elijas una, la unidad va en Do mayor (`TONALIDAD_DE_PARTIDA`,
+ * [adr/0109](../../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)). Y
+ * solo donde la unidad escribe en ella (`escribeEnTonalidad`, adr/0146).
+ * Cambiarla a mitad rehace la lección en la nueva **por el mismo paso**: lo
+ * guardado son posiciones, no textos.
+ */
+function UnidadPorLecciones({
+  unit,
+  course,
+  avance,
+}: {
+  readonly unit: Unit;
+  readonly course: Course;
+  readonly avance: ReturnType<typeof useProgress>;
+}) {
+  const router = useRouter();
+  const { account } = useAccount();
+  const { progress, day, completarLeccion, miss } = avance;
+  const avisos = useAvisosSonoros();
+  const notacion = useNotacion();
+  const tonalidad = useSessionStore(selectTonalidadParaAprender);
+  const repasa = can(account.plan, 'repaso');
+  const sitio = useSitioGuardado(unit.id);
+  const hechas = leccionesHechas(progress, unit.id);
+  /** La última que se puede abrir: la que toca, o la tercera con la unidad hecha. */
+  const abierta = Math.min(hechas, LECCIONES_POR_UNIDAD - 1);
+
+  // La de partida: la que se dejó a medias si sigue abierta, o la que toca.
+  const [numero, setNumero] = useState(() =>
+    sitio !== null && sitio.leccion <= abierta
+      ? sitio.leccion
+      : hechas >= LECCIONES_POR_UNIDAD
+        ? 0
+        : abierta,
+  );
+  const [fase, setFase] = useState<Fase>({ es: 'leccion' });
+  // Cada vez que se empieza una lección es otra: «Repetirla» la monta de cero.
+  const [intento, setIntento] = useState(0);
+  /**
+   * Si la rueda está abierta tapando la lección.
+   *
+   * La barra flota sobre el paso, así que abierta lo tapa: verlo no se ve, pero
+   * seguía recibiendo el foco, y el tabulador caía en botones que no se veían
+   * (WCAG 2.4.11). Mientras dura, lo de abajo va `inert`, como en componer.
+   */
+  const [tapado, setTapado] = useState(false);
+
+  const lecciones = useMemo(
+    () => leccionesDeLaUnidad(unit, tonalidad.tonic, tonalidad.mode),
+    [unit, tonalidad],
+  );
+  const leccion = lecciones[numero]!;
+
+  function abrir(otra: number): void {
+    setNumero(otra);
+    setIntento((cuantos) => cuantos + 1);
+    setFase({ es: 'leccion' });
+  }
+
+  function terminada(resumen: ResumenDeLaLeccion): void {
+    const celebrada = resumen.completa
+      ? completarLeccion(unit.id, numero, resumen.sinFallos)
+      : null;
+    // Desde la pulsación que acaba la lección, que es la que deja sonar.
+    if (resumen.completa) {
+      void (celebrada?.unidadCerrada
+        ? avisos.unidadCerrada(tonalidad.tonic)
+        : avisos.leccionHecha(tonalidad.tonic));
+    }
+    setFase({ es: 'fin', resumen, celebrada });
+  }
+
+  if (fase.es === 'fin') {
+    const ultima = numero >= LECCIONES_POR_UNIDAD - 1;
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+        <Suspense fallback={<Abriendo que="el final" />}>
+          <FinDeLeccion
+            unit={unit}
+            course={course}
+            numero={numero}
+            completa={fase.resumen.completa}
+            celebrada={fase.celebrada}
+            aLaPrimera={fase.resumen.aLaPrimera}
+            ejercicios={fase.resumen.ejercicios}
+            progress={progress}
+            day={day}
+            continuar={
+              ultima
+                ? 'Siguiente unidad'
+                : `Seguir con ${NOMBRE_DEL_MOMENTO[MOMENTOS[numero + 1]!]}`
+            }
+            onContinuar={() => {
+              if (!ultima) {
+                abrir(numero + 1);
+                return;
+              }
+              const siguiente = nextAllowedUnit(progress, account.plan);
+              router.push(siguiente === null ? '/aprender' : `/aprender/${siguiente}`);
             }}
-            {...(repasa ? { onMiss: (index: number) => miss(unitId, index) } : {})}
+            onRepetir={() => abrir(numero)}
           />
         </Suspense>
       </div>
-    </div>
-  );
-}
-
-/**
- * La unidad según su tipo: se lee, se oye o se toca. Cada uno llega en su trozo,
- * y mientras llega se dice.
- */
-function UnidadDeSuTipo({
-  unit,
-  yaHecha,
-  onDone,
-  onMiss,
-}: {
-  readonly unit: Unit;
-  readonly yaHecha: boolean;
-  readonly onDone: (flawless: boolean) => void;
-  readonly onMiss?: (index: number) => void;
-}) {
-  const repaso = onMiss === undefined ? {} : { onMiss };
-  if (unit.kind === 'theory') {
-    return <TheoryUnit unit={unit} yaHecha={yaHecha} onDone={onDone} {...repaso} />;
+    );
   }
-  if (unit.kind === 'ear') {
-    return <EarUnit unit={unit} onDone={onDone} {...repaso} />;
-  }
-  return <UnidadDeTocar unit={unit} onDone={onDone} {...repaso} />;
-}
 
-/**
- * La de tocar también se presenta antes: «tócala» sin saber qué escala ni para
- * qué es pedir a ciegas, y el micro se abre en cuanto se empieza. Las notas que
- * costaron entran en la cola igual que una pregunta fallada. Terminar la escala
- * sigue siendo terminarla —aquí no se suspende— pero lo que salió regular vuelve.
- *
- * **La prueba se pide mientras se lee la presentación**: llega aparte —trae el
- * tono de referencia y la escucha— y al pulsar «Empezar» ya suele estar.
- */
-function UnidadDeTocar({
-  unit,
-  onDone,
-  onMiss,
-}: {
-  readonly unit: PlayUnit;
-  readonly onDone: (flawless: boolean) => void;
-  readonly onMiss?: (index: number) => void;
-}) {
-  useEffect(() => {
-    void cargarLaPrueba();
-  }, []);
-  // Abierta y de tocar: la barra puede ofrecer el micro (`AppShell`).
-  useUnidadDeTocarAbierta();
+  // Retomada solo si lo guardado es de esta lección.
+  const inicial =
+    sitio !== null && sitio.leccion === numero
+      ? retomar(leccion.pasos, sitio)
+      : empezarLeccion(leccion);
 
   return (
-    <div className="p-4">
-      <UnidadPorMomentos
-        unit={unit}
-        prueba={
-          <Suspense fallback={<Abriendo que="la prueba" />}>
-            <LearnPanel
-              scaleId={unit.scaleId}
-              arpegio={unit.arpegio}
-              onDone={(stumbled) => {
-                for (const index of stumbled) {
-                  onMiss?.(index);
-                }
-                onDone(stumbled.length === 0);
-              }}
-            />
-          </Suspense>
+    <Suspense fallback={<Abriendo que="la lección" />}>
+      <Leccion
+        // Otra tonalidad es otra lista de pasos: se rehace por el mismo sitio.
+        key={`${numero}|${intento}|${tonalidad.tonic}|${tonalidad.mode}`}
+        unitId={unit.id}
+        leccion={leccion}
+        inicial={inicial}
+        tonalidad={tonalidad}
+        notacion={notacion}
+        tapado={tapado}
+        onFallo={(unitId, index) => {
+          // Sin plan no hay cola de repaso: lo fallado vuelve al final y ya.
+          if (repasa) {
+            miss(unitId, index);
+          }
+        }}
+        onTerminada={terminada}
+        titulo={unit.title}
+        encabezado={
+          <MuescasDeLaUnidad numero={numero} hechas={hechas} abierta={abierta} onAbrir={abrir} />
         }
+        {...(escribeEnTonalidad(unit)
+          ? {
+              debajo: (
+                <BarraDeTonalidad
+                  className="shrink-0"
+                  onAbrirse={setTapado}
+                  dePartida={TONALIDAD_DE_PARTIDA}
+                >
+                  <p className="text-text-muted max-w-prose text-center text-base">
+                    {LO_QUE_CAMBIA[unit.kind]}
+                  </p>
+                </BarraDeTonalidad>
+              ),
+            }
+          : {})}
       />
-    </div>
+    </Suspense>
   );
 }
 
 /**
- * El marco de esta pantalla es el de todas —`ui/Screen`—, con la vuelta al camino
- * arriba. Antes era un componente local, y el repaso tenía otro casi igual: dos
- * copias del mismo marco que ya se habían separado en el ancho y en el hueco bajo
- * el título.
+ * Las tres lecciones de la unidad, como tres muescas: hecha, la de ahora o por
+ * hacer. **Las hechas y la que toca se pulsan** para ir a ellas; la que aún no
+ * toca no, y no se pinta como botón (ESTILO, «lo que no se puede hacer no se
+ * ve»: adr/0145).
+ */
+function MuescasDeLaUnidad({
+  numero,
+  hechas,
+  abierta,
+  onAbrir,
+}: {
+  readonly numero: number;
+  readonly hechas: number;
+  readonly abierta: number;
+  readonly onAbrir: (numero: number) => void;
+}) {
+  return (
+    <ol aria-label="Lecciones de la unidad" className="flex items-center gap-1">
+      {MOMENTOS.map((momento, indice) => {
+        const hecha = indice < hechas;
+        const nombre = NOMBRE_DEL_MOMENTO[momento];
+        const contenido = (
+          <>
+            {hecha && <IconoAcierto />}
+            {nombre}
+            {hecha && <span className="sr-only">, hecha</span>}
+          </>
+        );
+        return (
+          <li key={momento} aria-current={indice === numero ? 'step' : undefined}>
+            {indice <= abierta && indice !== numero ? (
+              <Chip tone="quiet" tamano="compacto" onClick={() => onAbrir(indice)}>
+                {contenido}
+              </Chip>
+            ) : (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-base [&_svg]:size-4 ${
+                  indice === numero ? 'text-text piloto font-medium' : 'text-text-muted'
+                }`}
+              >
+                {contenido}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * El marco de las pantallas de «aquí no puedes entrar»: el de todas —`ui/Screen`—,
+ * con la vuelta al camino arriba.
  */
 function Marco({
   titulo,
@@ -333,35 +410,5 @@ function Marco({
     >
       {children}
     </Screen>
-  );
-}
-
-/** La pantalla de después, centrada y sin nada alrededor. */
-function Siguiente({
-  celebration,
-  progress,
-  day,
-  onNext,
-}: {
-  readonly celebration: Celebration;
-  readonly progress: Parameters<typeof UnitDone>[0]['progress'];
-  readonly day: string | null;
-  readonly onNext: () => void;
-}) {
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-      <UnitDone
-        celebration={celebration}
-        progress={progress}
-        day={day}
-        nextLabel="Seguir"
-        onNext={onNext}
-      />
-      <p className="pb-6 text-center">
-        <Link href="/aprender" className="text-text-muted hover:text-text text-base">
-          Volver al camino
-        </Link>
-      </p>
-    </div>
   );
 }

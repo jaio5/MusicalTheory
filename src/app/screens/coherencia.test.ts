@@ -258,6 +258,9 @@ describe('Los desplegables', () => {
       'src/app/screens/ComposeScreen.tsx',
       'src/features/metronome/Metronome.tsx',
       'src/features/workspace/ElegirMicro.tsx',
+      // La hoja del día: larga, y en ancho la misma pieza es la columna de la
+      // izquierda, que un `<details>` cerrado no puede ser (adr/0165).
+      'src/features/learn/BarraDelDia.tsx',
     ]);
     const fuera = FICHEROS.filter(({ codigo }) => /\bpopover=/.test(codigo))
       .map(({ ruta }) => ruta)

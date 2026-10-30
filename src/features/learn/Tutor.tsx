@@ -105,7 +105,6 @@ function cabeElGlobo(): boolean {
   Son los 64 px del muñeco más los 12 de `right-3` y un respiro, en vez del
   relleno de la columna. Desde `lg` la columna va centrada y él cabe al lado.
 */
-// Si cambia, cambia también `FUERA_DEL_HUECO_DEL_TUTOR` (`UnidadPorMomentos.tsx`).
 export const HUECO_DEL_TUTOR = 'pb-[calc(10dvh+4rem)] pr-[calc(4rem+1.25rem)] lg:pr-4';
 
 export function Tutor({
