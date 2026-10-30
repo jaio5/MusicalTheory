@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { KeyMode } from '../keys';
 import type { PitchClass } from '../notes';
-import { conAcordes, consejoDe, tituloEnLlano, titulosEnLlano } from './consejo';
+import { conAcordes, consejoDe, tituloEnLlano, titulosEnLlano, type Nombres } from './consejo';
 import type { ContextoDeSalidas } from './contexto';
 import { CORPUS_CIEGO } from './corpus/corpus-ciego';
 import { CORPUS } from './corpus/corpus-de-salidas';
@@ -20,7 +20,7 @@ import { CORPUS_QUINTO } from './corpus/corpus-quinto';
 import { INSPIRACION_IDS } from './inspiracion';
 import { loQueHayEnLaSalida, loQueNoEsVerdad } from './lo-que-dice';
 import { salidasPosibles } from './menu';
-import { RUMBO_IDS } from './rumbo';
+import { RUMBO_IDS, type Rumbo } from './rumbo';
 import type { PathKind, PathStep, SalidaPosible } from './tipos';
 
 const DO = 0 as PitchClass;
@@ -188,6 +188,163 @@ describe('el título en llano', () => {
       'Sigue y cierra en casa, en 8 compases',
       'Sigue y cierra en casa: vi en el compás 9',
     ]);
+  });
+});
+
+describe('el título con el rumbo que pediste', () => {
+  const pasos = (texto: string, beats = 4): PathStep[] =>
+    texto.split(' ').map((degree) => ({ degree: degree as PathStep['degree'], beats }));
+  const parte = (yours: boolean, texto: string, beats = 4) => ({
+    name: yours ? 'Lo tuyo' : 'Lo nuevo',
+    yours,
+    steps: pasos(texto, beats).map((paso) => ({ ...paso, move: null })),
+  });
+  const salida = (
+    path: SalidaPosible['path'],
+    colores: SalidaPosible['colores'],
+    ...secciones: SalidaPosible['secciones']
+  ): SalidaPosible => ({ path, colores, secciones, nombre: '', que: '' });
+  const TUYA = pasos('I V vi IV');
+  const titulo = (kind: PathKind, rumbo: Rumbo, s: SalidaPosible) =>
+    tituloEnLlano('major', kind, TUYA, { rumbo }, s);
+  const sigue = (path: SalidaPosible['path'], colores: SalidaPosible['colores'], nuevo: string) =>
+    salida(path, colores, parte(true, 'I V vi IV'), parte(false, nuevo));
+
+  it('si la idea lo cumple, dice lo que se pidió', () => {
+    expect(titulo('continuar', 'abierto', sigue('contraste', ['abierto'], 'IV V IV V'))).toBe(
+      'Abierta: termina en V',
+    );
+    expect(titulo('continuar', 'abierto', sigue('contraste', ['abierto'], 'IV ii IV V'))).toBe(
+      'Abierta: termina en V, pasando por ii',
+    );
+    // Lo que termina no se dice dos veces.
+    expect(titulo('continuar', 'abierto', sigue('contraste', ['abierto'], 'IV V IV ii'))).toBe(
+      'Abierta: termina en ii',
+    );
+    expect(titulo('continuar', 'mas-largo', sigue('seguir', ['cierra'], 'I IV V I'))).toBe(
+      'Más larga: de 4 a 8 compases',
+    );
+    expect(
+      titulo('continuar', 'estribillo-que-levante', sigue('contraste', ['aclara'], 'IV V IV V')),
+    ).toBe('Un estribillo que levanta: IV V IV V');
+    expect(titulo('continuar', 'que-cierre', sigue('contraste', ['cierra'], 'IV V I'))).toBe(
+      'Una parte distinta que cierra: IV V I',
+    );
+    expect(titulo('continuar', 'que-cierre', sigue('seguir', ['cierra'], 'IV V I'))).toBe(
+      'Sigue y cierra en casa: IV V I',
+    );
+    expect(
+      titulo('retocar', 'que-cierre', salida('rearmonizar', ['cierra'], parte(false, 'I V IV I'))),
+    ).toBe('Cierra en casa: IV en el compás 3 y algo más');
+    expect(
+      titulo(
+        'retocar',
+        'mas-lenta',
+        salida('rearmonizar', ['mas-lento'], parte(false, 'I V ii IV')),
+      ),
+    ).toBe('Más lenta: ii en el compás 3');
+    expect(
+      titulo(
+        'retocar',
+        'mas-lenta',
+        salida('estirar', ['mas-lento'], parte(false, 'I V vi IV', 8)),
+      ),
+    ).toBe('Los mismos acordes, más despacio');
+    expect(
+      titulo(
+        'retocar',
+        'mas-movida',
+        salida('rearmonizar', ['mas-rapido'], parte(false, 'I V ii IV')),
+      ),
+    ).toBe('Más movida: ii en el compás 3');
+    expect(
+      titulo(
+        'retocar',
+        'mas-movida',
+        salida('estirar', ['mas-rapido'], parte(false, 'I V vi IV', 2)),
+      ),
+    ).toBe('Los mismos acordes, más deprisa');
+    // Seguir, otra parte, otro final y otro color ya lo dicen con lo que hacen.
+    expect(titulo('continuar', 'contraste', sigue('contraste', [], 'IV V'))).toBe(
+      'Una parte distinta: IV V',
+    );
+  });
+
+  it('si no lo cumple, dice lo que hace', () => {
+    expect(titulo('continuar', 'abierto', sigue('contraste', ['cierra'], 'IV V I'))).toBe(
+      'Una parte distinta que vuelve: IV V I',
+    );
+  });
+
+  it('las que se llaman igual se distinguen detrás de una coma, y el largo ya dicho no se repite', () => {
+    const abiertas = titulosEnLlano('major', 'continuar', TUYA, { rumbo: 'abierto' }, [
+      sigue('contraste', ['abierto'], 'IV V IV V'),
+      sigue('contraste', ['abierto'], 'IV IV IV V'),
+    ]);
+    expect(abiertas).toEqual([
+      'Abierta: termina en V, con V en el compás 6',
+      'Abierta: termina en V, con IV en el compás 6',
+    ]);
+    const largas = titulosEnLlano('major', 'continuar', TUYA, { rumbo: 'mas-largo' }, [
+      sigue('seguir', ['cierra'], 'I IV V I'),
+      sigue('seguir', ['cierra'], 'I IV V I'),
+    ]);
+    expect(largas).toEqual(['Más larga: de 4 a 8 compases', 'Más larga: de 4 a 8 compases']);
+  });
+});
+
+describe('los acordes con el nombre de su ficha', () => {
+  const pasos = (texto: string): PathStep[] =>
+    texto.split(' ').map((degree) => ({ degree: degree as PathStep['degree'], beats: 4 }));
+  /** Los nombres de una pantalla que pinta séptimas en lo nuevo: «V» es «V7». */
+  const conSeptimas = (cancion: readonly PathStep[], tuyos: readonly PathStep[]): Nombres => ({
+    deLaIdea: (i) => `${cancion[i]!.degree}7`,
+    deLoTuyo: (i) => `${tuyos[i]!.degree}(tuyo)`,
+  });
+
+  it('lo que sigue, lo que cambia y lo tuyo, cada uno con el suyo', () => {
+    const tuyos = pasos('ii V ii V');
+    const salida = salidasPosibles('major', 'continuar', tuyos)[0]!;
+    const cancion = salida.secciones.flatMap((seccion) => seccion.steps);
+    const consejo = consejoDe('major', 'continuar', tuyos, {}, salida, conSeptimas(cancion, tuyos));
+    expect(consejo.diagnostico).toBe('Tu idea va y viene entre ii(tuyo) y V(tuyo).');
+    expect(consejo.prueba).toMatch(/^Prueba a seguir con (?:\S+7 ?)+/u);
+
+    const retocar = pasos('I IV V I');
+    const retoque = salidasPosibles('major', 'retocar', retocar).find(
+      (s) => s.path === 'rearmonizar' && s.secciones[0]!.steps.length === 4,
+    )!;
+    const suyos = conSeptimas(retoque.secciones[0]!.steps, retocar);
+    expect(consejoDe('major', 'retocar', retocar, {}, retoque, suyos).prueba).toMatch(
+      /^Prueba \S+\(tuyo\) por \S+7 en el \d\.$/u,
+    );
+  });
+
+  it('lo que escribió quien la construyó, con el primer acorde de la idea o de lo tuyo que lo lleva', () => {
+    const tuyos = pasos('I IV');
+    const salida: SalidaPosible = {
+      path: 'rearmonizar',
+      secciones: [
+        { name: 'x', yours: false, steps: pasos('I IV').map((p) => ({ ...p, move: null })) },
+      ],
+      nombre: 'x',
+      que: 'Lleva I y IV, y no V.',
+      colores: [],
+    };
+    const nombres: Nombres = { deLaIdea: () => 'idea', deLoTuyo: () => 'tuyo' };
+    expect(consejoDe('major', 'retocar', tuyos, {}, salida, nombres).prueba).toBe(
+      'Lleva idea y idea, y no V.',
+    );
+    // Con otro número de acordes no hay cambio en su sitio: va lo que escribió, que
+    // puede contar lo que tenías.
+    const otra: SalidaPosible = {
+      ...salida,
+      secciones: [
+        { name: 'x', yours: false, steps: pasos('I I I').map((p) => ({ ...p, move: null })) },
+      ],
+      que: 'Quita el IV.',
+    };
+    expect(consejoDe('major', 'retocar', tuyos, {}, otra, nombres).prueba).toBe('Quita el tuyo.');
   });
 });
 

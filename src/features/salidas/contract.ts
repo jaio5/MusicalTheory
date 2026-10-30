@@ -58,6 +58,7 @@ import {
   type InspiracionId,
   type KeyMode,
   type MoveId,
+  type Nombres,
   type NotaDelCompas,
   type PathId,
   type PitchClass,
@@ -900,13 +901,8 @@ function especieDe(
   return original?.degree === paso.degree ? original.especie : undefined;
 }
 
-/** Una salida del menú, ya con sus cifrados recalculados y lo que había en cada compás. */
-function propuestaDe(
-  salida: SalidaPosible,
-  request: SalidasRequest,
-  title: string,
-  why: string,
-): SalidaPropuesta {
+/** Las partes de una salida del menú, con sus cifrados recalculados y lo que había en cada compás. */
+function seccionesDe(salida: SalidaPosible, request: SalidasRequest): SalidaSection[] {
   const { mode } = request.key;
   const tonica = pitchClassFromName(request.key.tonic);
   const original = request.progression;
@@ -924,7 +920,7 @@ function propuestaDe(
       ? todos.map((_, i) => original[i])
       : grupos.flatMap((grupo, i) => grupo.map(() => original[i]));
   let cursor = 0;
-  const sections: SalidaSection[] = salida.secciones.map((seccion) => ({
+  return salida.secciones.map((seccion) => ({
     name: seccion.name,
     yours: seccion.yours,
     steps: seccion.steps.map((step) => {
@@ -947,7 +943,27 @@ function propuestaDe(
       };
     }),
   }));
+}
 
+/**
+ * Cómo se llaman los acordes en el texto de una idea: **como en sus fichas**, con la
+ * especie. Lo de la idea, con el cifrado de su compás; lo tuyo, como lo tocas.
+ */
+function nombresDe(pasos: readonly SalidaStepOut[], request: SalidasRequest): Nombres {
+  const { mode } = request.key;
+  const tonica = pitchClassFromName(request.key.tonic);
+  const tuyos = request.progression.map((paso) => cifrado(tonica, mode, paso.degree, paso.especie));
+  return { deLaIdea: (i) => pasos[i]!.symbol, deLoTuyo: (i) => tuyos[i]! };
+}
+
+/** Una salida del menú, ya con sus cifrados recalculados y lo que había en cada compás. */
+function propuestaDe(
+  salida: SalidaPosible,
+  request: SalidasRequest,
+  title: string,
+  why: string,
+): SalidaPropuesta {
+  const sections = seccionesDe(salida, request);
   const sinTexto: SalidaPropuesta = {
     title: '',
     why: '',
@@ -989,9 +1005,18 @@ export function tituloDe(salida: SalidaPosible, request: SalidasRequest): string
 export function titulosDe(salidas: readonly SalidaPosible[], request: SalidasRequest): string[] {
   const { mode } = request.key;
   const tonica = pitchClassFromName(request.key.tonic);
-  return titulosEnLlano(mode, request.kind, request.progression, contextoDe(request), salidas).map(
-    (titulo) => conAcordes(titulo, tonica, mode),
-  );
+  return titulosEnLlano(
+    mode,
+    request.kind,
+    request.progression,
+    contextoDe(request),
+    salidas,
+    (salida) =>
+      nombresDe(
+        seccionesDe(salida, request).flatMap((seccion) => seccion.steps),
+        request,
+      ),
+  ).map((titulo) => conAcordes(titulo, tonica, mode));
 }
 
 /** El consejo vacío de una propuesta a medio armar. No sale nunca de `validateSalidas`. */
@@ -1009,7 +1034,14 @@ function conLoDelDominio(
   const { mode } = request.key;
   const tonica = pitchClassFromName(request.key.tonic);
   const contexto = contextoDe(request);
-  const consejo = consejoDe(mode, request.kind, request.progression, contexto, salida);
+  const consejo = consejoDe(
+    mode,
+    request.kind,
+    request.progression,
+    contexto,
+    salida,
+    nombresDe(propuesta.steps, request),
+  );
   const enAcordes = (texto: string) => conAcordes(texto, tonica, mode);
   return {
     ...propuesta,

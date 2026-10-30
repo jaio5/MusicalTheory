@@ -91,8 +91,11 @@ otra canción. Así que el panel enseña **«Revisa lo que he oído»**
 
 ### Un audio en otra tonalidad
 
-Los acordes suenan en otra tonalidad (`tonalidadDeLoOido`, en `core/music`: cada
-nota pesa lo que sonó, contra los perfiles de `detectKey`) **y no es la relativa**
+Los acordes suenan en otra tonalidad (`tonalidadDeLoOido`, en `core/music`: primero
+las tonalidades donde caben todos o casi todos, por lo que suena cada uno; entre
+ellas, la que tiene su tónica en el primer acorde, en el último y más tiempo; y de
+desempate, los perfiles de `detectKey`. Con los perfiles solos, G Bm Em C de
+BN3-119-G salía Si menor, donde el C no cabe) **y no es la relativa**
 de la de la canción —La menor y Do mayor son las mismas notas, y los perfiles las
 confunden—: se dice, con lo que no cabe si algo no cabe —«2 acordes no caben en C
 mayor. Suena más a E mayor que a C mayor»—, y un botón «Poner la canción en E

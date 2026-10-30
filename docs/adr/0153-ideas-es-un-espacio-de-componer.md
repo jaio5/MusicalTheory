@@ -71,7 +71,9 @@ Dos pasos y una acción en cada uno (`features/salidas/Ideas.tsx`):
    juez y la unidad. Encima, un conmutador común —Acordes · Tablatura · Partitura—
    que se recuerda en `localStorage`; la tablatura y la partitura llegan en su
    trozo al elegirlas (`DibujoDeLaIdea.tsx`), con el rasgueo del estilo pedido o
-   el de la barra.
+   el de la barra. Un rasgueo sobre las graves **llega hasta la tercera** si no está
+   en las tres de abajo (`cuerdasDelGolpe`): con F C F, un IV y un iv se escribían
+   iguales y la tablatura no enseñaba el cambio que anunciaba el título.
 
 El papel de la parte no se pregunta: se lee de la parte. El estilo de la barra
 viaja como antes; elegir un estilo en los chips lo pide por la inspiración.

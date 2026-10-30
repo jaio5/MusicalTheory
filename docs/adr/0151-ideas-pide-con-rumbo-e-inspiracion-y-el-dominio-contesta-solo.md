@@ -96,6 +96,11 @@ Cada idea (`SalidaPropuesta`, `features/salidas/contract.ts`) lleva:
   Dm», «Más oscura: Em en el compás 2»—, en cifrados y sin grados ni jerga. Las ideas
   de una respuesta no repiten título: con «más triste» salían tres «Otro color, más
   oscuro», y ahora la que se repite dice el acorde que solo pone ella.
+  **Si la idea cumple el rumbo, el título lo dice como se pidió** —«Abierta: termina
+  en G», «Más larga: de 4 a 8 compases», «Un estribillo que levanta: D7 en el compás
+  7»—; si no lo cumple, dice lo que hace, y si no lo cumple ninguna va el `aviso`.
+  **Los acordes que cita el texto —título y consejo— son los de sus fichas, con la
+  especie** (`Nombres`): se decía «Prueba a seguir con C Am D» y la ficha era un D7.
 - `consejo`: **diagnóstico, prueba y porqué** (`consejoDe`), con los acordes de tu
   tonalidad. El diagnóstico sale de un catálogo cerrado de hechos que ya calcula
   `idiomaDe` —no llega a casa, todo dentro de la escala, todos los acordes duran

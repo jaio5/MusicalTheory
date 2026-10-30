@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { degreesFor } from '../music/progressions';
+import { SHARP_NAMES, type PitchClass } from '../music/notes';
 import { STYLE_IDS } from '../music/styles';
 import {
   cuerdasDelGolpe,
@@ -10,7 +12,7 @@ import {
   PATRONES,
   patronDelEstilo,
 } from './rasgueo';
-import { acordeDeCifrado, digitarAcordes, type Tablatura } from './tablatura';
+import { acordeDeCifrado, acordeDeGrado, digitarAcordes, type Tablatura } from './tablatura';
 
 /**
  * La mano derecha.
@@ -211,6 +213,53 @@ describe('los golpes sobre unos acordes', () => {
         expect(golpe.cuerdas.length, id).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('el rock no se come la tercera', () => {
+  /** Si alguna cuerda del golpe toca la tercera de su acorde. */
+  function conTercera(tablatura: Tablatura, golpe: ReturnType<typeof golpesDeLaTablatura>[0]) {
+    const { root, notes } = tablatura.acordes[golpe.acorde]!;
+    const tercera = [3, 4].map((i) => (root + i) % 12).find((n) => notes.includes(n as PitchClass));
+    return golpe.cuerdas.some(
+      (cuerda) => (tablatura.afinacion[cuerda]!.midi + golpe.trastes[cuerda]!) % 12 === tercera,
+    );
+  }
+
+  it('en las 24 tonalidades, cada golpe de un acorde mayor o menor la lleva', () => {
+    const sinTercera: string[] = [];
+    let golpes = 0;
+    for (const mode of ['major', 'minor'] as const) {
+      for (let tonica = 0; tonica < 12; tonica += 1) {
+        const tablatura = digitarAcordes(
+          degreesFor(mode)
+            .filter((degree) => !degree.includes('°'))
+            .map((degree) => acordeDeGrado(tonica as PitchClass, mode, { degree, beats: 4 })),
+        );
+        for (const golpe of golpesDeLaTablatura(tablatura, PATRONES.rock)) {
+          golpes += 1;
+          if (!conTercera(tablatura, golpe)) {
+            sinTercera.push(
+              `${SHARP_NAMES[tonica]} ${mode}: ${tablatura.acordes[golpe.acorde]!.cifrado}`,
+            );
+          }
+        }
+      }
+    }
+    expect([...new Set(sinTercera)]).toEqual([]);
+    expect(golpes).toBeGreaterThan(24 * 6 * 8);
+  });
+
+  it('IV y iv ya no se escriben iguales: F 133211 llega a la A, y Fm a la Ab', () => {
+    const golpe = (cifrado: string) => golpesDeLaTablatura(tab([[cifrado, 4]]), PATRONES.rock)[0]!;
+    expect(golpe('F').trastes).not.toEqual(golpe('Fm').trastes);
+    expect(golpe('F').cuerdas).toHaveLength(4);
+    // C x32010 ya la tiene en la quinta y la cuarta: no se alarga.
+    expect(golpe('C').cuerdas).toEqual([1, 2, 3]);
+  });
+
+  it('un acorde sin tercera se queda en las tres de abajo', () => {
+    expect(golpesDeLaTablatura(tab([['Dsus4', 4]]), PATRONES.rock)[0]!.cuerdas).toHaveLength(3);
   });
 });
 

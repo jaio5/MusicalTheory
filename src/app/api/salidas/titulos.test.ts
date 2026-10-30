@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { INSPIRACION_IDS, RUMBO_IDS } from '@core/music';
+import {
+  INSPIRACION_IDS,
+  parseChordSymbol,
+  RUMBO_IDS,
+  RUMBOS,
+  type InspiracionId,
+  type Rumbo,
+} from '@core/music';
 import { CORPUS_CIEGO } from '@core/music/salidas/corpus/corpus-ciego';
 import { CORPUS, type CasoDelCorpus } from '@core/music/salidas/corpus/corpus-de-salidas';
 import { CORPUS_DE_VERIFICACION } from '@core/music/salidas/corpus/corpus-de-verificacion';
 import { CORPUS_FINAL } from '@core/music/salidas/corpus/corpus-final';
 import { CORPUS_QUINTO } from '@core/music/salidas/corpus/corpus-quinto';
-import { parseSalidasRequest } from '@features/salidas/contract';
+import { MAX_SALIDA_TITLE_LENGTH, parseSalidasRequest } from '@features/salidas/contract';
+import { salidasDe } from '@features/salidas/menu';
 
 import { respuestaDelDominio } from './salidas';
 
@@ -102,4 +110,149 @@ describe('el título de cada idea, en llano', () => {
     expect(NUMERAL.test('Sigue y cierra en casa')).toBe(false);
     expect(NUMERAL.test('Más oscura: Em en el compás 2')).toBe(false);
   });
+});
+
+/** Los acordes que cita un texto: las palabras que se leen como un cifrado. */
+function acordesCitados(texto: string): string[] {
+  return texto
+    .split(/[\s,.:;«»()¿?¡!]+/u)
+    .filter((palabra) => /^[A-G]/u.test(palabra) && parseChordSymbol(palabra) !== null);
+}
+
+describe('el texto nombra los acordes como las fichas', () => {
+  it('cada acorde del título y del consejo es el cifrado de una ficha de su idea', () => {
+    const distintos: string[] = [];
+    let citados = 0;
+    for (const peticion of lasPeticiones()) {
+      for (const version of respuestaDelDominio(peticion, null).versions) {
+        const fichas = new Set(
+          version.steps.flatMap((paso) => [paso.symbol, paso.fromSymbol ?? paso.symbol]),
+        );
+        const { diagnostico, prueba, porque } = version.consejo;
+        for (const texto of [version.title, diagnostico ?? '', prueba, porque]) {
+          for (const acorde of acordesCitados(texto)) {
+            citados += 1;
+            if (!fichas.has(acorde)) {
+              distintos.push(`«${texto}»: ${acorde} no está en ${[...fichas].join(' ')}`);
+            }
+          }
+        }
+      }
+    }
+    expect(distintos.slice(0, 10)).toEqual([]);
+    expect(citados).toBeGreaterThan(500);
+  }, 120_000);
+
+  it('«Prueba a seguir con…» son las fichas de lo nuevo, con su especie', () => {
+    const distintos: string[] = [];
+    let seguir = 0;
+    for (const peticion of lasPeticiones()) {
+      for (const version of respuestaDelDominio(peticion, null).versions) {
+        const dicho = /^Prueba a seguir con (.+?)( y lo demás)?\.$/u.exec(version.consejo.prueba);
+        if (dicho === null) {
+          continue;
+        }
+        seguir += 1;
+        const nueva = version.sections.find((seccion) => !seccion.yours)!;
+        const fichas = nueva.steps
+          .map((paso) => paso.symbol)
+          .filter((acorde, i, todos) => i === 0 || acorde !== todos[i - 1])
+          .slice(0, 4)
+          .join(' ');
+        if (dicho[1] !== fichas) {
+          distintos.push(`«${version.consejo.prueba}» y las fichas ${fichas}`);
+        }
+      }
+    }
+    expect(distintos.slice(0, 10)).toEqual([]);
+    expect(seguir).toBeGreaterThan(50);
+  }, 120_000);
+
+  it('el título cabe entero: nada se recorta ni se cambia por otro', () => {
+    for (const peticion of lasPeticiones()) {
+      for (const { title } of respuestaDelDominio(peticion, null).versions) {
+        expect(title.length, title).toBeLessThanOrEqual(MAX_SALIDA_TITLE_LENGTH);
+      }
+    }
+  }, 120_000);
+});
+
+/**
+ * Lo que el título dice cuando la idea cumple el rumbo: **lo que se pidió**, y no
+ * solo lo que hace. «Que se quede abierta» contestaba «Una parte distinta…».
+ */
+const DICE_EL_RUMBO: Readonly<Record<Rumbo, RegExp>> = {
+  seguir: /^Sigue/u,
+  'que-cierre': /^(?:Sigue y cierra en casa|Una parte distinta que cierra)/u,
+  abierto: /^Abierta: termina en [A-G]/u,
+  'mas-largo': /^Más larga: de \d+ a \d+ compases/u,
+  contraste: /^Una parte distinta/u,
+  'estribillo-que-levante': /^Un estribillo que levanta/u,
+  'otro-final': /^Otro final/u,
+  rearmonizar: /^(?:Más oscura|Más luminosa|Con más tensión|Otros acordes)/u,
+  'mas-lenta': /^(?:Los mismos acordes, más despacio|Más lenta)/u,
+  'mas-movida': /^(?:Los mismos acordes, más deprisa|Más movida)/u,
+};
+
+describe('el título dice el rumbo que pediste', () => {
+  /** Las 120 de `titulos.txt`: cada rumbo con cada inspiración, en Do mayor y en La menor. */
+  function lasCientoVeinte() {
+    const inspiraciones: (InspiracionId | undefined)[] = [
+      undefined,
+      'mas-alegre',
+      'flamenco',
+      'jazz',
+      'blues',
+      'que-respire',
+    ];
+    const canciones = [
+      { key: { tonic: 'C', mode: 'major' }, grados: ['I', 'V', 'vi', 'IV'] },
+      { key: { tonic: 'A', mode: 'minor' }, grados: ['i', 'VI', 'III', 'VII'] },
+    ];
+    return canciones.flatMap(({ key, grados }) =>
+      RUMBO_IDS.flatMap((rumbo) =>
+        inspiraciones.map((inspiracion) => ({
+          rumbo,
+          peticion: parseSalidasRequest({
+            key,
+            progression: grados.map((degree) => ({ degree, beats: 4 })),
+            role: 'idea',
+            estilo: 'pop',
+            pulsosPorCompas: 4,
+            kind: 'continuar',
+            rumbo,
+            ...(inspiracion === undefined ? {} : { inspiracion }),
+          })!,
+        })),
+      ),
+    );
+  }
+
+  it('en las 120 combinaciones: la idea que lo cumple lo dice, y si no lo cumple ninguna, se avisa', () => {
+    const casos = lasCientoVeinte();
+    expect(casos).toHaveLength(120);
+    const callados: string[] = [];
+    let dicen = 0;
+    for (const { rumbo, peticion } of casos) {
+      const respuesta = respuestaDelDominio(peticion, null);
+      const salidas = salidasDe(peticion);
+      expect(respuesta.versions).toHaveLength(salidas.length);
+      const cumplen = salidas.map((salida) => RUMBOS[rumbo].cumple(salida, peticion.progression));
+      respuesta.versions.forEach(({ title }, i) => {
+        if (cumplen[i]) {
+          dicen += 1;
+          if (!DICE_EL_RUMBO[rumbo].test(title)) {
+            callados.push(`${peticion.key.tonic} ${rumbo}: «${title}»`);
+          }
+        }
+      });
+      if (!cumplen.some(Boolean)) {
+        expect(respuesta.aviso, `${peticion.key.tonic} ${rumbo}`).toMatch(
+          new RegExp(`«${RUMBOS[rumbo].nombre.toLowerCase()}»`, 'u'),
+        );
+      }
+    }
+    expect(callados.slice(0, 10)).toEqual([]);
+    expect(dicen).toBeGreaterThan(200);
+  }, 120_000);
 });

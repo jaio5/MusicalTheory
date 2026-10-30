@@ -14,6 +14,7 @@
  * acorde, que es como lo aprende quien toca.
  */
 
+import type { PitchClass } from '../music/notes';
 import type { StyleId } from '../music/styles';
 import { compasDe, type Tablatura } from './tablatura';
 
@@ -33,8 +34,11 @@ export type Mano =
  *
  * - `todas`: todas las que suenan.
  * - `graves` y `agudas`: las tres de abajo o las tres de arriba de las que suenan.
- *   Es lo que hace el rock con quintas (las graves) y el «arriba» de casi
- *   cualquier rasgueo, que no llega a las gordas (las agudas).
+ *   Es lo que hace el rock (las graves) y el «arriba» de casi cualquier rasgueo,
+ *   que no llega a las gordas (las agudas). **Las graves llegan hasta la tercera**
+ *   si el acorde la tiene y no está en las tres de abajo: en un F 133211 son F C F
+ *   y A, no F C F, porque tres cuerdas sin tercera son una quinta, y un IV y un iv
+ *   escritos iguales no enseñan el cambio que anuncia la idea.
  * - `bajo`: la más grave que suena, que es la fundamental (`chordVoicings` pone
  *   siempre la fundamental abajo).
  * - `alterno`: la siguiente que suena, la del bajo alterno del country y del folk.
@@ -138,7 +142,7 @@ export const PATRONES: Readonly<Record<PatronId, PatronDeRasgueo>> = {
     ],
     swing: false,
     porque:
-      'Corcheas todas hacia abajo sobre las graves: el «downpicking» de las quintas de rock, de los Ramones a AC/DC. Hacia abajo todas para que suenen iguales.',
+      'Corcheas todas hacia abajo sobre las graves: el «downpicking» del rock, de los Ramones a AC/DC. Hacia abajo todas para que suenen iguales, y con la tercera dentro, que sin ella un IV y un iv sonarían igual.',
   },
   galope: {
     id: 'galope',
@@ -339,19 +343,27 @@ export interface GolpeEnLaTab {
 /** Lo que dura un golpe corto: media corchea, lo que se oye un «chop». */
 const CORTO = 0.25;
 
-/** Las cuerdas que toca un golpe en una forma, de grave a aguda y sin repetir. */
+/**
+ * Las cuerdas que toca un golpe en una forma, de grave a aguda y sin repetir.
+ *
+ * `daLaTercera` dice si una cuerda, por su índice, toca la tercera del acorde: las
+ * graves se alargan hasta la primera que la da. Sin decirlo, ninguna se alarga.
+ */
 export function cuerdasDelGolpe(
   trastes: readonly (number | null)[],
   cuerdas: readonly CuerdasDelGolpe[],
+  daLaTercera: (cuerda: number) => boolean = () => false,
 ): number[] {
   const suenan = trastes.flatMap((traste, indice) => (traste === null ? [] : [indice]));
+  const tercera = suenan.findIndex(daLaTercera);
+  const graves = suenan.slice(0, Math.max(3, tercera + 1));
   const elegidas = new Set<number>();
   for (const cuales of cuerdas) {
     const estas =
       cuales === 'todas'
         ? suenan
         : cuales === 'graves'
-          ? suenan.slice(0, 3)
+          ? graves
           : cuales === 'agudas'
             ? suenan.slice(-3)
             : cuales === 'bajo'
@@ -362,6 +374,24 @@ export function cuerdasDelGolpe(
     estas.forEach((indice) => elegidas.add(indice));
   }
   return [...elegidas].sort((a, b) => a - b);
+}
+
+/**
+ * Qué cuerdas dan la tercera de un acorde de la tablatura: la menor o la mayor,
+ * la que tenga. Un acorde sin tercera —una quinta, una suspendida— no la busca.
+ */
+function laTercera(
+  tablatura: Tablatura,
+  indice: number,
+  trastes: readonly (number | null)[],
+): (cuerda: number) => boolean {
+  const { root, notes } = tablatura.acordes[indice]!;
+  const tercera = [3, 4]
+    .map((intervalo) => ((root + intervalo) % 12) as PitchClass)
+    .find((nota) => notes.includes(nota));
+  // Solo se pregunta por cuerdas que suenan: su traste es un número.
+  return (cuerda) =>
+    (tablatura.afinacion[cuerda]!.midi + (trastes[cuerda] as number)) % 12 === tercera;
 }
 
 /** El acorde que suena en un pulso, o -1 si ya se acabaron. */
@@ -427,7 +457,11 @@ export function golpesDeLaTablatura(
     if (trastes === null) {
       return [];
     }
-    const cuerdas = cuerdasDelGolpe(trastes, previsto.golpe.cuerdas);
+    const cuerdas = cuerdasDelGolpe(
+      trastes,
+      previsto.golpe.cuerdas,
+      laTercera(tablatura, previsto.acorde, trastes),
+    );
     if (cuerdas.length === 0) {
       return [];
     }

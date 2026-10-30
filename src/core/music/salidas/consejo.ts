@@ -20,7 +20,7 @@
  * Las frases se escriben **en grados**, que es lo que sabe leer `loQueNoEsVerdad`, y
  * un test de propiedad recorre los cinco corpus exigiendo que el consejo entero sea
  * verdad: dos verdades juntas pueden dar una mentira (adr/0127, punto 5). La
- * pantalla los lee con los acordes de tu tonalidad (`conAcordes`).
+ * pantalla los escribe con los cifrados de las fichas de cada idea (`Nombres`).
  */
 import type { KeyMode } from '../keys';
 import { unidadesQueLaExplican, type UnidadQueLoExplica } from '../la-unidad-que-lo-explica';
@@ -31,7 +31,36 @@ import { compasDelAcorde } from './borrador';
 import type { ContextoDeSalidas } from './contexto';
 import { idiomaDe, type Idioma } from './idioma';
 import { INSPIRACIONES, loQueSeMira } from './inspiracion';
+import { RUMBOS, type Rumbo } from './rumbo';
 import type { Color, PathKind, PathStep, SalidaPosible } from './tipos';
+
+/**
+ * Cómo se llama un acorde que cita el texto de una idea, **por el sitio del que
+ * sale** y no por su grado.
+ *
+ * El dominio escribe en grados, que es lo que lee `loQueNoEsVerdad`, y la pantalla
+ * los leía después con la tríada de cada grado (`conAcordes`): el consejo decía «Prueba
+ * a seguir con C Am D» y la ficha enseñaba un D7. Con esto quien pinta la idea pasa
+ * los cifrados de sus fichas, con la especie, y el texto nombra **el mismo acorde que
+ * se pinta**. Sin pasarlo, el grado.
+ */
+export interface Nombres {
+  /** El acorde del paso `i` de la canción que propone la idea, con todas sus partes seguidas. */
+  readonly deLaIdea: (i: number) => string;
+  /** El acorde del compás `i` de lo tuyo, como lo tocas. */
+  readonly deLoTuyo: (i: number) => string;
+}
+
+/** Los nombres en grados: los de la idea y los de lo tuyo, tal cual. */
+function enGrados(original: readonly PathStep[], salida: SalidaPosible): Nombres {
+  const cancion = salida.secciones.flatMap((seccion) => seccion.steps);
+  return { deLaIdea: (i) => cancion[i]!.degree, deLoTuyo: (i) => original[i]!.degree };
+}
+
+/** Los grados que van seguidos, una vez: «I I IV» es «I IV». */
+function sinRepetirSeguidos(nombres: readonly string[]): string[] {
+  return nombres.filter((nombre, i) => i === 0 || nombre !== nombres[i - 1]);
+}
 
 /** El consejo de una idea: tres frases del dominio y la unidad que lo explica. */
 export interface Consejo {
@@ -86,7 +115,7 @@ const PRIMERO: Readonly<Record<SalidaPosible['path'], readonly Color[]>> = {
 };
 
 /** Cómo empieza el título según lo que hace la salida y hacia dónde tira. */
-function cabezaDelTitulo(salida: Pick<SalidaPosible, 'path' | 'colores'>): string {
+function cabezaDelCamino(salida: Pick<SalidaPosible, 'path' | 'colores'>): string {
   const tiene = (color: Color) => salida.colores.includes(color);
   switch (salida.path) {
     case 'seguir':
@@ -114,9 +143,63 @@ function cabezaDelTitulo(salida: Pick<SalidaPosible, 'path' | 'colores'>): strin
   }
 }
 
+/**
+ * Cómo empieza el título **si la idea cumple el rumbo que pediste**: lo que se pidió,
+ * dicho como se pidió. Sin esto «Que se quede abierta», «Más larga» y «Un estribillo
+ * que levante» contestaban «Una parte distinta…», que era verdad y no decía que era
+ * lo pedido. Si no lo cumple, lo que hace (`cabezaDelCamino`), y la pantalla avisa
+ * si no lo cumple ninguna (`loQueNoSeCumple`).
+ *
+ * Una cabeza con dos puntos ya dice su detalle: lo que se añada va detrás con una coma.
+ */
+function cabezaDelTitulo(
+  id: Idioma,
+  original: readonly PathStep[],
+  salida: SalidaPosible,
+  rumbo: Rumbo | undefined,
+  nombres: Nombres,
+): string {
+  const delCamino = cabezaDelCamino(salida);
+  if (rumbo === undefined || !RUMBOS[rumbo].cumple(salida, original)) {
+    return delCamino;
+  }
+  const cancion = salida.secciones.flatMap((seccion) => seccion.steps);
+  switch (rumbo) {
+    case 'que-cierre':
+      return salida.path === 'contraste'
+        ? 'Una parte distinta que cierra'
+        : delCamino.includes('cierra')
+          ? delCamino
+          : 'Cierra en casa';
+    case 'abierto':
+      return `Abierta: termina en ${nombres.deLaIdea(cancion.length - 1)}`;
+    case 'mas-largo': {
+      const compases = (pasos: readonly PathStep[]) =>
+        Math.ceil(pasos.reduce((suma, paso) => suma + paso.beats, 0) / id.compas);
+      return `Más larga: de ${compases(original)} a ${compases(cancion)} compases`;
+    }
+    case 'estribillo-que-levante':
+      return 'Un estribillo que levanta';
+    case 'mas-lenta':
+      return salida.path === 'estirar' ? delCamino : 'Más lenta';
+    case 'mas-movida':
+      return salida.path === 'estirar' ? delCamino : 'Más movida';
+    // Seguir, una parte distinta, otro final y otro color ya lo dicen con lo que hacen.
+    default:
+      return delCamino;
+  }
+}
+
+/** Una cabeza con su detalle: «Más oscura: Em en el compás 2», o con coma si ya lleva dos puntos. */
+function conDetalle(cabeza: string, detalle: string): string {
+  return cabeza.includes(':') ? `${cabeza}, con ${detalle}` : `${cabeza}: ${detalle}`;
+}
+
 /** Un acorde que pone la idea y el compás de la canción donde suena. */
 interface Cambio {
   readonly grado: string;
+  /** Cómo se llama en el texto (`Nombres`): el grado, o el cifrado de su ficha. */
+  readonly nombre: string;
   readonly compas: number;
 }
 
@@ -131,6 +214,7 @@ function cambiosDe(
   kind: PathKind,
   original: readonly PathStep[],
   salida: SalidaPosible,
+  nombres: Nombres,
 ): Cambio[] {
   const cancion = salida.secciones.flatMap((seccion) => seccion.steps);
   const pone = (i: number) => {
@@ -141,11 +225,19 @@ function cambiosDe(
     return antes?.degree !== cancion[i]!.degree || antes.beats !== cancion[i]!.beats;
   };
   return cancion.flatMap((paso, i) =>
-    pone(i) ? [{ grado: paso.degree, compas: compasDelAcorde(id, cancion, i) }] : [],
+    pone(i)
+      ? [
+          {
+            grado: paso.degree,
+            nombre: nombres.deLaIdea(i),
+            compas: compasDelAcorde(id, cancion, i),
+          },
+        ]
+      : [],
   );
 }
 
-const enSuCompas = (cambio: Cambio) => `${cambio.grado} en el compás ${cambio.compas}`;
+const enSuCompas = (cambio: Cambio) => `${cambio.nombre} en el compás ${cambio.compas}`;
 
 /**
  * El título corto de una idea: lo que hace, hacia dónde tira y lo primero que pone.
@@ -162,26 +254,32 @@ function tituloCorto(
 ): string {
   if (kind === 'continuar') {
     const tuyos = new Set<string>(original.map((paso) => paso.degree));
-    const grados = cambios
-      .map((cambio) => cambio.grado)
-      .filter((grado, i, todos) => i === 0 || grado !== todos[i - 1]);
-    const deFuera = grados.find((grado) => !tuyos.has(grado) && grado !== 'I' && grado !== 'i');
-    return deFuera === undefined
-      ? `${cabeza}: ${grados.slice(0, 4).join(' ')}`
-      : `${cabeza}, pasando por ${deFuera}`;
+    const deFuera = cambios.find(
+      (cambio) => !tuyos.has(cambio.grado) && cambio.grado !== 'I' && cambio.grado !== 'i',
+    );
+    // «Abierta: termina en Dm7, pasando por Dm7» lo diría dos veces.
+    if (deFuera !== undefined && !cabeza.endsWith(` ${deFuera.nombre}`)) {
+      return `${cabeza}, pasando por ${deFuera.nombre}`;
+    }
+    // Una cabeza que ya dice su detalle —«Abierta: termina en G»— no lleva la lista.
+    return cabeza.includes(':')
+      ? cabeza
+      : `${cabeza}: ${sinRepetirSeguidos(cambios.map((cambio) => cambio.nombre))
+          .slice(0, 4)
+          .join(' ')}`;
   }
   // Estirar no cambia de acorde: lo que cambia lo dice su cabeza.
   if (salida.path === 'estirar' || cambios.length === 0) {
     return cabeza;
   }
-  return `${cabeza}: ${enSuCompas(cambios[0]!)}${cambios.length > 1 ? ' y algo más' : ''}`;
+  return `${conDetalle(cabeza, enSuCompas(cambios[0]!))}${cambios.length > 1 ? ' y algo más' : ''}`;
 }
 
 /**
  * El título en llano de una idea sola, de cuatro a ocho palabras: lo que hace,
  * hacia dónde tira y qué cambia —«Más oscura: vi en el compás 2»—, **sin nombres de
- * movimiento**. Va en grados, como el consejo, y la pantalla lo lee con los acordes
- * de tu tonalidad (`conAcordes`): así nunca llega un grado a quien no sabe teoría.
+ * movimiento**. Va en grados, como el consejo, y la pantalla lo lee con los cifrados
+ * de sus fichas (`Nombres`): así nunca llega un grado a quien no sabe teoría.
  * Los nombres de oficio siguen en `nombre`, para «Por qué funciona».
  */
 export function tituloEnLlano(
@@ -202,6 +300,8 @@ export function tituloEnLlano(
  * su título corto y, si se repite, **lo que solo pone ella**: el primer acorde, con
  * su compás, que ninguna de las que se llaman igual pone en ese compás. Si no pone
  * nada que las otras no pongan —es el principio de otra más larga—, su largo.
+ *
+ * Con `nombres`, los acordes de cada idea se llaman como en sus fichas (`Nombres`).
  */
 export function titulosEnLlano(
   mode: KeyMode,
@@ -209,11 +309,13 @@ export function titulosEnLlano(
   original: readonly PathStep[],
   contexto: ContextoDeSalidas,
   salidas: readonly SalidaPosible[],
+  nombres: (salida: SalidaPosible) => Nombres = (salida) => enGrados(original, salida),
 ): string[] {
   const id = idiomaDe(mode, original, { ...contexto, papel: contexto.papel ?? DEFAULT_ROLE });
   const ideas = salidas.map((salida) => {
-    const cabeza = cabezaDelTitulo(salida);
-    const cambios = cambiosDe(id, kind, original, salida);
+    const suyos = nombres(salida);
+    const cabeza = cabezaDelTitulo(id, original, salida, contexto.rumbo, suyos);
+    const cambios = cambiosDe(id, kind, original, salida, suyos);
     return { salida, cabeza, cambios, corto: tituloCorto(cabeza, kind, original, salida, cambios) };
   });
   return ideas.map((idea, i) => {
@@ -221,15 +323,18 @@ export function titulosEnLlano(
     if (iguales.length === 0) {
       return idea.corto;
     }
-    const mismo = (a: Cambio, b: Cambio) => a.grado === b.grado && a.compas === b.compas;
+    const mismo = (a: Cambio, b: Cambio) => a.nombre === b.nombre && a.compas === b.compas;
     const suyo = idea.cambios.find((cambio) =>
       iguales.every((otra) => !otra.cambios.some((suya) => mismo(suya, cambio))),
     );
     if (suyo !== undefined) {
-      return `${idea.cabeza}: ${enSuCompas(suyo)}`;
+      return conDetalle(idea.cabeza, enSuCompas(suyo));
     }
     const cancion = idea.salida.secciones.flatMap((seccion) => seccion.steps);
-    return `${idea.cabeza}, en ${compasDelAcorde(id, cancion, cancion.length - 1)} compases`;
+    // «Más larga: de 4 a 8 compases» ya dice su largo.
+    return idea.cabeza.includes(' compases')
+      ? idea.cabeza
+      : `${idea.cabeza}, en ${compasDelAcorde(id, cancion, cancion.length - 1)} compases`;
   });
 }
 
@@ -242,13 +347,17 @@ function diagnosticoDe(
   id: Idioma,
   original: readonly PathStep[],
   salida: SalidaPosible,
+  nombres: Nombres,
 ): string | null {
   const tu = `Tu ${TU_PARTE[id.papel]}`;
+  // Un grado de lo tuyo, como suena la primera vez que lo tocas.
+  const tuyo = (grado: string) =>
+    nombres.deLoTuyo(original.findIndex((paso) => paso.degree === grado));
   if (id.suLlegada === null && salida.colores.includes('cierra')) {
     return `${tu} se queda sin llegar a casa.`;
   }
   if (id.vaiven !== null && salida.path !== 'estirar') {
-    return `${tu} va y viene entre ${id.vaiven[0]!} y ${id.vaiven[1]!}.`;
+    return `${tu} va y viene entre ${tuyo(id.vaiven[0]!)} y ${tuyo(id.vaiven[1]!)}.`;
   }
   const mismos = original.every((paso) => paso.beats === original[0]!.beats);
   if (salida.path === 'estirar' && mismos && original.length >= 3) {
@@ -262,7 +371,7 @@ function diagnosticoDe(
     return 'Todos tus acordes son de la escala.';
   }
   if (salida.path === 'otro-final' && id.suLlegada !== null && id.suLlegada.antes !== null) {
-    return `Llegabas a casa desde ${id.suLlegada.antes}.`;
+    return `Llegabas a casa desde ${tuyo(id.suLlegada.antes)}.`;
   }
   return null;
 }
@@ -278,13 +387,17 @@ function pruebaDe(
   kind: PathKind,
   original: readonly PathStep[],
   salida: SalidaPosible,
+  nombres: Nombres,
 ): string {
   const cancion = salida.secciones.flatMap((seccion) => seccion.steps);
   if (kind === 'continuar') {
-    const nueva = salida.secciones.find((seccion) => !seccion.yours)!;
-    const grados = nueva.steps
-      .map((paso) => paso.degree)
-      .filter((grado, i, todos) => i === 0 || grado !== todos[i - 1]);
+    const n = salida.secciones.findIndex((seccion) => !seccion.yours);
+    const desde = salida.secciones
+      .slice(0, n)
+      .reduce((suma, seccion) => suma + seccion.steps.length, 0);
+    const grados = sinRepetirSeguidos(
+      salida.secciones[n]!.steps.map((_, i) => nombres.deLaIdea(desde + i)),
+    );
     const dichos = grados.slice(0, 4).join(' ');
     return `Prueba a seguir con ${dichos}${grados.length > 4 ? ' y lo demás' : ''}.`;
   }
@@ -298,14 +411,36 @@ function pruebaDe(
     : -1;
   if (cambia !== -1) {
     const n = compasDelAcorde(id, original, cambia);
-    return `Prueba ${original[cambia]!.degree} por ${cancion[cambia]!.degree} en el ${n}.`;
+    return `Prueba ${nombres.deLoTuyo(cambia)} por ${nombres.deLaIdea(cambia)} en el ${n}.`;
   }
   if (salida.path === 'estirar') {
     return salida.colores.includes('mas-rapido')
       ? 'Prueba los mismos acordes, cambiando antes.'
       : 'Prueba los mismos acordes con otro reparto de los pulsos.';
   }
-  return salida.que;
+  return enSusNombres(salida.que, original, salida, nombres);
+}
+
+/**
+ * Un texto en grados que no cita un sitio —el `que` de quien construyó la salida—,
+ * con cada grado llamado como el primer acorde de la idea que lo lleva, o si no lo
+ * lleva, como lo tocas tú. Los que no están en ninguna se quedan en grados.
+ */
+function enSusNombres(
+  texto: string,
+  original: readonly PathStep[],
+  salida: SalidaPosible,
+  nombres: Nombres,
+): string {
+  const cancion = salida.secciones.flatMap((seccion) => seccion.steps);
+  return texto.replace(GRADO, (grado: string) => {
+    const enLaIdea = cancion.findIndex((paso) => paso.degree === grado);
+    if (enLaIdea !== -1) {
+      return nombres.deLaIdea(enLaIdea);
+    }
+    const enLoTuyo = original.findIndex((paso) => paso.degree === grado);
+    return enLoTuyo === -1 ? grado : nombres.deLoTuyo(enLoTuyo);
+  });
 }
 
 /** Lo que cambia en cómo suena: el primer color que cuenta para lo que hace la salida. */
@@ -318,7 +453,8 @@ function porqueDe(salida: SalidaPosible): string {
  * El consejo de una salida para **tu** canción: el hecho que contesta, qué probar,
  * qué cambia y la unidad que lo explica. Si cumple la inspiración pedida, se dice.
  *
- * Todo en grados: lo comprueba `loQueNoEsVerdad` y la pantalla lo lee con acordes.
+ * Todo en grados, que lo comprueba `loQueNoEsVerdad`; con `nombres`, con los
+ * acordes de las fichas de la idea (`Nombres`).
  */
 export function consejoDe(
   mode: KeyMode,
@@ -326,6 +462,7 @@ export function consejoDe(
   original: readonly PathStep[],
   contexto: ContextoDeSalidas,
   salida: SalidaPosible,
+  nombres: Nombres = enGrados(original, salida),
 ): Consejo {
   const id = idiomaDe(mode, original, { ...contexto, papel: contexto.papel ?? DEFAULT_ROLE });
   const inspiracion =
@@ -336,8 +473,8 @@ export function consejoDe(
       : '';
   const pasos = salida.secciones.flatMap((seccion) => seccion.steps);
   return {
-    diagnostico: diagnosticoDe(id, original, salida),
-    prueba: pruebaDe(id, kind, original, salida),
+    diagnostico: diagnosticoDe(id, original, salida, nombres),
+    prueba: pruebaDe(id, kind, original, salida, nombres),
     porque: `${porqueDe(salida)}${cumple}`,
     unidad: unidadesQueLaExplican(mode, pasos)[0] ?? null,
   };
