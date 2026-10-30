@@ -26,7 +26,8 @@ const CODIGO = (() => {
 describe('los pasos', () => {
   /**
    * **Lo esencial, y no más.** Eran veintiuno en un diálogo modal; ahora son
-   * cinco repartidos por pantallas (adr/0108). Si esto sube, que sea a propósito.
+   * seis repartidos por pantallas (adr/0108); el sexto enseña Ideas (adr/0153). Si
+   * esto sube, que sea a propósito.
    */
   it('son pocos: lo esencial, entre cuatro y seis', () => {
     expect(PASOS.length).toBeGreaterThanOrEqual(4);

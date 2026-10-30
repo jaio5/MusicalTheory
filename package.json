@@ -31,6 +31,7 @@
     "examen:profesor": "node --env-file=.env --import ./scripts/alias-de-src.ts scripts/examen-del-profesor.ts",
     "examen:salidas": "node --env-file=.env --import ./scripts/alias-de-src.ts scripts/examen-de-las-salidas.ts",
     "examen:inyecciones": "node --env-file=.env --import ./scripts/alias-de-src.ts scripts/examen-de-inyecciones.ts",
+    "examen:inspiraciones": "node --env-file=.env --import ./scripts/alias-de-src.ts scripts/examen-de-las-inspiraciones.ts",
     "guitarset:etiquetas": "node --import ./scripts/alias-de-src.ts scripts/guitarset-a-etiquetas.ts",
     "medir:tomas": "node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts",
     "listo": "node --import ./scripts/alias-de-src.ts scripts/listo.ts",

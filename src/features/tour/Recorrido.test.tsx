@@ -77,6 +77,7 @@ const PIEZAS: ReadonlyArray<readonly [string, string]> = [
   ['[data-tour="afinar-afinador"]', '<div data-tour="afinar-afinador"></div>'],
   ['[data-tour="componer-empezar"]', '<div data-tour="componer-empezar"></div>'],
   ['[data-tour="componer-espacios"]', '<div data-tour="componer-espacios"></div>'],
+  ['[data-tour="componer-ideas"]', '<div data-tour="componer-ideas"></div>'],
 ];
 
 async function abrir(nombre: string | RegExp = /./): Promise<HTMLElement> {
@@ -219,22 +220,28 @@ describe('moverse por él', () => {
     navegacion.poner('/componer');
     pieza('<div data-tour="componer-empezar"></div>', 10, 300);
     pieza('<div data-tour="componer-espacios"></div>', 200, 0);
+    pieza('<div data-tour="componer-ideas"></div>', 260, 0);
     await abrir('Tu canción, acorde a acorde');
-    expect(screen.getByText('1 de 2')).toBeInTheDocument();
+    expect(screen.getByText('1 de 3')).toBeInTheDocument();
     // El primero también se anuncia: sin modal, nadie lee la tarjeta al abrirse.
     await waitFor(() =>
-      expect(screen.getByText(/^Recorrido, paso 1 de 2\. Tu canción/)).toBeInTheDocument(),
+      expect(screen.getByText(/^Recorrido, paso 1 de 3\. Tu canción/)).toBeInTheDocument(),
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
-    const dialogo = await screen.findByRole('dialog', { name: 'Tres maneras de escribirla' });
+    const dialogo = await screen.findByRole('dialog', { name: 'Cuatro maneras de llevarla' });
     await waitFor(() =>
-      expect(screen.getByText(/^Recorrido, paso 2 de 2\./)).toHaveTextContent(
-        'Señalado: los tres espacios de trabajo.',
+      expect(screen.getByText(/^Recorrido, paso 2 de 3\./)).toHaveTextContent(
+        'Señalado: los espacios de trabajo.',
       ),
     );
-    expect(dialogo).toHaveAccessibleDescription(/Señalado: los tres espacios de trabajo/);
+    expect(dialogo).toHaveAccessibleDescription(/Señalado: los espacios de trabajo/);
 
+    // El tercero enseña Ideas, que es lo que no se encuentra solo (adr/0153).
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await screen.findByRole('dialog', { name: 'Si te atascas, pide ideas' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Anterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Anterior' }));
     await screen.findByRole('heading', { name: 'Tu canción, acorde a acorde' });
   });
@@ -243,10 +250,10 @@ describe('moverse por él', () => {
   it('sigue por el paso guardado', async () => {
     conLaBienvenidaVista('componer-espacios');
     navegacion.poner('/componer');
-    await abrir('Tres maneras de escribirla');
+    await abrir('Cuatro maneras de llevarla');
   });
 
-  /** Componer escucha `1`, `2` y `3` en la ventana: no pueden cambiar de espacio por debajo. */
+  /** Componer escucha `1` a `4` en la ventana: no pueden cambiar de espacio por debajo. */
   it('las teclas pulsadas en la tarjeta no salen de ella', async () => {
     const enLaVentana = vi.fn();
     window.addEventListener('keydown', enLaVentana);

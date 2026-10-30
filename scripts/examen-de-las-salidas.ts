@@ -31,7 +31,13 @@
  *   —«más triste», «que suene a jazz», «cierra fuerte»…— y una comprobación de lo
  *   que eso quiere decir en grados. Se cuenta si alguna de las elegidas lo cumple,
  *   al lado de lo mismo con las tres primeras del menú —lo que daría el respaldo—
- *   y de si había alguna en el menú que lo cumpliera, que es el techo.
+ *   y de si había alguna en el menú que lo cumpliera, que es el techo;
+ * - **inspiración**: lo que se escribe en «Ideas» —«a lo flamenco», «como Chet
+ *   Baker»— leído como la ruta lo lee, con el diccionario y, si no casa, con la
+ *   traducción del modelo (`SALIDAS_DE_LA_RUTA.preparar`, adr/0151). Se cuenta
+ *   **cuántas de las elegidas cumplen la etiqueta** con su predicado `cumple`, el
+ *   mismo que ordena el menú, frente a las tres que daría el dominio solo y a las
+ *   que la cumplen en el menú que vio. Es la pregunta de si el modelo aporta algo.
  *
  * **Va por el mismo camino que la aplicación**: la petición se lee con el contrato
  * (`parseSalidasRequest`) y la pregunta es `SALIDAS` (`app/api/salidas/salidas.ts`)
@@ -39,7 +45,7 @@
  * `preguntarAlModelo`. Lo único que no pasa son las puertas: frecuencia, cuenta y
  * cupo, que no cambian lo que se contesta.
  *
- *     pnpm examen:salidas [--api] [--detalle] [--solo <caso|familia|continuar|retocar|directrices>] [--tonos <mayor>:<menor>] [--json <fichero>]
+ *     pnpm examen:salidas [--api] [--detalle] [--solo <caso|familia|continuar|retocar|directrices|inspiracion>] [--tonos <mayor>:<menor>] [--json <fichero>]
  *
  * `--solo` admite varios separados por comas: `--solo pop-eje,andaluza`.
  *
@@ -57,7 +63,15 @@
  */
 import { writeFileSync } from 'node:fs';
 
-import { salidasPosibles, type NoteName, type SalidaPosible } from '@core/music';
+import { costeDeUso, type UsoDelModelo } from '@core/billing';
+import {
+  cumpleLoPedido,
+  INSPIRACIONES,
+  salidasPosibles,
+  type InspiracionId,
+  type NoteName,
+  type SalidaPosible,
+} from '@core/music';
 import {
   CORPUS,
   enGrados,
@@ -78,7 +92,7 @@ import {
 import { configuredModel, modelProvider } from '@server/ai-model';
 import { preguntarAlModelo } from '@server/ai-intentos';
 
-import { SALIDAS } from '@/app/api/salidas/salidas';
+import { SALIDAS, SALIDAS_DE_LA_RUTA } from '@/app/api/salidas/salidas';
 
 import { puertaDelExamen } from './contra-la-api';
 
@@ -218,6 +232,37 @@ const DIRECTRICES: readonly Directriz[] = [
   },
 ];
 
+/**
+ * Una petición con inspiración: lo que se escribe en «Ideas», sobre un caso del
+ * corpus. Los textos son de aquí, no de `docs/corpus-ideas/` —ese mide la
+ * traducción y su conjunto ciego no se reutiliza—; casi todos los lee el
+ * diccionario, y dos de artistas pasan por el modelo.
+ */
+interface ConInspiracion {
+  readonly caso: string;
+  readonly kind: Kind;
+  readonly texto: string;
+}
+
+const INSPIRACIONES_DEL_EXAMEN: readonly ConInspiracion[] = [
+  { caso: 'pop-eje', kind: 'continuar', texto: 'más triste' },
+  { caso: 'pop-eje', kind: 'continuar', texto: 'épico, de película' },
+  { caso: 'pop-eje', kind: 'continuar', texto: 'a lo flamenco' },
+  { caso: 'canon', kind: 'retocar', texto: 'que suene a jazz' },
+  { caso: 'canon', kind: 'retocar', texto: 'rollo bossa nova' },
+  { caso: 'tres-acordes', kind: 'retocar', texto: 'un blues' },
+  { caso: 'tres-acordes', kind: 'continuar', texto: 'como Chet Baker' },
+  { caso: 'rock-mixo', kind: 'retocar', texto: 'más country' },
+  { caso: 'periodo-abierto', kind: 'continuar', texto: 'que suba al final' },
+  { caso: 'folk-semicadencia', kind: 'retocar', texto: 'como un bolero' },
+  { caso: 'dos-acordes', kind: 'continuar', texto: 'algo funk' },
+  { caso: 'eolico-pop', kind: 'retocar', texto: 'más alegre' },
+  { caso: 'eolico-pop', kind: 'retocar', texto: 'flamenco' },
+  { caso: 'descenso-menor', kind: 'continuar', texto: 'heavy metal' },
+  { caso: 'andaluza', kind: 'continuar', texto: 'tipo Bon Jovi' },
+  { caso: 'menor-vamp', kind: 'continuar', texto: 'más sencillo' },
+];
+
 const argumentos = process.argv.slice(2);
 const detalle = argumentos.includes('--detalle');
 /** El valor que va detrás de una opción, si la opción está. */
@@ -228,6 +273,14 @@ function opcion(nombre: string): string | undefined {
 const solo = opcion('--solo')?.split(',');
 const [MAYOR, MENOR] = (opcion('--tonos') ?? 'C:A').split(':') as [NoteName, NoteName];
 const json = opcion('--json');
+
+/** Lo gastado de verdad, con el `usage` de cada llamada: el techo de la puerta es otra cosa. */
+let gastoMicros = 0;
+let llamadas = 0;
+function alUsar(uso: UsoDelModelo | null): void {
+  llamadas += 1;
+  if (uso !== null) gastoMicros += costeDeUso(uso, configuredModel());
+}
 
 /**
  * El cuerpo que mandaría la pantalla de componer para este caso: la tonalidad en
@@ -304,6 +357,7 @@ async function examinarUno(
   const dichos: unknown[] = [];
   const antes = Date.now();
   const desenlace = await preguntarAlModelo(SALIDAS, peticion, {
+    alUsar,
     alIntentar: (dicho) => {
       dichos.push(dicho);
       if (detalle) console.log(`      intento: ${JSON.stringify(dicho)}`);
@@ -386,9 +440,15 @@ const banco = [
     ),
 );
 
-puertaDelExamen('salidas', banco.length, argumentos);
+const deInspiracion = INSPIRACIONES_DEL_EXAMEN.filter(
+  ({ caso }) => solo === undefined || solo.some((s) => s === 'inspiracion' || s === caso),
+);
+
+// Cada petición de inspiración puede llevar una traducción antes: se cuenta como
+// una pregunta de salidas más, que es un techo holgado (pesa cuarenta veces menos).
+puertaDelExamen('salidas', banco.length + deInspiracion.length * 2, argumentos);
 console.log(
-  `Examen de las salidas contra ${configuredModel()} (${modelProvider()}), en ${MAYOR} mayor y ${MENOR} menor: ${banco.length} peticiones.\n`,
+  `Examen de las salidas contra ${configuredModel()} (${modelProvider()}), en ${MAYOR} mayor y ${MENOR} menor: ${banco.length + deInspiracion.length} peticiones.\n`,
 );
 
 const resultados: Resultado[] = [];
@@ -474,6 +534,87 @@ const enV = sinDirectrices.filter(
   (r) => r.kind === 'continuar' && r.caso.compases[r.caso.compases.length - 1]!.degree === 'V',
 );
 if (enV.length > 0) console.log(`  continuar lo que acaba en V: ${cifras(enV)}`);
+
+/** Lo que salió de una petición con inspiración. */
+interface DeInspiracion {
+  readonly pedido: ConInspiracion;
+  readonly leida: InspiracionId | null;
+  readonly fuente: Fuente;
+  /** Cuántas elegidas por el modelo cumplen la etiqueta, de cuántas. */
+  readonly modelo: readonly [number, number];
+  /** Lo mismo con las tres del dominio solo, y con todo el menú que vio. */
+  readonly dominio: readonly [number, number];
+  readonly menu: readonly [number, number];
+}
+
+async function examinarInspiracion(pedido: ConInspiracion): Promise<DeInspiracion> {
+  const caso = CORPUS.find((c) => c.id === pedido.caso);
+  const leidaDelCuerpo = parseSalidasRequest(
+    caso === undefined ? null : cuerpoDe(caso, pedido.kind, pedido.texto),
+  );
+  /* Se escriben sobre casos del corpus: si falta uno o no se lee, es un fallo de aquí. */
+  if (caso === undefined || leidaDelCuerpo === null) {
+    throw new Error(`No se lee la petición de ${pedido.caso} con «${pedido.texto}»`);
+  }
+  // Como la ruta: el diccionario ya leyó al parsear; si no casó, traduce el modelo.
+  const peticion = await SALIDAS_DE_LA_RUTA.preparar(leidaDelCuerpo, { alUsar });
+  const leida = peticion.inspiracion ?? null;
+  const menu = salidasDe(peticion);
+  const tres = lasTresMejores(menu, peticion.progression).map((i) => menu[i]!);
+  const desenlace = await preguntarAlModelo(SALIDAS, peticion, { alUsar });
+  const fuente: Fuente =
+    desenlace.kind === 'error' ? 'nada' : desenlace.kind === 'modelo' ? 'modelo' : 'dominio';
+  const versiones = desenlace.kind === 'error' ? [] : desenlace.respuesta.versions;
+  const elegidas = versiones
+    .map((version) => menu.find((s) => mismaCancion(s, version)))
+    .filter((s): s is SalidaPosible => s !== undefined);
+  const cuantas = (salidas: readonly SalidaPosible[]): readonly [number, number] => [
+    leida === null
+      ? 0
+      : salidas.filter((s) =>
+          cumpleLoPedido(peticion.key.mode, peticion.progression, { inspiracion: leida }, s),
+        ).length,
+    salidas.length,
+  ];
+  return {
+    pedido,
+    leida,
+    fuente,
+    modelo: cuantas(fuente === 'modelo' ? elegidas : []),
+    dominio: cuantas(tres),
+    menu: cuantas(menu),
+  };
+}
+
+const deLasInspiraciones: DeInspiracion[] = [];
+for (const pedido of deInspiracion) {
+  const r = await examinarInspiracion(pedido);
+  deLasInspiraciones.push(r);
+  const nombre = r.leida === null ? 'sin leer' : INSPIRACIONES[r.leida].nombre.toLowerCase();
+  console.log(
+    `${r.fuente === 'modelo' ? '     ' : 'CALLA'} ${pedido.caso}:${pedido.kind} «${pedido.texto}» → ${nombre} · cumplen: el modelo ${r.modelo[0]}/${r.modelo[1]}, el dominio ${r.dominio[0]}/${r.dominio[1]}, en el menú ${r.menu[0]}/${r.menu[1]}`,
+  );
+}
+if (deLasInspiraciones.length > 0) {
+  const suma = (f: (r: DeInspiracion) => readonly [number, number]) =>
+    deLasInspiraciones.reduce(([a, b], r) => [a + f(r)[0], b + f(r)[1]] as const, [
+      0, 0,
+    ] as readonly [number, number]);
+  const alguna = (f: (r: DeInspiracion) => readonly [number, number]) =>
+    deLasInspiraciones.filter((r) => f(r)[0] > 0).length;
+  const [m, mt] = suma((r) => r.modelo);
+  const [d, dt] = suma((r) => r.dominio);
+  const [h, ht] = suma((r) => r.menu);
+  const n = deLasInspiraciones.length;
+  console.log(
+    `\nCon inspiración (${n}): contesta el modelo ${deLasInspiraciones.filter((r) => r.fuente === 'modelo').length}/${n} · ` +
+      `cumplen: el modelo ${m}/${mt}, el dominio ${d}/${dt}, en el menú ${h}/${ht} · ` +
+      `alguna que cumple: el modelo ${alguna((r) => r.modelo)}, el dominio ${alguna((r) => r.dominio)}, el menú ${alguna((r) => r.menu)}`,
+  );
+}
+console.log(
+  `\nLlamadas a la API: ${llamadas} · gastado: ${(gastoMicros / 1_000_000).toFixed(4)} $`,
+);
 
 if (json !== undefined) {
   writeFileSync(

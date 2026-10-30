@@ -86,12 +86,14 @@ describe('el area del telefono', () => {
 });
 
 /**
- * Salidas sin plan lleva a su versión gratis, «A dónde ir»: se despliega, se ve
- * en el teléfono y el área de abajo se cierra para dejarle su alto.
+ * Ideas sin plan lleva a su versión gratis, «A dónde ir», **en Escribir**: Ideas
+ * no tiene áreas (adr/0153). Se despliega, se ve en el teléfono y el área de abajo
+ * se cierra para dejarle su alto.
  */
 describe('ir a «a donde ir»', () => {
   it('la despliega, cierra lo de abajo y la enseña en el telefono', () => {
-    acciones().abrirAbajo('salidas');
+    acciones().espacio('escribir');
+    acciones().abrirAbajo('canciones');
     expect(reparto().plegadas).toContain('camino');
 
     acciones().irADondeIr();
@@ -102,11 +104,21 @@ describe('ir a «a donde ir»', () => {
     expect(useBancoStore.getState().areaEnElMovil).toBe('camino');
   });
 
+  it('desde otro espacio lleva a Escribir, que es donde vive el área', () => {
+    acciones().espacio('ideas');
+
+    acciones().irADondeIr();
+
+    expect(useBancoStore.getState().espacio).toBe('escribir');
+    expect(useBancoStore.getState().areaEnElMovil).toBe('camino');
+  });
+
   it('lo demas que estuviera plegado sigue plegado', () => {
+    acciones().espacio('escribir');
     acciones().irADondeIr();
 
     expect(reparto().plegadas).toEqual(
-      REPARTOS_DE_FABRICA.tocando.plegadas.filter((area) => area !== 'camino'),
+      REPARTOS_DE_FABRICA.escribir.plegadas.filter((area) => area !== 'camino'),
     );
   });
 });
@@ -217,6 +229,8 @@ describe('un reparto por espacio', () => {
     expect(REPARTOS_DE_FABRICA.tocando.plegadas).toEqual(['derecha', 'camino']);
     expect(REPARTOS_DE_FABRICA.escribir.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
     expect(REPARTOS_DE_FABRICA.ensayar.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
+    // Ideas no pinta áreas; su reparto existe para que un atajo no toque el de otro.
+    expect(REPARTOS_DE_FABRICA.ideas.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
   });
 
   /**
@@ -226,7 +240,7 @@ describe('un reparto por espacio', () => {
    * ([adr/0032](../../docs/adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
    */
   it('a donde ir no compite con la lista del lienzo', () => {
-    for (const espacio of ['tocando', 'escribir', 'ensayar'] as const) {
+    for (const espacio of ['tocando', 'escribir', 'ideas', 'ensayar'] as const) {
       expect(REPARTOS_DE_FABRICA[espacio].plegadas).toContain('camino');
     }
   });

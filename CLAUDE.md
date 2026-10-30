@@ -63,7 +63,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Busco...                                               | Está en                                                                                      |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                       |
-| Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/`, `app/api/salidas`            |
+| Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/Ideas.tsx`, `app/api/salidas`   |
 | Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `chroma.ts` (`leerEspectro`, 0107)                               |
 | Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                         |
 | La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`            |
@@ -71,7 +71,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Decir que la canción vive en este navegador            | `features/songs/EnEsteNavegador.tsx` (0118)                                                  |
 | La escala de una tonalidad, y cómo se lee              | `state/workspace.ts` (`escalaDeLaTonalidad`), `state/session-store.ts` (`selectEscala`)      |
 | El recorrido de la primera visita                      | `features/tour/` (`tramos.ts`, `seguir.ts`), `state/recorrido.ts`                            |
-| Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `learn/use-en-linea.ts`                                |
+| Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `state/use-en-linea.ts`                                |
 | Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)     |
 | Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136) |
 | Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                   |
@@ -79,30 +79,30 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                            |
 | Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                               |
 
-**`/componer` es un banco de trabajo de áreas** con tres espacios, tres maneras de escribir la misma canción: `Tocando`, `Escribir` y `Ensayar`. **Se entra por `Escribir` con solo la canción abierta** ([adr/0109](docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/profesor`, `/afinar`, `/planes` con `/planes/[plan]`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
+**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se entra por `Escribir` con solo la canción abierta** ([adr/0109](docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/profesor`, `/afinar`, `/planes` con `/planes/[plan]`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
 
 ## La documentación, y qué contesta cada fichero
 
 Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqué.**
 
-| Fichero                        | Contesta                                                                |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests            |
-| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»              |
-| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces         |
-| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular               |
-| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico               |
-| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen          |
-| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                           |
-| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                  |
-| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                |
-| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API               |
-| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar     |
-| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                  |
-| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar   |
-| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron        |
-| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                 |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento cincuenta y dos |
+| Fichero                        | Contesta                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests             |
+| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»               |
+| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces          |
+| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular                |
+| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico                |
+| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen           |
+| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                            |
+| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                   |
+| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                 |
+| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API                |
+| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar      |
+| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                   |
+| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar    |
+| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron         |
+| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                  |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento cincuenta y tres |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 

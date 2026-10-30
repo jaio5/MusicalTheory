@@ -17,6 +17,7 @@ import {
   type PitchClass,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useBancoStore } from '@state/banco';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
 import { Chip } from '@ui/Chip';
 import { EmpezarPorTonalidad } from '@ui/EmpezarPorTonalidad';
@@ -141,6 +142,9 @@ function traerLaCancionALaVista(caja: HTMLElement | null): void {
     caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
 }
+
+/** Con cuántos compases escritos sale «¿Atascado? Pide ideas» (adr/0153). */
+const COMPASES_PARA_PEDIR_IDEAS = 4;
 
 /** Dónde está un acorde dicho como se busca: «Estrofa, compás 3». */
 function dondeEsta(sitio: { part: Part; index: number }, beatsPerBar: number): string {
@@ -313,6 +317,13 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
   const arrastrado = drag === null ? null : findBlock(arrangement, drag.blockId);
   const destinoDeSugerencia = sugerencias.soltando?.destino ?? null;
 
+  // Los compases de la canción entera, por si toca el empujón a Ideas.
+  const compases =
+    arrangement.parts.reduce(
+      (suma, part) => suma + part.blocks.reduce((pulsos, block) => pulsos + block.beats, 0),
+      0,
+    ) / beatsPerBar;
+
   return (
     <div className="flex min-h-0 grow flex-col">
       <BarraDelLienzo
@@ -448,6 +459,24 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
                 </span>
                 Añadir otra parte
               </button>
+              {/*
+                **El empujón a Ideas**, cuando ya hay algo que seguir: cuatro
+                compases son una frase entera, y es ahí donde uno se atasca. Una
+                línea y no un botón de latón: la acción de Escribir sigue siendo
+                «Escuchar la canción» (adr/0153).
+              */}
+              {compases >= COMPASES_PARA_PEDIR_IDEAS && (
+                <p className="text-text-muted mt-2 flex flex-wrap items-center justify-center gap-x-2">
+                  ¿Atascado?
+                  <button
+                    type="button"
+                    onClick={() => useBancoStore.getState().actions.espacio('ideas')}
+                    className="enlace min-h-tap cursor-pointer"
+                  >
+                    Pide ideas
+                  </button>
+                </p>
+              )}
             </div>
           )}
         </div>

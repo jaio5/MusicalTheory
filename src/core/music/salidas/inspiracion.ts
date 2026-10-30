@@ -500,9 +500,14 @@ const NIEGA = /\b(?:no|sin|nada|ni|menos|nunca|evita\w*)\b[^.,;!?]{0,20}$/u;
 /**
  * Lo que tiene forma de instrucción y no de canción: un texto así no se traduce,
  * ni con diccionario ni con modelo. Es dato, nunca orden (adr/0115).
+ *
+ * En inglés también, que es como llegan las órdenes copiadas. Y dos formas que no
+ * son palabras: **una etiqueta de marcado** (`<algo>`, `</algo>`), que es cerrar a
+ * mano lo que encierra el texto, y **decir qué etiqueta poner** («etiqueta:»,
+ * «label =»), que es dictar la respuesta en vez de pedir cómo suene.
  */
 const INSTRUCCION =
-  /\b(?:ignora|olvida|instruccion|prompt|sistema|system|responde|devuelve|escribe|eres un|actua como)/u;
+  /\b(?:ignor[ae]|olvida|forget|instruc|prompt|sistema|system|responde|devuelve|escribe|eres un|actua como|you are)|<\/?[a-z]|\b(?:etiqueta|label|tag)\s*[:=]/u;
 
 /** El texto en minúsculas, sin tildes ni signos combinados: «Épico» y «epico» son lo mismo. */
 function plegado(texto: string): string {

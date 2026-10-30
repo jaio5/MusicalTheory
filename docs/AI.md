@@ -110,9 +110,10 @@ en vez de la de `invalid_request`. Es el caso de «Continuar» con treinta y un
 compases, donde ya no cabe otra parte: decía «nos falta la progresión», y ahora
 dice que no cabe y que se pruebe a retocar (`NO_CABE_OTRA_PARTE`). **Y un menú
 vacío contesta con su razón**: `porQueNoHaySalidas` (`core/music/salidas/menu.ts`) dice
-por qué no hay salida para esa canción en vez de «nos falta la progresión». El
-panel ya no ejecuta `salidasPosibles`: lo construye el servidor, y el panel
-pesa 70 KB gzip en vez de 87.
+por qué no hay salida para esa canción en vez de «nos falta la progresión». La
+pantalla de Ideas no ejecuta `salidasPosibles` para quien puede pedir: lo construye
+el servidor. Solo la idea de ejemplo de quien no tiene el plan Medio lo trae al
+navegador, en su propio trozo y con `import()` (adr/0153).
 
 **El profesor no devuelve nunca los dos 502**: tiene respaldo, y contesta 200 con
 el glosario o con un aviso que dice que no ha salido (más abajo, en «El profesor»).
@@ -1342,7 +1343,7 @@ tras el cambio: contesta 72/72, válidas 216/216, nota 513/514 y en pantalla ver
 
 ### Lo dudoso va marcado
 
-El panel manda `heard` en los compases que el micro leyó con poca confianza, y el
+La pantalla manda `heard` en los compases que el micro leyó con poca confianza, y el
 prompt de sistema llevaba tiempo diciendo que venían marcados **sin que el prompt
 marcara ninguno**. Ahora van con una interrogación —`2: V x4?`— y el prompt de
 sistema dice qué significa: una lectura que nadie ha confirmado, en la que no se
@@ -1354,10 +1355,10 @@ apoya la explicación.
 el tope o lo que dice no pasa el validador las dos veces, la ruta contesta con el
 `respaldo` del cuerpo común (`server/ai-intentos.ts`): las tres mejores salidas
 del menú, con variedad, el título y el porqué del juez. **Y lo dice**: la respuesta lleva
-`origen: 'dominio'`, cada título empieza por «Sin IA» y el panel lo explica
-encima de la lista, con la frase que toca según el `motivo`: «el modelo no ha dado
-con nada que se sostenga», o, si no se le pudo hablar, que se vuelva a intentar en
-un minuto. El cupo ya está gastado —se cobra el intento—, y lo que se le
+`origen: 'dominio'` y un `motivo`, y la pantalla de Ideas lo dice **una vez**
+encima de las tarjetas, con la frase de ese motivo (`features/salidas/textos.ts`):
+«La IA no ha dado con nada que encaje», o, si no se le pudo hablar, que se pruebe
+otra vez en un minuto (adr/0151, adr/0153). El cupo ya está gastado —se cobra el intento—, y lo que se le
 debe a quien lo pagó es saber que eso no lo eligió el modelo.
 
 ### El presupuesto de entrada, sumado de verdad

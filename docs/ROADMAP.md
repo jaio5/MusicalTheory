@@ -305,7 +305,7 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   en vez de a una pantalla de la aplicación que lo diga. Por qué pasa no está
   investigado (la precarga de las pantallas es de
   [adr/0120](./adr/0120-la-primera-visita-no-se-mueve-y-cada-pantalla-trae-lo-suyo.md));
-  `features/learn/use-en-linea.ts` ya sabe si hay red.
+  `state/use-en-linea.ts` ya sabe si hay red.
 - **Texto a 12 px que no es rótulo**: la regla ya lo vigila
   ([adr/0142](./adr/0142-menos-chapa.md)), y la lista de excepciones de
   `screens/coherencia.test.ts` está vacía: no hay ninguna y un fichero nuevo con

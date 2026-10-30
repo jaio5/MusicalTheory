@@ -38,6 +38,10 @@ describe('las teclas del banco', () => {
     expect(useBancoStore.getState().espacio).toBe('escribir');
 
     await userEvent.keyboard('3');
+    expect(useBancoStore.getState().espacio).toBe('ideas');
+
+    // En el orden de la fila: Ideas entra entre Escribir y Ensayar (adr/0153).
+    await userEvent.keyboard('4');
     expect(useBancoStore.getState().espacio).toBe('ensayar');
   });
 

@@ -15,6 +15,7 @@ import {
   type CapturedChord,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useBancoStore } from '@state/banco';
 import { useSessionStore } from '@state/session-store';
 
 import { ArrangeCanvas } from './ArrangeCanvas';
@@ -264,6 +265,27 @@ describe('montar', () => {
     expect(screen.getByRole('heading', { name: /Para empezar/ })).toBeInTheDocument();
     await userEvent.click(propuestas()[0]!);
     expect(screen.getByRole('heading', { name: /Después de Estrofa/ })).toBeInTheDocument();
+  });
+});
+
+/**
+ * **El empujón a Ideas**: con cuatro compases ya hay una frase que seguir, y es
+ * ahí donde uno se atasca. Antes, no; y no es latón (adr/0153).
+ */
+describe('¿atascado?', () => {
+  it('sale con cuatro compases, no antes, y lleva a Ideas', async () => {
+    conTonalidad();
+    useBancoStore.setState({ espacio: 'escribir' });
+    render(<ArrangeCanvas />);
+
+    for (let i = 0; i < 3; i += 1) {
+      await userEvent.click(propuestas()[0]!);
+    }
+    expect(screen.queryByRole('button', { name: 'Pide ideas' })).not.toBeInTheDocument();
+
+    await userEvent.click(propuestas()[0]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Pide ideas' }));
+    expect(useBancoStore.getState().espacio).toBe('ideas');
   });
 });
 

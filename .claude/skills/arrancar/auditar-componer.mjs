@@ -188,6 +188,18 @@ const ESCENARIOS = [
     },
   },
   {
+    // El cuarto espacio (adr/0153): una columna de lectura sin raíl. Sin cuenta,
+    // que es como entra la sonda: el formulario entero y el botón de entrar.
+    nombre: 'ideas',
+    cuenta: 'Con la cancion escrita, pidiendo ideas',
+    montar: async (page, log) => {
+      await ponerTonalidad(page, log);
+      await pulsar(page, 'Escribir', log);
+      await ponerAcordes(page, log);
+      await pulsar(page, 'Ideas', log);
+    },
+  },
+  {
     nombre: 'ensayar',
     cuenta: 'Con la cancion escrita, listo para ensayarla',
     montar: async (page, log) => {

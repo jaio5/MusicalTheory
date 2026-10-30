@@ -8,7 +8,7 @@ import { lazy, useEffect, type ComponentType, type LazyExoticComponent } from 'r
  * Se entra por `Escribir` con el área de abajo cerrada
  * ([adr/0109](../../../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)),
  * así que el lienzo va en el paquete de entrada y lo que llega después es lo
- * demás: tocando, el ensayo, el mástil y los tres paneles de abajo. Estuvo al
+ * demás: tocando, ideas, el ensayo, el mástil y los dos paneles de abajo. Estuvo al
  * revés —el ADR 0058 se escribió cuando se entraba por `Tocando`— y quien volvía
  * veía tres pantallas seguidas: la vacía, «Abriendo el lienzo…» y el lienzo.
  *
@@ -20,7 +20,7 @@ const CARGAS = {
   tocando: () => import('@features/arrange/TocarParaEscribir'),
   ensayo: () => import('@features/arrange/Ensayo'),
   mastil: () => import('@features/fretboard/FretboardPanel'),
-  salidas: () => import('@features/salidas/SalidasPanel'),
+  ideas: () => import('@features/salidas/Ideas'),
   canciones: () => import('@features/songs/SongsPanel'),
   sesiones: () => import('@features/sessions/SessionsPanel'),
 } as const;
@@ -54,7 +54,7 @@ export const TocarParaEscribir = diferido(CARGAS.tocando, 'TocarParaEscribir');
 export const Ensayo = diferido(CARGAS.ensayo, 'Ensayo');
 export const FretboardPanel = diferido(CARGAS.mastil, 'FretboardPanel');
 export const RotulosDelMastil = diferido(CARGAS.mastil, 'RotulosDelMastil');
-export const SalidasPanel = diferido(CARGAS.salidas, 'SalidasPanel');
+export const Ideas = diferido(CARGAS.ideas, 'Ideas');
 export const SongsPanel = diferido(CARGAS.canciones, 'SongsPanel');
 export const SessionsPanel = diferido(CARGAS.sesiones, 'SessionsPanel');
 

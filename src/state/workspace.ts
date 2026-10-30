@@ -48,7 +48,7 @@ interface PinnedKey {
  * **vienen repartidos de fábrica** para quien no quiere montarse nada, y quien
  * quiera los mueve y se le recuerdan.
  */
-export type EspacioDeTrabajo = 'tocando' | 'escribir' | 'ensayar';
+export type EspacioDeTrabajo = 'tocando' | 'escribir' | 'ideas' | 'ensayar';
 
 /** Las áreas que se pueden plegar a su tira. La de abajo se cierra, no se pliega. */
 export type AreaPlegable = 'izquierda' | 'derecha' | 'camino';
@@ -97,6 +97,10 @@ export const REPARTOS_DE_FABRICA: Readonly<Record<EspacioDeTrabajo, RepartoDeAre
   escribir: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
   // Ensayando no se decide nada: se toca lo que hay. Todo lo demás estorba.
   ensayar: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
+  // Ideas no tiene áreas: es una columna de lectura y no pinta el raíl
+  // (adr/0153). Lleva su reparto porque cada espacio tiene el suyo, y así un
+  // atajo de plegar pulsado ahí no le cambia el reparto a otro.
+  ideas: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
 };
 
 export const DEFAULT_BANCO: BancoLayout = {
@@ -273,13 +277,14 @@ function parseBanco(raw: unknown): BancoLayout {
     repartos: {
       tocando: parseReparto(repartos['tocando'], REPARTOS_DE_FABRICA.tocando),
       escribir: parseReparto(repartos['escribir'], REPARTOS_DE_FABRICA.escribir),
+      ideas: parseReparto(repartos['ideas'], REPARTOS_DE_FABRICA.ideas),
       ensayar: parseReparto(repartos['ensayar'], REPARTOS_DE_FABRICA.ensayar),
     },
   };
 }
 
 function esEspacio(raw: unknown): raw is EspacioDeTrabajo {
-  return raw === 'tocando' || raw === 'escribir' || raw === 'ensayar';
+  return raw === 'tocando' || raw === 'escribir' || raw === 'ideas' || raw === 'ensayar';
 }
 
 const PLEGABLES: readonly AreaPlegable[] = ['izquierda', 'derecha', 'camino'];

@@ -23,10 +23,15 @@ import type { AreaPlegable, EspacioDeTrabajo } from './workspace';
  * puede cambiar de espacio. Se mira dónde está el foco, no qué se teclea.
  */
 
+/**
+ * En el orden de la fila: Ideas entra entre Escribir y Ensayar, y Ensayar pasa
+ * al `4` (adr/0153). Un número que no sigue a la fila hay que aprendérselo.
+ */
 const ESPACIOS: Readonly<Record<string, EspacioDeTrabajo>> = {
   '1': 'tocando',
   '2': 'escribir',
-  '3': 'ensayar',
+  '3': 'ideas',
+  '4': 'ensayar',
 };
 
 const LADOS: Readonly<Record<string, AreaPlegable>> = {
@@ -38,7 +43,8 @@ const LADOS: Readonly<Record<string, AreaPlegable>> = {
 export const ATAJOS = {
   tocando: '1',
   escribir: '2',
-  ensayar: '3',
+  ideas: '3',
+  ensayar: '4',
   izquierda: '[',
   derecha: ']',
   devolver: '\\',

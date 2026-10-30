@@ -39,6 +39,13 @@ vi.mock('@features/arrange/ArrangeCanvas', async () => {
   };
 });
 
+// Ideas también, por lo mismo: la pantalla de verdad la prueba `Ideas.test.tsx`, y
+// aquí lo que se mira es dónde se monta y qué se quita al entrar (adr/0153).
+vi.mock('./componer/diferidos', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  Ideas: () => 'Aquí van las ideas',
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {} }),
   usePathname: () => '/componer',
@@ -564,7 +571,7 @@ describe('La fila de mandos de arriba', () => {
     render(<ComposeScreen />);
     const grupo = screen.getByRole('group', { name: 'Espacio de trabajo' });
 
-    for (const nombre of ['Tocando', 'Escribir', 'Ensayar']) {
+    for (const nombre of ['Tocando', 'Escribir', 'Ideas', 'Ensayar']) {
       const boton = within(grupo).getByRole('button', { name: nombre });
       const texto = [...boton.childNodes].find((nodo) => nodo.nodeType === Node.TEXT_NODE);
       expect(texto?.textContent).toBe(nombre);
@@ -1099,7 +1106,7 @@ describe('Lo que llega en diferido', () => {
     conTonalidad();
     render(<ComposeScreen />);
 
-    for (const nombre of ['Mástil', 'Salidas', 'Canciones', 'Sesiones']) {
+    for (const nombre of ['Mástil', 'Canciones', 'Sesiones']) {
       await userEvent.click(
         within(screen.getByRole('region', { name: 'Qué se ve' })).getByRole('button', {
           name: nombre,
@@ -1711,25 +1718,65 @@ describe('Un solo buscador de acordes', () => {
 });
 
 /**
- * Salidas sin plan **lleva a su versión gratis**: «A dónde ir», en el mismo
- * sitio. Era solo un candado.
+ * **Ideas es el cuarto espacio** (adr/0153): una columna de lectura, sin raíl ni
+ * áreas, y «Salidas» ya no está entre lo que se abre abajo.
  */
-describe('Salidas sin plan', () => {
-  it('lleva a «a donde ir», que se abre con lo de abajo cerrado', async () => {
+describe('El espacio de ideas', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('va entre escribir y ensayar, con su atajo, y lleva su marca para el recorrido', () => {
+    render(<ComposeScreen />);
+    const grupo = screen.getByRole('group', { name: 'Espacio de trabajo' });
+
+    const nombres = within(grupo)
+      .getAllByRole('button')
+      .map((boton) => boton.getAttribute('aria-label'));
+    expect(nombres).toEqual(['Tocando', 'Escribir', 'Ideas', 'Ensayar']);
+    const ideas = within(grupo).getByRole('button', { name: 'Ideas' });
+    expect(ideas).toHaveAttribute('aria-keyshortcuts', '3');
+    expect(ideas.closest('[data-tour="componer-ideas"]')).not.toBeNull();
+  });
+
+  it('se abre sin raíl ni áreas, y salidas ya no está entre lo de abajo', async () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
-    useBancoStore.getState().actions.espacio('escribir');
-    act(() => useBancoStore.getState().actions.abrirAbajo('salidas'));
+    render(<ComposeScreen />);
+    expect(
+      within(screen.getByRole('region', { name: 'Qué se ve' })).queryByRole('button', {
+        name: 'Salidas',
+      }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+
+    expect(screen.getByText('Aquí van las ideas')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Qué se ve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Escuchar la canción' })).not.toBeInTheDocument();
+  });
+
+  /**
+   * En un teléfono «Más» abre áreas, y Ideas no las pinta: lo que se pide desde
+   * ahí se ve en Escribir. Sin esto el toque cambiaba un estado invisible.
+   */
+  it('en un telefono, lo que se abre desde «Más» lleva a escribir', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })),
+    );
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    act(() => useBancoStore.getState().actions.espacio('ideas'));
     render(<ComposeScreen />);
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Abrir «A dónde ir»' }, LO_DIFERIDO),
-    );
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Acorde' }));
+    expect(useBancoStore.getState().espacio).toBe('escribir');
+    expect(useBancoStore.getState().areaEnElMovil).toBe('acorde');
 
-    expect(screen.queryByRole('region', { name: 'Salidas' })).not.toBeInTheDocument();
-    const camino = screen.getByRole('region', { name: 'A dónde ir' });
-    await waitFor(() =>
-      expect(within(camino).getAllByRole('button')).toContain(document.activeElement),
-    );
+    act(() => useBancoStore.getState().actions.espacio('ideas'));
+    fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Canciones' }));
+    expect(useBancoStore.getState().espacio).toBe('escribir');
+    expect(selectReparto(useBancoStore.getState()).abajo).toBe('canciones');
   });
 });
 

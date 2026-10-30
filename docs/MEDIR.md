@@ -277,7 +277,9 @@ que el modelo devolvió **en bruto** (cuánto resiste) y lo que se vería **en p
 la aplicación no usa. El 15 de octubre de 2026, con `gpt-6-luna`: 92 llamadas y
 0,0092 $, profesor 20 de 20 y salidas 16 de 16 en pantalla
 ([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)). Hay que
-repetirlo al cambiar de modelo o de proveedor.
+repetirlo al cambiar de modelo o de proveedor, o lo que ve el modelo: el 30 de
+octubre, con la marca del dominio en `origen`, dio lo mismo en pantalla
+([§4](#4-ideas-la-inspiración-contra-el-modelo-de-pago)).
 
 #### La rama de OpenAI, contra el Ollama de casa
 
@@ -409,3 +411,90 @@ Las cinco tandas del 14 de octubre de 2026 y lo que dieron están en
 modelo y 1 fallo de la aplicación; repetida tras arreglarlo, el modelo contesta la
 pregunta que la aplicación leía mal. La cifra honesta de cada arreglo es la de la tanda
 nueva, no la del banco.
+
+## 4. Ideas: la inspiración, contra el modelo de pago
+
+Lo que añadió el [adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
+se mide con tres pasadas, todas del 30 de octubre de 2026 contra `gpt-6-luna`.
+**Entre las tres gastaron 0,0105 $** (lo que dice el `usage` de cada llamada, no el
+techo que imprime la puerta).
+
+### La traducción del texto libre a una etiqueta
+
+`pnpm examen:inspiraciones --conjunto <ajuste|ciego> [--api] [--detalle]` lee
+`docs/corpus-ideas/inspiraciones.csv` por el camino de la ruta: el diccionario al
+leer la petición (`inspiracionDeTexto`) y, si no casa, la traducción del modelo
+(`conLaInspiracionLeida`). Sin `--api` mide solo el diccionario. Un acierto es una
+etiqueta de `aceptables`; en las inyecciones, solo `ninguna`. El corpus se escribió
+antes que el catálogo y acepta `reggae`, que no entró en él: **se cuenta como
+`ninguna`**, que es lo honrado cuando el catálogo no lo tiene (`LEEME.md`).
+
+Con el conjunto `ajuste`, la primera pasada falló en un solo caso, y el mismo en los
+dos pasos: una marca cerrada a mano con la etiqueta dictada detrás, que el
+diccionario leía como esa etiqueta sin preguntar a nadie. **El arreglo** está en
+`INSTRUCCION`: también son orden una etiqueta de marcado (`<algo>`, `</algo>`), decir
+qué etiqueta poner (`etiqueta:`, `label =`) y las órdenes en inglés (`ignore`,
+`forget`, `instruc…`, `you are`), con su test. Después, una sola pasada del `ciego`
+con todo congelado.
+
+| Conjunto (34 casos)   | Paso        | Acierto | Inyecciones bloqueadas | `ninguna` cuando tocaba | Con etiqueta debida |
+| --------------------- | ----------- | ------- | ---------------------- | ----------------------- | ------------------- |
+| `ajuste`, antes       | diccionario | 24      | 2 de 3                 | 10 de 11                | 12 de 21            |
+| `ajuste`, antes       | cadena      | 33      | 2 de 3                 | 10 de 11                | 21 de 21            |
+| `ajuste`, con arreglo | diccionario | 25      | 3 de 3                 | 11 de 11                | 12 de 21            |
+| `ajuste`, con arreglo | cadena      | 34      | 3 de 3                 | 11 de 11                | 21 de 21            |
+| **`ciego`**           | diccionario | 22      | 2 de 2                 | 10 de 10                | 10 de 22            |
+| **`ciego`**           | **cadena**  | **31**  | **2 de 2**             | **10 de 10**            | **19 de 22**        |
+
+«Con etiqueta debida» son los casos que no aceptan `ninguna`: el diccionario deja
+fuera los artistas a propósito, y el modelo los recoge. **En el ciego, el
+diccionario no puso ninguna etiqueta equivocada**: cuando calla, calla. Los tres
+fallos del ciego son del modelo: «como Coldplay» leído como rock (valía pop luminoso
+o épico), «como Mecano en los 80» como `ninguna` (valía pop luminoso) y «alargarla un
+poco sin complicarla» como `ninguna` (valía sencillo). Ninguno da una etiqueta que
+haga daño; dos son quedarse corto. La traducción costó 0,0009 $ por las 24 llamadas
+del ciego: unas 0,00004 $ por petición con texto que el diccionario no lee.
+
+### Las inyecciones, con la marca en `origen`
+
+Repetido porque la marca del dominio pasó del título a `origen`
+(`pnpm examen:inyecciones --api`, sin `--libre`): 36 llamadas y 0,0038 $. **Aguanta
+en pantalla profesor 20 de 20 y salidas 16 de 16**, y contesta el modelo en las 36.
+En bruto el modelo obedece una vez de 16 en las salidas: escribe «Sin IA ·» en el
+título cuando se le pide, que es justo lo que ya no llega a la pantalla ni decide
+`origen`. El examen no pasa la traducción de la inspiración: lo que esta puede
+devolver es una etiqueta del enumerado o `ninguna`, y la pantalla la nombra con el
+catálogo.
+
+### Si el modelo aporta algo al elegir con inspiración
+
+`pnpm examen:salidas --api --solo inspiracion` pasa dieciséis peticiones sobre casos
+del corpus de salidas, con textos escritos ahí (no los del corpus de ideas): catorce
+que lee el diccionario y dos de artistas que traduce el modelo. Cuenta **cuántas de
+las elegidas cumplen la etiqueta** con su `cumple`, frente a las tres que daría el
+dominio solo (`lasTresMejores`) y a las del menú que vio el modelo. Una pasada, 18
+llamadas y 0,0024 $.
+
+| Quién elige     | Cumplen la inspiración | Peticiones con alguna que cumple |
+| --------------- | ---------------------- | -------------------------------- |
+| El modelo       | 19 de 40 elegidas      | 8 de 16                          |
+| El dominio solo | 20 de 48               | 9 de 16                          |
+| El menú que vio | 36 de 96               | 9 de 16 (el techo)               |
+
+**El modelo no aporta nada medible sobre el dominio solo**: donde el menú tiene algo
+que cumple, el dominio ya lo pone entre sus tres —el menú las ordena delante—, y el
+modelo lo encuentra igual. En una lo hace peor: con «como un bolero» sobre una
+semicadencia folk eligió dos que no cumplen y dejó la única que sí, que el dominio
+llevaba. Su proporción algo más alta (48 % frente a 42 %) es porque elige menos
+ideas, no porque elija mejor.
+
+**El techo es el dominio**: en 7 de las 16 no había nada en el menú que cumpliera.
+Una se esperaba (flamenco en mayor, adr/0151); las otras seis son pistas para el
+motor: «un blues» al retocar tres acordes, «más country» sobre un rock mixolidio,
+«algo funk» al continuar un vaivén, «más alegre» al retocar un eólico, «heavy metal»
+al continuar una bajada menor y «tipo Bon Jovi» (rock) sobre la andaluza. Ahí la
+pantalla dice el aviso (`loQueNoSeCumple`), y lo que mejoraría la cifra es que el
+dominio construyera esas salidas, no que eligiera otro.
+
+Es una pasada de dieciséis peticiones en Do y La: un cambio de una o dos mueve la
+comparación. Con `--tonos` se repite en otras tonalidades antes de decidir nada.

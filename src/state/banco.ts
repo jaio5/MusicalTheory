@@ -42,10 +42,11 @@ import {
  * Los editores que caben abajo. El orden es el de la fila de pestañas.
  *
  * Un reparto guardado puede traer uno que ya no está —«grabar», que pasó a ser
- * un papel de la toma (adr/0056), o «ideas», retirada (adr/0066)—, y por eso se
- * lee con `conEditorValido`: lo que no está aquí se abre cerrado.
+ * un papel de la toma (adr/0056), «ideas», retirada (adr/0066), o «salidas», que
+ * se fue a su propio espacio (adr/0153)—, y por eso se lee con `conEditorValido`:
+ * lo que no está aquí se abre cerrado.
  */
-const EDITORES_DE_ABAJO = ['mastil', 'salidas', 'canciones', 'sesiones'] as const;
+const EDITORES_DE_ABAJO = ['mastil', 'canciones', 'sesiones'] as const;
 
 export type EditorDeAbajo = (typeof EDITORES_DE_ABAJO)[number];
 
@@ -87,7 +88,7 @@ export interface BancoState {
    * visita, no cómo quieres encontrarte la pantalla mañana.
    *
    * Vive aquí y no en la pantalla porque la cambia también quien no es ella:
-   * Salidas sin plan lleva a «A dónde ir», y en un teléfono eso es cambiar de
+   * Ideas sin plan lleva a «A dónde ir», y en un teléfono eso es cambiar de
    * pestaña.
    */
   readonly areaEnElMovil: AreaEnElMovil;
@@ -114,12 +115,13 @@ export interface BancoState {
     /** Enseña esa área en un teléfono. Donde hay banco no cambia nada. */
     verEnElMovil(area: AreaEnElMovil): void;
     /**
-     * Lleva a «A dónde ir»: la despliega en el banco, la enseña en un teléfono y
-     * cierra el área de abajo.
+     * Lleva a «A dónde ir», en Escribir: la despliega en el banco, la enseña en
+     * un teléfono y cierra el área de abajo.
      *
-     * Es la salida de Salidas sin plan: lo que pide es la versión gratis de lo
-     * mismo, y quedarse con las dos abiertas dejaba «A dónde ir» sin alto —con
-     * el área de abajo abierta pierde su suelo— justo cuando se iba a mirar.
+     * Es la salida de Ideas sin plan: lo que pide es la versión gratis de lo
+     * mismo. Va a Escribir porque Ideas no tiene áreas (adr/0153), y cierra la de
+     * abajo porque con ella abierta «A dónde ir» pierde su suelo justo cuando se
+     * iba a mirar.
      */
     irADondeIr(): void;
   };
@@ -127,7 +129,7 @@ export interface BancoState {
 
 /** El reparto del espacio en el que se está. */
 export const selectReparto = (state: BancoState): RepartoDeAreas =>
-  /* v8 ignore start -- los tres espacios tienen su reparto desde que se crea el almacen */
+  /* v8 ignore start -- los cuatro espacios tienen su reparto desde que se crea el almacen */
   state.repartos[state.espacio] ?? REPARTOS_DE_FABRICA[state.espacio];
 /* v8 ignore stop */
 
@@ -173,6 +175,7 @@ export const useBancoStore = create<BancoState>()((set, get) => {
             // cerrada en vez de dejarla abierta y vacía.
             tocando: conEditorValido(banco.repartos.tocando),
             escribir: conEditorValido(banco.repartos.escribir),
+            ideas: conEditorValido(banco.repartos.ideas),
             ensayar: conEditorValido(banco.repartos.ensayar),
           },
         });
@@ -220,6 +223,9 @@ export const useBancoStore = create<BancoState>()((set, get) => {
       },
 
       irADondeIr() {
+        if (get().espacio !== 'escribir') {
+          get().actions.espacio('escribir');
+        }
         const { plegadas } = selectReparto(get());
         cambiar({ abajo: null, plegadas: plegadas.filter((otra) => otra !== 'camino') });
         set({ areaEnElMovil: 'camino' });

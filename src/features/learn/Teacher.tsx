@@ -20,7 +20,7 @@ import {
   type TeacherAnswer,
   type TeacherErrorCode,
 } from './teacher-contract';
-import { useEnLinea } from './use-en-linea';
+import { useEnLinea } from '@state/use-en-linea';
 
 /**
  * Sin red la pregunta no sale de este aparato, y decirlo como «no hemos podido

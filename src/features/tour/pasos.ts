@@ -9,7 +9,7 @@
  *
  * **Eran veintiún pasos seguidos, en un diálogo modal**, que navegaba solo de
  * pantalla en pantalla y tapaba la aplicación antes de que se hubiera visto
- * nada: «Bienvenida · 1 de 21». Ahora son cinco, repartidos donde hacen falta,
+ * nada: «Bienvenida · 1 de 21». Ahora son seis, repartidos donde hacen falta,
  * y ninguno bloquea
  * ([adr/0108](../../../docs/adr/0108-el-recorrido-sale-por-pantallas.md)).
  *
@@ -81,11 +81,22 @@ export const PASOS: readonly Paso[] = [
   {
     id: 'componer-espacios',
     tramo: 'componer',
-    titulo: 'Tres maneras de escribirla',
+    titulo: 'Cuatro maneras de llevarla',
     texto:
       'Escribir es por donde se empieza; Tocando apunta lo que suena por el micro, que ayuda pero duda con los acordes. Ensayar te la hace tocar contra el metrónomo y te dice cómo ha ido.',
     objetivo: '[data-tour="componer-espacios"]',
-    nombre: 'los tres espacios de trabajo',
+    nombre: 'los espacios de trabajo',
+  },
+  {
+    // Aparte de los espacios porque es el que no se encuentra solo: estaba en el
+    // raíl con el nombre «Salidas» y nadie sabía qué hacía (adr/0153).
+    id: 'componer-ideas',
+    tramo: 'componer',
+    titulo: 'Si te atascas, pide ideas',
+    texto:
+      'Le cuentas qué tenías pensado y cómo quieres que suene, y te propone dos o tres maneras de seguir con sus acordes y su tablatura. Las escuchas y te quedas con la que te guste.',
+    objetivo: '[data-tour="componer-ideas"]',
+    nombre: 'el espacio de ideas',
   },
   {
     id: 'afinar-afinador',

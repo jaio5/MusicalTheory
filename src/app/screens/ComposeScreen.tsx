@@ -56,9 +56,9 @@ import {
   Abriendo,
   Ensayo,
   FretboardPanel,
+  Ideas,
   precargar,
   RotulosDelMastil,
-  SalidasPanel,
   SessionsPanel,
   SongsPanel,
   TocarParaEscribir,
@@ -118,15 +118,6 @@ const EDITORES: readonly Editor[] = [
     aSuProporcion: true,
     rotulos: RotulosDelMastil,
   },
-  // Salidas es la única de abajo que pregunta al modelo y gasta una petición
-  // del cupo; las ideas, que también lo hacían, se retiraron (adr/0066).
-  {
-    id: 'salidas',
-    name: 'Salidas',
-    Icono: IconoSalidas,
-    render: SalidasPanel,
-    precargar: () => precargar('salidas'),
-  },
   // Canciones antes que Sesiones porque no son lo mismo y se confunden: una
   // canción se guarda a propósito y con nombre, y una sesión es el rastro de lo
   // que se tocó. Lo que se busca a menudo va primero.
@@ -147,17 +138,19 @@ const EDITORES: readonly Editor[] = [
 ];
 
 /**
- * Los espacios de trabajo: **tres maneras de escribir la misma canción**.
+ * Los espacios de trabajo: **cuatro entradas a la misma canción**.
  *
- * En el orden en que se hace una canción: se toca, se escribe y se ensaya
- * ([adr/0034](../../../docs/adr/0034-tres-maneras-de-escribir-la-misma-cancion.md)),
- * aunque se entre por `Escribir` ([adr/0109](../../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)):
- * el orden de los atajos `1`, `2` y `3` no cambia con la puerta. No son vistas
+ * En el orden en que se hace una canción: se toca, se escribe, se pide ayuda y se
+ * ensaya ([adr/0034](../../../docs/adr/0034-tres-maneras-de-escribir-la-misma-cancion.md),
+ * [adr/0153](../../../docs/adr/0153-ideas-es-un-espacio-de-componer.md)), aunque se
+ * entre por `Escribir` ([adr/0109](../../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)):
+ * los atajos `1` a `4` siguen a la fila y no a la puerta. No son vistas
  * distintas de la canción: son entradas distintas a la misma.
  */
 const ESPACIOS = [
   { id: 'tocando', name: 'Tocando', Icono: IconoMicro, atajo: ATAJOS.tocando },
   { id: 'escribir', name: 'Escribir', Icono: IconoComponer, atajo: ATAJOS.escribir },
+  { id: 'ideas', name: 'Ideas', Icono: IconoSalidas, atajo: ATAJOS.ideas },
   { id: 'ensayar', name: 'Ensayar', Icono: IconoTocar, atajo: ATAJOS.ensayar },
 ] as const;
 
@@ -322,8 +315,9 @@ function cerrarPanel(id: string): void {
  *   desde el acorde que tienes. Es lo único que crece cuando crece la pantalla.
  * - **Derecha: lo que hay seleccionado.** El acorde con sus formas, y lo que se
  *   está oyendo.
- * - **Abajo: un área con selector de tipo.** Mástil, salidas, canciones o
- *   sesiones.
+ * - **Abajo: un área con selector de tipo.** Mástil, canciones o sesiones.
+ *
+ * **Ideas no tiene áreas**: es una columna de lectura, sin raíl (adr/0153).
  *
  * **Y por debajo de `lg` no hay banco de trabajo**, y no se disimula: las áreas
  * se apilan en una columna. Divisores que se arrastran con el dedo es lo que
@@ -361,7 +355,7 @@ export function ComposeScreen() {
    */
   const hayBanco = useHayBanco();
   const traerALaVista = useTraerALaVista();
-  // En el almacén y no aquí: Salidas sin plan también la cambia (`irADondeIr`).
+  // En el almacén y no aquí: Ideas sin plan también la cambia (`irADondeIr`).
   const areaMovil = useBancoStore((state) => state.areaEnElMovil);
 
   /**
@@ -520,7 +514,7 @@ export function ComposeScreen() {
    * mástil, las salidas, las canciones y las sesiones al pie. Siete mandos en
    * cuatro bordes de la pantalla, y entre la franja y la bandeja, ciento cinco
    * píxeles de alto que no enseñaban nada. En el banco es un raíl a la
-   * izquierda; en un teléfono, la lista de «Más». Las mismas siete cosas en los
+   * izquierda; en un teléfono, la lista de «Más». Las mismas cosas en los
    * dos, en el mismo orden: las tres áreas y, debajo de una raya, lo de abajo.
    */
   const raíl = (
@@ -579,6 +573,17 @@ export function ComposeScreen() {
   );
 
   /**
+   * **Ideas no tiene áreas** (adr/0153): lo que se abre desde «Más» se ve en
+   * Escribir, y pedirlo desde Ideas es ir allí. Sin esto, «Acorde» o «Canciones»
+   * cambiaban un estado que esa pantalla no pinta, y el toque no hacía nada.
+   */
+  const salirDeIdeas = () => {
+    if (espacio === 'ideas') {
+      accionesDelBanco.espacio('escribir');
+    }
+  };
+
+  /**
    * Lo mismo que el raíl, en un teléfono: la lista de «Más».
    *
    * Aquí van además la tonalidad, que en estrecho no tiene columna, y las dos
@@ -614,6 +619,7 @@ export function ComposeScreen() {
             <Chip
               key={id}
               onClick={() => {
+                salirDeIdeas();
                 accionesDelBanco.verEnElMovil(id);
                 cerrarPanel(idMas);
               }}
@@ -638,6 +644,7 @@ export function ComposeScreen() {
           <Chip
             key={candidato.id}
             onClick={() => {
+              salirDeIdeas();
               accionesDelBanco.abrirAbajo(candidato.id);
               cerrarPanel(idMas);
             }}
@@ -758,33 +765,44 @@ export function ComposeScreen() {
                   role="group"
                   aria-label="Espacio de trabajo"
                   data-tour="componer-espacios"
-                  onPointerOver={() => precargar('tocando', 'ensayo')}
-                  onFocus={() => precargar('tocando', 'ensayo')}
+                  onPointerOver={() => precargar('tocando', 'ensayo', 'ideas')}
+                  onFocus={() => precargar('tocando', 'ensayo', 'ideas')}
                 >
-                  {ESPACIOS.map((candidato) => (
-                    <Chip
-                      key={candidato.id}
-                      onClick={() => accionesDelBanco.espacio(candidato.id)}
-                      pressed={espacio === candidato.id && (hayBanco || areaMovil === 'arreglo')}
-                      tone="quiet"
-                      tamano="compacto"
-                      ariaLabel={candidato.name}
-                      atajo={candidato.atajo}
-                      className="max-sm:px-2"
-                    >
-                      {/*
-                      **En un teléfono, el nombre y no el icono.** Iban solo los
-                      iconos, y lo que asomaba eran tres dibujos que nadie sabía
-                      nombrar —el de en medio es el mismo que «Componer» en la
-                      barra de abajo—. Son el concepto central de la pantalla
-                      (adr/0034).
-                    */}
-                      <span className="max-md:hidden">
-                        <candidato.Icono />
+                  {ESPACIOS.map((candidato) => {
+                    const pestana = (
+                      <Chip
+                        key={candidato.id}
+                        onClick={() => accionesDelBanco.espacio(candidato.id)}
+                        pressed={espacio === candidato.id && (hayBanco || areaMovil === 'arreglo')}
+                        tone="quiet"
+                        tamano="compacto"
+                        ariaLabel={candidato.name}
+                        atajo={candidato.atajo}
+                        className="max-sm:px-2"
+                      >
+                        {/*
+                        **En un teléfono, el nombre y no el icono.** Iban solo los
+                        iconos, y lo que asomaba eran tres dibujos que nadie sabía
+                        nombrar —el de en medio es el mismo que «Componer» en la
+                        barra de abajo—. Son el concepto central de la pantalla
+                        (adr/0034).
+                      */}
+                        <span className="max-md:hidden">
+                          <candidato.Icono />
+                        </span>
+                        {candidato.name}
+                      </Chip>
+                    );
+                    // Ideas lleva su marca para el recorrido, que la señala aparte:
+                    // es la que no se encuentra sin que nadie la enseñe (adr/0153).
+                    return candidato.id === 'ideas' ? (
+                      <span key={candidato.id} className="flex" data-tour="componer-ideas">
+                        {pestana}
                       </span>
-                      {candidato.name}
-                    </Chip>
-                  ))}
+                    ) : (
+                      pestana
+                    );
+                  })}
                 </span>
 
                 {/* **Una raya entre los espacios y el metrónomo.** Tenían la misma
@@ -924,53 +942,72 @@ export function ComposeScreen() {
           velo, y la primera pintura no cambia al hidratar (adr/0083). */}
       {/* El raíl y el banco, uno al lado del otro: el raíl ocupa el alto
           entero, también el del área de abajo, que también se abre desde él. */}
-      <div className="flex min-h-0 grow">
-        {hayBanco && raíl}
-        <div className="flex min-h-0 min-w-0 grow flex-col">
+      {espacio === 'ideas' ? (
+        /* **Ideas es una columna de lectura, sin raíl ni áreas** (adr/0153): lo
+           que se pide y lo que vuelve es lo principal, y repartirlo con el lienzo
+           lo dejaba en una franja del 28 % debajo de todo. Se desplaza entera; lo
+           ganado al usar una idea sale encima, como en los otros espacios. */
+        <>
           <div
-            className="flex min-h-0 grow flex-col overflow-y-auto inert:opacity-50 inert:saturate-50 lg:flex-row lg:overflow-hidden"
+            className="flex min-h-0 grow flex-col overflow-y-auto inert:opacity-50 inert:saturate-50"
             inert={tapadoPorLaRueda}
           >
-            {/* **Plegada no deja tira**: se vuelve a abrir desde el raíl, que es
+            <Suspense fallback={<Abriendo que="las ideas" />}>
+              <Ideas />
+            </Suspense>
+          </div>
+          <div className="relative shrink-0">
+            <GananciaAlComponer gain={composeGain} onDismiss={dismissComposeGain} />
+          </div>
+        </>
+      ) : (
+        <div className="flex min-h-0 grow">
+          {hayBanco && raíl}
+          <div className="flex min-h-0 min-w-0 grow flex-col">
+            <div
+              className="flex min-h-0 grow flex-col overflow-y-auto inert:opacity-50 inert:saturate-50 lg:flex-row lg:overflow-hidden"
+              inert={tapadoPorLaRueda}
+            >
+              {/* **Plegada no deja tira**: se vuelve a abrir desde el raíl, que es
             el único sitio donde viven las áreas cerradas (adr/0150). */}
-            {!plegadaIzquierda && (
-              <Area
-                titulo="Tonalidad"
-                icono={<IconoAfinar />}
-                onPlegar={cerrarYVolver('izquierda', () => accionesDelBanco.plegar('izquierda'))}
-                atajo={ATAJOS.izquierda}
-                medida={medidaDe('izquierda', izquierda, 'ancho')}
-                className="border-border hidden lg:flex lg:w-[var(--banco-izquierda)] lg:shrink-0 lg:border-r"
-              >
-                <div className="flex flex-col items-center gap-2 p-3 [&>*]:shrink-0">
-                  <KeyPanel compact />
-                  <p className="text-text-muted text-center">
-                    {activeKey === null
-                      ? 'Pulsa una tonalidad para empezar'
-                      : keyName(activeKey.tonic, activeKey.mode)}
-                  </p>
-                  <Settings />
-                </div>
-              </Area>
-            )}
+              {!plegadaIzquierda && (
+                <Area
+                  titulo="Tonalidad"
+                  icono={<IconoAfinar />}
+                  onPlegar={cerrarYVolver('izquierda', () => accionesDelBanco.plegar('izquierda'))}
+                  atajo={ATAJOS.izquierda}
+                  medida={medidaDe('izquierda', izquierda, 'ancho')}
+                  className="border-border hidden lg:flex lg:w-[var(--banco-izquierda)] lg:shrink-0 lg:border-r"
+                >
+                  <div className="flex flex-col items-center gap-2 p-3 [&>*]:shrink-0">
+                    <KeyPanel compact />
+                    <p className="text-text-muted text-center">
+                      {activeKey === null
+                        ? 'Pulsa una tonalidad para empezar'
+                        : keyName(activeKey.tonic, activeKey.mode)}
+                    </p>
+                    <Settings />
+                  </div>
+                </Area>
+              )}
 
-            {/* El divisor solo existe si hay algo que repartir: plegada, el área es
+              {/* El divisor solo existe si hay algo que repartir: plegada, el área es
             una tira fija y arrastrarla no significaría nada. */}
-            {!plegadaIzquierda && (
-              <Divisor
-                orientacion="vertical"
-                valor={izquierda}
-                min={TOPES_DEL_BANCO.izquierda.min}
-                max={TOPES_DEL_BANCO.izquierda.max}
-                etiqueta="Ancho de la tonalidad"
-                onCambio={(rem) => accionesDelBanco.mover('izquierda', rem)}
-                onArrastrar={(rem) => arrastrar('izquierda', rem)}
-                onDevolver={() => accionesDelBanco.devolver('izquierda')}
-                className="hidden lg:block"
-              />
-            )}
+              {!plegadaIzquierda && (
+                <Divisor
+                  orientacion="vertical"
+                  valor={izquierda}
+                  min={TOPES_DEL_BANCO.izquierda.min}
+                  max={TOPES_DEL_BANCO.izquierda.max}
+                  etiqueta="Ancho de la tonalidad"
+                  onCambio={(rem) => accionesDelBanco.mover('izquierda', rem)}
+                  onArrastrar={(rem) => arrastrar('izquierda', rem)}
+                  onDevolver={() => accionesDelBanco.devolver('izquierda')}
+                  className="hidden lg:block"
+                />
+              )}
 
-            {/* El centro: lo único que crece cuando crece la pantalla.
+              {/* El centro: lo único que crece cuando crece la pantalla.
 
             `min-w-0` no es decoración. Un hijo de `flex` tiene `min-width: auto`,
             que es el ancho de su contenido, y aquí dentro hay una barra larga
@@ -980,7 +1017,7 @@ export function ComposeScreen() {
             queda en ciento sesenta píxeles y su texto sale cortado por el borde
             derecho. Se vio en una captura, no midiendo: la medida solo lo enseña
             cuando la barra está en su versión larga. */}
-            {/*
+              {/*
           Esta caja lleva **dos** áreas dentro —el arreglo y «a dónde ir»—, y
           apilada se enseña de una en una con pestañas.
 
@@ -989,142 +1026,142 @@ export function ComposeScreen() {
           teléfono, la pestaña dejaba **una pantalla en negro**. Medido: la
           región existía, con su lista dentro, en una caja de 0×0.
         */}
-            {/* `max-lg:` y no `hidden` a secas: así el banco no tiene que esperar a
+              {/* `max-lg:` y no `hidden` a secas: así el banco no tiene que esperar a
             JavaScript para saber que esto no se esconde, y el teléfono tampoco
             para saber que sí. */}
-            <div
-              className={`flex min-h-0 min-w-0 grow flex-col ${
-                areaMovil === 'acorde' ? 'max-lg:hidden' : ''
-              }`}
-            >
-              <Area
-                titulo={
-                  espacio === 'tocando' ? 'Tocando' : espacio === 'ensayar' ? 'Ensayo' : 'Arreglo'
-                }
-                icono={
-                  espacio === 'tocando' ? (
-                    <IconoMicro />
-                  ) : espacio === 'ensayar' ? (
-                    <IconoTocar />
-                  ) : (
-                    <IconoComponer />
-                  )
-                }
-                // **Se desplaza solo mientras el mástil está abierto.** Fuera de
-                // eso no se desplaza y por eso necesita suelo: lo que no le quepa
-                // al lienzo se recorta y deja su barra sin alcanzar.
-                //
-                // Con el mástil delante, lo que no le quepa al arreglo se alcanza
-                // desplazándolo, que es la diferencia entre ceder y cortar. **Pero
-                // ya no cede por debajo de su suelo**: cedía hasta ocho rem y, con
-                // las cinco áreas abiertas, la canción se quedaba en 128 px de 900
-                // —un 14 %— debajo de un cajón de «a dónde ir» de 384. El que cede
-                // ahora es ese cajón, que se desplaza por dentro y no esconde nada.
-                scroll={cediendoAlMastil}
-                sinCabecera={!hayBanco}
-                sola={arregloSolo}
-                cabeceraSoloEnElBanco
-                // Suelo, porque es lo único que no se desplaza por dentro: lo que
-                // no le quepa al lienzo se recorta y deja su barra sin alcanzar.
-                // Diez rem en el banco —es lo que deja sitio al área de abajo para
-                // que el mástil se lea—, y **veintiséis apiladas**: ahí el alto no
-                // lo reparte nadie, cada área toma el suyo, y sin suelo el arreglo
-                // se quedaba en una rendija con la partitura cortada mientras el
-                // acorde de debajo se llevaba media pantalla.
-                // Suelo también apilado: con pestañas solo se ve un área, así que
-                // puede pedir alto, y quien se desplaza es la columna. Sin él, el
-                // lienzo se quedaba en ochenta píxeles con su barra fuera.
-                // **El suelo de escritorio era mentira y lo dice la medida.** Decía
-                // diez rem, y con ese alto al arreglo no le caben sus propios
-                // mandos: la fila de «Qué poner ahora» y un botón se quedaban
-                // cortados. Barriendo alturas contra la sonda de medidas, lo que
-                // necesita para no cortarse nada son 220 px por debajo de 1280 —la
-                // barra se parte en más filas cuanto más estrecho— y 170 por
-                // encima. Van catorce y once rem, que es lo medido redondeado hacia
-                // arriba, **también con el mástil abierto**: el tope del mástil
-                // (`FretboardPanel`) descuenta este suelo, así que no compiten.
-                //
-                // **Salvo en una ventana baja**, por debajo de 700 px de alto: ahí
-                // no caben los dos —a 1024×600 con todo abierto quedan 421 px— y el
-                // mástil, si cede él, se queda en 104 px con letras de 5,8, que no se
-                // leen. Cede el arreglo hasta seis rem —lo justo para que «A dónde
-                // ir» conserve su cabecera de 44, que si no queda fuera de alcance—:
-                // de todos modos solo enseñaba su barra, y su canción se alcanza
-                // desplazando. 96 + 44 + 277 del mástil son los 417 de los 421.
-                className={`min-h-[26rem] grow lg:min-h-56 xl:min-h-44 lg:[@media(max-height:699px)]:min-h-24 ${
-                  areaMovil === 'arreglo' ? '' : 'max-lg:hidden'
+              <div
+                className={`flex min-h-0 min-w-0 grow flex-col ${
+                  areaMovil === 'acorde' ? 'max-lg:hidden' : ''
                 }`}
               >
-                {activeKey === null ? (
-                  // `my-auto` en el hijo y no `justify-center` aquí, que es la regla
-                  // de la casa: centrar en la caja que se desplaza saca lo que no
-                  // cabe por los dos lados y deja la mitad de arriba fuera de
-                  // alcance.
+                <Area
+                  titulo={
+                    espacio === 'tocando' ? 'Tocando' : espacio === 'ensayar' ? 'Ensayo' : 'Arreglo'
+                  }
+                  icono={
+                    espacio === 'tocando' ? (
+                      <IconoMicro />
+                    ) : espacio === 'ensayar' ? (
+                      <IconoTocar />
+                    ) : (
+                      <IconoComponer />
+                    )
+                  }
+                  // **Se desplaza solo mientras el mástil está abierto.** Fuera de
+                  // eso no se desplaza y por eso necesita suelo: lo que no le quepa
+                  // al lienzo se recorta y deja su barra sin alcanzar.
                   //
-                  // **Y solo en el banco.** En un teléfono, centrado, el bloque
-                  // bajaba mientras llegaba el HTML: cada trozo que entraba lo hacía
-                  // crecer y el margen automático lo recolocaba, y la pantalla daba
-                  // un salto antes de hidratar. Arriba no salta, y en un teléfono
-                  // arriba es donde se mira.
-                  <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-                    <div className="lg:my-auto" data-tour="componer-empezar">
-                      <EmpezarPorTonalidad />
+                  // Con el mástil delante, lo que no le quepa al arreglo se alcanza
+                  // desplazándolo, que es la diferencia entre ceder y cortar. **Pero
+                  // ya no cede por debajo de su suelo**: cedía hasta ocho rem y, con
+                  // las cinco áreas abiertas, la canción se quedaba en 128 px de 900
+                  // —un 14 %— debajo de un cajón de «a dónde ir» de 384. El que cede
+                  // ahora es ese cajón, que se desplaza por dentro y no esconde nada.
+                  scroll={cediendoAlMastil}
+                  sinCabecera={!hayBanco}
+                  sola={arregloSolo}
+                  cabeceraSoloEnElBanco
+                  // Suelo, porque es lo único que no se desplaza por dentro: lo que
+                  // no le quepa al lienzo se recorta y deja su barra sin alcanzar.
+                  // Diez rem en el banco —es lo que deja sitio al área de abajo para
+                  // que el mástil se lea—, y **veintiséis apiladas**: ahí el alto no
+                  // lo reparte nadie, cada área toma el suyo, y sin suelo el arreglo
+                  // se quedaba en una rendija con la partitura cortada mientras el
+                  // acorde de debajo se llevaba media pantalla.
+                  // Suelo también apilado: con pestañas solo se ve un área, así que
+                  // puede pedir alto, y quien se desplaza es la columna. Sin él, el
+                  // lienzo se quedaba en ochenta píxeles con su barra fuera.
+                  // **El suelo de escritorio era mentira y lo dice la medida.** Decía
+                  // diez rem, y con ese alto al arreglo no le caben sus propios
+                  // mandos: la fila de «Qué poner ahora» y un botón se quedaban
+                  // cortados. Barriendo alturas contra la sonda de medidas, lo que
+                  // necesita para no cortarse nada son 220 px por debajo de 1280 —la
+                  // barra se parte en más filas cuanto más estrecho— y 170 por
+                  // encima. Van catorce y once rem, que es lo medido redondeado hacia
+                  // arriba, **también con el mástil abierto**: el tope del mástil
+                  // (`FretboardPanel`) descuenta este suelo, así que no compiten.
+                  //
+                  // **Salvo en una ventana baja**, por debajo de 700 px de alto: ahí
+                  // no caben los dos —a 1024×600 con todo abierto quedan 421 px— y el
+                  // mástil, si cede él, se queda en 104 px con letras de 5,8, que no se
+                  // leen. Cede el arreglo hasta seis rem —lo justo para que «A dónde
+                  // ir» conserve su cabecera de 44, que si no queda fuera de alcance—:
+                  // de todos modos solo enseñaba su barra, y su canción se alcanza
+                  // desplazando. 96 + 44 + 277 del mástil son los 417 de los 421.
+                  className={`min-h-[26rem] grow lg:min-h-56 xl:min-h-44 lg:[@media(max-height:699px)]:min-h-24 ${
+                    areaMovil === 'arreglo' ? '' : 'max-lg:hidden'
+                  }`}
+                >
+                  {activeKey === null ? (
+                    // `my-auto` en el hijo y no `justify-center` aquí, que es la regla
+                    // de la casa: centrar en la caja que se desplaza saca lo que no
+                    // cabe por los dos lados y deja la mitad de arriba fuera de
+                    // alcance.
+                    //
+                    // **Y solo en el banco.** En un teléfono, centrado, el bloque
+                    // bajaba mientras llegaba el HTML: cada trozo que entraba lo hacía
+                    // crecer y el margen automático lo recolocaba, y la pantalla daba
+                    // un salto antes de hidratar. Arriba no salta, y en un teléfono
+                    // arriba es donde se mira.
+                    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+                      <div className="lg:my-auto" data-tour="componer-empezar">
+                        <EmpezarPorTonalidad />
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  /* Cediendo, el área se desplaza y **lo de dentro necesita un alto
+                  ) : (
+                    /* Cediendo, el área se desplaza y **lo de dentro necesita un alto
                 que defender**: el lienzo es una columna con `min-h-0`, así que
                 sin esto se encogía a cero y el panel de «Qué poner ahora» salía
                 entero fuera de la pantalla. Con el suelo puesto aquí, lo que no
                 cabe se alcanza desplazando el área.
                 Sin ceder no estorba: `contents` lo saca de la maqueta. */
-                  <div
-                    className={
-                      cediendoAlMastil
-                        ? 'flex min-h-[22rem] w-full min-w-0 flex-col lg:min-h-[20rem]'
-                        : 'contents'
-                    }
-                  >
-                    {espacio === 'escribir' ? (
-                      // El lienzo va en el paquete de entrada: es por donde se entra
-                      // (adr/0109). Los otros dos llegan después (adr/0058).
-                      <ArrangeCanvas />
-                    ) : (
-                      <Suspense
-                        fallback={
-                          <Abriendo que={espacio === 'ensayar' ? 'el ensayo' : 'tocando'} />
-                        }
-                      >
-                        {espacio === 'ensayar' ? (
-                          <Ensayo />
-                        ) : (
-                          <TocarParaEscribir
-                            onEscrito={() => accionesDelBanco.espacio('escribir')}
-                          />
-                        )}
-                      </Suspense>
-                    )}
-                  </div>
-                )}
-              </Area>
+                    <div
+                      className={
+                        cediendoAlMastil
+                          ? 'flex min-h-[22rem] w-full min-w-0 flex-col lg:min-h-[20rem]'
+                          : 'contents'
+                      }
+                    >
+                      {espacio === 'escribir' ? (
+                        // El lienzo va en el paquete de entrada: es por donde se entra
+                        // (adr/0109). Los otros dos llegan después (adr/0058).
+                        <ArrangeCanvas />
+                      ) : (
+                        <Suspense
+                          fallback={
+                            <Abriendo que={espacio === 'ensayar' ? 'el ensayo' : 'tocando'} />
+                          }
+                        >
+                          {espacio === 'ensayar' ? (
+                            <Ensayo />
+                          ) : (
+                            <TocarParaEscribir
+                              onEscrito={() => accionesDelBanco.espacio('escribir')}
+                            />
+                          )}
+                        </Suspense>
+                      )}
+                    </div>
+                  )}
+                </Area>
 
-              {/* A dónde ir, debajo del arreglo y a lo ancho del centro: es lo que se
+                {/* A dónde ir, debajo del arreglo y a lo ancho del centro: es lo que se
               mira **mientras** se escribe, no una consulta aparte. De alto fijo y
               con su propio desplazamiento, para que la lista no le robe sitio a
               la canción por venir larga. */}
-              {activeKey !== null && (hayBanco ? !plegadoElCamino : areaMovil === 'camino') && (
-                <Area
-                  titulo="A dónde ir"
-                  icono={<IconoTocar />}
-                  onPlegar={
-                    hayBanco
-                      ? cerrarYVolver('camino', () => accionesDelBanco.plegar('camino'))
-                      : undefined
-                  }
-                  pliegue="horizontal"
-                  sinCabecera={!hayBanco}
-                  cabeceraSoloEnElBanco
-                  /*
+                {activeKey !== null && (hayBanco ? !plegadoElCamino : areaMovil === 'camino') && (
+                  <Area
+                    titulo="A dónde ir"
+                    icono={<IconoTocar />}
+                    onPlegar={
+                      hayBanco
+                        ? cerrarYVolver('camino', () => accionesDelBanco.plegar('camino'))
+                        : undefined
+                    }
+                    pliegue="horizontal"
+                    sinCabecera={!hayBanco}
+                    cabeceraSoloEnElBanco
+                    /*
                 Pide trece rem, pero **cede**: al abrir el área de abajo el alto
                 no da para todos, y lo que no puede encogerse es el arreglo. Esta
                 lista se desplaza por dentro, así que perder altura aquí no
@@ -1177,95 +1214,95 @@ export function ComposeScreen() {
                 1024×600. Lo que el cajón pierde se alcanza desplazándolo; lo que
                 el arreglo perdía era la canción.
               */
-                  className={
-                    abajo !== null
-                      ? 'border-border min-h-11 shrink basis-52 border-t max-lg:grow'
-                      : 'border-border shrink basis-52 border-t max-lg:grow [@media(max-height:659px)_and_(min-width:1100px)]:min-h-64 [@media(min-height:1040px)]:min-h-[30rem] [@media(min-height:660px)_and_(max-height:779px)]:min-h-56 [@media(min-height:780px)_and_(max-height:899px)]:min-h-72 [@media(min-height:900px)_and_(max-height:1039px)]:min-h-96'
-                  }
-                >
-                  {/* Lo que cabe en un bloque entra en la canción, al final de la
+                    className={
+                      abajo !== null
+                        ? 'border-border min-h-11 shrink basis-52 border-t max-lg:grow'
+                        : 'border-border shrink basis-52 border-t max-lg:grow [@media(max-height:659px)_and_(min-width:1100px)]:min-h-64 [@media(min-height:1040px)]:min-h-[30rem] [@media(min-height:660px)_and_(max-height:779px)]:min-h-56 [@media(min-height:780px)_and_(max-height:899px)]:min-h-72 [@media(min-height:900px)_and_(max-height:1039px)]:min-h-96'
+                    }
+                  >
+                    {/* Lo que cabe en un bloque entra en la canción, al final de la
                   última parte, que es donde encaja una propuesta
                   ([adr/0032](../../../docs/adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
                   Sin partes todavía se crea una: poner el primer acorde es lo
                   que crea la primera parte en todo el resto de la pantalla. */}
-                  {/* Sin su buscador escribiendo: el lienzo trae el suyo, «Escribe un
+                    {/* Sin su buscador escribiendo: el lienzo trae el suyo, «Escribe un
                   acorde», y dos campos para lo mismo a la vista no ayudan a
                   ninguno (adr/0118). */}
-                  <NextChords onPoner={ponerEnLaCancion} buscador={espacio !== 'escribir'} />
+                    <NextChords onPoner={ponerEnLaCancion} buscador={espacio !== 'escribir'} />
+                  </Area>
+                )}
+              </div>
+
+              {!plegadaDerecha && activeKey !== null && (
+                <Divisor
+                  orientacion="vertical"
+                  valor={derecha}
+                  min={TOPES_DEL_BANCO.derecha.min}
+                  max={TOPES_DEL_BANCO.derecha.max}
+                  sentido={-1}
+                  etiqueta="Ancho del acorde"
+                  onCambio={(rem) => accionesDelBanco.mover('derecha', rem)}
+                  onArrastrar={(rem) => arrastrar('derecha', rem)}
+                  onDevolver={() => accionesDelBanco.devolver('derecha')}
+                  className="hidden lg:block"
+                />
+              )}
+
+              {activeKey !== null && (hayBanco ? !plegadaDerecha : areaMovil === 'acorde') && (
+                <Area
+                  titulo="Acorde"
+                  icono={<IconoMastil />}
+                  onPlegar={
+                    hayBanco
+                      ? cerrarYVolver('derecha', () => accionesDelBanco.plegar('derecha'))
+                      : undefined
+                  }
+                  atajo={hayBanco ? ATAJOS.derecha : undefined}
+                  medida={hayBanco ? medidaDe('derecha', derecha, 'ancho') : undefined}
+                  sinCabecera={!hayBanco}
+                  cabeceraSoloEnElBanco
+                  // Apilada tiene tope: es una consulta, no el trabajo, y sin él se
+                  // llevaba más alto que la propia canción.
+                  className="border-border border-t max-lg:grow lg:w-[var(--banco-derecha)] lg:shrink-0 lg:border-t-0 lg:border-l"
+                >
+                  {/* Arriba lo que has elegido tú, abajo lo que estás tocando. Cada
+                cosa tiene su sitio fijo, así que al soltar las cuerdas nada se
+                mueve: solo cambia el rótulo de «Suena» a «Último». */}
+                  {/* Con la canción en blanco y nada probado, el acorde no tiene qué
+                enseñar: su «Elige el primer acorde» era el segundo de tres vacíos
+                en la misma pantalla. Manda el del lienzo, que es donde se escribe;
+                debajo se queda el micro, que es una oferta y no un vacío. */}
+                  {(hayCancion || hayAcordeProbado) && (
+                    <>
+                      <CurrentChord />
+                      <Voicings />
+                    </>
+                  )}
+                  {/* Y lo que se oye también entra en la canción, no en el camino:
+                tocar un acorde y quedárselo es componer. */}
+                  <HeardChord onPoner={ponerEnLaCancion} />
                 </Area>
               )}
             </div>
 
-            {!plegadaDerecha && activeKey !== null && (
+            {/* Sin divisor para el mástil: su alto sale de su proporción, y un mando
+        que no mueve nada es peor que no tenerlo. */}
+            {editor !== null && editor.aSuProporcion !== true && (
               <Divisor
-                orientacion="vertical"
-                valor={derecha}
-                min={TOPES_DEL_BANCO.derecha.min}
-                max={TOPES_DEL_BANCO.derecha.max}
+                orientacion="horizontal"
+                valor={alto}
+                min={TOPES_DEL_BANCO.alto.min}
+                max={TOPES_DEL_BANCO.alto.max}
                 sentido={-1}
-                etiqueta="Ancho del acorde"
-                onCambio={(rem) => accionesDelBanco.mover('derecha', rem)}
-                onArrastrar={(rem) => arrastrar('derecha', rem)}
-                onDevolver={() => accionesDelBanco.devolver('derecha')}
+                etiqueta={`Alto de ${editor.name}`}
+                onCambio={(rem) => accionesDelBanco.mover('alto', rem)}
+                onArrastrar={(rem) => arrastrar('alto', rem)}
+                onDevolver={() => accionesDelBanco.devolver('alto')}
                 className="hidden lg:block"
               />
             )}
 
-            {activeKey !== null && (hayBanco ? !plegadaDerecha : areaMovil === 'acorde') && (
-              <Area
-                titulo="Acorde"
-                icono={<IconoMastil />}
-                onPlegar={
-                  hayBanco
-                    ? cerrarYVolver('derecha', () => accionesDelBanco.plegar('derecha'))
-                    : undefined
-                }
-                atajo={hayBanco ? ATAJOS.derecha : undefined}
-                medida={hayBanco ? medidaDe('derecha', derecha, 'ancho') : undefined}
-                sinCabecera={!hayBanco}
-                cabeceraSoloEnElBanco
-                // Apilada tiene tope: es una consulta, no el trabajo, y sin él se
-                // llevaba más alto que la propia canción.
-                className="border-border border-t max-lg:grow lg:w-[var(--banco-derecha)] lg:shrink-0 lg:border-t-0 lg:border-l"
-              >
-                {/* Arriba lo que has elegido tú, abajo lo que estás tocando. Cada
-                cosa tiene su sitio fijo, así que al soltar las cuerdas nada se
-                mueve: solo cambia el rótulo de «Suena» a «Último». */}
-                {/* Con la canción en blanco y nada probado, el acorde no tiene qué
-                enseñar: su «Elige el primer acorde» era el segundo de tres vacíos
-                en la misma pantalla. Manda el del lienzo, que es donde se escribe;
-                debajo se queda el micro, que es una oferta y no un vacío. */}
-                {(hayCancion || hayAcordeProbado) && (
-                  <>
-                    <CurrentChord />
-                    <Voicings />
-                  </>
-                )}
-                {/* Y lo que se oye también entra en la canción, no en el camino:
-                tocar un acorde y quedárselo es componer. */}
-                <HeardChord onPoner={ponerEnLaCancion} />
-              </Area>
-            )}
-          </div>
-
-          {/* Sin divisor para el mástil: su alto sale de su proporción, y un mando
-        que no mueve nada es peor que no tenerlo. */}
-          {editor !== null && editor.aSuProporcion !== true && (
-            <Divisor
-              orientacion="horizontal"
-              valor={alto}
-              min={TOPES_DEL_BANCO.alto.min}
-              max={TOPES_DEL_BANCO.alto.max}
-              sentido={-1}
-              etiqueta={`Alto de ${editor.name}`}
-              onCambio={(rem) => accionesDelBanco.mover('alto', rem)}
-              onArrastrar={(rem) => arrastrar('alto', rem)}
-              onDevolver={() => accionesDelBanco.devolver('alto')}
-              className="hidden lg:block"
-            />
-          )}
-
-          {/*
+            {/*
         El aviso de lo ganado, anclado **encima del editor y de la barra**, no
         solo de la barra.
 
@@ -1278,13 +1315,13 @@ export function ComposeScreen() {
         Envolviendo los dos, sale por encima del que esté arriba sin que nadie
         tenga que adivinar cuánto miden. Sigue sin empujar nada: flota.
       */}
-          <div
-            className="relative flex min-h-0 shrink-0 flex-col inert:opacity-50 inert:saturate-50"
-            inert={tapadoPorLaRueda}
-          >
-            <GananciaAlComponer gain={composeGain} onDismiss={dismissComposeGain} />
+            <div
+              className="relative flex min-h-0 shrink-0 flex-col inert:opacity-50 inert:saturate-50"
+              inert={tapadoPorLaRueda}
+            >
+              <GananciaAlComponer gain={composeGain} onDismiss={dismissComposeGain} />
 
-            {/*
+              {/*
           **En un teléfono el mástil es una hoja, no una franja.** Abajo, en su
           área, le tocaba el ancho de la pantalla y su proporción lo dejaba en
           102 px de alto a 390: dianas de 9 px y letras de 6, que es un dibujo
@@ -1294,83 +1331,84 @@ export function ComposeScreen() {
           lado. Lo demás de la bandeja sigue abajo: es texto, y el texto se lee
           en una franja.
         */}
-            {editor !== null && editor.aSuProporcion === true && !hayBanco ? (
-              <HojaDelMastil onCerrar={() => accionesDelBanco.abrirAbajo(null)}>
+              {editor !== null && editor.aSuProporcion === true && !hayBanco ? (
+                <HojaDelMastil onCerrar={() => accionesDelBanco.abrirAbajo(null)}>
+                  <Area
+                    titulo={editor.name}
+                    icono={<editor.Icono />}
+                    scroll={false}
+                    className="min-h-0"
+                    mandos={mandosDelEditor(editor)}
+                    onPlegar={cerrarElEditor(editor)}
+                  >
+                    <div className="flex min-h-0 grow flex-col px-3 pb-2">
+                      <Suspense fallback={<Abriendo que={editor.name.toLowerCase()} />}>
+                        <FretboardPanel hoja />
+                      </Suspense>
+                    </div>
+                  </Area>
+                </HojaDelMastil>
+              ) : null}
+              {editor !== null && (editor.aSuProporcion !== true || hayBanco) && (
                 <Area
                   titulo={editor.name}
                   icono={<editor.Icono />}
-                  scroll={false}
-                  className="min-h-0"
+                  scroll={editor.entero !== true}
+                  // El mástil no: su alto sale de su proporción, y un mando que no
+                  // mueve nada es peor que no tenerlo, igual que su divisor.
+                  medida={
+                    hayBanco && editor.aSuProporcion !== true
+                      ? medidaDe('alto', alto, 'alto')
+                      : undefined
+                  }
+                  // El tope en `vh` manda sobre el alto guardado: en una pantalla baja,
+                  // dieciséis rem guardados en un monitor grande dejan el arreglo sin
+                  // sitio, y el reparto se guarda en rem a propósito.
+                  // **También cede**, y por eso no es `shrink-0`: con el alto guardado
+                  // en un monitor grande, abrirla en un portátil dejaba al arreglo por
+                  // debajo de su suelo y lo de dentro sin alcanzar. Lo que hay aquí
+                  // sabe encogerse —el mástil se ajusta a su caja, lo demás se
+                  // desplaza—, así que ceder no esconde nada.
+                  // **Conserva su alto, y el que cede es el centro.** Cediendo ella, el
+                  // mástil se quedaba en un dibujo de cien píxeles con media franja
+                  // vacía a los lados: se ajusta a su caja, así que una caja aplastada
+                  // da un mástil ilegible. Es lo que este proyecto ya había decidido
+                  // —«perder la mitad de la pantalla mientras está abierto es un precio
+                  // que se paga solo mientras se mira»—, y el tope en `vh` impide que en
+                  // una pantalla baja se lo lleve todo.
+                  // Con proporción propia **no se le da alto: se le deja pedirlo**, y
+                  // el tope es lo único que se le pone. Veintidós rem es lo que hay
+                  // que dejar libre —las dos barras de arriba, la de abajo y el suelo
+                  // del arreglo—, así que el mástil puede crecer hasta llenar su
+                  // ancho sin empujar a la canción por debajo de su suelo ni sacar
+                  // una barra de desplazamiento.
+                  className={
+                    editor.aSuProporcion === true
+                      ? 'border-border flex min-h-0 shrink flex-col border-t max-lg:max-h-[60vh]'
+                      : 'border-border max-h-[60vh] shrink-0 border-t lg:h-[var(--banco-alto)] lg:max-h-[42vh]'
+                  }
                   mandos={mandosDelEditor(editor)}
                   onPlegar={cerrarElEditor(editor)}
                 >
-                  <div className="flex min-h-0 grow flex-col px-3 pb-2">
-                    <Suspense fallback={<Abriendo que={editor.name.toLowerCase()} />}>
-                      <FretboardPanel hoja />
-                    </Suspense>
-                  </div>
-                </Area>
-              </HojaDelMastil>
-            ) : null}
-            {editor !== null && (editor.aSuProporcion !== true || hayBanco) && (
-              <Area
-                titulo={editor.name}
-                icono={<editor.Icono />}
-                scroll={editor.entero !== true}
-                // El mástil no: su alto sale de su proporción, y un mando que no
-                // mueve nada es peor que no tenerlo, igual que su divisor.
-                medida={
-                  hayBanco && editor.aSuProporcion !== true
-                    ? medidaDe('alto', alto, 'alto')
-                    : undefined
-                }
-                // El tope en `vh` manda sobre el alto guardado: en una pantalla baja,
-                // dieciséis rem guardados en un monitor grande dejan el arreglo sin
-                // sitio, y el reparto se guarda en rem a propósito.
-                // **También cede**, y por eso no es `shrink-0`: con el alto guardado
-                // en un monitor grande, abrirla en un portátil dejaba al arreglo por
-                // debajo de su suelo y lo de dentro sin alcanzar. Lo que hay aquí
-                // sabe encogerse —el mástil se ajusta a su caja, lo demás se
-                // desplaza—, así que ceder no esconde nada.
-                // **Conserva su alto, y el que cede es el centro.** Cediendo ella, el
-                // mástil se quedaba en un dibujo de cien píxeles con media franja
-                // vacía a los lados: se ajusta a su caja, así que una caja aplastada
-                // da un mástil ilegible. Es lo que este proyecto ya había decidido
-                // —«perder la mitad de la pantalla mientras está abierto es un precio
-                // que se paga solo mientras se mira»—, y el tope en `vh` impide que en
-                // una pantalla baja se lo lleve todo.
-                // Con proporción propia **no se le da alto: se le deja pedirlo**, y
-                // el tope es lo único que se le pone. Veintidós rem es lo que hay
-                // que dejar libre —las dos barras de arriba, la de abajo y el suelo
-                // del arreglo—, así que el mástil puede crecer hasta llenar su
-                // ancho sin empujar a la canción por debajo de su suelo ni sacar
-                // una barra de desplazamiento.
-                className={
-                  editor.aSuProporcion === true
-                    ? 'border-border flex min-h-0 shrink flex-col border-t max-lg:max-h-[60vh]'
-                    : 'border-border max-h-[60vh] shrink-0 border-t lg:h-[var(--banco-alto)] lg:max-h-[42vh]'
-                }
-                mandos={mandosDelEditor(editor)}
-                onPlegar={cerrarElEditor(editor)}
-              >
-                {/* El relleno del área, y **parte del reparto**: como bloque suelto se
+                  {/* El relleno del área, y **parte del reparto**: como bloque suelto se
               quedaba con su alto natural dentro de una caja más baja, y lo que
               llevaba dentro —el mástil— se salía por abajo sin manera de
               alcanzarlo. */}
-                <div
-                  className={`flex min-h-0 grow flex-col ${
-                    editor.aSuProporcion === true ? 'px-3 pb-2' : 'p-3'
-                  }`}
-                >
-                  <Suspense fallback={<Abriendo que={editor.name.toLowerCase()} />}>
-                    <editor.render />
-                  </Suspense>
-                </div>
-              </Area>
-            )}
+                  <div
+                    className={`flex min-h-0 grow flex-col ${
+                      editor.aSuProporcion === true ? 'px-3 pb-2' : 'p-3'
+                    }`}
+                  >
+                    <Suspense fallback={<Abriendo que={editor.name.toLowerCase()} />}>
+                      <editor.render />
+                    </Suspense>
+                  </div>
+                </Area>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

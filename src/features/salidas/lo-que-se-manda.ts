@@ -100,6 +100,9 @@ export function pasosDeLaParte(parte: Part, pulsosPorCompas: number): SalidaStep
 /**
  * Lo grabado, como viaja: el grado, lo que duró y si el motor dudó.
  *
+ * Lo usa el hueco de Ideas para la canción que se graba o se sube (adr/0153): el
+ * análisis va en el equipo y aquí llegan sus acordes revisados, nunca el sonido.
+ *
  * La confianza y las alternativas se quedan aquí —gastaban tokens sin que nadie
  * las leyera—: de todo eso solo sirve si el compás es dudoso.
  */

@@ -8,11 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pitchClassFromName } from '@core/music';
 import type { Account } from '@core/billing';
 import { AccountProvider } from '@state/account';
+import { useArrangementStore } from '@state/arrangement-store';
 import { useSessionStore } from '@state/session-store';
 
 import { ForgottenForm } from './account/ForgottenForm';
 import { SongsPanel } from './songs/SongsPanel';
-import { SalidasPanel } from './salidas/SalidasPanel';
+import { Ideas } from './salidas/Ideas';
 
 vi.mock('next-auth/react', () => ({
   signIn: vi.fn(),
@@ -59,14 +60,17 @@ function conCuenta(nodo: React.ReactNode) {
   );
 }
 
-/** Con tonalidad y unos compases, que es lo que hace falta para pedir nada. */
+/** Con tonalidad y una parte escrita, que es lo que hace falta para pedir ideas. */
 function componiendo() {
   const A = pitchClassFromName('A');
   const { actions } = useSessionStore.getState();
   actions.reset();
   actions.pinKey({ tonic: A, mode: 'minor' });
-  for (const label of ['i', 'VI', 'III', 'VII']) {
-    actions.pushChord({ symbol: label, label, root: A, notes: [A], why: 'porque sí' });
+  useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
+  const montaje = useArrangementStore.getState().actions;
+  const parte = montaje.addPart('Estrofa');
+  for (const grado of ['i', 'VI', 'III', 'VII'] as const) {
+    montaje.addBlock(parte, grado, 4, null);
   }
 }
 
@@ -86,12 +90,12 @@ afterEach(() => {
 });
 
 describe('las direcciones que se usan de verdad', () => {
-  it('las salidas van a /api/salidas', async () => {
+  it('las ideas van a /api/salidas', async () => {
     componiendo();
     fetchFalso.mockResolvedValue(contesta({ versions: [] }));
-    conCuenta(<SalidasPanel />);
+    conCuenta(<Ideas />);
 
-    await userEvent.click(screen.getByRole('button', { name: /Salidas de esto/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir ideas' }));
 
     await waitFor(() => expect(fetchFalso).toHaveBeenCalled());
     expect(ultima()[0]).toBe('/api/salidas');

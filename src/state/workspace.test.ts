@@ -165,6 +165,13 @@ describe('un reparto guardado con la forma cambiada', () => {
     expect(leer({ espacio: 'inventado', repartos: {} }).espacio).toBe(DEFAULT_BANCO.espacio);
   });
 
+  // Los cuatro que existen se recuerdan, también el último en llegar (adr/0153).
+  it('cada uno de los cuatro espacios se recuerda', () => {
+    for (const espacio of ['tocando', 'escribir', 'ideas', 'ensayar'] as const) {
+      expect(leer({ espacio, repartos: {} }).espacio).toBe(espacio);
+    }
+  });
+
   // Un área plegada que no existe se cae; el resto se queda.
   it('un area plegada inventada se cae', () => {
     const reparto = leer({
