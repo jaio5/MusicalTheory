@@ -1,6 +1,6 @@
 //! La captura nativa: listar las entradas, abrir una y mandar su sonido a la
 //! página por un `Channel`, y cerrarla. Son los tres comandos que la página
-//! puede pedir (`capabilities/entrada-nativa.json`); la otra mitad está en
+//! puede pedir (la capacidad que escribe `build.rs`); la otra mitad está en
 //! `src/audio/native-audio-input.ts` del repositorio. La decisión, en
 //! `docs/adr/0157`.
 //!

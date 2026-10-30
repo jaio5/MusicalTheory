@@ -30,7 +30,7 @@ La envoltura de Tauri (`escritorio/`, [adr/0157](adr/0157-el-escritorio-captura-
 vive en este repositorio pero **se compila en una copia en el disco de Windows**:
 `cargo.exe` sobre `\\wsl.localhost\...` es lento y `cmd.exe` no acepta una ruta
 UNC como directorio de trabajo. `escritorio/sincronizar.sh` copia a
-`C:\Users\javie\caos-escritorio\` con `rsync --delete`: **lo que cambie allí se
+`C:\Users\javie\caos-escritorio\escritorio\` con `rsync --delete`: **lo que cambie allí se
 pierde en la siguiente copia**, así que un `Cargo.lock` nuevo se trae de vuelta a
 mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, en
 `escritorio/LEEME.md`.
@@ -42,9 +42,15 @@ mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, e
   cambia por `postMessage`: esperadas, y por eso el canal da arrays de números y
   no `ArrayBuffer` (`leerPaquete` lee los dos).
 - **Un comando nuevo del programa pide tres sitios**: `generate_handler!` en
-  `main.rs`, su nombre en `build.rs` (que le da el permiso `allow-…`) y el permiso
-  en `capabilities/entrada-nativa.json`. Sin el último, la página no lo alcanza y
-  no lo dice en ningún sitio visible.
+  `main.rs`, su nombre en el manifiesto de `build.rs` (que le da el permiso
+  `allow-…`) y el permiso en la capacidad que escribe el mismo `build.rs`. Sin el
+  último, la página no lo alcanza y no lo dice en ningún sitio visible.
+- **Un release sin `CAOS_URL` no compila, a propósito**: la dirección y el origen
+  de la capacidad se fijan al compilar, y sin ella el programa abriría
+  `localhost:3000` en el equipo de otro. `cargo build --release` y `tauri build`
+  la piden igual; en depuración no cuenta. La copia de `C:` lleva al lado el
+  `package.json` de la raíz porque la versión se lee de `../../package.json`: sin
+  él, `tauri.conf.json` no se entiende.
 - **Un aparato puede mentir sobre su frecuencia**: la M-Track dice 44,1 kHz y da 48. El programa la mide al abrir y manda lo medido (`frecuencia_de_verdad`).
 - **`@tauri-apps/api` solo se importa desde `src/audio/`**, y la versión va fijada
   con la de `tauri` en `Cargo.toml`: si sube una, sube la otra.

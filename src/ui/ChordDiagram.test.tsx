@@ -32,6 +32,12 @@ describe('el diagrama de un acorde', () => {
     expect([...svg.querySelectorAll('text')].map((t) => t.textContent)).toContain('5');
   });
 
+  it('separa los trastes cuando alguno es de dos cifras, para que se pueda leer', () => {
+    render(<ChordDiagram frets={[null, 8, 10, 10, 10, 8]} position={8} label="F" />);
+
+    expect(screen.getByRole('img', { name: 'F: x-8-10-10-10-8' })).toBeInTheDocument();
+  });
+
   it('dibuja la cejilla como una barra cuando la forma la lleva, y no si no', () => {
     const { container, rerender } = render(
       <ChordDiagram

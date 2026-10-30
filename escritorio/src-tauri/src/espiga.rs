@@ -31,7 +31,7 @@ fn pagina() -> String {
     std::env::var("CAOS_ESPIGA_URL")
         .ok()
         .filter(|u| !u.is_empty())
-        .unwrap_or_else(|| "http://localhost:3000/afinar".into())
+        .unwrap_or_else(|| format!("{}/afinar", crate::ORIGEN))
 }
 
 /// La prueba solo existe en las compilaciones de depuración. Una variable de

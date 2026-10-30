@@ -434,15 +434,23 @@ llega a ella sin reinstalar; el programa solo cambia si cambia la captura.
    `target\debug\caos-ordenado.exe`. `cargo test` pasa las pruebas del búfer, del
    paquete y de la frecuencia. Los pasos exactos, en `escritorio/LEEME.md`.
 3. Con `CAOS_ESPIGA=1`, la ventana se prueba sola en `/afinar` y se cierra.
+4. **El instalador**: `CAOS_URL=https://...` y `tauri build` con el CLI 2.12.4
+   instalado en la copia. Sale un `.exe` de NSIS, por usuario, que instala WebView2
+   con su descargador si falta; la versión es la del `package.json` de la raíz.
+
+**La dirección se fija al compilar.** En depuración la ventana abre
+`http://localhost:3000`; en release, la de `CAOS_URL`, que tiene que ser `https` y
+no local, y **sin ella el release no compila**. La capacidad remota sigue al mismo
+origen exacto porque las dos salen de `build.rs`. Cambiar de dominio es, por tanto,
+compilar y repartir otro instalador.
 
 **Lo que falta para dárselo a alguien**, y no se ha hecho:
 
-- **La dirección.** La ventana abre `http://localhost:3000` y la capacidad remota
-  solo admite ese origen. Publicada la web, las dos cambian a la suya, con `https`.
-- **El instalador**: `bundle.active` está en `false` y no se ha usado el CLI de
-  Tauri. Haría un `.exe` de NSIS o un `.msi`.
-- **Firmarlo**: sin firma, SmartScreen lo bloquea y Smart App Control en Windows 11
-  no lo deja abrir. Las opciones y su precio, en
+- **La dirección de verdad.** El instalador se ha construido solo con
+  `https://ejemplo.invalid`, de prueba, y no se ha instalado nunca.
+- **Firmarlo**: sin firma, SmartScreen avisa con «Editor desconocido» y Smart App
+  Control en Windows 11 puede no dejarlo abrir. Falta el certificado; dónde va
+  cuando lo haya, en `escritorio/LEEME.md`, y las opciones y su precio, en
   [PARA-PUBLICAR.md](./PARA-PUBLICAR.md#lo-que-exige-publicar-y-hoy-no-existe).
 - **Actualizarlo**: el plugin `updater` pide su propia firma; casi nada lo
   necesitará, porque la interfaz llega de la web.

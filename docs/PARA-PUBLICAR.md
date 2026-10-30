@@ -164,16 +164,23 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
 
 ## Lo que exige publicar y hoy no existe
 
-- **El programa de escritorio está sin firmar y sin instalador**
+- **El programa de escritorio tiene instalador y está sin firmar**
   ([adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md),
   [DESPLIEGUE.md](./DESPLIEGUE.md#el-escritorio-una-ventana-sobre-la-web-publicada)).
-  Para un particular en España, firmar en Windows es **un certificado OV**
-  (150–300 $ al año, con la clave en un token o un HSM) **o la Microsoft Store**
-  (gratis y sin aviso de SmartScreen desde el primer día, pero pide MSIX o firmar el
-  `.exe` igualmente). Azure Artifact Signing no se da a particulares fuera de EE. UU.
-  y Canadá; el EV ya no quita el aviso antes que el OV. Precios y condiciones según
-  la página de Microsoft leída el 30-10-2026, sin haber comprado nada. **Nada de
-  esto se ha hecho**, y abre `localhost:3000` hasta que la web tenga dirección.
+  `tauri build` hace un NSIS que abre la dirección de `CAOS_URL`, fijada al
+  compilar; se ha construido solo con `https://ejemplo.invalid` y sin instalarlo.
+  **Falta el certificado; con él, se firma así**: su huella en
+  `bundle.windows.certificateThumbprint` de `escritorio/src-tauri/tauri.conf.json`
+  (o un `signCommand` con `signtool` si la clave está en un token), y `tauri build`
+  firma el programa y el instalador. Los pasos, en `escritorio/LEEME.md`. Sin firma,
+  SmartScreen avisa con «Editor desconocido». Para un particular en España, firmar
+  en Windows es **un certificado OV** (150–300 $ al año, con la clave en un token o
+  un HSM) **o la Microsoft Store** (gratis y sin aviso de SmartScreen desde el
+  primer día, pero pide MSIX o firmar el `.exe` igualmente). Azure Artifact Signing
+  no se da a particulares fuera de EE. UU. y Canadá; el EV ya no quita el aviso
+  antes que el OV. Precios y condiciones según la página de Microsoft leída el
+  30-10-2026, sin haber comprado nada. **Falta también la dirección**: el
+  instalador de verdad sale el día que la web tenga la suya.
 
 - **«Descargar mis datos» (`/cuenta#privacidad`) cubre lo que hay en la base**
   ([adr/0139](./adr/0139-descargar-mis-datos.md)); lo que vive solo en el navegador

@@ -1,4 +1,4 @@
-import type { Cejilla } from '@core/instrument';
+import { voicingToText, type Cejilla } from '@core/instrument';
 
 const STRINGS = 6;
 const FRETS = 4;
@@ -37,7 +37,10 @@ export function ChordDiagram({ frets, position, label, cejilla = null }: ChordDi
   // Si el acorde está más arriba del mástil se dibuja una ventana de cuatro
   // trastes y se numera, en vez de pintar doce trastes vacíos.
   const start = position <= 1 ? 1 : position;
-  const text = frets.map((fret) => (fret === null ? 'x' : fret)).join('');
+  // La digitación como en cualquier cancionero, y **separada si hay un traste de
+  // dos cifras**: «x81010108» no se sabe leer, y es lo que oía el lector de
+  // pantalla en las formas de arriba del mástil.
+  const text = voicingToText({ frets });
 
   return (
     <svg

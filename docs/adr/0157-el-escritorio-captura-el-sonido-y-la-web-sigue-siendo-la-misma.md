@@ -34,8 +34,9 @@ añade la captura del sonido.** Solo Windows por ahora.
   paquete por un `Channel` de Tauri: 12 bytes de cabecera (tipo, latencia de
   captura, muestras perdidas) y el sonido en `f32`.
 - **Tres comandos, y la capacidad remota solo con ellos**: `entradas_nativas`,
-  `abrir_entrada(id)` y `cerrar_entrada`, para el origen `http://localhost:3000/*`
-  y nada más (`capabilities/entrada-nativa.json`). El `id` es el `DeviceId` de
+  `abrir_entrada(id)` y `cerrar_entrada`, para el origen que abre la ventana y
+  nada más: `http://localhost:3000/*` en depuración y el de `CAOS_URL` en release
+  (la capacidad la escribe `escritorio/src-tauri/build.rs`). El `id` es el `DeviceId` de
   `cpal`, estable entre arranques, y es lo que se guarda como micrófono elegido.
 - **La CSP de `src/proxy.ts` no se toca.** `connect-src 'self'` no deja a la
   página hacer `fetch` a `http://ipc.localhost`, y Tauri cae solo a `postMessage`
@@ -113,10 +114,15 @@ comparten reloj).
 nombre de verdad** y un identificador estable, y la frecuencia real de un aparato
 que miente sobre ella.
 
-**Lo que queda**, en `docs/PARA-PUBLICAR.md` y `docs/DESPLIEGUE.md`: la ventana
-abre `localhost:3000` porque la web no se ha publicado nunca; firmar el `.exe` y
-hacer el instalador (`bundle.active` está en `false`); macOS (pide un Mac y la
-cuenta de Apple); y la fase 3, medir con una guitarra de verdad web contra
+**La dirección se fija al compilar y el instalador ya sale** (30-10-2026): en
+release la ventana y la capacidad siguen a `CAOS_URL`, que es obligatoria y `https`,
+y `tauri build` deja un NSIS de 2,24 MiB, probado solo con `https://ejemplo.invalid`
+y sin instalar (`escritorio/LEEME.md`).
+
+**Lo que queda**, en `docs/PARA-PUBLICAR.md` y `docs/DESPLIEGUE.md`: la dirección
+de verdad, que no existe porque la web no se ha publicado nunca; firmar el
+programa y el instalador (falta el certificado); macOS (pide un Mac y la cuenta de
+Apple); y la fase 3, medir con una guitarra de verdad web contra
 nativo. **Dos caminos de audio que mantener** es el coste fijo: lo compartido
 vive en `cadena-de-analisis.ts` para que un cambio en la cadena llegue a los dos.
 
