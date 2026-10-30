@@ -46,6 +46,7 @@ const RUTAS = [
   '/aprender/e1-grados',
   '/aprender/repaso',
   '/aprender/practica',
+  '/aprender/simulacro',
   '/afinar',
   '/profesor',
   '/planes',
@@ -74,6 +75,7 @@ const NO_DEBERIA_VIAJAR = {
   '/aprender': [CONTENIDO],
   '/aprender/repaso': [RESUMEN, CONTENIDO],
   '/aprender/practica': [RESUMEN, CONTENIDO],
+  '/aprender/simulacro': [RESUMEN, CONTENIDO],
   // Componer suma al avance, pero no enseña el temario: los títulos de las
   // unidades llegan con el `import()` del primer hecho, no con la pantalla.
   '/componer': ['Reconocer el I, el IV y el V', RESUMEN, CONTENIDO],

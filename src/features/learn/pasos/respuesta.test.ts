@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cantarLaMelodia,
+  dictadoEscrito,
   earExercises,
   findUnit,
   leccionesDeLaUnidad,
+  leerDeprisa,
+  leerElRitmo,
   type Ejercicio,
   type Paso,
 } from '@core/music';
@@ -14,7 +18,9 @@ import {
   loQueFalta,
   negrasDe,
   partirLaIdea,
+  oidoDelPaso,
   porqueDe,
+  seContestaConElMicro,
   tituloDelAcierto,
   tituloDelPaso,
 } from './respuesta';
@@ -82,6 +88,10 @@ const DE_TODOS: Readonly<Record<Ejercicio['tipo'], Ejercicio>> = {
     toleranciaCents: 50,
     porque: 'Una tercera.',
   },
+  'leer-ritmo': leerElRitmo(earExercises('rhythm', 0, 'major')[0]!)!,
+  'cantar-melodia': cantarLaMelodia(earExercises('melody', 0, 'major')[0]!, 0, 'major'),
+  'dictado-melodico': dictadoEscrito(earExercises('melody', 0, 'major')[0]!, 0, 'major'),
+  'lectura-rapida': { ...leerDeprisa('sol', 'prueba', 2) },
 };
 
 describe('lo que la lección necesita de cada ejercicio', () => {
@@ -197,5 +207,55 @@ describe('lo que la lección necesita de cada ejercicio', () => {
         expect(tituloDelPaso(paso).length).toBeGreaterThan(3);
       }
     }
+  });
+});
+
+describe('lo práctico: leer el ritmo, cantar, escribir el dictado y leer deprisa', () => {
+  const dictado = DE_TODOS['dictado-melodico'] as Extract<Ejercicio, { tipo: 'dictado-melodico' }>;
+  const lectura = DE_TODOS['lectura-rapida'] as Extract<Ejercicio, { tipo: 'lectura-rapida' }>;
+
+  it('el dictado está listo con todas las notas, y la lectura con todas nombradas', () => {
+    const escritas = dictado.notas;
+    expect(estaLista(dictado, { tipo: 'notas', notas: [...escritas.slice(1), null] })).toBe(false);
+    expect(estaLista(dictado, { tipo: 'notas', notas: escritas.slice(1) })).toBe(false);
+    expect(estaLista(dictado, { tipo: 'notas', notas: escritas })).toBe(true);
+    expect(estaLista(elegir, { tipo: 'notas', notas: escritas })).toBe(false);
+    expect(estaLista(lectura, { tipo: 'lectura', letras: ['C'], ms: 1 })).toBe(false);
+    expect(estaLista(lectura, { tipo: 'lectura', letras: ['C', 'D'], ms: 1 })).toBe(true);
+    expect(estaLista(elegir, { tipo: 'lectura', letras: ['C', 'D'], ms: 1 })).toBe(false);
+    expect(estaLista(DE_TODOS['leer-ritmo'], { tipo: 'pulsos', instantes: [] })).toBe(true);
+  });
+
+  it('lo que falta y la buena se dicen como se hacen', () => {
+    expect(loQueFalta(DE_TODOS['leer-ritmo'])).toMatch(/Empezar/);
+    expect(loQueFalta(dictado)).toMatch(/notas/);
+    expect(loQueFalta(lectura)).toMatch(/nombra/);
+    expect(laBuena(dictado, 'latina')).toBe('Do4, Re4, Mi4');
+    expect(laBuena(DE_TODOS['cantar-melodia'], 'latina')).toBe('Do, Re, Mi');
+    expect(laBuena(lectura, 'latina')).not.toMatch(/\d/);
+    expect(laBuena(DE_TODOS['leer-ritmo'], 'latina')).toMatch(/negra|corchea|blanca/);
+  });
+
+  it('cantar la melodía se contesta con el micro y suena su referencia; el dictado suena', () => {
+    const paso = (ejercicio: Ejercicio): Paso => ({
+      clase: 'ejercicio',
+      id: 'p',
+      origen: null,
+      ejercicio,
+    });
+    expect(seContestaConElMicro(paso(DE_TODOS['cantar-melodia']))).toBe(true);
+    expect(seContestaConElMicro(paso(dictado))).toBe(false);
+    expect(oidoDelPaso(paso(dictado))).toBe(dictado.oido);
+    expect(oidoDelPaso(paso(DE_TODOS['cantar-melodia']))).toBe(
+      (DE_TODOS['cantar-melodia'] as Extract<Ejercicio, { tipo: 'cantar-melodia' }>).referencia,
+    );
+    expect(oidoDelPaso(paso(lectura))).toBeUndefined();
+  });
+
+  it('cada uno celebra lo suyo', () => {
+    expect(tituloDelAcierto(DE_TODOS['leer-ritmo'], 1)).toBe('A tiempo.');
+    expect(tituloDelAcierto(DE_TODOS['cantar-melodia'], 1)).toBe('Afinado.');
+    expect(tituloDelAcierto(dictado, 1)).toBe('Bien oído.');
+    expect(tituloDelAcierto(lectura, 1)).toBe('Así se lee.');
   });
 });

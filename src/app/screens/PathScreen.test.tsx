@@ -179,6 +179,15 @@ describe('moverse por el camino', () => {
     expect(empujar).toHaveBeenCalledWith(`/aprender/practica?curso=${COURSES[0]!.id}`);
   });
 
+  it('al final del Elemental está el simulacro de acceso, abierto aunque no hayas hecho nada', async () => {
+    pintar();
+
+    expect(screen.getByText(/Es una práctica: no te coloca ni cierra nada/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hacer el simulacro' }));
+
+    expect(empujar).toHaveBeenCalledWith('/aprender/simulacro');
+  });
+
   it('con plan y algo pendiente, la hoja del día ofrece repasar', async () => {
     localStorage.setItem(
       'caos-ordenado:aprender',

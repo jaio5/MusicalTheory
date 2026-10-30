@@ -15,7 +15,10 @@
 import { barajada, semillaDe } from '../baraja';
 import type { Celda } from '../ear';
 import type { PitchClass } from '../notes';
+import { mismaNotaEscrita, type NotaEscrita } from '../pentagrama';
+import type { Letter } from '../spelling';
 
+import { juzgarLosPulsos, marcaDeLaLectura, pulsosBien } from './practicos';
 import type { Ejercicio, LoQuePide, Paso } from './tipos';
 
 /** Lo que hace falta para seguir una lista de pasos: una lección o la práctica del día. */
@@ -38,9 +41,21 @@ export interface EnLaLeccion {
   readonly seguidas: number;
   /** Pasos que se saltaron con «Ahora sin guitarra» o «Ahora sin sonido». */
   readonly saltados: number;
+  /**
+   * Si lo fallado **no vuelve**: el simulacro de la prueba de acceso, donde cada
+   * pregunta se contesta una vez, como en el examen (adr/0167). Sin el campo,
+   * vuelve, que es la lección.
+   */
+  readonly sinVolver?: boolean;
 }
 
-export function empezarLeccion(leccion: ConPasos): EnLaLeccion {
+/** Cómo se hace una lista de pasos: de partida, como una lección. */
+export interface ComoSeHace {
+  /** Lo fallado se da por contestado y no vuelve al final (adr/0167). */
+  readonly sinVolver?: boolean;
+}
+
+export function empezarLeccion(leccion: ConPasos, como: ComoSeHace = {}): EnLaLeccion {
   return {
     cola: leccion.pasos,
     hechos: 0,
@@ -49,6 +64,7 @@ export function empezarLeccion(leccion: ConPasos): EnLaLeccion {
     aLaPrimera: 0,
     seguidas: 0,
     saltados: 0,
+    ...(como.sinVolver === true ? { sinVolver: true } : {}),
   };
 }
 
@@ -78,8 +94,9 @@ export function avanceDeLaLeccion(estado: EnLaLeccion): number {
 /**
  * Sigue: una tarjeta se da por leída; un ejercicio necesita saber si se acertó.
  *
- * Acertado, sale de la cola. Fallado, vuelve al final con otra cara. Con la
- * lección terminada no hace nada.
+ * Acertado, sale de la cola. Fallado, vuelve al final con otra cara; **sin
+ * volver** (el simulacro), sale también, apuntado como fallado. Con la lección
+ * terminada no hace nada.
  */
 export function seguir(estado: EnLaLeccion, acierto = true): EnLaLeccion {
   const [actual, ...resto] = estado.cola;
@@ -96,6 +113,12 @@ export function seguir(estado: EnLaLeccion, acierto = true): EnLaLeccion {
       seguidas: actual.clase === 'ejercicio' ? estado.seguidas + 1 : estado.seguidas,
     };
   }
+  const fallados = estado.fallados.includes(actual.id)
+    ? estado.fallados
+    : [...estado.fallados, actual.id];
+  if (estado.sinVolver === true) {
+    return { ...estado, cola: resto, hechos: estado.hechos + 1, fallados, seguidas: 0 };
+  }
   const vuelta = (estado.vueltas[actual.id] ?? 0) + 1;
   return {
     ...estado,
@@ -104,9 +127,7 @@ export function seguir(estado: EnLaLeccion, acierto = true): EnLaLeccion {
       { ...actual, ejercicio: otraCara(actual.ejercicio, `${actual.id}|${vuelta}`) },
     ],
     vueltas: { ...estado.vueltas, [actual.id]: vuelta },
-    fallados: estado.fallados.includes(actual.id)
-      ? estado.fallados
-      : [...estado.fallados, actual.id],
+    fallados,
     seguidas: 0,
   };
 }
@@ -138,12 +159,15 @@ export function loQuePide(paso: Paso): LoQuePide {
   switch (paso.ejercicio.tipo) {
     case 'escuchar-y-elegir':
     case 'dictado-ritmico':
+    case 'leer-ritmo':
+    case 'dictado-melodico':
       return 'sonido';
     case 'verdadero-o-falso':
       return paso.ejercicio.oido === undefined ? 'nada' : 'sonido';
     case 'tocar':
       return 'guitarra';
     case 'cantar':
+    case 'cantar-melodia':
       return 'micro';
     default:
       return 'nada';
@@ -178,7 +202,13 @@ export type Respuesta =
   | { readonly tipo: 'parejas'; readonly parejas: Readonly<Record<string, string>> }
   | { readonly tipo: 'ritmo'; readonly celdas: readonly Celda[] }
   | { readonly tipo: 'mastil'; readonly notas: readonly PitchClass[] }
-  | { readonly tipo: 'del-micro'; readonly acierto: boolean };
+  | { readonly tipo: 'del-micro'; readonly acierto: boolean }
+  /** Leer un ritmo: cuándo se pulsó, en ms desde el primer pulso del ritmo. */
+  | { readonly tipo: 'pulsos'; readonly instantes: readonly number[] }
+  /** El dictado escrito: una nota por hueco, o nulo si está vacío. */
+  | { readonly tipo: 'notas'; readonly notas: readonly (NotaEscrita | null)[] }
+  /** Leer deprisa: la letra elegida para cada nota y lo que se tardó en todas. */
+  | { readonly tipo: 'lectura'; readonly letras: readonly Letter[]; readonly ms: number };
 
 function iguales<T>(una: readonly T[], otra: readonly T[]): boolean {
   return una.length === otra.length && una.every((valor, indice) => valor === otra[indice]);
@@ -228,6 +258,27 @@ export function comprobar(ejercicio: Ejercicio, respuesta: Respuesta): boolean {
     }
     case 'tocar':
     case 'cantar':
+    case 'cantar-melodia':
       return respuesta.tipo === 'del-micro' && respuesta.acierto;
+    case 'leer-ritmo':
+      return (
+        respuesta.tipo === 'pulsos' && pulsosBien(juzgarLosPulsos(ejercicio, respuesta.instantes))
+      );
+    case 'dictado-melodico':
+      return (
+        respuesta.tipo === 'notas' &&
+        respuesta.notas.length === ejercicio.notas.length &&
+        ejercicio.notas.every((nota, sitio) => {
+          const escrita = respuesta.notas[sitio];
+          return escrita != null && mismaNotaEscrita(escrita, nota);
+        })
+      );
+    case 'lectura-rapida': {
+      if (respuesta.tipo !== 'lectura') {
+        return false;
+      }
+      const { aciertos, aTiempo } = marcaDeLaLectura(ejercicio, respuesta.letras, respuesta.ms);
+      return aTiempo && aciertos >= ejercicio.paraPasar;
+    }
   }
 }

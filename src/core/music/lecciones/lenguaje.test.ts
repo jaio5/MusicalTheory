@@ -191,7 +191,9 @@ describe('El pentagrama y las claves', () => {
   const LETRAS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
 
   function laQueSeVe(exercise: Exercise): string {
-    const { clave, notas } = exercise.pentagrama!;
+    const { notas } = exercise.pentagrama!;
+    // Las lecciones solo dibujan en sol y en fa; las de do las prueba `pentagrama.test.ts`.
+    const clave = exercise.pentagrama!.clave as 'sol' | 'fa';
     const nota = notas[0]!;
     const paso = nota.octave * 7 + LETRAS.indexOf(nota.letter) - (clave === 'sol' ? 30 : 18);
     const letra = LETRAS[(((PRIMERA[clave] + paso) % 7) + 7) % 7]!;

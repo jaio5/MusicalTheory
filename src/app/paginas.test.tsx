@@ -401,6 +401,18 @@ describe('una direccion que no lleva a ninguna parte', () => {
   });
 });
 
+describe('el simulacro de acceso', () => {
+  it('es una página propia, gratis, que no lee nada de la dirección', async () => {
+    const { default: Simulacro, metadata } = await import('./(marco)/aprender/simulacro/page');
+
+    expect(metadata.title).toBe('Simulacro de acceso');
+    pintar(Simulacro());
+    expect(
+      screen.getByRole('heading', { name: 'Así es la prueba de acceso a 1.º de Profesional' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('la práctica del día', () => {
   it('con un curso del temario es el repaso de ese curso; con otro, la de siempre', async () => {
     const { default: Practica, metadata } = await import('./(marco)/aprender/practica/page');

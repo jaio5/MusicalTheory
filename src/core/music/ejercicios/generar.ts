@@ -36,6 +36,7 @@ import {
   tocarUnTramo,
   verdaderoOFalso,
 } from './derivar';
+import { practicosDeLaUnidad } from './practicos';
 import { MOMENTOS, type Leccion, type Paso, type PasoDeEjercicio, type Tarjeta } from './tipos';
 
 /** Cuántas notas tiene un tramo de tocar: lo que se lee de una vez en el mástil. */
@@ -254,11 +255,13 @@ export function leccionesDeLaUnidad(
       : unit.kind === 'ear'
         ? deOidoEntera(unit, tonic, mode)
         : deTocar(unit, tonic, mode);
+  // Lo práctico de ejemplo va al final de Úsalo: así no mueve ninguna posición.
+  const practicos = practicosDeLaUnidad(unit.id, tonic, mode);
   const [aprende, practica, usalo] = MOMENTOS.map((momento, numero) => ({
     unitId: unit.id,
     momento,
     numero,
-    pasos: partes[numero]!,
+    pasos: numero === 2 ? [...partes[numero]!, ...practicos] : partes[numero]!,
   }));
   return [aprende!, practica!, usalo!];
 }

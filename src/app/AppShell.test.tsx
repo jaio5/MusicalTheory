@@ -194,6 +194,7 @@ describe('el micro en la barra', () => {
     '/aprender/no-existe',
     '/aprender/repaso',
     '/aprender/practica',
+    '/aprender/simulacro',
     '/profesor',
     '/planes',
     '/cuenta',

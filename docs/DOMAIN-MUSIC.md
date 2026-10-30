@@ -519,14 +519,22 @@ la respuesta. Hay cuatro, al final de sus lecciones: la nota en clave de sol con
 hasta dos líneas adicionales, la nota en clave de fa, un intervalo y la armadura en
 clave de fa para preguntar la relativa. Van aparte del tope de preguntas de palabras,
 con un máximo de dos por lección
-([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).
+([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)). Se lee en
+cuatro claves: sol, fa y las dos de do, en tercera y en cuarta, que ponen el Do
+central en su línea; en do en cuarta los sostenidos de la armadura empiezan abajo,
+en la segunda línea ([adr/0168](./adr/0168-lo-practico-se-pulsa-se-canta-y-se-escribe.md)).
 
 ### Tres lecciones por unidad (`ejercicios/`)
 
 Cada unidad se parte en **Aprende, Practica y Úsalo**, listas de pasos: una tarjeta
-con una idea o un ejercicio de uno de diez tipos (elegir, leer en el pentagrama,
+con una idea o un ejercicio de uno de catorce tipos (elegir, leer en el pentagrama,
 verdadero o falso, ordenar, emparejar, escuchar y elegir, dictado rítmico
-construido, marcar en el mástil, tocar y cantar). Salen de lo que ya hay —los
+construido, marcar en el mástil, tocar y cantar, y los cuatro prácticos: leer un
+ritmo pulsando, cantar una melodía leída, escribir el dictado melódico en el
+pentagrama y leer notas deprisa). Un golpe pulsado vale **a tiempo** si cae a
+menos del 11 % del pulso, entre 60 y 120 ms (±82 ms con la negra a 80), y el
+ritmo vale con todos los golpes, ninguno de más y uno de cada cuatro un poco fuera
+como mucho ([adr/0168](./adr/0168-lo-practico-se-pulsa-se-canta-y-se-escribe.md)). Salen de lo que ya hay —los
 `points` y las preguntas, el oído, la escala— y un paso que sale de una pregunta
 guarda su unidad y su posición, la llave de la cola de repaso. Lo fallado vuelve al
 final de la lección hasta acertarlo

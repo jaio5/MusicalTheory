@@ -6,7 +6,13 @@ import { describe, expect, it } from 'vitest';
 
 import { keySignature, pitchClassFromName } from '@core/music';
 
-import { FiguraRitmica, Pentagrama, PentagramaDeRitmo } from './Pentagrama';
+import {
+  alterDeLaArmadura,
+  FiguraRitmica,
+  geometriaDelPentagrama,
+  Pentagrama,
+  PentagramaDeRitmo,
+} from './Pentagrama';
 
 /**
  * El pentagrama de las preguntas de leer.
@@ -130,6 +136,92 @@ describe('el pentagrama para leer', () => {
     render(<Pentagrama pentagrama={{ clave: 'sol', notas: [] }} />);
 
     expect(screen.getByRole('img')).toHaveClass('max-w-full');
+  });
+});
+
+describe('lo que piden cantar, escribir y las claves de do', () => {
+  const nota = (letter: 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B', octave: number, alter = 0) => ({
+    letter,
+    alter,
+    octave,
+  });
+
+  it('las dos claves de do se plantan en su línea, con sus dos barras y sus dos lóbulos', () => {
+    const { container, rerender } = render(<Pentagrama pentagrama={{ clave: 'do3', notas: [] }} />);
+    const de = (clave: string) => container.querySelector(`[data-clave="${clave}"]`);
+    expect(de('do3')).not.toBeNull();
+    expect(de('do3')!.querySelectorAll('rect')).toHaveLength(2);
+    expect(de('do3')!.querySelectorAll('path')).toHaveLength(2);
+    const enTercera = de('do3')!.getAttribute('transform');
+    rerender(<Pentagrama pentagrama={{ clave: 'do4', notas: [] }} />);
+    // Un espacio más arriba en cuarta: doce píxeles.
+    const y = (transform: string | null) => Number(/translate\(\S+ (\S+)\)/.exec(transform!)![1]);
+    expect(y(enTercera) - y(de('do4')!.getAttribute('transform'))).toBe(12);
+    expect(screen.getByRole('img')).toHaveAccessibleName('Pentagrama en clave de do en cuarta.');
+  });
+
+  it('lo que dice la armadura no se repite, y lo que la deshace lleva becuadro', () => {
+    const armadura = keySignature(pitchClassFromName('G'), 'major');
+    const { container } = render(
+      <Pentagrama
+        pentagrama={{
+          clave: 'sol',
+          armadura,
+          notas: [nota('F', 4, 1), nota('F', 4), nota('C', 5, 1)],
+        }}
+      />,
+    );
+    const signos = [0, 1, 2].map(
+      (indice) => container.querySelector(`[data-nota="${indice}"] text`)?.textContent ?? '',
+    );
+    expect(signos).toEqual(['', '♮', '♯']);
+    expect(alterDeLaArmadura('F', armadura)).toBe(1);
+    expect(alterDeLaArmadura('C', armadura)).toBe(0);
+    expect(alterDeLaArmadura('B', keySignature(pitchClassFromName('F'), 'major'))).toBe(-1);
+    expect(alterDeLaArmadura('B', undefined)).toBe(0);
+  });
+
+  it('cada nota lleva su marca con forma, los huecos van punteados y la casilla elegida se ve', () => {
+    const { container } = render(
+      <Pentagrama
+        pentagrama={{ clave: 'sol', notas: [] }}
+        huecos={[nota('C', 4), null, nota('E', 4), nota('G', 4)]}
+        marcas={['bien', 'mal', 'actual', null]}
+        seleccion={1}
+        decorativo
+      />,
+    );
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.querySelector('[data-nota="0"] [data-marca="bien"]')).not.toBeNull();
+    expect(container.querySelector('[data-hueco="1"] [data-marca="mal"]')).not.toBeNull();
+    expect(container.querySelector('[data-hueco="1"] ellipse')).toHaveAttribute('stroke-dasharray');
+    expect(container.querySelector('[data-nota="2"] [data-marca="actual"]')).not.toBeNull();
+    expect(container.querySelector('[data-nota="3"] [data-marca]')).toBeNull();
+    expect(container.querySelector('[data-nota="0"]')).toHaveClass('text-tube-bright');
+    expect(container.querySelector('[data-seleccion="1"]')).not.toBeNull();
+  });
+
+  it('las medidas son las mismas para quien pone casillas encima', () => {
+    const fijo = geometriaDelPentagrama({
+      clave: 'sol',
+      pasos: [null, 30],
+      rango: { abajo: -5, arriba: 13 },
+      anchoNota: 48,
+    });
+    // Una nota muy alta estira el rango; sin ella no se mueve.
+    expect(fijo.arriba).toBe(32);
+    const quieto = geometriaDelPentagrama({
+      clave: 'sol',
+      pasos: [null, 4],
+      rango: { abajo: -5, arriba: 13 },
+    });
+    expect(quieto.arriba).toBe(13);
+    expect(quieto.pasoEnY(quieto.y(4))).toBe(4);
+    expect(fijo.xNota(1) - fijo.xNota(0)).toBe(48);
+    expect(geometriaDelPentagrama({ clave: 'sol', pasos: [], conMarcas: true }).alto).toBe(
+      geometriaDelPentagrama({ clave: 'sol', pasos: [] }).alto + 16,
+    );
   });
 });
 

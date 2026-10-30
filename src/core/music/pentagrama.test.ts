@@ -4,7 +4,11 @@ import { keySignature } from './circle-of-fifths';
 import { pitchClassFromName } from './notes';
 import {
   describirPentagrama,
+  LINEA_DE_LA_CLAVE,
   lugarDelPaso,
+  mismaNotaEscrita,
+  nombreConOctava,
+  notaDelPaso,
   notaEnElTramo,
   notaEscritaArriba,
   pasoDeLaArmadura,
@@ -169,6 +173,85 @@ describe('el dibujo para quien no lo ve', () => {
       }),
     ).toBe(
       'Pentagrama en clave de sol. Cuatro notas: la primera en la primera línea adicional por debajo; la segunda en la primera línea, con bemol; la tercera en la segunda línea, con doble sostenido; la cuarta en la tercera línea, con doble bemol.',
+    );
+  });
+});
+
+describe('las claves de do', () => {
+  it('en do en tercera el Do central está en la tercera línea, y la primera es F3', () => {
+    expect(pasoEnElPentagrama(nota('C', 4), 'do3')).toBe(4);
+    expect(pasoEnElPentagrama(nota('F', 3), 'do3')).toBe(0);
+    expect(pasoEnElPentagrama(nota('G', 4), 'do3')).toBe(8);
+    expect(pasoEnElPentagrama(nota('D', 4), 'do3')).toBe(5);
+  });
+
+  it('en do en cuarta el Do central está en la cuarta línea, y la primera es D3', () => {
+    expect(pasoEnElPentagrama(nota('C', 4), 'do4')).toBe(6);
+    expect(pasoEnElPentagrama(nota('D', 3), 'do4')).toBe(0);
+    expect(pasoEnElPentagrama(nota('E', 4), 'do4')).toBe(8);
+    expect(pasoEnElPentagrama(nota('A', 3), 'do4')).toBe(4);
+  });
+
+  it('cada clave se planta en su línea, y ahí cae la nota que le da nombre', () => {
+    expect(notaDelPaso(LINEA_DE_LA_CLAVE.sol, 'sol')).toEqual(nota('G', 4));
+    expect(notaDelPaso(LINEA_DE_LA_CLAVE.fa, 'fa')).toEqual(nota('F', 3));
+    expect(notaDelPaso(LINEA_DE_LA_CLAVE.do3, 'do3')).toEqual(nota('C', 4));
+    expect(notaDelPaso(LINEA_DE_LA_CLAVE.do4, 'do4')).toEqual(nota('C', 4));
+  });
+
+  it('leer un paso es lo contrario de colocar la nota, también por debajo', () => {
+    for (const clave of ['sol', 'fa', 'do3', 'do4'] as const) {
+      for (let paso = -6; paso <= 14; paso += 1) {
+        expect(pasoEnElPentagrama(notaDelPaso(paso, clave), clave)).toBe(paso);
+      }
+    }
+    expect(notaDelPaso(-1, 'do3', -1)).toEqual(nota('E', 3, -1));
+  });
+
+  it('en do en tercera la armadura es la de sol un paso más abajo', () => {
+    expect(
+      ['F', 'C', 'G', 'D', 'A', 'E', 'B'].map((l) => pasoDeLaArmadura(l, 'sharp', 'do3')),
+    ).toEqual([7, 4, 8, 5, 2, 6, 3]);
+    expect(pasoDeLaArmadura('B', 'flat', 'do3')).toBe(3);
+  });
+
+  it('en do en cuarta los sostenidos empiezan abajo, en la segunda línea, y los bemoles suben un paso', () => {
+    expect(
+      ['F', 'C', 'G', 'D', 'A', 'E', 'B'].map((l) => pasoDeLaArmadura(l, 'sharp', 'do4')),
+    ).toEqual([2, 6, 3, 7, 4, 8, 5]);
+    expect(
+      ['B', 'E', 'A', 'D', 'G', 'C', 'F'].map((l) => pasoDeLaArmadura(l, 'flat', 'do4')),
+    ).toEqual([5, 8, 4, 7, 3, 6, 2]);
+    expect(() => pasoDeLaArmadura('H', 'sharp', 'do4')).toThrow(RangeError);
+  });
+
+  it('se dicen por su nombre entero', () => {
+    expect(describirPentagrama({ clave: 'do3', notas: [nota('C', 4)] })).toBe(
+      'Pentagrama en clave de do en tercera. Una nota en la tercera línea.',
+    );
+    expect(describirPentagrama({ clave: 'do4', notas: [] })).toBe(
+      'Pentagrama en clave de do en cuarta.',
+    );
+  });
+
+  it('una nota se escribe con su octava, y es la misma si coinciden letra, alteración y octava', () => {
+    expect(nombreConOctava(nota('F', 3, 1))).toBe('F#3');
+    expect(nombreConOctava(nota('B', 5, -2))).toBe('Bbb5');
+    expect(mismaNotaEscrita(nota('E', 4), nota('E', 4))).toBe(true);
+    expect(mismaNotaEscrita(nota('E', 4), nota('F', 4, -1))).toBe(false);
+    expect(mismaNotaEscrita(nota('E', 4), nota('E', 5))).toBe(false);
+    expect(mismaNotaEscrita(nota('E', 4), nota('E', 4, 1))).toBe(false);
+  });
+});
+
+describe('muchas notas a la vez', () => {
+  it('ocho se cuentan con palabras, y de la novena en adelante con su número', () => {
+    const notas = Array.from({ length: 9 }, () => nota('G', 4));
+    expect(describirPentagrama({ clave: 'sol', notas: notas.slice(0, 8) })).toMatch(
+      /Ocho notas: .*la octava en la segunda línea\.$/,
+    );
+    expect(describirPentagrama({ clave: 'sol', notas })).toMatch(
+      /^Pentagrama en clave de sol\. 9 notas: .*la 9\.ª en la segunda línea\.$/,
     );
   });
 });

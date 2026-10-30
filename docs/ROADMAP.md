@@ -339,7 +339,9 @@ No es deuda, son decisiones, y están aquí para no volver a proponerlas:
   analizar la grabación en local).
 - **No hay vidas ni corazones.** Fallar no bloquea: se explica y se sigue.
 - **No se examina a nadie** para colocarle de nivel
-  ([adr/0007](./adr/0007-elegir-por-donde-empezar.md)).
+  ([adr/0007](./adr/0007-elegir-por-donde-empezar.md)); el simulacro de acceso puntúa
+  como práctica y no coloca
+  ([adr/0167](./adr/0167-un-simulacro-de-la-prueba-de-acceso-puntua-y-no-coloca.md)).
 - **Un instrumento por ahora**, con el mapa del segundo escrito
   ([adr/0012](./adr/0012-un-instrumento-por-ahora.md)).
 - **Más de dos canales de texto libre.** Hay dos, la pregunta al profesor y las

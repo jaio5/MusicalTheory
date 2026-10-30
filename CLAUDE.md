@@ -79,7 +79,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                            |
 | Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                               |
 
-**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se entra por `Escribir` con solo la canción abierta** ([adr/0109](docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/profesor`, `/afinar`, `/planes` con `/planes/[plan]`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
+**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se entra por `Escribir` con solo la canción abierta** ([adr/0109](docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/afinar`, `/planes` con `/planes/[plan]`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
 
 ## La documentación, y qué contesta cada fichero
 
@@ -102,7 +102,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar  |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron       |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento sesenta y seis |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento sesenta y ocho |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 
@@ -112,7 +112,7 @@ Cada una, con su porqué, en [docs/TRAMPAS.md](docs/TRAMPAS.md).
 
 - **No sube audio** (con cuenta sí sube el avance y las canciones, sin sonido) **ni graba vídeo** ([adr/0023](docs/adr/0023-grabar-solo-el-sonido.md)).
 - **No cobra todavía**, ni pide una tarjeta. **No esconde el texto del Grado Profesional**: viaja en el JS; se cobra el camino y la IA (`adr/0116`).
-- **No tiene vidas ni corazones, ni examina a nadie** para colocarle de nivel.
+- **No tiene vidas ni corazones, ni examina a nadie** para colocarle de nivel: el simulacro de acceso puntúa como práctica y no coloca (`adr/0167`).
 - **No exige cuentas**, **no las crea a menores de 14** ni **manda correos sin configurarlo**.
 - **No usa analítica de terceros ni cookies de seguimiento** ([adr/0110](docs/adr/0110-contar-sin-seguir.md)).
 - **No detecta la tonalidad rasgueando**: el motor de tono es monofónico.

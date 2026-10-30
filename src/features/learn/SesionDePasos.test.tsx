@@ -120,7 +120,9 @@ describe('una sesión de pasos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(onTerminar).toHaveBeenCalledTimes(1);
-    expect(onTerminar).toHaveBeenCalledWith({ total: 2, aLaPrimera: 2, fallados: 0, saltados: 0 });
+    expect(onTerminar).toHaveBeenCalledWith(
+      expect.objectContaining({ total: 2, aLaPrimera: 2, fallados: 0, saltados: 0 }),
+    );
   });
 
   it('lo fallado dice la buena, vuelve al final una vez avisado y se apunta', async () => {
@@ -155,7 +157,9 @@ describe('una sesión de pasos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
-    expect(onTerminar).toHaveBeenCalledWith({ total: 2, aLaPrimera: 0, fallados: 2, saltados: 0 });
+    expect(onTerminar).toHaveBeenCalledWith(
+      expect.objectContaining({ total: 2, aLaPrimera: 0, fallados: 2, saltados: 0 }),
+    );
   });
 
   it('sin quien apunte, no se apunta nada y sigue igual', async () => {
@@ -168,7 +172,49 @@ describe('una sesión de pasos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
 
-    expect(onTerminar).toHaveBeenCalledWith({ total: 1, aLaPrimera: 0, fallados: 1, saltados: 0 });
+    expect(onTerminar).toHaveBeenCalledWith(
+      expect.objectContaining({ total: 1, aLaPrimera: 0, fallados: 1, saltados: 0 }),
+    );
+  });
+
+  it('sin volver, como en el simulacro: lo fallado no vuelve y se dice lo que se pierde al dejarlo', async () => {
+    const onTerminar = vi.fn();
+    const onSalir = vi.fn();
+    render(
+      <SesionDePasos
+        pasos={[ELEGIR, OTRA]}
+        tonic={0}
+        mode="major"
+        sinVolver
+        alDejar="El simulacro no se guarda."
+        onTerminar={onTerminar}
+        onSalir={onSalir}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarlo' }));
+    expect(screen.getByText('¿Lo dejas? El simulacro no se guarda.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Seguir' }));
+
+    await userEvent.click(opcion('D'));
+    await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+    // Dice la buena, pero no que vuelva: en un examen no se repite.
+    expect(screen.getByText('La buena era «C».')).toBeInTheDocument();
+    expect(screen.queryByText('Vuelve al final de la lección.')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Paso 2 de 2');
+
+    await userEvent.click(opcion(/Siete/));
+    await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(onTerminar).toHaveBeenCalledWith({
+      total: 2,
+      aLaPrimera: 1,
+      fallados: 1,
+      saltados: 0,
+      idsFallados: ['elegir:1'],
+      idsSaltados: [],
+    });
   });
 
   it('tres seguidas se cuentan arriba', async () => {
@@ -202,7 +248,9 @@ describe('una sesión de pasos', () => {
   it('las ideas sueltas se quitan al empezar, y sin nada termina enseguida', () => {
     const { onTerminar } = pintar([{ clase: 'tarjeta', id: 't', texto: 'Una idea.' }]);
 
-    expect(onTerminar).toHaveBeenCalledWith({ total: 0, aLaPrimera: 0, fallados: 0, saltados: 0 });
+    expect(onTerminar).toHaveBeenCalledWith(
+      expect.objectContaining({ total: 0, aLaPrimera: 0, fallados: 0, saltados: 0 }),
+    );
   });
 
   it('lo que se construye se pinta y se comprueba como en la lección', async () => {
@@ -289,7 +337,16 @@ describe('los tipos de la cola', () => {
     await userEvent.click(opcion(/Siete/));
     await userEvent.click(screen.getByRole('button', { name: 'Comprobar' }));
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(onTerminar).toHaveBeenCalledWith({ total: 3, aLaPrimera: 1, fallados: 0, saltados: 2 });
+    expect(onTerminar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        total: 3,
+        aLaPrimera: 1,
+        fallados: 0,
+        saltados: 2,
+        idsSaltados: ['oir:1', 'vf:1'],
+        idsFallados: [],
+      }),
+    );
   });
 
   it('verdadero o falso, con oído y sin él', async () => {
@@ -411,7 +468,9 @@ describe('tocar un tramo', () => {
 
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(arpegio[1]!.name);
     await userEvent.click(screen.getByRole('button', { name: 'Ahora sin guitarra' }));
-    expect(onTerminar).toHaveBeenCalledWith({ total: 1, aLaPrimera: 0, fallados: 0, saltados: 1 });
+    expect(onTerminar).toHaveBeenCalledWith(
+      expect.objectContaining({ total: 1, aLaPrimera: 0, fallados: 0, saltados: 1 }),
+    );
   });
 });
 

@@ -92,7 +92,7 @@ describe('el repaso, como una lección', () => {
 
     expect(onHit).toHaveBeenCalledWith(DE_TEORIA[0]!.unitId, 0);
     expect(onDone).toHaveBeenCalledWith(
-      { total: 1, aLaPrimera: 1, fallados: 0, saltados: 0 },
+      { total: 1, aLaPrimera: 1, fallados: 0, saltados: 0, idsFallados: [], idsSaltados: [] },
       true,
     );
   });
@@ -106,7 +106,14 @@ describe('el repaso, como una lección', () => {
 
     expect(onHit).toHaveBeenCalledWith(DE_TEORIA[0]!.unitId, 0);
     expect(onDone).toHaveBeenCalledWith(
-      { total: 1, aLaPrimera: 0, fallados: 1, saltados: 0 },
+      {
+        total: 1,
+        aLaPrimera: 0,
+        fallados: 1,
+        saltados: 0,
+        idsFallados: [`elegir:${DE_TEORIA[0]!.unitId}-0`],
+        idsSaltados: [],
+      },
       false,
     );
   });

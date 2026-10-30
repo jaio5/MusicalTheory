@@ -16,7 +16,29 @@
 import type { KeySignature } from './circle-of-fifths';
 import { LETTERS, type Letter, type SpelledNote } from './spelling';
 
-export type Clave = 'sol' | 'fa';
+/**
+ * Las claves que se leen: sol en segunda, fa en cuarta y las dos de do que pide
+ * el Elemental de 3.º y 4.º y la prueba de acceso al Profesional, en tercera
+ * (`do3`, la de la viola) y en cuarta (`do4`, la del violonchelo agudo y el
+ * fagot). Las dos de do ponen el Do central, C4, en su línea.
+ */
+export type Clave = 'sol' | 'fa' | 'do3' | 'do4';
+
+/** Cómo se dice cada clave, para el lector de pantalla y los enunciados. */
+export const NOMBRE_DE_LA_CLAVE: Readonly<Record<Clave, string>> = {
+  sol: 'clave de sol',
+  fa: 'clave de fa',
+  do3: 'clave de do en tercera',
+  do4: 'clave de do en cuarta',
+};
+
+/** La línea en la que se planta cada clave, contando como `pasoEnElPentagrama`. */
+export const LINEA_DE_LA_CLAVE: Readonly<Record<Clave, number>> = {
+  sol: 2,
+  fa: 6,
+  do3: 4,
+  do4: 6,
+};
 
 /** Una nota escrita con su octava, en la numeración de siempre: el Do central es C4. */
 export interface NotaEscrita {
@@ -38,11 +60,14 @@ export interface PentagramaDibujado {
 /*
   La primera línea de cada clave, contada en letras desde C0. La de sol es E4
   —la clave pone el Sol en la segunda— y la de fa, G2 —pone el Fa en la cuarta—.
+  Las de do ponen C4 en su línea: en tercera la primera es F3, y en cuarta, D3.
   De ahí sale todo lo demás: un paso es una letra, y los pares son líneas.
 */
 const PRIMERA_LINEA: Readonly<Record<Clave, number>> = {
   sol: 4 * 7 + LETTERS.indexOf('E'),
   fa: 2 * 7 + LETTERS.indexOf('G'),
+  do3: 3 * 7 + LETTERS.indexOf('F'),
+  do4: 3 * 7 + LETTERS.indexOf('D'),
 };
 
 /**
@@ -52,6 +77,25 @@ const PRIMERA_LINEA: Readonly<Record<Clave, number>> = {
  */
 export function pasoEnElPentagrama(nota: NotaEscrita, clave: Clave): number {
   return nota.octave * 7 + LETTERS.indexOf(nota.letter) - PRIMERA_LINEA[clave];
+}
+
+/**
+ * La nota natural que cae en un paso: lo contrario de `pasoEnElPentagrama`. Es lo
+ * que escribe quien pulsa una línea o un espacio, antes de ponerle alteración.
+ */
+export function notaDelPaso(paso: number, clave: Clave, alter = 0): NotaEscrita {
+  const letras = PRIMERA_LINEA[clave] + paso;
+  return { letter: LETTERS[((letras % 7) + 7) % 7]!, alter, octave: Math.floor(letras / 7) };
+}
+
+/** Cómo se escribe una nota con su octava, en cifrado: `C4`, `F#3`, `Bb5`. */
+export function nombreConOctava(nota: NotaEscrita): string {
+  return `${nota.letter}${(nota.alter > 0 ? '#' : 'b').repeat(Math.abs(nota.alter))}${nota.octave}`;
+}
+
+/** Si dos notas escritas son la misma: letra, alteración y octava. */
+export function mismaNotaEscrita(una: NotaEscrita, otra: NotaEscrita): boolean {
+  return una.letter === otra.letter && una.alter === otra.alter && una.octave === otra.octave;
 }
 
 /**
@@ -85,7 +129,13 @@ export function notaEscritaArriba(
   una regla de octavas: es la costumbre de imprenta, que dibuja los sostenidos en
   zigzag sin bajar del pentagrama —el Fa arriba, en la quinta línea, y no en el
   primer espacio— y los bemoles igual desde el Si. En clave de fa va todo dos
-  pasos más abajo: el mismo dibujo, una tercera más grave.
+  pasos más abajo: el mismo dibujo, una tercera más grave. En do en tercera, un
+  paso más abajo que en sol para todo.
+
+  **La de do en cuarta es la única que no copia el dibujo.** Los bemoles sí, un
+  paso más arriba que en sol; pero el Fa sostenido de arriba caería encima del
+  pentagrama, así que la imprenta empieza abajo, en la segunda línea, y sube en
+  zigzag desde ahí (Fa3, Do4, Sol3, Re4, La3, Mi4, Si3).
 */
 const SOSTENIDOS_EN_SOL: Readonly<Record<string, number>> = {
   F: 8,
@@ -95,6 +145,15 @@ const SOSTENIDOS_EN_SOL: Readonly<Record<string, number>> = {
   A: 3,
   E: 7,
   B: 4,
+};
+const SOSTENIDOS_EN_DO4: Readonly<Record<string, number>> = {
+  F: 2,
+  C: 6,
+  G: 3,
+  D: 7,
+  A: 4,
+  E: 8,
+  B: 5,
 };
 const BEMOLES_EN_SOL: Readonly<Record<string, number>> = {
   B: 4,
@@ -112,12 +171,21 @@ export function pasoDeLaArmadura(
   accidental: KeySignature['accidental'],
   clave: Clave,
 ): number {
-  const tabla = accidental === 'sharp' ? SOSTENIDOS_EN_SOL : BEMOLES_EN_SOL;
+  const sostenidosDo4 = clave === 'do4' && accidental === 'sharp';
+  const tabla = sostenidosDo4
+    ? SOSTENIDOS_EN_DO4
+    : accidental === 'sharp'
+      ? SOSTENIDOS_EN_SOL
+      : BEMOLES_EN_SOL;
   const paso = tabla[letra];
   if (paso === undefined) {
     throw new RangeError(`No es una letra de nota: ${letra}.`);
   }
-  return clave === 'sol' ? paso : paso - 2;
+  if (sostenidosDo4) {
+    return paso;
+  }
+  const desplazamiento: Readonly<Record<Clave, number>> = { sol: 0, fa: -2, do3: -1, do4: 1 };
+  return paso + desplazamiento[clave];
 }
 
 const LUGARES = [
@@ -132,7 +200,21 @@ const LUGARES = [
   'la quinta línea',
 ] as const;
 
-const ORDINALES = ['primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta'] as const;
+const ORDINALES = [
+  'primera',
+  'segunda',
+  'tercera',
+  'cuarta',
+  'quinta',
+  'sexta',
+  'séptima',
+  'octava',
+] as const;
+
+/** La primera, la segunda… y de la novena en adelante, con su número: «la 9.ª». */
+function ordinal(indice: number): string {
+  return ORDINALES[indice] ?? `${indice + 1}.ª`;
+}
 
 /**
  * El sitio de un paso dicho con palabras: «en el tercer espacio», «debajo de la
@@ -171,7 +253,17 @@ function alteracionDicha(alter: number): string {
   return cuantas === 1 ? `, con ${signo}` : `, con doble ${signo}`;
 }
 
-const CUANTAS = ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete'] as const;
+const CUANTAS = [
+  'ninguna',
+  'una',
+  'dos',
+  'tres',
+  'cuatro',
+  'cinco',
+  'seis',
+  'siete',
+  'ocho',
+] as const;
 
 /**
  * Todo el dibujo con palabras, para el `aria-label`: la clave, la armadura
@@ -179,7 +271,7 @@ const CUANTAS = ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'si
  * tonalidad, que es lo que se pregunta.
  */
 export function describirPentagrama(pentagrama: PentagramaDibujado): string {
-  const partes = [`Pentagrama en clave de ${pentagrama.clave}`];
+  const partes = [`Pentagrama en ${NOMBRE_DE_LA_CLAVE[pentagrama.clave]}`];
   const armadura = pentagrama.armadura;
   if (armadura !== undefined) {
     const n = armadura.letters.length;
@@ -201,7 +293,8 @@ export function describirPentagrama(pentagrama: PentagramaDibujado): string {
   if (dichas.length === 1) {
     return `${cabecera}. Una nota ${dichas[0]}.`;
   }
-  const cuantas = CUANTAS[dichas.length]!;
-  const lista = dichas.map((dicha, i) => `la ${ORDINALES[i]!} ${dicha}`).join('; ');
+  // Leer deprisa enseña al final las ocho a la vez, y un dictado puede llevar más.
+  const cuantas: string = CUANTAS[dichas.length] ?? String(dichas.length);
+  const lista = dichas.map((dicha, i) => `la ${ordinal(i)} ${dicha}`).join('; ');
   return `${cabecera}. ${cuantas.charAt(0).toUpperCase()}${cuantas.slice(1)} notas: ${lista}.`;
 }

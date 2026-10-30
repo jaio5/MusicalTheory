@@ -53,6 +53,9 @@ export interface FinDeLaSesion {
   readonly fallados: number;
   /** Los que se quitaron con «Ahora sin guitarra» o «Ahora sin sonido». */
   readonly saltados: number;
+  /** Los ids de lo fallado y de lo saltado: con ellos se puntúa el simulacro. */
+  readonly idsFallados: readonly string[];
+  readonly idsSaltados: readonly string[];
 }
 
 /** Un paso que se contesta: las ideas sueltas no se repasan. */
@@ -76,6 +79,10 @@ function esEjercicio(paso: Paso): paso is PasoDeEjercicio {
  *
  * Quien la monta decide qué se apunta: `onAcierto` y `onFallo` llegan solo con
  * los pasos que salen de una pregunta guardada, y sin plan no se pasan.
+ *
+ * **`sinVolver` es el simulacro** de la prueba de acceso (adr/0167): cada paso se
+ * contesta una vez, como en un examen, y lo fallado no vuelve al final. La hoja
+ * sigue diciendo la buena y el porqué, que es una práctica.
  */
 export function SesionDePasos({
   pasos,
@@ -85,6 +92,8 @@ export function SesionDePasos({
   onFallo,
   onTerminar,
   onSalir,
+  sinVolver = false,
+  alDejar = 'Lo contestado ya se ha guardado.',
 }: {
   readonly pasos: readonly Paso[];
   readonly tonic: PitchClass;
@@ -93,10 +102,15 @@ export function SesionDePasos({
   readonly onFallo?: (origen: Origen) => void;
   readonly onTerminar: (fin: FinDeLaSesion) => void;
   readonly onSalir: () => void;
+  /** Lo fallado no vuelve: el simulacro. */
+  readonly sinVolver?: boolean;
+  /** Lo que se dice al preguntar si se deja, tras «¿Lo dejas?». */
+  readonly alDejar?: string;
 }) {
   const [estado, setEstado] = useState<EnLaLeccion>(() =>
-    empezarLeccion({ pasos: pasos.filter(esEjercicio) }),
+    empezarLeccion({ pasos: pasos.filter(esEjercicio) }, { sinVolver }),
   );
+  const [idsSaltados, setIdsSaltados] = useState<readonly string[]>([]);
   const [total] = useState(() => estado.cola.length);
   const [respuesta, setRespuesta] = useState<Respuesta | null>(null);
   const [resultado, setResultado] = useState<ResultadoDeRespuesta | null>(null);
@@ -137,9 +151,11 @@ export function SesionDePasos({
         aLaPrimera: estado.aLaPrimera,
         fallados: estado.fallados.length,
         saltados: estado.saltados,
+        idsFallados: estado.fallados,
+        idsSaltados,
       });
     }
-  }, [estado, total, onTerminar]);
+  }, [estado, total, idsSaltados, onTerminar]);
 
   /**
    * Lo que pasa al saber si se acertó. En tocar llegan además las posiciones que
@@ -172,7 +188,7 @@ export function SesionDePasos({
       acierto: false,
       buena: laBuena(paso.ejercicio, notacion),
       ...(porque === undefined ? {} : { porque }),
-      vuelve: !vueltaDicha,
+      vuelve: !vueltaDicha && !sinVolver,
     });
     setVueltaDicha(true);
   });
@@ -197,7 +213,12 @@ export function SesionDePasos({
         variant="quiet"
         className="mt-2 w-full"
         onClick={() => {
-          setEstado(saltarLosQuePiden(estado, pide));
+          const sigue = saltarLosQuePiden(estado, pide);
+          setIdsSaltados([
+            ...idsSaltados,
+            ...estado.cola.filter((paso) => !sigue.cola.includes(paso)).map((paso) => paso.id),
+          ]);
+          setEstado(sigue);
           setRespuesta(null);
         }}
       >
@@ -251,7 +272,7 @@ export function SesionDePasos({
               aria-label="Dejar la sesión"
               className="border-border flex flex-col gap-3 border-y py-3"
             >
-              <p className="text-text">¿Lo dejas? Lo contestado ya se ha guardado.</p>
+              <p className="text-text">¿Lo dejas? {alDejar}</p>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => setDejando(false)}>Seguir</Button>
                 <Button variant="quiet" onClick={onSalir}>
@@ -319,6 +340,10 @@ const CLASE_DEL_PASO: Readonly<Record<TipoDeEjercicio, string>> = {
   'escuchar-y-elegir': 'de oído',
   'dictado-ritmico': 'de oído',
   cantar: 'de cantar',
+  'cantar-melodia': 'de cantar',
+  'leer-ritmo': 'de ritmo',
+  'dictado-melodico': 'de oído',
+  'lectura-rapida': 'de leer en el pentagrama',
   'marcar-mastil': 'con la guitarra',
   tocar: 'con la guitarra',
 };

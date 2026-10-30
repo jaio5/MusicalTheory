@@ -9,6 +9,10 @@ export {
   MOMENTOS,
   NOMBRE_DEL_MOMENTO,
   type Cantar,
+  type CantarMelodia,
+  type DictadoMelodico,
+  type LecturaRapida,
+  type LeerRitmo,
   type DictadoRitmico,
   type Ejercicio,
   type Elegir,
@@ -31,6 +35,24 @@ export {
 export { companeras, intercalar, leccionesDeLaUnidad, NOTAS_POR_TRAMO } from './generar';
 export { fichasBarajadas, TOLERANCIA_AL_CANTAR } from './derivar';
 export {
+  cantarLaMelodia,
+  dictadoEscrito,
+  golpesEsperados,
+  juzgarLosPulsos,
+  leerDeprisa,
+  leerElRitmo,
+  leerEnLaClave,
+  marcaDeLaLectura,
+  melodiaEscrita,
+  msPorPulso,
+  practicosDeLaUnidad,
+  pulsosBien,
+  toleranciaDelPulso,
+  type GolpeJuzgado,
+  type JuicioDelGolpe,
+  type PulsosJuzgados,
+} from './practicos';
+export {
   avanceDeLaLeccion,
   comprobar,
   empezarLeccion,
@@ -41,6 +63,7 @@ export {
   pasoActual,
   saltarLosQuePiden,
   seguir,
+  type ComoSeHace,
   type ConPasos,
   type EnLaLeccion,
   type Respuesta,

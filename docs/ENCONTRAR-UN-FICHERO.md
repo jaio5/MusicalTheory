@@ -60,6 +60,7 @@ porque pinta su propia sala, sin barra.
 ```
 /            /afinar        /componer     /profesor
 /aprender    /aprender/[unidad]           /aprender/repaso   /aprender/practica
+/aprender/simulacro
 /planes      /planes/[plan]  /registro    /cuenta      /olvidada
 /privacidad  /aviso-legal   /condiciones
 ```
@@ -208,6 +209,7 @@ La versión corta, con lo que más se busca, está en [`CLAUDE.md`](../CLAUDE.md
 | Que lo compuesto llegue al avance sin saltarse capas                          | `state/hechos-de-componer.ts`, `learn/use-ganancia-al-componer`                                                                                                        |
 | La cola de repaso de lo fallado                                               | `core/music/review.ts`                                                                                                                                                 |
 | El repaso y la práctica del día, hechos como una lección                      | `learn/SesionDePasos.tsx`, `ReviewSession.tsx` (`tandaDelRepaso`), `FinDeLaPractica.tsx`, `screens/PracticaScreen.tsx` (adr/0164)                                      |
+| El simulacro de la prueba de acceso: partes, nota y pantalla                  | `core/music/simulacro.ts` (`PARTES_DEL_SIMULACRO`), `learn/FinDelSimulacro.tsx`, `screens/SimulacroScreen.tsx` (adr/0167)                                              |
 | Por qué una pregunta sale o vuelve a la cola                                  | `core/music/review.ts` (`mergeReview` manda)                                                                                                                           |
 | Cuentas, contraseñas, base de datos y cupos                                   | `src/server/`                                                                                                                                                          |
 | El tope de intentos al entrar, y por qué son dos claves                       | `server/auth.ts`, `core/auth-errors.ts`                                                                                                                                |

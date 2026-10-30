@@ -13,7 +13,8 @@
 import type { ArpegioId } from '../arpegios';
 import type { Celda, EarExercise } from '../ear';
 import type { Choice } from '../lessons';
-import type { PentagramaDibujado } from '../pentagrama';
+import type { KeySignature } from '../circle-of-fifths';
+import type { Clave, NotaEscrita, PentagramaDibujado } from '../pentagrama';
 import type { PitchClass } from '../notes';
 import type { ScaleId } from '../scales';
 
@@ -180,7 +181,85 @@ export interface Cantar {
   readonly porque: string;
 }
 
-/** Los diez tipos de ejercicio. */
+/**
+ * Leer un ritmo escrito y **pulsarlo** a su tiempo: suena un compás de
+ * metrónomo de entrada y luego se pulsa cada golpe que suena, con el metrónomo
+ * sonando debajo. Lo que se contesta son los instantes de cada pulsación, y los
+ * juzga `juzgarLosPulsos` con una tolerancia que sigue al tempo
+ * (`toleranciaDelPulso`, adr/0168).
+ */
+export interface LeerRitmo {
+  readonly tipo: 'leer-ritmo';
+  readonly enunciado: string;
+  /** Lo que se lee, en celdas, como en el dictado rítmico: un compás o varios. */
+  readonly ritmo: readonly Celda[];
+  /** Seis por ocho: el pulso es la negra con puntillo. */
+  readonly compuesto: boolean;
+  /** Pulsos por compás: el de entrada tiene los mismos. */
+  readonly pulsosPorCompas: number;
+  /** Pulsos por minuto: negras, o negras con puntillo si es compuesto. */
+  readonly bpm: number;
+  readonly porque: string;
+}
+
+/**
+ * Cantar una melodía corta escrita en el pentagrama, nota a nota, validada por el
+ * detector de tono **sin la octava**, como `Cantar`. Antes suena la referencia
+ * —el I–IV–V–I y la primera nota—, que es como empieza la lectura entonada de la
+ * prueba de acceso.
+ */
+export interface CantarMelodia {
+  readonly tipo: 'cantar-melodia';
+  readonly enunciado: string;
+  /** Lo que se lee: la clave, la armadura y las notas. */
+  readonly pentagrama: PentagramaDibujado;
+  /** Lo que se canta, en MIDI, una por nota del pentagrama. */
+  readonly alturas: readonly number[];
+  /** Cómo se escriben, para la hoja de respuesta. */
+  readonly nombres: readonly string[];
+  /** Lo que suena antes de cantar: la cadencia y la primera nota. */
+  readonly referencia: EarExercise;
+  readonly toleranciaCents: number;
+  readonly porque: string;
+}
+
+/**
+ * El dictado melódico **escrito**: suena la melodía y se escribe en el pentagrama
+ * nota a nota, con el ritmo dado (todas iguales). Se acierta si cada nota es la
+ * suya: letra, alteración y octava.
+ */
+export interface DictadoMelodico {
+  readonly tipo: 'dictado-melodico';
+  readonly enunciado: string;
+  /** Lo que suena: la casa y la melodía, el ejercicio de oído del que sale. */
+  readonly oido: EarExercise;
+  readonly clave: Clave;
+  readonly armadura?: KeySignature;
+  /** Las notas buenas, en orden. */
+  readonly notas: readonly NotaEscrita[];
+  /** Cuántas del principio se dan escritas: la primera, como en el conservatorio. */
+  readonly dadas: number;
+  readonly porque: string;
+}
+
+/**
+ * Leer deprisa: las notas salen una tras otra en el pentagrama y se nombran
+ * eligiendo entre las siete. Hay un objetivo —tantas en tantos segundos— y al
+ * acabar se da la marca. Sin vidas: una mal no corta nada.
+ */
+export interface LecturaRapida {
+  readonly tipo: 'lectura-rapida';
+  readonly enunciado: string;
+  readonly clave: Clave;
+  readonly notas: readonly NotaEscrita[];
+  /** El tiempo del objetivo. */
+  readonly segundos: number;
+  /** Cuántas bien hacen falta, dentro del tiempo, para darla por buena. */
+  readonly paraPasar: number;
+  readonly porque: string;
+}
+
+/** Los catorce tipos de ejercicio. */
 export type Ejercicio =
   | Elegir
   | LeerPentagrama
@@ -191,7 +270,11 @@ export type Ejercicio =
   | DictadoRitmico
   | MarcarMastil
   | Tocar
-  | Cantar;
+  | Cantar
+  | LeerRitmo
+  | CantarMelodia
+  | DictadoMelodico
+  | LecturaRapida;
 
 export type TipoDeEjercicio = Ejercicio['tipo'];
 

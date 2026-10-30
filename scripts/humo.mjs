@@ -32,6 +32,7 @@ const RUTAS = [
   '/aprender/e1-grados',
   '/aprender/repaso',
   '/aprender/practica',
+  '/aprender/simulacro',
   '/componer',
   '/afinar',
   '/profesor',

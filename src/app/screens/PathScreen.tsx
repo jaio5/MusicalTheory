@@ -22,7 +22,8 @@ import { WorkHeader } from '@ui/Screen';
  * Antes esta pantalla era tres columnas —el temario, la unidad y el profesor— y eso
  * la convertía en un panel de control: se veía todo y no se estaba en nada. Ahora es
  * lo que dice ser, un camino, y cada cosa que se hace tiene su propia dirección:
- * `/aprender/una-unidad`, `/aprender/repaso`, `/aprender/practica`, `/profesor`.
+ * `/aprender/una-unidad`, `/aprender/repaso`, `/aprender/practica`,
+ * `/aprender/simulacro`, `/profesor`.
  * Se navega, no se mira.
  *
  * **En un teléfono, la barra del día y el camino, y nada en medio**: el nodo de
@@ -98,6 +99,7 @@ export function PathScreen() {
             onPracticarCurso={(courseId) =>
               router.push(`/aprender/practica?curso=${encodeURIComponent(courseId)}`)
             }
+            onSimulacro={() => router.push('/aprender/simulacro')}
           />
         </div>
       </div>

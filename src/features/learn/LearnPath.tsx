@@ -103,6 +103,7 @@ export function LearnPath({
   active,
   onPick,
   onPracticarCurso,
+  onSimulacro,
 }: {
   readonly progress: Progress;
   readonly plan: PlanId;
@@ -112,6 +113,8 @@ export function LearnPath({
   readonly onPick: (unitId: string) => void;
   /** El repaso de un curso: una lección mezclada con lo hecho de ese curso. */
   readonly onPracticarCurso: (courseId: string) => void;
+  /** El simulacro de la prueba de acceso, al final del Elemental (adr/0167). */
+  readonly onSimulacro?: () => void;
 }) {
   const notacion = useNotacion();
   const enLetra = (texto: string) => enNotacion(texto, notacion);
@@ -443,6 +446,9 @@ export function LearnPath({
                 );
               })}
             </ol>
+            {grade.id === 'elemental' && onSimulacro !== undefined && (
+              <SimulacroAlFinal onAbrir={onSimulacro} />
+            )}
           </section>
         ))}
       </div>
@@ -913,6 +919,39 @@ function HitoDelCurso({
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * Al final del Elemental, **el simulacro de la prueba de acceso** a 1.º de
+ * Profesional (adr/0167): lo que separa un grado del otro en el conservatorio.
+ *
+ * No es un nodo del camino ni se abre al terminar: **siempre está abierto**,
+ * porque no examina para colocar ni cierra nada, y quien se prepara la prueba lo
+ * quiere antes de acabar el temario. Por eso va fuera del zigzag, debajo del
+ * último curso del grado, y dice que es una práctica.
+ */
+function SimulacroAlFinal({ onAbrir }: { readonly onAbrir: () => void }) {
+  return (
+    <div className="px-3 py-4 @min-[48rem]:px-0 @min-[48rem]:py-8">
+      <div className="superficie flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span aria-hidden="true" className="text-brass-bright mt-0.5 shrink-0 [&>svg]:size-6">
+            <IconoCofre />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-text text-base font-medium">Simulacro de la prueba de acceso</h3>
+            <p className="text-text-muted">
+              Las cuatro partes de la prueba para entrar en 1.º de Profesional, con nota. Es una
+              práctica: no te coloca ni cierra nada.
+            </p>
+          </div>
+        </div>
+        <Button variant="quiet" className="shrink-0" onClick={onAbrir}>
+          Hacer el simulacro
+        </Button>
+      </div>
+    </div>
   );
 }
 

@@ -26,7 +26,7 @@ const CELEBRACION: Celebration = {
 
 function pintar(
   celebration: Partial<Celebration> = {},
-  fin = { total: 7, aLaPrimera: 6, fallados: 1, saltados: 0 },
+  fin = { total: 7, aLaPrimera: 6, fallados: 1, saltados: 0, idsFallados: [], idsSaltados: [] },
   progress: Progress = { ...EMPTY_PROGRESS, lastDay: HOY, xpToday: 30 },
 ) {
   const final = () => (
@@ -68,7 +68,7 @@ describe('el final de la práctica', () => {
   it('el primer día, la meta recién cerrada y lo saltado se dicen a su manera', () => {
     pintar(
       { streak: 1, goalJustMet: true },
-      { total: 3, aLaPrimera: 0, fallados: 0, saltados: 3 },
+      { total: 3, aLaPrimera: 0, fallados: 0, saltados: 3, idsFallados: [], idsSaltados: [] },
       { ...EMPTY_PROGRESS, lastDay: HOY, xpToday: 55 },
     );
 

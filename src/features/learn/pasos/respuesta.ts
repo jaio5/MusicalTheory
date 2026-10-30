@@ -12,6 +12,7 @@
 import {
   CELDAS,
   enNotacion,
+  nombreConOctava,
   ritmoEscrito,
   type Celda,
   type EarExercise,
@@ -84,6 +85,16 @@ export function estaLista(ejercicio: Ejercicio, respuesta: Respuesta | null): bo
       );
     case 'mastil':
       return respuesta.notas.length > 0;
+    case 'notas':
+      return (
+        ejercicio.tipo === 'dictado-melodico' &&
+        respuesta.notas.length === ejercicio.notas.length &&
+        respuesta.notas.every((nota) => nota !== null)
+      );
+    case 'lectura':
+      return (
+        ejercicio.tipo === 'lectura-rapida' && respuesta.letras.length === ejercicio.notas.length
+      );
     default:
       return true;
   }
@@ -100,6 +111,12 @@ export function loQueFalta(ejercicio: Ejercicio): string {
       return 'Llena el compás con las fichas primero.';
     case 'marcar-mastil':
       return 'Marca alguna nota en el mástil primero.';
+    case 'leer-ritmo':
+      return 'Pulsa «Empezar» y marca el ritmo primero.';
+    case 'dictado-melodico':
+      return 'Escribe todas las notas primero.';
+    case 'lectura-rapida':
+      return 'Pulsa «Empezar» y nombra todas las notas primero.';
     default:
       return 'Elige una respuesta primero.';
   }
@@ -133,6 +150,17 @@ export function laBuena(ejercicio: Ejercicio, notacion: Notacion): string {
       return en(ejercicio.nombre);
     case 'tocar':
       return 'Tocar el tramo entero';
+    case 'leer-ritmo':
+      return ritmoEscrito(ejercicio.ritmo);
+    case 'cantar-melodia':
+      return ejercicio.nombres.map(en).join(', ');
+    case 'dictado-melodico':
+    case 'lectura-rapida':
+      return ejercicio.notas
+        .map((nota) =>
+          en(ejercicio.tipo === 'lectura-rapida' ? nota.letter : nombreConOctava(nota)),
+        )
+        .join(', ');
   }
 }
 
@@ -165,19 +193,25 @@ export function tituloDelAcierto(ejercicio: Ejercicio, seguidas: number): string
     'leer-pentagrama': 'Así se lee.',
     tocar: 'Sonó limpio.',
     cantar: 'Afinado.',
+    'cantar-melodia': 'Afinado.',
+    'dictado-melodico': 'Bien oído.',
+    'leer-ritmo': 'A tiempo.',
+    'lectura-rapida': 'Así se lee.',
   };
   const generales = ['Eso es.', 'Exacto.'];
   return propio[ejercicio.tipo] ?? generales[(seguidas + 1) % generales.length]!;
 }
 
 /**
- * Si un paso se contesta con el micro —tocar y cantar— y no con «Comprobar»:
- * esos los juzga el motor de tono y avisan solos al terminar.
+ * Si un paso se contesta con el micro —tocar y cantar, una nota o una melodía— y
+ * no con «Comprobar»: esos los juzga el motor de tono y avisan solos al terminar.
  */
 export function seContestaConElMicro(paso: Paso): boolean {
   return (
     paso.clase === 'ejercicio' &&
-    (paso.ejercicio.tipo === 'tocar' || paso.ejercicio.tipo === 'cantar')
+    (paso.ejercicio.tipo === 'tocar' ||
+      paso.ejercicio.tipo === 'cantar' ||
+      paso.ejercicio.tipo === 'cantar-melodia')
   );
 }
 
@@ -191,7 +225,10 @@ export function oidoDelPaso(paso: Paso): EarExercise | undefined {
     case 'escuchar-y-elegir':
     case 'dictado-ritmico':
     case 'verdadero-o-falso':
+    case 'dictado-melodico':
       return ejercicio.oido;
+    case 'cantar-melodia':
+      return ejercicio.referencia;
     default:
       return undefined;
   }

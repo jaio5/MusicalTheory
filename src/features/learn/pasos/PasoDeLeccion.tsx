@@ -11,6 +11,7 @@ import {
 } from '@core/music';
 import { TarjetaDeIdea } from '@ui/TarjetaDeIdea';
 
+import { CantarLaMelodia } from './CantarLaMelodia';
 import { CantarLaNota } from './CantarLaNota';
 import {
   DictadoDelPaso,
@@ -19,6 +20,8 @@ import {
   VerdaderoOFalsoDelPaso,
 } from './Construir';
 import { Elegir, EscucharYElegir } from './Elegir';
+import { DictadoMelodicoDelPaso, LecturaRapidaDelPaso } from './Escribir';
+import { LeerUnRitmo } from './LeerUnRitmo';
 import { MarcarEnElMastil } from './MarcarEnElMastil';
 import { partirLaIdea, tituloDelPaso } from './respuesta';
 import { TocarUnTramo } from './TocarUnTramo';
@@ -116,6 +119,26 @@ export function PasoDeLeccion({
       break;
     case 'cantar':
       pieza = <CantarLaNota ejercicio={ejercicio} corregido={corregido} onResuelto={onResuelto} />;
+      break;
+    case 'cantar-melodia':
+      pieza = (
+        <CantarLaMelodia
+          ejercicio={ejercicio}
+          notacion={notacion}
+          corregido={corregido}
+          onResuelto={onResuelto}
+          onOir={onOir}
+        />
+      );
+      break;
+    case 'leer-ritmo':
+      pieza = <LeerUnRitmo ejercicio={ejercicio} {...comun} />;
+      break;
+    case 'dictado-melodico':
+      pieza = <DictadoMelodicoDelPaso ejercicio={ejercicio} {...comun} onOir={onOir} />;
+      break;
+    case 'lectura-rapida':
+      pieza = <LecturaRapidaDelPaso ejercicio={ejercicio} {...comun} />;
       break;
   }
 

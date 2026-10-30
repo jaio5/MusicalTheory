@@ -1,9 +1,13 @@
 import {
   describirPentagrama,
   figuraDe,
+  LINEA_DE_LA_CLAVE,
   pasoDeLaArmadura,
   pasoEnElPentagrama,
+  type Clave,
   type Golpe,
+  type KeySignature,
+  type NotaEscrita,
   type PentagramaDibujado,
 } from '@core/music';
 
@@ -18,24 +22,25 @@ import {
 import * as G from './grabado';
 
 /** Medio espacio: lo que sube una nota de una línea al espacio de encima. */
-const PASO = 6;
+export const PASO = 6;
 const ESCALA_CLAVE = (2 * PASO) / ESPACIO_CLAVE;
 
 /*
   Dónde se planta el origen de cada clave. Es el centro de la espiral en la de
-  sol y la cabeza en la de fa, y las dos se ensanchan hacia la izquierda: la de
-  sol 24 unidades (14,6 px a esta escala) y la de fa 15,4 (9,2 px).
+  sol, la cabeza en la de fa y el pico del medio en las de do, y todas se
+  ensanchan hacia la izquierda: la de sol 24 unidades (14,6 px a esta escala), la
+  de fa 15,4 (9,2 px) y las de do nueve píxeles hasta su barra gruesa.
 */
-const X_CLAVE = { sol: 19, fa: 14 } as const;
-/** La línea de cada clave: la segunda en la de sol y la cuarta en la de fa. */
-const LINEA_DE_LA_CLAVE = { sol: 2, fa: 6 } as const;
+const X_CLAVE: Readonly<Record<Clave, number>> = { sol: 19, fa: 14, do3: 16, do4: 16 };
 
 const MARGEN = 4;
 const CLAVE_HASTA = 44;
 const PASO_ARMADURA = 9;
 /** Lo que ocupa cada nota a lo ancho, con el hueco para su alteración delante. */
-const ANCHO_NOTA = 40;
+export const ANCHO_NOTA = 40;
 const HUECO_ALTERACION = 20;
+/** Lo que se deja debajo para las marcas de lo corregido. */
+const ALTO_MARCAS = 16;
 
 /*
   La redonda: una elipse con el hueco inclinado, como en cualquier método de
@@ -67,7 +72,113 @@ function signo(alter: number): string {
   if (alter === 2) {
     return '×';
   }
+  if (alter === 0) {
+    return '♮';
+  }
   return (alter > 0 ? '♯' : '♭').repeat(Math.abs(alter));
+}
+
+/** Lo que la armadura ya pone a esa letra: más uno, menos uno o nada. */
+export function alterDeLaArmadura(letra: string, armadura: KeySignature | undefined): number {
+  if (armadura === undefined || !armadura.letters.includes(letra)) {
+    return 0;
+  }
+  return armadura.accidental === 'sharp' ? 1 : -1;
+}
+
+/*
+  La clave de do: dos barras y dos lóbulos que se juntan en un pico sobre su
+  línea, en píxeles desde ese pico. Como la de sol, no hay carácter de sistema
+  que la tenga; y al revés que la de sol, es un dibujo de imprenta sencillo, así
+  que se escribe a mano: cada lóbulo es un trazo con su bola al final, y el de
+  abajo es el de arriba reflejado.
+*/
+const LOBULO_DE_DO = 'M 0.5 -1 L 4 -7 C 6 -4 13 -5 13 -13 C 13 -21 7 -24 2 -21';
+
+function ClaveDeDo({ clave, x, y }: { clave: Clave; x: number; y: number }) {
+  const alto = 4 * PASO;
+  return (
+    <g data-clave={clave} transform={`translate(${x} ${y})`} fill="currentColor" fillOpacity={0.85}>
+      <rect x={-9} y={-alto} width={4.5} height={2 * alto} />
+      <rect x={-2.6} y={-alto} width={1.6} height={2 * alto} />
+      {[1, -1].map((sentido) => (
+        <g key={sentido} transform={`scale(1 ${sentido})`}>
+          <path
+            d={LOBULO_DE_DO}
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity={0.85}
+            strokeWidth={2.6}
+            strokeLinecap="round"
+          />
+          <circle cx={4.6} cy={-19} r={3} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Lo que se marca en una nota: bien, mal, o la que toca ahora. */
+export type MarcaDeNota = 'bien' | 'mal' | 'actual';
+
+const COLOR_DE_LA_MARCA: Readonly<Record<MarcaDeNota, string>> = {
+  bien: 'text-tube-bright',
+  mal: 'text-oxblood-bright',
+  actual: 'text-brass-bright',
+};
+
+/**
+ * Dónde va cada cosa: el alto, el ancho, la `y` de cada paso y la `x` de cada
+ * nota. **Aparte del dibujo** para que quien ponga algo encima —el pentagrama que
+ * se escribe (`ejercicios/PentagramaEditable`)— coloque sus casillas con la misma
+ * cuenta y no con una copia que se separe.
+ *
+ * Con `rango`, lo que se ve de arriba abajo no depende de las notas: así no salta
+ * mientras se escriben.
+ */
+export function geometriaDelPentagrama({
+  clave,
+  armadura,
+  pasos,
+  rango,
+  conMarcas = false,
+  anchoNota = ANCHO_NOTA,
+}: {
+  readonly clave: Clave;
+  readonly armadura?: KeySignature | undefined;
+  /** El paso de cada nota, o nulo si es un hueco. */
+  readonly pasos: readonly (number | null)[];
+  readonly rango?: { readonly abajo: number; readonly arriba: number } | undefined;
+  readonly conMarcas?: boolean;
+  /** Más ancho donde cada nota es una casilla que se pulsa: 44 px de dedo. */
+  readonly anchoNota?: number;
+}) {
+  const puestos = pasos.filter((paso): paso is number => paso !== null);
+  const alteraciones = armadura?.letters ?? [];
+  const pasosArmadura = alteraciones.map((letra) =>
+    pasoDeLaArmadura(letra, armadura!.accidental, clave),
+  );
+  // Lo que asoma la clave de sol por arriba y por abajo, y lo que asome una nota.
+  const arriba = Math.max(rango?.arriba ?? 11, ...puestos.map((paso) => paso + 2));
+  const abajo = Math.min(rango?.abajo ?? -4, ...puestos.map((paso) => paso - 2), ...pasosArmadura);
+  const y = (paso: number) => (arriba - paso) * PASO;
+  const altoPentagrama = (arriba - abajo) * PASO;
+  const empiezanNotas = CLAVE_HASTA + alteraciones.length * PASO_ARMADURA + HUECO_ALTERACION + 6;
+  const ancho = Math.max(120, empiezanNotas + pasos.length * anchoNota);
+  return {
+    ancho,
+    alto: altoPentagrama + (conMarcas ? ALTO_MARCAS : 0),
+    altoPentagrama,
+    arriba,
+    abajo,
+    y,
+    /** El paso que hay a esa altura, redondeado al más cercano. */
+    pasoEnY: (enY: number) => Math.round(arriba - enY / PASO),
+    xNota: (indice: number) => empiezanNotas + indice * anchoNota + CABEZA_RX,
+    anchoNota,
+    alteraciones,
+    pasosArmadura,
+  };
 }
 
 /**
@@ -86,32 +197,50 @@ function signo(alter: number): string {
  * mismo que se ve; el nombre de la nota es la respuesta, y decirlo sería
  * contestar por quien pregunta.
  *
+ * Lo que se canta y lo que se escribe le piden tres cosas más: **marcas** debajo
+ * de cada nota —bien, mal o la de ahora, con forma además de color—, **huecos**
+ * donde todavía no hay nota y la **casilla elegida**. Con `decorativo`, el dibujo
+ * se calla: lo dice quien lo lleva encima.
+ *
  * Todo va en `currentColor`, del color del texto: es tinta sobre el papel que
  * haya debajo, y así vale igual en los dos temas.
  */
 export function Pentagrama({
   pentagrama,
   className = '',
+  marcas,
+  huecos,
+  seleccion,
+  rango,
+  anchoNota,
+  decorativo = false,
 }: {
   readonly pentagrama: PentagramaDibujado;
   readonly className?: string;
+  /** Una por nota; sin marca, la nota va de tinta. */
+  readonly marcas?: readonly (MarcaDeNota | null)[];
+  /** En vez de las notas del dibujo: una por casilla, o nulo si está vacía. */
+  readonly huecos?: readonly (NotaEscrita | null)[];
+  /** La casilla que se está escribiendo. */
+  readonly seleccion?: number;
+  /** Lo que se ve de arriba abajo, en pasos, para que no salte al escribir. */
+  readonly rango?: { readonly abajo: number; readonly arriba: number };
+  readonly anchoNota?: number;
+  readonly decorativo?: boolean;
 }) {
-  const { clave, notas, armadura } = pentagrama;
-  const pasos = notas.map((nota) => pasoEnElPentagrama(nota, clave));
-  const alteraciones = armadura?.letters ?? [];
-  const pasosArmadura = alteraciones.map((letra) =>
-    pasoDeLaArmadura(letra, armadura!.accidental, clave),
-  );
-
-  // Lo que asoma la clave de sol por arriba y por abajo, y lo que asome una nota.
-  const arriba = Math.max(11, ...pasos.map((paso) => paso + 2));
-  const abajo = Math.min(-4, ...pasos.map((paso) => paso - 2), ...pasosArmadura);
-  const y = (paso: number) => (arriba - paso) * PASO;
-  const alto = (arriba - abajo) * PASO;
-
-  const empiezanNotas = CLAVE_HASTA + alteraciones.length * PASO_ARMADURA + HUECO_ALTERACION + 6;
-  const ancho = Math.max(120, empiezanNotas + notas.length * ANCHO_NOTA);
-  const xNota = (indice: number) => empiezanNotas + indice * ANCHO_NOTA + CABEZA_RX;
+  const { clave, armadura } = pentagrama;
+  const notas = huecos ?? pentagrama.notas;
+  const pasos = notas.map((nota) => (nota === null ? null : pasoEnElPentagrama(nota, clave)));
+  const conMarcas = marcas !== undefined;
+  const { ancho, alto, altoPentagrama, y, xNota, alteraciones, pasosArmadura, ...medidas } =
+    geometriaDelPentagrama({
+      clave,
+      armadura,
+      pasos,
+      rango,
+      conMarcas,
+      ...(anchoNota === undefined ? {} : { anchoNota }),
+    });
 
   return (
     <svg
@@ -119,9 +248,24 @@ export function Pentagrama({
       width={ancho}
       height={alto}
       className={`text-text h-auto max-w-full ${className}`}
-      role="img"
-      aria-label={describirPentagrama(pentagrama)}
+      {...(decorativo
+        ? { 'aria-hidden': true, focusable: false }
+        : { role: 'img', 'aria-label': describirPentagrama(pentagrama) })}
     >
+      {seleccion !== undefined && (
+        <rect
+          data-seleccion={seleccion}
+          x={xNota(seleccion) - medidas.anchoNota / 2}
+          y={0}
+          width={medidas.anchoNota}
+          height={altoPentagrama}
+          rx={8}
+          className="text-brass"
+          fill="currentColor"
+          fillOpacity={0.14}
+        />
+      )}
+
       {[0, 2, 4, 6, 8].map((paso) => (
         <line
           key={paso}
@@ -145,7 +289,7 @@ export function Pentagrama({
           <path d={CLAVE_DE_SOL} />
           <circle cx={BOLITA.x} cy={BOLITA.y} r={BOLITA.r} />
         </g>
-      ) : (
+      ) : clave === 'fa' ? (
         <g
           data-clave="fa"
           transform={`translate(${X_CLAVE.fa} ${y(LINEA_DE_LA_CLAVE.fa)}) scale(${ESCALA_CLAVE})`}
@@ -158,6 +302,8 @@ export function Pentagrama({
             <circle key={punto.y} cx={punto.x} cy={punto.y} r={punto.r} />
           ))}
         </g>
+      ) : (
+        <ClaveDeDo clave={clave} x={X_CLAVE[clave]} y={y(LINEA_DE_LA_CLAVE[clave])} />
       )}
 
       {alteraciones.map((letra, indice) => (
@@ -175,8 +321,49 @@ export function Pentagrama({
       ))}
 
       {notas.map((nota, indice) => {
-        const paso = pasos[indice]!;
         const x = xNota(indice);
+        const marca = marcas?.[indice] ?? null;
+        const color = marca === null ? undefined : COLOR_DE_LA_MARCA[marca];
+        const debajo = altoPentagrama + ALTO_MARCAS / 2;
+        const dibujoDeLaMarca =
+          marca === 'bien' ? (
+            <circle data-marca="bien" cx={x} cy={debajo} r={4} fill="currentColor" />
+          ) : marca === 'mal' ? (
+            <rect
+              data-marca="mal"
+              x={x - 3.5}
+              y={debajo - 3.5}
+              width={7}
+              height={7}
+              transform={`rotate(45 ${x} ${debajo})`}
+              fill="currentColor"
+            />
+          ) : marca === 'actual' ? (
+            <path
+              data-marca="actual"
+              d={`M ${x} ${debajo - 5} L ${x + 5} ${debajo + 4} L ${x - 5} ${debajo + 4} Z`}
+              fill="currentColor"
+            />
+          ) : null;
+        if (nota === null) {
+          // Un hueco por escribir: el contorno de una cabeza, punteado, en el centro.
+          return (
+            <g key={indice} data-hueco={indice} className={color}>
+              <ellipse
+                cx={x}
+                cy={y(4)}
+                rx={CABEZA_RX}
+                ry={CABEZA_RY}
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity={0.5}
+                strokeDasharray="3 3"
+              />
+              {dibujoDeLaMarca}
+            </g>
+          );
+        }
+        const paso = pasos[indice]!;
         const cy = y(paso);
         // Las adicionales van en las líneas pares que hay entre el pentagrama y
         // la nota, la de la nota incluida si cae en línea.
@@ -185,7 +372,7 @@ export function Pentagrama({
           ...Array.from({ length: Math.max(0, Math.floor(-paso / 2)) }, (_, i) => -2 - 2 * i),
         ];
         return (
-          <g key={indice} data-nota={indice}>
+          <g key={indice} data-nota={indice} className={color}>
             {adicionales.map((linea) => (
               <line
                 key={linea}
@@ -199,10 +386,11 @@ export function Pentagrama({
                 strokeWidth={1}
               />
             ))}
-            {nota.alter !== 0 && (
+            {nota.alter !== alterDeLaArmadura(nota.letter, armadura) && (
               // Delante de la cabeza, a su izquierda, que es donde se lee antes que
               // la nota. Anclada por el final: el doble bemol es el doble de ancho, y
-              // crece hacia la izquierda en vez de pisar la nota.
+              // crece hacia la izquierda en vez de pisar la nota. Lo que ya dice la
+              // armadura no se repite, y lo que la deshace lleva su becuadro.
               <text
                 x={x - CABEZA_RX - 3}
                 y={cy + 5}
@@ -219,6 +407,7 @@ export function Pentagrama({
               fill="currentColor"
               fillRule="evenodd"
             />
+            {dibujoDeLaMarca}
           </g>
         );
       })}

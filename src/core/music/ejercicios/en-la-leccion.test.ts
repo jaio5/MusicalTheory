@@ -89,6 +89,21 @@ describe('hacer una lección', () => {
     expect(estado.hechos).toBe(2);
   });
 
+  it('sin volver, como en el simulacro, lo fallado se apunta y no se repite', () => {
+    let estado = empezarLeccion({ pasos: [ELEGIR, OIR] }, { sinVolver: true });
+    estado = seguir(estado, false);
+    expect(estado.fallados).toEqual(['a']);
+    expect(estado.cola.map((paso) => paso.id)).toEqual(['c']);
+    expect(estado.hechos).toBe(1);
+    expect(estado.seguidas).toBe(0);
+    estado = seguir(estado, true);
+    expect(leccionTerminada(estado)).toBe(true);
+    expect(estado.aLaPrimera).toBe(1);
+    expect(estado.vueltas).toEqual({});
+    // De partida, vuelve: es la lección.
+    expect(empezarLeccion({ pasos: [ELEGIR] }).sinVolver).toBeUndefined();
+  });
+
   it('«Ahora sin guitarra» quita lo que queda de tocar y deja la lección pendiente', () => {
     const cantar = ejercicio('d', {
       tipo: 'cantar',
