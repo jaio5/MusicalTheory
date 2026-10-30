@@ -196,6 +196,13 @@ export function Disclosure({
           // hasta `lg` (`sm:max-lg:flex-wrap`): con 12rem el panel acababa 30 px
           // por debajo de la ventana entre 768 y 1023.
           //
+          // Esas dos filas ya son una en un anónimo (la cabecera de componer
+          // mide 59 de 640 a 1023, `ComposeScreen`), y los escalones de `sm` y
+          // `md` se quedan como estaban **a propósito**: con la sesión abierta la
+          // insignia del cupo puede volver a partir la fila, y el tope es un
+          // máximo, así que lo que sobra son unos sesenta píxeles de rueda que
+          // se desplaza, no nada que quede fuera.
+          //
           // **El escalón de `sm` existe porque el de abajo mide con más marco del
           // que hay de 640 para arriba**: a 700×600 el panel se quedaba en 248 px
           // con 373 libres hasta la navegación, y los cuatro atajos de salida

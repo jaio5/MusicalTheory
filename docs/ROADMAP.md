@@ -284,8 +284,8 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
     mástil tiene suelo de 14 rem para que sus notas no bajen de 12 px, y lo que
     cede es el Arreglo, que de todos modos solo enseñaba su barra. Hace falta una
     ventana de más de 700 px de alto para tener los dos holgados.
-  - **La columna de tonalidad bajo la bandeja a 1024×600** pide una pista vertical
-    de que se desplaza.
+  - **La columna de tonalidad a 1024×600** pide una pista vertical de que se
+    desplaza.
   - **Esconder «Componer» del `WorkHeader` por debajo de `sm`.**
   - **Safari/iOS sin probar el toque**: todo se sintetizó en Chromium. Y con cuenta
     y micro, sin medir.
@@ -297,11 +297,10 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   investigado (la precarga de las pantallas es de
   [adr/0120](./adr/0120-la-primera-visita-no-se-mueve-y-cada-pantalla-trae-lo-suyo.md));
   `features/learn/use-en-linea.ts` ya sabe si hay red.
-- **Texto a 12 px que no es rótulo y la regla de `text-sm` no vigila**: el resumen
-  del grado y la XP en `LearnPath`, el «cómo se consigue» de las medallas en
-  `Badges` y `UnitDone`, quién responde en `Teacher`, el ejemplo de acordes, el
-  cupo y «Entrar con tu cuenta». Pendiente de decidir si suben al cuerpo o se
-  nombran como un escalón ([adr/0122](./adr/0122-lo-que-se-lee-va-al-cuerpo.md)).
+- **Texto a 12 px que no es rótulo**: la regla ya lo vigila
+  ([adr/0142](./adr/0142-menos-chapa.md)), y la lista de excepciones de
+  `screens/coherencia.test.ts` está vacía: no hay ninguna y un fichero nuevo con
+  prosa pequeña falla. Sube al cuerpo o se quita.
 
 ## Lo que se decidió no hacer
 

@@ -335,7 +335,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
       */}
       <div aria-live="polite">
         {aviso !== null && (
-          <p className="border-border text-text-muted flex items-start gap-3 border-b px-3 py-2 text-xs">
+          <p className="border-border text-text-muted flex items-start gap-3 border-b px-3 py-2">
             <span className="min-w-0 grow">{aviso}</span>
             <Chip
               onClick={() => setAviso(null)}
@@ -370,7 +370,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
           {/* **Con las letras de los bloques, su leyenda**, con las mismas
               palabras que «A dónde ir», que en Escribir viene plegada. */}
           {punteo === 'bloques' && arrangement.parts.length > 0 && (
-            <p className="text-text-muted flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-2 text-xs">
+            <p className="text-text-muted flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pt-2">
               {LEYENDA_DE_PAPELES.map(([letra, palabra]) => (
                 <span key={letra} className="flex items-center gap-1">
                   <span className="border-border rounded-sm border px-1 font-mono">{letra}</span>
@@ -382,11 +382,11 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
           {arrangement.parts.length === 0 ? (
             // «De «Para empezar»» y no «de la lista»: la lista está a la derecha
             // en el banco y debajo en un teléfono, y el rótulo se encuentra en
-            // los dos sitios.
+            // los dos sitios. **Solo lo que falta y dónde se pone**: cómo se
+            // arrastra, se estira y se escucha lo enseñan los bloques en cuanto
+            // hay uno (adr/0142).
             <Vacio icono={<IconoCanciones />} titulo="La canción está en blanco">
-              Pulsa un acorde de «Para empezar» y con él se crea la primera parte. Después se
-              arrastra para moverlo, se estira por los bordes para que dure más y se pulsa Escuchar
-              para oírla entera.
+              Pulsa un acorde de «Para empezar» y empieza la primera parte.
             </Vacio>
           ) : (
             arrangement.parts.map((part) => (
@@ -441,7 +441,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
               <button
                 type="button"
                 onClick={anadirParte}
-                className="border-border text-text-muted hover:border-brass-dim hover:text-brass-bright hover:bg-surface min-h-tap flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed text-sm transition-colors"
+                className="border-border text-text-muted hover:border-brass-dim hover:text-brass-bright hover:bg-surface min-h-tap flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed text-sm transition-colors"
               >
                 <span aria-hidden="true" className="text-base">
                   +
@@ -456,11 +456,15 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
             derecha; apilado, va debajo, porque lo que se mira todo el rato es la
             canción. Una región y no un `aside`: vive dentro del área del arreglo,
             que ya es una región con nombre, y axe lo marcaba como complementario
-            anidado. */}
+            anidado. Con la canción en blanco, apilado va ENCIMA: lo único que
+            hay que hacer es pulsar un acorde de aquí, y debajo del vacío quedaba
+            bajo el pliegue de un teléfono (adr/0150). */}
         <section
           aria-label="Qué poner ahora"
           data-tour="componer-que-poner"
-          className="border-border shrink-0 border-t p-3 lg:w-72 lg:overflow-y-auto lg:border-t-0 lg:border-l"
+          className={`border-border shrink-0 p-3 lg:w-72 lg:overflow-y-auto lg:border-t-0 lg:border-b-0 lg:border-l ${
+            arrangement.parts.length === 0 ? 'border-b max-lg:order-first' : 'border-t'
+          }`}
         >
           {/* Lo elegido va arriba del todo: cuando hay algo elegido, lo que se
               quiere hacer es con eso. */}

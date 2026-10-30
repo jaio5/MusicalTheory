@@ -152,10 +152,9 @@ describe('los ejercicios de oído', () => {
     expect(earExercises('degree', C, 'major')).toEqual(earExercises('degree', C, 'major'));
   });
 
-  it('cada clase se presenta con su nombre y su frase', () => {
+  it('cada clase tiene su nombre', () => {
     for (const kind of CLASES) {
       expect(EAR_KINDS[kind].name).not.toBe('');
-      expect(EAR_KINDS[kind].lead).not.toBe('');
     }
   });
 });

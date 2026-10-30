@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { Chevron } from './Chevron';
+import { IconoCerrar } from './icons';
 
 /**
  * Dos flechas que se juntan o se separan: estrechar y ensanchar sin que se lean
@@ -79,12 +79,19 @@ export function Area({
   pliegue = 'vertical',
   sinCabecera = false,
   cabeceraSoloEnElBanco = false,
+  sola = false,
   medida,
 }: {
   readonly titulo: string;
   /** El dibujo del área, si lo tiene. Es decoración que orienta. */
   readonly icono?: ReactNode;
-  /** Los dos o tres controles de esta área, a la derecha de su nombre. */
+  /**
+   * Los controles propios de esta área, a la derecha de su nombre.
+   *
+   * **Van primero**, y detrás los que tienen todas en el mismo orden: estrechar
+   * y ensanchar si se puede, y cerrar al final (`onPlegar`). Cerrar no se pasa
+   * aquí: dentro de `mandos` acababa en medio de la fila, distinto en cada área.
+   */
   readonly mandos?: ReactNode;
   readonly children: ReactNode;
   readonly className?: string;
@@ -132,6 +139,17 @@ export function Area({
    * esto, la primera pintura ya sale sin ella.
    */
   readonly cabeceraSoloEnElBanco?: boolean;
+  /**
+   * Que es **la única área del espacio**, y entonces no se nombra ni se pliega
+   * ([adr/0142](../../docs/adr/0142-menos-chapa.md)).
+   *
+   * Su nombre repetía el del espacio elegido —«Arreglo» debajo de «Escribir»,
+   * «Ensayo» debajo de «Ensayar»— en una franja de cuarenta y cuatro píxeles, y
+   * plegarla o estrecharla no tiene sentido cuando no hay otra con quien
+   * repartir. El nombre se queda para quien navega por títulos, y los `mandos`,
+   * si los hay, conservan su fila: esos sí son de esta área.
+   */
+  readonly sola?: boolean;
   /**
    * Estrecharla y ensancharla **sin arrastrar**, desde su cabecera.
    *
@@ -205,8 +223,15 @@ export function Area({
           títulos: sin él, lo que hay dentro saltaba del `h1` de la pantalla a un
           `h3` y el orden de los títulos quedaba roto en el móvil, que es justo
           donde las áreas van sin cabecera. */}
-      {sinCabecera ? (
+      {sinCabecera || (sola && mandos === undefined) ? (
         <h2 className="sr-only">{titulo}</h2>
+      ) : sola ? (
+        <header className="border-border text-text-muted min-h-tap flex shrink-0 items-center gap-2 border-b px-2">
+          <h2 className="sr-only">{titulo}</h2>
+          <div className="-mb-px ml-auto flex shrink-0 items-stretch gap-2 self-stretch">
+            {mandos}
+          </div>
+        </header>
       ) : (
         <header
           className={`border-border text-text-muted min-h-tap flex shrink-0 items-center gap-2 border-b px-2 ${
@@ -263,8 +288,8 @@ export function Area({
                 type="button"
                 onClick={onPlegar}
                 aria-expanded
-                aria-label={`Plegar ${titulo}`}
-                title={atajo === undefined ? `Plegar ${titulo}` : `Plegar ${titulo} · ${atajo}`}
+                aria-label={`Cerrar ${titulo}`}
+                title={atajo === undefined ? `Cerrar ${titulo}` : `Cerrar ${titulo} · ${atajo}`}
                 aria-keyshortcuts={atajo}
                 // **Cuarenta y cuatro de ancho y la cabecera entera de alto.**
                 // Medía veinte por doce: por debajo incluso del mínimo de la
@@ -278,9 +303,17 @@ export function Area({
                 // hay debajo sin que se vea por qué. `self-stretch` y no un
                 // número, que es lo que pide la regla de los 44 px para este
                 // caso: el control mide lo que mide su sitio.
+                //
+                // **Una equis, y la última de la fila, en todas las áreas.** Las
+                // de los lados llevaban un chevron de «plegar» y las de abajo una
+                // equis de «cerrar» puesta en medio de sus mandos, y hacían lo
+                // mismo: desde el raíl, plegar ya no deja tira y el área se
+                // vuelve a abrir desde donde se abren todas (adr/0150).
                 className="hover:text-brass-bright inline-flex min-w-11 cursor-pointer items-center justify-center self-stretch"
               >
-                <Chevron className={`size-3 ${pliegue === 'vertical' ? 'rotate-90' : ''}`} />
+                <span aria-hidden="true" className="[&_svg]:size-4">
+                  <IconoCerrar />
+                </span>
               </button>
             )}
           </div>

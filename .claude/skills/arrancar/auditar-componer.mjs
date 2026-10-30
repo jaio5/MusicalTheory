@@ -66,30 +66,37 @@ const ponerTonalidad = (page, log) => pulsar(page, 'C mayor', log);
 /**
  * Abre un área **como se abre en ese ancho**.
  *
- * En ancho cada área tiene su «Desplegar …»; en estrecho no hay nada que
- * desplegar, porque las áreas son pestañas —se ve una cada vez— y la tonalidad no
- * es un área sino la barra flotante. Pidiendo el botón de escritorio en todos los
- * tamaños, el teléfono y la tableta salían con dos pasos rotos que no lo estaban:
- * el gesto no existe ahí. Se anota como que no aplica, no como que no se pudo.
+ * En el banco, desde el raíl «Qué se ve» (adr/0150), donde el botón de la
+ * tonalidad lleva además cuál es —«Tonalidad, C mayor»— y por eso se busca por
+ * el principio del nombre. En estrecho las áreas viven en «Más», y la tonalidad
+ * no es un área sino la barra flotante: se anota como que no aplica, no como que
+ * no se pudo.
  */
 const abrirArea = async (page, titulo, log) => {
-  const desplegar = page.getByRole('button', { name: `Desplegar ${titulo}`, exact: true });
-  if ((await desplegar.count()) > 0) {
-    return pulsar(page, `Desplegar ${titulo}`, log);
+  const enElRail = page
+    .getByRole('region', { name: 'Qué se ve' })
+    .getByRole('button', { name: new RegExp(`^${titulo}\\b`) });
+  if ((await enElRail.count()) > 0 && (await enElRail.first().isVisible())) {
+    const abierta = (await enElRail.first().getAttribute('aria-pressed')) === 'true';
+    if (!abierta) {
+      await enElRail.first().click({ timeout: 1200 });
+      await page.waitForTimeout(150);
+    }
+    log.push({ paso: `Abrir ${titulo}`, pudo: true });
+    return true;
   }
-  const pestana = page.getByRole('button', { name: titulo, exact: true });
-  if ((await pestana.count()) > 0) {
-    return pulsar(page, titulo, log);
+  if (titulo === 'Tonalidad') {
+    log.push({ paso: `Abrir ${titulo}`, pudo: true, noAplica: 'en este ancho no es un area' });
+    return true;
   }
-  log.push({ paso: `Abrir ${titulo}`, pudo: true, noAplica: 'en este ancho no es un area' });
-  return true;
+  return abrirDeLaBandeja(page, titulo, log);
 };
 
 /**
- * Pulsa un panel de la bandeja de abajo **donde esté en ese ancho**.
+ * Pulsa un panel de abajo **donde esté en ese ancho**.
  *
- * En ancho es una pastilla suelta de la fila de abajo; en un teléfono la bandeja
- * se pliega a «Más» (adr/0065) y el panel vive dentro de ese `popover`. Buscando
+ * En ancho es un botón del raíl; en un teléfono vive en «Más» (adr/0065,
+ * adr/0150), dentro de ese `popover`. Buscando
  * siempre la pastilla suelta, el teléfono y la tableta salían con tres casos rotos
  * que no lo estaban.
  */

@@ -22,10 +22,14 @@ import { estiloBoton } from './Button';
  * repaso sin plan, las salidas sin plan— eso dejaba la única salida de la pantalla
  * escrita más pequeña que el aviso que la pide. Un enlace de ese tamaño está bien
  * en mitad de un párrafo; no está bien siendo la acción. La forma de enlace se
- * queda para lo segundo, que es donde va la palabra suelta dentro de una frase.
+ * queda para lo segundo, que es donde va la palabra suelta dentro de una frase,
+ * y por eso **hereda la letra de la frase** en vez de bajarla a doce píxeles.
+ *
+ * Dice «los planes» y no «los tres»: son dos de pago y el gratis, y «tres
+ * planes» se leía como tres que pagar.
  */
 export function PlansLink({
-  label = 'Ver los tres planes',
+  label = 'Ver los planes',
   tono = 'boton',
   className = '',
 }: {
@@ -35,7 +39,7 @@ export function PlansLink({
 }) {
   if (tono === 'enlace') {
     return (
-      <Link href="/planes" className={`enlace text-xs ${className}`}>
+      <Link href="/planes" className={`enlace ${className}`}>
         {label}
       </Link>
     );

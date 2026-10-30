@@ -113,7 +113,7 @@ function conAnual(plan: Omit<Plan, 'annualCents'>): Plan {
  * Tres entradas y **dos planes de pago**. El primero no se vende: es lo que tiene
  * quien no ha pagado, y está en la lista porque la pregunta «¿puede este
  * preguntarle al profesor?» hay que poder hacerla también de él. La pantalla de
- * planes enseña los de pago y cuenta aparte lo que hay sin pagar.
+ * planes lo enseña como la primera tarjeta, sin botón de pago (adr/0148).
  *
  * Cada plan de pago tiene **una cosa que el anterior no**, y eso es a propósito:
  * un escalón que solo suba el cupo no se entiende, y quien lo mira tiene que

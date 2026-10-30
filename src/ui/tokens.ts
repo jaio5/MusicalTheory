@@ -261,11 +261,18 @@ export const tap = '2.75rem';
  * había, un tema oscuro se lee como un panel de administración de hace diez años;
  * pasado de vuelta, como una aplicación de móvil de 2014. Catorce en una tarjeta
  * es lo que hoy se lee como moderno sin llamar la atención.
+ *
+ * **Y se usan con una regla, no a ojo** ([adr/0142](../../docs/adr/0142-menos-chapa.md)):
+ * `md` para todo lo que se pulsa o se lee como rótulo —un botón, un campo, una
+ * pastilla—, `lg` para las tarjetas, y redondo (`rounded-full`) solo para lo que
+ * es un círculo: un botón de icono de `size-tap`, un piloto, el avatar. Una
+ * pastilla redonda con texto es la excepción que la regla quita, y
+ * `coherencia.test.ts` la busca.
  */
 export const radii = {
-  /** Una pastilla, una casilla: lo que mide dos dedos de ancho. */
+  /** Lo que se dibuja pequeño dentro de otra cosa: una tecla de atajo, una nota. Nunca un mando. */
   sm: '4px',
-  /** Un botón, un campo, un desplegable. */
+  /** Un botón, un campo, un desplegable, una pastilla: **todo mando**. */
   md: '8px',
   /** Una tarjeta, un panel: lo que lleva `.superficie`. */
   lg: '14px',

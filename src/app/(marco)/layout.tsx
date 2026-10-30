@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 
 import { LanzadorDelRecorrido } from '@features/tour';
 import { authAvailable } from '@server/auth';
-import { enBeta } from '@server/beta';
 import { currentAccount } from '@server/entitlements';
 import { AccountProvider } from '@state/account';
 
@@ -45,7 +44,7 @@ export default async function Marco({ children }: { children: ReactNode }) {
   const account = await currentAccount();
   return (
     <AccountProvider account={account} accounts={authAvailable()}>
-      <AppShell beta={enBeta()}>{children}</AppShell>
+      <AppShell>{children}</AppShell>
       <LanzadorDelRecorrido />
     </AccountProvider>
   );

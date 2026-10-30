@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 
-import { EAR_KINDS, earExercises, type EarUnit as EarUnitDef } from '@core/music';
+import { earExercises, type EarUnit as EarUnitDef } from '@core/music';
 import { selectTonalidadParaAprender, useSessionStore } from '@state/session-store';
 
 import { Escuchar, useEscuchar } from './Escuchar';
@@ -131,13 +131,11 @@ export function EarUnit({
         cada pregunta y la primera lo repetía con otras palabras —«Suenan dos
         notas, una detrás de otra…» dos veces seguidas—, y con la referencia,
         tres. Delante de la pregunta queda lo que cambia: qué suena y qué se
-        pregunta.
+        pregunta. Y dentro de la presentación, una vez también: debajo del
+        resumen iba la frase de la clase, que contaba lo mismo con otras
+        palabras; queda solo que luego suena y que se repite.
       */}
-      <UnidadPorMomentos
-        unit={unit}
-        prueba={prueba}
-        queViene={`${EAR_KINDS[unit.ear].lead} Se puede escuchar las veces que haga falta.`}
-      />
+      <UnidadPorMomentos unit={unit} prueba={prueba} />
 
       <Tutor unitId={unit.id} aviso={aviso} onAvisoVisto={() => setAviso(null)} />
     </div>

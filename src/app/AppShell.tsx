@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 
+import { seTocaLaUnidad } from '@core/music';
 import { AccountMenu } from '@features/account';
 import { MicButton } from '@features/workspace';
 import { useSessionStore } from '@state/session-store';
 import { IconoAfinar, IconoCamino, IconoComponer, IconoProfesor } from '@ui/icons';
 import { Mascota } from '@ui/Mascota';
-import { ThemeToggle } from '@ui/ThemeToggle';
 
 /**
  * Las pantallas, cada una en su dirección.
@@ -59,6 +59,28 @@ const SCREENS: ReadonlyArray<{
 ];
 
 /**
+ * Si en esta pantalla se escucha la guitarra: componer, afinar y las unidades
+ * que se tocan.
+ *
+ * **El micro solo sale donde sirve**
+ * ([adr/0147](../../docs/adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
+ * En privacidad, en los planes o en el profesor era un botón que encendía algo
+ * que nadie iba a usar, y la esquina más cara de la pantalla. Las unidades de
+ * oído no están: suenan, pero no abren el micro —se contesta pulsando—, y un
+ * botón que no cambia nada de lo que pasa en la pantalla es lo que se quita.
+ *
+ * Con `seTocaLaUnidad` y no con `findUnit`: la barra va en todas las rutas, y
+ * preguntándole al temario se lo llevaba entero a cada una.
+ */
+function seEscuchaAqui(pathname: string): boolean {
+  if (pathname === '/componer' || pathname === '/afinar') {
+    return true;
+  }
+  const unidad = /^\/aprender\/([^/]+)$/.exec(pathname)?.[1];
+  return unidad !== undefined && seTocaLaUnidad(unidad);
+}
+
+/**
  * El marco: una barra arriba, la navegación abajo en el móvil.
  *
  * **Una barra, no dos.** Componer llegó a tener tres franjas fijas apiladas antes
@@ -83,9 +105,18 @@ const SCREENS: ReadonlyArray<{
  * se cerraba con la barra diciendo que seguía escuchando. Ahora la barra, el
  * micro abierto y lo cargado del espacio de trabajo pasan de una pantalla a otra.
  */
-export function AppShell({ children, beta = false }: { children: ReactNode; beta?: boolean }) {
+export function AppShell({ children }: { children: ReactNode }) {
   const actions = useSessionStore((state) => state.actions);
   const pathname = usePathname();
+  /*
+    **Abierto, se queda donde vayas.** El micro es uno y sobrevive a navegar
+    (adr/0079): si se escondiera al salir de componer con él abierto, seguiría
+    escuchando sin un botón con el que cerrarlo.
+  */
+  const abierto = useSessionStore(
+    (state) => state.listening === 'listening' || state.listening === 'requesting',
+  );
+  const conMicro = abierto || seEscuchaAqui(pathname);
 
   // La configuración guardada se recupera después de pintar: leerla durante el
   // render daría un HTML distinto en servidor y en cliente. Una vez por carga, y
@@ -122,7 +153,8 @@ export function AppShell({ children, beta = false }: { children: ReactNode; beta
 
           Antes de esto, llegar al contenido con el teclado costaba ocho paradas
           —el micro, la portada, las cuatro pantallas, el tema y la cuenta—, y se
-          repetían en cada página. El destino es `<main>`, que lleva `tabIndex`
+          repetían en cada página. Hoy son menos (adr/0147), y siguen siendo
+          demasiadas para pasar por ellas en cada pantalla. El destino es `<main>`, que lleva `tabIndex`
           de -1 porque sin eso el foco no se mueve de verdad: salta el scroll y
           la siguiente pulsación sigue en la cabecera.
 
@@ -204,22 +236,6 @@ export function AppShell({ children, beta = false }: { children: ReactNode; beta
           </span>
         </Link>
 
-        {/* **Que es una versión de prueba, dicho donde sobra sitio.** La barra
-            está medida al píxel por debajo de 1280 —con la cuenta, el micro y
-            su pastilla no le caben ni seis píxeles más—, así que el rótulo sale
-            solo cuando la barra mide 80 rem: medido en la caja y no en la
-            ventana, como la marca, para que la letra grande también cuente. No
-            ocupa alto, no se pulsa y no lleva `data-tour`. En lo estrecho lo dice
-            el pie de la portada. Lo apaga `BETA=0` (`server/beta.ts`). */}
-        {beta && (
-          <span
-            className="rotulo border-border hidden shrink-0 rounded-full border px-2 py-0.5 whitespace-nowrap @min-[80rem]:inline-flex"
-            title="Esto es una beta: puede fallar y cambiar sin avisar."
-          >
-            Versión de prueba
-          </span>
-        )}
-
         {/* Desde 768 y no desde 640, que es donde estaba y no cabía.
 
             Entre los dos, la barra de arriba salía entera —marca, cuatro
@@ -264,12 +280,18 @@ export function AppShell({ children, beta = false }: { children: ReactNode; beta
         {/* Reconocer acordes solo donde sirve: en componer. Y anunciar la nota
             donde nadie más lo hace: el afinador ya la dice con su consejo.
 
+            **El tema ya no está aquí**: va dentro del desplegable de la cuenta,
+            o es la esquina entera si esta copia no tiene cuentas (adr/0147). La
+            barra tiene 44 px más de los que cuentan los números de arriba, que
+            se quedan como estaban: medidos con el tema dentro, ahora sobran.
+
             Entre 768 y 1023 los huecos de aquí bajan a 8 px: con las cuatro
             pantallas arriba y la cuenta configurada, a 768 un acorde de seis
-            letras pisaba el tema por un píxel. */}
+            letras pisaba el botón de al lado por un píxel. */}
         <div className="barra-arriba:max-lg:gap-2 ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3">
-          <MicButton chords={pathname === '/componer'} anuncia={pathname !== '/afinar'} />
-          <ThemeToggle />
+          {conMicro && (
+            <MicButton chords={pathname === '/componer'} anuncia={pathname !== '/afinar'} />
+          )}
           <AccountMenu />
         </div>
       </header>
@@ -319,7 +341,7 @@ export function AppShell({ children, beta = false }: { children: ReactNode; beta
           >
             <span
               aria-hidden="true"
-              className={`flex min-h-7 items-center rounded-full px-4 transition-colors duration-150 @max-[16rem]:px-2 ${
+              className={`flex min-h-7 items-center rounded-md px-4 transition-colors duration-150 @max-[16rem]:px-2 ${
                 isHere(pathname, screen.href) ? 'bg-surface-raised' : ''
               }`}
             >

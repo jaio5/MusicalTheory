@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  BADGES,
   currentStreak,
   DAILY_GOAL_XP,
   dueReview,
@@ -40,7 +39,6 @@ export function DailyGoal({
   const parte = day === null ? 0 : goalCompletion(progress, day);
   const cerrada = parte >= 1;
   const pendientes = day === null ? 0 : dueReview(progress.review, day).length;
-  const medallas = progress.badges.length;
 
   return (
     <div className="border-border shrink-0 border-b px-3 py-3">
@@ -68,10 +66,12 @@ export function DailyGoal({
             )}
           </p>
 
-          {/* En la sans, con la mono solo en las cifras: «sin racha» y «medallas»
-              son palabras, y en letra de máquina la línea entera se leía como la
-              salida de un terminal (adr/0024). */}
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xs">
+          {/* En la sans, con la mono solo en las cifras: «sin racha» es una
+              palabra, y en letra de máquina la línea entera se leía como la
+              salida de un terminal (adr/0024). **Al cuerpo y sin las medallas**:
+              a 12 px era la línea más pequeña de la pantalla, y las medallas ya
+              dicen cuántas llevas en su propia línea, debajo (adr/0142). */}
+          <p className="text-text-muted mt-1 flex flex-wrap items-baseline gap-x-3">
             <span
               className={streak > 0 ? 'text-tube-bright' : 'text-text-muted'}
               title={
@@ -89,13 +89,9 @@ export function DailyGoal({
                 'sin racha'
               )}
             </span>
-            <span className="text-text-muted">
+            <span>
               <span className="font-mono tabular-nums">{progress.xp}</span> de{' '}
               <span className="font-mono tabular-nums">{TOTAL_XP}</span> XP
-            </span>
-            <span className="text-text-muted">
-              <span className="font-mono tabular-nums">{medallas}</span> de{' '}
-              <span className="font-mono tabular-nums">{BADGES.length}</span> medallas
             </span>
           </p>
         </div>
@@ -123,7 +119,7 @@ export function DailyGoal({
               ? 'Tienes una pregunta para repasar'
               : `Tienes ${pendientes} preguntas para repasar`}
           </span>
-          <span className="text-brass-bright shrink-0 text-xs font-semibold">Repasar</span>
+          <span className="text-brass-bright shrink-0 font-semibold">Repasar</span>
         </button>
       )}
     </div>

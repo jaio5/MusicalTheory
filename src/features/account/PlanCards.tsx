@@ -4,11 +4,10 @@ import Link from 'next/link';
 
 import {
   can,
-  dailyAiRequests,
   gastoDeUnaSalida,
   MESES_GRATIS_AL_AÑO,
   monthlyAiRequests,
-  PAID_PLANS,
+  PLANS,
   planOf,
   priceLabel,
   type Capability,
@@ -19,12 +18,17 @@ import { useAccount } from '@state/account';
 import { estiloBoton } from '@ui/Button';
 
 /**
- * Los planes de pago, uno al lado del otro: dos desde que Pro se fundió en Medio
- * (adr/0104).
+ * Los tres planes, uno al lado del otro: el gratis y los dos de pago
+ * ([adr/0148](../../../docs/adr/0148-los-planes-dicen-la-diferencia.md)).
  *
- * Solo los de pago: el plan gratis no es una opción que se elija, es lo que
- * tienes, y ponerlo aquí como otra columna haría que la decisión pareciera de
- * tres cuando es de dos. Lo que hay sin pagar se cuenta aparte, en prosa.
+ * **El gratis va como tarjeta.** Lo que hay sin pagar se contaba aparte, en dos
+ * párrafos de prosa debajo, y era lo que más se repetía de la pantalla: la tarjeta
+ * lo dice en cuatro filas y se compara con las otras dos mirando en horizontal.
+ *
+ * **Cada tarjeta dice lo que añade a la de su izquierda**, no la lista entera.
+ * Medio repetía las siete filas de Básico con un «nuevo» en dos: para saber qué
+ * se pagaba de más había que buscar las marcas. Ahora Medio dice «Todo lo de
+ * Básico, y además» y las dos cosas que añade.
  *
  * Lo que enseña cada tarjeta sale de la tabla de permisos, no de una lista escrita
  * a mano: si mañana Medio deja de incluir el repaso, esto lo dice sin que nadie se
@@ -38,22 +42,10 @@ import { estiloBoton } from '@ui/Button';
 /**
  * Cómo se llama cada permiso en la pantalla, y en qué orden se leen.
  *
- * **La misma lista, en el mismo orden, en todas las tarjetas**, con ✓ o — en cada
- * fila. Cada plan ponía lo suyo delante y lo que no tenía se iba al final, así
- * que la misma prestación caía en una fila distinta según la tarjeta y para
- * compararlas había que leerlas enteras una por una. Con la fila fija, comparar es
- * mirar en horizontal.
- *
- * **De lo que todos tienen a lo que solo tiene Medio**: los ✓ se agrupan arriba y
- * los — abajo, así que ninguna tarjeta empieza por lo que no tiene —Básico llegó
- * a abrir con tres líneas tachadas— y cada plan se lee como lo que añade al
- * anterior.
- *
- * Y están todas. Faltaron un tiempo **guardar tus canciones** y **las salidas de
- * lo que tocas**, que son justo lo que prometen dos de los reclamos: una tarjeta
- * que no enseña su propia razón de ser no se entiende. Las salidas van antes que
- * el profesor que sabe por dónde vas porque entraron antes, en Medio
- * (adr/0066); el profesor llegó con la fusión de Pro (adr/0104).
+ * De lo que todos tienen a lo que solo tiene Medio, así que lo que suma cada
+ * plan sale en el orden en que entró. Son también las palabras de
+ * `lo-que-va-con-plan.ts`: si una pantalla dice «el repaso de lo que fallaste» y
+ * la tarjeta otra cosa, parecen dos prestaciones distintas.
  */
 export const ETIQUETAS: ReadonlyArray<{ capability: Capability; label: string }> = [
   { capability: 'profesor', label: 'Preguntar al profesor' },
@@ -66,39 +58,79 @@ export const ETIQUETAS: ReadonlyArray<{ capability: Capability; label: string }>
 ];
 
 /**
- * El que se recomienda, y **por lo que hace y no por lo que elige la gente**.
- *
- * Es Medio porque es donde entra la IA que propone mientras compones —las salidas,
- * por dónde puede seguir lo que llevas—, que es la mitad del nombre de esta
- * aplicación: con Básico se aprende y se guarda, y a
- * partir de Medio la aplicación **te contesta mientras escribes**.
- *
- * No dice «el más elegido» ni «el más popular» a propósito: **no se ha vendido
- * ni uno**, así que sería inventarse un dato. Los documentos de este proyecto
- * hablan solo de lo que se puede comprobar, y la pantalla también.
+ * Lo que tiene todo el mundo y no es un permiso: no hay capacidad que lo abra
+ * porque nada lo cierra (`docs/CUENTAS-Y-PLANES.md`). Va solo en la tarjeta del
+ * gratis, que es la única que no dice «todo lo de…».
+ */
+const LO_DE_SIEMPRE: readonly string[] = [
+  'El afinador, la rueda, componer y grabar',
+  'Los cuatro cursos del Grado Elemental',
+];
+
+/**
+ * El que se recomienda, y **por lo que hace y no por lo que elige la gente**:
+ * es donde entra la IA que propone mientras compones. No dice «el más elegido»
+ * a propósito: **no se ha vendido ni uno**, así que sería inventarse un dato.
  */
 const RECOMENDADO: PlanId = 'medio';
 
+/**
+ * El cupo dicho **sin cifras de precisión falsa**.
+ *
+ * El cupo es una división —presupuesto entre lo que cuesta una pregunta—, y
+ * enseñado entero salían cosas como «1922 preguntas, hasta 310 en un mismo
+ * día»: un número exacto que parece inventado justo porque no lo es. Se quedan
+ * dos cifras significativas y **siempre hacia abajo**, para no prometer ni una
+ * pregunta que el servidor no vaya a dar; por debajo de cien se dice entero.
+ */
+export function cupoRedondo(cupo: number): { readonly cifra: number; readonly exacto: boolean } {
+  if (cupo < 100) {
+    return { cifra: cupo, exacto: true };
+  }
+  const paso = 10 ** (Math.floor(Math.log10(cupo)) - 1);
+  const cifra = Math.floor(cupo / paso) * paso;
+  return { cifra, exacto: cifra === cupo };
+}
+
 export function PlanCards() {
-  const { account } = useAccount();
+  const { account, accounts, signedIn } = useAccount();
   const tuyo = planOf(account.plan).id;
 
   return (
     // El `pt-3` es el sitio del sello del recomendado, que monta sobre el borde
     // de arriba de su tarjeta y se saldría de la lista sin él.
-    <ul className="grid gap-4 pt-3 md:grid-cols-2">
-      {PAID_PLANS.map((plan, i) => (
-        <li key={plan.id}>
+    //
+    // **Hasta 96 rem y no hasta 72.** Con `max-w-6xl`, a 1440 sobraban 240 px a
+    // la derecha de las tarjetas, alineadas a la izquierda como todo lo demás de
+    // la pantalla: llenan el ancho de lectura hasta un portátil grande y, más
+    // allá, cada tarjeta se quedaría en una columna de medio metro.
+    <ul className="grid max-w-[96rem] gap-4 pt-3 lg:grid-cols-3">
+      {PLANS.map((plan, i) => (
+        // **En estrecho, el recomendado primero.** Apiladas en el orden de
+        // precio, a 390 «Elegir Medio» quedaba bajo el pliegue detrás de lo
+        // que ya se tiene sin pagar. Se cambia el orden a la vista y no el del
+        // documento: quien lee con lector sigue oyendo de menos a más, que es
+        // como se entiende «Todo lo de Básico, y:». Desde `lg` van en fila y
+        // el orden de precio se lee de izquierda a derecha.
+        <li
+          key={plan.id}
+          className={plan.id === RECOMENDADO && tuyo === 'gratis' ? 'max-lg:order-first' : ''}
+        >
           <PlanCard
             plan={plan}
-            // El plan de debajo, para saber qué añade éste: el primero de pago mira
-            // al gratis, que es lo que se tiene sin pagar.
-            anterior={PAID_PLANS[i - 1] ?? planOf('gratis')}
+            anterior={PLANS[i - 1]}
             current={tuyo === plan.id}
+            // Del gratis se dice que es el tuyo solo si eso es algo que has
+            // elegido o que ya no puedes cambiar: con la sesión abierta, o en una
+            // copia sin cuentas. Sin entrar, lo que toca es crear la cuenta.
+            tienesElGratis={signedIn || !accounts}
             recomendado={plan.id === RECOMENDADO}
             // Quien ya paga ya eligió: encender otra tarjeta además de la suya
             // pondría dos encendidas, y la que manda es la que tiene.
-            destacada={tuyo === plan.id || (plan.id === RECOMENDADO && tuyo === 'gratis')}
+            destacada={
+              plan.monthlyCents > 0 &&
+              (tuyo === plan.id || (plan.id === RECOMENDADO && tuyo === 'gratis'))
+            }
             model={account.aiModel}
           />
         </li>
@@ -108,13 +140,11 @@ export function PlanCards() {
 }
 
 /**
- * «4,99 € al mes» partido en la cifra y lo demás, y lo mismo con «al año».
+ * «4,99 € al mes» partido en la cifra y lo demás.
  *
  * La cifra es lo que se compara de una tarjeta a otra y va grande; «al mes» es
- * una frase y va en la de leer
- * ([adr/0024](../../../docs/adr/0024-la-interfaz-se-lee-primero.md)). Se parte
- * aquí y no en el dominio porque `priceLabel` es la forma única de escribir un
- * precio, y partirla allí sería tener dos.
+ * una frase y va en la de leer. Se parte aquí y no en el dominio porque
+ * `priceLabel` es la forma única de escribir un precio.
  */
 function partirPrecio(precio: string): { cifra: string; resto: string } {
   const cifra = precio.replace(/ al (mes|año)$/, '');
@@ -125,141 +155,114 @@ function PlanCard({
   plan,
   anterior,
   current,
+  tienesElGratis,
   recomendado,
   destacada,
   model,
 }: {
   readonly plan: Plan;
-  /** Lo que había un escalón por debajo. */
-  readonly anterior: Plan;
+  /** El plan de su izquierda, si lo hay: lo que se dice es lo que le añade. */
+  readonly anterior: Plan | undefined;
   readonly current: boolean;
-  /** Si es el que la pantalla recomienda. */
+  readonly tienesElGratis: boolean;
   readonly recomendado: boolean;
-  /** Si va encendida: la tuya, o la recomendada si todavía no pagas ninguna. */
   readonly destacada: boolean;
   /** El modelo que hay puesto: de su precio sale el cupo que se enseña. */
   readonly model: string;
 }) {
+  const gratis = plan.monthlyCents === 0;
   const { cifra, resto } = partirPrecio(priceLabel(plan.id));
   const anual = partirPrecio(priceLabel(plan.id, 'anual'));
+  const filas =
+    anterior === undefined
+      ? [
+          ...LO_DE_SIEMPRE,
+          ...ETIQUETAS.filter((e) => can(plan.id, e.capability)).map((e) => e.label),
+        ]
+      : ETIQUETAS.filter((e) => can(plan.id, e.capability) && !can(anterior.id, e.capability)).map(
+          (e) => e.label,
+        );
+  const cupo = cupoRedondo(monthlyAiRequests(plan.id, model));
+  const tuyo = current && (!gratis || tienesElGratis);
 
   return (
     <article
       aria-labelledby={`plan-${plan.id}`}
-      aria-current={current}
+      aria-current={tuyo}
       className={`relative flex h-full flex-col p-5 ${destacada ? 'superficie-viva' : 'superficie'}`}
     >
-      {/* **El sello monta sobre el borde y no ocupa sitio.** Antes era un rótulo
-          de doce píxeles en mono encima del nombre, y para que los tres nombres
-          quedaran a la misma altura las otras dos tarjetas reservaban su hueco
-          vacío: una franja de cuarenta píxeles sin nada en dos de cada tres. Fuera
-          del flujo, las tres cabeceras empiezan en el mismo sitio sin reservar
-          nada, y el recomendado se ve por la tarjeta encendida y el botón lleno,
-          no por un rótulo que había que leer. */}
+      {/* **El sello monta sobre el borde y no ocupa sitio**, y va en contorno: el
+          latón relleno es la acción (adr/0142), y aquí la acción es el botón de
+          abajo. Lleno, el sello competía con él por ser lo que se pulsa. */}
       {recomendado && (
-        <p className="bg-brass text-background absolute -top-3 left-5 rounded-full px-3 py-0.5 text-xs font-medium">
+        <span className="rotulo border-brass bg-surface-raised text-brass-bright absolute -top-3 left-5 rounded-md border px-2 py-0.5">
           El que recomendamos
-        </p>
+        </span>
       )}
-      {/*
-        **El precio es lo primero que se mira, y va en la letra de los títulos.**
-
-        Iba en la sans a 18 px con la cifra en mono, y la mono es ancha: «4,99 €»
-        salía espaciado letra a letra al lado de un nombre del mismo tamaño, y
-        nada en la tarjeta decía qué era lo importante. Ahora la cifra es lo
-        grande —con cifras de ancho fijo, `tabular-nums`, que es lo que la mono
-        daba sin cambiar de letra— y el nombre la acompaña.
-
-        **Y el anual se ve.** Estaba debajo en gris de 14 px, y es la mitad de la
-        oferta: dos meses gratis dichos en latón, con el número de meses de
-        verdad (adr/0106). Se elige en la ventana de pago, porque es la misma
-        compra pagada de otra manera, no otro plan.
-      */}
       <header>
         <h3
           id={`plan-${plan.id}`}
-          className={`text-lg font-semibold ${current ? 'text-brass-bright' : 'text-text'}`}
+          className={`text-lg font-semibold ${tuyo ? 'text-brass-bright' : 'text-text'}`}
         >
           {plan.name}
         </h3>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-          <span className="titular text-text text-4xl tabular-nums">{cifra}</span>{' '}
-          <span className="text-text-muted">{resto.trim()}</span>
+          <span className="titular text-text text-4xl tabular-nums">{gratis ? '0 €' : cifra}</span>{' '}
+          <span className="text-text-muted">{gratis ? 'sin pagar nada' : resto.trim()}</span>
         </p>
-        <p className="text-text-muted mt-1">
-          o <span className="text-text tabular-nums">{anual.cifra}</span>
-          {anual.resto}, con{' '}
-          <span className="text-brass-bright font-medium">{MESES_GRATIS_AL_AÑO} meses gratis</span>
-        </p>
-        <p className="text-text-muted mt-3">{plan.claim}</p>
+        {!gratis && (
+          <p className="text-text-muted mt-1">
+            o <span className="text-text tabular-nums">{anual.cifra}</span>
+            {anual.resto}, con{' '}
+            <span className="text-brass-bright font-medium">
+              {MESES_GRATIS_AL_AÑO} meses gratis
+            </span>
+          </p>
+        )}
       </header>
 
-      <ul className="mt-4 flex flex-col gap-1">
-        {ETIQUETAS.map(({ capability, label }) => {
-          const incluido = can(plan.id, capability);
-          // Lo que añade respecto al plan de debajo: es lo que se paga de más.
-          const nuevo = incluido && !can(anterior.id, capability);
-          return (
-            <li
-              key={capability}
-              className={`grid grid-cols-[1rem_minmax(0,1fr)_2.5rem] items-baseline gap-2 ${
-                incluido ? 'text-text' : 'text-text-muted'
-              }`}
-            >
-              <span aria-hidden="true" className={incluido ? 'text-tube-bright' : ''}>
-                {incluido ? '✓' : '—'}
-              </span>
-              {/* El símbolo no se lee, así que lo dice el texto: el tachado y la
-                  raya los ve quien mira, y el lector de pantalla leía la
-                  capacidad igual en todas las tarjetas. */}
-              <span>
-                <span className="sr-only">{incluido ? 'Incluye: ' : 'No incluye: '}</span>
-                {label}
-              </span>
-              {/* La columna de «nuevo» existe en todas las filas, esté o no: con
-                  la etiqueta dentro del renglón, la fila que la lleva partía el
-                  texto en otro sitio y dejaba de caer a la altura de las otras. */}
-              <span className="text-brass-bright text-xs font-medium">{nuevo ? 'nuevo' : ''}</span>
-            </li>
-          );
-        })}
-        {/* El cupo no está escrito en la tabla de planes: se calcula desde el
-            precio del plan y el del modelo. Así el número que se promete aquí es
-            exactamente el dinero que hay para gastar, y no puede separarse de él.
-            Se cuenta en preguntas al profesor, y donde hay salidas se dice cuántas
-            gasta una: sin eso, el número prometería el triple (adr/0067). */}
-        <li className="text-brass-bright mt-2">
-          <span className="font-mono">{monthlyAiRequests(plan.id, model)}</span> preguntas al
-          profesor al mes
-          <span className="text-text-muted block">
-            hasta <span className="font-mono">{dailyAiRequests(plan.id, model)}</span> en un mismo
-            día
-            {can(plan.id, 'salidas') && <>; {gastoDeUnaSalida(model)}</>}
-          </span>
-        </li>
+      {anterior !== undefined && (
+        <p className="text-text-muted mt-4">Todo lo de {anterior.name}, y:</p>
+      )}
+      <ul className={`flex flex-col gap-1 ${anterior === undefined ? 'mt-4' : 'mt-1'}`}>
+        {filas.map((fila) => (
+          <li key={fila} className="text-text grid grid-cols-[1rem_minmax(0,1fr)] gap-2">
+            <span aria-hidden="true" className="text-tube-bright">
+              ✓
+            </span>
+            {fila}
+          </li>
+        ))}
       </ul>
+
+      {/* El cupo no está escrito en la tabla de planes: se calcula desde el
+          precio del plan y el del modelo (adr/0067), y se enseña redondeado hacia
+          abajo. Donde hay salidas se dice cuántas preguntas gasta una: sin eso, el
+          número prometería el triple. */}
+      <p className="text-brass-bright mt-3">
+        {cupo.exacto ? '' : 'Unas '}
+        <span className="tabular-nums">{cupo.cifra}</span> preguntas al profesor al mes
+        {gratis && ', con una cuenta'}
+        {can(plan.id, 'salidas') && <>; {gastoDeUnaSalida(model)}</>}
+      </p>
 
       {/* `mt-auto`: empuja el pie hasta abajo para que los botones queden a
           la misma altura aunque una tarjeta tenga menos que contar. */}
       <div className="mt-auto pt-4">
-        {current ? (
+        {tuyo ? (
           <p className="text-brass-bright font-medium">Es el que tienes</p>
+        ) : gratis ? (
+          <Link href="/registro" className={estiloBoton('quiet', 'w-full')}>
+            Crear una cuenta
+          </Link>
         ) : (
-          <>
-            {recomendado && (
-              <p className="text-text-muted mb-2">
-                Es donde entra la IA que propone mientras compones.
-              </p>
-            )}
-            {/* Uno lleno y el otro en contorno. Botones de latón iguales decían
-                que las opciones pesan lo mismo, y la pantalla recomienda una. */}
-            <Link
-              href={`/planes/${plan.id}`}
-              className={estiloBoton(recomendado ? 'primary' : 'quiet', 'w-full')}
-            >
-              Elegir {plan.name}
-            </Link>
-          </>
+          // Uno lleno y los otros en contorno: la pantalla recomienda uno.
+          <Link
+            href={`/planes/${plan.id}`}
+            className={estiloBoton(recomendado ? 'primary' : 'quiet', 'w-full')}
+          >
+            Elegir {plan.name}
+          </Link>
         )}
       </div>
     </article>

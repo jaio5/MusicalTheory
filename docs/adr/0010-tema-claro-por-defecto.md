@@ -2,6 +2,8 @@
 
 > **Sustituido en parte por [ADR 0027](./0027-grafito-y-ambar.md) y [ADR 0070](./0070-la-sala-encendida.md):** la paleta del amplificador se jubiló y se rehízo; el tema de casa, oscuro sin preferencia guardada, sigue.
 
+> **Y sustituido en parte por [ADR 0147](./0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md):** sin preferencia guardada manda `prefers-color-scheme`; el oscuro queda como el de partida, el del servidor y el de sin JavaScript.
+
 Fecha: 2026-08-01 · Estado: aceptada
 
 > El nombre del fichero dice «claro por defecto» porque es lo que decidía la

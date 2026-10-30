@@ -20,12 +20,6 @@ import { Figura, nombreDeFigura } from './Figura';
 import type { Punteo } from './PartRow';
 import type { ArrangementPlayback } from './use-arrangement-player';
 
-/** Lo que se dice al pulsar «Escuchar» o «MIDI» con la canción en blanco. */
-const SIN_NADA_QUE_OIR =
-  'Todavía no hay nada que escuchar: pon el primer acorde desde «Para empezar».';
-const SIN_NADA_QUE_GUARDAR =
-  'Todavía no hay nada que guardar: pon el primer acorde desde «Para empezar».';
-
 const PUNTEOS: ReadonlyArray<{ id: Punteo; name: string }> = [
   { id: 'partitura', name: 'Partitura' },
   { id: 'bloques', name: 'Bloques' },
@@ -184,37 +178,35 @@ export function BarraDelLienzo({
       onFocus={traerALaVista}
       className="border-border hay-mas-al-lado flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 py-2 sm:flex-wrap sm:overflow-x-visible [&>*]:shrink-0 sm:[&>*]:shrink"
     >
-      {/* **Un botón no nace apagado** (`docs/ESTILO.md`): con la canción en
-          blanco va en `quiet`, se pulsa siempre, y lo que falta se dice con el
-          aviso de debajo. El latón vuelve con el primer acorde, que es cuando
-          escuchar es la acción. */}
-      <Button
-        onClick={() => (pulsos === 0 ? onAviso(SIN_NADA_QUE_OIR) : player.toggle(null))}
-        variant={pulsos === 0 ? 'quiet' : 'primary'}
-        className="px-4 py-1.5 text-sm"
-      >
-        {player.playing && player.playingPartId === null ? 'Parar' : 'Escuchar la canción'}
-      </Button>
+      {/* **Oír, llevarse y medir la canción, solo cuando hay canción.** Con el
+          lienzo en blanco eran tres cosas sin nada que hacer —«Escuchar», «MIDI»
+          y «sin nada todavía»— delante de lo único que sí se hace, que es poner
+          el primer acorde (adr/0142). Esconderlas no choca con «un botón no nace
+          apagado» (`docs/ESTILO.md`): lo que no se ve no promete nada. */}
+      {pulsos > 0 && (
+        <>
+          <Button onClick={() => player.toggle(null)} className="px-4 py-1.5 text-sm">
+            {player.playing && player.playingPartId === null ? 'Parar' : 'Escuchar la canción'}
+          </Button>
 
-      {/* **Lo que saca la canción de aquí**, al lado de «escuchar» porque las dos
-          hacen lo mismo con la canción entera: una para oírla y otra para
-          llevársela a un secuenciador. */}
-      <Button
-        variant="quiet"
-        // Sin pulsos no hay nada que guardar; con ellos hay parte, y la barra
-        // solo se pinta con tonalidad, así que la descarga siempre sale.
-        onClick={() => (pulsos === 0 ? onAviso(SIN_NADA_QUE_GUARDAR) : descargarLaCancion())}
-        title="Guardar la canción como fichero MIDI"
-        className="px-3 py-1.5 text-sm"
-      >
-        MIDI
-      </Button>
+          {/* **Lo que saca la canción de aquí**, al lado de «escuchar» porque las
+              dos hacen lo mismo con la canción entera: una para oírla y otra
+              para llevársela a un secuenciador. */}
+          <Button
+            variant="quiet"
+            onClick={() => descargarLaCancion()}
+            title="Guardar la canción como fichero MIDI"
+            className="px-3 py-1.5 text-sm"
+          >
+            MIDI
+          </Button>
 
-      {/* La monoespaciada solo cuando es un dato que se compara —«4 compases»—;
-          «sin nada todavía» es una frase, y va en la sans (adr/0024). */}
-      <span className={`text-text-muted text-xs ${pulsos === 0 ? '' : 'font-mono'}`}>
-        {pulsos === 0 ? 'sin nada todavía' : barsLabel(pulsos, beatsPerBar)}
-      </span>
+          {/* La monoespaciada, porque es un dato que se compara (adr/0024). */}
+          <span className="text-text-muted font-mono text-xs">
+            {barsLabel(pulsos, beatsPerBar)}
+          </span>
+        </>
+      )}
 
       {/* Sin envolver en estrecho, por lo mismo que la barra; **a la izquierda,
           no con `ml-auto`**, o la segunda fila salía pegada al otro borde; y
@@ -292,7 +284,7 @@ export function BarraDelLienzo({
                 // **Cuarenta y cuatro de ancho, no treinta**: en una fila de
                 // siete pegadas, estrechas es justo la forma de pulsar la de al
                 // lado. Lo canta la sonda de componer, que mide el rectángulo.
-                className={`focus-visible:outline-brass-bright min-h-tap min-w-tap cursor-pointer rounded-sm px-1 focus-visible:outline-2 ${
+                className={`focus-visible:outline-brass-bright min-h-tap min-w-tap cursor-pointer rounded-md px-1 focus-visible:outline-2 ${
                   figura === length ? 'text-brass-bright' : 'text-text-muted hover:text-text'
                 }`}
               >

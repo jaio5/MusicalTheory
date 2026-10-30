@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { can, cheapestPlanWith, nextAllowedUnit, unitAccess } from '@core/billing';
-import { findUnit, type PlayUnit, type Unit } from '@core/music';
+import { escribeEnTonalidad, findUnit, type PlayUnit, type Unit } from '@core/music';
 import { olvidarSitio } from '@features/learn/sitio-en-la-unidad';
 import { UnidadPorMomentos } from '@features/learn/UnidadPorMomentos';
 import { UnitDone } from '@features/learn/UnitDone';
 import { useProgress, type Celebration } from '@features/learn/use-progress';
 import { BarraDeTonalidad } from '@features/wheel';
 import { useAccount } from '@state/account';
-import { selectActiveKey, TONALIDAD_DE_PARTIDA, useSessionStore } from '@state/session-store';
+import { TONALIDAD_DE_PARTIDA } from '@state/session-store';
 import { estiloBoton } from '@ui/Button';
 import { IconoCamino, IconoCandado } from '@ui/icons';
 import { PlanLock } from '@ui/PlanLock';
@@ -41,6 +41,13 @@ const EarUnit = lazy(() =>
 const cargarLaPrueba = () => import('@features/learn/LearnPanel');
 const LearnPanel = lazy(() => cargarLaPrueba().then((modulo) => ({ default: modulo.LearnPanel })));
 
+/** Lo que cambia al elegir otra tonalidad, dicho debajo de la rueda. */
+const LO_QUE_CAMBIA: Readonly<Record<Unit['kind'], string>> = {
+  theory: 'Cámbiala y las preguntas hablan de otras notas y otros acordes.',
+  ear: 'Cámbiala y suena en otra, con sus notas y sus acordes.',
+  play: 'Cámbiala y se toca desde otra tónica.',
+};
+
 /** El sitio de lo que llega aparte, mientras llega: dicho, no un hueco. */
 function Abriendo({ que }: { readonly que: string }) {
   return (
@@ -57,8 +64,9 @@ function Abriendo({ que }: { readonly que: string }) {
  * dejarla a medias sin perder el sitio. Y sobre todo: mientras se contesta no hay
  * nada más en pantalla, que es la mitad de por qué esto funciona.
  *
- * La tonalidad está aquí porque las preguntas se generan con los acordes de la
- * tonalidad en la que estés. En una barra que se despliega, no ocupando media
+ * La tonalidad está aquí porque casi todas las preguntas se generan con los
+ * acordes de la tonalidad en la que estés —las de ritmo y casi todas las de oído
+ * no, y en esas no sale—. En una barra que se despliega, no ocupando media
  * pantalla, y **sin pedirla**: mientras no elijas una, la unidad va en Do mayor
  * (`TONALIDAD_DE_PARTIDA`). Pedirla bloqueaba la primera unidad, la de las notas,
  * a quien todavía no sabía qué es una tonalidad
@@ -68,7 +76,6 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
   const router = useRouter();
   const { account, signedIn } = useAccount();
   const { progress, day, celebration, dismissCelebration, complete, miss } = useProgress();
-  const activeKey = useSessionStore(selectActiveKey);
   /**
    * Si la rueda está abierta tapando la unidad.
    *
@@ -100,7 +107,7 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
             </Link>
           }
         >
-          Puede que se haya renombrado o retirado. Vuelve al camino y sigue por donde ibas.
+          Puede que se haya renombrado o retirado.
         </Vacio>
       </Marco>
     );
@@ -110,9 +117,7 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
     return (
       <Marco titulo={found.unit.title}>
         <p className="text-text-muted max-w-prose text-base">
-          Es del Grado Profesional. Los cuatro cursos del Elemental —el lenguaje musical— son gratis
-          y lo seguirán siendo; los seis del Profesional —la armonía: funciones y cadencias,
-          inversiones, séptimas, modulación, cromatismo y modos— van con plan.
+          Es del Grado Profesional, que va con plan. Los cuatro cursos del Elemental son gratis.
         </p>
         <div className="mt-4 max-w-prose">
           <PlanLock
@@ -148,8 +153,7 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
             </div>
           }
         >
-          Se abre al terminar la anterior. Si quieres empezar por aquí, cambia tu punto de partida
-          en el camino y esta unidad se abre sola.
+          Se abre al terminar la anterior, o cambiando tu punto de partida en el camino.
         </Vacio>
       </Marco>
     );
@@ -180,28 +184,28 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
           found.course.grade === 'elemental' ? 'Elemental' : 'Profesional'
         } · ${found.course.title}`}
         back={{ href: '/aprender', label: 'Camino' }}
-        actions={
-          <p className="text-text-muted font-mono text-xs tabular-nums">{found.unit.xp} XP</p>
-        }
       />
 
       {/* La tonalidad, en una barra que se abre. Cerrada ocupa una línea y dice en
-          qué tonalidad estás, que es lo único que hay que saber mientras contestas. */}
+          qué tonalidad estás, que es lo único que hay que saber mientras contestas.
+          **Solo donde la unidad escribe en ella** (`escribeEnTonalidad`): sobre
+          un dictado rítmico decía «C mayor» de algo que no cambia con ella, y a
+          quien no sabe aún qué es una tonalidad le pedía pensar en una
+          (adr/0146). El «de partida» de la barra ya dice que va en Do mayor
+          mientras no elijas; debajo de la rueda queda lo que cambia al elegir. */}
       {/* `shrink-0`: lo que se abre flota sobre la pregunta en vez de quitarle
           altura, así que la barra mide su rótulo y no negocia nada. */}
-      <BarraDeTonalidad
-        className="border-border bg-surface shrink-0 border-b px-4"
-        onAbrirse={setTapadoPorLaRueda}
-        dePartida={TONALIDAD_DE_PARTIDA}
-      >
-        <p className="text-text-muted max-w-prose text-center text-xs">
-          {activeKey === null
-            ? 'Mientras no elijas otra, la unidad va en C mayor —Do mayor—, la que no lleva alteraciones. '
-            : ''}
-          Las preguntas se escriben con los acordes de esta tonalidad. Cámbiala y las mismas
-          preguntas hablan de otros acordes.
-        </p>
-      </BarraDeTonalidad>
+      {escribeEnTonalidad(found.unit) && (
+        <BarraDeTonalidad
+          className="border-border bg-surface shrink-0 border-b px-4"
+          onAbrirse={setTapadoPorLaRueda}
+          dePartida={TONALIDAD_DE_PARTIDA}
+        >
+          <p className="text-text-muted max-w-prose text-center text-base">
+            {LO_QUE_CAMBIA[found.unit.kind]}
+          </p>
+        </BarraDeTonalidad>
+      )}
 
       {/* **Y se ve que está apagado.** Con `inert` a secas la tarjeta de la
           presentación seguía entera y a todo color bajo el panel, con su
@@ -318,7 +322,12 @@ function Marco({
   readonly children: React.ReactNode;
 }) {
   return (
-    <Screen title={titulo} back={{ href: '/aprender', label: 'Camino' }} ancho="lectura">
+    <Screen
+      title={titulo}
+      cabecera="compacta"
+      back={{ href: '/aprender', label: 'Camino' }}
+      ancho="lectura"
+    >
       {children}
     </Screen>
   );

@@ -56,8 +56,11 @@ qué, más abajo en «Lo que cuesta la IA y de dónde salen los cupos».
 profesor que sabe por dónde vas, y se fundió en Medio
 ([adr/0104](./adr/0104-el-plan-pro-se-replantea.md)). La primera columna no se vende:
 es lo que tiene quien no ha pagado. Está en el catálogo del código porque la pregunta
-«¿puede este preguntarle al profesor?» hay que poder hacérsela también a él, pero la
-pantalla de planes enseña dos tarjetas y cuenta lo demás en prosa.
+«¿puede este preguntarle al profesor?» hay que poder hacérsela también a él. En la
+pantalla de planes va como la primera de tres tarjetas, sin botón de pago, y cada
+tarjeta de pago dice solo lo que añade a la de su izquierda
+([adr/0148](./adr/0148-los-planes-dicen-la-diferencia.md)). El cupo se enseña ahí
+redondeado hacia abajo a dos cifras («unas 190»); el exacto, en la cuenta.
 
 **Al mes o al año, el mismo plan.** El anual son diez meses —dos gratis— y abre lo
 mismo con el mismo cupo; se elige en la ventana de pago

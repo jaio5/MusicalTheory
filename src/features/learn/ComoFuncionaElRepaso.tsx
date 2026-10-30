@@ -25,35 +25,36 @@ export function ComoFuncionaElRepaso() {
   const pasos = [
     {
       titulo: 'Fallas una pregunta',
-      texto:
-        'Se apunta su sitio —la unidad y el número de pregunta—, no la frase. Así puede volver escrita con otros acordes.',
+      texto: 'Se apunta su sitio, no la frase: vuelve escrita con otros acordes.',
     },
     {
       titulo: 'Vuelve hoy, y otra vez mañana',
-      texto:
-        'Generada en la tonalidad que tengas puesta. Las notas de tocar vuelven a la guitarra; las de oído, como pregunta escrita.',
+      texto: 'En la tonalidad que tengas puesta.',
     },
     {
       titulo: `Acertada ${MASTERED_HITS} veces seguidas, sale`,
-      texto: `Fallarla otra vez la pone a cero. En la cola caben ${REVIEW_LIMIT}; al pasarse, se suelta la más antigua.`,
+      texto: `Fallarla la pone a cero. En la cola caben ${REVIEW_LIMIT}.`,
     },
   ];
 
   return (
-    // Las tarjetas se reparten por el ancho **de su caja**, no de la ventana: van
-    // en una columna estrecha junto a la pregunta y en una ancha junto al candado.
-    <section aria-label="Cómo funciona el repaso" className="@container flex flex-col gap-4">
+    // **Tres renglones sobre el fondo, y no tres tarjetas** (adr/0142): eran
+    // tres cajas con su relieve, al lado de un párrafo que contaba lo mismo, y
+    // una lista que se lee de arriba abajo no se compara. Cada paso es su
+    // título y media frase; lo que no cabía —qué pasa al llenarse la cola, cómo
+    // vuelven las notas de tocar— se ve al usarlo.
+    <section aria-label="Cómo funciona el repaso" className="flex flex-col gap-3">
       <h2 className="rotulo">Cómo funciona</h2>
-      <ol className="grid gap-3 @min-[40rem]:grid-cols-3">
+      <ol className="flex flex-col gap-3">
         {pasos.map(({ titulo, texto }, indice) => (
-          <li key={titulo} className="superficie flex gap-3 p-4">
-            <span aria-hidden="true" className="text-brass-bright shrink-0 font-mono text-base">
+          <li key={titulo} className="flex gap-3">
+            <span aria-hidden="true" className="text-brass-bright shrink-0 font-mono">
               {indice + 1}
             </span>
-            <div className="min-w-0">
-              <p className="text-text text-base">{titulo}</p>
-              <p className="text-text-muted mt-1 text-base">{texto}</p>
-            </div>
+            <p className="min-w-0">
+              <span className="text-text">{titulo}.</span>{' '}
+              <span className="text-text-muted">{texto}</span>
+            </p>
           </li>
         ))}
       </ol>

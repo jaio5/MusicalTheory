@@ -230,7 +230,7 @@ export function EmpezarPorTonalidad({ deps }: { readonly deps?: ListeningDeps } 
             pasa a veces.
           */}
           {!escuchando && (
-            <span className="text-text-muted flex flex-wrap items-center justify-center gap-2 text-xs">
+            <span className="text-text-muted flex flex-wrap items-center justify-center gap-2">
               o toca unas notas sueltas y la detecto sola:
               <Button
                 variant="quiet"
@@ -246,8 +246,7 @@ export function EmpezarPorTonalidad({ deps }: { readonly deps?: ListeningDeps } 
         </div>
       }
     >
-      Todo lo demás sale de ahí: los acordes que caben, a dónde puede seguir cada uno y las
-      preguntas del profesor. Púlsala en la rueda o empieza por una de estas.
+      De ella salen los acordes que caben. Púlsala en la rueda o empieza por una de estas.
     </Vacio>
   );
 }

@@ -61,10 +61,9 @@ export function DeleteAccountForm() {
   if (!abierto) {
     return (
       <div>
-        <p className="text-text-muted mb-3 max-w-prose text-xs">
-          Borrar la cuenta se lleva por delante tu avance, tus canciones y tu plan. No hay vuelta
-          atrás y no guardamos copia.
-        </p>
+        {/* Sin aviso delante del botón: lo que se va con la cuenta se dice al
+            abrirlo, que es cuando se va a decidir, y dicho dos veces la primera
+            iba a 12 px y no la leía nadie (adr/0142). */}
         <Button variant="quiet" onClick={() => setAbierto(true)}>
           Quiero borrar mi cuenta
         </Button>
@@ -77,8 +76,8 @@ export function DeleteAccountForm() {
       <p className="text-text max-w-prose">
         Se van con la cuenta: <strong>tu avance</strong> —unidades, XP, racha y medallas—,{' '}
         <strong>tus canciones guardadas</strong>, <strong>tu plan</strong> y la canción que
-        componías con ella en este navegador. El avance de este navegador se queda; lo que está en
-        tu cuenta desaparece.
+        componías con ella en este navegador. El avance de este navegador se queda. No hay vuelta
+        atrás ni copia.
       </p>
 
       <TextField

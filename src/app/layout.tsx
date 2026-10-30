@@ -86,10 +86,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es" className={CLASES_DE_FUENTES} suppressHydrationWarning>
       <head>
         {/*
-          El tema elegido, aplicado **antes de pintar**. Sin esto el navegador
-          pinta el HTML con el tema por defecto y React lo cambia al arrancar: en
-          una aplicación que parte del oscuro, quien había elegido el claro se come
-          un fogonazo oscuro en cada carga.
+          El tema —el elegido o, sin elegir, el del sistema—, aplicado **antes
+          de pintar**. Sin esto el navegador pinta el HTML con el tema de partida
+          y React lo cambia al arrancar: en una aplicación que parte del oscuro,
+          quien tiene el claro se come un fogonazo oscuro en cada carga
+          (docs/adr/0147).
 
           `suppressHydrationWarning` en el `<html>` porque este guion le toca el
           atributo antes de que React compare lo que hay con lo que esperaba.

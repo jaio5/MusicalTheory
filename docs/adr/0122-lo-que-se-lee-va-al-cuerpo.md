@@ -68,8 +68,9 @@ se escribe en la hoja **después** de `lg`, así que donde convive con él va ac
   para no saltar (adr/0061) se recalcularon para renglones de 24 px.
 - Mover la navegación es mover una línea de `globals.css`; quien vuelva a escribir
   `md:` en esos tres ficheros o el `max-height` a mano verá fallar el test.
-- Ya no queda ningún párrafo a 14 px. Sí queda texto a 12 px (`text-xs`) que no es
-  rótulo y la regla no vigila: está en el ROADMAP como pendiente de decisión.
+- Ya no queda ningún párrafo a 14 px. El texto a 12 px (`text-xs`) que no es
+  rótulo lo vigila desde el [ADR 0142](./0142-menos-chapa.md), con una lista de lo
+  que había que solo encoge.
 
 ## Alternativas descartadas
 

@@ -274,10 +274,12 @@ export function Teacher({ unitId, compact = false }: TeacherProps = {}) {
       </form>
 
       {/* El cupo, como un contador y no como una frase: es un número que se mira
-          de reojo antes de preguntar otra vez. */}
+          de reojo antes de preguntar otra vez. **Al cuerpo y en la sans**
+          (adr/0142): a 12 px y en la mono era lo más pequeño de la pantalla, y la
+          mono es para lo que se alinea en columna (`docs/ESTILO.md`). */}
       {account.aiLeftToday !== null && (
         <p
-          className={`font-mono text-xs ${
+          className={`tabular-nums ${
             account.aiLeftToday === 0 ? 'text-oxblood-bright' : 'text-text-muted'
           }`}
         >
@@ -325,7 +327,7 @@ export function Teacher({ unitId, compact = false }: TeacherProps = {}) {
           {/* Y la salida de este, que es entrar. Va aquí y no arriba porque
               arriba ya no está: es la misma línea, no una segunda. */}
           {message.code === 'account_required' && (
-            <Link href="/cuenta" className="enlace mt-1 inline-block text-xs">
+            <Link href="/cuenta" className="enlace mt-1 inline-block">
               Entrar con tu cuenta
             </Link>
           )}
@@ -339,12 +341,12 @@ export function Teacher({ unitId, compact = false }: TeacherProps = {}) {
 
       {answer !== null && (
         <div className="border-border border-l-2 pl-3">
-          {deQuienEs(answer) !== null && (
-            <p className="text-text-muted mb-1 text-xs">{deQuienEs(answer)}</p>
-          )}
+          {/* La marca de quién contesta es un rótulo, no una frase: nombra la
+              caja de la respuesta, como el «Sin IA» de las salidas. */}
+          {deQuienEs(answer) !== null && <p className="rotulo mb-1">{deQuienEs(answer)}</p>}
           <p className="text-text text-base">{answer.answer}</p>
           {answer.example !== undefined && (
-            <p className="text-text-muted mt-1 text-xs">
+            <p className="text-text-muted mt-1">
               {answer.example.chords.join(' → ')}
               <span className="ml-2">({answer.example.degrees.join(' ')})</span>
             </p>

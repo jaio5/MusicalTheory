@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -343,7 +343,10 @@ describe('las condiciones de uso', () => {
     );
     expect(screen.getByText(/quien publica esta copia/)).toBeInTheDocument();
     expect(screen.getByText(/no tiene todavía un correo de contacto/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Avisar de un fallo' })).not.toBeInTheDocument();
+    // Dentro de su apartado: el índice de arriba lleva un enlace con el mismo
+    // nombre, que va al apartado y no al correo.
+    const apartado = screen.getByRole('region', { name: 'Avisar de un fallo' });
+    expect(within(apartado).queryByRole('link', { name: 'Avisar de un fallo' })).toBeNull();
   });
 
   it('con titular, su nombre y el correo para avisar de un fallo', () => {
@@ -351,7 +354,8 @@ describe('las condiciones de uso', () => {
     render(<Condiciones />);
     expect(screen.queryByText(/no dice todavía/)).not.toBeInTheDocument();
     expect(screen.getByText(/entre tú y Ana Pérez/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Avisar de un fallo' })).toHaveAttribute(
+    const apartado = screen.getByRole('region', { name: 'Avisar de un fallo' });
+    expect(within(apartado).getByRole('link', { name: 'Avisar de un fallo' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^mailto:hola@ejemplo\.test\?subject=/),
     );
@@ -388,5 +392,30 @@ describe('las condiciones de uso', () => {
       'href',
       '/privacidad',
     );
+  });
+});
+
+/**
+ * **Un índice arriba, y cada enlace lleva a su apartado** (adr/0144). Son unas
+ * mil quinientas y ochocientas palabras, y una política no se lee de arriba
+ * abajo: se va a lo que preocupa. El índice y los apartados salen del mismo
+ * objeto; esto comprueba que ninguno apunta a un `id` que no está.
+ */
+describe('el índice de las páginas largas', () => {
+  it.each([
+    ['la privacidad', Privacidad, 'Quién es el responsable'],
+    ['las condiciones', Condiciones, 'Quién las pone'],
+  ])('%s lleva uno, y cada enlace llega a su apartado', (_, Pagina, primero) => {
+    const { container } = render(<Pagina />);
+
+    const indice = screen.getByRole('navigation', { name: 'En esta página' });
+    const enlaces = [...indice.querySelectorAll('a')];
+    expect(enlaces[0]).toHaveTextContent(primero);
+    expect(enlaces.length).toBe(container.querySelectorAll('section[id]').length);
+    for (const enlace of enlaces) {
+      const destino = container.querySelector(enlace.getAttribute('href')!);
+      expect(destino).toHaveAttribute('aria-label', enlace.textContent);
+    }
+    cleanup();
   });
 });

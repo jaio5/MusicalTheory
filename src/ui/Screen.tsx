@@ -65,6 +65,23 @@ const CON_LADO: Readonly<Record<Ancho, string>> = {
   completo: 'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]',
 };
 
+/**
+ * Las dos cabeceras de una pantalla, y para quién es cada una
+ * ([adr/0142](../../docs/adr/0142-menos-chapa.md)).
+ *
+ * - `compacta`: la franja de `WorkHeader`, la misma que llevan el camino, afinar
+ *   y componer. **Es la de la aplicación.** El repaso cuelga del camino y ponía
+ *   «El repaso va con plan» a 48 px mientras el camino ponía «Aprender» a 18: dos
+ *   pantallas del mismo nivel con dos cabeceras a tres tallas de distancia.
+ * - `titular`: el título de 48 px con su entradilla debajo. **Solo para lo que se
+ *   lee como un documento** —las páginas legales—, donde el título es la portada
+ *   del texto y no un letrero de dónde estás.
+ *
+ * El valor por defecto es `titular` mientras los lotes del rediseño migran sus
+ * pantallas, y `coherencia.test.ts` lleva la cuenta de cuáles quedan.
+ */
+export type Cabecera = 'titular' | 'compacta';
+
 export function Screen({
   title,
   lead,
@@ -72,6 +89,7 @@ export function Screen({
   actions,
   ancho = 'completo',
   aside,
+  cabecera = 'titular',
   children,
 }: {
   readonly title: string;
@@ -89,11 +107,43 @@ export function Screen({
    * principal es a lo que se viene.
    */
   readonly aside?: ReactNode;
+  /**
+   * `compacta` en la aplicación y `titular` en lo que se lee como un documento.
+   * Con `compacta`, la línea de `lead` es **un renglón**: desde `sm` se corta con
+   * puntos suspensivos, así que lo que no quepa ahí sobra (`WorkHeader`).
+   */
+  readonly cabecera?: Cabecera;
   readonly children: ReactNode;
 }) {
   const principal = (
     <div className={`flex min-w-0 flex-col gap-10 md:gap-14 ${ANCHOS[ancho]}`}>{children}</div>
   );
+
+  const cuerpo =
+    aside === undefined ? (
+      principal
+    ) : (
+      // `items-start` y `sticky` en lo de al lado: si lo principal es largo,
+      // lo que lo acompaña se queda a la vista en vez de quedarse arriba.
+      <div className={`grid items-start gap-10 md:gap-x-[clamp(2rem,4vw,5rem)] ${CON_LADO[ancho]}`}>
+        {principal}
+        <aside className="flex min-w-0 flex-col gap-8 md:sticky md:top-6">{aside}</aside>
+      </div>
+    );
+
+  if (cabecera === 'compacta') {
+    return (
+      // La franja se queda arriba y lo que hace scroll es lo de debajo, como en
+      // las pantallas de taller: un solo sitio que se desplaza, igual que el
+      // titular, y la cabecera a la vista mientras tanto.
+      <div className="flex h-full min-h-0 flex-col">
+        <WorkHeader title={title} lead={lead} back={back} actions={actions} />
+        <div className="min-h-0 grow overflow-y-auto">
+          <div className="max-w-pantalla px-margen mx-auto w-full pt-6 pb-16 md:pt-8">{cuerpo}</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     // Un solo sitio que hace scroll. Había pantallas con tres cajas con scroll
@@ -114,14 +164,20 @@ export function Screen({
         (`px-margen`), así que el título cae siempre a un margen del borde y lo que
         hay debajo se reparte en columnas en vez de dejar sitio.
       */}
-      <div className="max-w-pantalla px-margen mx-auto w-full pt-6 pb-16 md:pt-10">
+      <div className="max-w-pantalla px-margen mx-auto w-full pt-6 pb-16 md:pt-8">
         {/*
           **Dos ritmos y no uno.** Entre la cabecera y lo primero hay más aire que
           entre dos apartados, y entre dos apartados más que dentro de uno: con el
           mismo hueco en todas partes —eran `gap-8` para todo— la pantalla se lee
           como una lista de cajas iguales y no se sabe dónde empieza nada.
+
+          **El titular es el de los documentos**, y ahí la cabecera bajó un
+          escalón ([adr/0144](../../docs/adr/0144-afinador-profesor-y-legales.md)):
+          debajo va el índice de la página, que ya hace de transición, y con el
+          aire de antes el primer apartado de la privacidad caía a 290 px de
+          arriba en una pantalla de 900.
         */}
-        <div className="flex flex-col gap-10 md:gap-14">
+        <div className="flex flex-col gap-8 md:gap-10">
           <header className="entra-pantalla">
             {back !== undefined && (
               <Link
@@ -139,25 +195,14 @@ export function Screen({
                     guitarra puesta. Crece con la pantalla y no pasa de 48 px. */}
                 <h1 className="titular text-text text-fluid-title">{title}</h1>
                 {lead !== undefined && (
-                  <p className="text-text-muted text-fluid-subtitle mt-3 max-w-[60ch]">{lead}</p>
+                  <p className="text-text-muted text-fluid-subtitle mt-2 max-w-[60ch]">{lead}</p>
                 )}
               </div>
               {actions !== undefined && <div className="shrink-0">{actions}</div>}
             </div>
           </header>
 
-          {aside === undefined ? (
-            principal
-          ) : (
-            // `items-start` y `sticky` en lo de al lado: si lo principal es largo,
-            // lo que lo acompaña se queda a la vista en vez de quedarse arriba.
-            <div
-              className={`grid items-start gap-10 md:gap-x-[clamp(2rem,4vw,5rem)] ${CON_LADO[ancho]}`}
-            >
-              {principal}
-              <aside className="flex min-w-0 flex-col gap-8 md:sticky md:top-6">{aside}</aside>
-            </div>
-          )}
+          {cuerpo}
         </div>
       </div>
     </div>
@@ -324,19 +369,16 @@ export function Section({
     // cuando no hay ancla a la que saltar: tres condicionales para nada.
     <section id={id} aria-label={title} className="scroll-mt-4">
       {/*
-        El rótulo, y una línea fina que ocupa lo que sobra.
-        
-        Llevaba una marca de latón **delante**: dos píxeles de ancho por doce de
-        alto, que con el rótulo en versalitas de máquina pasaba por adorno y con
-        el rótulo en la sans se lee como un `|` suelto antes del título, igual que
-        una errata. La línea detrás hace el mismo trabajo —separar sin meter una
-        regla de lado a lado, que es lo que aplanaba las pantallas— y se lee como
-        lo que es: donde empieza un apartado.
+        El rótulo solo, **sin raya**
+        ([adr/0142](../../docs/adr/0142-menos-chapa.md)).
+
+        Llevaba detrás una línea fina hasta el borde, y antes una marca de latón
+        delante. Las dos hacían lo que ya hacen los dos ritmos de hueco de
+        `Screen` —más aire entre apartados que dentro de uno—, y repetidas en
+        cada `h2` eran la misma raya cuatro veces por pantalla: «La pregunta
+        ───», «Dudas ───». Lo que separa un apartado es el hueco y su título.
       */}
-      <h2 className="titulo-apartado flex items-center gap-4">
-        <span className="shrink-0">{title}</span>
-        <span aria-hidden="true" className="bg-border h-px grow" />
-      </h2>
+      <h2 className="titulo-apartado">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );

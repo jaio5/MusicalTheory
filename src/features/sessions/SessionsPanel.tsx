@@ -125,8 +125,7 @@ export function SessionsPanel({ createStorage, now = () => Date.now() }: Session
 
       {sessions.length === 0 ? (
         <Vacio tono="discreto" icono={<IconoSesiones />} titulo="Todavía no has guardado ninguna">
-          Una sesión es el rastro de un rato de tocar: en qué tonalidad ibas y qué notas salieron.
-          Guarda esta y la tendrás para retomarla donde la dejaste.
+          Una sesión es el rastro de un rato de tocar. Guarda esta para retomarla donde la dejaste.
         </Vacio>
       ) : (
         <ul className="mt-6 space-y-2">

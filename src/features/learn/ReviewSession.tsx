@@ -157,7 +157,7 @@ export function ReviewSession({
       <div className="flex items-baseline justify-between gap-4">
         <div>
           <h2 className="text-text text-lg">Repaso</h2>
-          <p className="text-text-muted text-xs">
+          <p className="text-text-muted">
             {/* v8 ignore start -- lo que no lleva a una unidad se ha quedado fuera al armar la lista */}
             {findUnit(actual.item.unitId)?.unit.title ?? 'Una unidad de antes'}
             {/* v8 ignore stop */}

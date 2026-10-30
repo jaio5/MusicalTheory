@@ -256,13 +256,11 @@ export function CurrentChord({
       {current === null ? (
         hayCancion ? (
           <Vacio icono={<IconoMastil />} titulo="Pulsa un acorde de tu canción">
-            Aquí sale cómo se hace, traste a traste, y de cuántas maneras. También sirve cualquiera
-            de la lista que hay junto a la canción.
+            Aquí sale cómo se hace, traste a traste, y de cuántas maneras.
           </Vacio>
         ) : (
           <Vacio icono={<IconoMastil />} titulo="Elige el primer acorde">
-            Ponlo desde la lista que hay junto a la canción, ordenada por lo bien que entra en tu
-            tonalidad. Al pulsar uno aquí sale cómo se hace, traste a traste.
+            Ponlo desde la lista de junto a la canción. Aquí sale cómo se hace, traste a traste.
           </Vacio>
         )
       ) : (
@@ -493,7 +491,7 @@ export function NextChords({
         </p>
         {/* Lo que significan los puntos, al lado de los puntos: preguntarse qué
             era el ámbar y no tenerlo delante es perder el hilo de lo que tocas. */}
-        <p aria-hidden="true" className="text-text-muted flex items-center gap-2 text-xs">
+        <div aria-hidden="true" className="text-text-muted flex items-center gap-2 text-xs">
           {/* La leyenda lleva las mismas formas que la lista, o dejaría de
               explicarla: un punto redondo aquí y un rombo allí es otra cosa. */}
           <span className="flex items-center gap-1">
@@ -508,12 +506,12 @@ export function NextChords({
             <Marca tono="fuera" />
             fuera
           </span>
-        </p>
+        </div>
         {/* Lo mismo con las letras: T, S y D no significan nada hasta que
             alguien te las traduce, y tenerlo delante evita ir a buscarlo. La
             palabra es la del dominio, la misma en toda la aplicación: la de la
             S decía «salida», al lado del panel Salidas, que es otra cosa. */}
-        <p aria-hidden="true" className="text-text-muted flex items-center gap-2 text-xs">
+        <div aria-hidden="true" className="text-text-muted flex items-center gap-2 text-xs">
           {(['tonic', 'subdominant', 'dominant'] as const).map((papel) => (
             <span key={papel} className="flex items-center gap-1">
               <span className="border-border rounded-sm border px-1 font-mono">
@@ -522,7 +520,7 @@ export function NextChords({
               {HARMONIC_ROLES[papel].word}
             </span>
           ))}
-        </p>
+        </div>
       </div>
 
       <ul className="min-h-0 grow space-y-0.5 overflow-y-auto p-2">
@@ -631,11 +629,12 @@ export function NextChords({
                   <span className="text-text-muted mt-0.5 block leading-snug">{porque}</span>
                 )}
 
-                {/* Por qué se puede cambiar por otro. Va debajo y más pequeño
-                    que el porqué del acorde: primero se entiende qué es, y
-                    después por dónde se puede sustituir. */}
+                {/* Por qué se puede cambiar por otro. Va debajo del porqué del
+                    acorde: primero se entiende qué es, y después por dónde se
+                    puede sustituir. Iba además más pequeño, a 12 px, y es una
+                    frase que se lee como la de arriba: va al cuerpo (adr/0142). */}
                 {option.substitution !== null ? (
-                  <span className="text-text-muted mt-0.5 block text-xs leading-snug">
+                  <span className="text-text-muted mt-0.5 block leading-snug">
                     Vale por {option.substitution.of}. {option.substitution.why}
                   </span>
                 ) : null}

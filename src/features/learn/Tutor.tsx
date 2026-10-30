@@ -438,7 +438,7 @@ export function Tutor({
               {/* El mismo aviso que en /profesor (AI Act, art. 50.1): aquí el
                   muñeco habla en primera persona, y es donde más fácil se toma
                   por alguien. */}
-              <p className="text-text-muted mb-2 text-xs">Contesta una IA: puede equivocarse.</p>
+              <p className="text-text-muted mb-2">Contesta una IA: puede equivocarse.</p>
               <Teacher unitId={unitId} compact />
             </div>
           )}
@@ -459,14 +459,14 @@ export function Tutor({
               onClick={() =>
                 moverTutor({ lado: derecha ? 'izquierda' : 'derecha', alto: sitio.alto })
               }
-              className="text-text-muted hover:text-text min-h-tap px-2 text-xs"
+              className="text-text-muted hover:text-text min-h-tap px-2 text-sm"
             >
               {derecha ? 'Pasar a la izquierda' : 'Pasar a la derecha'}
             </button>
             <button
               type="button"
               onClick={cerrarDesdeDentro}
-              className="text-text-muted hover:text-text min-h-tap px-2 text-xs"
+              className="text-text-muted hover:text-text min-h-tap px-2 text-sm"
             >
               Cerrar
             </button>

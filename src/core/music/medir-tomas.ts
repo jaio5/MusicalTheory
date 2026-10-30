@@ -24,7 +24,7 @@
  */
 
 import { DUDOSO } from './arrangement';
-import { confianzaDe, type CapturedChord } from './capture';
+import { confianzaDe, mismoAcordeOido, type CapturedChord } from './capture';
 import { CHORD_SHAPES, parseChordSymbol, type ParsedChord } from './chord-symbols';
 import type { KeyMode } from './keys';
 import { noteName, normalizePitchClass, type Accidental, type PitchClass } from './notes';
@@ -52,8 +52,24 @@ export const ACORDES_DEL_ESTUDIO: readonly string[] = ['C', 'G', 'D', 'Am', 'Em'
  */
 export const TOMAS_MINIMAS = 15;
 
-/** Cómo se tocó: todas a la vez o cuerda a cuerda. */
-type Forma = 'rasgueo' | 'arpegio';
+/**
+ * Cómo se tocó: todas a la vez o cuerda a cuerda, y en los bancos ajenos
+ * (`core/music/guitarset.ts`) también un acompañamiento entero o un punteo, que es
+ * una melodía con la armonía detrás y **no se tocó ningún acorde**.
+ */
+export type Forma = 'rasgueo' | 'arpegio' | 'acompañamiento' | 'punteo';
+
+/**
+ * A qué parte del banco pertenece una toma: la que se usa para ajustar el motor
+ * o la que se guarda sin mirar para la medida final (`docs/MEDIR.md`).
+ */
+export type Conjunto = 'ajuste' | 'ciego';
+
+/** Cuándo suena un acorde de lo tocado, en segundos desde el principio. */
+export interface Tramo {
+  readonly desde: number;
+  readonly hasta: number;
+}
 
 export interface TomaEtiquetada {
   readonly fichero: string;
@@ -62,27 +78,68 @@ export interface TomaEtiquetada {
   readonly forma: Forma | null;
   /** Lo tocado, en orden. Un acorde suelto es una lista de uno. */
   readonly acordes: readonly ParsedChord[];
+  /**
+   * Cuándo suena cada uno de `acordes`, en el mismo orden, si se sabe. Lo traen
+   * los bancos anotados; las tomas propias no, y se miden solo por orden.
+   */
+  readonly tramos?: readonly Tramo[];
   readonly tonalidad?: { readonly tonic: PitchClass; readonly mode: KeyMode };
+  /** Sin decir, es de ajuste. */
+  readonly conjunto?: Conjunto;
 }
 
-const FORMAS: readonly Forma[] = ['rasgueo', 'arpegio'];
+const FORMAS: readonly Forma[] = ['rasgueo', 'arpegio', 'acompañamiento', 'punteo'];
+const CONJUNTOS: readonly Conjunto[] = ['ajuste', 'ciego'];
 
 function esForma(valor: string): valor is Forma {
   return (FORMAS as readonly string[]).includes(valor);
 }
 
 function acordesDe(texto: string, separador: RegExp, donde: string): ParsedChord[] {
+  return acordesConTramos(texto, separador, donde).acordes;
+}
+
+/** `D#@0-7.442`: el acorde, y de qué segundo a qué segundo suena. */
+const CON_TIEMPO = /^(.+)@(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/;
+
+/**
+ * Los acordes de una celda y, si los lleva, sus tiempos.
+ *
+ * **O todos con tiempo o ninguno**: con la mitad, lo que se mide por tiempo
+ * contaría como silencio lo que no se apuntó, y eso no da error, da una cifra.
+ */
+function acordesConTramos(
+  texto: string,
+  separador: RegExp,
+  donde: string,
+): { acordes: ParsedChord[]; tramos: Tramo[] | null } {
   const trozos = texto.split(separador).filter((trozo) => trozo !== '');
   if (trozos.length === 0) {
     throw new SyntaxError(`${donde}: no dice qué se tocó.`);
   }
-  return trozos.map((trozo) => {
-    const acorde = parseChordSymbol(trozo);
+  const acordes: ParsedChord[] = [];
+  const tramos: Tramo[] = [];
+  for (const trozo of trozos) {
+    const tiempo = CON_TIEMPO.exec(trozo);
+    const simbolo = tiempo === null ? trozo : tiempo[1]!;
+    const acorde = parseChordSymbol(simbolo);
     if (acorde === null) {
-      throw new SyntaxError(`${donde}: «${trozo}» no es un acorde que se conozca.`);
+      throw new SyntaxError(`${donde}: «${simbolo}» no es un acorde que se conozca.`);
     }
-    return acorde;
-  });
+    acordes.push(acorde);
+    if (tiempo !== null) {
+      const desde = Number(tiempo[2]);
+      const hasta = Number(tiempo[3]);
+      if (hasta <= desde) {
+        throw new SyntaxError(`${donde}: «${trozo}» acaba antes de empezar.`);
+      }
+      tramos.push({ desde, hasta });
+    }
+  }
+  if (tramos.length !== 0 && tramos.length !== acordes.length) {
+    throw new SyntaxError(`${donde}: o todos los acordes llevan tiempo («C@0-2.5») o ninguno.`);
+  }
+  return { acordes, tramos: tramos.length === 0 ? null : tramos };
 }
 
 /** «C» es Do mayor y «Am» La menor; lo demás no es una tonalidad. */
@@ -130,8 +187,9 @@ export function etiquetaDelNombre(ruta: string): TomaEtiquetada {
 /**
  * Las etiquetas de `etiquetas.csv`, por nombre de fichero.
  *
- * Cabecera obligatoria con `fichero`, `guitarra`, `micro` y `acordes`; `forma` y
- * `tonalidad` si se quieren. Los acordes, separados por espacios. **Admite `;` como
+ * Cabecera obligatoria con `fichero`, `guitarra`, `micro` y `acordes`; `forma`,
+ * `tonalidad` y `conjunto` si se quieren. Los acordes, separados por espacios, y
+ * cada uno con sus segundos si se saben: `C@0-2.5 G@2.5-5`. **Admite `;` como
  * separador** porque es lo que guarda una hoja de cálculo en español, y las líneas
  * que empiezan por `#` son comentarios.
  */
@@ -161,16 +219,25 @@ export function leerEtiquetas(csv: string): Map<string, TomaEtiquetada> {
     const fichero = celda('fichero');
     const forma = celda('forma');
     if (forma !== '' && !esForma(forma)) {
-      throw new SyntaxError(`${donde}: la forma es «rasgueo» o «arpegio», no «${forma}».`);
+      throw new SyntaxError(
+        `${donde}: la forma es ${FORMAS.map((f) => `«${f}»`).join(', ')}, no «${forma}».`,
+      );
+    }
+    const conjunto = celda('conjunto');
+    if (conjunto !== '' && !(CONJUNTOS as readonly string[]).includes(conjunto)) {
+      throw new SyntaxError(`${donde}: el conjunto es «ajuste» o «ciego», no «${conjunto}».`);
     }
     const tonalidad = celda('tonalidad');
+    const { acordes, tramos } = acordesConTramos(celda('acordes'), /\s+/, donde);
     etiquetas.set(nombreSinExtension(fichero), {
       fichero,
       guitarra: celda('guitarra'),
       micro: celda('micro'),
       forma: forma === '' ? null : forma,
-      acordes: acordesDe(celda('acordes'), /\s+/, donde),
+      acordes,
+      ...(tramos === null ? {} : { tramos }),
       ...(tonalidad === '' ? {} : { tonalidad: tonalidadDe(tonalidad, donde) }),
+      ...(conjunto === '' ? {} : { conjunto: conjunto as Conjunto }),
     });
   }
   return etiquetas;
@@ -190,6 +257,29 @@ function mismoAcorde(a: Acorde, b: Acorde): boolean {
     a.notes.length === b.notes.length &&
     a.notes.every((nota) => b.notes.includes(nota))
   );
+}
+
+/**
+ * Cómo de exigente es el cotejo.
+ *
+ * - **exacto**: misma fundamental y mismas notas. Un `Cmaj7` donde iba un `C` es un
+ *   fallo, porque es lo que se escribiría en el lienzo.
+ * - **tríada**: misma fundamental y misma tríada —mayor, menor, disminuida,
+ *   aumentada—, la que lleva dentro cada uno. Un `G7` donde iba un `G` vale; un
+ *   `Gm` no. Es la regla de `mismoAcordeOido`, la que usa la propia toma para
+ *   juntar lo oído, y sin tríada —un `C5`, un `sus`— vuelve a mirar las notas.
+ *
+ * La segunda existe por los bancos anotados por otros: un `maj7(11)/4` de
+ * GuitarSet llega como `maj7`, y medir solo la cifra exacta castigaría al motor
+ * por tensiones que la aplicación no escribe nunca.
+ */
+export type Comparacion = 'exacto' | 'triada';
+
+/** Si dos acordes son el mismo con la regla que se pida. */
+export function mismoAcordeCon(comparacion: Comparacion, a: Acorde, b: Acorde): boolean {
+  return comparacion === 'exacto'
+    ? mismoAcorde(a, b)
+    : mismoAcordeOido({ ...a, at: 0 }, { ...b, at: 0 });
 }
 
 /**
@@ -253,7 +343,9 @@ export function medirToma(
   tocados: readonly ParsedChord[],
   oidos: readonly CapturedChord[],
   accidental: Accidental = 'sharp',
+  comparacion: Comparacion = 'exacto',
 ): MedidaDeUnaToma {
+  const igual = (a: Acorde, b: Acorde) => mismoAcordeCon(comparacion, a, b);
   const esperado = tocados.filter((acorde, i) => i === 0 || !mismoAcorde(acorde, tocados[i - 1]!));
   const n = esperado.length;
   const m = oidos.length;
@@ -264,7 +356,7 @@ export function medirToma(
   // mal leído, no un C perdido y un Cmaj7 colado. Sin esa décima de rebaja, en un
   // empate se emparejaba con el vecino y la confusión se apuntaba al acorde que no era.
   const cambio = (tocado: Acorde, escrito: Acorde) =>
-    mismoAcorde(tocado, escrito) ? 0 : tocado.root === escrito.root ? 0.9 : 1;
+    igual(tocado, escrito) ? 0 : tocado.root === escrito.root ? 0.9 : 1;
   const coste: number[][] = Array.from({ length: n + 1 }, (_, i) =>
     Array.from({ length: m + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
   );
@@ -294,7 +386,7 @@ export function medirToma(
           tocado: tocado.symbol,
           escrito: cifradoDe(oido, accidental),
           dudoso: dudoso(oido),
-          bien: mismoAcorde(tocado, oido),
+          bien: igual(tocado, oido),
         });
         i -= 1;
         j -= 1;

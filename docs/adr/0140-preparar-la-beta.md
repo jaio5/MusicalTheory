@@ -1,5 +1,7 @@
 # ADR 0140 — Preparar la beta: `listo`, dos caminos, `humo` y un rótulo
 
+> **Matizado por [ADR 0147](./0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md):** «Versión de prueba» ya no sale en la barra; va en el pie de la portada y en `/cuenta`.
+
 Fecha: 2026-10-15 · Estado: aceptada
 
 ## Contexto

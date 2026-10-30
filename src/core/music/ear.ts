@@ -2524,83 +2524,70 @@ export function earExercises(kind: EarKind, tonic: PitchClass, mode: KeyMode): E
   return repartidasEnLaUnidad(catalogo[kind](tonic, mode), `${kind}|${tonic}|${mode}`);
 }
 
-/** De qué va cada clase, para el rótulo de la unidad. */
-export const EAR_KINDS: Readonly<Record<EarKind, { name: string; lead: string }>> = {
+/**
+ * El nombre de cada clase.
+ *
+ * Llevaba también una frase de qué suena y qué se pregunta, que la unidad ponía
+ * debajo de su presentación. **La presentación ya lo dice**, con las palabras de
+ * esa unidad y no las de su clase: en el dictado rítmico eran dos párrafos
+ * seguidos contando el pulso y el compás de ritmo (adr/0146).
+ */
+export const EAR_KINDS: Readonly<Record<EarKind, { name: string }>> = {
   interval: {
     name: 'Reconocer intervalos',
-    lead: 'Suenan dos notas, una detrás de otra o a la vez. Di qué intervalo forman: cuántos nombres abarcan y de qué especie es.',
   },
   quality: {
     name: 'Mayor, menor o disminuido',
-    lead: 'Un acorde suena. Di de qué especie es: primero alegre o triste, que es lo que se oye sin saber nada, y luego por su nombre.',
   },
   degree: {
     name: 'Qué grado ha sonado',
-    // Las dos últimas preguntas traen dos acordes detrás de la tónica, no uno.
-    lead: 'Primero la tónica y luego uno o dos acordes más. Di cuáles eran, con la tónica todavía en el oído.',
   },
   circle: {
     name: 'La relativa y la vecina',
-    lead: 'La casa y luego otro acorde. Di si sigue siendo la misma tonalidad o ha traído una nota de fuera.',
   },
   functions: {
     name: 'Reposo, salida o tensión',
-    lead: 'Primero la casa y luego otros acordes. No digas cuáles son: di qué hace cada uno.',
   },
   cadence: {
     name: 'Cadencias: si cierra o se queda colgada',
-    lead: 'Cuatro acordes. Lo que se oye no es uno: es qué pasa entre el penúltimo y el último. Perfecta, semicadencia, plagal o rota.',
   },
   sevenths: {
     name: 'Qué añade la séptima',
-    lead: 'Primero la tríada y luego la misma con una nota más. Lo que hay que oír es la de más.',
   },
   substitutions: {
     name: 'Si es el acorde o el que hace su papel',
-    lead: 'Progresiones que acaban distinto. Lo que hay que oír no es cuál suena, sino qué papel hace.',
   },
   borrowed: {
     name: 'Si el acorde es de casa o viene de fuera',
-    lead: 'La casa y luego otro acorde. Di si pertenece a la tonalidad o se ha traído de otro sitio.',
   },
   modes: {
     name: 'Con sensible y sin ella',
-    lead: 'Tres acordes que vuelven a casa por caminos distintos. Lo que hay que oír es una sola nota: primero la sensible, medio tono por debajo de la tónica, y luego la que da su color a cada modo.',
   },
   inversions: {
     name: 'Qué nota va en el bajo',
-    lead: 'Suena un acorde, a veces con otros alrededor. Di qué nota lleva abajo: la fundamental, la tercera o la quinta.',
   },
   seventhKinds: {
     name: 'Las cuatro especies de séptima',
-    lead: 'Suena una cuatríada, o dos sobre la misma fundamental. Di de qué especie es: maj7, 7, m7 o m7b5.',
   },
   secondary: {
     name: 'Si llega con su propia dominante',
-    lead: 'Tres o cuatro acordes. Di si el segundo es de la tonalidad o es la dominante del que le sigue, con una nota de fuera.',
   },
   progressions: {
     name: 'Los esquemas de siempre',
-    lead: 'Cuatro acordes que sostienen medio repertorio. Di qué esquema ha sonado, o desde dónde se vuelve a casa.',
   },
   melody: {
     name: 'Dictado melódico',
-    lead: 'Primero la casa y luego unas pocas notas que salen de la tónica. Di cuáles han sonado, entre cuatro.',
   },
   rhythm: {
     name: 'Dictado rítmico',
-    lead: 'Primero un compás de pulso, un golpe agudo por parte, y luego un compás de ritmo sobre una nota. Di cuál de los ritmos escritos ha sonado.',
   },
   syncopation: {
     name: 'Síncopa, tresillo y seis por ocho',
-    lead: 'El pulso y luego un compás con notas que caen fuera de él: a contratiempo, en tresillo o en seis por ocho. Di cuál de los ritmos escritos ha sonado.',
   },
   scales: {
     name: 'Qué escala ha sonado',
-    lead: 'Suena una escala entera desde tu tónica, casi siempre subiendo. Di cuál es: la mayor, una de las tres menores, una pentatónica o la de blues.',
   },
   modeScales: {
     name: 'Los modos enteros',
-    lead: 'Suena un modo entero desde tu tónica. Di cuál es, por la nota que lo separa del mayor o del menor.',
   },
 };

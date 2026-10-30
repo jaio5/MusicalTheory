@@ -1,5 +1,7 @@
 # ADR 0079 — El marco se monta una vez, y el micro sobrevive a navegar
 
+> **Matizado por [ADR 0147](./0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md):** el botón del micro solo sale en las pantallas que escuchan, y en todas mientras está abierto. Lo de aquí —el marco no se desmonta y el micro sobrevive a navegar— sigue igual.
+
 Fecha: 2026-10-02 · Estado: aceptada · Completa
 [ADR 0030](./0030-cambiar-de-modo-traduce-la-cancion.md) en dónde se vigila el modo,
 y matiza el recuento de montados de `state/use-listening.ts`

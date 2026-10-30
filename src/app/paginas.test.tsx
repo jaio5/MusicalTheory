@@ -262,6 +262,26 @@ describe('confirmar el correo', () => {
   });
 });
 
+/**
+ * Que es una versión de prueba se dice en dos sitios, el pie de la portada y la
+ * cuenta, y ya no en la barra (adr/0147). La página lo lee en el servidor.
+ */
+describe('la cuenta', () => {
+  it('dice que es una versión de prueba, salvo con BETA=0', async () => {
+    const { default: Cuenta } = await import('./(marco)/cuenta/page');
+
+    vi.stubEnv('BETA', '');
+    const { unmount } = pintar(Cuenta());
+    expect(screen.getByText(/^Versión de prueba/)).toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv('BETA', '0');
+    pintar(Cuenta());
+    expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+});
+
 describe('la portada', () => {
   it('dice de qué va esto y lleva a las pantallas', async () => {
     const { default: Portada, metadata } = await import('./page');
@@ -291,7 +311,48 @@ describe('la portada', () => {
 
     pintar(Portada());
 
-    expect(screen.getByText(/0 bytes de audio enviados/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu audio no sale de aquí/)).toBeInTheDocument();
+    expect(screen.getByText('¿Mi audio sale de aquí?')).toBeInTheDocument();
+  });
+
+  /**
+   * Decía «en tres planes desde 4,99 €» y «unas preguntas al profesor al día»:
+   * los de pago son dos, y lo gratis son quince al mes y como mucho tres al día.
+   * Las cifras se sacan de `core/billing` para que, si cambian allí, esto falle.
+   */
+  it('cuenta lo que cuesta con las cifras de verdad', async () => {
+    const { default: Portada } = await import('./page');
+    const { FREE_MONTHLY_ALLOWANCE, PAID_PLANS, dailyAiRequests, priceLabel } =
+      await import('@core/billing');
+
+    pintar(Portada());
+
+    const respuesta = screen.getByText(/Se pagan la IA/).textContent ?? '';
+    expect(PAID_PLANS).toHaveLength(2);
+    expect(respuesta).toContain('dos planes');
+    expect(respuesta).toContain(`desde ${priceLabel(PAID_PLANS[0]!.id)}`);
+    expect(respuesta).toContain(`${FREE_MONTHLY_ALLOWANCE} preguntas al profesor al mes`);
+    expect(respuesta).toContain(`${dailyAiRequests('gratis', undefined)} al día`);
+  });
+
+  it('lleva a las cuatro pantallas con la tarjeta entera, y el botón es el de la casa', async () => {
+    const { default: Portada } = await import('./page');
+
+    pintar(Portada());
+
+    for (const [nombre, destino] of [
+      [/^Aprender/, '/aprender'],
+      [/^Profesor/, '/profesor'],
+      [/^Componer/, '/componer'],
+      [/^Afinar/, '/afinar'],
+    ] as const) {
+      const tarjeta = screen
+        .getAllByRole('link', { name: nombre })
+        .find((enlace) => enlace.classList.contains('tarjeta-pulsable'));
+      expect(tarjeta, String(nombre)).toHaveAttribute('href', destino);
+    }
+    expect(screen.getByRole('link', { name: 'Empezar una canción' })).toHaveClass('filo-luz');
+    expect(screen.getAllByRole('link', { name: 'Empezar una canción' })).toHaveLength(1);
   });
 });
 

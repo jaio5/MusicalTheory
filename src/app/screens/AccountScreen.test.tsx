@@ -107,7 +107,7 @@ describe('la suscripción', () => {
     // paga algo.
     pintar({ ...DENTRO, plan: 'gratis' });
 
-    expect(screen.getByRole('link', { name: 'Ver los tres planes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver los planes' })).toBeInTheDocument();
   });
 
   /**
@@ -187,5 +187,33 @@ describe('El correo sin confirmar', () => {
 
     expect(screen.queryByText(/sin confirmar/)).not.toBeInTheDocument();
     expect(screen.queryByText(/no se puede confirmar/)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Que es una versión de prueba se dice aquí y en el pie de la portada, y ya no en
+ * la barra (adr/0147). Lo apaga `BETA=0`, que lee la página en el servidor.
+ */
+describe('el aviso de versión de prueba', () => {
+  it('sale en una línea, con cuenta y sin ella', () => {
+    const { unmount } = render(
+      <AccountProvider account={DENTRO} accounts>
+        <AccountScreen beta />
+      </AccountProvider>,
+    );
+    expect(screen.getByText(/^Versión de prueba/)).toBeInTheDocument();
+    unmount();
+
+    render(
+      <AccountProvider account={ANONYMOUS} accounts>
+        <AccountScreen beta />
+      </AccountProvider>,
+    );
+    expect(screen.getByText(/^Versión de prueba/)).toBeInTheDocument();
+  });
+
+  it('con BETA=0 no está', () => {
+    pintar(DENTRO);
+    expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
   });
 });

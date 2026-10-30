@@ -76,14 +76,23 @@ describe('sin plan', () => {
     expect(screen.queryByText(/se apunta de todas formas/)).toBeNull();
   });
 
-  // Al lado del candado, qué es el repaso: quien llega desde el camino veía que
-  // era de pago y no qué era.
-  it('y al lado se cuenta como funciona', () => {
+  // Debajo de la salida, qué es el repaso: quien llega desde el camino veía que
+  // era de pago y no qué era. En una columna y sin tarjetas (adr/0142).
+  it('y debajo se cuenta como funciona, en la misma columna', () => {
     pintar();
 
-    expect(screen.getByRole('complementary')).toContainElement(
-      screen.getByRole('region', { name: 'Cómo funciona el repaso' }),
-    );
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Cómo funciona el repaso' })).toBeInTheDocument();
+  });
+
+  // Son dos planes de pago, no tres; y la letra pequeña de la cuenta sobraba.
+  it('la salida es «Ver los planes», sin letra pequeña debajo', () => {
+    pintar();
+
+    expect(screen.getByRole('link', { name: 'Ver los planes' })).toHaveAttribute('href', '/planes');
+    expect(screen.queryByText(/tres planes/)).toBeNull();
+    expect(screen.queryByText(/El plan va con una cuenta/)).toBeNull();
+    expect(screen.getByText(/entra en el plan/)).toBeInTheDocument();
   });
 
   /**

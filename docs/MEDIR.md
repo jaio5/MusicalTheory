@@ -131,6 +131,71 @@ Lo que no es medida: el script se probó con 120 tomas sintéticas de Karplus-St
 (tres guitarras, tres micros simulados, WAV de 16 y 24 bits, estéreo, m4a y webm)
 para comprobar que lee, empareja y cuenta. Esas cifras no dicen nada del motor.
 
+### Con GuitarSet: guitarras de verdad, anotadas por otros
+
+[GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0) son 360 tomas de seis
+guitarristas con una acústica: cinco estilos, y cada pieza **acompañada** y
+**punteada** encima de la misma armonía, con los acordes anotados con sus tiempos.
+Dos micros: un Neumann U-87 (`audio_mono-mic`) y la pastilla
+(`audio_mono-pickup_mix`). Se baja **fuera del repositorio**:
+
+```bash
+mkdir -p ~/tomas-de-guitarra/guitarset && cd ~/tomas-de-guitarra/guitarset
+# annotation.zip, audio_mono-mic.zip y, si se quiere, audio_mono-pickup_mix.zip
+unzip annotation.zip -d annotation && unzip audio_mono-mic.zip -d audio_mono-mic
+pnpm guitarset:etiquetas ~/tomas-de-guitarra/guitarset   # escribe etiquetas.csv
+pnpm medir:tomas ~/tomas-de-guitarra/guitarset --micro u87 --json linea-base.json
+```
+
+`guitarset:etiquetas` traduce los JAMS (`core/music/guitarset.ts`): los acordes
+**tocados** («performed»; `--partitura` para los de la hoja), sin tensiones ni bajo
+—`maj7(11)/4` llega como `maj7`—, y lo que no es un acorde que la aplicación sepa
+escribir (una nota sola, `N`) queda como hueco: un 3 % del tiempo. En el CSV cada
+acorde lleva sus segundos, `D#@0-7.442`, y la forma es `acompañamiento` o `punteo`.
+
+**Los guitarristas 04 y 05 son el conjunto ciego** (`conjunto=ciego`): sin
+`--ciego` ni se analizan, y con `--ciego` se mide solo eso. Se pasa una vez, al
+final de ajustar.
+
+Con tiempos, el script saca además **la tabla del banco**
+(`core/music/medir-por-tiempo.ts`):
+
+| Columna              | Qué cuenta                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `exacto`, `tríada`   | Por orden, como arriba; tríada es misma fundamental y misma tríada (`G7` vale `G`) |
+| `tiempo exacto/…`    | **Por segundos** (WCSR): de lo que sonaba con acorde, cuánto estaba bien escrito   |
+| `con ?`              | De lo escrito en acompañamientos, cuánto con duda                                  |
+| `fallos con ?`       | De los tramos mal escritos —coinciden por tríada menos de la mitad—, cuántos con ? |
+| `seguro y falso/min` | Tramos sin «?» y mal, por minuto de acompañamiento                                 |
+| `inventados/min`     | En los punteos, que no tocan acordes: lo escrito sin «?» por minuto                |
+| `ms/s`               | Milisegundos de análisis por segundo de audio                                      |
+
+**En tomas largas la cifra por orden engaña**: con seis acordes tocados y treinta
+escritos, la distancia de edición encuentra los seis entre los treinta y da un
+100 %. La que vale es la de tiempo.
+
+`--motor <modulo>` pasa otro motor por el mismo banco: un módulo que exporte, por
+defecto o como `motor`, un `MotorDeAcordes` —`(samples, sampleRate, pistas?) =>
+Promise<SegmentoDeAcorde[]>`, en `core/music/medir-por-tiempo.ts`—. `pistas`
+lleva la tonalidad anotada, que la aplicación también pasa; un motor puede no
+mirarla. Si el motor sabe cuándo acaba cada acorde lo da en `hasta`; si no, cada
+uno dura hasta el siguiente.
+
+La línea base del motor de serie, el 27 de octubre de 2026, sobre el conjunto de
+ajuste (guitarristas 00 a 03, 240 tomas por micro, 61 minutos de acompañamiento y
+61 de punteo):
+
+| Micro    | Exacto | Tríada | Tiempo exacto | Tiempo tríada | Con ? | Fallos con ? | Seguro y falso/min | Inventados/min | ms/s |
+| -------- | ------ | ------ | ------------- | ------------- | ----- | ------------ | ------------------ | -------------- | ---- |
+| U-87     | 71 %   | 85 %   | 38 %          | 53 %          | 97 %  | 98 %         | 0,8                | 0,9            | 13,6 |
+| Pastilla | 82 %   | 92 %   | 47 %          | 62 %          | 96 %  | 98 %         | 0,9                | 1,3            | 11,3 |
+
+Se lee así: **por tiempo acierta la tríada la mitad de las veces y casi todo lo
+escribe con «?»**. Es honesto —de lo que falla, avisa en el 98 %— pero poco
+certero: parte un acorde largo en muchos tramos (un `C#` de diez segundos sale
+`C# C#5 C# C#5…`) y en un punteo escribe 75 acordes por minuto, casi todos con
+duda.
+
 ## 2. La IA contra el modelo de pago
 
 Hoy todo lo medido de la IA es contra `qwen3:8b`. Lo que no se sabe es si un

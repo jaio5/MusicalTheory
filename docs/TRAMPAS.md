@@ -44,7 +44,8 @@ solas al arrancar.
   el `<main>` se desplaza y la barra se pliega a iconos. Si uno se mueve, los otros
   también: separados, la rueda se sale por abajo y nadie lo ve. **Y el tope del
   panel tiene además escalones en `sm` y `lg`**, porque la fila de mandos de
-  componer va en dos filas entre 640 y 1023: si esa fila cambia, el tope también
+  componer iba en dos filas entre 640 y 1023 —hoy es una, y con la sesión abierta
+  la insignia del cupo puede volver a partirla—: si esa fila cambia, el tope también
   ([adr/0102](adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)).
   **El corte de la barra lo vigila un test** —son las variantes `barra-arriba` y
   `ventana-baja`, y `screens/coherencia.test.ts` prohíbe el literal
@@ -88,6 +89,11 @@ solas al arrancar.
   motores se descargan al pulsar, no al cargar: quien importe `@audio/web-audio-input`
   o un motor desde un componente los devuelve a todas las pantallas
   ([adr/0079](adr/0079-el-marco-se-monta-una-vez-y-el-micro-sobrevive-a-navegar.md)).
+  **El botón de la barra solo está en `/componer`, `/afinar` y las unidades de
+  tocar, y en todas mientras el micro esté abierto**, para que haya con qué cerrarlo
+  ([adr/0147](adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
+  **Con el tema pasa lo contrario: sin elegir, manda el sistema**, así que una captura
+  sin guardar la clave sale en claro en Chromium.
 - **Grabar sin escribir es un papel de la toma, no otra pantalla.** Había una
   pastilla «Grabar» en la fila de abajo que hacía lo mismo menos transcribir, con
   **su propio micrófono** —dos `getUserMedia` sobre el mismo aparato son dos
@@ -137,7 +143,10 @@ solas al arrancar.
   bandeja 61 + cabecera del área 44 + tira 44 + suelo 224 (176 desde `xl`), y de ahí
   salen los topes `100dvh-31rem` y `28rem` del mástil
   ([adr/0102](adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)).
-  Lo mide `auditar-componer.mjs` del skill `arrancar`.
+  Desde que lo que se abre vive en el raíl, la bandeja y la tira ya no están
+  ([adr/0150](adr/0150-el-marco-de-componer-en-un-solo-sitio.md)): los topes dejan
+  esos 105 px de holgura hasta que se vuelvan a medir. Lo mide
+  `auditar-componer.mjs` del skill `arrancar`.
 - **El grabado se mide en espacios de pentagrama**, y las invariantes de la clave
   las fija `ui/clef.test.ts`
   ([adr/0029](adr/0029-la-partitura-se-dibuja-aqui.md)).
@@ -159,9 +168,10 @@ solas al arrancar.
 - **En el móvil hay tiras que no caben y se arrastran**, y sin pista parecen
   rotas: la última pastilla sale partida contra el borde. La clase `hay-mas-al-lado`
   de `globals.css`, hasta `lg`, lo dice **solo cuando de verdad queda algo**, sin medir nada —dos
-  capas de fondo que viajan con el contenido tapan a otras dos pegadas al marco—. La
-  bandeja de abajo de componer ya no es una de ellas: en un teléfono se pliega a
-  «Más».
+  capas de fondo que viajan con el contenido tapan a otras dos pegadas al marco—. Lo
+  que se abre en componer ya no va en ninguna: en un teléfono vive en «Más», y la
+  fila de arriba lleva solo los espacios, el metrónomo y el cupo
+  ([adr/0150](adr/0150-el-marco-de-componer-en-un-solo-sitio.md)).
 - **El muñeco del profesor flota encima de la columna que se desplaza**, y lo
   último de ella queda debajo: quien lo monte reserva `HUECO_DEL_TUTOR`
   (`learn/Tutor.tsx`) al pie de esa columna.

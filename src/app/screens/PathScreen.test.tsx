@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -232,38 +232,44 @@ describe('lo que se lee y se alcanza con el teclado', () => {
     expect(linea.className).not.toMatch(/opacity/);
   });
 
-  // La columna de las medallas se desplaza sola en ancho y no tiene nada
-  // enfocable dentro: sin parada propia, el teclado no bajaba por ella.
-  it('la columna de las medallas se puede enfocar, y tiene nombre', () => {
+  // Las medallas iban abiertas en ancho y plegadas en estrecho, en dos copias:
+  // ahora una sola, plegada siempre (adr/0149).
+  it('las medallas van plegadas, una sola vez, y dicen cuántas llevas', () => {
     pintar();
 
-    const medallas = screen.getByRole('region', { name: 'Medallas' });
-
-    expect(medallas).toHaveAttribute('tabindex', '0');
-  });
-
-  // Apiladas eran quince renglones al final de la columna: van plegadas en una
-  // línea que dice cuántas llevas, y abiertas en ancho.
-  it('apiladas, las medallas van plegadas y dicen cuántas llevas', () => {
-    pintar();
-
-    const medallas = screen.getByRole('region', { name: 'Medallas' });
-    const plegable = medallas.querySelector('details')!;
-
-    expect(plegable).not.toHaveAttribute('open');
-    expect(plegable.querySelector('summary')).toHaveTextContent('Medallas: 0 de 15');
-    expect(plegable.parentElement).toHaveClass('lg:hidden');
-    expect(medallas.querySelector('.hidden.lg\\:block h2')).toHaveTextContent('Medallas');
-  });
-
-  // Era una frase gris que solo se subrayaba al pasar el ratón: no parecía pulsable.
-  it('volver a ver el recorrido tiene forma de botón', () => {
-    pintar();
-
-    expect(screen.getByRole('button', { name: /ver otra vez el recorrido/i })).toHaveClass(
-      'border-border',
-      'min-h-tap',
+    const resumenes = [...document.querySelectorAll('summary')].filter((resumen) =>
+      resumen.textContent?.startsWith('Medallas'),
     );
+    expect(resumenes).toHaveLength(1);
+    expect(resumenes[0]).toHaveTextContent('Medallas · 0 de 15');
+    expect(resumenes[0]!.closest('details')).not.toHaveAttribute('open');
+  });
+
+  // Era un botón con borde justo debajo del de seguir, compitiendo con él: se
+  // usa una vez, y pasa a enlace de texto al pie, con su alto de dedo.
+  it('volver a ver el recorrido es un enlace de texto, y va después del camino', () => {
+    pintar();
+
+    const recorrido = screen.getByRole('button', { name: 'Ver otra vez el recorrido' });
+    expect(recorrido).toHaveClass('underline', 'min-h-tap');
+    expect(recorrido).not.toHaveClass('border');
+    const camino = screen.getByRole('region', { name: 'Grado Elemental' });
+    expect(
+      camino.compareDocumentPosition(recorrido) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // El botón de seguir va primero, debajo de la meta, y es el de la casa.
+  it('el botón de seguir va antes que «Empiezo por», con el estilo de los botones', () => {
+    pintar();
+
+    const hoy = document.querySelector('[data-tour="aprender-hoy"]')!;
+    const seguir = within(hoy as HTMLElement)
+      .getAllByRole('link')
+      .find((a) => a.textContent?.includes('seguir'))!;
+    const empiezo = within(hoy as HTMLElement).getByRole('combobox', { name: 'Empiezo por' });
+    expect(seguir.compareDocumentPosition(empiezo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(seguir).toHaveClass('filo-luz', 'min-h-tap');
   });
 });
 
@@ -276,9 +282,7 @@ describe('volver a ver el recorrido', () => {
     localStorage.setItem(CLAVE_RECORRIDO, 'visto');
     pintar();
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Ver otra vez el recorrido por la aplicación' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ver otra vez el recorrido' }));
 
     expect(estadoDelRecorrido()).toEqual(SIN_EMPEZAR);
   });

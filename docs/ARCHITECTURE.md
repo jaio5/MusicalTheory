@@ -246,7 +246,7 @@ abiertos.
 
 **Y un recurso que es único no puede vivir en un componente.** Es la otra mitad
 de lo anterior y costó un fallo real. El micrófono lo abren dos botones —el del
-afinador y el de la barra— y el estado de sesión es uno solo; con las
+afinador y el de la barra, que solo se ve donde se escucha (adr/0147)— y el estado de sesión es uno solo; con las
 referencias dentro del gancho, cada componente tenía su copia y podía decir «he
 parado» sin haber parado nada. Ahora la entrada, los motores y la suscripción
 viven en el módulo de `state/use-listening.ts`, y lo que cuenta el componente es

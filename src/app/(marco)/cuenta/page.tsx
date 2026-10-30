@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 
+import { enBeta } from '@server/beta';
+
 import { AccountScreen } from '../../screens/AccountScreen';
 
 export const metadata: Metadata = {
@@ -9,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function Cuenta() {
-  return <AccountScreen />;
+  return <AccountScreen beta={enBeta()} />;
 }

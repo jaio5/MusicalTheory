@@ -153,6 +153,15 @@ const EN_LETRA: Readonly<Record<number, string>> = {
   139: 'ciento treinta y nueve',
   140: 'ciento cuarenta',
   141: 'ciento cuarenta y uno',
+  142: 'ciento cuarenta y dos',
+  143: 'ciento cuarenta y tres',
+  144: 'ciento cuarenta y cuatro',
+  145: 'ciento cuarenta y cinco',
+  146: 'ciento cuarenta y seis',
+  147: 'ciento cuarenta y siete',
+  148: 'ciento cuarenta y ocho',
+  149: 'ciento cuarenta y nueve',
+  150: 'ciento cincuenta',
 };
 
 describe('lo que la documentación cuenta', () => {

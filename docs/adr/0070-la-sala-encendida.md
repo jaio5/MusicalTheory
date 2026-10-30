@@ -1,5 +1,7 @@
 # ADR 0070 — La sala encendida: la paleta y el sistema del rework
 
+> **El tema de casa lo sustituye en parte [ADR 0147](./0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md):** sin preferencia guardada manda el sistema. La paleta y la sala no cambian.
+
 Fecha: 2026-10-01 · Estado: aceptada · Rehace la paleta de
 [ADR 0027](./0027-grafito-y-ambar.md) sin tocar su regla —fondo frío, acento
 cálido—, confirma el tema de casa de [ADR 0010](./0010-tema-claro-por-defecto.md) y

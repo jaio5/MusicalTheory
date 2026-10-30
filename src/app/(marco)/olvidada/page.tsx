@@ -32,16 +32,18 @@ export default async function Olvidada({
   return (
     <Screen
       title={vale === undefined ? 'Contraseña olvidada' : 'Contraseña nueva'}
-      // La entradilla promete un correo, y sin correo no hay nada que prometer:
-      // el aviso de debajo dice lo que sí pasa.
+      // La línea promete un correo, y sin correo no hay nada que prometer: el
+      // aviso de debajo dice lo que sí pasa. Un renglón, que es lo que cabe en la
+      // cabecera compacta; lo de las sesiones lo dice el aviso al terminar.
       lead={
         !puede
           ? undefined
           : vale === undefined
-            ? 'Te mandamos un enlace al correo. Caduca en una hora y solo vale una vez.'
-            : 'Escríbela dos veces. Al cambiarla se cierran las sesiones que hubiera abiertas en otros aparatos.'
+            ? 'Te mandamos un enlace al correo; caduca en una hora.'
+            : 'Escríbela dos veces.'
       }
       back={{ href: '/cuenta', label: 'Entrar' }}
+      cabecera="compacta"
       ancho="lectura"
     >
       {puede ? (

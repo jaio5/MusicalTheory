@@ -126,6 +126,23 @@ describe('las piezas de la hoja', () => {
     expect(CSS).toMatch(/@media \(width < 64rem\)\s*\{\s*\.hay-mas-al-lado/);
   });
 
+  // Al 20 % y en línea recta era, en el tema claro, un bloque gris de borde duro.
+  it('la sombra de esa pista es un degradado suave con el color del tema', () => {
+    const regla = /\.hay-mas-al-lado\s*\{([^}]*)\}/.exec(CSS)![1]!;
+    const intensidades = [...regla.matchAll(/var\(--color-text\) (\d+)%/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(intensidades.length).toBeGreaterThan(0);
+    expect(Math.max(...intensidades)).toBeLessThanOrEqual(10);
+    // Con un paso intermedio en cada sombra, para que no caiga en línea recta.
+    expect(intensidades.filter((valor) => valor < 10)).toHaveLength(2);
+    expect(regla).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+    // Y donde se puede, ni eso: se funde el contenido, que no tiene color que acertar.
+    expect(CSS).toMatch(
+      /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.hay-mas-al-lado\s*\{[^}]*mask-image[^}]*animation-timeline: scroll\(self inline\)/,
+    );
+  });
+
   it('la sombra del muñeco sale de la noche, no del negro de Tailwind', () => {
     expect(CSS).toMatch(/\.sombra-pixel\s*\{\s*filter: drop-shadow\([^)]*var\(--color-night\)/);
   });

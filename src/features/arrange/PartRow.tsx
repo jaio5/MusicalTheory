@@ -394,7 +394,7 @@ export const PartRow = memo(function PartRow({
             <li
               data-parte={part.id}
               data-indice={0}
-              className="border-border text-text-muted min-h-tap flex items-center rounded-md border border-dashed px-4 text-xs"
+              className="border-border text-text-muted min-h-tap flex items-center rounded-md border border-dashed px-4"
               style={{ minWidth: anchoDeBloque(beatsPerBar, porPulso) }}
             >
               Suelta aquí un acorde

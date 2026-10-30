@@ -157,11 +157,6 @@ export function PasswordForm() {
           {working ? 'Un momento…' : 'Cambiar la contraseña'}
         </Button>
       </div>
-
-      <p className="text-text-muted text-xs">
-        Se guarda cifrada con scrypt, nunca en claro, y cambiarla no cierra la sesión que tienes
-        abierta aquí.
-      </p>
     </Formulario>
   );
 }

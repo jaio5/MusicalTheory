@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -35,24 +35,37 @@ function pintar(account: Account, accounts = true) {
   );
 }
 
-describe('El avatar sin cuenta', () => {
-  // Un desplegable con una sola opción es un clic de más para llegar al mismo
-  // sitio.
-  it('es un enlace directo a registrarse, sin desplegable', () => {
+/**
+ * El tema vive en este desplegable y no en la barra (adr/0147): casi nadie lo
+ * toca desde que sigue al sistema, y un botón más en cada pantalla no lo pagaba.
+ */
+describe('El avatar sin haber entrado', () => {
+  it('abre un desplegable con entrar y con el tema', async () => {
     pintar(ANONYMOUS);
 
-    expect(screen.getByRole('link', { name: /crear tu cuenta/i })).toHaveAttribute(
+    const boton = screen.getByRole('button', { name: 'Tu cuenta y el tema' });
+    expect(boton).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(boton);
+
+    const menu = screen.getByRole('navigation', { name: 'Tu cuenta' });
+    expect(within(menu).getByRole('link', { name: /entrar o crear tu cuenta/i })).toHaveAttribute(
       'href',
       '/registro',
     );
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: /tema/i })).toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: /salir/i })).not.toBeInTheDocument();
   });
 
   // Sin base de datos ni secreto no hay cuentas que crear: un botón que lleva a
-  // un formulario que no puede funcionar es peor que no tenerlo.
-  it('no aparece si esta copia no tiene cuentas', () => {
-    const { container } = pintar(ANONYMOUS, false);
-    expect(container).toBeEmptyDOMElement();
+  // un formulario que no puede funcionar es peor que no tenerlo. Lo que queda en
+  // la esquina es el tema, sin desplegable: abrir uno para una sola opción es un
+  // clic de más.
+  it('si esta copia no tiene cuentas, la esquina es el conmutador de tema', () => {
+    pintar(ANONYMOUS, false);
+
+    expect(screen.getByRole('button', { name: /cambiar al tema/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });
 
@@ -94,6 +107,7 @@ describe('El avatar con cuenta', () => {
     }
 
     expect(screen.getByRole('button', { name: /salir de la cuenta/i })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Pasar al tema claro' })).toBeInTheDocument();
   });
 
   // Escape cierra y el foco vuelve al botón: si se queda dentro de lo que acaba

@@ -549,9 +549,12 @@ function KeyLabel({
               // acompaña a la rueda.
               transition: `background-color 150ms, border-color 150ms, color 150ms, width ${CURVA}, height ${CURVA}`,
             }}
+            // **La elegida, con borde y no rellena** (adr/0142): rellena de
+            // latón se leía como un botón principal y en Tocando competía con
+            // «Tocar». Lo que está puesto se marca; lo que se pulsa se rellena.
             className={`flex shrink-0 items-center justify-center rounded-full border ${
               active
-                ? 'border-brass bg-brass text-background font-bold'
+                ? 'border-brass bg-brass/15 text-brass-bright font-bold'
                 : 'group-hover/casilla:border-brass-dim group-hover/casilla:bg-surface-raised group-hover/casilla:text-brass-bright border-transparent'
             }`}
           >

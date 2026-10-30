@@ -310,14 +310,19 @@ describe('En la barra', () => {
   /**
    * Se llamó «Clic», y en Tocando hay un «Con clic» que decide otra cosa —si
    * suena la claqueta durante la toma—: dos mandos con la misma palabra y el
-   * mismo triángulo. Éste se llama como el aparato.
+   * mismo triángulo. Éste se llama como el aparato, y el triángulo va pegado a
+   * su tempo en una sola pastilla (adr/0150), que es lo que dice qué es.
    */
-  it('el metronomo dice su nombre a la vista, y no es solo un triangulo', () => {
+  it('el metronomo se llama como el aparato y va en la pastilla de su tempo', () => {
     renderMetronome();
 
     const boton = screen.getByRole('button', { name: 'Metrónomo' });
-    expect(boton).toHaveTextContent('Metrónomo');
     expect(boton).not.toHaveTextContent(/clic/i);
+    const pastilla = screen.getByRole('group', { name: 'Metrónomo y tempo' });
+    expect(pastilla).toContainElement(boton);
+    expect(pastilla).toContainElement(
+      screen.getByRole('button', { name: '100 bpm, tempo y compás' }),
+    );
   });
 
   // Lo puesto lleva su piloto, como cualquier pastilla marcada de la fila.

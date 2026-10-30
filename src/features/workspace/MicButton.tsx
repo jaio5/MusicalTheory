@@ -152,7 +152,7 @@ export function MicButton({ anuncia = true, ...deps }: MicButtonProps = {}) {
         {(isListening || busy) && (
           <span
             data-lectura
-            className={`border-border bg-surface-raised inline-flex items-center gap-2 rounded-full border px-3 py-1 ${
+            className={`border-border bg-surface-raised inline-flex items-center gap-2 rounded-md border px-3 py-1 ${
               hasSignal ? '' : 'opacity-70'
             }`}
           >

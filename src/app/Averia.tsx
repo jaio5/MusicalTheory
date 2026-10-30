@@ -21,12 +21,17 @@ import { Screen } from '@ui/Screen';
  *
  * La comparten las tres fronteras —la del marco, la raíz y la global— para que
  * el tropiezo se diga igual donde caiga.
+ *
+ * **Con la cabecera compacta de la aplicación** (adr/0142): un titular de 48 px
+ * para decir que algo se ha roto gritaba lo que basta con decir. Y la línea es
+ * un renglón: «prueba otra vez o entra por otro sitio» ya lo dicen los botones.
  */
 export function Averia({ retry }: { readonly retry: () => void }) {
   return (
     <Screen
+      cabecera="compacta"
       title="Esta pantalla se ha roto"
-      lead="Algo ha fallado al pintarla, y no es por nada que hayas hecho. Prueba otra vez; si vuelve a pasar, entra por otro sitio."
+      lead="No es por nada que hayas hecho."
       ancho="lectura"
     >
       <div className="flex flex-wrap gap-2">

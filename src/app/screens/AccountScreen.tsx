@@ -43,20 +43,30 @@ import { QueTeDaLaCuenta } from './QueTeDaLaCuenta';
  * soy?» y «¿qué compro?»— y quien entraba a cambiar la contraseña se encontraba una
  * lista de precios. Los planes viven en `/planes`, y aquí solo se dice cuál tienes y
  * se enlaza.
+ *
+ * **Y dice que esto es una versión de prueba**, en una línea al final: es uno de
+ * los dos sitios donde se dice, con el pie de la portada, desde que salió de la
+ * barra ([adr/0147](../../../docs/adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
+ * Lo apaga `BETA=0`, que lee la página en el servidor (`server/beta.ts`).
  */
-export function AccountScreen() {
+export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
   const { account, accounts, signedIn } = useAccount();
   const { progress, day } = useProgress();
   const plan = planOf(account.plan);
   const precio = priceLabel(plan.id);
+
+  const aviso = beta ? (
+    <p className="text-text-muted max-w-prose">Versión de prueba: puede fallar y cambiar.</p>
+  ) : null;
 
   // Sin haber entrado esto no son ajustes de nada: lo único que se puede hacer es
   // entrar, y se ofrece eso en vez de cuatro secciones vacías con candados.
   if (!signedIn) {
     return (
       <Screen
+        cabecera="compacta"
         title="Entrar"
-        lead="La cuenta sirve para dos cosas: llevarte el avance a otro aparato y tener un plan. Sin ella la aplicación funciona igual y el avance se queda en este navegador."
+        lead="Sin cuenta todo funciona; el avance se queda en este navegador."
         ancho="lectura"
         aside={<QueTeDaLaCuenta accounts={accounts} />}
       >
@@ -64,12 +74,17 @@ export function AccountScreen() {
             sin ella—: era un formulario de 448 px y el resto de la pantalla en
             negro, el 23 % del ancho usado a 1920. */}
         <AccessForm marco={accounts} />
+        {aviso}
       </Screen>
     );
   }
 
   return (
-    <Screen title="Tu cuenta" lead="Quién eres, qué plan tienes y qué se guarda de ti.">
+    <Screen
+      cabecera="compacta"
+      title="Tu cuenta"
+      lead="Quién eres, qué plan tienes y qué se guarda de ti."
+    >
       {/* **Lo primero, si falta confirmar el correo**: es lo que deja la IA
         cerrada, y quien acaba de registrarse llega aquí. */}
       <ConfirmaTuCorreo className="mb-8" />
@@ -98,7 +113,7 @@ export function AccountScreen() {
 
           <div className="min-w-0">
             <p className="text-text truncate text-xl">{displayName(account)}</p>
-            <p className="text-text-muted truncate font-mono text-xs">{account.email}</p>
+            <p className="text-text-muted truncate">{account.email}</p>
           </div>
 
           {/* El precio, **solo si dice algo que el nombre no diga ya**: el plan
@@ -107,7 +122,7 @@ export function AccountScreen() {
             es informar, y el hueco que ocupa lo pide algo que sí. */}
           <div className="border-brass-dim ml-auto rounded-md border px-3 py-1.5 text-center">
             <p className="text-brass-bright font-medium">Plan {plan.name}</p>
-            {precio !== plan.name && <p className="text-text-muted font-mono text-xs">{precio}</p>}
+            {precio !== plan.name && <p className="text-text-muted tabular-nums">{precio}</p>}
           </div>
         </div>
 
@@ -141,11 +156,10 @@ export function AccountScreen() {
           <div className="mt-3">
             <NameForm />
           </div>
-          <p className="text-text-muted mt-3 max-w-prose text-xs">
-            El correo no se cambia desde aquí: identifica la cuenta, y cambiarlo pide confirmar
-            primero la dirección nueva y luego avisar a la vieja. Hacerlo a medias deja cuentas
-            apuntando a buzones que no existen, así que no se hace a medias.
-          </p>
+          {/* El porqué —cambiarlo pide confirmar la dirección nueva y avisar a la
+              vieja, y a medias deja cuentas apuntando a buzones que no existen—
+              se queda aquí: a quien lo busca le basta con saber que no se puede. */}
+          <p className="text-text-muted mt-3 max-w-prose">El correo no se cambia desde aquí.</p>
         </Section>
 
         <Section id="suscripcion" title="Tu suscripción">
@@ -155,7 +169,7 @@ export function AccountScreen() {
             {/* **«61 de 67» se lee como gastado, y 61 es lo que queda.** El mismo
               número sale en componer como «te quedan 61», así que la aplicación
               decía dos cosas opuestas con la misma cifra. Aquí se dice el verbo. */}
-            <p className="text-text-muted ml-auto font-mono text-xs">
+            <p className="text-text-muted ml-auto">
               {account.aiLeftMonth === null
                 ? cupoEnPalabras(plan.id, account.aiModel)
                 : `Te quedan ${account.aiLeftMonth} de ${monthlyAiRequests(plan.id, account.aiModel)} preguntas al profesor este mes${
@@ -168,7 +182,7 @@ export function AccountScreen() {
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link href="/planes" className={estiloBoton('quiet')}>
-              {plan.monthlyCents === 0 ? 'Ver los tres planes' : 'Cambiar de plan'}
+              {plan.monthlyCents === 0 ? 'Ver los planes' : 'Cambiar de plan'}
             </Link>
             {/* La tarjeta y las facturas se ven en la pasarela, que es quien las
               tiene. Aquí no pasa un número de tarjeta en ningún momento, y ese
@@ -220,17 +234,19 @@ export function AccountScreen() {
         </Section>
 
         <Section title="Salir">
-          <p className="text-text-muted mb-3 max-w-prose text-xs">
-            Al salir no se borra nada: el avance de este navegador se queda donde está, y la próxima
-            vez que entres se junta con el de tu cuenta quedándose lo mejor de cada uno. La canción
-            que estés componiendo se queda guardada con tu cuenta en este navegador y deja de verse
-            hasta que vuelvas a entrar.
+          {/* Lo que pasa por debajo: la próxima vez que entres, el avance de este
+              navegador se junta con el de la cuenta quedándose lo mejor de cada
+              uno, y la canción se queda guardada con tu cuenta y deja de verse
+              hasta que vuelvas. */}
+          <p className="text-text-muted mb-3 max-w-prose">
+            Al salir no se borra nada: el avance y tu canción te esperan al volver.
           </p>
           <div className="w-fit">
             <SignOutButton />
           </div>
         </Section>
       </div>
+      {aviso}
     </Screen>
   );
 }

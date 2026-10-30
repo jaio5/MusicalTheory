@@ -6,22 +6,30 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { avatarInitial, displayName } from '@core/billing';
 import { useAccount } from '@state/account';
+import { ThemeToggle } from '@ui/ThemeToggle';
 
 import { SignOutButton } from './SignOutButton';
 
 /**
- * El avatar de arriba a la derecha, y lo que hay detrás.
+ * La esquina de la barra: tu cuenta y el tema, en un solo botón redondo.
  *
- * Redondo y con una letra. Redondo porque es la forma en la que todo el mundo
- * reconoce «esto soy yo» sin leer nada, que es justo lo que hace falta en una
- * barra donde ya hay cuatro rótulos compitiendo.
+ * Redondo y con una letra cuando has entrado, con la silueta cuando no. Redondo
+ * porque es la forma en la que todo el mundo reconoce «esto soy yo» sin leer
+ * nada, que es justo lo que hace falta en una barra donde ya hay cuatro rótulos
+ * compitiendo.
  *
- * Hace dos cosas distintas según quién mire, y **eso es a propósito**:
+ * **El tema vive aquí dentro y no en la barra**
+ * ([adr/0147](../../../docs/adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
+ * Desde que sigue al sistema casi nadie lo toca, y un botón que se pulsa una vez
+ * en la vida no merece la esquina más cara de cada pantalla. Por eso:
  *
- * - Sin cuenta es un enlace a `/registro`. Un desplegable con una sola opción
- *   —«entrar»— es un clic de más para llegar al mismo sitio.
- * - Con cuenta es un desplegable, porque lo que hay detrás son cuatro sitios
- *   distintos y llevar siempre al perfil obligaría a rebotar desde allí.
+ * - **Sin cuentas en esta copia** no hay desplegable que abrir para una sola
+ *   opción: la esquina es el conmutador de tema, tal cual.
+ * - **Con cuentas y sin haber entrado** es un desplegable con dos cosas, entrar y
+ *   el tema. Antes era un enlace directo a `/registro`; se paga un clic para
+ *   entrar a cambio de quitar un botón de cada pantalla.
+ * - **Con cuenta**, lo de siempre —quién eres, los cuatro sitios de `/cuenta`,
+ *   salir— y el tema entre los sitios y salir.
  *
  * Antes era un rótulo con el correo recortado. Cabía en pantalla ancha y en el
  * móvil se comía el sitio de la navegación.
@@ -72,30 +80,7 @@ export function AccountMenu() {
   }, [open]);
 
   if (!accounts) {
-    return null;
-  }
-
-  if (!signedIn) {
-    return (
-      <Link
-        href="/registro"
-        title="Crear tu cuenta para llevarte el avance a otro aparato"
-        aria-label="Crear tu cuenta"
-        className="border-border text-text-muted hover:border-brass-dim hover:text-text size-tap flex shrink-0 items-center justify-center rounded-full border"
-      >
-        {/* La silueta de siempre. Es un adorno: quien no ve la pantalla lee el
-            nombre del enlace, que dice lo mismo con palabras. */}
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="currentColor">
-          <circle cx="12" cy="8" r="3.5" />
-          <path
-            d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"
-            fill="none"
-            strokeWidth="2"
-            stroke="currentColor"
-          />
-        </svg>
-      </Link>
-    );
+    return <ThemeToggle />;
   }
 
   const nombre = displayName(account);
@@ -108,10 +93,28 @@ export function AccountMenu() {
         onClick={() => setOpen((estaba) => !estaba)}
         aria-expanded={open}
         aria-controls={open ? idLista : undefined}
-        aria-label={`Tu cuenta: ${nombre}, plan ${planName}`}
-        className="border-brass-dim text-brass-bright hover:border-brass-bright bg-surface-raised size-tap flex items-center justify-center rounded-full border font-mono text-sm"
+        aria-label={signedIn ? `Tu cuenta: ${nombre}, plan ${planName}` : 'Tu cuenta y el tema'}
+        className={`size-tap flex cursor-pointer items-center justify-center rounded-full border ${
+          signedIn
+            ? 'border-brass-dim text-brass-bright hover:border-brass-bright bg-surface-raised font-mono text-sm'
+            : 'border-border text-text-muted hover:border-brass-dim hover:text-text'
+        }`}
       >
-        <span aria-hidden="true">{avatarInitial(account)}</span>
+        {signedIn ? (
+          <span aria-hidden="true">{avatarInitial(account)}</span>
+        ) : (
+          // La silueta de siempre. Es un adorno: quien no ve la pantalla lee el
+          // nombre del botón, que dice lo mismo con palabras.
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="currentColor">
+            <circle cx="12" cy="8" r="3.5" />
+            <path
+              d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"
+              fill="none"
+              strokeWidth="2"
+              stroke="currentColor"
+            />
+          </svg>
+        )}
       </button>
 
       {/* **Un desplegable de navegación, no un menú.** Llevaba `role="menu"` y
@@ -127,31 +130,49 @@ export function AccountMenu() {
         <nav
           id={idLista}
           aria-label="Tu cuenta"
-          className="superficie-alta absolute top-full right-0 z-20 mt-1 w-60 overflow-hidden"
+          className="superficie-alta absolute top-full right-0 z-20 mt-1 w-64 overflow-hidden"
         >
-          <div className="border-border border-b px-3 py-2">
-            <p className="text-text truncate">{nombre}</p>
-            <p className="text-text-muted truncate font-mono text-xs">{account.email}</p>
-            <p className="text-brass-bright mt-1 text-xs font-medium">Plan {planName}</p>
+          {signedIn ? (
+            <>
+              <div className="border-border border-b px-3 py-2">
+                <p className="text-text truncate">{nombre}</p>
+                <p className="text-text-muted truncate">{account.email}</p>
+                <p className="text-brass-bright font-medium">Plan {planName}</p>
+              </div>
+
+              <ul className="p-1">
+                {DESTINOS.map((destino) => (
+                  <li key={destino.href}>
+                    <Link
+                      href={destino.href}
+                      className="text-text hover:bg-surface-raised hover:text-brass-bright min-h-tap flex items-center rounded-md px-3 text-sm"
+                    >
+                      {destino.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <div className="p-1">
+              <Link
+                href="/registro"
+                className="text-text hover:bg-surface-raised hover:text-brass-bright min-h-tap flex items-center rounded-md px-3 text-sm"
+              >
+                Entrar o crear tu cuenta
+              </Link>
+            </div>
+          )}
+
+          <div className="border-border border-t p-1">
+            <ThemeToggle forma="fila" />
           </div>
 
-          <ul className="py-1">
-            {DESTINOS.map((destino) => (
-              <li key={destino.href}>
-                <Link
-                  href={destino.href}
-                  className="text-text hover:bg-surface-raised hover:text-brass-bright block px-3 py-2 text-sm"
-                >
-                  {destino.label}
-                  <span className="text-text-muted block text-xs">{destino.summary}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <div className="border-border border-t px-3 py-2">
-            <SignOutButton />
-          </div>
+          {signedIn && (
+            <div className="border-border border-t px-3 py-2">
+              <SignOutButton />
+            </div>
+          )}
         </nav>
       )}
     </div>
@@ -164,15 +185,13 @@ export function AccountMenu() {
  * Cuatro secciones de la misma pantalla y no cuatro pantallas: son cosas que se
  * miran de una en una y muy de vez en cuando, y repartirlas en cuatro
  * direcciones obligaría a volver atrás para pasar de una a otra. Cada una lleva
- * su ancla, así que el desplegable deja el sitio ya abierto.
+ * su ancla, así que el desplegable deja el sitio ya abierto. Sin la línea de
+ * debajo que llevaba cada uno —«Contraseña: cambiarla desde aquí»—: repetía el
+ * nombre con otras palabras y a 12 px (adr/0142).
  */
-const DESTINOS: ReadonlyArray<{ href: string; label: string; summary: string }> = [
-  { href: '/cuenta#perfil', label: 'Tu perfil', summary: 'Cómo te llamas y con qué correo entras' },
-  {
-    href: '/cuenta#suscripcion',
-    label: 'Tu suscripción',
-    summary: 'Qué plan tienes y qué te queda de IA',
-  },
-  { href: '/cuenta#contrasena', label: 'Contraseña', summary: 'Cambiarla desde aquí' },
-  { href: '/cuenta#privacidad', label: 'Privacidad', summary: 'Qué se guarda de ti, y qué no' },
+const DESTINOS: ReadonlyArray<{ href: string; label: string }> = [
+  { href: '/cuenta#perfil', label: 'Tu perfil' },
+  { href: '/cuenta#suscripcion', label: 'Tu suscripción' },
+  { href: '/cuenta#contrasena', label: 'Contraseña' },
+  { href: '/cuenta#privacidad', label: 'Privacidad' },
 ];

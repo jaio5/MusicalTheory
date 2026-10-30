@@ -29,9 +29,8 @@ vi.mock('@state/account', async (original) => ({
  * Dos cosas que se prueban aquí y que no se ven mirando el componente suelto:
  * que **a quien ya ha entrado no se le pinta el formulario** —un registro
  * delante de una sesión abierta es una invitación a crear una segunda cuenta sin
- * querer y perder el avance de la primera— y que se dice, en esta misma
- * pantalla, que sin cuenta la aplicación funciona entera. Eso es lo que evita que
- * parezca un muro.
+ * querer y perder el avance de la primera— y que **no se promete lo que no hay**:
+ * ni la cuenta donde no hay cuentas, ni el avance guardado a quien no tiene plan.
  */
 
 const DENTRO: Account = {
@@ -64,19 +63,33 @@ describe('Crear la cuenta', () => {
     expect(screen.getByLabelText(/Crear la cuenta/)).toBeInTheDocument();
   });
 
-  it('cuenta qué te da, y que sin cuenta funciona entera', () => {
+  it('lleva la cabecera compacta y, al lado, lo que da la cuenta', () => {
     pintar();
 
-    expect(screen.getByText(/Tu avance, en tu cuenta/)).toBeInTheDocument();
-    expect(screen.getByText(/funciona/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Crear tu cuenta' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Qué te da la cuenta' })).toBeInTheDocument();
   });
 
-  it('sin cuentas configuradas no promete lo que esta copia no puede dar', () => {
-    // Sin base de datos ni secreto nadie entra, y prometer que el avance viaja
-    // al móvil sería mentira.
+  // Guardar el avance en la cuenta va con un plan: la línea de arriba no puede
+  // prometérselo a una cuenta gratis.
+  it('no promete que el avance viaje solo por tener cuenta', () => {
+    pintar();
+
+    expect(document.body).not.toHaveTextContent(/te lo llevas al móvil/);
+    expect(document.body).not.toHaveTextContent(/te sigue a donde estudies/);
+  });
+
+  it('sin cuentas configuradas, una frase y el botón: sin lado ni línea que prometa', () => {
+    // Sin base de datos ni secreto nadie entra, y prometer lo de la cuenta sería
+    // mentira; lo que funciona sin ella lo dice el aviso.
     pintar(ANONYMOUS, false);
 
-    expect(screen.queryByText(/Tu avance, en tu cuenta/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Qué te da la cuenta' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/preguntar al profesor y tener un plan/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Seguir aprendiendo' })).toHaveAttribute(
+      'href',
+      '/aprender',
+    );
   });
 
   it('sin cuentas el aviso va suelto, como en la cuenta, y no en la tarjeta de bienvenida', () => {

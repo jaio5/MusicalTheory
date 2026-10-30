@@ -5,6 +5,8 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  can,
+  dailyAiRequests,
   MESES_GRATIS_AL_AÑO,
   monthlyAiRequests,
   PAID_PLANS,
@@ -14,11 +16,12 @@ import {
 } from '@core/billing';
 import { AccountProvider } from '@state/account';
 
-import { ETIQUETAS, PlanCards } from './PlanCards';
+import { loQueSuma } from './lo-que-va-con-plan';
+import { cupoRedondo, ETIQUETAS, PlanCards } from './PlanCards';
 
-function pintar(account: Account) {
+function pintar(account: Account, accounts = true) {
   render(
-    <AccountProvider account={account} accounts>
+    <AccountProvider account={account} accounts={accounts}>
       <PlanCards />
     </AccountProvider>,
   );
@@ -40,43 +43,99 @@ const EN_MEDIO: Account = {
   aiLeftToday: 100,
   aiLeftMonth: 100,
 };
+const EN_GRATIS: Account = { ...EN_MEDIO, plan: 'gratis' };
 
 /** La tarjeta de un plan, para no confundir su precio con su nombre. */
 function tarjeta(name: string): HTMLElement {
   return screen.getByRole('heading', { name }).closest('article')!;
 }
 
+/** Las filas de lo que trae una tarjeta, sin la marca. */
+function filas(nombre: string): string[] {
+  return within(tarjeta(nombre))
+    .getAllByRole('listitem')
+    .map((fila) => fila.textContent!.replace(/^✓/, ''));
+}
+
 describe('Las tarjetas de los planes', () => {
-  // El gratis no es una opción que se elija: es lo que tienes. Ponerlo aquí haría
-  // que la decisión pareciera de tres cuando es de dos (adr/0104).
-  it('enseña los dos de pago y no el gratis', () => {
+  // El gratis va como tarjeta: contado aparte en prosa era lo que más se repetía
+  // de la pantalla (adr/0148).
+  it('enseña los tres, el gratis el primero', () => {
     pintar(ANONIMO);
 
-    expect(screen.getAllByRole('article')).toHaveLength(2);
-    for (const plan of PAID_PLANS) {
-      expect(screen.getByRole('heading', { name: plan.name })).toBeInTheDocument();
-    }
-    expect(screen.queryByRole('heading', { name: 'Gratis' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(PLANS.length);
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(
+      PLANS.map((plan) => plan.name),
+    );
   });
 
   /**
    * El cupo que se enseña sale del modelo de coste, no de la tabla de planes: es el
-   * mismo número que el servidor va a hacer cumplir, porque los dos salen de
-   * dividir el presupuesto del plan entre el coste de una petición.
+   * mismo número que el servidor va a hacer cumplir, redondeado **hacia abajo**.
    */
-  it('cada uno con su precio y el cupo que da con el modelo puesto', () => {
+  it('cada uno de pago con su precio, el anual y el cupo que da con el modelo puesto', () => {
     pintar(ANONIMO);
 
     for (const plan of PAID_PLANS) {
       const texto = tarjeta(plan.name).textContent ?? '';
       expect(texto).toContain(priceLabel(plan.id));
-      // Y el anual, con sus meses gratis (adr/0106).
       expect(texto).toContain(
         `o ${priceLabel(plan.id, 'anual')}, con ${MESES_GRATIS_AL_AÑO} meses gratis`,
       );
-      expect(texto).toContain(
-        `${monthlyAiRequests(plan.id, ANONIMO.aiModel)} preguntas al profesor al mes`,
-      );
+      const { cifra } = cupoRedondo(monthlyAiRequests(plan.id, ANONIMO.aiModel));
+      expect(texto).toMatch(new RegExp(`(Unas )?${cifra} preguntas al profesor al mes`));
+      expect(cifra).toBeLessThanOrEqual(monthlyAiRequests(plan.id, ANONIMO.aiModel));
+    }
+  });
+
+  // Ni el tope del día ni la cifra entera: «1922, hasta 310 en un mismo día»
+  // sonaba a inventado justo por exacto.
+  it('no enseña el tope del día', () => {
+    pintar({ ...ANONIMO, aiModel: 'claude-haiku-4-5' });
+
+    expect(document.body).not.toHaveTextContent(/en un mismo día/);
+    expect(document.body).not.toHaveTextContent(
+      new RegExp(`\\b${dailyAiRequests('medio', 'claude-haiku-4-5')}\\b`),
+    );
+  });
+
+  it('el gratis dice lo que tiene, sin precio anual, y que el profesor va con cuenta', () => {
+    pintar(ANONIMO);
+
+    const gratis = tarjeta('Gratis');
+    expect(gratis).toHaveTextContent('0 € sin pagar nada');
+    expect(gratis).not.toHaveTextContent(/al año/);
+    expect(filas('Gratis')).toContain('Los cuatro cursos del Grado Elemental');
+    expect(filas('Gratis')).toContain('Preguntar al profesor');
+    expect(gratis).toHaveTextContent(
+      `${monthlyAiRequests('gratis', ANONIMO.aiModel)} preguntas al profesor al mes, con una cuenta`,
+    );
+  });
+
+  /**
+   * **Cada tarjeta de pago dice lo que añade a la de su izquierda**, y lo dice con
+   * la tabla de permisos: Medio no repite la lista de Básico.
+   */
+  it('cada plan de pago enseña solo lo que añade al anterior', () => {
+    pintar(ANONIMO);
+
+    expect(tarjeta('Básico')).toHaveTextContent('Todo lo de Gratis, y:');
+    expect(filas('Básico')).toEqual(loQueSuma('basico', 'gratis'));
+    expect(tarjeta('Medio')).toHaveTextContent('Todo lo de Básico, y:');
+    expect(filas('Medio')).toEqual(loQueSuma('medio', 'basico'));
+    expect(filas('Medio')).toEqual([
+      'Salidas de lo que tocas',
+      'Un profesor que sabe por dónde vas',
+    ]);
+    expect(document.body).not.toHaveTextContent(/nuevo/);
+  });
+
+  it('entre las tres está todo lo que se vende, y cada cosa una vez', () => {
+    pintar(ANONIMO);
+
+    const todas = PLANS.flatMap((plan) => filas(plan.name));
+    for (const { label } of ETIQUETAS) {
+      expect(todas.filter((fila) => fila === label)).toHaveLength(1);
     }
   });
 
@@ -86,90 +145,18 @@ describe('Las tarjetas de los planes', () => {
     pintar(ANONIMO);
 
     expect(tarjeta('Básico').textContent).not.toContain('una salida gasta');
+    expect(can('medio', 'salidas')).toBe(true);
     expect(tarjeta('Medio').textContent).toContain('una salida gasta 3');
   });
 
   it('un modelo más barato enseña un cupo más grande', () => {
     pintar({ ...ANONIMO, aiModel: 'claude-haiku-4-5' });
 
-    const conHaiku = monthlyAiRequests('basico', 'claude-haiku-4-5');
+    const conHaiku = cupoRedondo(monthlyAiRequests('basico', 'claude-haiku-4-5')).cifra;
     expect(tarjeta('Básico').textContent).toContain(`${conHaiku} preguntas al profesor al mes`);
     expect(conHaiku).toBeGreaterThan(monthlyAiRequests('basico', 'claude-opus-5'));
   });
 
-  /**
-   * Lo que enseña cada tarjeta sale de la tabla de permisos, no de una lista
-   * escrita a mano: una tabla de precios que miente es peor que no tenerla, y la
-   * forma de que mienta es escribirla dos veces.
-   */
-  /**
-   * La misma lista, en el mismo orden, en todas: cada plan ponía lo suyo
-   * delante y la misma prestación caía en filas distintas, así que no se podían
-   * comparar.
-   */
-  it('las tarjetas llevan las mismas filas en el mismo orden', () => {
-    pintar(ANONIMO);
-
-    const filas = (nombre: string) =>
-      within(tarjeta(nombre))
-        .getAllByRole('listitem')
-        .slice(0, ETIQUETAS.length)
-        .map((fila) => fila.textContent?.replace(/^[✓—]|nuevo$|Incluye: |No incluye: /g, ''));
-
-    expect(filas('Básico')).toEqual(ETIQUETAS.map(({ label }) => label));
-    expect(filas('Medio')).toEqual(filas('Básico'));
-  });
-
-  // El lector de pantalla no oye una raya ni un tachado: lo que no entra se dice.
-  it('lo que no entra se dice con palabras, y lo que sí también', () => {
-    pintar(ANONIMO);
-
-    const basico = within(tarjeta('Básico'));
-    expect(basico.getByText('Salidas de lo que tocas').closest('li')).toHaveTextContent(
-      /^—No incluye: Salidas/,
-    );
-    expect(basico.getByText('Preguntar al profesor').closest('li')).toHaveTextContent(
-      /^✓Incluye: Preguntar/,
-    );
-  });
-
-  // «nuevo» es lo que añade respecto al plan de debajo, no lo que tiene.
-  it('marca como nuevo lo que cada plan añade al de debajo, y solo si lo tiene', () => {
-    pintar(ANONIMO);
-
-    const nuevos = (nombre: string) =>
-      within(tarjeta(nombre))
-        .queryAllByText('nuevo')
-        .map((marca) => marca.closest('li')?.textContent ?? '');
-
-    expect(nuevos('Básico').length).toBeGreaterThan(0);
-    // Medio añade las salidas (adr/0066) y el profesor que sabe por dónde vas,
-    // que traía Pro antes de fundirse en él (adr/0104).
-    expect(nuevos('Medio')).toEqual([
-      '✓Incluye: Salidas de lo que tocasnuevo',
-      '✓Incluye: Un profesor que sabe por dónde vasnuevo',
-    ]);
-    for (const nombre of ['Básico', 'Medio']) {
-      for (const fila of nuevos(nombre)) {
-        expect(fila).toMatch(/^✓/);
-      }
-    }
-  });
-
-  // La mono es para la cifra, no para la frase (adr/0024).
-  it('la monoespaciada es solo para las cifras', () => {
-    pintar(ANONIMO);
-
-    for (const cifra of tarjeta('Medio').querySelectorAll('.font-mono')) {
-      expect(cifra.textContent).toMatch(/^[\d,]+( €)?$/);
-    }
-  });
-
-  /**
-   * El precio es lo que se mira primero: en la letra de los títulos y con
-   * cifras de ancho fijo, **sin la mono**, que lo espaciaba letra a letra; y
-   * «al mes» aparte, en la de leer (adr/0122).
-   */
   it('el precio va en la letra de los títulos, y el anual con sus meses gratis', () => {
     pintar(ANONIMO);
 
@@ -182,7 +169,7 @@ describe('Las tarjetas de los planes', () => {
     );
   });
 
-  it('cada tarjeta lleva a su ventana de pago, y no cobra desde aquí', () => {
+  it('cada tarjeta de pago lleva a su ventana, y no cobra desde aquí', () => {
     pintar(ANONIMO);
 
     for (const plan of PAID_PLANS) {
@@ -193,25 +180,43 @@ describe('Las tarjetas de los planes', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('sin haber entrado, el gratis lleva a crear la cuenta', () => {
+    pintar(ANONIMO);
+
+    expect(
+      within(tarjeta('Gratis')).getByRole('link', { name: 'Crear una cuenta' }),
+    ).toHaveAttribute('href', '/registro');
+    expect(tarjeta('Gratis')).toHaveAttribute('aria-current', 'false');
+  });
+
+  it('con el gratis puesto, es el tuyo y no ofrece nada', () => {
+    pintar(EN_GRATIS);
+
+    expect(within(tarjeta('Gratis')).getByText('Es el que tienes')).toBeInTheDocument();
+    expect(tarjeta('Gratis')).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByRole('link', { name: 'Crear una cuenta' })).not.toBeInTheDocument();
+  });
+
+  // Sin cuentas en esta copia no hay cuenta que crear: el gratis es lo que hay.
+  it('en una copia sin cuentas, el gratis es el de todos', () => {
+    pintar(ANONIMO, false);
+
+    expect(within(tarjeta('Gratis')).getByText('Es el que tienes')).toBeInTheDocument();
+  });
+
   it('marca el que ya tienes y no ofrece comprarlo otra vez', () => {
     pintar(EN_MEDIO);
 
     expect(within(tarjeta('Medio')).getByText('Es el que tienes')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Elegir Medio' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Elegir Básico' })).toBeInTheDocument();
+    expect(within(tarjeta('Gratis')).queryByText('Es el que tienes')).not.toBeInTheDocument();
   });
 
   // Los planes se llamaron Estudiante y Conservatorio antes de ser tres, y Pro se
-  // fundió en Medio: quien lo tenga guardado ve Medio como el suyo.
+  // fundió en Medio: quien lo tenga guardado ve el suyo.
   it('reconoce el nombre viejo del plan que tienes guardado', () => {
-    pintar({
-      email: 'javier@example.com',
-      name: null,
-      plan: 'estudiante' as Account['plan'],
-      aiModel: 'claude-opus-5',
-      aiLeftToday: 10,
-      aiLeftMonth: 10,
-    });
+    pintar({ ...EN_MEDIO, plan: 'estudiante' as Account['plan'] });
 
     expect(within(tarjeta('Básico')).getByText('Es el que tienes')).toBeInTheDocument();
   });
@@ -222,39 +227,50 @@ describe('Las tarjetas de los planes', () => {
     expect(within(tarjeta('Medio')).getByText('Es el que tienes')).toBeInTheDocument();
   });
 
-  it('no se inventa planes: son los del catálogo', () => {
-    pintar(ANONIMO);
-
-    expect(PAID_PLANS.length).toBe(PLANS.length - 1);
-  });
-
   /**
    * Se recomienda uno, y **por lo que hace**: no se ha vendido ni uno, así que
-   * «el más elegido» sería un dato inventado.
+   * «el más elegido» sería un dato inventado. Y el sello va en contorno: el latón
+   * relleno es la acción (adr/0142).
    */
-  it('recomienda un plan, con su razon, y solo uno', () => {
+  it('recomienda un plan, y solo uno, con un sello en contorno', () => {
     render(<PlanCards />);
 
     const marcas = screen.getAllByText('El que recomendamos');
     expect(marcas).toHaveLength(1);
-
-    const tarjeta = marcas[0]!.closest('article');
-    expect(within(tarjeta!).getByRole('heading')).toHaveTextContent('Medio');
-    expect(tarjeta!.textContent).toContain('IA que propone mientras compones');
+    expect(within(marcas[0]!.closest('article')!).getByRole('heading')).toHaveTextContent('Medio');
+    expect(marcas[0]).toHaveClass('border-brass');
+    expect(marcas[0]).not.toHaveClass('bg-brass');
   });
 
-  /**
-   * Botones de latón iguales decían que las opciones pesan lo mismo. El
-   * recomendado va encendido y lleno; el otro, en contorno.
-   */
   it('el recomendado se ve: tarjeta encendida y el único botón lleno', () => {
     pintar(ANONIMO);
 
     expect(tarjeta('Medio')).toHaveClass('superficie-viva');
     expect(tarjeta('Básico')).toHaveClass('superficie');
+    expect(tarjeta('Gratis')).toHaveClass('superficie');
     expect(screen.getByRole('link', { name: 'Elegir Medio' })).toHaveClass('bg-brass');
     expect(screen.getByRole('link', { name: 'Elegir Básico' })).not.toHaveClass('bg-brass');
     expect(screen.getByRole('link', { name: 'Elegir Básico' })).toHaveClass('border');
+  });
+
+  // A 390, apiladas por precio, «Elegir Medio» quedaba bajo el pliegue.
+  it('en estrecho el recomendado sube el primero, sin cambiar el orden que se lee', () => {
+    pintar(ANONIMO);
+
+    const items = screen.getAllByRole('article').map((articulo) => articulo.closest('li')!);
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Gratis'),
+      expect.stringContaining('Básico'),
+      expect.stringContaining('Medio'),
+    ]);
+    expect(tarjeta('Medio').closest('li')).toHaveClass('max-lg:order-first');
+    expect(tarjeta('Básico').closest('li')!.className).toBe('');
+  });
+
+  it('quien ya paga no ve su orden cambiado', () => {
+    pintar({ ...EN_MEDIO, plan: 'basico' });
+
+    expect(tarjeta('Medio').closest('li')!.className).toBe('');
   });
 
   // Quien ya paga ya eligió: encendida va la suya, y solo la suya.
@@ -264,12 +280,17 @@ describe('Las tarjetas de los planes', () => {
     expect(tarjeta('Básico')).toHaveClass('superficie-viva');
     expect(tarjeta('Medio')).not.toHaveClass('superficie-viva');
   });
+});
 
-  /** Y la lista enseña lo que prometen los reclamos, que faltaban dos. */
-  it('enseña guardar canciones y las salidas, que son lo que distingue a dos planes', () => {
-    render(<PlanCards />);
+describe('El cupo, redondeado', () => {
+  it('por debajo de cien se dice entero', () => {
+    expect(cupoRedondo(15)).toEqual({ cifra: 15, exacto: true });
+    expect(cupoRedondo(96)).toEqual({ cifra: 96, exacto: true });
+  });
 
-    expect(screen.getAllByText('Guardar tus canciones en la cuenta')).toHaveLength(2);
-    expect(screen.getAllByText('Salidas de lo que tocas')).toHaveLength(2);
+  it('desde cien, dos cifras y hacia abajo: nunca promete de más', () => {
+    expect(cupoRedondo(193)).toEqual({ cifra: 190, exacto: false });
+    expect(cupoRedondo(1922)).toEqual({ cifra: 1900, exacto: false });
+    expect(cupoRedondo(200)).toEqual({ cifra: 200, exacto: true });
   });
 });

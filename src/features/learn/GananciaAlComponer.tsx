@@ -80,22 +80,22 @@ export function GananciaAlComponer({
           </p>
 
           {gain.newBadges.length > 0 && (
-            <p className="text-text-muted mt-1 text-xs">
+            <p className="text-text-muted mt-1 text-base">
               Medalla nueva: {gain.newBadges.map((medalla) => medalla.name).join(', ')}
             </p>
           )}
 
           {gain.goalJustMet && (
-            <p className="text-brass-bright mt-1 text-xs">Meta del día cerrada, componiendo.</p>
+            <p className="text-brass-bright mt-1 text-base">Meta del día cerrada.</p>
           )}
 
           {/* Solo cuando el tope ya no deja sumar. Decirlo siempre sería un
               techo recordándose a sí mismo; decirlo justo aquí explica por qué
-              el número ha dejado de subir, que si no parece que algo falla. */}
+              el número ha dejado de subir, que si no parece que algo falla. A
+              16 px, como todo lo que se lee (adr/0142): cabe una frase, y la
+              de la racha, que no había cambiado, se fue. */}
           {gain.xp === 0 && (
-            <p className="text-text-muted mt-1 text-xs">
-              Hoy componer ya no suma más XP. La racha sigue contando igual.
-            </p>
+            <p className="text-text-muted mt-1 text-base">Hoy componer ya no suma más XP.</p>
           )}
         </div>
       )}

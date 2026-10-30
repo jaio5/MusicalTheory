@@ -52,6 +52,16 @@ diagramas grandes, y el significado de un color al lado del color.
   y `completo` para el resto, con `aside` si algo acompaña a la derecha. La caja
   es `max-w-pantalla` con `px-margen`, y llena el ancho
   ([adr/0073](./adr/0073-las-pantallas-llenan-el-ancho.md)).
+- **Dentro de la aplicación, la cabecera es la compacta**: `Screen` con
+  `cabecera="compacta"` pinta la misma franja que `WorkHeader`, con la vuelta, el
+  `h1`, una línea y la acción. **El titular de 48 px es para lo que se lee como un
+  documento** —las páginas legales— y para la portada, que no pasa por `Screen`.
+  El repaso cuelga del camino y abría con un titular de 48 px mientras el camino
+  decía «Aprender» a 18: dos pantallas del mismo nivel a tres tallas de distancia.
+  `coherencia.test.ts` sabe qué pantalla lleva cuál
+  ([adr/0142](./adr/0142-menos-chapa.md)).
+- **Un apartado es su título, sin raya.** `Section` llevaba una línea detrás de
+  cada `h2`, y lo que hacía ya lo hacen los dos ritmos de hueco de `Screen`.
 - **Los 44 px valen también para lo redondo.** Los tres controles de formulario los
   cumplían desde que existen, pero los botones sin texto no pasan por ellos y nadie
   los miraba: el conmutador de tema y los dos de la cuenta medían 36 px y el de
@@ -155,15 +165,22 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
   «elige una tonalidad en la rueda» en mitad de setecientos píxeles de negro, con
   la rueda al lado sin parecer pulsable. Dos tamaños: el `normal` es el que ocupa
   una pantalla y el `discreto` el que va al final de una columna que ya tiene
-  contenido, donde el grande dejaba la acción por debajo del pliegue.
-- **La profundidad se usa, no solo se declara.** `globals.css` tenía
-  `.superficie`, `.superficie-alta` y `.superficie-viva` desde el principio —«lo
-  que da modernidad no es más color, es que se note qué está encima de qué»— y
-  las pantallas que más se miran no usaban ninguna: componer y el camino eran tres
-  columnas sobre el mismo negro separadas por una línea de un píxel, que de lejos
-  es una pared. Ahora **lo que se consulta va sobre `surface` y donde se trabaja
-  sobre el fondo**, y lo que se mira de cerca lleva su relieve: la partitura es
-  una hoja, cada forma de acorde una tarjeta, cada cuerda del afinador una pieza.
+  contenido, donde el grande dejaba la acción por debajo del pliegue. **El texto
+  no pasa de veinte palabras** y lo cuenta su test: dice qué falta y dónde se pone,
+  no cómo funciona la pantalla. «La canción está en blanco» llevaba cuarenta.
+- **El relieve, solo donde se mira** ([adr/0142](./adr/0142-menos-chapa.md)).
+  Llevan tarjeta **la hoja de la partitura, los diagramas de acorde, las cuerdas
+  del afinador y las tarjetas de plan**, que son lo que se compara: cosas que se
+  miran de cerca como piezas. **Una lista no es un montón de tarjetas** —«Para
+  empezar», «Cómo funciona», «Lo que funciona sin cuenta», los cursos del camino—,
+  ni la presentación de una unidad es una tarjeta alrededor de un texto: eso va
+  sobre el fondo, separado por el hueco. Componer y el camino llegaron a ser tres
+  columnas sobre el mismo negro, y la respuesta fue relieve en todo; el exceso
+  contrario es igual de plano, porque cuando todo es una pieza nada lo es.
+- **Nunca una tarjeta dentro de otra.** El `.hueco` dentro de una tarjeta sí, que
+  es su papel —el sitio donde se trabaja dentro de la pieza—; una `superficie`
+  dentro de otra no. Lo vigila `coherencia.test.ts` con el analizador de
+  TypeScript, dentro de cada fichero, y cuenta `ui/Panel` como tarjeta.
 - **Y un panel puede callarse el rótulo.** `ui/Panel` con `rotuloOculto` deja el
   título como nombre de la región y se ahorra la franja: el afinador vive en una
   pantalla que se llama «Afinar», y encima del aparato ponía otros cuarenta y
@@ -185,7 +202,9 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
   va a lo que lo sustituye: el aviso de la olvidada, el título de la unidad
   terminada, con `tabIndex={-1}` para no ser una parada más del tabulador.
 - **Un botón no nace apagado por lo que falta.** Gris, no dice qué le pasa: se
-  pulsa siempre y lo que falta se dice en el campo o con `ui/Aviso`.
+  pulsa siempre y lo que falta se dice en el campo o con `ui/Aviso`. **Y lo que
+  no tiene sobre qué actuar no se pinta**: «Escuchar la canción» y «MIDI» salen
+  con el primer acorde, no antes ([adr/0145](adr/0145-lo-que-no-se-puede-hacer-no-se-ve.md)).
 - **Lo que corrige no se apaga.** Al contestar una pregunta, las opciones se
   desactivan, y el `disabled:opacity-40` las dejaba todas al cuarenta por ciento:
   la acertada en verde y la fallada en roja son justo lo que hay que leer
@@ -216,8 +235,11 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
 
 ## Los dos temas
 
-**El oscuro es el de casa.** El claro se elige y se guarda; volver al oscuro borra
-la preferencia. No cuelga de `prefers-color-scheme` a propósito.
+**Sin elegir nada, manda el sistema** (`prefers-color-scheme`), también si cambia
+con la página abierta. Elegido a mano —en el desplegable de la cuenta, o en la
+esquina de la barra si no hay cuentas—, se guarda el claro o el oscuro y manda eso.
+El oscuro sigue siendo el de partida: el del servidor y el de sin JavaScript
+([adr/0147](adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
 
 **Los dos son la misma sala con la luz encendida y apagada**: la pared tinta, la
 bombilla y el latón de noche, el hielo teñido del mismo azul y el mismo latón de
@@ -249,7 +271,7 @@ color nuevo se comprueba en los dos fondos.
 —`background`, `surface` y `surface-alta`—, y lo comprueba `ui/tokens.test.ts` en
 los dos temas. La regla se escribió tarde: el tema claro se hizo con ella delante
 —el dorado bonito de las paletas se descartó por no llegar sobre blanco— y al
-oscuro, que es el que sale por defecto, no se le pasó la misma vara. Su rojo daba
+oscuro, el de partida (sin preferencia manda el sistema, adr/0147), no se le pasó la misma vara. Su rojo daba
 **2,26:1** y era el color de veinticuatro mensajes de error.
 
 De ahí sale la otra mitad, que el sistema ya seguía sin tenerla dicha: **los
@@ -328,6 +350,19 @@ lo caza `coherencia.test.ts`. Para un matiz, la opacidad de un token
   latón **relleno** es solo para la acción; si algo puesto se rellena de latón, se
   confunde con el botón de al lado. El piloto no sustituye a `aria-pressed` ni a
   `aria-current`: quien pone la clase pone el atributo.
+- **Y el latón relleno es `ui/Button`.** Un enlace con pinta de botón lo pide con
+  `estiloBoton`, nunca con `bg-brass` escrito a mano: así salieron tres botones
+  principales con estilos que ya divergían. `coherencia.test.ts` busca latón macizo
+  con la letra del fondo encima en cualquier cadena, y latón macizo en un
+  `<button>` o un `<Link>`; se libra solo el salto al contenido
+  ([adr/0142](./adr/0142-menos-chapa.md)).
+- **Un solo sistema de radios**: `rounded-md` (8 px) para todo mando —un botón, un
+  campo, una pastilla—, `rounded-lg` (14 px) para las tarjetas, y `rounded-full`
+  solo para lo que es un círculo: un botón de icono de `size-tap`, un piloto, el
+  avatar. `rounded-sm` es para lo que se dibuja pequeño dentro de otra cosa —una
+  tecla de atajo, una nota— y `rounded-xl` para la escena de la portada. **Una
+  pastilla redonda con texto no existe**: es un mando o un rótulo, y los dos van a
+  8 px. Lo vigila `coherencia.test.ts`.
 - **Cuatro profundidades y no más**: el fondo, `.superficie` para lo que se
   consulta, `.superficie-alta` para lo que se mira primero o flota, y `.hueco` para
   lo hundido dentro de una tarjeta —un dial, un pentagrama, la caja donde cae lo que
@@ -345,13 +380,18 @@ lo caza `coherencia.test.ts`. Para un matiz, la opacidad de un token
   el título de una pantalla, `text-fluid-subtitle` para su línea,
   `.titulo-apartado` para un apartado, el cuerpo a 16 px y `.rotulo` a 12 px para
   nombrar una caja —nunca un trozo de página, ni en mayúsculas—.
-- **Lo que se lee seguido va al cuerpo, nunca a 14 px.** `text-sm` llegó a estar
-  en ciento noventa sitios, y en `/planes` dieciocho de veintitrés párrafos iban
-  así: la letra más pequeña para lo que más se lee. Un párrafo, una lista, una
-  definición o una caja con `max-w-prose` no llevan `text-sm` ni un tamaño entre
-  corchetes, y lo vigila `screens/coherencia.test.ts`. Los 14 px son **de los
-  mandos** —el botón y la pastilla compactos, el segmentado, la navegación—, y los
-  pone su componente ([adr/0122](adr/0122-lo-que-se-lee-va-al-cuerpo.md)).
+- **Lo que se lee seguido va al cuerpo, ni a 14 px ni a 12.** `text-sm` llegó a
+  estar en ciento noventa sitios, y en `/planes` dieciocho de veintitrés párrafos
+  iban así: la letra más pequeña para lo que más se lee. Un párrafo, una lista, una
+  definición o una caja con `max-w-prose` no llevan `text-sm`, `text-xs` ni un
+  tamaño entre corchetes, y lo vigila `screens/coherencia.test.ts`. Los 14 px son
+  **de los mandos** —el botón y la pastilla compactos, el segmentado, la
+  navegación—, y los pone su componente
+  ([adr/0122](adr/0122-lo-que-se-lee-va-al-cuerpo.md)). `text-xs` entró después,
+  cuando en `/aprender` había 545 palabras a 12 px frente a 139 a 16
+  ([adr/0142](adr/0142-menos-chapa.md)): lo que es texto corrido sube al cuerpo **o
+  desaparece**. Los ficheros que aún lo tenían van en una lista del test que solo
+  puede encoger.
 - **Un precio va en la letra de los títulos con `tabular-nums`**, no en la mono: la
   mono espaciaba «4,99 €» letra a letra. Y lo que no es un dato no va en la mono
   aunque ocupe su sitio: «sin configurar» donde iría un correo es una frase.

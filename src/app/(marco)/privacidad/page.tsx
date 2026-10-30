@@ -9,6 +9,8 @@ import { loQueFalta, titular } from '@server/titular';
 import { Aviso } from '@ui/Aviso';
 import { Screen, Section } from '@ui/Screen';
 
+import { IndiceDeApartados } from '../../IndiceDeApartados';
+
 export const metadata: Metadata = {
   title: 'Privacidad',
   description:
@@ -20,6 +22,22 @@ const REVISADA = '15 de octubre de 2026';
 
 const TEXTO = 'text-text-muted max-w-prose';
 const LISTA = 'text-text-muted flex max-w-prose list-disc flex-col gap-1.5 pl-5';
+
+/**
+ * Los apartados, en el orden en que salen: de aquí leen sus `Section` y el
+ * índice de arriba, para que no se separen (adr/0144).
+ */
+const APARTADOS = {
+  'quien-es-el-responsable': 'Quién es el responsable',
+  'lo-que-no-sale-de-tu-aparato': 'Lo que no sale de tu aparato',
+  'si-creas-una-cuenta': 'Si creas una cuenta',
+  'llevarte-tus-datos': 'Llevarte tus datos',
+  'si-preguntas-a-la-ia': 'Si preguntas a la IA',
+  'lo-que-se-cuenta-del-uso': 'Lo que se cuenta del uso',
+  'quien-mas-interviene': 'Quién más interviene',
+  menores: 'Menores',
+  'tus-derechos': 'Tus derechos',
+} as const;
 
 /**
  * La política de privacidad (RGPD arts. 13 y 14, LOPDGDD, LSSI-CE art. 22.2).
@@ -55,7 +73,9 @@ export default function Privacidad() {
       lead="Qué se guarda de ti, para qué y dónde. Lo corto: el audio no sale de tu aparato, y sin cuenta casi nada sale de tu navegador."
       ancho="lectura"
     >
-      <Section title="Quién es el responsable">
+      <IndiceDeApartados apartados={APARTADOS} />
+
+      <Section id="quien-es-el-responsable" title={APARTADOS['quien-es-el-responsable']}>
         {faltan.length > 0 && (
           <Aviso
             anuncio="ninguno"
@@ -86,7 +106,7 @@ export default function Privacidad() {
         </p>
       </Section>
 
-      <Section title="Lo que no sale de tu aparato">
+      <Section id="lo-que-no-sale-de-tu-aparato" title={APARTADOS['lo-que-no-sale-de-tu-aparato']}>
         <ul className={LISTA}>
           <li>
             <strong className="text-text">El sonido.</strong> Lo que oye el micrófono se analiza en
@@ -110,7 +130,7 @@ export default function Privacidad() {
         </ul>
       </Section>
 
-      <Section title="Si creas una cuenta">
+      <Section id="si-creas-una-cuenta" title={APARTADOS['si-creas-una-cuenta']}>
         {!cuentas && (
           <p className={`${TEXTO} mb-3`}>
             Esta copia no tiene cuentas: hoy no se guarda nada de esto.
@@ -177,7 +197,7 @@ export default function Privacidad() {
         </p>
       </Section>
 
-      <Section title="Llevarte tus datos">
+      <Section id="llevarte-tus-datos" title={APARTADOS['llevarte-tus-datos']}>
         <p className={TEXTO}>
           Con cuenta, en{' '}
           <Link href="/cuenta#privacidad" className="enlace">
@@ -194,7 +214,7 @@ export default function Privacidad() {
         </p>
       </Section>
 
-      <Section title="Si preguntas a la IA">
+      <Section id="si-preguntas-a-la-ia" title={APARTADOS['si-preguntas-a-la-ia']}>
         <p className={TEXTO}>
           <strong className="text-text">
             Al preguntar al profesor o pedir salidas en componer, hablas con una IA
@@ -220,7 +240,7 @@ export default function Privacidad() {
         </p>
       </Section>
 
-      <Section title="Lo que se cuenta del uso">
+      <Section id="lo-que-se-cuenta-del-uso" title={APARTADOS['lo-que-se-cuenta-del-uso']}>
         <p className={TEXTO}>
           Para saber qué se usa y si quien prueba la aplicación vuelve, se cuenta en nuestra propia
           base de datos, <strong className="text-text">sin cookies y sin servicios de fuera</strong>
@@ -254,7 +274,7 @@ export default function Privacidad() {
         </div>
       </Section>
 
-      <Section title="Quién más interviene">
+      <Section id="quien-mas-interviene" title={APARTADOS['quien-mas-interviene']}>
         <p className={`${TEXTO} mb-3`}>
           Además del proveedor de la IA, de arriba. Todos tratan los datos por encargo del titular y
           para lo que él les pide (RGPD art. 28), no para lo suyo.
@@ -288,14 +308,14 @@ export default function Privacidad() {
         </ul>
       </Section>
 
-      <Section title="Menores">
+      <Section id="menores" title={APARTADOS['menores']}>
         <p className={TEXTO}>
           Para crear una cuenta hay que tener 14 años o más (LOPDGDD art. 7). Por debajo, la
           aplicación funciona entera sin cuenta, con el avance en el navegador.
         </p>
       </Section>
 
-      <Section title="Tus derechos">
+      <Section id="tus-derechos" title={APARTADOS['tus-derechos']}>
         <p className={TEXTO}>
           Puedes pedir ver lo que hay de ti, corregirlo, borrarlo, llevártelo, limitar su uso u
           oponerte, escribiendo a la dirección de contacto; se contesta en un mes como mucho (RGPD

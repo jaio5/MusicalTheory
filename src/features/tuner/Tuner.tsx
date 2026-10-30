@@ -24,7 +24,19 @@ import {
   tuningStatus,
 } from './tuning';
 
-export type TunerProps = ListeningDeps;
+export type TunerProps = ListeningDeps & {
+  /**
+   * Sin tarjeta y sin vacío: solo el botón y, escuchando, la nota.
+   *
+   * Es para la pantalla de afinar, que pone el aparato alrededor —las seis
+   * cuerdas y la afinación— y lo apila en una columna
+   * ([adr/0144](../../../docs/adr/0144-afinador-profesor-y-legales.md)). Allí el
+   * vacío era una tarjeta con un dibujo de micro, un título y treinta palabras
+   * al lado de las cuerdas, que ya decían qué se iba a hacer. En la portada el
+   * afinador va solo en su franja, y ahí la tarjeta sí es la pieza.
+   */
+  readonly suelto?: boolean;
+};
 
 /**
  * Cuánto tiene que durar la señal sucia para decirlo.
@@ -35,7 +47,7 @@ export type TunerProps = ListeningDeps;
  */
 const SUCIA_SEGUIDA_MS = 600;
 
-export function Tuner(deps: TunerProps = {}) {
+export function Tuner({ suelto = false, ...deps }: TunerProps = {}) {
   /*
     **Aquí solo lo que cambia cuando se pulsa algo.** La lectura, la claridad y
     el nivel llegan veinte veces por segundo, y leídas aquí repintaban el panel
@@ -93,13 +105,17 @@ export function Tuner(deps: TunerProps = {}) {
    * Los controles no desaparecen: bajan. Se tocan una vez al empezar, como el
    * selector de afinación, y desde ahí solo estorban.
    */
-  return (
-    <Panel id="afinador" title="Afinador" rotuloOculto>
+  const contenido = (
+    <>
       {listening === 'listening' ? (
         <>
           <Listening />
 
-          <div className="border-border mt-6 flex flex-wrap items-end gap-4 border-t pt-4">
+          <div
+            className={`mt-6 flex flex-wrap items-end gap-4 ${
+              suelto ? 'justify-center' : 'border-border border-t pt-4'
+            }`}
+          >
             <Button
               variant="quiet"
               data-mando-del-afinador
@@ -116,6 +132,7 @@ export function Tuner(deps: TunerProps = {}) {
         <Stopped
           listening={listening}
           message={message}
+          suelto={suelto}
           onStart={() => {
             devolverElFoco.current = true;
             void start();
@@ -124,6 +141,16 @@ export function Tuner(deps: TunerProps = {}) {
       )}
 
       <AvisoEnVivo />
+    </>
+  );
+
+  // Suelto, la región se nombra igual, pero sin `id`: el de la portada ya lo
+  // lleva su `Panel`, y dos `#afinador` en un documento es HTML inválido.
+  return suelto ? (
+    <section aria-label="Afinador">{contenido}</section>
+  ) : (
+    <Panel id="afinador" title="Afinador" rotuloOculto>
+      {contenido}
     </Panel>
   );
 }
@@ -150,41 +177,48 @@ function AvisoEnVivo() {
 function Stopped({
   listening,
   message,
+  suelto,
   onStart,
 }: {
   readonly listening: ListeningState;
   readonly message: string | null;
+  readonly suelto: boolean;
   readonly onStart: () => void;
 }) {
   const blocked = listening === 'unsupported';
+
+  // Pidiendo permiso **trabaja y no se apaga**: apagado soltaba el foco justo
+  // después de pulsarlo. Sin micrófono que pedir sí se apaga, que ahí nadie lo
+  // ha pulsado.
+  const escuchar = (
+    <Button
+      onClick={onStart}
+      disabled={blocked}
+      cargando={listening === 'requesting'}
+      data-mando-del-afinador
+    >
+      <IconoMicro />
+      {listening === 'requesting' ? 'Pidiendo permiso…' : 'Escuchar la guitarra'}
+    </Button>
+  );
 
   return (
     // **Apagado mide lo que dice.** Llegó a ocupar todo el alto de la ventana
     // para que no fuera una tarjeta suelta en medio del negro, y a 1920 acabó en
     // 1300 × 740 para tres líneas. Lo que evita el hueco es que la pantalla lo
-    // centre junto a la afinación (`TuneScreen`), no que crezca.
-    <div className="flex flex-col justify-center">
-      <Vacio
-        icono={<IconoMicro />}
-        titulo="Necesitamos oírte para afinarte"
-        accion={
-          // Pidiendo permiso **trabaja y no se apaga**: apagado soltaba el foco
-          // justo después de pulsarlo. Sin micrófono que pedir sí se apaga, que
-          // ahí nadie lo ha pulsado.
-          <Button
-            onClick={onStart}
-            disabled={blocked}
-            cargando={listening === 'requesting'}
-            data-mando-del-afinador
-          >
-            <IconoMicro />
-            {listening === 'requesting' ? 'Pidiendo permiso…' : 'Escuchar la guitarra'}
-          </Button>
-        }
-      >
-        Abrimos el micrófono, te decimos qué nota suena y cuánto le falta. El audio no sale de tu
-        equipo: se analiza aquí y no se guarda.
-      </Vacio>
+    // centre, no que crezca.
+    <div className={`flex flex-col justify-center ${suelto ? 'items-center' : ''}`}>
+      {/* Suelto, el botón y nada más: lo que se va a hacer ya lo dicen las
+          cuerdas de encima. Que el sonido no sale del equipo **no lo dice
+          ninguno de los dos**: en la portada ya lo cuentan la entradilla y la
+          pregunta frecuente, y una tercera vez era ruido. */}
+      {suelto ? (
+        escuchar
+      ) : (
+        <Vacio icono={<IconoMicro />} titulo="Necesitamos oírte para afinarte" accion={escuchar}>
+          Te digo qué nota suena y cuánto le falta.
+        </Vacio>
+      )}
 
       {message !== null && (
         <p role="alert" className="text-oxblood-bright mt-2 text-center">

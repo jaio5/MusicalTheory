@@ -46,6 +46,16 @@ function propuestas() {
   );
 }
 
+/**
+ * Las frases que se han pintado por debajo del cuerpo: el texto de cada
+ * elemento a `text-xs` o `text-sm` que tiene seis palabras o un punto que cierra.
+ */
+function frasesPequenas(raiz: HTMLElement): string[] {
+  return [...raiz.querySelectorAll<HTMLElement>('.text-xs, .text-sm')]
+    .map((elemento) => elemento.textContent!.trim())
+    .filter((texto) => texto.split(/\s+/).length >= 6 || /\p{L}{2,}\.(?:\s|$)/u.test(texto));
+}
+
 function conTonalidad() {
   useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
 }
@@ -124,32 +134,60 @@ describe('montar', () => {
     render(<ArrangeCanvas />);
 
     expect(screen.getByText(/Pulsa un acorde de «Para empezar»/)).toBeInTheDocument();
-    expect(propuestas()[0]).toHaveClass('border-brass-dim');
-    expect(propuestas()[1]).not.toHaveClass('border-brass-dim');
+    expect(propuestas()[0]).toHaveClass('bg-brass/20');
+    expect(propuestas()[1]).not.toHaveClass('bg-brass/20');
 
     await userEvent.click(propuestas()[0]!);
 
     // Con algo escrito ya no hay primero que señalar.
-    expect(propuestas()[0]).not.toHaveClass('border-brass-dim');
+    expect(propuestas()[0]).not.toHaveClass('bg-brass/20');
   });
 
   /**
-   * **«Escuchar» no nace apagado** (`docs/ESTILO.md`). Era el único latón
-   * relleno de la pantalla, y gris: con la canción en blanco va en `quiet`, se
-   * pulsa y dice qué falta; el latón vuelve con el primer acorde.
+   * El porqué de cada sugerencia iba a 12 px en un `span` dentro del botón, y la
+   * regla del cuerpo (`coherencia.test.ts`) lee ficheros: lo que sale de una
+   * variable no lo ve. Esto mide lo pintado.
    */
-  it('«Escuchar» va en quiet y avisa mientras no hay nada, y se enciende con el primer acorde', async () => {
+  it('el porqué de cada sugerencia se lee al cuerpo, no a 12 px', () => {
+    conTonalidad();
+    const { container } = render(<ArrangeCanvas />);
+
+    expect(propuestas()[0]).toHaveTextContent('Casa.');
+    expect(frasesPequenas(container)).toEqual([]);
+  });
+
+  /**
+   * **Filas y no tarjetas** (adr/0142): «Para empezar» es una lista, y una lista
+   * no es un montón de cajas con borde. Tampoco lleva la frase de «pulsa o
+   * arrastra»: una fila que se pulsa no necesita instrucciones.
+   */
+  it('las propuestas son filas sin borde, y sin instrucciones encima', () => {
     conTonalidad();
     render(<ArrangeCanvas />);
-    const escuchar = screen.getByRole('button', { name: 'Escuchar la canción' });
-    expect(escuchar).toBeEnabled();
-    expect(escuchar).not.toHaveClass('bg-brass');
 
-    await userEvent.click(escuchar);
-    expect(screen.getByText(/nada que escuchar/)).toBeInTheDocument();
+    for (const propuesta of propuestas()) {
+      expect(propuesta).not.toHaveClass('border');
+      expect(propuesta).toHaveClass('min-h-tap');
+    }
+    expect(screen.queryByText(/arrástralo/)).not.toBeInTheDocument();
+  });
+
+  /**
+   * **Con la canción en blanco, la barra no enseña lo que no se puede hacer**
+   * (adr/0142). «Escuchar», «MIDI» y «sin nada todavía» eran tres cosas sin nada
+   * que hacer delante del primer acorde. Esconder no es apagar: lo que no se ve
+   * no promete nada. Con el primer acorde salen, y «Escuchar» en latón.
+   */
+  it('en blanco no hay «Escuchar» ni «MIDI», y salen con el primer acorde', async () => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+    expect(screen.queryByRole('button', { name: 'Escuchar la canción' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'MIDI' })).not.toBeInTheDocument();
+    expect(screen.queryByText('sin nada todavía')).not.toBeInTheDocument();
 
     await userEvent.click(propuestas()[0]!);
     expect(screen.getByRole('button', { name: 'Escuchar la canción' })).toHaveClass('bg-brass');
+    expect(screen.getByRole('button', { name: 'MIDI' })).toBeEnabled();
   });
 
   /**
@@ -2257,18 +2295,6 @@ describe('Escribir una nota pulsando el pentagrama', () => {
  * vivía dentro y no salía, y se compone para llevárselo a un secuenciador.
  */
 describe('descargar la cancion en MIDI', () => {
-  // Un botón no nace apagado: sin nada escrito se pulsa, y dice qué falta.
-  it('sin nada escrito no se apaga: avisa de que falta el primer acorde', async () => {
-    conTonalidad();
-    render(<ArrangeCanvas />);
-    const midi = screen.getByRole('button', { name: 'MIDI' });
-    expect(midi).toBeEnabled();
-
-    await userEvent.click(midi);
-
-    expect(screen.getByText(/nada que guardar/)).toBeInTheDocument();
-  });
-
   it('descarga lo mismo que suena, con el nombre de la parte', async () => {
     conTonalidad();
     const id = useArrangementStore.getState().actions.addPart('Estribillo');
@@ -2646,12 +2672,22 @@ describe('la columna de al lado y la barra vacía', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
-  // «sin nada todavía» es una frase, y va en la sans; los compases, en la mono.
-  it('la frase del vacio va en la sans, y los compases en la mono', async () => {
+  // Con la canción en blanco, en un teléfono la lista va antes que el vacío:
+  // pulsar un acorde de ahí es lo único que hay que hacer (adr/0150).
+  it('con la cancion en blanco, lo que poner ahora va primero en estrecho', () => {
     conTonalidad();
     render(<ArrangeCanvas />);
 
-    expect(screen.getByText('sin nada todavía')).not.toHaveClass('font-mono');
+    expect(screen.getByRole('region', { name: 'Qué poner ahora' })).toHaveClass(
+      'max-lg:order-first',
+    );
+  });
+
+  // Los compases son un dato que se compara, y van en la mono.
+  it('los compases van en la mono', async () => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+
     await userEvent.click(propuestas()[0]!);
     const barra = screen.getByRole('button', { name: 'Escuchar la canción' }).parentElement!;
     expect(within(barra).getByText(/compás|compases/)).toHaveClass('font-mono');

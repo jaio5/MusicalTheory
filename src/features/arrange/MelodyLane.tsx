@@ -283,11 +283,10 @@ export const MelodyLane = memo(function MelodyLane({
   return (
     <div className="mt-1">
       {escondidas > 0 && (
-        <p className="text-text-muted mb-1 text-xs">
+        <p className="text-text-muted mb-1">
           {escondidas === 1
-            ? 'Hay 1 nota que no es de la escala y no cabe en esta rejilla.'
-            : `Hay ${escondidas} notas que no son de la escala y no caben en esta rejilla.`}{' '}
-          Siguen ahí: se ven quitando «Solo la escala», o en la partitura.
+            ? 'Hay 1 nota que no es de la escala: se ve quitando «Solo la escala».'
+            : `Hay ${escondidas} notas que no son de la escala: se ven quitando «Solo la escala».`}
         </p>
       )}
       <div

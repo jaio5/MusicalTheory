@@ -4,7 +4,6 @@ import { keyName, SHARP_NAMES, pitchClassFromName, noteName } from '@core/music'
 import { selectActiveKey, useSessionStore, type SessionKey } from '@state/session-store';
 import { Button } from '@ui/Button';
 import { Field } from '@ui/Field';
-import { Panel } from '@ui/Panel';
 
 import { WheelOfFifths } from './WheelOfFifths';
 
@@ -62,7 +61,12 @@ function PanelEntero() {
   const actions = useSessionStore((state) => state.actions);
 
   return (
-    <Panel id="tonalidad" title="Tonalidad">
+    // Sobre el fondo y sin tarjeta (adr/0142): la rueda es lo que se mira, y una
+    // caja alrededor solo le añadía un borde que separar de nada.
+    <section aria-labelledby="tonalidad" className="flex flex-col">
+      <h2 id="tonalidad" className="rotulo">
+        Tonalidad
+      </h2>
       <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row sm:items-start">
         <Rueda />
 
@@ -129,6 +133,6 @@ function PanelEntero() {
           )}
         </div>
       </div>
-    </Panel>
+    </section>
   );
 }

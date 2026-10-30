@@ -22,8 +22,8 @@ export interface MetronomeProps {
  *
  * El tempo se puede escribir o ajustar de dos en dos.
  *
- * **En la barra van dos pastillas y nada más**: «Metrónomo», que lo pone y lo para, y
- * «100 bpm», que abre el resto —el tempo, el compás y la luz del pulso—. Entero
+ * **En la barra va una pastilla y nada más**, con dos mitades: el triángulo, que
+ * lo pone y lo para, y «100 bpm», que abre el resto —el tempo, el compás y la luz del pulso—. Entero
  * en la cabecera eran un círculo, un campo, «−», «+», el compás y las luces, y
  * en un teléfono partía la barra de componer en dos filas: ciento treinta y tres
  * píxeles de mandos antes de la canción. Lo que se toca mientras suena es el
@@ -142,78 +142,94 @@ export function Metronome({ createMetronome }: MetronomeProps = {}) {
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center">
       {/*
-        **Con su nombre a la vista, «Metrónomo».** Era un triángulo suelto en un
-        círculo, y en Ensayar está al lado de «Ensayar», que es otro triángulo:
-        se pulsaba uno queriendo el otro. Se llamó «Clic», y en Tocando hay otro
-        «Con clic» que hace otra cosa —si suena la claqueta durante la toma—: dos
-        mandos con la misma palabra y el mismo triángulo, uno encima del otro.
-        Éste es el aparato, y se llama como el aparato. El nombre que se oye
-        empieza por lo que se ve, que es lo que pide WCAG 2.5.3.
+        **Una sola pastilla: el aparato y su tempo** (adr/0150). Eran dos —«▶
+        Metrónomo» y «100 bpm»— con su hueco entre medias, ciento noventa píxeles
+        de la fila de arriba para un mando que se toca poco. Juntos, el triángulo
+        ya no se confunde con el de «Ensayar», que es lo que obligó a ponerle el
+        nombre a la vista: va pegado a un tempo, y un triángulo al lado de «100
+        bpm» solo puede ser el metrónomo. El nombre sigue en el `aria-label`, y
+        empieza por «Metrónomo» para quien lo pide con la voz.
 
-        Es un `Chip` y no un botón escrito a mano: lo puesto lleva su piloto,
-        como cualquier pastilla marcada de la fila.
+        Dos botones dentro y no uno: poner el clic y cambiar el tempo son dos
+        cosas, y cada mitad mide sus cuarenta y cuatro.
       */}
-      <Chip
-        onClick={() => void toggle()}
-        disabled={enLaToma}
-        pressed={running}
-        tone="quiet"
-        tamano="compacto"
-        title={
-          enLaToma
-            ? 'La toma lleva su propio clic'
-            : running
-              ? 'Parar el metrónomo'
-              : 'Poner el metrónomo'
-        }
+      <span
+        role="group"
+        aria-label="Metrónomo y tempo"
+        className="border-border inline-flex items-stretch rounded-md border"
       >
-        {/* El cuadrado y el triángulo son los de cualquier aparato desde hace
-            cincuenta años, pero dibujados: escritos como caracteres, `■` y `▶`
-            los pinta cada sistema a su manera y a su tamaño, que es lo mismo
-            que ya se dijo de los emoji. */}
-        {running ? <IconoParar /> : <IconoSonar />}
-        Metrónomo
-      </Chip>
+        {/*
+          Es un `Chip` y no un botón escrito a mano: lo puesto lleva su piloto,
+          como cualquier pastilla marcada de la fila.
+        */}
+        <Chip
+          onClick={() => void toggle()}
+          disabled={enLaToma}
+          pressed={running}
+          tone="quiet"
+          tamano="compacto"
+          ariaLabel="Metrónomo"
+          title={
+            enLaToma
+              ? 'La toma lleva su propio clic'
+              : running
+                ? 'Parar el metrónomo'
+                : 'Poner el metrónomo'
+          }
+          className="rounded-r-none"
+        >
+          {/* El cuadrado y el triángulo son los de cualquier aparato desde hace
+              cincuenta años, pero dibujados: escritos como caracteres, `■` y `▶`
+              los pinta cada sistema a su manera y a su tamaño, que es lo mismo
+              que ya se dijo de los emoji. */}
+          {running ? <IconoParar /> : <IconoSonar />}
+        </Chip>
+        <span aria-hidden="true" className="bg-border my-2 w-px" />
 
-      {/*
-        El resto, **en un panel que flota por encima de todo** (`popover`).
+        {/*
+          El resto, **en un panel que flota por encima de todo** (`popover`).
 
-        Un `Disclosure` que flota no sirve aquí: su panel se ancla dentro de la
-        barra, y la barra de componer se desplaza de lado en un teléfono, así que
-        lo recortaría. El `popover` del navegador sale en la capa de arriba, no
-        lo recorta nadie, se cierra con Escape o tocando fuera, y el botón que lo
-        abre dice solo si está abierto.
-      */}
-      <button
-        type="button"
-        popoverTarget={panel}
-        disabled={enLaToma}
-        title={enLaToma ? 'El tempo no se cambia a mitad de una toma' : undefined}
-        className="border-border text-text-muted enabled:hover:border-brass-dim enabled:hover:text-text min-h-tap flex shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
-        // **Empieza por lo que se ve**, «100 bpm» (WCAG 2.5.3): quien lo usa
-        // con la voz dice lo que lee en el botón, y el nombre era «Tempo: 100
-        // pulsos por minuto», que no contiene «100 bpm». Detrás va lo que abre.
-        aria-label={`${bpm} bpm, tempo y compás`}
-      >
-        <span className="font-mono tabular-nums">{bpm} bpm</span>
-        {/* La luz del pulso, a la vista y no dentro del panel: quien toca con
-            auriculares puestos o con el ampli alto necesita verlo además de
-            oírlo, y el panel está cerrado mientras se toca. */}
-        {running && (
-          <span aria-hidden="true" className="flex gap-1">
-            {Array.from({ length: beatsPerBar }, (_, index) => (
-              <span
-                key={index}
-                className={`block h-2 w-2 rounded-full ${
-                  index === beat ? (index === 0 ? 'bg-brass-bright' : 'bg-text-muted') : 'bg-border'
-                }`}
-              />
-            ))}
-          </span>
-        )}
-      </button>
+          Un `Disclosure` que flota no sirve aquí: su panel se ancla dentro de la
+          barra, y la barra de componer se desplaza de lado en un teléfono, así que
+          lo recortaría. El `popover` del navegador sale en la capa de arriba, no
+          lo recorta nadie, se cierra con Escape o tocando fuera, y el botón que lo
+          abre dice solo si está abierto.
+        */}
+        <button
+          type="button"
+          popoverTarget={panel}
+          disabled={enLaToma}
+          title={enLaToma ? 'El tempo no se cambia a mitad de una toma' : undefined}
+          className="text-text-muted enabled:hover:bg-surface-raised enabled:hover:text-text min-h-tap flex shrink-0 cursor-pointer items-center gap-2 rounded-r-md px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
+          // **Empieza por lo que se ve**, «100 bpm» (WCAG 2.5.3): quien lo usa
+          // con la voz dice lo que lee en el botón, y el nombre era «Tempo: 100
+          // pulsos por minuto», que no contiene «100 bpm». Detrás va lo que abre.
+          aria-label={`${bpm} bpm, tempo y compás`}
+        >
+          <span className="font-mono tabular-nums">{bpm} bpm</span>
+          {/* La luz del pulso, a la vista y no dentro del panel: quien toca con
+              auriculares puestos o con el ampli alto necesita verlo además de
+              oírlo, y el panel está cerrado mientras se toca. */}
+          {running && (
+            <span aria-hidden="true" className="flex gap-1">
+              {Array.from({ length: beatsPerBar }, (_, index) => (
+                <span
+                  key={index}
+                  className={`block h-2 w-2 rounded-full ${
+                    index === beat
+                      ? index === 0
+                        ? 'bg-brass-bright'
+                        : 'bg-text-muted'
+                      : 'bg-border'
+                  }`}
+                />
+              ))}
+            </span>
+          )}
+        </button>
+      </span>
       <span className="sr-only" aria-live="off">
         {running ? `Metrónomo a ${bpm} pulsos por minuto` : 'Metrónomo parado'}
       </span>

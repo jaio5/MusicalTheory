@@ -68,10 +68,13 @@ export function Field({
           tokens no puede ver dentro de una cadena codificada— y es exactamente el
           mismo dibujo que usa `ui/Disclosure`, importado y no copiado. */}
       <span className={`relative inline-flex items-center ${ANCHOS_CAMPO[ancho]}`}>
+        {/* **Lo que no cabe acaba en puntos suspensivos**, no cortado a media
+            letra contra la flecha: a 390, «El principio: 1º del Grado Elemental»
+            se quedaba en «Elen» y no se veía que seguía. */}
         <select
           aria-label={compact ? label : undefined}
           style={{ appearance: 'none' }}
-          className={`border-border-strong bg-surface text-text hover:border-brass min-h-tap w-full cursor-pointer rounded-md border py-1.5 pr-9 pl-3 text-base font-medium transition-colors duration-150 ${className}`}
+          className={`border-border-strong bg-surface text-text hover:border-brass min-h-tap w-full cursor-pointer rounded-md border py-1.5 pr-9 pl-3 text-base font-medium text-ellipsis transition-colors duration-150 ${className}`}
           {...props}
         >
           {children}

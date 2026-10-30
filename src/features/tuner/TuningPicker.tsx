@@ -71,7 +71,10 @@ function cuerdaQueSuena(state: SessionState): string | null {
  * cambie la afinación, que las deja sin marcar.
  *
  * **Cada una es una pieza, y hundida** (`.hueco`): un hueco no se pulsa, y estas
- * no hacen nada al pulsarlas. **La que suena se enciende** con su piloto.
+ * no hacen nada al pulsarlas. **La que suena se enciende** con su piloto. En
+ * `/afinar` son el aparato entero, sobre el fondo y no dentro de otra tarjeta
+ * ([adr/0144](../../../docs/adr/0144-afinador-profesor-y-legales.md)): el relieve
+ * se queda donde se mira.
  */
 export function CuerdasDeLaAfinacion() {
   const tuningId = useSessionStore((state) => state.tuningId);
@@ -110,11 +113,11 @@ export function CuerdasDeLaAfinacion() {
           <li
             key={string.number}
             aria-current={suena ? 'true' : undefined}
-            className={`hueco flex grow basis-0 flex-col items-center gap-0.5 px-1 pt-2 pb-3 ${
+            className={`hueco flex grow basis-0 flex-col items-center gap-0.5 px-1 pt-3 pb-3 ${
               suena ? 'piloto text-brass-bright' : 'text-text'
             }`}
           >
-            <span className="font-mono text-2xl">
+            <span className="font-mono text-2xl sm:text-3xl">
               {noteName(midiToPitchClass(string.midi), tuning.accidental)}
             </span>
             <span className="text-text-muted font-mono text-xs">{string.number}.ª</span>

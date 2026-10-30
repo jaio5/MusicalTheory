@@ -6,6 +6,7 @@ import { Aviso } from '@ui/Aviso';
 import { Screen, Section } from '@ui/Screen';
 
 import { AvisarDeUnFallo } from '../../AvisarDeUnFallo';
+import { IndiceDeApartados } from '../../IndiceDeApartados';
 
 export const metadata: Metadata = {
   title: 'Condiciones de uso',
@@ -21,6 +22,22 @@ const DIAS_DE_AVISO = 'quince';
 
 const TEXTO = 'text-text-muted max-w-prose';
 const LISTA = 'text-text-muted flex max-w-prose list-disc flex-col gap-1.5 pl-5';
+
+/**
+ * Los apartados, en el orden en que salen: de aquí leen sus `Section` y el
+ * índice de arriba, para que no se separen (adr/0144).
+ */
+const APARTADOS = {
+  'quien-las-pone': 'Quién las pone',
+  'es-una-beta-y-es-gratis': 'Es una beta, y es gratis',
+  'tus-datos-pueden-perderse': 'Tus datos pueden perderse',
+  'no-es-consejo-profesional': 'No es consejo profesional',
+  'lo-que-no-se-permite': 'Lo que no se permite',
+  'lo-que-es-de-cada-uno': 'Lo que es de cada uno',
+  'si-estas-condiciones-cambian': 'Si estas condiciones cambian',
+  'avisar-de-un-fallo': 'Avisar de un fallo',
+  'ley-y-tribunales': 'Ley y tribunales',
+} as const;
 
 /**
  * Las condiciones de uso de la beta.
@@ -45,7 +62,9 @@ export default function Condiciones() {
       lead="Lo que se ofrece en esta beta gratuita, lo que no se puede prometer y lo que no se permite."
       ancho="lectura"
     >
-      <Section title="Quién las pone">
+      <IndiceDeApartados apartados={APARTADOS} />
+
+      <Section id="quien-las-pone" title={APARTADOS['quien-las-pone']}>
         {faltan.length > 0 && (
           <Aviso
             anuncio="ninguno"
@@ -73,7 +92,7 @@ export default function Condiciones() {
         </p>
       </Section>
 
-      <Section title="Es una beta, y es gratis">
+      <Section id="es-una-beta-y-es-gratis" title={APARTADOS['es-una-beta-y-es-gratis']}>
         <ul className={LISTA}>
           <li>
             <strong className="text-text">Es una versión de prueba.</strong> Funciona, pero se está
@@ -93,7 +112,7 @@ export default function Condiciones() {
         </ul>
       </Section>
 
-      <Section title="Tus datos pueden perderse">
+      <Section id="tus-datos-pueden-perderse" title={APARTADOS['tus-datos-pueden-perderse']}>
         <p className={TEXTO}>
           Se cuida lo que guardas, pero en una beta un fallo puede borrar o estropear datos. Por
           eso:
@@ -116,7 +135,7 @@ export default function Condiciones() {
         </p>
       </Section>
 
-      <Section title="No es consejo profesional">
+      <Section id="no-es-consejo-profesional" title={APARTADOS['no-es-consejo-profesional']}>
         <p className={TEXTO}>
           Lo que contesta el profesor y lo que proponen las salidas lo elige una IA, y lo que
           detecta el micrófono lo calcula un programa: los dos se equivocan a veces. Es una ayuda
@@ -126,7 +145,7 @@ export default function Condiciones() {
         </p>
       </Section>
 
-      <Section title="Lo que no se permite">
+      <Section id="lo-que-no-se-permite" title={APARTADOS['lo-que-no-se-permite']}>
         <ul className={LISTA}>
           <li>Usarla para algo que no sea aprender o componer tú, para ti.</li>
           <li>
@@ -152,7 +171,7 @@ export default function Condiciones() {
         </p>
       </Section>
 
-      <Section title="Lo que es de cada uno">
+      <Section id="lo-que-es-de-cada-uno" title={APARTADOS['lo-que-es-de-cada-uno']}>
         <ul className={LISTA}>
           <li>
             <strong className="text-text">Lo que compones es tuyo.</strong> Se guarda solo para
@@ -167,7 +186,7 @@ export default function Condiciones() {
         </ul>
       </Section>
 
-      <Section title="Si estas condiciones cambian">
+      <Section id="si-estas-condiciones-cambian" title={APARTADOS['si-estas-condiciones-cambian']}>
         <p className={TEXTO}>
           Se cambia la fecha de abajo. Si el cambio te quita algo o te pide algo nuevo, se avisa con
           al menos {DIAS_DE_AVISO} días: en la aplicación y, si tienes cuenta, por correo. Si no
@@ -176,7 +195,7 @@ export default function Condiciones() {
         </p>
       </Section>
 
-      <Section title="Avisar de un fallo">
+      <Section id="avisar-de-un-fallo" title={APARTADOS['avisar-de-un-fallo']}>
         <p className={TEXTO}>
           Si algo no funciona, cuéntalo: es para lo que sirve una beta.{' '}
           {datos.correo === null
@@ -190,7 +209,7 @@ export default function Condiciones() {
         )}
       </Section>
 
-      <Section title="Ley y tribunales">
+      <Section id="ley-y-tribunales" title={APARTADOS['ley-y-tribunales']}>
         <p className={TEXTO}>
           Se rigen por la ley española. Si hay un desacuerdo, escribe primero al correo de contacto.
           Si eres consumidor, puedes reclamar ante los tribunales de tu domicilio y acudir a los

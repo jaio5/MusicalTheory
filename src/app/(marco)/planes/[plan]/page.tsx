@@ -55,6 +55,7 @@ export default async function PlanConcreto({ params }: { params: Promise<{ plan:
     <Screen
       title={`Plan ${plan.name}`}
       back={{ href: '/planes', label: 'Planes' }}
+      cabecera="compacta"
       ancho="lectura"
       aside={<ElPlanEntreLosDePago plan={plan} />}
     >

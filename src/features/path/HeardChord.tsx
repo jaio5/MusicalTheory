@@ -89,8 +89,7 @@ export function HeardChord({
             </Button>
           }
         >
-          Con el micro abierto reconozco el acorde que suena, te digo de cuántas maneras se hace y
-          lo puedes meter en tu progresión sin escribir nada.
+          Con el micro abierto reconozco el acorde que suena y lo metes en la canción.
         </Vacio>
       </section>
     );

@@ -1,7 +1,5 @@
 'use client';
 
-import { useId, type Ref } from 'react';
-
 import type { Presentacion } from '@core/music';
 import { Button } from '@ui/Button';
 
@@ -15,6 +13,11 @@ import { Button } from '@ui/Button';
  * (`core/music/presentaciones.ts`), así que leerla es saber de antemano qué se va a
  * poner a prueba.
  *
+ * **Sin tarjeta, sin título y sin rótulo** (adr/0142, adr/0146). La tarjeta
+ * enmarcaba un texto que no se compara con nada; el título repetía el de la
+ * cabecera, a dos dedos; y «En esta unidad» encima de una lista que no puede ser
+ * otra cosa. Queda lo que se lee, en ancho de lectura, y el botón.
+ *
  * **No pide tonalidad.** Lo que dice es texto fijo del temario, y lo de después
  * se escribe con los acordes de la tuya o, si no hay, de Do mayor: obligar a
  * elegir una antes de saber de qué va la unidad era pedir una decisión a ciegas
@@ -22,50 +25,38 @@ import { Button } from '@ui/Button';
  * ([adr/0109](../../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)).
  */
 export function PresentacionDeUnidad({
-  titulo,
   presentacion,
   queViene,
-  encabezado,
   onEmpezar,
   atajo,
 }: {
-  readonly titulo: string;
   readonly presentacion: Presentacion;
-  /** Qué pasa después de leer esto, en una frase: cómo se pone a prueba. */
-  readonly queViene: string;
-  /** El título, para que quien la monta pueda llevarle el foco. */
-  readonly encabezado: Ref<HTMLHeadingElement>;
+  /**
+   * Qué pasa después de leer esto, en una frase, **solo si no se ve venir**: que
+   * va a sonar, o que se abre el micrófono. Que a la teoría le siguen preguntas
+   * lo dice ya la fila de momentos.
+   */
+  readonly queViene?: string;
   readonly onEmpezar: () => void;
   /** La segunda salida, para quien ya la conoce. */
   readonly atajo?: { readonly etiqueta: string; readonly onClick: () => void };
 }) {
-  const id = useId();
   return (
-    <section aria-labelledby={id} className="superficie-alta max-w-prose p-5">
-      {/* El título se repite aunque esté en la cabecera: allí va pequeño, a la
-          altura de una franja que dice dónde estás, y aquí es lo que se lee
-          primero. `tabIndex={-1}`: recibe el foco por código sin ser una parada
-          más del tabulador. */}
-      <h2 id={id} ref={encabezado} tabIndex={-1} className="titular text-text text-2xl">
-        {titulo}
-      </h2>
-      <p className="text-text mt-3 text-base leading-relaxed">{presentacion.resumen}</p>
+    <div className="max-w-prose">
+      <p className="text-text text-base leading-relaxed">{presentacion.resumen}</p>
 
-      <h3 className="rotulo mt-5">En esta unidad</h3>
-      <ul className="mt-2 flex flex-col gap-2">
+      <ul className="marker:text-text-muted mt-4 list-disc space-y-1.5 pl-5">
         {presentacion.contenidos.map((contenido) => (
-          <li key={contenido} className="text-text flex gap-3 text-base leading-snug">
-            <span
-              aria-hidden="true"
-              className="bg-brass-bright mt-2 size-1.5 shrink-0 rounded-full"
-            />
+          <li key={contenido} className="text-text text-base leading-snug">
             {contenido}
           </li>
         ))}
       </ul>
-      <p className="text-text-muted mt-4 text-base leading-relaxed">{queViene}</p>
+      {queViene !== undefined && (
+        <p className="text-text-muted mt-4 text-base leading-relaxed">{queViene}</p>
+      )}
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-6 flex flex-wrap items-center gap-2">
         <Button onClick={onEmpezar}>Empezar</Button>
         {atajo !== undefined && (
           <Button variant="quiet" onClick={atajo.onClick}>
@@ -73,6 +64,6 @@ export function PresentacionDeUnidad({
           </Button>
         )}
       </div>
-    </section>
+    </div>
   );
 }

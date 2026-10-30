@@ -137,7 +137,10 @@ describe('Afinador', () => {
     renderTuner();
 
     expect(screen.getByText(/necesitamos oírte para afinarte/i)).toBeInTheDocument();
-    expect(screen.getByText(/no sale de tu equipo/i)).toBeInTheDocument();
+    expect(screen.getByText(/qué nota suena y cuánto le falta/i)).toBeInTheDocument();
+    // Lo del equipo lo dicen la entradilla y la pregunta frecuente de la
+    // portada; aquí sería la tercera vez.
+    expect(screen.queryByText(/no sale de tu equipo/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /escuchar la guitarra/i })).toBeInTheDocument();
   });
 
@@ -641,5 +644,45 @@ describe('el micrófono del afinador', () => {
 
     expect(opened).toEqual(['scarlett']);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * **Suelto, sin tarjeta ni vacío** (adr/0144): en `/afinar` el aparato son las
+ * cuerdas, y el afinador pone el botón y, escuchando, la nota. Lo demás —el
+ * permiso denegado, parar— funciona igual.
+ */
+describe('el afinador suelto', () => {
+  function pintarSuelto(outcome: AudioInputState = 'running') {
+    const engine = new FakeEngine();
+    const { container } = render(
+      <Tuner suelto createInput={() => new FakeInput(outcome)} createEngine={() => engine} />,
+    );
+    return container;
+  }
+
+  it('parado es el botón, sin tarjeta, sin dibujo y sin texto', () => {
+    const container = pintarSuelto();
+
+    expect(screen.getByRole('region', { name: 'Afinador' })).not.toHaveAttribute('id');
+    expect(screen.getByRole('button', { name: /escuchar la guitarra/i })).toBeInTheDocument();
+    expect(screen.queryByText(/necesitamos oírte/i)).not.toBeInTheDocument();
+    expect(container.querySelector('.superficie')).toBeNull();
+  });
+
+  it('escuchando, la nota y el botón de parar, sin raya encima', async () => {
+    pintarSuelto();
+    await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
+
+    const parar = await screen.findByRole('button', { name: /dejar de escuchar/i });
+    expect(parar.parentElement).toHaveClass('justify-center');
+    expect(parar.parentElement).not.toHaveClass('border-t');
+  });
+
+  it('y dice por qué no puede si se deniega el permiso', async () => {
+    pintarSuelto('denied');
+    await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/has denegado el acceso/i);
   });
 });

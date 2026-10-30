@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,10 +17,8 @@ const PRESENTACION = {
 function pintar(props: Partial<Parameters<typeof PresentacionDeUnidad>[0]> = {}) {
   return render(
     <PresentacionDeUnidad
-      titulo="Las notas"
       presentacion={PRESENTACION}
-      queViene="Luego te pregunto justo esto."
-      encabezado={null}
+      queViene="Luego suena y lo dices tú."
       onEmpezar={() => {}}
       {...props}
     />,
@@ -39,23 +37,31 @@ describe('la presentación de una unidad', () => {
   it('dice de qué va, qué entra y qué viene después', () => {
     pintar();
 
-    const region = screen.getByRole('region', { name: 'Las notas' });
-    expect(within(region).getByRole('heading', { level: 2, name: 'Las notas' })).toBeVisible();
-    expect(within(region).getByText(PRESENTACION.resumen)).toBeInTheDocument();
-    expect(within(region).getByRole('heading', { level: 3, name: 'En esta unidad' })).toBeVisible();
-    expect(
-      within(region)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(PRESENTACION.contenidos);
-    expect(within(region).getByText('Luego te pregunto justo esto.')).toBeInTheDocument();
+    expect(screen.getByText(PRESENTACION.resumen)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(
+      PRESENTACION.contenidos,
+    );
+    expect(screen.getByText('Luego suena y lo dices tú.')).toBeInTheDocument();
   });
 
-  // El título recibe el foco por código, pero no es una parada del tabulador.
-  it('el título se puede enfocar sin ser una parada más', () => {
-    pintar();
+  /**
+   * Sin título, sin rótulo y sin tarjeta (adr/0146): el título es el de la
+   * cabecera, «En esta unidad» sobraba encima de la lista, y el relieve es para
+   * lo que se mira de cerca, no para un texto que se lee una vez.
+   */
+  it('no repite el título ni rotula la lista, y va sobre el fondo', () => {
+    const { container } = pintar();
 
-    expect(screen.getByRole('heading', { level: 2 })).toHaveAttribute('tabindex', '-1');
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByText('En esta unidad')).not.toBeInTheDocument();
+    expect(container.querySelector('[class*="superficie"]')).toBeNull();
+    expect(container.firstElementChild).toHaveClass('max-w-prose');
+  });
+
+  it('lo que viene después solo se dice si se lo pasan', () => {
+    render(<PresentacionDeUnidad presentacion={PRESENTACION} onEmpezar={() => {}} />);
+
+    expect(screen.getAllByRole('paragraph')).toHaveLength(1);
   });
 
   it('empezar avisa a quien la monta', async () => {

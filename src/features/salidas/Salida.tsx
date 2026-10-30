@@ -146,8 +146,12 @@ export function Salida({ propuesta, suena, compas, modo, onEscuchar, onQuedarse 
                   // guitarra puesta. Y el que suena lleva halo, que es lo
                   // que deja seguir la progresión con el oído y con la vista
                   // a la vez.
+                  //
+                  // **Un matiz de latón y no una tarjeta encendida**: la salida
+                  // entera ya es la tarjeta, y una `superficie` dentro de otra es
+                  // relieve sobre relieve, que no dice nada más (adr/0142).
                   className={`rounded-md px-2 py-1 text-center transition-shadow ${
-                    nuevo || cambia ? 'superficie-viva' : 'text-text-muted'
+                    nuevo || cambia ? 'bg-brass/20' : 'text-text-muted'
                   } ${sonandoEste ? 'ring-brass-bright ring-2' : ''}`}
                   title={
                     nuevo

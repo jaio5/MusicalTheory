@@ -206,9 +206,8 @@ export function ChordEntry({
       )}
 
       {ningunoCabe && (
-        <p className="text-text-muted mt-2 text-xs">
-          Ninguno de esos es un grado de {keyName(tonic, mode)}. Se guardan grados y no cifrados,
-          que es lo que permite cambiar la canción entera de tonalidad.
+        <p className="text-text-muted mt-2">
+          Ninguno de esos es un grado de {keyName(tonic, mode)}.
         </p>
       )}
 
@@ -221,7 +220,7 @@ export function ChordEntry({
           novenas, y de una misma fundamental salen siempre en pareja —`Cm6` y
           `Cm9`—. Una rama que no se puede dar es una rama que nadie prueba.
         */
-        <p className="text-text-muted mt-2 text-xs">
+        <p className="text-text-muted mt-2">
           Sin grado en {keyName(tonic, mode)}, así que no se pueden poner: {noCaben.join(', ')}.
         </p>
       )}

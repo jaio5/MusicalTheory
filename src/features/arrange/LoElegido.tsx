@@ -191,7 +191,7 @@ export function LoElegido({
         {/* Las teclas, **solo con un puntero fino**: en un teléfono no hay
             flechas ni `Supr`, y la frase eran tres renglones de instrucciones
             que no se pueden seguir. */}
-        <p className="text-text-muted hidden text-xs pointer-fine:block">
+        <p className="text-text-muted hidden pointer-fine:block">
           Con el teclado: {TECLAS_DEL_BLOQUE_DICHAS}.
         </p>
       </section>

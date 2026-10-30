@@ -235,6 +235,18 @@ describe('Por dónde empezar', () => {
     expect(screen.getAllByText(/relativo menor/i).length).toBeGreaterThan(0);
   });
 
+  // Iba a 12 px en un `span`, por debajo de la regla del cuerpo.
+  it('el «Vale por…» y el porqué se leen al cuerpo, no a 12 px', () => {
+    startIn(0, 'major');
+    const { container } = render(<NextChords />);
+
+    const frases = [...container.querySelectorAll<HTMLElement>('.text-xs, .text-sm')]
+      .map((elemento) => elemento.textContent!.trim())
+      .filter((texto) => texto.split(/\s+/).length >= 6 || /\p{L}{2,}\.(?:\s|$)/u.test(texto));
+    expect(screen.getAllByText(/Vale por I\./).length).toBeGreaterThan(0);
+    expect(frases).toEqual([]);
+  });
+
   it('traduce las letras del papel ahí mismo', () => {
     startIn(0, 'major');
     render(<NextChords />);

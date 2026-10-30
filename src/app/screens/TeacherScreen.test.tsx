@@ -34,6 +34,9 @@ const PRO: Account = {
   aiLeftMonth: 300,
 };
 
+/** Con cuenta abierta y sin Medio: el que puede preguntar y no tiene el profesor que sabe por dónde vas. */
+const BASICO: Account = { ...PRO, plan: 'basico' };
+
 function pintar(account: Account = ANONYMOUS, accounts = true) {
   return render(
     <AccountProvider account={account} accounts={accounts}>
@@ -46,7 +49,7 @@ describe('El profesor', () => {
   it('sin tonalidad lo dice, y dice cómo ponerla', () => {
     useSessionStore.getState().actions.reset();
 
-    pintar();
+    pintar(PRO);
 
     expect(screen.getByText(/ninguna tonalidad todavía/)).toBeInTheDocument();
     expect(screen.getByText(/Elige una en la rueda/)).toBeInTheDocument();
@@ -60,7 +63,7 @@ describe('El profesor', () => {
     useSessionStore.getState().actions.reset();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('A'), mode: 'minor' });
 
-    pintar();
+    pintar(PRO);
 
     expect(screen.getAllByText(/menor/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/ninguna tonalidad todavía/)).not.toBeInTheDocument();
@@ -73,7 +76,7 @@ describe('El profesor', () => {
     useSessionStore.getState().actions.reset();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('A'), mode: 'minor' });
 
-    pintar();
+    pintar(PRO);
 
     const pregunta = screen.getByRole('region', { name: 'La pregunta' });
     const tonalidad = screen.getByRole('region', { name: 'Tonalidad' });
@@ -86,7 +89,7 @@ describe('El profesor', () => {
   it('sin tonalidad, la pregunta también va primero', () => {
     useSessionStore.getState().actions.reset();
 
-    pintar();
+    pintar(PRO);
 
     const pregunta = screen.getByRole('region', { name: 'La pregunta' });
     const tonalidad = screen.getByRole('region', { name: 'Tonalidad' });
@@ -98,13 +101,13 @@ describe('El profesor', () => {
   it('dice el cupo del plan y que a la IA solo viajan simbolos', () => {
     // Es la regla 4 de la arquitectura dicha donde se puede leer: el audio no
     // sale del dispositivo.
-    pintar();
+    pintar(PRO);
 
     expect(screen.getByText(/Nada de audio/)).toBeInTheDocument();
   });
 
   it('a quien no tiene Medio le enseña qué le falta', () => {
-    pintar();
+    pintar(BASICO);
 
     expect(screen.getByText(/Con el plan Medio/)).toBeInTheDocument();
     expect(screen.getByText(/qué unidades llevas hechas/)).toBeInTheDocument();
@@ -113,7 +116,22 @@ describe('El profesor', () => {
   it('a quien ya lo tiene, no le enseña un candado abierto', () => {
     pintar(PRO);
 
-    expect(screen.queryByText(/Con el plan Pro/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Con el plan Medio/)).not.toBeInTheDocument();
+  });
+
+  /**
+   * **Sin haber entrado, lo de al lado no sale** (adr/0144): ni la tonalidad, ni
+   * el plan, ni el cupo. «Explicando en: ninguna tonalidad todavía» al lado de un
+   * profesor que no iba a explicar nada era una barra de más.
+   */
+  it('sin haber entrado no enseña la tonalidad, ni el plan ni el cupo', () => {
+    useSessionStore.getState().actions.reset();
+    pintar();
+
+    expect(screen.getByRole('region', { name: 'La pregunta' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Tonalidad' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Con el plan Medio/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nada de audio/)).not.toBeInTheDocument();
   });
 
   /**
@@ -133,6 +151,9 @@ describe('El profesor', () => {
       'href',
       '/aprender',
     );
+    // Sin apartado ni barra de tonalidad: no hay pregunta posible.
+    expect(screen.queryByRole('region', { name: 'La pregunta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Tonalidad' })).not.toBeInTheDocument();
   });
 });
 

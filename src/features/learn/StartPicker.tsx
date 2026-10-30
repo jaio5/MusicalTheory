@@ -1,7 +1,7 @@
 'use client';
 
 import { isCourseIncluded, type PlanId } from '@core/billing';
-import { COURSES, GRADES, startIndex, type Progress } from '@core/music';
+import { COURSES, GRADES, type Progress } from '@core/music';
 import { Field } from '@ui/Field';
 
 /**
@@ -32,43 +32,34 @@ export function StartPicker({
   readonly plan: PlanId;
   readonly onChange: (courseId: string | null) => void;
 }) {
-  const desde = startIndex(progress);
-  const empezado = progress.done.length > 0;
-
+  // **Sin frase debajo.** Explicaba que saltar no da por hechas las anteriores,
+  // a 12 px y en tres versiones; es lo que pasa y se ve en el camino —lo de antes
+  // sigue abierto—, y a 16 px eran tres renglones entre la meta y el camino
+  // (adr/0142).
   return (
-    <div className="flex flex-col gap-1">
-      <Field
-        label="Empiezo por"
-        value={progress.startCourse ?? ''}
-        onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
-      >
-        {/* El principio sale del temario y no va escrito: si el primer curso
+    <Field
+      label="Empiezo por"
+      value={progress.startCourse ?? ''}
+      onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
+    >
+      {/* El principio sale del temario y no va escrito: si el primer curso
             cambia de nombre o de grado, esto no se queda diciendo el viejo. */}
-        <option value="">
-          El principio: {PRIMERO.year}º del {PRIMER_GRADO}
-        </option>
-        {GRADES.map((grade) => (
-          <optgroup key={grade.id} label={grade.name}>
-            {COURSES.filter((course) => course.grade === grade.id).map((course) => {
-              const incluido = isCourseIncluded(plan, course);
-              return (
-                <option key={course.id} value={course.id} disabled={!incluido}>
-                  {course.year}º · {course.title}
-                  {incluido ? '' : ' · va con plan'}
-                </option>
-              );
-            })}
-          </optgroup>
-        ))}
-      </Field>
-
-      <p className="text-text-muted text-xs">
-        {desde === 0
-          ? 'Puedes saltar al curso que quieras. Elegir uno no da por hechas las unidades anteriores: las deja abiertas por si quieres pasar por ellas.'
-          : empezado
-            ? 'Lo anterior a tu punto de partida sigue abierto, y lo que ya has hecho no se pierde si lo cambias.'
-            : 'De aquí en adelante, una unidad detrás de otra. Lo anterior queda abierto por si te hace falta.'}
-      </p>
-    </div>
+      <option value="">
+        El principio: {PRIMERO.year}º del {PRIMER_GRADO}
+      </option>
+      {GRADES.map((grade) => (
+        <optgroup key={grade.id} label={grade.name}>
+          {COURSES.filter((course) => course.grade === grade.id).map((course) => {
+            const incluido = isCourseIncluded(plan, course);
+            return (
+              <option key={course.id} value={course.id} disabled={!incluido}>
+                {course.year}º · {course.title}
+                {incluido ? '' : ' · va con plan'}
+              </option>
+            );
+          })}
+        </optgroup>
+      ))}
+    </Field>
   );
 }

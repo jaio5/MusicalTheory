@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
-import { can, cheapestPlanWith } from '@core/billing';
+import { can, cheapestPlanWith, needsPlanMessage } from '@core/billing';
 import { dueReview, keyName } from '@core/music';
 import {
   ComoFuncionaElRepaso,
@@ -15,7 +15,7 @@ import {
 import { KeyPanel } from '@features/wheel';
 import { useAccount } from '@state/account';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
-import { PlanLock } from '@ui/PlanLock';
+import { PlansLink } from '@ui/PlansLink';
 import { Screen, WorkHeader } from '@ui/Screen';
 
 /**
@@ -28,68 +28,59 @@ import { Screen, WorkHeader } from '@ui/Screen';
 export function ReviewScreen() {
   const router = useRouter();
   const activeKey = useSessionStore(selectActiveKey);
-  const { account, signedIn } = useAccount();
+  const { account } = useAccount();
   const { progress, day, celebration, dismissCelebration, hit, miss, finishReview } = useProgress();
   // `day` es nulo hasta que el avance se ha leído del navegador: sin él no hay
   // día con el que comparar y la cola no se puede contar todavía.
   const esperando = day === null ? 0 : dueReview(progress.review, day).length;
 
-  // Cómo funciona y qué vuelve hoy: con plan y sin él, es lo que va al lado.
+  // Qué vuelve hoy: con plan y sin él, va junto a cómo funciona.
   const loQueVuelve = <LaColaDeHoy progress={progress} day={day} />;
 
   if (!can(account.plan, 'repaso')) {
     return (
       <Screen
+        cabecera="compacta"
         title="El repaso va con plan"
-        lead="Lo que fallas vuelve, escrito en la tonalidad de hoy, hasta que lo aciertas."
+        lead="Lo que fallas vuelve en la tonalidad de hoy, hasta que lo aciertas."
         back={{ href: '/aprender', label: 'Camino' }}
         ancho="lectura"
-        aside={
-          <>
-            {loQueVuelve}
-            <ComoFuncionaElRepaso />
-          </>
-        }
       >
         {/*
-          **El candado a la izquierda y cómo funciona al lado** (`aside` de
-          `ui/Screen`). Eran tres renglones y el candado en una columna, y a 1920
-          px la pantalla usaba el 34 % del ancho: quien llegaba aquí desde el
-          camino veía que el repaso era de pago y no qué era.
+          **Una columna: lo que cuesta, la salida y cómo funciona.** Era un
+          titular de 48 px, un párrafo a la izquierda, el candado en su tarjeta
+          con una frase de 12 px debajo, y al lado tres tarjetas más contando lo
+          mismo que el párrafo (adr/0142). El párrafo se ha ido dentro de los
+          tres pasos, y el candado es una frase y un botón.
 
-          **Y decía algo falso.** «Lo que fallas se apunta de todas formas» no es
+          **Y dice la verdad.** «Lo que fallas se apunta de todas formas» no es
           lo que hace la unidad: sin plan no apunta nada (`UnitScreen`, y lo
-          fijan sus pruebas). Ahora dice lo que pasa. Lo que sí puede haber es
-          una cola de antes —de cuando hubo plan, o traída de la cuenta—, y esa
-          se cuenta.
-        */}
-        {/* Media pantalla como mucho, desde `md`: con `lectura` lo principal mide lo
-            que mida su contenido, y un párrafo de prosa mide 44 rem. A 769 px eso
-            dejaba al lado una columna de doscientos y las tarjetas en una palabra
-            por renglón. */}
-        <div className="flex flex-col gap-4 md:max-w-[calc(50vw-3rem)]">
-          <p className="text-text-muted max-w-prose">
-            Con un plan, cada pregunta que fallas en una unidad se apunta y vuelve aquí, generada
-            otra vez en la tonalidad en la que estés tocando. Sin plan, fallar se explica igual,
-            pero la pregunta no se apunta.
-          </p>
+          fijan sus pruebas). Lo que sí puede haber es una cola de antes —de
+          cuando hubo plan, o traída de la cuenta—, y esa se cuenta.
 
-          {esperando > 0 && (
-            <p className="text-text max-w-prose">
-              Aun así,{' '}
-              <span className="text-brass-bright font-mono">
-                {esperando === 1 ? 'hay 1 pregunta' : `hay ${esperando} preguntas`}
-              </span>{' '}
-              esperando en tu cola de antes.
+          **«Ver los planes», y no «los tres»**: de pago son dos. Sin el aviso
+          de que el plan va con una cuenta: se entra desde la propia pantalla de
+          planes, que es a donde lleva el botón.
+        */}
+        <div className="flex max-w-prose flex-col gap-10">
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-text">
+              {needsPlanMessage(cheapestPlanWith('repaso'), 'El repaso de lo que fallaste')} Sin
+              plan, fallar se explica igual, pero la pregunta no se apunta.
             </p>
-          )}
-          <div className="max-w-prose">
-            <PlanLock
-              needed={cheapestPlanWith('repaso')}
-              what="El repaso de lo que fallaste"
-              signedIn={signedIn}
-            />
+            {esperando > 0 && (
+              <p className="text-text">
+                Aun así,{' '}
+                <span className="text-brass-bright font-mono">
+                  {esperando === 1 ? 'hay 1 pregunta' : `hay ${esperando} preguntas`}
+                </span>{' '}
+                esperando en tu cola de antes.
+              </p>
+            )}
+            <PlansLink label="Ver los planes" />
           </div>
+          <ComoFuncionaElRepaso />
+          {loQueVuelve}
         </div>
       </Screen>
     );
@@ -119,7 +110,7 @@ export function ReviewScreen() {
         lead="Lo que fallaste, otra vez y en la tonalidad de hoy."
         back={{ href: '/aprender', label: 'Camino' }}
         actions={
-          <p className="text-text-muted text-xs">
+          <p className="text-text-muted">
             {activeKey === null ? 'sin tonalidad' : keyName(activeKey.tonic, activeKey.mode)}
           </p>
         }

@@ -99,6 +99,38 @@ describe('El marco de pantalla', () => {
     );
   });
 
+  /**
+   * La cabecera compacta es la de la aplicación (adr/0142): la misma franja que
+   * el camino, afinar y componer, y no un titular de 48 px por pantalla.
+   */
+  it('con la cabecera compacta: la franja del taller, con su vuelta y su acción', () => {
+    const { container } = render(
+      <Screen
+        title="Repaso"
+        lead="Lo que toca hoy."
+        back={{ href: '/aprender', label: 'Camino' }}
+        actions={<button type="button">Empezar</button>}
+        cabecera="compacta"
+        aside={<p>al lado</p>}
+      >
+        <p>contenido</p>
+      </Screen>,
+    );
+
+    const titulo = screen.getByRole('heading', { level: 1 });
+    expect(titulo).toHaveTextContent('Repaso');
+    expect(titulo).toHaveClass('text-lg');
+    expect(titulo).not.toHaveClass('text-fluid-title');
+    expect(container.querySelector('header')).toBeNull();
+    expect(screen.getByRole('link', { name: /camino/i })).toHaveAttribute('href', '/aprender');
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeInTheDocument();
+    expect(screen.getByText('Lo que toca hoy.')).toBeInTheDocument();
+    expect(screen.getByRole('complementary')).toHaveTextContent('al lado');
+    // Sigue habiendo un solo sitio que se desplaza: el de debajo de la franja.
+    expect(container.querySelectorAll('.overflow-y-auto')).toHaveLength(1);
+    expect(screen.getByText('contenido').closest('.overflow-y-auto')).not.toBeNull();
+  });
+
   it('sin nada al lado no hay columna de al lado', () => {
     render(
       <Screen title="Planes">
@@ -122,6 +154,19 @@ describe('Los apartados', () => {
     const apartado = container.querySelector('#contrasena');
     expect(apartado).not.toBeNull();
     expect(apartado?.className).toContain('scroll-mt');
+  });
+
+  // La raya de detrás del título repetía lo que ya hace el hueco (adr/0142).
+  it('sin raya de adorno: el título es el título y nada más', () => {
+    render(
+      <Section title="Dudas">
+        <p>texto</p>
+      </Section>,
+    );
+
+    const titulo = screen.getByRole('heading', { level: 2 });
+    expect(titulo.children).toHaveLength(0);
+    expect(titulo.querySelector('[aria-hidden]')).toBeNull();
   });
 });
 

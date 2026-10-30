@@ -9,7 +9,7 @@ import { useBancoStore } from '@state/banco';
 import { useEnsayo, type EnsayoDeps } from '@state/use-ensayo';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
-import { IconoComponer, IconoMicro, IconoParar, IconoSonar, IconoTocar } from '@ui/icons';
+import { IconoComponer, IconoMicro, IconoParar, IconoTocar } from '@ui/icons';
 import { Vacio } from '@ui/Vacio';
 
 /** Una sola, y no un `{}` nuevo en cada pintado que `useEnsayo` recibiría distinto. */
@@ -203,12 +203,12 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
 
             <dl className="text-text-muted flex flex-wrap justify-center gap-x-8 gap-y-2">
               <div>
-                <dt className="text-xs">Racha más larga</dt>
+                <dt className="rotulo">Racha más larga</dt>
                 <dd className="text-text font-mono text-lg">{resultado.rachaMasLarga}</dd>
               </div>
               {resultado.peor !== null && (
                 <div>
-                  <dt className="text-xs">El que se atragantó</dt>
+                  <dt className="rotulo">El que se atragantó</dt>
                   <dd className="text-text font-mono text-lg">
                     {
                       blockChord(activeKey.tonic, activeKey.mode, {
@@ -331,10 +331,6 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
               Suena el metrónomo y se enciende el acorde que toca, con los dos siguientes a la
               vista. Te escucho por el micro y al final te digo cuántos salieron y cuál se te
               atragantó.
-            </p>
-            <p className="text-text-muted flex items-center gap-1 text-xs">
-              <IconoSonar />
-              Fallar no bloquea nada: se ilumina el compás y se sigue.
             </p>
           </>
         )}

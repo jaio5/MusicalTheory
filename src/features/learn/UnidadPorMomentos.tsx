@@ -21,10 +21,14 @@ const NOMBRES: Readonly<Record<Momento, string>> = {
   prueba: 'Prueba',
 };
 
-/** Cómo se pone a prueba cada clase de unidad, dicho antes de empezar. */
-const QUE_VIENE: Readonly<Record<UnitKind, string>> = {
-  theory: 'Primero lo explico y luego te pregunto justo esto, de una pregunta en una.',
-  ear: 'Luego suena y lo dices tú: se pregunta justo esto, de oído.',
+/**
+ * Cómo se pone a prueba, dicho antes de empezar **solo donde no se ve venir**:
+ * que va a sonar, o que se abre el micrófono. En la de teoría no se dice: «primero
+ * lo explico y luego te pregunto» era lo que ya pone la fila de momentos
+ * —Presentación, Teoría, Prueba— justo encima (adr/0146).
+ */
+const QUE_VIENE: Readonly<Partial<Record<UnitKind, string>>> = {
+  ear: 'Luego suena y lo dices tú. Se puede escuchar las veces que haga falta.',
   play: 'Luego la tocas con la guitarra, y el micrófono te escucha nota a nota.',
 };
 
@@ -88,7 +92,7 @@ export function UnidadPorMomentos({
   readonly teoria?: ReactNode;
   readonly prueba: ReactNode;
   /** Cómo se pone a prueba, si la unidad sabe decirlo mejor que su clase. */
-  readonly queViene?: string;
+  readonly queViene?: string | undefined;
 }) {
   const [momento, setMomento] = useState<Momento>('presentacion');
   // Si ya se ha llegado a las preguntas, para que volver de la teoría diga
@@ -139,7 +143,7 @@ export function UnidadPorMomentos({
       return;
     }
     const titulo = encabezado.current;
-    /* v8 ignore next 3 -- el título se pinta en todos los momentos */
+    /* v8 ignore next 3 -- el título se pinta en todos los momentos menos la presentación, y a ella no se vuelve */
     if (titulo === null) {
       return;
     }
@@ -150,7 +154,7 @@ export function UnidadPorMomentos({
       cuando se acaba de cambiar de momento. Se reserva su alto más el hueco con
       `scroll-margin-top`, medido en la fila y no escrito a mano (`CLAUDE.md`).
     */
-    // La fila se pinta en todos los momentos, igual que el título.
+    // La fila se pinta en todos los momentos.
     const alto = fila.current!.getBoundingClientRect().height;
     const hueco = parseFloat(getComputedStyle(titulo.parentElement!.parentElement!).rowGap) || 0;
     titulo.style.scrollMarginTop = `${alto + hueco}px`;
@@ -173,10 +177,8 @@ export function UnidadPorMomentos({
 
       {momento === 'presentacion' ? (
         <PresentacionDeUnidad
-          titulo={unit.title}
           presentacion={presentacionDe(unit.id)}
-          queViene={queViene}
-          encabezado={encabezado}
+          {...(queViene === undefined ? {} : { queViene })}
           onEmpezar={() => ir(momentos[1]!)}
           {...(teoria !== undefined && yaHecha
             ? {

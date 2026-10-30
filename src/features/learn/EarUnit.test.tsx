@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WebAudioProgressionPlayer } from '@audio/progression-player';
 import {
-  EAR_KINDS,
   earExercises,
   pitchClassFromName,
   presentacionDe,
@@ -258,12 +257,12 @@ describe('los momentos de una unidad de oído', () => {
   it('qué hay que hacer se dice en la presentación, y no otra vez encima de la pregunta', async () => {
     conTonalidad();
     render(<EarUnit unit={GRADOS} onDone={() => {}} />);
-    const queHacer = EAR_KINDS.degree.lead;
+    const queHacer = /Luego suena y lo dices tú/;
 
-    expect(screen.getByText(new RegExp(`^${queHacer}`))).toBeInTheDocument();
+    expect(screen.getByText(queHacer)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
 
-    expect(screen.queryByText(new RegExp(queHacer))).not.toBeInTheDocument();
+    expect(screen.queryByText(queHacer)).not.toBeInTheDocument();
     expect(screen.getByText(/Primero suena/)).toHaveTextContent('Primero suena G, la referencia.');
   });
 

@@ -177,7 +177,7 @@ describe('lo que dura', () => {
     );
 
     const v = screen.getByTitle('Ahora dura la mitad: la otra mitad es su ii, que la prepara');
-    expect(v).toHaveClass('superficie-viva');
+    expect(v).toHaveClass('bg-brass/20');
     expect(v).toHaveTextContent('V · 4 → 2 pulsos');
     // Y sigue encendiéndose cuando suena.
     expect(v).toHaveAttribute('aria-current', 'true');
@@ -197,7 +197,7 @@ describe('lo que dura', () => {
     });
 
     expect(screen.getByTitle('Ahora dura la mitad que en lo que tocaste')).toHaveClass(
-      'superficie-viva',
+      'bg-brass/20',
     );
     expect(screen.getByTitle('Ahora dura el doble que en lo que tocaste')).toHaveTextContent(
       'I · 4 → 8 pulsos',
@@ -236,7 +236,7 @@ describe('lo que dura', () => {
       screen.getByTitle(
         'Comparte dos de sus tres notas y hace el mismo papel: cambia el color sin cambiar la función.',
       ),
-    ).toHaveClass('superficie-viva');
+    ).toHaveClass('bg-brass/20');
   });
 
   it('con lo mismo que duraba, se queda como estaba', () => {

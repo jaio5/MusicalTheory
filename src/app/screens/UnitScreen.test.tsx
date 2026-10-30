@@ -108,7 +108,7 @@ describe('cuando no se puede entrar', () => {
     pintar(profesional);
 
     expect(screen.getAllByText(/Grado Profesional/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Elemental —el lenguaje musical— son gratis/)).toBeInTheDocument();
+    expect(screen.getByText(/del Elemental son gratis/)).toBeInTheDocument();
   });
 
   it('una que el temario aun no ha abierto no ofrece pagar: se abre terminando la anterior', () => {
@@ -147,10 +147,16 @@ describe('cuando no se puede entrar', () => {
 });
 
 describe('la unidad abierta', () => {
-  it('se pinta con su titulo, su curso y su XP', () => {
+  // El XP ya no va en la cabecera: es un número que se lee en el camino, al
+  // compararlo con los otros, y aquí solo competía con el título (adr/0142).
+  it('se pinta con su titulo, su curso y la vuelta, sin el XP', () => {
     pintar(PRIMERA);
 
-    expect(screen.getByText(/XP$/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: findUnit(PRIMERA)!.unit.title }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/º de Elemental ·/)).toBeInTheDocument();
+    expect(screen.queryByText(/XP$/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Camino/ })).toBeInTheDocument();
   });
 
@@ -301,7 +307,7 @@ describe('una unidad de tocar', () => {
       await screen.findByRole('region', { name: 'La escala, nota a nota' }, LO_DIFERIDO),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Tócala' })).toHaveFocus();
-    expect(screen.getByText(/XP$/)).toBeInTheDocument();
+    // La escala empieza en la tónica: la de tocar sí lleva la barra.
     expect(screen.getByText(/Tonalidad:/)).toBeInTheDocument();
     // Sin preguntas: lo que hay es el mástil esperando a que suene algo.
     expect(screen.queryAllByRole('group').some((g) => g.tagName === 'FIELDSET')).toBe(false);
@@ -497,17 +503,61 @@ describe('lo que se falla', () => {
  * tonalidad que falta.
  */
 describe('lo que dice la barra de tonalidad', () => {
-  it('sin tonalidad, dice que va en Do mayor hasta que elijas otra', () => {
+  it('sin tonalidad, la barra dice que va en Do mayor, de partida', () => {
     render(<UnitScreen unitId={PRIMERA} />);
+    expect(screen.getByText(/C mayor, de partida/)).toBeInTheDocument();
+  });
+
+  it('debajo de la rueda dice lo que cambia al elegir otra', () => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('G'), mode: 'major' });
+    render(<UnitScreen unitId={PRIMERA} />);
+    expect(screen.getByText(/las preguntas hablan de otras notas/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * **La barra, solo donde la unidad escribe en tonalidad** (adr/0146). En un
+ * dictado rítmico decía «C mayor» de algo que no cambia con ella.
+ */
+describe('dónde sale la barra de tonalidad', () => {
+  function abiertaHasta(unitId: string): void {
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({ ...EMPTY_PROGRESS, done: UNIT_ORDER.slice(0, UNIT_ORDER.indexOf(unitId)) }),
+    );
+    useSessionStore.getState().actions.reset();
+  }
+
+  it('en la teoría del ritmo no sale', () => {
+    abiertaHasta('e1-ritmo');
+    pintar('e1-ritmo');
+
+    expect(screen.queryByText(/Tonalidad:/)).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Mientras no elijas otra, la unidad va en C mayor/),
+      screen.getByRole('heading', { level: 1, name: findUnit('e1-ritmo')!.unit.title }),
     ).toBeInTheDocument();
   });
 
-  it('con tonalidad, cuenta que se puede cambiar', () => {
-    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('G'), mode: 'major' });
-    render(<UnitScreen unitId={PRIMERA} />);
-    expect(screen.getByText(/Las preguntas se escriben con los acordes/)).toBeInTheDocument();
+  it('en el dictado rítmico tampoco', () => {
+    abiertaHasta('e1-oido-ritmo');
+    pintar('e1-oido-ritmo');
+
+    expect(screen.queryByText(/Tonalidad:/)).not.toBeInTheDocument();
+  });
+
+  it('en el oído de grados sí, y dice que suena en otra', () => {
+    abiertaHasta('e1-oido');
+    pintar('e1-oido');
+
+    expect(screen.getByText(/Tonalidad:/)).toBeInTheDocument();
+    expect(screen.getByText(/suena en otra/)).toBeInTheDocument();
+  });
+
+  it('en la de tocar, que se toca desde otra tónica', () => {
+    abiertaHasta('e1-escala');
+    pintar('e1-escala');
+
+    expect(screen.getByText(/se toca desde otra tónica/)).toBeInTheDocument();
   });
 });
 

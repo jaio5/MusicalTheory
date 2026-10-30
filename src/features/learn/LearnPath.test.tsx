@@ -18,13 +18,7 @@ import {
 } from '@core/music';
 
 import { LearnPath } from './LearnPath';
-import {
-  IconoDeUnidad,
-  NOMBRE_DEL_TIPO,
-  TIPOS,
-  cuantasDeCadaTipo,
-  cuantasUnidades,
-} from './TipoDeUnidad';
+import { IconoDeUnidad, NOMBRE_DEL_TIPO, cuantasHechas } from './TipoDeUnidad';
 
 /** Un instante cualquiera: el dominio lo pide por parámetro y aquí da igual cuál. */
 const CUANDO = '2026-09-24T10:00:00.000Z';
@@ -139,15 +133,20 @@ describe('El camino del temario', () => {
     expect(container.querySelectorAll('.halo-latón').length).toBe(1);
   });
 
-  it('la siguiente lleva su cartel de «aquí»', () => {
+  // Sin pastilla de «aquí» ni XP: la siguiente la marca su nodo, más grande
+  // (adr/0149).
+  it('la siguiente va en el nodo grande, sin pastilla ni XP', () => {
     pintar(tras([UNIT_ORDER[0]!]));
 
-    expect(screen.getByText(/aquí/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: nodo(UNIT_ORDER[1]!) })).toHaveClass('h-16');
+    expect(screen.queryByText(/^aquí$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\bXP\b/)).not.toBeInTheDocument();
   });
 
   /**
    * Y dice de qué va, **solo ella**: es la que se va a pulsar. En todas serían
-   * cuarenta párrafos y el camino dejaría de leerse como un camino.
+   * cuarenta párrafos y el camino dejaría de leerse como un camino. Solo para
+   * quien lo oye: a la vista, a 16 px, la fila crecía por encima del nodo.
    */
   it('la de «aquí» dice de qué va, y queda ligado a su nodo', () => {
     const siguiente = UNIT_ORDER[1]!;
@@ -157,6 +156,7 @@ describe('El camino del temario', () => {
     expect(screen.getByRole('button', { name: nodo(siguiente) })).toHaveAccessibleDescription(
       `${NOMBRE_DEL_TIPO[findUnit(siguiente)!.unit.kind]} ${resumen}`,
     );
+    expect(document.getElementById(`${siguiente}-resumen`)).toHaveClass('sr-only');
     // La primera ya está hecha y no lo repite: de ella solo se dice el tipo.
     expect(screen.queryByText(resumenDe(UNIT_ORDER[0]!))).not.toBeInTheDocument();
     expect(
@@ -289,12 +289,14 @@ describe('Tocar una unidad cerrada', () => {
   });
 });
 
-describe('La leyenda y el sendero', () => {
-  it('la leyenda explica los dos candados con palabras', () => {
+describe('El sendero', () => {
+  // La leyenda de iconos se fue: cada nodo dice su tipo al lado y lo cerrado
+  // dice qué lo abre al tocarlo (adr/0149).
+  it('sin leyenda de iconos antes del primer curso', () => {
     pintar();
 
-    expect(screen.getByText('Se abre terminando la anterior')).toBeInTheDocument();
-    expect(screen.getByText('Se abre con un plan')).toBeInTheDocument();
+    expect(screen.queryByText('Se abre terminando la anterior')).not.toBeInTheDocument();
+    expect(screen.queryByText('Se abre con un plan')).not.toBeInTheDocument();
   });
 
   /**
@@ -481,6 +483,17 @@ describe('Los cursos, plegados', () => {
     expect(bloque(findUnit(PROFESIONAL)!.course.id).open).toBe(true);
   });
 
+  // Con `py-8` siempre, cada curso plegado medía 112 px en ancho para una línea.
+  it('plegado lleva poco aire, y abierto el de separar su sendero', () => {
+    pintar();
+    const fila = (course: (typeof COURSES)[number]) =>
+      screen.getByText(course.title).closest('li')!;
+
+    expect(fila(COURSES[0]!)).toHaveClass('py-4', '@min-[48rem]:py-8');
+    expect(fila(COURSES[1]!)).toHaveClass('py-2');
+    expect(fila(COURSES[1]!).className).not.toMatch(/py-8/);
+  });
+
   it('con el temario hecho van todos plegados', () => {
     pintar(tras(UNIT_ORDER));
 
@@ -509,16 +522,45 @@ describe('Los cursos, plegados', () => {
     ).toBeInTheDocument();
   });
 
-  it('el rótulo de cada curso dice cuántas unidades trae y de qué tipo', () => {
+  // Decía también de qué tipo eran, diez veces en la pantalla; queda en «5 de 9»,
+  // con el título oculto para que diez controles no se llamen igual.
+  it('el rótulo de cada curso dice cuántas lleva, y de qué curso es', () => {
     pintar();
 
     for (const course of COURSES) {
       const rotulo = bloque(course.id).querySelector('summary')!;
-      expect(rotulo, course.id).toHaveTextContent(cuantasUnidades(course.units.length));
-      for (const { texto } of cuantasDeCadaTipo(course.units)) {
-        expect(rotulo, course.id).toHaveTextContent(texto);
-      }
+      expect(rotulo, course.id).toHaveTextContent(
+        `${course.title}: ${cuantasHechas(0, course.units.length)}`,
+      );
+      expect(rotulo, course.id).not.toHaveTextContent(/de teoría/);
     }
+  });
+
+  // El resumen del curso, solo en el abierto: diez párrafos eran un folleto.
+  it('el resumen se ve solo en el curso abierto, y sigue a quien lo abre', () => {
+    pintar();
+    const [primero, segundo] = COURSES;
+
+    expect(screen.getByText(primero!.summary)).toBeInTheDocument();
+    expect(screen.queryByText(segundo!.summary)).not.toBeInTheDocument();
+
+    const detalles = bloque(segundo!.id);
+    detalles.open = true;
+    fireEvent(detalles, new Event('toggle'));
+    expect(screen.getByText(segundo!.summary)).toBeInTheDocument();
+
+    detalles.open = false;
+    fireEvent(detalles, new Event('toggle'));
+    expect(screen.queryByText(segundo!.summary)).not.toBeInTheDocument();
+  });
+
+  // Y el rótulo del grado es un título sin caja: ni borde ni filo de latón.
+  it('el grado se nombra con un h2 sin caja', () => {
+    pintar();
+
+    const titulo = screen.getByRole('heading', { level: 2, name: 'Grado Elemental' });
+    expect(titulo.parentElement).toHaveAttribute('data-cabecera-del-grado');
+    expect(titulo.closest('[data-cabecera-del-grado]')!.className).not.toMatch(/border/);
   });
 
   it('las flechas no se meten en un curso plegado', () => {
@@ -534,8 +576,8 @@ describe('Los cursos, plegados', () => {
 });
 
 /**
- * Las de oído llevaban el libro de la teoría. Cada tipo con su icono, en el nodo
- * y en la leyenda, y con su nombre al lado para quien no lo distingue.
+ * Las de oído llevaban el libro de la teoría. Cada tipo con su icono en el nodo,
+ * y con su nombre al lado para quien no lo distingue.
  */
 describe('El tipo de cada unidad', () => {
   /** La primera unidad de un tipo, y el avance que la deja abierta y en «aquí». */
@@ -562,15 +604,6 @@ describe('El tipo de cada unidad', () => {
     const { container: teoria } = render(<IconoDeUnidad kind="theory" />);
 
     expect(oido.innerHTML).not.toBe(teoria.innerHTML);
-  });
-
-  it('la leyenda nombra los tres tipos', () => {
-    pintar();
-    const leyenda = screen.getByText('Se abre con un plan').closest('ul')!;
-
-    for (const kind of TIPOS) {
-      expect(within(leyenda).getByText(NOMBRE_DEL_TIPO[kind])).toBeInTheDocument();
-    }
   });
 });
 

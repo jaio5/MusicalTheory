@@ -91,7 +91,10 @@ describe('una unidad con teoría', () => {
       <UnidadPorMomentos unit={DE_TEORIA} teoria={<p>Lo que hay</p>} prueba={<p>Preguntas</p>} />,
     );
 
-    expect(screen.getByText(/Primero lo explico/)).toBeInTheDocument();
+    // La fila de momentos ya dice que a la teoría le siguen preguntas: la
+    // presentación no lo repite en una frase (adr/0146).
+    expect(screen.queryByText(/Primero lo explico/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/te pregunto/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
     expect(screen.getByText('Lo que hay')).toBeInTheDocument();
     expect(screen.queryByText('Preguntas')).not.toBeInTheDocument();

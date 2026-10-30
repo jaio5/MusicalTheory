@@ -113,7 +113,7 @@ export function UnitDone({
                 className="border-brass-bright bg-surface-raised border px-2 py-1 text-base"
               >
                 <span className="text-brass-bright">{badge.name}</span>
-                <span className="text-text-muted block text-xs">{badge.how}</span>
+                <span className="text-text-muted block text-base">{badge.how}</span>
               </li>
             ))}
           </ul>

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS } from '@core/billing';
 import { AccountProvider } from '@state/account';
+import { useSessionStore } from '@state/session-store';
 
 import { AppShell } from './AppShell';
 
@@ -60,11 +61,11 @@ vi.mock('next-auth/react', () => ({
  * espectro en el afinador sería gastar batería por gusto.
  */
 
-function pintar(pathname = '/aprender', beta = false) {
+function pintar(pathname = '/aprender') {
   ruta.mockReturnValue(pathname);
   return render(
     <AccountProvider account={ANONYMOUS} accounts={false}>
-      <AppShell beta={beta}>
+      <AppShell>
         <p>El contenido</p>
       </AppShell>
     </AccountProvider>,
@@ -73,6 +74,7 @@ function pintar(pathname = '/aprender', beta = false) {
 
 beforeEach(() => {
   localStorage.clear();
+  useSessionStore.getState().actions.setListening('idle');
 });
 
 /**
@@ -109,7 +111,7 @@ describe('el marco', () => {
   });
 
   it('tiene el boton de escuchar, el tema y la vuelta a la portada', () => {
-    pintar();
+    pintar('/componer');
 
     expect(screen.getByRole('button', { name: /Escuchar la guitarra/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cambiar al tema/ })).toBeInTheDocument();
@@ -125,7 +127,7 @@ describe('el marco', () => {
    * letra del navegador al doble—, la barra envuelve en vez de recortar.
    */
   it('a 390 deja sitio al boton de la cuenta, y si no cabe envuelve', () => {
-    pintar();
+    pintar('/componer');
 
     const nombre = screen.getByText('Caos ordenado');
     const marca = nombre.closest('a')!;
@@ -149,26 +151,54 @@ describe('el marco', () => {
  * la barra lleva la pastilla dentro**, y lo pregunta a la pastilla y no a un
  * estado copiado.
  */
-describe('el aviso de version de prueba', () => {
-  /**
-   * La barra está medida al píxel por debajo de 1280, así que el rótulo solo
-   * aparece cuando la caja mide 80 rem, y no se pulsa ni lo busca el recorrido.
-   */
-  it('sale solo donde sobra sitio, sin ocupar alto ni pulsarse', () => {
-    pintar('/aprender', true);
+/**
+ * **El micro, solo donde se escucha** (adr/0147): componer, afinar y las
+ * unidades que se tocan. En el resto era un botón que encendía algo que nadie iba
+ * a usar.
+ */
+describe('el micro en la barra', () => {
+  const micro = () => screen.queryByRole('button', { name: /Escuchar la guitarra/ });
 
-    const rotulo = screen.getByText('Versión de prueba');
-    expect(rotulo.className).toMatch(/(^| )hidden( |$)/);
-    expect(rotulo.className).toContain('@min-[80rem]:inline-flex');
-    expect(rotulo).toHaveAttribute('title', expect.stringMatching(/beta/));
-    expect(rotulo.closest('a, button, [data-tour]')).toBeNull();
-    expect(rotulo.closest('header')).not.toBeNull();
+  it.each(['/componer', '/afinar', '/aprender/e1-escala'])('sale en %s', (donde) => {
+    pintar(donde);
+    expect(micro()).toBeInTheDocument();
   });
 
-  it('con BETA=0 no está', () => {
-    pintar('/aprender', false);
+  // Las de oído suenan, pero se contestan pulsando: no abren el micro.
+  it.each([
+    '/aprender',
+    '/aprender/e1-grados',
+    '/aprender/e1-oido-ritmo',
+    '/aprender/no-existe',
+    '/aprender/repaso',
+    '/profesor',
+    '/planes',
+    '/cuenta',
+    '/privacidad',
+  ])('no sale en %s', (donde) => {
+    pintar(donde);
+    expect(micro()).not.toBeInTheDocument();
+  });
 
-    expect(screen.queryByText('Versión de prueba')).not.toBeInTheDocument();
+  /**
+   * El micro es uno y sobrevive a navegar (adr/0079): abierto en componer y
+   * con la vista en los planes, sigue escuchando, y tiene que poder cerrarse.
+   */
+  it.each(['listening', 'requesting'] as const)(
+    'mientras está %s, sale en cualquier pantalla',
+    (estado) => {
+      useSessionStore.getState().actions.setListening(estado);
+      pintar('/planes');
+      expect(
+        screen.getByRole('button', { name: /dejar de escuchar|escuchar la guitarra/i }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  // Que es una versión de prueba se dice en el pie de la portada y en la cuenta.
+  it('y la barra ya no dice que es una versión de prueba', () => {
+    pintar('/componer');
+    expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
   });
 });
 

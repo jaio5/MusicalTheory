@@ -18,7 +18,9 @@ describe('como funciona el repaso', () => {
     render(<ComoFuncionaElRepaso />);
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByText(`Acertada ${MASTERED_HITS} veces seguidas, sale`)).toBeInTheDocument();
+    // Renglones sobre el fondo, no tarjetas (adr/0142).
+    expect(document.querySelector('.superficie')).toBeNull();
+    expect(screen.getByText(`Acertada ${MASTERED_HITS} veces seguidas, sale.`)).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`caben ${REVIEW_LIMIT}`))).toBeInTheDocument();
   });
 });

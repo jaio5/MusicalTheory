@@ -146,9 +146,8 @@ export function EnEsteNavegador() {
           onChange={(evento) => void abrirCopia(evento)}
         />
       </div>
-      <p className="text-text-muted text-xs">
-        El MIDI se abre en cualquier programa de música. La copia se vuelve a abrir aquí, con las
-        partes y todo lo que lleva la canción.
+      <p className="text-text-muted">
+        El MIDI se abre en cualquier programa de música; la copia, aquí.
       </p>
       <Aviso mensaje={error} />
       <Aviso mensaje={hecho} tono="hecho" />

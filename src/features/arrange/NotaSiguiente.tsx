@@ -101,7 +101,7 @@ export function NotaSiguiente({
         ))}
       </ul>
       {siguiente.notes[0] !== undefined && (
-        <p className="text-text-muted mt-2 text-xs">{siguiente.notes[0].why}</p>
+        <p className="text-text-muted mt-2">{siguiente.notes[0].why}</p>
       )}
     </section>
   );

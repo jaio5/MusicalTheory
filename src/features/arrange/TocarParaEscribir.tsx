@@ -147,9 +147,7 @@ export function TocarParaEscribir({
       <div className="flex h-full min-h-0 flex-col overflow-y-auto">
         <div className="my-auto">
           <Vacio icono={<IconoMicro />} titulo="Elige una tonalidad y toca">
-            Lo que toques se escribe en grados sobre la tonalidad que tengas puesta, así que hace
-            falta saber cuál es antes de empezar. Si solo quieres guardar el sonido, elige «Solo
-            grabar» abajo.
+            Lo que toques se escribe sobre la tonalidad. Para guardar solo el sonido, «Solo grabar».
           </Vacio>
           <div className="mt-4 flex justify-center">
             <Button onClick={() => setPapel('solo-grabar')} variant="quiet">
@@ -332,11 +330,9 @@ export function TocarParaEscribir({
           <p className="rotulo">{PAPELES_DE_TOMA[papel].name}</p>
         ) : (
           <div className="flex flex-col items-center gap-2">
-            {/* El rótulo se ve y el grupo lo lleva de nombre: el lector lo oye una
-                vez, al entrar en el grupo. */}
-            <p className="rotulo mb-1 text-center" aria-hidden="true">
-              Qué vas a tocar
-            </p>
+            {/* **Sin rótulo a la vista**: «Rítmica, Punteo, Solo grabar» se
+                explica solo, y la frase de debajo dice qué apunta cada uno. El
+                grupo lo sigue llevando de nombre para el lector (adr/0142). */}
             {/* **Un segmentado y no tres botones.** La elegida iba en latón
                 macizo, el mismo que «Tocar» justo debajo, y no se sabía cuál de
                 los dos se pulsaba para empezar: elegir un papel dice «está
@@ -359,10 +355,14 @@ export function TocarParaEscribir({
             el pulso: la rejilla sigue sabiendo dónde cae cada compás. Solo
             grabar no lleva clic, así que ahí no se enseña. */}
         {/* El clic y el botón, juntos en una caja: se explican con la misma
-            frase. Mide lo mismo que sueltos, con el mismo hueco entre ellos. */}
+            frase. Mide lo mismo que sueltos, con el mismo hueco entre ellos.
+
+            **El volumen va pegado a «Con clic», sin rótulo propio**: son el mismo
+            mando —si suena y cuánto— y con su frase al lado eran dos cosas que
+            leer antes de «Tocar». El nombre lo lleva el deslizador. */}
         <div className="flex flex-col items-center gap-4">
           {!soloGrabar && (
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div role="group" aria-label="El clic" className="flex items-center gap-2">
               <Chip
                 tone="quiet"
                 tamano="compacto"
@@ -373,21 +373,19 @@ export function TocarParaEscribir({
                 {clicCallado ? <IconoParar /> : <IconoSonar />}
                 {clicCallado ? 'Sin clic' : 'Con clic'}
               </Chip>
-              <label className="text-text-muted flex items-center gap-2">
-                Volumen del clic
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={Math.round((clicCallado ? 0 : volumenDelClic) * 100)}
-                  onChange={(event) => claqueta.ponerVolumen(Number(event.target.value) / 100)}
-                  aria-valuetext={
-                    clicCallado ? 'Sin clic' : `${Math.round(volumenDelClic * 100)} por ciento`
-                  }
-                  className="accent-brass min-h-tap w-32"
-                />
-              </label>
+              <input
+                type="range"
+                aria-label="Volumen del clic"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round((clicCallado ? 0 : volumenDelClic) * 100)}
+                onChange={(event) => claqueta.ponerVolumen(Number(event.target.value) / 100)}
+                aria-valuetext={
+                  clicCallado ? 'Sin clic' : `${Math.round(volumenDelClic * 100)} por ciento`
+                }
+                className="accent-brass min-h-tap w-28"
+              />
             </div>
           )}
 
@@ -498,7 +496,7 @@ export function TocarParaEscribir({
                 {papel === 'ritmica' ? (acordeOido ?? '—') : (notaOida ?? '—')}
               </p>
             )}
-            <p className="text-text-muted font-mono text-xs">
+            <p className="text-text-muted tabular-nums">
               {soloGrabar
                 ? 'grabando el sonido'
                 : papel === 'ritmica'
@@ -514,7 +512,7 @@ export function TocarParaEscribir({
             <p className="text-text-muted max-w-prose">
               {soloGrabar || activeKey === null
                 ? 'Al parar, la toma se queda aquí para oírla y descargarla. No se escribe nada en la canción.'
-                : `Toca en ${keyName(activeKey.tonic, activeKey.mode)}. Al parar, esto entra en la canción como una parte y se puede seguir por bloques o en la partitura.`}
+                : `Toca en ${keyName(activeKey.tonic, activeKey.mode)}. Al parar, esto entra en la canción.`}
             </p>
           </div>
         ) : null}
@@ -578,22 +576,16 @@ export function TocarParaEscribir({
           </div>
         )}
 
-        {/* **Lo que explica va después de lo que ha pasado.** Iba entre el
-            botón y la toma, y al parar empujaba «Lo que sonó de verdad» por
-            debajo del pliegue: lo que acababa de pasar quedaba fuera de la vista
-            detrás de cómo se graba, que ya se sabía. */}
+        {/* **Lo que explica va después de lo que ha pasado**, y en una línea. Era
+            un párrafo de cuarenta y cinco palabras sobre tomas separadas que ya
+            dice el segmentado de arriba, y una línea más de que el sonido no
+            sale del equipo, que se dice en la portada y en la privacidad
+            (adr/0142). */}
         {!tocando && (
           <p className="text-text-muted max-w-prose">
             {soloGrabar
-              ? 'Se abre el micro y se graba el sonido, sin apuntar nada. Al parar, la toma se queda aquí para oírla y descargarla, y la canción no cambia.'
-              : 'Se abre el micro, se graba el sonido y se apunta lo que suena. Al parar, lo tocado entra en la canción. Se graba en tomas separadas —primero la rítmica, que son los acordes, y luego el punteo, que es la melodía— para que cada una la lea el motor que sabe hacerla.'}
-          </p>
-        )}
-
-        {!tocando && toma === null && (
-          <p className="text-text-muted flex items-center gap-1 text-xs">
-            <IconoSonar />
-            El sonido no sale de tu equipo.
+              ? 'Se graba el sonido, sin apuntar nada: la canción no cambia.'
+              : 'Al parar, lo tocado entra en la canción.'}
           </p>
         )}
       </div>

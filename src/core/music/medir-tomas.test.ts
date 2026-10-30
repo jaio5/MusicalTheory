@@ -8,6 +8,7 @@ import {
   etiquetaDelNombre,
   leerEtiquetas,
   medirToma,
+  mismoAcordeCon,
   nombreSinExtension,
   porcentaje,
   recuentoPor,
@@ -91,14 +92,46 @@ describe('etiquetas.csv', () => {
     );
   });
 
+  it('lee los acordes con sus segundos, la forma de un banco ajeno y el conjunto', () => {
+    const etiquetas = leerEtiquetas(
+      'fichero;guitarra;micro;acordes;forma;tonalidad;conjunto\n' +
+        '00_BN1_comp_mic.wav;gs-00;u87;D#@0-7.442 G#m7@7.442-11.2;acompañamiento;Eb;ciego\n' +
+        '01_x_solo_mix.wav;gs-01;pastilla;C@0-2;punteo;;ajuste\n',
+    );
+    const comp = etiquetas.get('00_BN1_comp_mic')!;
+    expect(comp.acordes.map((a) => a.symbol)).toEqual(['D#', 'G#m7']);
+    expect(comp.tramos).toEqual([
+      { desde: 0, hasta: 7.442 },
+      { desde: 7.442, hasta: 11.2 },
+    ]);
+    expect(comp).toMatchObject({ forma: 'acompañamiento', conjunto: 'ciego' });
+    expect(etiquetas.get('01_x_solo_mix')).toMatchObject({ forma: 'punteo', conjunto: 'ajuste' });
+    // Sin tiempos ni conjunto, ni lo uno ni lo otro: se mide por orden y es de ajuste.
+    const propia = leerEtiquetas('fichero,guitarra,micro,acordes\nx,g,m,C G\n').get('x')!;
+    expect(propia.tramos).toBeUndefined();
+    expect(propia.conjunto).toBeUndefined();
+  });
+
   it('sin nada, no hay etiquetas', () => {
     expect(leerEtiquetas('\n# nada\n').size).toBe(0);
   });
 
   it('dice qué está mal y en qué línea', () => {
     expect(() => leerEtiquetas('fichero,guitarra,acordes\n')).toThrow(/falta la columna «micro»/);
-    expect(() => leerEtiquetas('fichero,guitarra,micro,acordes,forma\nx,g,m,C,punteo\n')).toThrow(
-      /línea 2: la forma es «rasgueo» o «arpegio»/,
+    expect(() => leerEtiquetas('fichero,guitarra,micro,acordes,forma\nx,g,m,C,tapping\n')).toThrow(
+      /línea 2: la forma es «rasgueo», «arpegio», «acompañamiento», «punteo», no «tapping»/,
+    );
+    expect(() =>
+      leerEtiquetas('fichero,guitarra,micro,acordes,conjunto\nx,g,m,C,secreto\n'),
+    ).toThrow(/línea 2: el conjunto es «ajuste» o «ciego», no «secreto»/);
+    expect(() => leerEtiquetas('fichero,guitarra,micro,acordes\nx,g,m,C@0-1 G\n')).toThrow(
+      /o todos los acordes llevan tiempo/,
+    );
+    expect(() => leerEtiquetas('fichero,guitarra,micro,acordes\nx,g,m,C@2-1\n')).toThrow(
+      /«C@2-1» acaba antes de empezar/,
+    );
+    expect(() => leerEtiquetas('fichero,guitarra,micro,acordes\nx,g,m,H@0-1\n')).toThrow(
+      /«H» no es un acorde/,
     );
     expect(() => leerEtiquetas('fichero,guitarra,micro,acordes,tonalidad\nx,g,m,C,G7\n')).toThrow(
       /«G7» no es una tonalidad/,
@@ -181,6 +214,27 @@ describe('medir una toma', () => {
   it('sin nada escrito, todo perdido; sin nada tocado, todo colado', () => {
     expect(medirToma(tocar('D'), [])).toMatchObject({ tocados: 1, acertados: 0, escritos: 0 });
     expect(medirToma([], [oido('D')])).toMatchObject({ tocados: 0, seguroYFalso: 1 });
+  });
+});
+
+describe('medir por tríada', () => {
+  it('una séptima o una tensión sobre la misma tríada vale; otra tríada no', () => {
+    const exacto = medirToma(tocar('G', 'Am', 'Bm7b5'), [oido('G7'), oido('Am7'), oido('Bdim')]);
+    expect(exacto.acertados).toBe(0);
+    const triada = medirToma(
+      tocar('G', 'Am', 'Bm7b5'),
+      [oido('G7'), oido('Am7'), oido('Bdim')],
+      'sharp',
+      'triada',
+    );
+    expect(triada.acertados).toBe(3);
+    expect(medirToma(tocar('G'), [oido('Gm')], 'sharp', 'triada').acertados).toBe(0);
+  });
+
+  it('sin tríada, compara las notas', () => {
+    expect(mismoAcordeCon('triada', acorde('C5'), acorde('C5'))).toBe(true);
+    expect(mismoAcordeCon('triada', acorde('C5'), acorde('C'))).toBe(false);
+    expect(mismoAcordeCon('exacto', acorde('C'), acorde('C'))).toBe(true);
   });
 });
 

@@ -21,14 +21,7 @@ import {
   type Unit,
 } from '@core/music';
 
-import {
-  IconoDeUnidad,
-  NOMBRE_DEL_TIPO,
-  TIPOS,
-  cuantasDeCadaTipo,
-  cuantasHechas,
-  cuantasUnidades,
-} from './TipoDeUnidad';
+import { IconoDeUnidad, NOMBRE_DEL_TIPO, cuantasHechas } from './TipoDeUnidad';
 
 /**
  * El plan que abre el Grado Profesional, por su nombre de verdad.
@@ -67,7 +60,7 @@ const MITAD_NODO_AQUI = 32;
  *
  * El camino resuelve las dos cosas con la misma pieza: los nodos van en zigzag
  * —así se lee como un recorrido y no como una tabla—, el que toca es más grande y
- * lleva su cartel, y lo bloqueado se atenúa hasta quedar de fondo.
+ * brilla, y lo bloqueado se atenúa hasta quedar de fondo.
  *
  * Cuatro estados y no dos, y esto es lo que la lista no distinguía: **el candado
  * del temario y el candado del plan no se abren igual**. Uno se abre terminando la
@@ -90,7 +83,7 @@ export function LearnPath({
   readonly active: string | null;
   readonly onPick: (unitId: string) => void;
 }) {
-  // La siguiente del temario, que es la que lleva el cartel de «aquí». Se calcula
+  // La siguiente del temario, la de «aquí», que lleva el nodo grande. Se calcula
   // una vez y no por nodo: es la misma para todos.
   const siguiente = nextUnit(progress);
   // La unidad cerrada que se acaba de tocar, para decir debajo qué la abre. Una
@@ -101,7 +94,7 @@ export function LearnPath({
     **Abierto, solo el curso por el que vas.** Con cuarenta unidades el camino ya
     era largo; con el doble, quien va por el sexto curso bajaba por sesenta nodos
     hechos para llegar a su sitio, y quien empieza veía setenta candados. Cada
-    curso es ahora un bloque con su cartel —título, de qué va, cuántas llevas— y
+    curso es ahora un bloque con su cartel —el anillo, el título y cuántas llevas— y
     sus unidades plegadas debajo, en un `ui/Disclosure` que empuja y no flota: el
     camino no es una barra encima de una caja que crece, es la propia columna que
     se desplaza, así que abrir un curso alarga la columna y no tapa nada.
@@ -111,6 +104,28 @@ export function LearnPath({
     está. Sin ninguna de las dos el temario está hecho, y van todos plegados.
   */
   const cursoAbierto = findUnit(active ?? siguiente ?? '')?.course.id ?? null;
+
+  /*
+    Los cursos que están abiertos ahora, para enseñar su resumen y no el de los
+    demás. Lo dice el propio desplegable (`onAbrirse`), que avisa al montar y al
+    cambiar: quien abre otro curso con la mano ve también de qué va. Devuelve el
+    mismo conjunto si no cambia nada, porque el aviso llega en cada pintado.
+  */
+  const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(() => new Set());
+  function alAbrirse(courseId: string, abierto: boolean): void {
+    setAbiertos((antes) => {
+      if (antes.has(courseId) === abierto) {
+        return antes;
+      }
+      const despues = new Set(antes);
+      if (abierto) {
+        despues.add(courseId);
+      } else {
+        despues.delete(courseId);
+      }
+      return despues;
+    });
+  }
 
   /*
     **Y el camino baja solo hasta él, una vez, al entrar.** Abrir el curso por el
@@ -201,53 +216,24 @@ export function LearnPath({
           sobre la caja, porque al lado va la columna de la meta y la ventana no
           sabe cuánto deja. */}
       <div className="@min-[48rem]:px-margen mx-auto w-full max-w-2xl @min-[48rem]:max-w-[110rem] @min-[64rem]:[--amplitud:1.5] @min-[80rem]:[--amplitud:2]">
-        {/* La leyenda de los iconos del nodo. Los candados se distinguían solo en
-            el `title`, que en una pantalla táctil no existe, y con el nombre del
-            nodo a un lado nada decía qué era cada icono. Los mismos iconos que
-            los nodos, a la vista y antes del primero: primero qué se hace en
-            cada unidad y después qué la abre. */}
-        <ul className="text-text-muted flex flex-wrap gap-x-4 gap-y-1 px-3 pt-3 text-xs">
-          {TIPOS.map((kind) => (
-            <li key={kind} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="[&_svg]:size-4">
-                <IconoDeUnidad kind={kind} />
-              </span>
-              {NOMBRE_DEL_TIPO[kind]}
-            </li>
-          ))}
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="[&_svg]:size-4">
-              <IconoCandado />
-            </span>
-            Se abre terminando la anterior
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="[&_svg]:size-4">
-              <IconoLlave />
-            </span>
-            Se abre con un plan
-          </li>
-        </ul>
-
+        {/* **Sin leyenda de iconos.** La había —los tres tipos y los dos
+            candados— y era una línea de 12 px antes del primer curso que
+            explicaba lo que cada nodo ya dice: cada uno lleva su tipo escrito al
+            lado y su nombre accesible, y lo cerrado dice qué lo abre al tocarlo
+            (adr/0149). */}
         {GRADES.map((grade) => (
           <section key={grade.id} aria-label={grade.name}>
-            {/* La cabecera se queda pegada arriba mientras recorres el grado, y
-              lleva un filo de latón: es el rótulo de la sección, no una fila
-              más de la lista.
-
-              **Con el mismo sangrado que las tarjetas.** Iba de lado a lado de la
-              columna y las tarjetas doce píxeles más adentro, así que los bordes
-              no casaban por ningún lado y la franja parecía de otra pantalla.
-              El sangrado lo pone una caja del color del fondo, y no un margen,
-              porque es pegajosa: con margen, las tarjetas que pasan por debajo
-              asomarían por los dos lados. */}
-            <div className="bg-background sticky top-0 z-10 px-3 pt-3" data-cabecera-del-grado>
-              <div className="bg-surface-raised border-border rounded-md border px-4 py-2.5">
-                <div className="border-brass-dim border-l-2 pl-3">
-                  <h2 className="titulo-apartado">{grade.name}</h2>
-                  <p className="text-text-muted text-xs">{grade.summary}</p>
-                </div>
-              </div>
+            {/* La cabecera se queda pegada arriba mientras recorres el grado.
+                **Un `h2` y nada más**: era una caja con borde, un filo de latón y
+                la frase del grado a 12 px, el rótulo con más chapa de la
+                pantalla para decir dos palabras (adr/0142). El fondo es el de la
+                columna, porque es pegajosa: sin él, los cursos que pasan por
+                debajo se verían a través. */}
+            <div
+              className="bg-background sticky top-0 z-10 px-3 pt-4 pb-2 @min-[48rem]:px-0"
+              data-cabecera-del-grado
+            >
+              <h2 className="titulo-apartado">{grade.name}</h2>
             </div>
 
             <ol>
@@ -261,24 +247,27 @@ export function LearnPath({
                   <li
                     key={course.id}
                     data-curso={course.id}
-                    className="px-3 py-4 @min-[48rem]:grid @min-[48rem]:grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)] @min-[48rem]:items-start @min-[48rem]:gap-x-[clamp(2rem,4vw,5rem)] @min-[48rem]:px-0 @min-[48rem]:py-8"
+                    // **El aire, según esté abierto.** Plegado es una línea —el
+                    // anillo, el título y «0 de 7 hechas»— y con los 32 px de
+                    // arriba y abajo de antes cada curso medía 112 px en ancho:
+                    // diez cursos plegados eran más aire que camino. Abierto sí
+                    // los lleva, que separan su sendero del curso de al lado.
+                    className={`px-3 @min-[48rem]:grid @min-[48rem]:grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)] @min-[48rem]:items-start @min-[48rem]:gap-x-[clamp(2rem,4vw,5rem)] @min-[48rem]:px-0 ${abiertos.has(course.id) ? 'py-4 @min-[48rem]:py-8' : 'py-2'}`}
                   >
-                    {/* El curso es una parada del camino, no un encabezado: tarjeta
-                      con su anillo de avance, para saber de un vistazo cuánto te
-                      queda de este tramo antes de meterte en él. */}
-                    {/* Pegado debajo de la cabecera del grado mientras se bajan sus
-                        unidades: es el cartel del tramo por el que vas. */}
-                    <div
-                      className={`flex items-center gap-3 p-3 @min-[48rem]:sticky @min-[48rem]:top-20 ${
-                        hechas > 0 && !terminado ? 'superficie-viva' : 'superficie'
-                      }`}
-                    >
-                      {/* **El anillo lleva el número del curso, y el avance va en
-                          palabras al lado.** Llevaba el tanto por ciento dentro, y
-                          «56» no dice cuánto falta: «5 de 9» sí, y aguanta igual
-                          un curso de tres unidades que uno de doce. El anillo se
-                          queda con lo que se ve de lejos —cuánto de la vuelta está
-                          hecho— y con la marca de terminado. */}
+                    {/* El cartel del curso: el anillo, el título y, **solo con el
+                        curso abierto**, de qué va. Era una tarjeta con su relieve y
+                        su resumen siempre a la vista: diez tarjetas con diez
+                        párrafos, y el camino se leía como un folleto. Ahora es una
+                        línea sobre el fondo, y el resumen sale donde se está
+                        mirando (adr/0149).
+
+                        Pegado debajo de la cabecera del grado mientras se bajan
+                        sus unidades: es el cartel del tramo por el que vas. */}
+                    <div className="flex items-start gap-3 @min-[48rem]:sticky @min-[48rem]:top-14">
+                      {/* **El anillo lleva el número del curso**, y el avance va
+                          en palabras en el rótulo de abajo: «5 de 9» dice cuánto
+                          falta y el tanto por ciento no. El anillo se queda con
+                          lo que se ve de lejos y con la marca de terminado. */}
                       <ProgressRing
                         part={hechas / total}
                         size={48}
@@ -293,21 +282,36 @@ export function LearnPath({
                         </span>
                       </ProgressRing>
 
-                      <div className="min-w-0">
-                        <p className="rotulo tabular-nums">{cuantasHechas(hechas, total)}</p>
+                      <div className="min-w-0 pt-2.5">
                         <h3 className="text-text text-base">{course.title}</h3>
-                        <p className="text-text-muted mt-0.5 text-xs">{course.summary}</p>
+                        {/* Apartado del muñeco por debajo de `lg`: flota abajo a
+                            la derecha y, a 390, tapaba el final de cada renglón del
+                            resumen al llegar. Los 64 px del muñeco más su margen;
+                            desde `lg` lo aparta la columna (`PathScreen`). */}
+                        {abiertos.has(course.id) && (
+                          <p className="text-text-muted mt-1 max-lg:pr-[4.5rem]">
+                            {course.summary}
+                          </p>
+                        )}
                       </div>
                     </div>
 
                     {/* **Las unidades, plegadas debajo del cartel**, y el rótulo
-                        dice qué hay dentro antes de abrirlo: cuántas y de qué
-                        tipo. Es lo que decide si abrir un curso que no es el
-                        tuyo —«dos con la guitarra» pide tenerla a mano—. */}
+                        dice cuántas llevas: «5 de 9 hechas». Decía también de
+                        qué tipo eran —«7 de teoría · 1 de oído»—, diez veces en
+                        la pantalla; el tipo se ve en cada nodo al abrirlo. El
+                        título va oculto en el rótulo para quien lo oye: sin él,
+                        diez controles se llamarían igual. */}
                     <Disclosure
                       abierto={course.id === cursoAbierto}
+                      onAbrirse={(abierto) => alAbrirse(course.id, abierto)}
                       className="mt-1 @min-[48rem]:mt-0"
-                      summary={<QueHayDentro units={course.units} />}
+                      summary={
+                        <>
+                          <span className="sr-only">{course.title}: </span>
+                          <span className="tabular-nums">{cuantasHechas(hechas, total)}</span>
+                        </>
+                      }
                     >
                       <ul className="mt-2 flex flex-col items-start">
                         {course.units.map((unit, index) => {
@@ -535,33 +539,6 @@ function Tramo({
   );
 }
 
-/**
- * El rótulo del curso plegado: cuántas unidades y de qué tipo, con su icono.
- *
- * Con palabras al lado de cada icono y no solo el dibujo con su número: el
- * rótulo de un `<details>` es lo que el lector de pantalla dice del control, y
- * tres iconos mudos con un «5», un «2» y un «2» no dicen nada. A 360 px las
- * piezas bajan de línea enteras, sin partir «2 de oído» por la mitad.
- */
-function QueHayDentro({ units }: { readonly units: readonly Unit[] }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-      <span className="text-text">{cuantasUnidades(units.length)}</span>
-      {cuantasDeCadaTipo(units).map(({ kind, texto }, indice) => (
-        <span key={kind} className="inline-flex items-center gap-1 whitespace-nowrap">
-          {/* La pausa que a la vista dan los huecos, para el lector de pantalla:
-              sin ella lee «5 unidades 2 de teoría 1 de oído» de un tirón. */}
-          <span className="sr-only">{indice === 0 ? ':' : ','}</span>
-          <span aria-hidden="true" className="[&_svg]:size-4">
-            <IconoDeUnidad kind={kind} />
-          </span>
-          {texto}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 /** Lo que dice el lector de pantalla de cada estado, después del título. */
 const COMO_SE_LEE: Readonly<Record<UnitAccess, string>> = {
   hecha: ', superada',
@@ -690,35 +667,30 @@ function UnitNode({
           >
             {unit.title}
           </p>
-          <p className="text-text-muted flex flex-wrap items-center gap-x-2 text-xs">
-            {here && (
-              <span className="border-brass-bright text-brass-bright rounded-full border px-2 py-0.5">
-                aquí
-              </span>
-            )}
-            {/* El tipo con su icono pequeño también aquí: en el nodo lo tapan el
-                candado o la marca de hecha, y es justo en lo cerrado donde se
-                mira qué viene. */}
+          {/* El tipo con su icono pequeño también aquí: en el nodo lo tapan el
+              candado o la marca de hecha, y es justo en lo cerrado donde se mira
+              qué viene. **Sin los XP ni la pastilla de «aquí»**: veinte puntos
+              en cada unidad no deciden nada, y la de «aquí» ya la marca su
+              anillo, más grande y encendido (adr/0149). Al cuerpo: el título y
+              esta línea miden lo que el nodo, y si la fila fuera más alta el
+              tramo que baja a la siguiente se despegaría. */}
+          <p className="text-text-muted flex flex-wrap items-center gap-x-2">
             <span id={idTipo} className="inline-flex items-center gap-1">
-              <span aria-hidden="true" className="[&_svg]:size-3.5">
+              <span aria-hidden="true" className="[&_svg]:size-4">
                 <IconoDeUnidad kind={unit.kind} />
               </span>
               {NOMBRE_DEL_TIPO[unit.kind]}
             </span>
-            <span>· {unit.xp} XP</span>
             {cracked && <span className="text-oxblood-bright">· para repasar</span>}
           </p>
-          {/* **De qué va, solo en la de «aquí».** Es la que se va a pulsar, y
-              saber de antemano qué trae es lo que convence de entrar. En todas
-              serían cuarenta párrafos y el camino dejaría de leerse como un
-              camino. Dos líneas como mucho: más alto que el nodo, la fila se
-              separa del tramo que baja a la siguiente; el resumen entero está
-              en la presentación de la unidad y, para el lector, en la
-              descripción del nodo. */}
+          {/* **De qué va, solo en la de «aquí», y solo para quien lo oye.** Se
+              veía en dos renglones a 12 px; a 16 la fila crecía por encima del
+              nodo y el tramo se despegaba. A la vista lo dice el resumen del
+              curso, abierto justo encima, y la presentación de la unidad. */}
           {here && (
-            <p id={idResumen} className="text-text-muted mt-1 line-clamp-2 max-w-prose text-xs">
+            <span id={idResumen} className="sr-only">
               {resumenDe(unit.id)}
-            </p>
+            </span>
           )}
         </div>
       </div>
@@ -726,7 +698,7 @@ function UnitNode({
       {/* Lo que abre esta unidad, en una línea visible. Solo la de la unidad
           tocada, y alineada con el texto del nodo y no con el círculo. */}
       {explained && !entrable && (
-        <p id={idAviso} className="text-text-muted mt-1 pl-14 text-xs">
+        <p id={idAviso} className="text-text-muted mt-1 pl-14">
           {access === 'por-plan' ? (
             <>
               Se abre con el plan {PLAN_DEL_PROFESIONAL} ·{' '}

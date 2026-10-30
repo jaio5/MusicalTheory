@@ -100,8 +100,10 @@ describe('los tres momentos', () => {
   it('empieza por la presentación, sin teoría ni preguntas a la vista', () => {
     pintarUnidad();
 
-    expect(screen.getByRole('heading', { level: 2, name: GRADOS.title })).toBeInTheDocument();
+    // El título lo pone la cabecera de la pantalla; aquí, de qué va y el botón.
+    expect(screen.getByText(presentacionDe(GRADOS.id).resumen)).toBeInTheDocument();
     expect(screen.getByText(presentacionDe(GRADOS.id).contenidos[0]!)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeInTheDocument();
     expect(screen.queryByText(notas().points[0]!)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Compruébalo' })).not.toBeInTheDocument();
   });

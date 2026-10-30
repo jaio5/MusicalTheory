@@ -55,9 +55,8 @@ export function CorregirAcorde({
           <span className="text-text-muted ml-2 text-xs font-normal">quedan {cuantos}</span>
         )}
       </h3>
-      <p className="text-text-muted mt-1 text-xs">
-        Apunté {resolveDegree(tonic, mode, enDuda.degree).symbol} en {donde}, el recuadrado, y
-        estuve a punto de decir otra cosa.
+      <p className="text-text-muted mt-1">
+        Apunté {resolveDegree(tonic, mode, enDuda.degree).symbol} en {donde}, el recuadrado.
       </p>
       <ul className="mt-2 flex flex-wrap gap-1">
         {enDuda.alternatives.map((otro) => (

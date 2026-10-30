@@ -160,16 +160,16 @@ export function ForgottenForm({ vale, request = defaultRequest }: ForgottenFormP
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
+          {/* Que no coinciden se dice en su campo, como cualquier otro error:
+              en un párrafo suelto a 12 px no quedaba unido a nada (adr/0142). */}
           <TextField
             label="Otra vez, para comprobarla"
             type="password"
             autoComplete="new-password"
+            error={repetida !== '' && !coinciden ? 'Las dos no son la misma.' : undefined}
             value={repetida}
             onChange={(event) => setRepetida(event.target.value)}
           />
-          {repetida !== '' && !coinciden && (
-            <p className="text-text-muted text-xs">Las dos no son la misma.</p>
-          )}
         </>
       ) : (
         <TextField

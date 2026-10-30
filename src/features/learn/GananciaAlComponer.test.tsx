@@ -62,7 +62,7 @@ describe('el aviso de componer', () => {
 
   it('con el tope lleno explica por qué ya no sube', () => {
     // Sin esta frase, un hecho que no suma se lee como un fallo de la
-    // aplicación. Con ella se entiende que es un techo y que la racha sigue.
+    // aplicación. Con ella se entiende que es un techo.
     render(<GananciaAlComponer gain={ganancia({ xp: 0 })} onDismiss={() => {}} />);
 
     expect(screen.getByText(/ya no suma más XP/)).toBeInTheDocument();

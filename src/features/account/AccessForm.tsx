@@ -10,7 +10,6 @@ import { useRef, useState } from 'react';
 import { MIN_PASSWORD_LENGTH } from '@core/billing';
 import { registerAccount, signInWithPassword, useAccount } from '@state/account';
 import { Button, estiloBoton } from '@ui/Button';
-import { IconoLlave } from '@ui/icons';
 import { TextField } from '@ui/TextField';
 import { Mascota } from '@ui/Mascota';
 import { Segmentado } from '@ui/Segmentado';
@@ -78,28 +77,18 @@ export function AccessForm({
 
   if (!accounts) {
     // Es un estado normal y no un fallo —sin base de datos todo el mundo es
-    // anónimo con plan gratis—, así que se dice como se dice un estado vacío:
-    // con su dibujo y diciendo qué sigue funcionando, no con un párrafo suelto
-    // en mitad de una pantalla en blanco.
+    // anónimo con plan gratis—, así que se dice en una frase y con su salida, que
+    // es seguir aprendiendo. A mano y no con `ui/Vacio`, que se centra, y centrado
+    // caía en una x distinta según la pantalla (adr/0060). Sin dibujo ni tarjetas
+    // al lado: decían lo mismo que la frase (adr/0142).
     return (
-      // A mano y no con `ui/Vacio`: ése se centra, y centrado cae en una x distinta
-      // según la pantalla que lo pone (336 en una, 496 en otra) mientras el resto
-      // arranca en el borde común (adr/0060). Con su salida: un estado vacío sin
-      // acción deja parado delante de un «no hay», y lo que sigue es aprender.
-      <div className="flex max-w-md flex-col items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="border-border bg-surface text-brass flex size-14 items-center justify-center rounded-full border opacity-80 [&_svg]:size-6"
-        >
-          <IconoLlave />
-        </span>
-        <p className="text-text text-base font-medium">Aquí no hay cuentas configuradas</p>
+      <div className="flex max-w-prose flex-col items-start gap-4">
+        <h2 className="text-text font-medium">Aquí no hay cuentas configuradas</h2>
         {/* No «todo lo demás funciona igual»: el profesor y lo que abre un plan
             —el repaso, guardar las canciones— también van con una cuenta. */}
-        <p className="text-text-muted text-balance">
-          Lo que pasa en tu navegador funciona igual, y tu avance se guarda en este navegador. Lo
-          que no hay es lo que va con una cuenta: llevártelo a otro aparato, el profesor y lo que
-          abre un plan.
+        <p className="text-text-muted">
+          Lo que pasa en tu navegador funciona igual y tu avance se guarda en este navegador; el
+          profesor y lo que abre un plan van con una cuenta.
         </p>
         <Link href="/aprender" className={estiloBoton('primary')}>
           Seguir aprendiendo
@@ -257,8 +246,9 @@ export function AccessForm({
 
       <Aviso mensaje={error} />
 
+      {/* A todo el ancho de la tarjeta: es lo único que hay que pulsar aquí. */}
       <div>
-        <Button type="submit" cargando={working}>
+        <Button type="submit" cargando={working} className={marco ? 'w-full' : ''}>
           {working ? 'Un momento…' : nuevo ? 'Crear la cuenta' : 'Entrar'}
         </Button>
       </div>
@@ -266,32 +256,30 @@ export function AccessForm({
       {/* El enlace solo al entrar: en el formulario de crear cuenta no hay
           contraseña que recuperar todavía, y ofrecerlo ahí despista. */}
       {!nuevo && (
-        <p className="text-text-muted text-xs">
-          <Link href="/olvidada" className="enlace">
-            He olvidado mi contraseña
-          </Link>
-        </p>
+        <Link href="/olvidada" className="enlace min-h-tap inline-flex w-fit items-center">
+          He olvidado mi contraseña
+        </Link>
       )}
 
-      <p className="text-text-muted text-xs">
-        La contraseña se guarda cifrada y nunca en claro. Lo único que se guarda de lo que toques
-        son las unidades que superas. Nada de audio. Lo demás, en la{' '}
-        <Link href="/privacidad" className="enlace">
-          política de privacidad
-        </Link>
-        .
-        {/* Las condiciones se enseñan antes de aceptarlas (LSSI-CE art. 27.4), y
-            se aceptan al crear la cuenta: al entrar ya estaban aceptadas. */}
+      {/* Las condiciones se enseñan antes de aceptarlas (LSSI-CE art. 27.4), y
+          se aceptan al crear la cuenta: al entrar ya estaban aceptadas. Lo de
+          cómo se guarda la contraseña y qué se guarda de ti lo cuenta la política
+          entera; aquí, a 12 px, no lo leía nadie (adr/0142). */}
+      <p className="text-text-muted">
         {nuevo && (
           <>
-            {' '}
             Al crear la cuenta aceptas las{' '}
             <Link href="/condiciones" className="enlace">
               condiciones de uso
             </Link>
-            .
+            .{' '}
           </>
         )}
+        Lo que se guarda de ti, en la{' '}
+        <Link href="/privacidad" className="enlace">
+          política de privacidad
+        </Link>
+        .
       </p>
     </Formulario>
   );

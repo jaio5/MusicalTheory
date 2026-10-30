@@ -32,11 +32,10 @@ export default async function Verificar({
     <Screen
       title="Confirmar tu correo"
       lead={
-        authAvailable() && conVale
-          ? 'Un clic y la IA queda abierta para tu cuenta. El enlace caduca en un día y solo vale una vez.'
-          : undefined
+        authAvailable() && conVale ? 'Un clic y la IA queda abierta para tu cuenta.' : undefined
       }
       back={{ href: '/cuenta', label: 'Tu cuenta' }}
+      cabecera="compacta"
       ancho="lectura"
     >
       {!authAvailable() ? (

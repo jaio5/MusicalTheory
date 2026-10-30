@@ -11,12 +11,17 @@ import { Screen } from '@ui/Screen';
  * vive aparte: estaba copiado en los dos. Las tres salidas son las tres cosas
  * que se vienen a hacer aquí, y la primera es el camino: quien llega perdido
  * casi nunca quería la portada.
+ *
+ * **Con la cabecera compacta de la aplicación** (adr/0142), y la línea en un
+ * renglón: que lo de antes sigue estando y se entra por otro sitio ya lo dicen
+ * las tres salidas.
  */
 export function LaDireccionNoExiste() {
   return (
     <Screen
+      cabecera="compacta"
       title="Esta dirección no existe"
-      lead="Puede que el enlace sea viejo, que la pantalla se llame ahora de otra forma o que se haya colado una letra de más. Lo que había antes sigue estando: solo hay que entrar por otro sitio."
+      lead="Puede que el enlace sea viejo o que sobre una letra."
       ancho="lectura"
     >
       <div className="flex flex-wrap gap-2">

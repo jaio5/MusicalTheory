@@ -64,15 +64,17 @@ export function Sugerencias({
       <h3 className="rotulo mt-4">
         {parteDestino === null ? 'Para empezar' : `Después de ${parteDestino.name}`}
       </h3>
-      <p className="text-text-muted mt-1 text-xs">
-        Pulsa uno, o arrástralo hasta la parte donde lo quieras.
-      </p>
-      <ul aria-label="Acordes que pueden seguir" className="mt-3 flex flex-col gap-2">
+      {/* **Filas y no tarjetas**: es una lista, y el relieve se queda para lo que
+          se mira de cerca (adr/0142). Sin la frase de «pulsa o arrastra»: una
+          fila que se pulsa no necesita instrucciones, y el arrastre lo descubre
+          el cursor de agarrar. */}
+      <ul aria-label="Acordes que pueden seguir" className="mt-2 flex flex-col">
         {sugerencias.map((sugerencia, indice) => {
           const chord = resolveDegree(tonic, mode, sugerencia.degree);
           // **Con la canción en blanco, el primero lleva el acento.** El vacío
-          // dice «pulsa un acorde de Para empezar» y la lista era seis cajas
-          // iguales: ninguna decía «empieza por aquí».
+          // señala «Para empezar» y la lista eran seis filas iguales: ninguna
+          // decía «empieza por aquí». Un matiz de latón y no el relleno, que el
+          // latón macizo es de la acción.
           const primeroDeTodos = indice === 0 && enBlanco;
           return (
             <li key={sugerencia.degree}>
@@ -92,13 +94,20 @@ export function Sugerencias({
                 // usa la lista de «a dónde ir».
                 aria-label={`${chord.symbol}, ${sugerencia.degree}. ${sugerencia.why}`}
                 style={{ touchAction: 'none' }}
-                className={`hover:border-brass-dim hover:bg-surface-raised min-h-tap flex w-full cursor-grab items-baseline gap-3 rounded-md border px-3 py-2 text-left ${
-                  primeroDeTodos ? 'border-brass-dim bg-surface-raised' : 'border-border'
+                className={`min-h-tap flex w-full cursor-grab flex-col rounded-md px-3 py-2 text-left transition-colors ${
+                  primeroDeTodos ? 'bg-brass/20' : 'hover:bg-surface-raised'
                 }`}
               >
-                <span className="text-brass-bright font-mono text-base">{chord.symbol}</span>
-                <span className="text-text-muted font-mono text-xs">{sugerencia.degree}</span>
-                <span className="text-text-muted text-xs">{sugerencia.why}</span>
+                {/* **El porqué, al cuerpo y en su renglón.** Iba a 12 px al lado
+                    del acorde: cincuenta y seis palabras de la columna a una letra
+                    que no se lee, y la regla del cuerpo no las veía por ir en un
+                    `span` dentro de un botón (adr/0142). El grado sí se queda
+                    pequeño: es un rótulo de tres letras, no algo que se lee. */}
+                <span className="flex items-baseline gap-3">
+                  <span className="text-brass-bright font-mono text-base">{chord.symbol}</span>
+                  <span className="text-text-muted font-mono text-xs">{sugerencia.degree}</span>
+                </span>
+                <span className="text-text-muted">{sugerencia.why}</span>
               </button>
             </li>
           );

@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CLAVE_TEMA } from '@state/theme';
 
@@ -18,13 +18,17 @@ import { ThemeToggle } from './ThemeToggle';
  *
  * Lo que se prueba con cuidado es que **enseña el tema al que va, no el que
  * hay**: con el de luna se entiende sin leer que pulsando se apaga la luz. Y que
- * volver al oscuro **borra** la preferencia en vez de escribir «oscuro», que es
- * lo que hace que el día que cambie el tema base cambie para todos.
+ * lo que se elige se guarda, el oscuro también: sin nada guardado manda el
+ * sistema (adr/0147).
  */
 
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute('data-tema');
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('el conmutador', () => {
@@ -44,14 +48,25 @@ describe('el conmutador', () => {
     expect(screen.getByRole('button', { name: 'Cambiar al tema oscuro' })).toBeInTheDocument();
   });
 
-  it('volver al oscuro borra la preferencia, no escribe «oscuro»', async () => {
+  it('volver al oscuro lo guarda, para que no mande el sistema', async () => {
     render(<ThemeToggle />);
 
     await userEvent.click(screen.getByRole('button'));
     await userEvent.click(screen.getByRole('button'));
 
-    expect(localStorage.getItem(CLAVE_TEMA)).toBeNull();
-    expect(document.documentElement.hasAttribute('data-tema')).toBe(false);
+    expect(localStorage.getItem(CLAVE_TEMA)).toBe('oscuro');
+    expect(document.documentElement.getAttribute('data-tema')).toBe('oscuro');
+  });
+
+  it('con el sistema en claro y nada elegido, ofrece ir al oscuro', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    render(<ThemeToggle />);
+
+    expect(screen.getByRole('button', { name: 'Cambiar al tema oscuro' })).toBeInTheDocument();
   });
 
   it('el nombre lo dice con palabras, que es lo que oye quien no ve el icono', async () => {
@@ -61,5 +76,17 @@ describe('el conmutador', () => {
     expect(boton).toHaveAccessibleName(/tema claro/i);
     await userEvent.click(boton);
     expect(screen.getByRole('button')).toHaveAccessibleName(/tema oscuro/i);
+  });
+});
+
+/** Dentro del desplegable de la cuenta va escrito: en una lista un icono suelto no se lee. */
+describe('en forma de fila', () => {
+  it('dice con palabras a qué tema va, y cambia igual', async () => {
+    render(<ThemeToggle forma="fila" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pasar al tema claro' }));
+
+    expect(document.documentElement.getAttribute('data-tema')).toBe('claro');
+    expect(screen.getByRole('button', { name: 'Pasar al tema oscuro' })).toHaveClass('min-h-tap');
   });
 });

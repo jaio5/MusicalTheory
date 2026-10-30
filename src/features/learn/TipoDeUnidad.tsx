@@ -27,38 +27,9 @@ export const NOMBRE_DEL_TIPO: Readonly<Record<Tipo, string>> = {
   play: 'Con la guitarra',
 };
 
-/**
- * Cuántas de cada tipo, para el resumen de un curso plegado.
- *
- * «Con la guitarra» y no «de tocar»: lo que cambia es si la haces ahora o cuando
- * tengas la guitarra a mano, y eso es lo que tiene que leerse.
- */
-const CUANTAS: Readonly<Record<Tipo, (n: number) => string>> = {
-  theory: (n) => `${n} de teoría`,
-  ear: (n) => `${n} de oído`,
-  play: (n) => `${n} con la guitarra`,
-};
-
-/** El orden en que se nombran, que es el de la leyenda. */
-export const TIPOS: readonly Tipo[] = ['theory', 'ear', 'play'];
-
 export function IconoDeUnidad({ kind }: { readonly kind: Tipo }) {
   const Icono = ICONO[kind];
   return <Icono />;
-}
-
-/** «5 de teoría», «2 de oído»… solo de los tipos que el curso tiene. */
-export function cuantasDeCadaTipo(
-  units: readonly Unit[],
-): ReadonlyArray<{ readonly kind: Tipo; readonly texto: string }> {
-  return TIPOS.map((kind) => ({ kind, n: units.filter((unit) => unit.kind === kind).length }))
-    .filter(({ n }) => n > 0)
-    .map(({ kind, n }) => ({ kind, texto: CUANTAS[kind](n) }));
-}
-
-/** «1 unidad», «9 unidades». */
-export function cuantasUnidades(n: number): string {
-  return `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 }
 
 /** El avance de un curso: «5 de 9 hechas», y «0 de 1 hecha» si solo tiene una. */

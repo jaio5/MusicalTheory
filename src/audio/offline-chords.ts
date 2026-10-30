@@ -174,7 +174,7 @@ function stepWeight(before: HeardChord, after: HeardChord, key: AnalysisOptions[
 }
 
 /** Un acorde tal y como se ha oído: su fundamental y las notas que suenan. */
-interface HeardChord {
+export interface HeardChord {
   readonly root: PitchClass;
   readonly notes: readonly PitchClass[];
 }
@@ -192,7 +192,7 @@ function degreeOfHeard(chord: HeardChord, key: NonNullable<AnalysisOptions['key'
   return quality === null ? null : degreeOfChord(key.tonic, key.mode, chord.root, quality);
 }
 
-interface Frame {
+export interface Frame {
   readonly at: number;
   readonly chord: HeardChord | null;
   readonly score: number;
@@ -269,17 +269,69 @@ export function chordsOfRecording(
     });
   }
 
-  // --- 3. La secuencia entera, de una vez.
-  //
+  // --- 3 y 4. La secuencia entera de una vez, y de ventanas a tramos.
+  return tramosDeLasVentanas(frames, {
+    key: options.key,
+    minFrames: options.minFrames ?? DEFAULTS.minFrames,
+  }).map((tramo) => ({
+    root: tramo.chord.root,
+    notes: tramo.chord.notes,
+    at: frames[tramo.from]!.at,
+    score: tramo.score,
+    margin: tramo.margin,
+  }));
+}
+
+/** Un acorde escrito, en ventanas: dónde empieza, cuántas ocupa y su duda. */
+export interface TramoDeVentanas {
+  readonly chord: HeardChord;
+  /** La primera ventana del tramo. */
+  readonly from: number;
+  /**
+   * La última ventana que cubre, **contando las de un tramo igual que se le ha
+   * pegado detrás**. El diferido no lo usa —dice cuándo empieza un acorde, no
+   * cuándo acaba—; lo usa un motor que sí sabe cuándo se calla.
+   */
+  readonly hasta: number;
+  readonly score: number;
+  readonly margin: number;
+}
+
+/**
+ * De las ventanas leídas a los acordes escritos: la secuencia entera de una vez,
+ * las ventanas seguidas del mismo acorde en un solo tramo y los tramos cortos
+ * fuera.
+ *
+ * Suelto de `chordsOfRecording` para que **otro modo de leer cada ventana pase
+ * por la misma decisión** —el prototipo con basic-pitch (`acordes-basic-pitch.ts`)
+ * lee las ventanas de las notas y no del espectro—: medidos en el banco, la
+ * diferencia tiene que ser la lectura y no el suavizado.
+ */
+export function tramosDeLasVentanas(
+  frames: readonly Frame[],
+  options: {
+    readonly key?: AnalysisOptions['key'];
+    readonly minFrames: number;
+    /**
+     * Pegar dos tramos del mismo acorde solo si entre ellos cabe, como mucho, un
+     * tramo de los que se tiran por cortos; no por encima de un silencio.
+     *
+     * El diferido los pega siempre, y le da igual: no dice cuándo acaba un
+     * acorde, así que pegar dos La menor separados por un silencio solo evita
+     * escribir el mismo dos veces. Un motor que sí dice cuándo acaba estiraría
+     * el primero por encima del silencio.
+     */
+    readonly soloPegaVecinos?: boolean;
+  },
+): TramoDeVentanas[] {
   // Programación dinámica hacia delante: para cada ventana se guarda, por cada
   // acorde candidato, lo mejor que se puede haber llegado hasta ahí. Al final se
   // deshace el camino. Es lo que permite que una ventana con un acorde raro se
   // corrija con lo que vino después, que en tiempo real es imposible.
   const chosen = chooseSequence(frames, options.key);
 
-  // --- 4. Ventanas seguidas con el mismo acorde son un solo acorde, y las
-  //        tramos demasiado cortas no son ningún acorde.
-  const minFrames = options.minFrames ?? DEFAULTS.minFrames;
+  // Ventanas seguidas con el mismo acorde son un solo acorde, y los tramos
+  // demasiado cortos no son ningún acorde.
   const runs: { chord: NonNullable<Candidate>; from: number; largo: number }[] = [];
 
   for (const [i, chord] of chosen.entries()) {
@@ -296,26 +348,27 @@ export function chordsOfRecording(
     }
   }
 
-  const out: CapturedChord[] = [];
+  const out: TramoDeVentanas[] = [];
   for (const run of runs) {
-    if (run.largo < minFrames) {
+    if (run.largo < options.minFrames) {
       continue;
     }
     // Dos tramos del mismo acorde separadas solo por una que se ha caído son el
     // mismo acorde: se pegan en vez de aparecer dos veces.
     const previous = out[out.length - 1];
+    const vecinos = previous !== undefined && run.from - previous.hasta - 1 < options.minFrames;
     if (
       previous !== undefined &&
-      previous.root === run.chord.root &&
-      previous.notes.length === run.chord.notes.length &&
-      previous.notes.every((n, j) => n === run.chord.notes[j])
+      sameChord(previous.chord, run.chord) &&
+      (vecinos || options.soloPegaVecinos !== true)
     ) {
+      out[out.length - 1] = { ...previous, hasta: run.from + run.largo - 1 };
       continue;
     }
     out.push({
-      root: run.chord.root,
-      notes: run.chord.notes,
-      at: frames[run.from]!.at,
+      chord: run.chord,
+      from: run.from,
+      hasta: run.from + run.largo - 1,
       ...confianzaDelTramo(frames, run),
     });
   }

@@ -5,6 +5,7 @@
  * en `docs/MEDIR.md`.
  *
  *     pnpm medir:tomas <carpeta> [--etiquetas <csv>] [--detalle]
+ *                      [--ciego] [--micro <micro>] [--motor <modulo>] [--json <fichero>]
  *
  * Lo tocado sale del nombre del fichero —`guitarra1_portatil_Am.wav`,
  * `guitarra2_movil_C-G-Am-F_rasgueo.m4a`— o de un `etiquetas.csv` en la carpeta,
@@ -18,13 +19,35 @@
  * Lee WAV directamente. Lo que graba un móvil —m4a, webm, ogg, mp3…— lo convierte
  * `ffmpeg` si está instalado; si no, se dice qué ficheros se han quedado fuera.
  *
+ * Con un banco anotado por tiempo —GuitarSet, con `pnpm guitarset:etiquetas`—
+ * saca además la tabla del banco (`core/music/medir-por-tiempo.ts`): acierto
+ * exacto y por tríada, por orden y por tiempo, lo escrito con «?», «seguro y
+ * falso» por minuto, lo inventado por minuto en los punteos y lo que tarda.
+ *
+ * - `--ciego`: mide **solo** el conjunto ciego (`conjunto=ciego` en el CSV). Sin
+ *   él, esas tomas ni se analizan: se miran una vez, al final (`docs/MEDIR.md`).
+ * - `--micro <micro>`: solo las tomas de ese micro (`u87`, `pastilla`…).
+ * - `--motor <modulo>`: otro motor con la forma `MotorDeAcordes`, exportado por
+ *   defecto o como `motor`. Sin él, el de serie.
+ * - `--json <fichero>`: los resúmenes del banco, para guardarlos y compararlos.
+ *
  * **El audio no sale del equipo**: esto lee del disco y escribe en la terminal.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { chordsOfRecording } from '@audio/offline-chords';
+import {
+  medirPorTiempo,
+  resumenPor,
+  tablaDelBanco,
+  tramosEscritos,
+  tramosTocados,
+  type MotorDeAcordes,
+  type TomaDelBanco,
+} from '@core/music/medir-por-tiempo';
 import {
   etiquetaDelNombre,
   leerEtiquetas,
@@ -48,12 +71,19 @@ function opcion(nombre: string): string | undefined {
   const donde = argumentos.indexOf(nombre);
   return donde === -1 ? undefined : argumentos[donde + 1];
 }
+/** Las opciones que llevan un valor detrás, para no confundir ese valor con la carpeta. */
+const CON_VALOR = new Set(['--etiquetas', '--micro', '--motor', '--json']);
 const carpeta = argumentos.find(
-  (a, i) => !a.startsWith('--') && argumentos[i - 1] !== '--etiquetas',
+  (a, i) => !a.startsWith('--') && !CON_VALOR.has(argumentos[i - 1]!),
 );
+const ciego = argumentos.includes('--ciego');
+const soloMicro = opcion('--micro');
+const rutaDelJson = opcion('--json');
 
 if (carpeta === undefined || !existsSync(carpeta) || !statSync(carpeta).isDirectory()) {
-  console.error('Uso: pnpm medir:tomas <carpeta> [--etiquetas <csv>] [--detalle]');
+  console.error(
+    'Uso: pnpm medir:tomas <carpeta> [--etiquetas <csv>] [--detalle] [--ciego] [--micro <micro>] [--motor <modulo>] [--json <fichero>]',
+  );
   console.error('El protocolo, en docs/MEDIR.md.');
   process.exit(1);
 }
@@ -159,6 +189,36 @@ if (existsSync(rutaDeEtiquetas)) {
   }
 }
 
+// --- El motor ----------------------------------------------------------------------
+
+/**
+ * El de serie, con la forma del contrato: el mismo `chordsOfRecording` que llama
+ * la aplicación, con la tonalidad cuando se sabe, como hace `SalidasPanel`.
+ */
+const motorDeSerie: MotorDeAcordes = async (samples, sampleRate, pistas) =>
+  chordsOfRecording(samples, {
+    sampleRate,
+    ...(pistas?.tonalidad === undefined ? {} : { key: pistas.tonalidad }),
+  });
+
+async function cargarMotor(ruta: string | undefined): Promise<MotorDeAcordes> {
+  if (ruta === undefined) {
+    return motorDeSerie;
+  }
+  const modulo = (await import(pathToFileURL(resolve(ruta)).href)) as {
+    default?: unknown;
+    motor?: unknown;
+  };
+  const motor = modulo.motor ?? modulo.default;
+  if (typeof motor !== 'function') {
+    console.error(`${ruta} no exporta un motor (por defecto o como «motor»).`);
+    process.exit(1);
+  }
+  return motor as MotorDeAcordes;
+}
+
+const motor = await cargarMotor(opcion('--motor'));
+
 // --- Cada toma ---------------------------------------------------------------------
 
 const ficheros = grabaciones(carpeta);
@@ -169,7 +229,9 @@ if (ficheros.length === 0) {
 
 const conFfmpeg = ficheros.some((f) => COMPRIMIDO.has(extension(f))) && hayFfmpeg();
 const medidas: TomaMedida[] = [];
+const delBanco: TomaDelBanco[] = [];
 const sinMedir: string[] = [];
+let apartadas = 0;
 
 for (const ruta of ficheros) {
   let toma: TomaEtiquetada;
@@ -178,6 +240,14 @@ for (const ruta of ficheros) {
     toma = etiqueta === undefined ? etiquetaDelNombre(ruta) : { ...etiqueta, fichero: ruta };
   } catch (fallo) {
     sinMedir.push(`${ruta}: ${(fallo as Error).message}`);
+    continue;
+  }
+  // Lo ciego ni se lee si no se pide, y al pedirlo no se lee lo demás.
+  if (
+    (toma.conjunto === 'ciego') !== ciego ||
+    (soloMicro !== undefined && toma.micro !== soloMicro)
+  ) {
+    apartadas += 1;
     continue;
   }
 
@@ -199,14 +269,35 @@ for (const ruta of ficheros) {
 
   // Con bemoles si lo tocado se escribió con bemoles: es solo cómo se pinta.
   const accidental = toma.acordes.some((a) => /^[A-G]b/.test(a.symbol)) ? 'flat' : 'sharp';
-  const oidos = chordsOfRecording(senal.samples, {
-    sampleRate: senal.sampleRate,
-    accidental,
-    ...(toma.tonalidad === undefined ? {} : { key: toma.tonalidad }),
-  });
+  const empieza = performance.now();
+  const oidos = await motor(
+    senal.samples,
+    senal.sampleRate,
+    toma.tonalidad === undefined ? {} : { tonalidad: toma.tonalidad },
+  );
+  const msDeAnalisis = performance.now() - empieza;
+  const duracion = senal.samples.length / senal.sampleRate;
   const medida = medirToma(toma.acordes, oidos, accidental);
-  medidas.push({ toma, medida });
+  // Un punteo no toca acordes: va solo al banco, que lo cuenta como inventado.
+  if (toma.forma !== 'punteo') {
+    medidas.push({ toma, medida });
+  }
+  const tocadosConTiempo = tramosTocados(toma);
+  delBanco.push({
+    toma,
+    duracion,
+    msDeAnalisis,
+    exacto: medida,
+    triada: medirToma(toma.acordes, oidos, accidental, 'triada'),
+    porTiempo:
+      tocadosConTiempo === null
+        ? null
+        : medirPorTiempo(tocadosConTiempo, tramosEscritos(oidos, duracion), duracion),
+  });
 
+  if (!detalle && delBanco.length % 25 === 0) {
+    process.stderr.write(`  ${delBanco.length} tomas…\n`);
+  }
   if (detalle) {
     const tocado = toma.acordes.map((a) => a.symbol).join(' ');
     const escrito =
@@ -226,8 +317,54 @@ if (detalle && medidas.length > 0) {
   console.log('');
 }
 console.log(
-  `${medidas.length} tomas medidas de ${ficheros.length}. «?» es lo que la aplicación marcaría como dudoso; ✗, lo escrito mal.\n`,
+  `${delBanco.length} tomas medidas (${delBanco.length - medidas.length} punteos) de ${ficheros.length}${apartadas > 0 ? ` (${apartadas} apartadas: ${ciego ? 'las de ajuste' : 'el conjunto ciego'}${soloMicro === undefined ? '' : ` y las de otro micro`})` : ''}. «?» es lo que la aplicación marcaría como dudoso; ✗, lo escrito mal.\n`,
 );
+
+if (delBanco.length > 0) {
+  const porMicro = resumenPor(delBanco, (t) => t.micro);
+  console.log('El banco. Exacto y tríada, por orden; tiempo, por segundos (WCSR).\n');
+  console.log(tablaDelBanco('micro', porMicro));
+  console.log('');
+  console.log(
+    tablaDelBanco(
+      'guitarra',
+      resumenPor(delBanco, (t) => t.guitarra),
+    ),
+  );
+  console.log('');
+  console.log(
+    tablaDelBanco(
+      'forma',
+      resumenPor(delBanco, (t) => t.forma ?? 'sin decir'),
+    ),
+  );
+  console.log('');
+  const total = resumenPor(delBanco, () => 'todas');
+  console.log(tablaDelBanco('todo', total));
+  console.log('');
+  if (rutaDelJson !== undefined) {
+    writeFileSync(
+      rutaDelJson,
+      `${JSON.stringify(
+        {
+          fecha: new Date().toISOString(),
+          carpeta,
+          motor: opcion('--motor') ?? 'chordsOfRecording (de serie)',
+          conjunto: ciego ? 'ciego' : 'ajuste',
+          micro: soloMicro ?? 'todos',
+          todo: total[0],
+          porMicro,
+          porForma: resumenPor(delBanco, (t) => t.forma ?? 'sin decir'),
+          porGuitarra: resumenPor(delBanco, (t) => t.guitarra),
+          porMicroYForma: resumenPor(delBanco, (t) => `${t.micro} ${t.forma ?? 'sin decir'}`),
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    console.log(`Guardado en ${rutaDelJson}.\n`);
+  }
+}
 
 if (medidas.length > 0) {
   const porAcorde = recuentoPorAcorde(medidas);

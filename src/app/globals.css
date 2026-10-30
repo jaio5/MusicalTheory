@@ -4,8 +4,9 @@
  * La paleta, en dos temas: **la sala de ensayo de noche y la misma sala de día**
  * (docs/adr/0070-la-sala-encendida.md).
  *
- * **Oscuro de base y claro como opción** —sin preferencia guardada no hay
- * `data-tema` y vale el bloque de `:root`, el oscuro—, y por eso los colores no
+ * **El del sistema hasta que se elige** (docs/adr/0147): el guion del `<head>`
+ * pone `data-tema` antes de pintar, y sin él —en el servidor, sin JavaScript—
+ * vale el bloque de `:root`, el oscuro de partida. Por eso los colores no
  * viven aquí dentro: `@theme inline` solo dice qué utilidad usa qué variable, y
  * las variables se declaran abajo, una vez por tema. Con los valores metidos en
  * `@theme` no habría forma de cambiarlos en caliente, que es justo lo que pide un
@@ -187,11 +188,10 @@
 /*
  * El tema oscuro: **la sala de noche**, y el de partida.
  *
- * No cuelga de `prefers-color-scheme`: esto es oscuro salvo que se pida claro, y
- * por eso vive en `:root` a secas. Una sala de ensayo se usa de noche, la escena
- * de la portada es de noche en los dos temas y el profesor se enciende en verde
- * sobre lo oscuro: el claro es una salida para quien toque junto a una ventana,
- * no una votación entre dos temas.
+ * Vive también en `:root` a secas porque es lo que se pinta antes de saber nada:
+ * en el servidor y sin JavaScript. Con JavaScript, el guion del `<head>` pone el
+ * del sistema o el elegido (docs/adr/0147). La escena de la portada es de noche
+ * en los dos temas.
  *
  * La pared es tinta —el azul de la espuma a oscuras— y no grafito neutro, el
  * texto es la luz de una bombilla de filamento y no blanco de pantalla, y los
@@ -612,26 +612,82 @@
    * lo dijera—. Y no mancha a la tira que ya cabe: sin desplazamiento, las dos
    * tapas quedan justo encima de las dos sombras y no se ve nada. Por eso el
    * corte es solo ahorro, no lo que decide si se pinta.
+   *
+   * **Y donde se puede, se funde el contenido en vez de pintar encima.** Las
+   * tapas pintan `--color-background` liso, y el fondo de la aplicación no lo
+   * es: lleva la luz de la sala (`.fondo-sala`), fija. En el tema claro, a 390,
+   * la tapa y la sombra se leían como un bloque gris de borde duro al lado de
+   * «Ensayar». Con una máscara no hay color que acertar: lo que se va por el
+   * borde se desvanece sobre lo que haya detrás, sea la sala, una superficie o
+   * el tema que toque. Cuánto se funde cada lado lo mueve el propio
+   * desplazamiento (`animation-timeline`): pegado a un borde, ese borde no se
+   * funde, y sin nada que desplazar no hay línea de tiempo y no se funde nada.
+   * Donde eso no existe queda el truco de las tapas, más suave que antes: al
+   * 10 % del color del texto y no al 20, y cubierta entera por su tapa.
    */
   @media (width < 64rem) {
     .hay-mas-al-lado {
       background:
-        linear-gradient(to right, var(--tira-fondo, var(--color-background)) 55%, transparent) 0 0 /
-          34px 100% no-repeat local,
-        linear-gradient(to left, var(--tira-fondo, var(--color-background)) 55%, transparent) 100%
-          0 / 34px 100% no-repeat local,
+        linear-gradient(to right, var(--tira-fondo, var(--color-background)) 28px, transparent) 0
+          0 / 40px 100% no-repeat local,
+        linear-gradient(to left, var(--tira-fondo, var(--color-background)) 28px, transparent) 100%
+          0 / 40px 100% no-repeat local,
         linear-gradient(
             to right,
-            color-mix(in srgb, var(--color-text) 20%, transparent),
+            color-mix(in oklab, var(--color-text) 10%, transparent),
+            color-mix(in oklab, var(--color-text) 4%, transparent) 45%,
             transparent
           )
-          0 0 / 22px 100% no-repeat scroll,
+          0 0 / 28px 100% no-repeat scroll,
         linear-gradient(
             to left,
-            color-mix(in srgb, var(--color-text) 20%, transparent),
+            color-mix(in oklab, var(--color-text) 10%, transparent),
+            color-mix(in oklab, var(--color-text) 4%, transparent) 45%,
             transparent
           )
-          100% 0 / 22px 100% no-repeat scroll;
+          100% 0 / 28px 100% no-repeat scroll;
+    }
+
+    /* Con menos movimiento pedido, la regla de abajo devuelve toda animación
+       al reloj y la máscara se quedaría en su último fotograma: fundido el
+       borde de la izquierda para siempre. Ahí se quedan las tapas. */
+    @supports (animation-timeline: scroll()) {
+      @media (prefers-reduced-motion: no-preference) {
+        .hay-mas-al-lado {
+          background: none;
+          mask-image: linear-gradient(
+            to right,
+            transparent,
+            var(--color-text) var(--hay-mas-izquierda),
+            var(--color-text) calc(100% - var(--hay-mas-derecha)),
+            transparent
+          );
+          animation: hay-mas-al-lado linear both;
+          animation-timeline: scroll(self inline);
+        }
+      }
+    }
+  }
+
+  /*
+   * Lo que se funde cada borde según por dónde va el desplazamiento: al
+   * principio solo el de la derecha, al final solo el de la izquierda, y en
+   * medio los dos. El tramo del 8 % es lo que tarda en aparecer o irse.
+   */
+  @keyframes hay-mas-al-lado {
+    from {
+      --hay-mas-izquierda: 0px;
+      --hay-mas-derecha: 2rem;
+    }
+    8% {
+      --hay-mas-izquierda: 2rem;
+    }
+    92% {
+      --hay-mas-derecha: 2rem;
+    }
+    to {
+      --hay-mas-izquierda: 2rem;
+      --hay-mas-derecha: 0px;
     }
   }
 }
@@ -1052,4 +1108,20 @@
       animation-timeline: auto !important;
     }
   }
+}
+
+/*
+ * Los dos anchos de la pista de `.hay-mas-al-lado`, registrados para que la
+ * animación pueda moverlos: una variable sin tipo salta de un valor a otro.
+ */
+@property --hay-mas-izquierda {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --hay-mas-derecha {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }

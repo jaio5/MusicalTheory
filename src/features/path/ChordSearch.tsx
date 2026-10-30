@@ -115,7 +115,7 @@ export function ChordSearch({ onPick }: ChordSearchProps) {
       />
 
       {text.trim() !== '' && matches.length === 0 && (
-        <p className="text-text-muted mt-1 text-xs">
+        <p className="text-text-muted mt-1">
           No conozco ese acorde. Empieza por la fundamental: A, C#, Bb…
         </p>
       )}
@@ -167,7 +167,7 @@ export function ChordSearch({ onPick }: ChordSearchProps) {
       )}
 
       {matches.length > 0 && activeKey === null && (
-        <p className="text-text-muted mt-1 text-xs">Elige una tonalidad y te digo si pegan.</p>
+        <p className="text-text-muted mt-1">Elige una tonalidad y te digo si pegan.</p>
       )}
     </div>
   );

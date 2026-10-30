@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { can, cheapestPlanWith, nextAllowedUnit } from '@core/billing';
-import { BADGES, COURSES, dueReview, findUnit } from '@core/music';
+import { COURSES, dueReview, findUnit } from '@core/music';
 import {
   Badges,
   DailyGoal,
@@ -17,8 +17,7 @@ import {
 } from '@features/learn';
 import { useAccount } from '@state/account';
 import { volverAVerElRecorrido } from '@state/recorrido';
-import { Button } from '@ui/Button';
-import { Disclosure } from '@ui/Disclosure';
+import { estiloBoton } from '@ui/Button';
 import { PlanLock } from '@ui/PlanLock';
 import { WorkHeader } from '@ui/Screen';
 
@@ -51,7 +50,7 @@ export function PathScreen() {
         lead={`${enLetraAlEmpezar(COURSES.length)} cursos, y empiezas por donde quieras.`}
       />
       {/* En pantalla ancha, dos columnas: a la izquierda lo que se consulta —la
-          meta, por dónde empiezas y el botón de seguir— y a la derecha el camino,
+          meta, el botón de seguir y por dónde empiezas— y a la derecha el camino,
           que es lo que se recorre. Antes era una columna de 576 px centrada, así
           que en un portátil media pantalla era fondo vacío y había que desplazarse
           para ver lo que ya cabía.
@@ -80,32 +79,34 @@ export function PathScreen() {
             onReview={repasa && pendientes > 0 ? () => router.push('/aprender/repaso') : null}
           />
 
-          <div className="border-border flex flex-col gap-3 border-b px-3 py-3 lg:border-b-0">
-            <StartPicker progress={progress} plan={account.plan} onChange={chooseStart} />
-
-            {/* El botón grande de seguir, arriba y siempre a la misma altura: es lo
-              que se pulsa nueve de cada diez veces que se abre esta pantalla. */}
+          <div className="border-border flex flex-col gap-4 border-b px-3 py-4 lg:border-b-0">
+            {/* **El botón de seguir, lo primero debajo de la meta.** Es lo que se
+                pulsa nueve de cada diez veces que se abre esta pantalla, e iba
+                tercero, detrás de «Empiezo por» y su explicación. Con
+                `estiloBoton`, como toda acción: escrito a mano ya divergía del
+                botón de la casa —otro relleno, sin el filo de luz— (adr/0142). */}
             {found !== null ? (
               <Link
                 href={`/aprender/${found.unit.id}`}
-                className="bg-brass text-background hover:bg-brass-bright flex items-center gap-3 rounded-md px-4 py-3"
+                className={estiloBoton('primary', 'w-full')}
               >
                 <span aria-hidden="true">
                   <IconoDeUnidad kind={found.unit.kind} />
                 </span>
-                <span className="min-w-0">
-                  {/* Sin `opacity-80`: sobre el latón del tema claro dejaba la línea
-                      en 3,74:1. El mismo color que el título, y la jerarquía la
-                      pone el tamaño. */}
-                  <span className="block text-xs">
+                {/* `grow` y alineado a la izquierda: la base del botón centra, y
+                    dos renglones centrados en una barra ancha no se leen de un
+                    vistazo. Sin `opacity-80`: sobre el latón del tema claro dejaba
+                    la línea de arriba en 3,74:1. */}
+                <span className="min-w-0 grow text-left">
+                  <span className="block text-sm font-medium">
                     {found.course.year}º de{' '}
                     {found.course.grade === 'elemental' ? 'Elemental' : 'Profesional'} · seguir
                   </span>
-                  <span className="block truncate text-base">{found.unit.title}</span>
+                  <span className="block truncate">{found.unit.title}</span>
                 </span>
               </Link>
             ) : (
-              <div className="border-border border p-3">
+              <div>
                 <p className="text-text">
                   No queda nada abierto por delante.{' '}
                   {can(account.plan, 'grado-profesional')
@@ -125,49 +126,22 @@ export function PathScreen() {
               </div>
             )}
 
-            {/*
-              **El recorrido se vuelve a ver desde aquí**, y no desde la barra ni
-              desde la cuenta. La barra es de las pantallas y del micro; la cuenta,
-              sin cuentas configuradas, ni siquiera tiene botón que lleve a ella.
-              Aprender es la pantalla por la que se empieza y la que está en la
-              navegación con cualquier ancho, y esta columna se ve sin desplazar
-              nada: debajo del botón de seguir, que es donde se mira al llegar.
-
-              Lleva `data-recorrido` para que el foco vuelva aquí al acabar
-              aunque la pantalla se haya vuelto a pintar mientras tanto.
-
-              **Con forma de botón**, el secundario de la casa: era una frase gris
-              que solo se subrayaba al pasar el ratón, y a un metro una frase
-              gris no se pulsa porque no parece que se pueda.
-            */}
-            <Button
-              variant="quiet"
-              tamano="compacto"
-              onClick={volverAVerElRecorrido}
-              data-recorrido="volver"
-              className="self-start"
-            >
-              Ver otra vez el recorrido por la aplicación
-            </Button>
+            <StartPicker progress={progress} plan={account.plan} onChange={chooseStart} />
           </div>
         </div>
 
         {/*
-          El camino va **antes que las medallas** en el orden del documento, y eso
-          es lo que decide el teléfono.
+          El camino va **antes que las medallas** en el orden del documento: en un
+          teléfono se lee meta, seguir, por dónde empiezas, **camino**, y lo que se
+          mira de pasada al final. En ancho la izquierda se parte en dos filas y el
+          camino ocupa las dos a su derecha.
 
-          Apilado, la columna de la izquierda caía entera encima del camino, y las
-          quince medallas —que recién llegado están las quince vacías— son
-          novecientos píxeles: había que pasarlas para llegar al primer curso. La
-          pantalla se llama «el camino» y el camino era lo último. Ahora, en
-          estrecho, se lee meta, curso, seguir, **camino**, y las medallas al
-          final, que es donde va un escaparate de lo que te falta.
-
-          En ancho no se mueve nada: la izquierda se parte en dos filas —arriba lo
-          que se mira de un vistazo, abajo las medallas, que son las que se
-          desplazan— y el camino ocupa las dos a su derecha.
+          **Con el hueco del muñeco a la derecha también**, desde `lg`: flota
+          sobre esta columna, y el título de una unidad que caía en el extremo del
+          zigzag quedaba debajo de él. En ancho sobran los 84 px; en estrecho no, y
+          ahí se apartan solo los renglones que se leen (`LearnPath`).
         */}
-        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:pb-[calc(10dvh+4rem)]">
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:pr-[calc(4rem+1.25rem)] lg:pb-[calc(10dvh+4rem)]">
           <LearnPath
             progress={progress}
             plan={account.plan}
@@ -177,43 +151,32 @@ export function PathScreen() {
           />
         </div>
 
-        {/* Las medallas llenan la mitad de abajo de esta columna, que se quedaba
-            vacía en cuanto la ventana pasaba de los novecientos de alto. Y sobre
-            todo: existían y no se veían en ninguna parte más que como un
-            contador. */}
-        {/* Con parada de tabulador y nombre: en ancho esta columna se desplaza
-            sola, y sin nada enfocable dentro —las medallas no se pulsan— quien
-            usa el teclado no tenía cómo bajar por ella (axe:
-            `scrollable-region-focusable`). */}
-        {/* **Y apiladas van plegadas.** En un teléfono eran quince renglones
-            —recién llegado, quince vacíos con su cómo— al final de la columna:
-            un muro de 435 px después del último curso. Plegadas dicen cuántas
-            llevas en una línea, y se abren para quien busca cuál probar. En ancho
-            tienen su media columna y van abiertas, como siempre; son dos copias
-            y una está oculta, porque qué ancho hay no se sabe hasta pintar. */}
-        <div
-          role="region"
-          aria-label="Medallas"
-          tabIndex={0}
-          className="border-border lg:bg-surface lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-r"
-        >
-          <div className="px-3 py-1 lg:hidden">
-            <Disclosure
-              summary={
-                <>
-                  Medallas:{' '}
-                  <span className="text-brass-bright">
-                    {new Set(progress.badges).size} de {BADGES.length}
-                  </span>
-                </>
-              }
-            >
-              <Badges progress={progress} sinRotulo />
-            </Disclosure>
-          </div>
-          <div className="hidden lg:block">
-            <Badges progress={progress} />
-          </div>
+        {/*
+          **Las medallas, plegadas en una línea, y el recorrido al pie.** En ancho
+          esta media columna se desplaza sola; apilado va después del camino.
+
+          Las medallas iban abiertas en ancho —quince renglones con su cómo al
+          lado del botón de seguir— y plegadas en estrecho, en dos copias. Ahora
+          van plegadas siempre, en una sola (adr/0149).
+
+          **El recorrido se vuelve a ver desde aquí**, y no desde la barra ni desde
+          la cuenta: aprender es la pantalla por la que se empieza y la que está en
+          la navegación con cualquier ancho. **Como enlace de texto al pie**, y no
+          con forma de botón debajo del de seguir: se usa una vez, y ahí competía
+          con la acción de la pantalla. Subrayado y con su alto de dedo, para que
+          se vea que se pulsa. Lleva `data-recorrido` para que el foco vuelva
+          aquí al acabar aunque la pantalla se haya vuelto a pintar.
+        */}
+        <div className="border-border lg:bg-surface flex flex-col gap-2 px-3 py-2 lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-r">
+          <Badges progress={progress} />
+          <button
+            type="button"
+            onClick={volverAVerElRecorrido}
+            data-recorrido="volver"
+            className="text-text-muted hover:text-brass-bright decoration-border-strong hover:decoration-brass-bright min-h-tap self-start underline underline-offset-4 transition-colors"
+          >
+            Ver otra vez el recorrido
+          </button>
         </div>
       </div>
 

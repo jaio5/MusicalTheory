@@ -71,21 +71,25 @@ export function TeacherScreen() {
     </section>
   );
 
-  // Lo que acompaña a la pregunta: en qué tonalidad se contesta, qué da Pro y
+  // Lo que acompaña a la pregunta: en qué tonalidad se contesta, qué da Medio y
   // cuánto queda del cupo. Las tres cosas se consultan mientras se pregunta, y
   // ninguna es la pregunta.
-  const alLado = (
+  //
+  // **Solo con cuenta abierta** (adr/0144). La barra de la tonalidad salía también
+  // donde no se podía preguntar —sin cuentas, o sin haber entrado—, diciendo
+  // «Explicando en: ninguna tonalidad todavía» al lado de un profesor que no iba
+  // a explicar nada. Con cuenta abierta y sin tonalidad sí va: el formulario
+  // ofrece cuatro, y la rueda es para quien quiere otra.
+  const alLado = signedIn ? (
     <>
       {tonalidad}
 
       {/* El cupo es de todos los planes, así que aquí no hay candado que enseñar
           salvo el del profesor que sabe por dónde vas, que es lo que distingue a
-          Medio. Sin cuentas, ni ese: un plan que no se puede contratar no se ofrece. */}
-      {accounts && !can(account.plan, 'profesor-con-progreso') && (
+          Medio. Aquí no es compacto: es el contenido entero de un apartado, y su
+          enlace es lo único que se puede hacer en él. */}
+      {!can(account.plan, 'profesor-con-progreso') && (
         <Section title="Con el plan Medio">
-          {/* Aquí no es compacto: es el contenido entero de un apartado, y su
-              enlace es lo único que se puede hacer en él. Compacto es para una
-              fila estrecha metida dentro de otra cosa, como la del camino. */}
           <PlanLock
             needed={cheapestPlanWith('profesor-con-progreso')}
             what="Un profesor que sabe qué unidades llevas hechas"
@@ -94,23 +98,50 @@ export function TeacherScreen() {
         </Section>
       )}
 
-      {accounts && (
-        <p className="text-text-muted max-w-prose text-xs">
-          Tu plan {plan.name} incluye {monthlyAiRequests(plan.id, account.aiModel)} preguntas al
-          profesor al mes —hasta {dailyAiRequests(plan.id, account.aiModel)} en un mismo día—
-          {can(plan.id, 'salidas') && (
-            <>, y las salidas de componer salen de ahí: {gastoDeUnaSalida(account.aiModel)}</>
-          )}
-          . A la IA solo viajan símbolos: la tonalidad, la escala y lo que escribas. Nada de audio.
-        </p>
-      )}
+      <p className="text-text-muted max-w-prose">
+        Tu plan {plan.name}: {monthlyAiRequests(plan.id, account.aiModel)} preguntas al profesor al
+        mes, hasta {dailyAiRequests(plan.id, account.aiModel)} en un mismo día
+        {can(plan.id, 'salidas') && (
+          <>, y las salidas de componer salen de ahí: {gastoDeUnaSalida(account.aiModel)}</>
+        )}
+        . A la IA solo viajan símbolos: la tonalidad, la escala y lo que escribas. Nada de audio.
+      </p>
     </>
-  );
+  ) : undefined;
+
+  /*
+    **Sin cuentas, el profesor no está, y se dice en una línea con su salida.**
+    Prometía «quince preguntas al mes» y mandaba a entrar en `/cuenta`, donde lo
+    único que se leía era que aquí no hay cuentas: un callejón con dos puertas.
+    Después fue un apartado «La pregunta» con su raya, una entradilla de veinte
+    palabras y la barra de la tonalidad al lado, todo para decir que no había
+    pregunta. Ahora es lo que falta y a dónde se sigue.
+
+    Para quien llega, no para quien la instala: «esta copia no tiene cuentas
+    configuradas» es un mensaje de desarrollo, y quien abre el profesor no sabe
+    qué es una copia ni qué se configura.
+  */
+  if (!accounts) {
+    return (
+      <Screen title="Profesor" cabecera="compacta">
+        <div className="flex max-w-prose flex-col items-start gap-4">
+          <p className="text-text-muted">
+            El profesor todavía no está disponible aquí: contesta una IA, cada pregunta se paga y va
+            con cuenta, y aquí aún no se pueden abrir.
+          </p>
+          <Link href="/aprender" className={estiloBoton('primary')}>
+            Seguir aprendiendo
+          </Link>
+        </div>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
       title="Profesor"
-      lead="Pregunta lo que quieras de teoría: responde en la tonalidad que tengas puesta y con sus acordes, en tres frases."
+      cabecera="compacta"
+      lead="Dudas de teoría, contestadas con los acordes de tu tonalidad."
       aside={alLado}
     >
       {/*
@@ -119,60 +150,28 @@ export function TeacherScreen() {
         Mandaba la rueda: era lo primero de la pantalla, y a 390 px la pregunta —a
         lo que se viene— caía bajo el pliegue. Ahora la pregunta va delante, y la
         tonalidad es una línea («Explicando en: Do mayor») que se abre si hace
-        falta cambiarla.
+        falta cambiarla. Desde `lg`, la tonalidad, el plan Medio y el cupo van en
+        la columna de `aside`.
 
-        **Desde `lg`, la conversación y lo que la acompaña van lado a lado** —la
-        tonalidad, el plan Medio y el cupo, en la columna de `aside`—. Antes la
-        tonalidad iba al lado y el plan y el cupo debajo, todo en una caja de 1024
-        px: a 1920 la pantalla usaba la mitad del ancho y el plan Medio quedaba bajo
-        el pliegue.
-
-        Tampoco hace falta abrirla para empezar: sin tonalidad, el formulario
-        ofrece las cuatro más comunes ahí mismo (`features/learn/Teacher`), así que
-        la rueda es para quien quiere otra.
+        **Sin título de apartado**: era «La pregunta ───» debajo de «Profesor», y
+        el campo ya dice qué es. La región conserva el nombre para quien navega
+        por ellas.
       */}
-      <Section title="La pregunta">
-        <div>
-          {accounts ? (
-            <>
-              {/* **Se dice que es una IA, y aquí, donde se pregunta** (AI Act,
-                  art. 50.1): quien escribe tiene que saber que le contesta una
-                  máquina antes de escribir, no enterarse en la política de
-                  privacidad. El muñeco es un profesor dibujado, y sin esto se
-                  puede leer como una persona al otro lado. */}
-              <p className="text-text-muted mb-3 max-w-prose">
-                Hablas con una IA, no con una persona: puede equivocarse.{' '}
-                <Link href="/privacidad" className="enlace">
-                  Qué se le manda
-                </Link>
-                .
-              </p>
-              <Teacher />
-            </>
-          ) : (
-            /*
-            **Sin cuentas, el profesor no está, y se dice.** Prometía «quince
-            preguntas al mes» y mandaba a entrar en `/cuenta`, donde lo único que
-            se leía era que aquí no hay cuentas: un callejón con dos puertas. El
-            profesor necesita saber de quién es el gasto, y en esta copia no hay de
-            quién.
-          */
-            <div className="flex max-w-prose flex-col items-start gap-3">
-              {/* Para quien llega, no para quien la instala: «esta copia no tiene
-                  cuentas configuradas» es un mensaje de desarrollo, y quien abre el
-                  profesor no sabe qué es una copia ni qué se configura. */}
-              <p className="text-text-muted">
-                El profesor todavía no está disponible aquí. Contesta una IA, cada pregunta se paga
-                y por eso va con cuenta, y aquí aún no se pueden abrir. Todo lo demás funciona sin
-                ella: el camino, componer y afinar.
-              </p>
-              <Link href="/aprender" className={estiloBoton('primary')}>
-                Seguir aprendiendo
-              </Link>
-            </div>
-          )}
-        </div>
-      </Section>
+      <section aria-label="La pregunta" className="flex max-w-prose flex-col gap-3">
+        {/* **Se dice que es una IA, y aquí, donde se pregunta** (AI Act, art.
+            50.1): quien escribe tiene que saber que le contesta una máquina antes
+            de escribir, no enterarse en la política de privacidad. El muñeco es
+            un profesor dibujado, y sin esto se puede leer como una persona al
+            otro lado. */}
+        <p className="text-text-muted">
+          Hablas con una IA, no con una persona: puede equivocarse.{' '}
+          <Link href="/privacidad" className="enlace">
+            Qué se le manda
+          </Link>
+          .
+        </p>
+        <Teacher />
+      </section>
     </Screen>
   );
 }
