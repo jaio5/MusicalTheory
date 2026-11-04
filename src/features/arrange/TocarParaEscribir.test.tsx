@@ -15,6 +15,7 @@ import type { MicInput, MicState } from '@media/mic-input';
 import type { Recording, RecorderState, SessionRecorder } from '@media/session-recorder';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useClaqueta, VOLUMEN_DE_PARTIDA } from '@state/claqueta';
+import { useMicrofono } from '@state/microfono';
 import { useListening } from '@state/use-listening';
 import { useSessionStore } from '@state/session-store';
 
@@ -1258,5 +1259,73 @@ describe('cuando el micro no se abre', () => {
     const aviso = await screen.findByText(/candado/);
     // En la misma caja que el botón, y no al final de la columna.
     expect(aviso.parentElement).toBe(tocar.parentElement);
+  });
+});
+
+/**
+ * **La entrada del estudio**: la toma es donde se prepara lo que se va a
+ * grabar, y ahí se recomienda la guitarra por cable
+ * ([adr/0171](../../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+ * Se oculta una vez y no vuelve, y solo dice que suena por el ordenador cuando
+ * el nombre de la entrada lo dice.
+ */
+describe('la entrada del estudio', () => {
+  beforeEach(() => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    useMicrofono.setState({
+      elegido: null,
+      nombreElegido: '',
+      cargado: false,
+      entradas: [],
+      delSistema: null,
+      cayo: false,
+      estudioOculto: false,
+    });
+  });
+
+  const recomendacion = () =>
+    screen.queryByRole('complementary', { name: 'La entrada del estudio' });
+
+  it('se recomienda antes de tocar, sin suponer por dónde suena', () => {
+    render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+
+    const aparte = recomendacion()!;
+    expect(
+      within(aparte).getByRole('list', { name: 'De la guitarra al ordenador' }),
+    ).toBeInTheDocument();
+    expect(within(aparte).queryByText(/propio ordenador/)).not.toBeInTheDocument();
+  });
+
+  it('si la entrada se llama como la del ordenador, lo dice', () => {
+    useMicrofono.setState({ delSistema: 'Micrófono (Realtek(R) Audio)' });
+    render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+
+    expect(
+      within(recomendacion()!).getByText('Ahora suena por la entrada del propio ordenador.'),
+    ).toBeInTheDocument();
+  });
+
+  it('ocultarla deja el foco en tocar, y no vuelve', async () => {
+    const { unmount } = render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar la entrada del estudio' }));
+
+    expect(recomendacion()).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Tocar$/ })).toHaveFocus();
+    unmount();
+
+    useMicrofono.setState({ estudioOculto: false, cargado: false });
+    render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+    expect(recomendacion()).not.toBeInTheDocument();
+  });
+
+  it('mientras suena no está: lo que se mira es la toma', async () => {
+    render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+
+    expect(await screen.findByRole('button', { name: /Dejarlo/ })).toBeInTheDocument();
+    expect(recomendacion()).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Dejarlo/ }));
   });
 });

@@ -57,6 +57,11 @@ export interface EstadoDelMicrofono {
   readonly pendiente: boolean;
   /** La última frase para la región viva del mando. */
   readonly anuncio: string;
+  /**
+   * Si se ha ocultado la recomendación de la entrada del estudio en la toma. Va
+   * aquí y no en la toma porque es de la entrada, y se guarda con lo elegido.
+   */
+  readonly estudioOculto: boolean;
   readonly acciones: {
     /** Trae lo guardado. Una vez por carga, como el resto del espacio de trabajo. */
     cargar(): void;
@@ -67,6 +72,8 @@ export interface EstadoDelMicrofono {
     marcarCaida(cayo: boolean): void;
     marcarPendiente(pendiente: boolean): void;
     anunciar(frase: string): void;
+    /** No volver a sugerir la entrada del estudio en la toma. */
+    ocultarEstudio(): void;
   };
 }
 
@@ -80,10 +87,16 @@ export const useMicrofono = create<EstadoDelMicrofono>()((set, get) => ({
   cayo: false,
   pendiente: false,
   anuncio: '',
+  estudioOculto: false,
   acciones: {
     cargar: () => {
-      const guardado = loadPreferences().microfono;
-      set({ elegido: guardado?.id ?? null, nombreElegido: guardado?.nombre ?? '', cargado: true });
+      const { microfono: guardado, entradaDelEstudioOculta } = loadPreferences();
+      set({
+        elegido: guardado?.id ?? null,
+        nombreElegido: guardado?.nombre ?? '',
+        estudioOculto: entradaDelEstudioOculta,
+        cargado: true,
+      });
     },
     elegir: (id) => {
       const nombre = get().entradas.find((entrada) => entrada.id === id)?.nombre ?? '';
@@ -117,6 +130,10 @@ export const useMicrofono = create<EstadoDelMicrofono>()((set, get) => ({
     },
     anunciar: (anuncio) => {
       set({ anuncio });
+    },
+    ocultarEstudio: () => {
+      set({ estudioOculto: true });
+      savePreferences({ ...loadPreferences(), entradaDelEstudioOculta: true });
     },
   },
 }));
@@ -156,4 +173,21 @@ export function nombreDeLaEntrada(
   }
   const nombre = estado.entradas[posicion]!.nombre;
   return nombre === '' ? `Entrada sin nombre ${posicion + 1}` : nombre;
+}
+
+/**
+ * El nombre de la entrada **por la que se oye ahora**, si el navegador lo dice.
+ *
+ * Es la elegida, salvo que no esté conectada —entonces se oye por la del
+ * sistema, y eso es lo que marca `cayo`— o que sea la del sistema. Sin permiso
+ * no hay nombres y sale nulo: no se sabe, y quien lo lee no debe suponer.
+ */
+export function nombreDeLaEntradaEnUso(
+  estado: Pick<EstadoDelMicrofono, 'entradas' | 'elegido' | 'delSistema' | 'cayo'>,
+): string | null {
+  if (estado.elegido === null || estado.cayo) {
+    return estado.delSistema;
+  }
+  const nombre = estado.entradas.find((entrada) => entrada.id === estado.elegido)?.nombre ?? '';
+  return nombre === '' ? null : nombre;
 }

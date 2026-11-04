@@ -170,6 +170,15 @@ export interface WorkspacePreferences {
    * mismo idioma (adr/0170).
    */
   readonly banda: BandaGuardada;
+  /**
+   * Si se ha ocultado la recomendación de la entrada del estudio en la toma.
+   *
+   * **Una vez para siempre, y solo ahí**: quien ya toca por cable, o ha decidido
+   * que no, no tiene por qué leerla en cada toma. El mando del micro la sigue
+   * enseñando, que es donde se elige la entrada
+   * ([adr/0171](../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+   */
+  readonly entradaDelEstudioOculta: boolean;
 }
 
 export interface BandaGuardada {
@@ -197,6 +206,7 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   banco: DEFAULT_BANCO,
   microfono: null,
   banda: BANDA_DE_FABRICA,
+  entradaDelEstudioOculta: false,
 };
 
 const STORAGE_KEY = 'caos-ordenado:workspace';
@@ -222,6 +232,8 @@ export function parsePreferences(raw: unknown): WorkspacePreferences {
     banco: parseBanco(record['banco']),
     microfono: parseMicrofono(record['microfono']),
     banda: parseBanda(record['banda']),
+    // Solo un `true` la oculta: cualquier otra cosa es que nadie la ocultó.
+    entradaDelEstudioOculta: record['entradaDelEstudioOculta'] === true,
   };
 }
 

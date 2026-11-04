@@ -80,6 +80,33 @@ otro, le pide prestado el flujo al que ya escucha (`audio/stream-source.ts`).
   **Durante una toma, el cambio espera a que acabe**: un `MediaRecorder` no cambia
   de pista a mitad, y cerrar la vieja cortaría lo grabado. El mando lo dice.
 
+## La entrada del estudio
+
+**La entrada que se recomienda es la guitarra por cable**: guitarra → cable de
+jack → tarjeta de sonido USB con entrada de instrumento (Hi-Z) → ordenador. Por
+cable se oye solo la guitarra, sin la sala, y lo que se escribe acierta más:
+medido en GuitarSet, la pastilla escribe bien la tríada el 62 % del tiempo y el
+micro el 54 %
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+Es lo que hace acertar a un aparato dedicado de transcripción, y una tarjeta de
+una entrada suele costar bastante menos. **Se recomienda, no se exige**: con el
+micro todo funciona igual
+([adr/0171](./adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+
+La dibuja `ui/EntradaDelEstudio`, sin marcas, modelos ni precios, en dos sitios:
+
+- **En la lista del mando del micro**, debajo de las entradas, siempre.
+- **En la toma de Tocando**, antes de tocar —no durante la cuenta ni mientras
+  suena—, hasta que se pulsa «Ocultar». Lo oculto se guarda con las preferencias
+  (`entradaDelEstudioOculta`) y el foco pasa a «Tocar».
+
+**Si la entrada en uso se llama como la del propio ordenador**, la toma lo dice:
+«Ahora suena por la entrada del propio ordenador.» Se mira el nombre, que es lo
+único que da el navegador, y solo cuenta cuando lo dice sin rodeos —«integrado»,
+«built-in», «MacBook», el Realtek de la placa— (`core/entrada-del-estudio.ts`). Sin
+permiso no hay nombres, y un nombre que no se reconoce no se supone: una tarjeta,
+unos auriculares y una cámara web se pueden llamar igual.
+
 ## Las mejoras de llamada van apagadas
 
 `getUserMedia` pide `echoCancellation`, `noiseSuppression` y `autoGainControl` en

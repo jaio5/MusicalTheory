@@ -226,3 +226,19 @@ describe('cuando el micro no se ha abierto', () => {
     expect(abrir).not.toHaveBeenCalled();
   });
 });
+
+describe('la entrada del estudio', () => {
+  // Donde se elige la entrada se dice cuál es la del estudio, y aquí no se
+  // oculta: es el sitio al que se vuelve (adr/0171).
+  it('va en la lista, sin botón de ocultar', async () => {
+    render(<ElegirMicro />);
+    const aparte = within(panel()).getByRole('complementary', {
+      name: 'La entrada del estudio',
+      hidden: true,
+    });
+
+    expect(within(aparte).getAllByRole('listitem', { hidden: true })).toHaveLength(4);
+    expect(within(aparte).queryByRole('button', { hidden: true })).not.toBeInTheDocument();
+    await waitFor(() => expect(useMicrofono.getState().conNombres).toBe(true));
+  });
+});

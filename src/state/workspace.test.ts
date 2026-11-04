@@ -21,6 +21,7 @@ describe('Preferencias', () => {
       banco: DEFAULT_BANCO,
       microfono: null,
       banda: BANDA_DE_FABRICA,
+      entradaDelEstudioOculta: false,
     });
   });
 
@@ -43,6 +44,14 @@ describe('Preferencias', () => {
       parsePreferences({ banda: { encendida: true, pistas: { bajo: 0, bateria: false } } }).banda,
     ).toEqual({ encendida: true, pistas: { bateria: false, bajo: true, acompanamiento: true } });
     expect(parsePreferences({ banda: { pistas: null } }).banda).toEqual(BANDA_DE_FABRICA);
+  });
+
+
+  it('la entrada del estudio solo se queda oculta con un sí', () => {
+    expect(parsePreferences({ entradaDelEstudioOculta: true }).entradaDelEstudioOculta).toBe(true);
+    expect(parsePreferences({ entradaDelEstudioOculta: 'true' }).entradaDelEstudioOculta).toBe(
+      false,
+    );
   });
 
   /**

@@ -8,6 +8,7 @@ import { useSessionStore } from '@state/session-store';
 import { cambiarDeMicro, ponerAlDiaLasEntradas } from '@state/use-listening';
 import { Aviso } from '@ui/Aviso';
 import { Chevron } from '@ui/Chevron';
+import { EntradaDelEstudio } from '@ui/EntradaDelEstudio';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 
 /**
@@ -199,6 +200,12 @@ export function ElegirMicro({
             Los nombres de los micrófonos salen al darle permiso: pulsa el micro de la barra.
           </p>
         )}
+
+        {/* **Donde se elige la entrada se dice cuál es la del estudio**, siempre
+            y sin poder quitarla: es una línea dentro de una lista que solo se
+            abre a propósito, y es el sitio al que se vuelve cuando se ha
+            ocultado en la toma (adr/0171). */}
+        <EntradaDelEstudio className="border-border mt-3 border-t pt-3" />
       </div>
 
       {/* La región viva nace vacía y antes de su frase, y se calla sin

@@ -1,7 +1,7 @@
 'use client';
 
 import { descargarUrl } from '@media/descargar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import {
   blockChord,
@@ -17,6 +17,7 @@ import { apuntarLoTocado } from '@state/apuntar-lo-tocado';
 import { useArrangementStore } from '@state/arrangement-store';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { useClaqueta } from '@state/claqueta';
+import { nombreDeLaEntradaEnUso, useMicrofono } from '@state/microfono';
 import {
   TOPE_DE_LA_TOMA_S,
   useTocarYApuntar,
@@ -26,8 +27,10 @@ import {
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
+import { EntradaDelEstudio } from '@ui/EntradaDelEstudio';
 import { Segmentado } from '@ui/Segmentado';
 import { reloj } from '@core/reloj';
+import { pareceLaDelPropioEquipo } from '@core/entrada-del-estudio';
 import {
   IconoComponer,
   IconoDescargar,
@@ -100,6 +103,26 @@ export function TocarParaEscribir({
   /** Si lo último que se tocó llegó a entrar en la canción. */
   const [escrito, setEscrito] = useState(false);
   const [toma, setToma] = useState<Toma | null>(null);
+
+  /**
+   * La entrada del estudio, **mientras nadie la oculte**, y diciendo que se
+   * suena por la del ordenador solo cuando el nombre lo dice sin rodeos
+   * ([adr/0171](../../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+   * Hasta leer lo guardado no se enseña: saldría un instante a quien ya la
+   * ocultó.
+   */
+  const estudioCargado = useMicrofono((estado) => estado.cargado);
+  const estudioOculto = useMicrofono((estado) => estado.estudioOculto);
+  const enElPropioEquipo = useMicrofono((estado) =>
+    pareceLaDelPropioEquipo(nombreDeLaEntradaEnUso(estado)),
+  );
+  useEffect(() => {
+    if (!useMicrofono.getState().cargado) {
+      useMicrofono.getState().acciones.cargar();
+    }
+  }, []);
+  /** El botón de tocar, para dejarle el foco al ocultar lo de debajo. */
+  const botonDeTocar = useId();
 
   /**
    * La dirección de la toma, para poder soltarla.
@@ -402,6 +425,7 @@ export function TocarParaEscribir({
             Solo grabar no escribe nada, y el botón no lo promete: «Grabar» y
             «Parar la grabación», no «Tocar» y «Parar y escribirlo». */}
           <Button
+            id={botonDeTocar}
             onClick={() =>
               void (contando ? dejarlo() : tocando ? pararYEscribir() : empezar(!soloGrabar))
             }
@@ -587,6 +611,23 @@ export function TocarParaEscribir({
               ? 'Se graba el sonido, sin apuntar nada: la canción no cambia.'
               : 'Al parar, lo tocado entra en la canción.'}
           </p>
+        )}
+
+        {/* **La entrada del estudio, al final y solo antes de tocar.** Es donde
+            se prepara la toma, pero lo primero es tocar: arriba empujaba el
+            botón hacia abajo, y mientras suena sería una cosa más que leer.
+            Ocultarla deja el foco en «Tocar», que es lo que se hace después. */}
+        {!tocando && !contando && estudioCargado && !estudioOculto && (
+          <EntradaDelEstudio
+            centrada
+            enElPropioEquipo={enElPropioEquipo}
+            onOcultar={() => {
+              useMicrofono.getState().acciones.ocultarEstudio();
+              // El botón está siempre que esto se ve: van en la misma rama.
+              document.getElementById(botonDeTocar)!.focus();
+            }}
+            className="border-border mt-2 border-t pt-4"
+          />
         )}
       </div>
     </div>
