@@ -232,7 +232,7 @@ describe('la entrada del estudio', () => {
   // oculta: es el sitio al que se vuelve (adr/0171).
   it('va en la lista, sin botón de ocultar', async () => {
     render(<ElegirMicro />);
-    const aparte = within(panel()).getByRole('complementary', {
+    const aparte = within(panel()).getByRole('region', {
       name: 'La entrada del estudio',
       hidden: true,
     });

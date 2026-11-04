@@ -81,12 +81,17 @@ ninguna norma, y solo después de dar permiso (antes los deja en blanco).
 nombres que solo lleva la entrada que viene con el ordenador —«integrado»,
 «built-in», «internal», «MacBook», «iMac», el códec Realtek de la placa, el «Smart
 Sound» de Intel y la «matriz de micrófonos»—, y en cualquier otro caso calla.
+**Un nombre con «USB» calla siempre**, aunque lleve una de esas señales: un dock o
+un adaptador se llaman «Realtek USB2.0 Audio» y no son la entrada del ordenador.
 Entonces la toma añade una línea: «Ahora suena por la entrada del propio
 ordenador.»
 
 El nombre que se mira es el de la entrada **por la que se oye ahora**
 (`nombreDeLaEntradaEnUso`): la elegida o, si es la del sistema o la elegida no
-está, la del sistema.
+está, la del sistema. «No está» es lo mismo que decide quien abre el micro
+(`queAparatoPedir`): con la lista ya leída, la elegida no aparece en ella. Así se
+sabe también con la tarjeta desenchufada antes de pulsar «Tocar», sin esperar a
+que el micro se abra y lo marque.
 
 Lo que no se hace es lo contrario: **no se esconde la recomendación porque el
 nombre parezca una tarjeta**. Una tarjeta, unos auriculares con micro y una
@@ -128,6 +133,11 @@ Quien ya toca por cable la oculta una vez.
   de las entradas.
 - `WorkspacePreferences` gana `entradaDelEstudioOculta`, que solo se pone a
   verdadero con un `true` guardado.
+- **Con «El del sistema» elegido, la línea del propio ordenador solo sale en
+  Chromium.** El nombre de la del sistema sale de la entrada `default` que
+  Chromium añade a la lista; Firefox y Safari no la dan, así que ahí no se sabe
+  cuál es y la línea calla, que es lo prudente. Con una entrada elegida a mano,
+  el nombre llega en los tres.
 - La lista de señales del nombre se queda corta con sistemas que no se han visto.
   Ampliarla es añadir una expresión y su caso en `entrada-del-estudio.test.ts`,
   junto a los nombres que deben callar.

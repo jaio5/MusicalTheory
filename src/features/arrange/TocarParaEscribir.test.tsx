@@ -1283,8 +1283,7 @@ describe('la entrada del estudio', () => {
     });
   });
 
-  const recomendacion = () =>
-    screen.queryByRole('complementary', { name: 'La entrada del estudio' });
+  const recomendacion = () => screen.queryByRole('region', { name: 'La entrada del estudio' });
 
   it('se recomienda antes de tocar, sin suponer por dónde suena', () => {
     render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
@@ -1298,6 +1297,23 @@ describe('la entrada del estudio', () => {
 
   it('si la entrada se llama como la del ordenador, lo dice', () => {
     useMicrofono.setState({ delSistema: 'Micrófono (Realtek(R) Audio)' });
+    render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+
+    expect(
+      within(recomendacion()!).getByText('Ahora suena por la entrada del propio ordenador.'),
+    ).toBeInTheDocument();
+  });
+
+  // La tarjeta elegida y desenchufada antes de pulsar «Tocar»: todavía no se ha
+  // abierto nada, pero con la lista leída ya se sabe que sonará por la del sistema.
+  it('con la tarjeta desenchufada, lo dice antes de tocar', () => {
+    useMicrofono.setState({
+      cargado: true,
+      elegido: 'tarjeta',
+      nombreElegido: 'Scarlett Solo USB',
+      entradas: [{ id: 'portatil', nombre: 'MacBook Pro Microphone' }],
+      delSistema: 'MacBook Pro Microphone',
+    });
     render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
 
     expect(

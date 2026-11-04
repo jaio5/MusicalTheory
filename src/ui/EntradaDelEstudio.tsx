@@ -20,6 +20,11 @@ import { IconoCerrar } from './icons';
  * cualquiera con una entrada de instrumento, y un modelo nombrado aquí envejece
  * y parece publicidad.
  *
+ * **Una `section` con nombre y no un `aside`.** El `aside` es una región
+ * complementaria: dice «esto va aparte del contenido», y aquí no lo va —es parte
+ * de preparar la toma—. Además, dentro del contenido y dentro de la lista del
+ * micro salían como dos regiones complementarias iguales en la misma página.
+ *
  * Pieza sin estado: quien la monta decide si se sabe que suena por la entrada
  * del propio ordenador y si se puede ocultar.
  */
@@ -43,7 +48,7 @@ export function EntradaDelEstudio({
   const titulo = useId();
 
   return (
-    <aside
+    <section
       aria-labelledby={titulo}
       className={`flex flex-col gap-2 ${centrada ? 'items-center text-center' : 'items-start'} ${className}`}
     >
@@ -82,7 +87,7 @@ export function EntradaDelEstudio({
           Ocultar
         </Chip>
       )}
-    </aside>
+    </section>
   );
 }
 

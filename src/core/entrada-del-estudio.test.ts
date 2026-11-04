@@ -29,6 +29,8 @@ describe('la entrada del propio equipo, por su nombre', () => {
 
   it.each([
     'Scarlett Solo USB',
+    'Realtek USB2.0 Audio',
+    'Micrófono (Realtek USB Audio)',
     'Micrófono (2- USB Audio CODEC )',
     'Line 1/2 (Audient iD4)',
     'Interface de audio USB',

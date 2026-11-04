@@ -12,7 +12,7 @@ import { EntradaDelEstudio } from './EntradaDelEstudio';
  * precios, y lo que se dice de más solo cuando se sabe.
  */
 describe('la entrada del estudio', () => {
-  const aparte = () => screen.getByRole('complementary', { name: 'La entrada del estudio' });
+  const aparte = () => screen.getByRole('region', { name: 'La entrada del estudio' });
 
   it('dibuja la cadena en el orden en que se enchufa', () => {
     render(<EntradaDelEstudio />);
@@ -39,6 +39,15 @@ describe('la entrada del estudio', () => {
     expect(screen.queryByText(/propio ordenador/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(aparte()).toHaveClass('items-start');
+  });
+
+  // Es parte de preparar la toma, no un complemento: con `aside` salían dos
+  // regiones complementarias iguales, la de la toma y la de la lista del micro.
+  it('no es una región complementaria', () => {
+    render(<EntradaDelEstudio />);
+
+    expect(aparte().tagName).toBe('SECTION');
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
   it('dice que suena por el ordenador y se oculta con el teclado', async () => {

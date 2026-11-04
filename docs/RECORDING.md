@@ -105,7 +105,10 @@ La dibuja `ui/EntradaDelEstudio`, sin marcas, modelos ni precios, en dos sitios:
 único que da el navegador, y solo cuenta cuando lo dice sin rodeos —«integrado»,
 «built-in», «MacBook», el Realtek de la placa— (`core/entrada-del-estudio.ts`). Sin
 permiso no hay nombres, y un nombre que no se reconoce no se supone: una tarjeta,
-unos auriculares y una cámara web se pueden llamar igual.
+unos auriculares y una cámara web se pueden llamar igual. Lo que lleva «USB» en el
+nombre calla siempre, aunque sea un Realtek: es un dock o un adaptador. Con «El
+del sistema» elegido, su nombre solo lo da Chromium (la entrada `default`); en
+Firefox y Safari no se sabe, y la línea no sale.
 
 ## Las mejoras de llamada van apagadas
 

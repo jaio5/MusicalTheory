@@ -178,16 +178,23 @@ export function nombreDeLaEntrada(
 /**
  * El nombre de la entrada **por la que se oye ahora**, si el navegador lo dice.
  *
- * Es la elegida, salvo que no esté conectada —entonces se oye por la del
- * sistema, y eso es lo que marca `cayo`— o que sea la del sistema. Sin permiso
- * no hay nombres y sale nulo: no se sabe, y quien lo lee no debe suponer.
+ * Es la elegida, salvo que sea la del sistema o que no esté conectada: entonces
+ * se oye por la del sistema. **No conectada es lo mismo que decide quien abre el
+ * micro** (`queAparatoPedir`, en `use-listening.ts`): con la lista ya leída, la
+ * elegida no está en ella. Esperar a `cayo` no basta, porque solo se marca al
+ * abrir, y con la tarjeta desenchufada antes de pulsar «Tocar» esto decía «no se
+ * sabe» de lo que sí se sabe. Sin permiso no hay nombres y sale nulo: no se
+ * sabe, y quien lo lee no debe suponer.
  */
 export function nombreDeLaEntradaEnUso(
   estado: Pick<EstadoDelMicrofono, 'entradas' | 'elegido' | 'delSistema' | 'cayo'>,
 ): string | null {
-  if (estado.elegido === null || estado.cayo) {
+  const elegida = estado.entradas.find((entrada) => entrada.id === estado.elegido);
+  const porLaDelSistema =
+    estado.elegido === null || estado.cayo || (elegida === undefined && estado.entradas.length > 0);
+  if (porLaDelSistema) {
     return estado.delSistema;
   }
-  const nombre = estado.entradas.find((entrada) => entrada.id === estado.elegido)?.nombre ?? '';
+  const nombre = elegida?.nombre ?? '';
   return nombre === '' ? null : nombre;
 }

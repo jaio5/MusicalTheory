@@ -166,7 +166,21 @@ describe('por cuál se oye ahora', () => {
     const base = { entradas, delSistema: null, cayo: false };
     expect(nombreDeLaEntradaEnUso({ ...base, elegido: 'portatil' })).toBe('Micrófono integrado');
     expect(nombreDeLaEntradaEnUso({ ...base, elegido: 'rara' })).toBeNull();
-    expect(nombreDeLaEntradaEnUso({ ...base, elegido: 'ida' })).toBeNull();
     expect(nombreDeLaEntradaEnUso({ ...base, elegido: null })).toBeNull();
+  });
+
+  // Como decide quien abre el micro (`queAparatoPedir`): con la lista leída, la
+  // elegida que no está es que se oirá por la del sistema, aunque todavía no se
+  // haya abierto nada y `cayo` siga en falso.
+  it('la elegida desenchufada, con la lista leída, es la del sistema', () => {
+    expect(
+      nombreDeLaEntradaEnUso({ entradas, delSistema: 'Realtek', cayo: false, elegido: 'ida' }),
+    ).toBe('Realtek');
+  });
+
+  it('sin lista todavía, de la elegida no se sabe nada', () => {
+    expect(
+      nombreDeLaEntradaEnUso({ entradas: [], delSistema: null, cayo: false, elegido: 'ida' }),
+    ).toBeNull();
   });
 });
