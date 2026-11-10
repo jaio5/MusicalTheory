@@ -4,7 +4,7 @@
  *
  * Está separada de los contenidos (`presentaciones.ts`) para que `/aprender`,
  * que solo enseña el resumen de la unidad siguiente, no descargue la lista de
- * lo que entra en cada una de las casi ochenta.
+ * lo que entra en cada una de las ciento veintiuna.
  */
 
 /** De qué va cada unidad, por su id y en el orden del temario. */
@@ -18,16 +18,24 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'La fórmula, ahora con los dedos. Tócala subiendo y bajando: el micrófono va comprobando cada nota.',
   'e1-claves':
     'El pentagrama dice la altura de una nota por el sitio en el que cae, y la clave dice qué nota es cada sitio.',
+  'e1-leer-notas':
+    'Leer una nota es reconocerla de un vistazo, sin contar líneas. Aquí salen una tras otra en clave de sol y en clave de fa, y se nombran lo más deprisa que puedas.',
   'e1-ritmo':
     'La otra mitad de la música es cuánto dura cada sonido. Las figuras lo dicen, y el compás las agrupa.',
   'e1-oido-ritmo':
     'Primero suena el pulso y luego un compás de ritmo sobre una nota, y hay que decir cuál de los ritmos escritos era. Es el dictado rítmico, con las figuras que acabas de ver.',
+  'e1-leer-ritmo':
+    'Saber cuánto vale una figura no es lo mismo que tocarla a tiempo. Suena un compás de metrónomo y se pulsa el ritmo escrito, golpe a golpe.',
   'e2-sincopa':
     'El ritmo no es solo cuánto dura cada nota, sino en qué parte del pulso cae. Lo que suena donde no se espera es lo que hace que una canción empuje.',
   'e3-compuesto':
     'No todo el pulso se parte en dos. Cuando se parte en tres sale el 6/8 de las baladas, el 12/8 del blues y el balanceo del swing.',
   'e1-expresion':
     'La partitura no solo dice qué notas suenan: dice cómo. Cuánto suenan, cómo se unen o se separan y cuándo se frena.',
+  'e1-cantar':
+    'Leer una melodía y cantarla es la otra mitad de leer. Suena la cadencia y la primera nota, y se canta en Do mayor nota a nota; el micro escucha la altura.',
+  'e1-dictado':
+    'El dictado del conservatorio: suena una melodía y se escribe en el pentagrama. La primera nota ya está, y todas duran lo mismo.',
   // 2º de Elemental: Intervalos, frases y armaduras
   'e2-intervalos':
     'Un intervalo es la distancia entre dos notas. Se cuenta en dos pasos: cuántos nombres abarca y cuántos semitonos mide.',
@@ -37,12 +45,20 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suena la casa y luego unas pocas notas de tu escala, y hay que decir cuáles eran. Es el dictado del conservatorio, con las respuestas a la vista.',
   'e2-oido-sincopa':
     'El mismo dictado, ahora con lo que se sale del pulso: la síncopa, el contratiempo, el tresillo y el seis por ocho. Se oyen contra el pulso, que sigue sonando.',
+  'e2-leer-ritmo':
+    'Ahora lo que se sale del pulso, pulsado: la síncopa, el contratiempo y el tresillo, y el 6/8, que se cuenta en dos pulsos de tres corcheas.',
   'e2-motivo-y-frase':
     'Una melodía no se inventa nota a nota: se coge una idea corta, se repite, se varía, y con eso se arman frases que preguntan y contestan.',
   'e3-periodo-y-forma':
     'Dos frases que se contestan hacen un periodo, y unas pocas secciones que vuelven hacen una canción. Saber cómo se ordenan es saber dónde va cada idea.',
   'e3-rueda':
     'Cada tonalidad lleva sus alteraciones fijas al principio del pentagrama. El círculo de quintas las ordena y dice cuáles son vecinas.',
+  'e2-leer-notas':
+    'Más notas y más lejos del pentagrama: dos líneas adicionales por cada lado, en sol y en fa, y menos tiempo para cada una.',
+  'e2-cantar':
+    'Las mismas melodías, ahora en Sol y en Fa mayor con su armadura, y con saltos más grandes, hasta la quinta.',
+  'e2-dictado':
+    'Un dictado con saltos de cuarta y de quinta, en tonalidades de una alteración: la armadura ya pone el sostenido o el bemol.',
   // 3º de Elemental: El modo menor y otras escalas
   'e3-menores':
     'El modo menor no es una escala sino tres. La natural es la de la armadura; la armónica sube la séptima para tener sensible; la melódica sube también la sexta para poder cantarla.',
@@ -52,6 +68,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'La escala de la que sale la dominante en menor. Al tocarla se oye la segunda aumentada entre el sexto y el séptimo grado.',
   'e3-melodica':
     'La menor que sube la sexta y la séptima para cantarse sin el salto de la armónica. Tócala subiendo y bajando tal como se escribe al subir.',
+  'e3-intervalos-alterados':
+    'Un intervalo puede tener un semitono más que el mayor o el justo, o uno menos que el menor o el justo. Son los aumentados y los disminuidos, y el tritono es el más famoso.',
   'e3-cromatica':
     'Hay escalas que no salen de ninguna tonalidad: la cromática pasa por todos los semitonos y la de tonos por ninguno. Escribirlas bien es decidir qué nombre lleva cada sonido.',
   'e4-escalas':
@@ -67,6 +85,16 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suena una escala entera desde tu tónica y hay que decir cuál es. Las menores se parecen mucho: lo que las separa es una o dos notas, y eso es lo que hay que oír.',
   'e3-formas-clasicas':
     'Las obras se ordenan con unos pocos planos: dos partes, una vuelta, un estribillo que regresa o un tema que se transforma. La canción los usa todos.',
+  'e3-siete-claves':
+    'Además de la de sol y la de fa en cuarta hay otras cinco. Cada una pone una nota en su línea, y así cada voz y cada instrumento escribe su registro sin líneas adicionales.',
+  'e3-leer-notas':
+    'La clave de do en tercera es la de la viola: el Do central en la tercera línea. Se lee como las demás, deprisa y sin contar desde abajo.',
+  'e3-leer-ritmo':
+    'Todos los compases del Elemental, del 2/4 al 12/8: el 9/8 y el 12/8 se cuentan en tres y cuatro pulsos de tres corcheas, un poco más deprisa.',
+  'e3-cantar':
+    'Cantar hasta con dos alteraciones y, por primera vez, en menor: la melodía sale de la menor natural y vuelve a su tónica.',
+  'e3-dictado':
+    'El dictado, hasta con dos alteraciones y en mayor y en menor, con saltos de hasta una sexta.',
   // 4º de Elemental: Los acordes de la tonalidad
   'e2-calidades':
     'Un acorde de tres notas se construye apilando terceras. Según sean mayores o menores sale una de cuatro especies, y cada una suena distinta.',
@@ -91,6 +119,20 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Una canción se puede cantar más aguda o más grave sin dejar de ser ella: se mueve entera la misma distancia. La cejilla hace lo mismo con la guitarra sin cambiar las formas.',
   'e4-caged':
     'Con cinco formas de acorde abierto y la cejilla se toca cualquier acorde en cualquier zona del mástil. Basta saber dónde cae su fundamental.',
+  'e4-amalgama':
+    'No todos los compases tienen los pulsos iguales: el 5/8 junta uno de dos corcheas y otro de tres. Y una pieza puede cambiar de compás, diciendo qué figura vale lo mismo antes y después.',
+  'e4-grupos-artificiales':
+    'El tresillo mete tres figuras donde caben dos. Hay más: el dosillo y el cuatrillo en los compuestos, y el quintillo y el seisillo en los simples.',
+  'e4-leer-ritmo':
+    'Tres compases seguidos y más deprisa, en simple y en compuesto, como en la lectura rítmica de la prueba de acceso.',
+  'e4-enarmonias':
+    'Si mayor y Dob mayor suenan igual y se escriben con otras letras. Son tonalidades enarmónicas, y sus armaduras suman doce alteraciones.',
+  'e4-leer-notas':
+    'Las cuatro claves del Elemental, también la de do en cuarta, con doce notas en cada una y dos segundos para cada nota.',
+  'e4-cantar':
+    'La lectura entonada de la prueba de acceso: hasta cuatro alteraciones, en mayor y en menor, con saltos hasta la octava.',
+  'e4-dictado':
+    'El dictado de la prueba de acceso, de alturas: hasta cuatro alteraciones y saltos hasta la octava.',
   // 1º de Profesional: Las cadencias y los modos
   'p6-cadencias':
     'Una cadencia es el final de una frase, y hay pocas formas de hacerlo. Unas cierran del todo, otras dejan la frase en el aire.',
@@ -102,6 +144,12 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suenan tres acordes que vuelven a casa por caminos distintos, y hay que oír si traen la sensible: es la nota que separa el modo mayor del mixolidio, y el menor armónico del eólico. Luego, qué modo pinta la nota de fuera.',
   'p5-dorico': 'Un menor con la sexta mayor. Tócalo y escucha esa sexta.',
   'p5-frigio': 'Un menor con la segunda menor pegada a la tónica, el color del flamenco.',
+  'p1-leer-ritmo':
+    'Tres compases más deprisa, con la negra a 92: leer a primera vista sin pararse a contar.',
+  'p1-leer-notas':
+    'Las cuatro claves con tres líneas adicionales por cada lado: lo que se lee en una partitura de verdad.',
+  'p1-cantar': 'Melodías que pasan de la octava, hasta con cinco alteraciones.',
+  'p1-dictado': 'El dictado se sale de la octava, hasta con cinco alteraciones.',
   // 2º de Profesional: Los modos enteros
   'p3-mixolidio': 'Un mayor con la séptima menor. Es la escala del rock y de la dominante.',
   'p6-lidio': 'Un mayor con la cuarta aumentada. Tócalo y escucha cómo esa cuarta no baja.',
@@ -111,6 +159,16 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suena un modo entero desde tu tónica, como los acabas de tocar, y hay que decir cuál es. Cada uno se reconoce por una nota: la que lo separa del mayor o del menor.',
   'p5-tonos':
     'Seis notas a un tono cada una. Sin semitonos no hay sensible ni nada que pida resolver, y por eso suena a sueño.',
+  'p2-ornamentos':
+    'Las notas pequeñas y los signos que adornan una nota: se escriben con sus vecinas de la escala, y cómo se tocan cambia con la época.',
+  'p2-leer-ritmo':
+    'Cuatro compases a la negra a 100: la lectura rítmica más larga y más rápida de la aplicación.',
+  'p2-leer-notas':
+    'Dieciséis notas por clave y segundo y medio para cada una: leer como se lee a primera vista.',
+  'p2-cantar':
+    'Cantar en cualquiera de las veinticuatro tonalidades, con más de una octava de ámbito.',
+  'p2-dictado':
+    'El dictado en cualquiera de las veinticuatro tonalidades, con más de una octava de ámbito.',
   // 3º de Profesional: Funciones, inversiones y séptimas
   'p1-funciones':
     'Cada acorde hace un papel: reposa, se aleja o aprieta para volver. Ese papel es su función, y vale más que su nombre.',
@@ -167,9 +225,15 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Tres terceras menores apiladas dan el acorde más inestable de la tonalidad. Hace de dominante, une dos acordes de paso y, por simétrico, solo hay tres distintos.',
   'p5-modulacion-cromatica':
     'No siempre se modula por un acorde común. Una nota que sube un semitono, un acorde que se lee con otras notas o un salto sin aviso llevan también a otra tonalidad, y más lejos.',
-  // 5º de Profesional: Analizar, y la armonía de la guitarra
+  // 5º de Profesional: Analizar las formas, y la armonía de la guitarra
   'p1-analisis':
     'Todo lo estudiado, junto y sobre una canción: de qué tonalidad es, qué hace cada acorde, cómo acaba cada frase y cómo se ordenan.',
+  'p5-texturas':
+    'Antes que la armonía, se oye cuántas líneas suenan y cómo se relacionan: una sola, todas a la vez o cada una a lo suyo.',
+  'p5-variacion-y-rondo':
+    'Tres formas por dentro: qué se queda y qué cambia en unas variaciones, dónde vuelve el estribillo de un rondó y cómo se reconoce una forma lied.',
+  'p5-forma-sonata':
+    'La forma de los primeros movimientos clásicos: dos temas que se oponen, un desarrollo que los rompe y una vuelta en la que se reconcilian.',
   'e4-compuestos':
     'Pasada la octava los intervalos siguen contando. Hacen falta para nombrar las notas que se suman encima de un acorde de séptima: la 9, la 11 y la 13.',
   'p5-tensiones':
@@ -178,7 +242,11 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Un acorde puede ir donde iría otro cuando hace su mismo papel y comparte sus notas. La sustitución tritonal lleva la idea al extremo.',
   'p4-oido':
     'Lo único que justifica una sustitución es que suene igual de bien en ese sitio. Aquí se oye la diferencia: el VI por la tónica, el II por el IV y el sustituto tritonal por la dominante.',
-  // 6º de Profesional: Rearmonizar y el jazz
+  // 6º de Profesional: El coral, los estilos y el jazz
+  'p6-coral':
+    'Un coral es la Armonía entera en poco espacio: cada acorde con su cifra, una cadencia en cada calderón y alguna modulación a un tono vecino.',
+  'p6-estilos':
+    'Barroco, Clasicismo y Romanticismo se distinguen por cómo reparten las voces, cómo ordenan las frases y qué acordes usan.',
   'p4-rearmonizar':
     'La misma melodía puede contar otra cosa con otros acordes debajo. Las herramientas ya las tienes —funciones, préstamos, dominantes secundarias—; aquí se usan sin que la melodía choque.',
   'p6-acorde-escala':

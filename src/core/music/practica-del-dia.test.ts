@@ -93,6 +93,16 @@ describe('la cola como pasos', () => {
       { unitId: 'e1-escala', index: 3 },
     ]);
   });
+
+  it('lo práctico no guarda posiciones, y una suya en la cola se salta (adr/0169)', () => {
+    const cola: ReviewItem[] = [
+      { unitId: 'e1-cantar', index: 0, seenOn: HOY, hits: 0 },
+      { unitId: 'e1-notas', index: 0, seenOn: HOY, hits: 0 },
+    ];
+    expect(pasosDeLaCola(cola, 0, 'major').map((paso) => paso.origen)).toEqual([
+      { unitId: 'e1-notas', index: 0 },
+    ]);
+  });
 });
 
 describe('el repaso del curso', () => {

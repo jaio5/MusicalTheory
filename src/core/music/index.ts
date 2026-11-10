@@ -42,6 +42,7 @@ export * from './ensayo';
 export * from './capture';
 export * from './tonalidad-de-lo-oido';
 export * from './playback';
+export * from './banda';
 export * from './midi';
 export * from './copia-de-la-cancion';
 export * from './glossary';

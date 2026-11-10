@@ -5,7 +5,8 @@ import type { LessonId } from './lessons';
 /**
  * Las lecciones de teoría en las que la tonalidad no cambia lo que se pregunta.
  *
- * El ritmo, la síncopa, el compás compuesto y la expresión reciben la tonalidad
+ * El ritmo, la síncopa, el compás compuesto, la expresión, la amalgama, los
+ * grupos artificiales, las texturas y los estilos reciben la tonalidad
  * como todas —es la firma de `lessonNotes`— pero solo para variar las preguntas:
  * una negra dura lo mismo en Sol mayor. Ninguna nombra la tonalidad, ni una nota
  * ni un acorde de ella, y su test lo comprueba en las veinticuatro.
@@ -15,6 +16,10 @@ const TEORIA_SIN_TONALIDAD: ReadonlySet<LessonId> = new Set<LessonId>([
   'sincopa',
   'compuesto',
   'expresion',
+  'amalgama',
+  'gruposArtificiales',
+  'texturas',
+  'estilos',
 ]);
 
 /**
@@ -38,7 +43,8 @@ const OIDO_EN_TONALIDAD: ReadonlySet<EarKind> = new Set<EarKind>(['degree', 'cad
  * [adr/0146](../../../docs/adr/0146-la-unidad-sin-chapa.md)).
  *
  * Las de tocar, siempre: la escala empieza en la tónica, y el arpegio toca los
- * acordes de la tonalidad.
+ * acordes de la tonalidad. Las prácticas, nunca: la tonalidad en la que se canta
+ * o se escribe la pone su curso (adr/0169), y la barra diría una que no es.
  */
 export function escribeEnTonalidad(unit: Unit): boolean {
   if (unit.kind === 'theory') {
@@ -47,5 +53,5 @@ export function escribeEnTonalidad(unit: Unit): boolean {
   if (unit.kind === 'ear') {
     return OIDO_EN_TONALIDAD.has(unit.ear);
   }
-  return true;
+  return unit.kind === 'play';
 }

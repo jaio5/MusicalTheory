@@ -8,6 +8,7 @@ import {
   loadPreferences,
   parsePreferences,
   REPARTOS_DE_FABRICA,
+  BANDA_DE_FABRICA,
 } from './workspace';
 
 describe('Preferencias', () => {
@@ -19,7 +20,29 @@ describe('Preferencias', () => {
       pinnedKey: null,
       banco: DEFAULT_BANCO,
       microfono: null,
+      banda: BANDA_DE_FABRICA,
     });
+  });
+
+  it('recupera la banda, interruptor a interruptor', () => {
+    const banda = {
+      encendida: true,
+      pistas: { bateria: true, bajo: false, acompanamiento: true },
+    };
+
+    expect(parsePreferences({ banda }).banda).toEqual(banda);
+  });
+
+  it('de la banda, lo que no es un si o un no se queda de fabrica', () => {
+    expect(parsePreferences({ banda: 'rock' }).banda).toEqual(BANDA_DE_FABRICA);
+    expect(parsePreferences({ banda: [true] }).banda).toEqual(BANDA_DE_FABRICA);
+    expect(parsePreferences({ banda: { encendida: 'si', pistas: [false] } }).banda).toEqual(
+      BANDA_DE_FABRICA,
+    );
+    expect(
+      parsePreferences({ banda: { encendida: true, pistas: { bajo: 0, bateria: false } } }).banda,
+    ).toEqual({ encendida: true, pistas: { bateria: false, bajo: true, acompanamiento: true } });
+    expect(parsePreferences({ banda: { pistas: null } }).banda).toEqual(BANDA_DE_FABRICA);
   });
 
   /**

@@ -317,13 +317,36 @@ export function cantarLaMelodia(
 
 /* ─── Leer deprisa, y leer en clave de do ─── */
 
+/** Hasta dónde se sale del pentagrama y cuánto tiempo hay por nota. */
+export interface ComoSeLee {
+  /** Líneas adicionales por cada lado: una en 1.º, tres en el Profesional. */
+  readonly adicionales: number;
+  /** El objetivo, en segundos por nota. */
+  readonly segundosPorNota: number;
+}
+
 /**
- * Notas naturales para leer deprisa en una clave: dentro del pentagrama y una
- * adicional por cada lado, siempre las mismas para la misma sal y sin repetir la
- * de antes, que se contestaría sin leer.
+ * Tres segundos por nota y una línea adicional: lo que tarda quien empieza a leer
+ * sin contar líneas, y lo que se ve en 1.º.
  */
-export function leerDeprisa(clave: Clave, sal: string, cuantas = 8): LecturaRapida {
-  const pasos = Array.from({ length: 13 }, (_, indice) => indice - 2);
+const AL_EMPEZAR: ComoSeLee = { adicionales: 1, segundosPorNota: 3 };
+
+/**
+ * Notas naturales para leer deprisa en una clave: dentro del pentagrama y las
+ * adicionales que se pidan por cada lado, siempre las mismas para la misma sal y
+ * sin repetir la de antes, que se contestaría sin leer.
+ */
+export function leerDeprisa(
+  clave: Clave,
+  sal: string,
+  cuantas = 8,
+  { adicionales, segundosPorNota }: ComoSeLee = AL_EMPEZAR,
+): LecturaRapida {
+  // La primera línea es el paso 0 y la quinta el 8; cada adicional, dos pasos más.
+  const pasos = Array.from(
+    { length: 9 + 4 * adicionales },
+    (_, indice) => indice - 2 * adicionales,
+  );
   const notas: NotaEscrita[] = [];
   let ronda = 0;
   while (notas.length < cuantas) {
@@ -336,8 +359,7 @@ export function leerDeprisa(clave: Clave, sal: string, cuantas = 8): LecturaRapi
     }
     ronda += 1;
   }
-  // Tres segundos por nota: lo que tarda quien empieza a leer sin contar líneas.
-  const segundos = cuantas * 3;
+  const segundos = cuantas * segundosPorNota;
   return {
     tipo: 'lectura-rapida',
     enunciado: `Nombra cada nota en ${NOMBRE_DE_LA_CLAVE[clave]}, lo más deprisa que puedas.`,

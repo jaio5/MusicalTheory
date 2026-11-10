@@ -4,6 +4,7 @@ import { ARPEGIO_IDS } from './arpegios';
 import {
   ASIGNATURAS,
   COURSES,
+  DESTREZA_DE_LA_PRACTICA,
   DESTREZAS,
   findUnit,
   GRADES,
@@ -135,6 +136,43 @@ const LAS_QUE_HABIA = [
   // El reparto del Profesional por asignatura (adr/0160) no añadió ni renombró
   // ninguna: movió 46 de curso y les puso asignatura. Si una se renombrara aquí,
   // el avance de quien la hizo se perdería sin avisar.
+  // La teoría que faltaba de Lenguaje Musical y de Análisis (adr/0169).
+  'e3-intervalos-alterados',
+  'e3-siete-claves',
+  'e4-amalgama',
+  'e4-grupos-artificiales',
+  'e4-enarmonias',
+  'p2-ornamentos',
+  'p5-texturas',
+  'p5-variacion-y-rondo',
+  'p5-forma-sonata',
+  'p6-coral',
+  'p6-estilos',
+  // Las prácticas de Lenguaje Musical, cuatro por curso (adr/0169).
+  'e1-leer-ritmo',
+  'e1-cantar',
+  'e1-dictado',
+  'e1-leer-notas',
+  'e2-leer-ritmo',
+  'e2-cantar',
+  'e2-dictado',
+  'e2-leer-notas',
+  'e3-leer-ritmo',
+  'e3-cantar',
+  'e3-dictado',
+  'e3-leer-notas',
+  'e4-leer-ritmo',
+  'e4-cantar',
+  'e4-dictado',
+  'e4-leer-notas',
+  'p1-leer-ritmo',
+  'p1-cantar',
+  'p1-dictado',
+  'p1-leer-notas',
+  'p2-leer-ritmo',
+  'p2-cantar',
+  'p2-dictado',
+  'p2-leer-notas',
 ];
 
 /**
@@ -195,6 +233,28 @@ const DEL_PROFESIONAL_ANTES_DEL_REPARTO = [
 ];
 
 /**
+ * Las que llegaron al Profesional después del reparto, nuevas y en su curso: la
+ * teoría de Lenguaje de 2.º, el Análisis de 5.º y 6.º y las prácticas de 1.º y 2.º
+ * (adr/0169). No movieron ninguna de las de antes.
+ */
+const NUEVAS_DEL_PROFESIONAL = [
+  'p2-ornamentos',
+  'p5-texturas',
+  'p5-variacion-y-rondo',
+  'p5-forma-sonata',
+  'p6-coral',
+  'p6-estilos',
+  'p1-leer-ritmo',
+  'p1-cantar',
+  'p1-dictado',
+  'p1-leer-notas',
+  'p2-leer-ritmo',
+  'p2-cantar',
+  'p2-dictado',
+  'p2-leer-notas',
+];
+
+/**
  * Las que se quitaron, y por qué: las cinco repetían la lección de otra unidad
  * —los dos «repaso» de grados y de funciones, el de cadencias, el sustituto
  * tritonal y la escala mayor tocada otra vez—. Lo que tuviera hecho alguien en
@@ -215,6 +275,16 @@ const CURSOS_QUE_HABIA = [
   'profesional-5',
   'profesional-6',
 ];
+
+/** Los cursos de Lenguaje Musical: el Elemental entero y 1.º y 2.º del Profesional. */
+const CURSOS_DE_LENGUAJE = [
+  'elemental-1',
+  'elemental-2',
+  'elemental-3',
+  'elemental-4',
+  'profesional-1',
+  'profesional-2',
+] as const;
 
 /** Los valores que salen más de una vez, una vez por cada repetición. */
 function repetidos(valores: readonly string[]): readonly string[] {
@@ -333,6 +403,15 @@ describe('cada unidad enseña algo que no enseña otra', () => {
     expect(repetidos(lecciones)).toEqual([]);
   });
 
+  it('ninguna práctica se repite en un curso', () => {
+    for (const course of COURSES) {
+      const practicas = course.units.flatMap((unit) =>
+        unit.kind === 'practica' ? [unit.practica] : [],
+      );
+      expect(repetidos(practicas), course.id).toEqual([]);
+    }
+  });
+
   it('ningún ejercicio de oído lo usan dos unidades', () => {
     const oidos = UNIDADES.flatMap((unit) => (unit.kind === 'ear' ? [unit.ear] : []));
     expect(repetidos(oidos)).toEqual([]);
@@ -411,7 +490,9 @@ describe('lo que el avance de alguien pudo guardar', () => {
     const delProfesional = UNIDADES.filter(
       (unit) => findUnit(unit.id)!.course.grade === 'profesional',
     ).map((unit) => unit.id);
-    expect([...delProfesional].sort()).toEqual([...DEL_PROFESIONAL_ANTES_DEL_REPARTO].sort());
+    expect([...delProfesional].sort()).toEqual(
+      [...DEL_PROFESIONAL_ANTES_DEL_REPARTO, ...NUEVAS_DEL_PROFESIONAL].sort(),
+    );
   });
 
   it('los cursos por los que se pudo elegir empezar siguen existiendo', () => {
@@ -476,16 +557,29 @@ describe('la asignatura de cada unidad', () => {
         expect([asignatura, 'guitarra'], `${curso}: ${otra}`).toContain(otra);
       }
     }
-    // Y cada asignatura del decreto tiene al menos una unidad en su sitio. 6.º es
-    // hoy solo Guitarra: Análisis tiene una unidad, y está en 5.º.
-    for (const curso of ['profesional-1', 'profesional-2', 'profesional-3', 'profesional-5']) {
+    // Y cada asignatura del decreto tiene al menos una unidad en su sitio.
+    for (const curso of Object.keys(delDecreto)) {
       expect(asignaturasDelCurso(curso), curso).toContain(delDecreto[curso]);
     }
   });
 
-  it('las cuatro destrezas tienen nombre, y entonar no lo pide hoy ninguna unidad', () => {
+  it('las cuatro destrezas tienen nombre', () => {
     expect(Object.keys(DESTREZAS).sort()).toEqual(['audicion', 'entonacion', 'ritmo', 'teoria']);
-    expect(UNIDADES.some((unit) => unit.destreza === 'entonacion')).toBe(false);
+  });
+
+  /**
+   * Lo que pidió el usuario y examina la prueba de acceso: en cada curso de
+   * Lenguaje Musical, las cuatro destrezas (adr/0169).
+   */
+  it('cada curso de Lenguaje tiene las cuatro destrezas', () => {
+    for (const curso of [...CURSOS_DE_LENGUAJE]) {
+      const destrezas = new Set(
+        COURSES.find((course) => course.id === curso)!.units.map((unit) => unit.destreza),
+      );
+      for (const destreza of Object.keys(DESTREZAS)) {
+        expect(destrezas, `${curso}: ${destreza}`).toContain(destreza);
+      }
+    }
   });
 
   it('agrupar un curso por asignatura no pierde ni repite unidades, y respeta el orden', () => {
@@ -503,6 +597,66 @@ describe('la asignatura de cada unidad', () => {
       const orden = Object.keys(ASIGNATURAS);
       const vistas = grupos.map((grupo) => orden.indexOf(grupo.asignatura));
       expect(vistas).toEqual([...vistas].sort((a, b) => a - b));
+    }
+  });
+});
+
+/**
+ * Las unidades prácticas (adr/0169): una de cada cosa en cada curso de Lenguaje,
+ * de Lenguaje y con la destreza de lo que hacen, y detrás de la teoría que usan.
+ */
+describe('las unidades prácticas', () => {
+  const practicas = UNIDADES.filter((unit) => unit.kind === 'practica');
+
+  it('cada curso de Lenguaje lleva una de cada práctica, y solo ellos', () => {
+    for (const course of COURSES) {
+      const suyas = course.units.flatMap((unit) =>
+        unit.kind === 'practica' ? [unit.practica] : [],
+      );
+      const esperadas = (CURSOS_DE_LENGUAJE as readonly string[]).includes(course.id)
+        ? ['cantar', 'dictado', 'leer-notas', 'leer-ritmo']
+        : [];
+      expect([...suyas].sort(), course.id).toEqual(esperadas);
+    }
+  });
+
+  it('son de Lenguaje, con la destreza de lo que hacen, y valen más que reconocer', () => {
+    for (const unit of practicas) {
+      expect(unit.asignatura, unit.id).toBe('lenguaje');
+      expect(unit.destreza, unit.id).toBe(DESTREZA_DE_LA_PRACTICA[unit.practica]);
+      expect(unit.xp, unit.id).toBe(30);
+    }
+  });
+
+  it('su id empieza por el de su curso', () => {
+    for (const unit of practicas) {
+      const { course } = findUnit(unit.id)!;
+      const prefijo = `${course.grade === 'elemental' ? 'e' : 'p'}${course.year}-`;
+      expect(unit.id.startsWith(prefijo), unit.id).toBe(true);
+    }
+  });
+
+  it('cada una va detrás de la teoría que usa', () => {
+    const puesto = (id: string) => UNIT_ORDER.indexOf(id);
+    const detras: Readonly<Record<string, readonly string[]>> = {
+      'e1-leer-notas': ['e1-claves'],
+      'e1-leer-ritmo': ['e1-ritmo'],
+      'e1-cantar': ['e2-escala-mayor', 'e1-claves'],
+      'e1-dictado': ['e2-escala-mayor', 'e1-claves'],
+      'e2-leer-ritmo': ['e2-sincopa', 'e3-compuesto'],
+      // Con armadura: detrás de las armaduras.
+      'e2-cantar': ['e3-rueda'],
+      'e2-dictado': ['e3-rueda'],
+      // En menor: detrás de las menores.
+      'e3-cantar': ['e3-menores'],
+      'e3-dictado': ['e3-menores'],
+      'e3-leer-notas': ['e3-siete-claves'],
+      'e4-leer-notas': ['e3-siete-claves'],
+    };
+    for (const [practica, antes] of Object.entries(detras)) {
+      for (const id of antes) {
+        expect(puesto(practica), `${practica} detrás de ${id}`).toBeGreaterThan(puesto(id));
+      }
     }
   });
 });

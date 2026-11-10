@@ -85,6 +85,7 @@ export function Chip({
   className = '',
   ariaLabel,
   tamano = 'normal',
+  popoverTarget,
 }: {
   readonly children: ReactNode;
   readonly onClick: () => void;
@@ -115,6 +116,11 @@ export function Chip({
    * tenga que pasar `text-xs` ni `text-base` en `className`.
    */
   readonly tamano?: ChipSize;
+  /**
+   * El `popover` que abre, desde una fila que se desplaza (adr/0065). El
+   * navegador le pone al botón su estado de abierto, así que no lleva `pressed`.
+   */
+  readonly popoverTarget?: string;
 }) {
   // Cuando la respuesta ya está corregida manda el color de la corrección, no el
   // de estar marcada: una opción elegida y fallada es roja, no de latón. La marca
@@ -131,6 +137,7 @@ export function Chip({
       title={atajo === undefined ? title : `${title ?? ariaLabel ?? ''} · ${atajo}`.trim()}
       aria-keyshortcuts={atajo}
       aria-label={ariaLabel}
+      popoverTarget={popoverTarget}
       // **Lo corregido no se apaga.** Al contestar, las opciones se desactivan y
       // el `disabled:opacity-40` las dejaba todas al cuarenta por ciento: la
       // acertada en verde y la fallada en rojo son justo lo que hay que leer

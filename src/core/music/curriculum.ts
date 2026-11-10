@@ -52,6 +52,10 @@ export const GRADES: readonly Grade[] = [
  * De qué tipo es una unidad.
  *
  * `theory` se contesta con el ratón, `ear` con el oído y `play` con la guitarra.
+ * `practica` es la mitad práctica del Lenguaje Musical —leer un ritmo pulsándolo,
+ * cantar, escribir un dictado, leer notas deprisa—, que no se reconoce entre
+ * opciones sino que **se hace**, y cuya dificultad la pone el curso en el que va
+ * (adr/0169).
  * Un curso mezcla las tres a propósito: saber que el quinto grado es dominante,
  * reconocerlo cuando suena y encontrarlo en el mástil son tres cosas distintas,
  * y esta aplicación existe por las dos últimas.
@@ -62,7 +66,7 @@ export const GRADES: readonly Grade[] = [
  * si el motor de croma dice «Am» y no sabes si suena a Am, no puedes corregirlo
  * cuando se equivoca.
  */
-export type UnitKind = 'theory' | 'ear' | 'play';
+export type UnitKind = 'theory' | 'ear' | 'play' | 'practica';
 
 /**
  * La asignatura del conservatorio a la que pertenece una unidad.
@@ -83,9 +87,9 @@ export type Asignatura = 'lenguaje' | 'armonia' | 'analisis' | 'guitarra';
  * prueba de acceso al Profesional: leer ritmo, entonar, el dictado y el test de
  * teoría. Solo las lleva una unidad de Lenguaje Musical.
  *
- * `entonacion` no la tiene hoy ninguna unidad: aquí no se canta todavía. Está en
- * el tipo porque es la mitad de la asignatura y la pantalla tiene que poder decir
- * que falta.
+ * `entonacion` la llevan las unidades de cantar, una por curso de Lenguaje
+ * (adr/0169). Leer notas deprisa es `ritmo`: en la prueba las claves se leen en la
+ * lectura rítmica, no en el test.
  */
 export type Destreza = 'ritmo' | 'entonacion' | 'audicion' | 'teoria';
 
@@ -167,7 +171,41 @@ export interface PlayArpegioUnit extends BaseUnit {
   readonly scaleId?: undefined;
 }
 
-export type Unit = TheoryUnit | EarUnit | PlayUnit;
+/**
+ * Lo que se hace en una unidad práctica: las cuatro mitades prácticas del
+ * Lenguaje Musical, que son las que se examinan en la prueba de acceso.
+ */
+export type QuePractica = 'leer-ritmo' | 'cantar' | 'dictado' | 'leer-notas';
+
+/**
+ * La destreza de cada práctica. Leer notas es `ritmo` y no `teoria`: en la prueba
+ * de acceso las claves se leen en la lectura rítmica, y lo que mide es leer
+ * deprisa, no saber cómo se llama una clave.
+ */
+export const DESTREZA_DE_LA_PRACTICA: Readonly<Record<QuePractica, Destreza>> = {
+  'leer-ritmo': 'ritmo',
+  cantar: 'entonacion',
+  dictado: 'audicion',
+  'leer-notas': 'ritmo',
+};
+
+/**
+ * Una unidad práctica de Lenguaje Musical (adr/0169).
+ *
+ * **No dice su nivel**: lo pone el curso en el que va
+ * (`ejercicios/practica-del-curso.ts`), que es lo que el conservatorio hace —el
+ * dictado de 1.º es en Do mayor y el de 4.º, hasta con cuatro alteraciones—. Así
+ * mover una unidad de curso le cambia la dificultad sin tocarla, y dos cursos no
+ * pueden quedarse con el mismo dictado.
+ */
+export interface PracticaUnit extends BaseUnit {
+  readonly kind: 'practica';
+  readonly practica: QuePractica;
+  readonly asignatura: 'lenguaje';
+  readonly destreza: Destreza;
+}
+
+export type Unit = TheoryUnit | EarUnit | PlayUnit | PracticaUnit;
 
 export interface Course {
   readonly id: string;
@@ -189,6 +227,8 @@ export interface Course {
 const THEORY_XP = 20;
 const EAR_XP = 25;
 const PLAY_XP = 35;
+/** Hacer —pulsar, cantar, escribir— vale más que reconocer, y menos que encontrarlo además en el mástil. */
+const PRACTICA_XP = 30;
 
 const LM_TEORIA: Materia = { asignatura: 'lenguaje', destreza: 'teoria' };
 const LM_RITMO: Materia = { asignatura: 'lenguaje', destreza: 'ritmo' };
@@ -217,6 +257,19 @@ function play(id: string, title: string, scaleId: ScaleId): PlayUnit {
 /** Un arpegio vale lo que una escala: también se encuentra en el mástil y se toca. */
 function arpegio(id: string, title: string, cual: ArpegioId): PlayUnit {
   return { id, title, kind: 'play', arpegio: cual, xp: PLAY_XP, ...GUITARRA };
+}
+
+/** Lo práctico es siempre de Lenguaje Musical, con la destreza de lo que se hace. */
+function practica(id: string, title: string, que: QuePractica): PracticaUnit {
+  return {
+    id,
+    title,
+    kind: 'practica',
+    practica: que,
+    xp: PRACTICA_XP,
+    asignatura: 'lenguaje',
+    destreza: DESTREZA_DE_LA_PRACTICA[que],
+  };
 }
 
 /**
@@ -253,9 +306,15 @@ function arpegio(id: string, title: string, cual: ArpegioId): PlayUnit {
  * camino, no un camino aparte: el orden sigue intercalando.
  *
  * **Ningún curso nuevo**: siguen siendo los cuatro y los seis del conservatorio.
- * Lenguaje Musical del Profesional y Análisis tienen hoy poco de lo suyo —faltan
- * las claves de do, los ornamentos, el transporte escrito, la entonación, las
- * formas—, y eso se escribe en su curso, no rellenando con lo de otro.
+ * Lo que faltaba de Lenguaje Musical y de Análisis se escribió en su curso, no
+ * rellenando con lo de otro: los intervalos alterados y las claves de do en 3.º,
+ * la amalgama, los grupos artificiales y las enarmonías en 4.º, los ornamentos en
+ * 2.º del Profesional, las formas en 5.º y el coral y los estilos en 6.º.
+ *
+ * **Cada curso de Lenguaje tiene sus cuatro destrezas**, con una unidad práctica
+ * de cada una —leer un ritmo, cantar, el dictado escrito y leer notas deprisa—
+ * que se hace más difícil de curso en curso como en la programación de Elda
+ * (adr/0169). Van detrás de la teoría que usan, normalmente al final del curso.
  *
  * **Los cursos de acordes también se tocan**: tocar un acorde entero lo valida
  * el croma y el croma falla con una guitarra de verdad, así que se tocan
@@ -269,7 +328,7 @@ export const COURSES: readonly Course[] = [
     year: 1,
     title: 'El sonido escrito',
     summary:
-      'Cómo se llaman las notas, la escala mayor que sale de ellas, dónde van en el pentagrama, cómo se mide el tiempo y cómo se dice si suenan fuerte o suave, unidas o separadas.',
+      'Cómo se llaman las notas, la escala mayor que sale de ellas, dónde van en el pentagrama, cómo se mide el tiempo y cómo se dice si suenan fuerte o suave, unidas o separadas. Y leerlo, pulsarlo, cantarlo y escribirlo en Do mayor.',
     // La escala mayor sube aquí desde 2.º: solo pide tono y semitono, y así el
     // primer curso tiene algo que tocar y no solo que leer.
     units: [
@@ -277,16 +336,24 @@ export const COURSES: readonly Course[] = [
       theory('e2-escala-mayor', 'Cómo se construye la escala mayor', 'escalaMayor', LM_TEORIA),
       play('e1-escala', 'La escala mayor, entera', 'major'),
       theory('e1-claves', 'El pentagrama y las claves', 'claves', LM_TEORIA),
+      // Lo práctico va detrás de lo que usa: leer en sol y en fa, detrás de sus
+      // claves; leer un ritmo, detrás de las figuras y de oírlas.
+      practica('e1-leer-notas', 'Leer deprisa en sol y en fa', 'leer-notas'),
       theory('e1-ritmo', 'Figuras, silencios y compás', 'ritmo', LM_RITMO),
       // Pegada a las figuras, que es lo único que pregunta: la síncopa, el
       // tresillo y el seis por ocho se oyen en 2.º, con el compás simple ya oído.
       // Un dictado es audición, aunque lo que se dicte sea un ritmo.
       ear('e1-oido-ritmo', 'Dictado rítmico: qué ritmo sonó', 'rhythm', LM_AUDICION),
+      practica('e1-leer-ritmo', 'Leer un ritmo: negras, corcheas y blancas', 'leer-ritmo'),
       theory('e2-sincopa', 'Síncopa, contratiempo y anacrusa', 'sincopa', LM_RITMO),
       theory('e3-compuesto', 'Tresillo, swing y compás compuesto', 'compuesto', LM_RITMO),
       // Detrás de figuras y compás, que es sobre lo que se escriben sus signos, y
       // al final y no pegada a `e1-ritmo`: así las tres de ritmo van seguidas.
       theory('e1-expresion', 'Dinámica, articulación y agógica', 'expresion', LM_TEORIA),
+      // Cantar y escribir en Do mayor, por grados y con la tríada de la tónica:
+      // piden la escala mayor y el pentagrama, que ya están.
+      practica('e1-cantar', 'Cantar en Do mayor, por grados', 'cantar'),
+      practica('e1-dictado', 'Dictado melódico escrito en Do mayor', 'dictado'),
     ],
   },
   {
@@ -295,7 +362,7 @@ export const COURSES: readonly Course[] = [
     year: 2,
     title: 'Intervalos, frases y armaduras',
     summary:
-      'Cómo se mide la distancia entre dos notas, cómo se hace una frase con ellas y qué alteraciones lleva cada tonalidad.',
+      'Cómo se mide la distancia entre dos notas, cómo se hace una frase con ellas y qué alteraciones lleva cada tonalidad, y cantar y escribir en Sol y en Fa.',
     // El dictado va detrás de los intervalos, porque una melodía son intervalos
     // seguidos; la frase y el periodo, juntos, porque el segundo es dos de la
     // primera. Las armaduras cierran el curso y abren el siguiente: la relativa
@@ -307,9 +374,15 @@ export const COURSES: readonly Course[] = [
       // El otro dictado, junto al melódico: lo que se sale del pulso, que la teoría
       // de 1.º explica y aquí se oye un curso después del ritmo simple.
       ear('e2-oido-sincopa', 'Síncopa, tresillo y 6/8, de oído', 'syncopation', LM_AUDICION),
+      practica('e2-leer-ritmo', 'Leer un ritmo: síncopa, tresillo y 6/8', 'leer-ritmo'),
       theory('e2-motivo-y-frase', 'Motivo y frase', 'motivoYFrase', LM_TEORIA),
       theory('e3-periodo-y-forma', 'Periodo y forma de canción', 'periodoYForma', LM_TEORIA),
       theory('e3-rueda', 'Armaduras y círculo de quintas', 'circle', LM_TEORIA),
+      // Detrás de las armaduras: se canta y se escribe en Sol y en Fa, con la suya.
+      // El modo menor espera a 3.º, que es donde se explica.
+      practica('e2-leer-notas', 'Leer deprisa, con más líneas adicionales', 'leer-notas'),
+      practica('e2-cantar', 'Cantar en Do, Sol y Fa mayor', 'cantar'),
+      practica('e2-dictado', 'Dictado melódico con saltos hasta la quinta', 'dictado'),
     ],
   },
   {
@@ -318,7 +391,7 @@ export const COURSES: readonly Course[] = [
     year: 3,
     title: 'El modo menor y otras escalas',
     summary:
-      'Las tres escalas menores, la cromática, las pentatónicas y el blues, primero cómo se hacen, luego tocadas y oídas, y las formas clásicas, de la binaria al rondó.',
+      'Las tres escalas menores, los intervalos aumentados y disminuidos, la cromática, las pentatónicas y el blues, las formas clásicas, las siete claves y leer en do en tercera, y cantar y escribir hasta con dos alteraciones.',
     // Cada escala se toca detrás de su teoría: las tres menores detrás de
     // `e3-menores`, y las pentatónicas y el blues detrás de `e4-escalas`, que
     // necesita la relativa y por eso no puede ir antes que las menores.
@@ -327,6 +400,13 @@ export const COURSES: readonly Course[] = [
       play('e2-menor', 'La escala menor natural', 'naturalMinor'),
       play('p6-armonica', 'La escala menor armónica, la de la sensible', 'harmonicMinor'),
       play('e3-melodica', 'La escala menor melódica, subiendo', 'melodicMinor'),
+      // Detrás de las menores: la segunda aumentada es la de la menor armónica.
+      theory(
+        'e3-intervalos-alterados',
+        'Intervalos aumentados y disminuidos',
+        'intervalosAlterados',
+        LM_TEORIA,
+      ),
       theory('e3-cromatica', 'Escala cromática, de tonos y enarmonía', 'cromatica', LM_TEORIA),
       theory('e4-escalas', 'Pentatónicas y blues', 'scales', GUITARRA),
       play('e3-pentatonica', 'La pentatónica mayor', 'majorPentatonic'),
@@ -343,6 +423,12 @@ export const COURSES: readonly Course[] = [
         'formasClasicas',
         LM_TEORIA,
       ),
+      // Las claves de do son de 3.º; leer en do en tercera va detrás de ellas.
+      theory('e3-siete-claves', 'Las siete claves', 'sieteClaves', LM_TEORIA),
+      practica('e3-leer-notas', 'Leer deprisa en clave de do en tercera', 'leer-notas'),
+      practica('e3-leer-ritmo', 'Leer ritmos del 2/4 al 12/8', 'leer-ritmo'),
+      practica('e3-cantar', 'Cantar en menor, hasta dos alteraciones', 'cantar'),
+      practica('e3-dictado', 'Dictado melódico, hasta dos alteraciones', 'dictado'),
     ],
   },
   {
@@ -351,7 +437,7 @@ export const COURSES: readonly Course[] = [
     year: 4,
     title: 'Los acordes de la tonalidad',
     summary:
-      'Tríadas, los siete grados y su cifrado, la relativa y la vecina de oído, los esquemas del pop, cómo armonizar y transportar una canción, y el CAGED por el mástil.',
+      'Tríadas, los siete grados y su cifrado, los esquemas del pop, armonizar y transportar, el CAGED, y lo que pide la prueba de acceso: amalgamas, grupos artificiales, enarmonías y las cuatro claves.',
     units: [
       theory('e2-calidades', 'Las cuatro especies de tríada', 'qualities', LM_TEORIA),
       ear('e2-repaso', 'Distinguirlas de oído', 'quality', LM_AUDICION),
@@ -373,6 +459,19 @@ export const COURSES: readonly Course[] = [
       // Mueve con la cejilla formas de acorde que ya se conocen, así que va
       // detrás de las tríadas y del transporte, que es donde entra la cejilla.
       theory('e4-caged', 'El sistema CAGED', 'caged', GUITARRA),
+      // Lo de Lenguaje que cierra el Elemental: lo que pide la prueba de acceso.
+      theory('e4-amalgama', 'Amalgama y cambios de compás', 'amalgama', LM_TEORIA),
+      theory(
+        'e4-grupos-artificiales',
+        'Dosillo, cuatrillo, quintillo y seisillo',
+        'gruposArtificiales',
+        LM_TEORIA,
+      ),
+      practica('e4-leer-ritmo', 'Leer ritmos de tres compases, a tempo', 'leer-ritmo'),
+      theory('e4-enarmonias', 'Tonalidades enarmónicas', 'enarmonias', LM_TEORIA),
+      practica('e4-leer-notas', 'Leer deprisa en las cuatro claves', 'leer-notas'),
+      practica('e4-cantar', 'Cantar hasta con cuatro alteraciones', 'cantar'),
+      practica('e4-dictado', 'Dictado melódico, hasta cuatro alteraciones', 'dictado'),
     ],
   },
   {
@@ -381,7 +480,7 @@ export const COURSES: readonly Course[] = [
     year: 1,
     title: 'Las cadencias y los modos',
     summary:
-      'Cómo se termina una frase y cómo suena cada final, y los modos: las mismas notas de la escala mayor tomando otra como centro, de oído y tocados.',
+      'Cómo se termina una frase y cómo suena cada final, los modos de oído y tocados, y leer, cantar y escribir más deprisa y más lejos.',
     // Lenguaje Musical de 1.º, como en el conservatorio (cadencias, modos griegos
     // y eclesiásticos). Las cadencias solo piden los grados del Elemental, y por
     // eso pueden ir delante de las funciones, que son de Armonía. Los modos piden
@@ -393,6 +492,10 @@ export const COURSES: readonly Course[] = [
       ear('p5-oido', 'Con sensible y sin ella', 'modes', LM_AUDICION),
       play('p5-dorico', 'El dórico, el menor menos triste', 'dorian'),
       play('p5-frigio', 'El frigio, con el semitono de arriba', 'phrygian'),
+      practica('p1-leer-ritmo', 'Leer ritmos de tres compases, más deprisa', 'leer-ritmo'),
+      practica('p1-leer-notas', 'Leer las cuatro claves, más lejos', 'leer-notas'),
+      practica('p1-cantar', 'Cantar más allá de la octava', 'cantar'),
+      practica('p1-dictado', 'Dictado melódico de más de una octava', 'dictado'),
     ],
   },
   {
@@ -401,10 +504,11 @@ export const COURSES: readonly Course[] = [
     year: 2,
     title: 'Los modos enteros',
     summary:
-      'El mixolidio, el lidio y el locrio tocados, los modos enteros de oído y la escala de tonos, la que no tiene ni un semitono.',
-    // Lenguaje Musical de 2.º, que hoy es corto: lo que le falta —claves de do,
-    // ornamentos, transporte escrito, serie armónica, entonar— se escribe aquí,
-    // y no se rellena con Armonía, que necesita lo que todavía no se ha visto.
+      'El mixolidio, el lidio y el locrio tocados, los modos enteros de oído, la escala de tonos, los ornamentos, y leer, cantar y escribir en todas las tonalidades.',
+    // Lenguaje Musical de 2.º: lo que aún le falta —las claves de do en 1.ª y 2.ª
+    // y la de fa en 3.ª leídas, el transporte escrito, la serie armónica— se
+    // escribe aquí, y no se rellena con Armonía, que necesita lo que todavía no
+    // se ha visto.
     units: [
       play('p3-mixolidio', 'El mixolidio, de donde sale el bVII', 'mixolydian'),
       play('p6-lidio', 'El lidio, el mayor con la cuarta que sube', 'lydian'),
@@ -413,6 +517,12 @@ export const COURSES: readonly Course[] = [
       ear('p6-oido-modos', 'Los modos enteros, de oído', 'modeScales', LM_AUDICION),
       // Su teoría está en 3.º del Elemental (`e3-cromatica`).
       play('p5-tonos', 'La escala de tonos, sin un solo semitono', 'wholeTone'),
+      // Los ornamentos se escriben con las notas vecinas de la escala.
+      theory('p2-ornamentos', 'Los ornamentos', 'ornamentos', LM_TEORIA),
+      practica('p2-leer-ritmo', 'Leer ritmos de cuatro compases', 'leer-ritmo'),
+      practica('p2-leer-notas', 'Leer a primera vista en las cuatro claves', 'leer-notas'),
+      practica('p2-cantar', 'Cantar en todas las tonalidades', 'cantar'),
+      practica('p2-dictado', 'Dictado melódico en todas las tonalidades', 'dictado'),
     ],
   },
   {
@@ -489,9 +599,9 @@ export const COURSES: readonly Course[] = [
     id: 'profesional-5',
     grade: 'profesional',
     year: 5,
-    title: 'Analizar, y la armonía de la guitarra',
+    title: 'Analizar las formas, y la armonía de la guitarra',
     summary:
-      'Todo lo estudiado sobre una canción, los intervalos compuestos y las tensiones del cifrado, y las sustituciones.',
+      'Todo lo estudiado sobre una canción, las texturas, las variaciones, el rondó y la forma sonata; y de la guitarra, los intervalos compuestos, las tensiones y las sustituciones.',
     // Análisis abre el curso: junta grados, funciones, cadencias y el periodo de
     // 2.º del Elemental. Lo demás es Guitarra y va aquí porque necesita toda la
     // Armonía: los intervalos compuestos de esta lección se cuentan sobre
@@ -499,6 +609,9 @@ export const COURSES: readonly Course[] = [
     // que es para lo que sirven.
     units: [
       theory('p1-analisis', 'Analizar una canción', 'analisis', ANALISIS),
+      theory('p5-texturas', 'Las texturas', 'texturas', ANALISIS),
+      theory('p5-variacion-y-rondo', 'Variaciones, rondó y lied', 'variacionYRondo', ANALISIS),
+      theory('p5-forma-sonata', 'La forma sonata', 'formaSonata', ANALISIS),
       theory('e4-compuestos', 'Intervalos compuestos', 'compuestos', GUITARRA),
       theory('p5-tensiones', 'Tensiones y notas añadidas', 'tensiones', GUITARRA),
       theory('p4-sustituciones', 'Sustituciones', 'substitutions', GUITARRA),
@@ -509,12 +622,16 @@ export const COURSES: readonly Course[] = [
     id: 'profesional-6',
     grade: 'profesional',
     year: 6,
-    title: 'Rearmonizar y el jazz',
-    summary: 'La misma melodía con otros acordes, la escala que cabe sobre cada acorde y el jazz.',
+    title: 'El coral, los estilos y el jazz',
+    summary:
+      'El análisis armónico de un coral y los estilos, y de la guitarra, rearmonizar, la escala de cada acorde y el jazz.',
     // Rearmonizar usa la sustitución, el préstamo y la dominante secundaria. La
     // escala de cada acorde pone los modos, ya tocados, sobre cada cuatríada; y
     // el jazz cierra el temario: usa el ii–V, las secundarias y esa escala.
     units: [
+      // Análisis de 6.º: el coral junta toda la Armonía de 3.º y 4.º.
+      theory('p6-coral', 'El análisis armónico de un coral', 'analisisCoral', ANALISIS),
+      theory('p6-estilos', 'Barroco, Clasicismo y Romanticismo', 'estilos', ANALISIS),
       theory('p4-rearmonizar', 'Rearmonizar una melodía', 'rearmonizar', GUITARRA),
       theory('p6-acorde-escala', 'La escala de cada acorde', 'acordeEscala', GUITARRA),
       theory('p6-jazz', 'El jazz: turnarounds, ii–V y blues', 'jazz', GUITARRA),

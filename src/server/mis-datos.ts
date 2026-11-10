@@ -12,6 +12,12 @@
  * lista no nombra. Una tabla nueva no se puede olvidar: rompe el test hasta que
  * alguien decide qué se hace con ella.
  *
+ * **Los alumnos de una clase tienen su propio fichero** (`datosDelAlumno`): sus
+ * tablas van como `es-del-alumno` y no salen en el del profesor, que las administra
+ * pero no son suyas —son del centro, que es el responsable—. El fichero de un
+ * alumno lo saca el profesor desde su fila, o el propio alumno, y así el encargado
+ * ayuda al centro a contestar un derecho de acceso (RGPD art. 28.3.e, adr/0170).
+ *
  * **Y no se dan los secretos, ni siquiera cifrados.** La contraseña cifrada y la
  * huella de un vale no le sirven de nada a quien los pide, y en un fichero que se
  * descarga, se adjunta y se olvida en una carpeta son material para probar
@@ -19,19 +25,26 @@
  * en `sin`, y el test exige que toda columna con pinta de secreto esté ahí.
  */
 
-import { eq, like } from 'drizzle-orm';
+import { asc, eq, like } from 'drizzle-orm';
 
 import { huellaDelCorreo } from './ai-usage';
 import { db, type Database } from './db/client';
 import {
   aiUsage,
   aiUsoHeredado,
+  alumnosDeClase,
+  avanceDeAlumno,
+  clases,
+  hitosDeAlumno,
   metricasDias,
   metricasVisitantes,
   passwordResets,
   progress,
   rateLimits,
+  simulacrosDeAlumno,
   songs,
+  tareas,
+  tareasPara,
   users,
 } from './db/schema';
 import { seudonimo } from './metricas';
@@ -63,7 +76,20 @@ interface NoEsDeNadie {
   readonly porque: string;
 }
 
-export type LoQueSeHace = SeExporta | NoEsDeNadie;
+/**
+ * Una tabla con datos de un alumno de clase, que no es una cuenta: sale en el
+ * fichero de ese alumno (`datosDelAlumno`) y nunca en el de una cuenta. Toda tabla
+ * así cuelga de `alumnos_de_clase` con borrado en cascada, y lo vigila el test.
+ */
+interface EsDelAlumno {
+  readonly se: 'es-del-alumno';
+  readonly como: string;
+  readonly queEs: string;
+  readonly sin: readonly string[];
+  readonly leer: (base: Database, alumnoId: string) => Promise<Fila[]>;
+}
+
+export type LoQueSeHace = SeExporta | NoEsDeNadie | EsDelAlumno;
 
 /**
  * Qué se hace con cada tabla, **por el nombre con que la exporta `schema.ts`**.
@@ -181,6 +207,96 @@ export const CADA_TABLA = {
         .where(eq(metricasDias.visitante, seudonimo('cuenta', userId)))
         .orderBy(metricasDias.dia),
   },
+  clases: {
+    se: 'exporta',
+    como: 'clases',
+    queEs:
+      'Las clases que has creado como profesor: nombre, código, curso, trimestres y fechas. Los datos de tus alumnos no van aquí: son del centro, y cada uno tiene su fichero.',
+    sin: [],
+    leer: (base, { userId }) =>
+      base.select().from(clases).where(eq(clases.profesorId, userId)).orderBy(clases.createdAt),
+  },
+  tareas: {
+    se: 'exporta',
+    como: 'tareas',
+    queEs: 'Las tareas que has mandado a tus clases: qué unidades, desde cuándo y hasta cuándo.',
+    sin: [],
+    leer: async (base, { userId }) => {
+      const filas = await base
+        .select({ tarea: tareas })
+        .from(tareas)
+        .innerJoin(clases, eq(tareas.claseId, clases.id))
+        .where(eq(clases.profesorId, userId))
+        .orderBy(asc(tareas.createdAt));
+      return filas.map(({ tarea }) => tarea);
+    },
+  },
+  alumnosDeClase: {
+    se: 'es-del-alumno',
+    como: 'alumno',
+    queEs:
+      'Quién eres en tu clase: el alias que puso tu profesor, la clase y cuándo te dio de alta. Ni correo, ni edad, ni nombre real: no los tenemos.',
+    // La huella del PIN no sirve a nadie fuera de aquí, y en un fichero descargado
+    // es material para probar los seis dígitos sin tope.
+    sin: ['pinHuella'],
+    leer: (base, alumnoId) =>
+      base.select().from(alumnosDeClase).where(eq(alumnosDeClase.id, alumnoId)),
+  },
+  avanceDeAlumno: {
+    se: 'es-del-alumno',
+    como: 'avance',
+    queEs:
+      'Tu avance en Aprender: unidades y lecciones, XP, racha, medallas y preguntas para repasar.',
+    sin: [],
+    leer: (base, alumnoId) =>
+      base.select().from(avanceDeAlumno).where(eq(avanceDeAlumno.alumnoId, alumnoId)),
+  },
+  hitosDeAlumno: {
+    se: 'es-del-alumno',
+    como: 'leccionesTerminadas',
+    queEs:
+      'El día en que terminaste cada lección por primera vez. Con esto tu profesor ve lo hecho en cada trimestre.',
+    sin: [],
+    leer: (base, alumnoId) =>
+      base
+        .select()
+        .from(hitosDeAlumno)
+        .where(eq(hitosDeAlumno.alumnoId, alumnoId))
+        .orderBy(hitosDeAlumno.dia, hitosDeAlumno.unitId, hitosDeAlumno.leccion),
+  },
+  tareasPara: {
+    se: 'es-del-alumno',
+    como: 'tareasSoloParaTi',
+    queEs:
+      'Las tareas que tu profesor te mandó solo a ti, y no a toda la clase: qué unidades y hasta cuándo.',
+    sin: [],
+    leer: (base, alumnoId) =>
+      base
+        .select({
+          tareaId: tareas.id,
+          tipo: tareas.tipo,
+          unidades: tareas.unidades,
+          desde: tareas.desde,
+          hasta: tareas.hasta,
+        })
+        .from(tareasPara)
+        .innerJoin(tareas, eq(tareasPara.tareaId, tareas.id))
+        .where(eq(tareasPara.alumnoId, alumnoId))
+        .orderBy(tareas.hasta),
+  },
+  simulacrosDeAlumno: {
+    se: 'es-del-alumno',
+    como: 'simulacrosDeTarea',
+    queEs:
+      'Las notas de los simulacros de la prueba de acceso que hiciste como tarea de clase, por destreza. Los que haces por tu cuenta no se guardan.',
+    sin: [],
+    leer: (base, alumnoId) =>
+      base
+        .select()
+        .from(simulacrosDeAlumno)
+        .where(eq(simulacrosDeAlumno.alumnoId, alumnoId))
+        .orderBy(simulacrosDeAlumno.dia),
+  },
   aiGasto: {
     se: 'no-es-de-nadie',
     porque:
@@ -236,7 +352,7 @@ export async function misDatos(quien: Quien, ahora: Date = new Date()): Promise<
   }
   const datos: Record<string, { queEs: string; filas: Fila[] }> = {};
   for (const tabla of Object.values(CADA_TABLA) as LoQueSeHace[]) {
-    if (tabla.se === 'no-es-de-nadie') {
+    if (tabla.se !== 'exporta') {
       continue;
     }
     const filas = await tabla.leer(base, quien);
@@ -251,5 +367,48 @@ export async function misDatos(quien: Quien, ahora: Date = new Date()): Promise<
       'Todo lo que Caos ordenado guarda de tu cuenta en su base de datos, para que puedas verlo o llevártelo (RGPD, artículos 15 y 20).',
     datos,
     loQueNoVa: LO_QUE_NO_VA,
+  };
+}
+
+/** Lo que no viaja en el fichero de un alumno, dicho para que no parezca un olvido. */
+export const LO_QUE_NO_VA_DEL_ALUMNO = [
+  'Ni una muestra de audio: cantar y pulsar se corrigen en tu aparato, y aquí solo llega «lección hecha».',
+  'Tu PIN no va, ni su huella.',
+  'Las tareas que son para toda la clase las ve tu clase entera, y no van aquí: aquí van las tuyas solas.',
+  'Lo que guarda el navegador del aula no está en el servidor: se borra al pulsar «Salir de la clase».',
+] as const;
+
+/**
+ * Todo lo de un alumno de clase, o nulo si esta copia no tiene base de datos.
+ *
+ * Es el mismo recorrido que `misDatos`, por las entradas `es-del-alumno`. Quién
+ * puede pedirlo —su profesor, o él mismo con su sesión— lo decide la ruta, no
+ * esto. Igual que `misDatos`, lanza si la base falla a mitad.
+ */
+export async function datosDelAlumno(
+  alumnoId: string,
+  ahora: Date = new Date(),
+): Promise<MisDatos | null> {
+  const base = db();
+  if (base === null) {
+    return null;
+  }
+  const datos: Record<string, { queEs: string; filas: Fila[] }> = {};
+  for (const tabla of Object.values(CADA_TABLA) as LoQueSeHace[]) {
+    if (tabla.se !== 'es-del-alumno') {
+      continue;
+    }
+    const filas = await tabla.leer(base, alumnoId);
+    datos[tabla.como] = {
+      queEs: tabla.queEs,
+      filas: filas.map((fila) => sinLasColumnas(fila, tabla.sin)),
+    };
+  }
+  return {
+    sacadoEl: ahora.toISOString(),
+    queEs:
+      'Todo lo que Caos ordenado guarda de un alumno de clase. El responsable de estos datos es el centro; la aplicación los guarda por encargo suyo (RGPD, artículos 15 y 28).',
+    datos,
+    loQueNoVa: LO_QUE_NO_VA_DEL_ALUMNO,
   };
 }

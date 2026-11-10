@@ -425,41 +425,68 @@ curso usa solo lo explicado antes. Es el motivo de que el Elemental empiece por 
 notas y no por los grados: no se puede hablar del quinto grado sin saber qué es una
 escala.
 
-Son **86 unidades en los mismos diez cursos** —48 de teoría, 19 de oído y 19 de
-tocar, 14 escalas y 5 arpegios— y una regla de orden: **la teoría antes que su
-práctica, y cada concepto detrás de lo que necesita**
+Son **121 unidades en los mismos diez cursos** —59 de teoría, 19 de oído, 19 de
+tocar (14 escalas y 5 arpegios) y 24 prácticas— y una regla de orden: **la teoría
+antes que su práctica, y cada concepto detrás de lo que necesita**
 ([adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
 
-- **Elemental, Lenguaje Musical** (40 unidades). 1º, nueve: notas, la escala mayor
+- **Elemental, Lenguaje Musical** (61 unidades). 1º, trece: notas, la escala mayor
   y tocarla, claves, figuras y compás, síncopa y anacrusa, tresillo y compás
-  compuesto, dinámica y articulación, y el dictado rítmico. 2º, siete: intervalos, su oído, el dictado
-  melódico, motivo y frase, periodo y forma de canción, la síncopa de oído, y las armaduras con el
-  círculo de quintas. 3º, doce: las tres menores (la natural, la armónica y la
-  melódica, tocadas), la cromática y la de tonos, la teoría de pentatónicas y
-  blues y su práctica —con el blues mayor—, qué escala ha sonado y las formas clásicas. 4º, doce: las
-  especies de tríada, los grados y su cifrado, el oído de ambos, el I, el IV y el V
-  arpegiados, la relativa y la vecina de oído, el cifrado americano, los esquemas
-  del pop y su oído, armonizar una melodía, transporte y cejilla, y el CAGED.
-- **Profesional** (46 unidades), repartido como el decreto valenciano 158/2007
+  compuesto, dinámica y articulación, el dictado rítmico, y las cuatro prácticas.
+  2º, once: intervalos, su oído, el dictado melódico, motivo y frase, periodo y
+  forma de canción, la síncopa de oído, las armaduras con el círculo de quintas, y
+  las cuatro prácticas. 3º, dieciocho: las tres menores (la natural, la armónica y
+  la melódica, tocadas), los intervalos aumentados y disminuidos, la cromática y la
+  de tonos, la teoría de pentatónicas y blues y su práctica —con el blues mayor—,
+  qué escala ha sonado, las formas clásicas, las siete claves y las cuatro
+  prácticas. 4º, diecinueve: las especies de tríada, los grados y su cifrado, el
+  oído de ambos, el I, el IV y el V arpegiados, la relativa y la vecina de oído, el
+  cifrado americano, los esquemas del pop y su oído, armonizar una melodía,
+  transporte y cejilla, el CAGED, la amalgama y los cambios de compás, los grupos
+  artificiales, las enarmonías y las cuatro prácticas.
+- **Profesional** (60 unidades), repartido como el decreto valenciano 158/2007
   ([adr/0160](./adr/0160-cada-unidad-dice-su-asignatura-y-el-profesional-sigue-al-decreto.md)).
-  **Lenguaje Musical** en 1.º, seis: las cadencias y su oído, los modos y su oído, y
-  el dórico y el frigio tocados; y en 2.º, cinco: el mixolidio, el lidio y el locrio
-  tocados, los modos enteros de oído y la escala de tonos. **Armonía** en 3.º,
-  catorce: funciones y su oído, el modo menor con la andaluza, inversiones (oído y
-  arpegio), enlace, notas extrañas, pedal, las especies de séptima y la séptima de
-  dominante (7, 6/5, +6, +4), su oído, el de las especies y su arpegio; y en 4.º,
-  trece: las cuatríadas de la tonalidad con el ii–V–I, las quintas, dominantes
-  secundarias (con oído y arpegio), modulación, intercambio modal con su oído, la
-  plagal del rock, la napolitana, los disminuidos y la modulación cromática.
-  **Análisis** en 5.º: analizar una canción, con los intervalos compuestos, las
-  tensiones y las sustituciones de Guitarra; y 6.º, de Guitarra: rearmonizar, la
-  escala de cada acorde y el jazz.
+  **Lenguaje Musical** en 1.º, diez: las cadencias y su oído, los modos y su oído,
+  el dórico y el frigio tocados y las cuatro prácticas; y en 2.º, diez: el
+  mixolidio, el lidio y el locrio tocados, los modos enteros de oído, la escala de
+  tonos, los ornamentos y las cuatro prácticas. **Armonía** en 3.º, catorce:
+  funciones y su oído, el modo menor con la andaluza, inversiones (oído y arpegio),
+  enlace, notas extrañas, pedal, las especies de séptima y la séptima de dominante
+  (7, 6/5, +6, +4), su oído, el de las especies y su arpegio; y en 4.º, trece: las
+  cuatríadas de la tonalidad con el ii–V–I, las quintas, dominantes secundarias
+  (con oído y arpegio), modulación, intercambio modal con su oído, la plagal del
+  rock, la napolitana, los disminuidos y la modulación cromática. **Análisis** en
+  5.º, ocho: analizar una canción, las texturas, variaciones con rondó y lied y la
+  forma sonata, con los intervalos compuestos, las tensiones y las sustituciones de
+  Guitarra; y en 6.º, cinco: el análisis armónico de un coral y los estilos, y de
+  Guitarra, rearmonizar, la escala de cada acorde y el jazz.
 
 **Cada unidad dice su asignatura** (`asignatura`: Lenguaje Musical, Armonía,
 Análisis o Guitarra) y, en Lenguaje Musical, su **destreza** (ritmo, entonación,
 audición o teoría), que son las cuatro partes de la prueba de acceso. Lo que se toca
 y lo de música moderna —pentatónicas, cifrado americano, CAGED, tensiones, jazz— es
-Guitarra. Entonación no la tiene hoy ninguna unidad: aquí todavía no se canta.
+Guitarra. **Cada curso de Lenguaje tiene las cuatro destrezas**
+([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)):
+
+| Curso          | Ritmo                                                              | Entonación                          | Audición                                         | Teoría |
+| -------------- | ------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------ | ------ |
+| 1º Elemental   | 5: figuras, síncopa, compuesto, leer un ritmo, leer en sol y en fa | 1: cantar en Do mayor               | 2: dictado rítmico, dictado escrito              | 4      |
+| 2º Elemental   | 2: leer síncopa, tresillo y 6/8; leer con dos adicionales          | 1: cantar en Do, Sol y Fa           | 4: intervalos, melodía, síncopa, dictado escrito | 4      |
+| 3º Elemental   | 2: leer hasta el 12/8; leer en do en tercera                       | 1: cantar hasta dos alteraciones    | 2: escalas, dictado escrito                      | 5      |
+| 4º Elemental   | 2: leer tres compases; leer en las cuatro claves                   | 1: cantar hasta cuatro alteraciones | 4: especies, grados, relativa, dictado escrito   | 6      |
+| 1º Profesional | 2: leer a 92; cuatro claves, tres adicionales                      | 1: cantar hasta cinco alteraciones  | 3: cadencias, modos, dictado escrito             | 2      |
+| 2º Profesional | 2: cuatro compases a 100; dieciséis notas                          | 1: cantar en todas                  | 2: modos enteros, dictado escrito                | 1      |
+
+**Las unidades prácticas** (`kind: 'practica'`) leen un ritmo pulsando, cantan una
+melodía, escriben el dictado melódico o leen notas deprisa, con los pasos de
+[adr/0168](./adr/0168-lo-practico-se-pulsa-se-canta-y-se-escribe.md). **La
+dificultad y la tonalidad las pone su curso** (`NIVELES_PRACTICOS`, en
+`ejercicios/practica-del-curso.ts`, sacado de la programación de Elda): de la negra
+a 60 en 2/4 a cuatro compases a 100 con 12/8; de Do mayor a las veinticuatro
+tonalidades; de sol y fa con tres segundos por nota a las cuatro claves con segundo
+y medio. Leer notas cuenta como ritmo, porque en la prueba las claves se leen en la
+lectura rítmica. No van a la cola del repaso: sus pasos no salen de preguntas
+guardadas.
 
 Las pentatónicas y el blues no son de conservatorio, pero esto es para tocar, así
 que van donde ya se tiene la teoría que las explica
@@ -552,6 +579,31 @@ Toda unidad lleva un `resumen` y la lista de `contenidos` que va a tocar. En las
 de oído y de tocar son las tarjetas de su primera lección, Aprende, entre los
 primeros pasos; en las de teoría lo son sus `points`. Lo prometido es lo que se
 explica y se pregunta. Ninguna lección sirve a dos unidades.
+
+## La banda (`banda.ts`)
+
+Debajo de la canción puede tocar una banda de tres pistas: **batería, bajo y
+acompañamiento**, que se apagan por separado
+([adr/0170](./adr/0170-una-banda-toca-debajo-de-la-cancion.md)). La decide el
+dominio por reglas, no un modelo: cada uno de los doce estilos tiene **un patrón de
+un compás** para cada pista, y el estilo es el de la canción. La batería se escribe
+en dieciséis casillas por golpe (`X` fuerte, `x` normal, `o` suave); sus golpes son
+los de la percusión general MIDI.
+
+- **El bajo toca el acorde que suena en ese golpe.** El patrón dice qué nota —la
+  fundamental, la tercera, la quinta, la sexta, la séptima, la octava o la de
+  llegada— y el acorde dice cuál es. Donde el acorde cambia, el bajo y el
+  acompañamiento se callan para no arrastrar el anterior; y si un acorde entra donde
+  el patrón calla, el bajo toca su fundamental al entrar.
+- **Cada parte entra con un platillo** y **un redoble lleva a la siguiente**.
+- **Blues y jazz van con swing**: la corchea de detrás del pulso se retrasa hasta
+  sonar a tresillo, como se toca de verdad.
+- **El vals sale solo de la métrica.** Los compases de tres y de seis toman los
+  pulsos uno, dos y cuatro del patrón de cuatro; uno de cinco usa el de cuatro tal
+  cual.
+- **Suena a caja de ritmos, no a banda grabada**: un patrón por estilo y ninguna
+  variación fuera del redoble. Los patrones no se han escuchado con oídos ajenos
+  ([ROADMAP](./ROADMAP.md)).
 
 ## El glosario del profesor (`glossary.ts`)
 

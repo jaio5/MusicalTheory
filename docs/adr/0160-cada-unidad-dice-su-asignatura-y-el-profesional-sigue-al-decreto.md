@@ -5,6 +5,10 @@ Fecha: 2026-10-30 · Estado: aceptada · Matiza:
 todo Armonía) y [ADR 0128](./0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)
 (mismos cursos y misma regla de orden, con otro reparto)
 
+> Entonación ya la tienen unidades, y cada curso de Lenguaje las cuatro destrezas:
+> [ADR 0169](./0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md). Análisis
+> tiene unidades en 6.º y Lenguaje de 2.º, teoría propia.
+
 ## Contexto
 
 El temario decía en un comentario que el Elemental era Lenguaje Musical y el

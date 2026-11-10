@@ -55,6 +55,9 @@ const LO_QUE_CAMBIA: Readonly<Record<Unit['kind'], string>> = {
   theory: 'Cámbiala y las preguntas hablan de otras notas y otros acordes.',
   ear: 'Cámbiala y suena en otra, con sus notas y sus acordes.',
   play: 'Cámbiala y se toca desde otra tónica.',
+  // No se ve: una práctica no enseña la barra, porque la tonalidad la pone su
+  // curso (adr/0169). Está para que la tabla tenga todos los tipos.
+  practica: 'Aquí la tonalidad la pone el curso.',
 };
 
 /** El sitio de lo que llega aparte, mientras llega: dicho, no un hueco. */

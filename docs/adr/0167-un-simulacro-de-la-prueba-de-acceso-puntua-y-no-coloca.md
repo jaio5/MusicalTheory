@@ -5,6 +5,10 @@ Fecha: 2026-10-30 · Estado: aceptada · Matiza:
 Completa: [ADR 0161](./0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md) y
 [ADR 0162](./0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md)
 
+> Lo práctico fallado —leer el ritmo, cantar, el dictado melódico— lleva ahora a la
+> unidad práctica de su parte (`e2-leer-ritmo`, `e3-cantar`, `e3-dictado`):
+> [ADR 0169](./0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md).
+
 ## Contexto
 
 Quien estudia el Elemental se prepara para una prueba concreta: la de acceso a 1.º

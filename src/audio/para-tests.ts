@@ -17,7 +17,7 @@
 
 /** Un cambio programado en un parámetro. */
 interface Cambio {
-  readonly clase: 'valor' | 'rampa';
+  readonly clase: 'valor' | 'rampa' | 'exponencial';
   readonly valor: number;
   readonly cuando: number;
 }
@@ -32,6 +32,11 @@ class ParametroFalso {
 
   linearRampToValueAtTime(valor: number, cuando: number): this {
     this.cambios.push({ clase: 'rampa', valor, cuando });
+    return this;
+  }
+
+  exponentialRampToValueAtTime(valor: number, cuando: number): this {
+    this.cambios.push({ clase: 'exponencial', valor, cuando });
     return this;
   }
 
@@ -128,6 +133,9 @@ export class BufferFalso {
 export class FuenteFalsa {
   buffer: BufferFalso | null = null;
   empiezaEn: number | null = null;
+  acabaEn: number | null = null;
+  /** Como en el oscilador: los `stop()` sin instante, que son «para ya». */
+  cortes = 0;
   salida: unknown = null;
 
   connect<T>(destino: T): T {
@@ -139,9 +147,30 @@ export class FuenteFalsa {
     this.empiezaEn = cuando;
   }
 
+  stop(cuando?: number): void {
+    if (cuando === undefined) {
+      this.cortes += 1;
+    } else {
+      this.acabaEn = cuando;
+    }
+  }
+
   /** Lo más fuerte que suena el golpe, mirando sus muestras. Sin buffer, cero. */
   get pico(): number {
     return this.buffer === null ? 0 : Math.max(0, ...Array.from(this.buffer.datos, Math.abs));
+  }
+}
+
+/** Un filtro: se apunta de qué tipo es, a qué frecuencia corta y adónde va. */
+export class FiltroFalso {
+  type = '';
+  readonly frequency = new ParametroFalso();
+  readonly Q = new ParametroConValor();
+  salida: unknown = null;
+
+  connect<T>(destino: T): T {
+    this.salida = destino;
+    return destino;
   }
 }
 
@@ -162,6 +191,10 @@ export class ContextoDeAudioFalso {
   readonly fuentes: FuenteFalsa[] = [];
   /** Las ganancias de valor fijo: la salida del metrónomo es la primera. */
   readonly salidas: GananciaConValor[] = [];
+  /** Los filtros que se han creado, en orden. */
+  readonly filtros: FiltroFalso[] = [];
+  /** Cuántos buffers se han creado: el ruido de la batería se hace una vez. */
+  buffers = 0;
   reanudaciones = 0;
   cierres = 0;
 
@@ -191,7 +224,14 @@ export class ContextoDeAudioFalso {
   }
 
   createBuffer(canales: number, largo: number, sampleRate: number): BufferFalso {
+    this.buffers += 1;
     return new BufferFalso(canales, largo, sampleRate);
+  }
+
+  createBiquadFilter(): FiltroFalso {
+    const filtro = new FiltroFalso();
+    this.filtros.push(filtro);
+    return filtro;
   }
 
   createBufferSource(): FuenteFalsa {

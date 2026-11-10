@@ -145,20 +145,37 @@ describe('la nota', () => {
   });
 
   it('lleva a la unidad que más fallos explica primero', () => {
-    const ritmo = parte('ritmo');
-    const deUna = ritmo.filter((paso) => paso.origen!.unitId === ritmo[0]!.origen!.unitId);
-    const otra = ritmo.find((paso) => paso.origen!.unitId !== ritmo[0]!.origen!.unitId)!;
+    const dictado = parte('audicion');
+    const ritmico = dictado.find((paso) => paso.origen !== null)!;
+    const melodicos = dictado.filter((paso) => paso.ejercicio.tipo === 'dictado-melodico');
     const nota = puntuarSimulacro(simulacro, {
-      fallados: [otra.id, ...deUna.map((paso) => paso.id)],
+      fallados: [ritmico.id, ...melodicos.map((paso) => paso.id)],
       saltados: [],
     });
-    expect(nota.partes[0]!.unidades).toEqual([ritmo[0]!.origen!.unitId, otra.origen!.unitId]);
+    expect(nota.partes[3]!.unidades).toEqual(['e3-dictado', ritmico.origen!.unitId]);
+  });
+
+  it('lo práctico lleva a la unidad práctica de su destreza (adr/0169)', () => {
+    const unidades = (destreza: string, cual: (paso: { ejercicio: { tipo: string } }) => boolean) =>
+      puntuarSimulacro(simulacro, {
+        fallados: parte(destreza)
+          .filter(cual)
+          .map((paso) => paso.id),
+        saltados: [],
+      }).partes.find((una) => una.destreza === destreza)!.unidades;
+    expect(unidades('ritmo', (paso) => paso.ejercicio.tipo === 'leer-ritmo')).toEqual([
+      'e2-leer-ritmo',
+    ]);
+    expect(unidades('entonacion', () => true)).toEqual(['e3-cantar']);
+    for (const parteDe of PARTES_DEL_SIMULACRO.filter((una) => una.destreza !== 'teoria')) {
+      expect(findUnit(parteDe.unidadDeRepuesto)!.unit.kind).toBe('practica');
+    }
   });
 
   it('cantar no sale de una pregunta guardada: lleva a su unidad de repuesto', () => {
     const cantado = parte('entonacion')[0]!;
     const nota = puntuarSimulacro(simulacro, { fallados: [cantado.id], saltados: [] });
-    expect(nota.partes[1]!.unidades).toEqual(['e2-oido-intervalos']);
+    expect(nota.partes[1]!.unidades).toEqual(['e3-cantar']);
     expect(nota.partes[1]!.nota).toBe(8.3);
   });
 

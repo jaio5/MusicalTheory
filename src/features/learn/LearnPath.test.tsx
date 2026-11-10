@@ -21,7 +21,7 @@ import {
 } from '@core/music';
 
 import { LearnPath } from './LearnPath';
-import { IconoDeUnidad, NOMBRE_DEL_TIPO, cuantasHechas } from './TipoDeUnidad';
+import { IconoDeUnidad, NOMBRE_DEL_TIPO, cuantasHechas, tipoDe } from './TipoDeUnidad';
 
 /** Un instante cualquiera: el dominio lo pide por parámetro y aquí da igual cuál. */
 const CUANDO = '2026-09-24T10:00:00.000Z';
@@ -172,7 +172,7 @@ describe('El camino del temario', () => {
     const unidad = findUnit(siguiente)!.unit;
 
     expect(screen.getByRole('button', { name: nodo(siguiente) })).toHaveAccessibleDescription(
-      new RegExp(`${NOMBRE_DEL_TIPO[unidad.kind]} ${resumenDe(siguiente).slice(0, 30)}`),
+      new RegExp(`${NOMBRE_DEL_TIPO[tipoDe(unidad)]} ${resumenDe(siguiente).slice(0, 30)}`),
     );
     expect(document.getElementById(`${siguiente}-resumen`)).toHaveClass('sr-only');
     expect(screen.queryByText(resumenDe(UNIT_ORDER[0]!))).not.toBeInTheDocument();
@@ -184,13 +184,13 @@ describe('El camino del temario', () => {
 
     const primera = findUnit(UNIT_ORDER[0]!)!.unit;
     expect(screen.getByRole('button', { name: nodo(primera.id) })).toHaveAccessibleDescription(
-      new RegExp(`^Lenguaje Musical, teoría · ${NOMBRE_DEL_TIPO[primera.kind]}`),
+      new RegExp(`^Lenguaje Musical, teoría · ${NOMBRE_DEL_TIPO[tipoDe(primera)]}`),
     );
     const guitarra = UNIT_ORDER.find((id) => findUnit(id)!.unit.asignatura === 'guitarra')!;
     expect(
       screen.getByRole('button', { name: nodo(guitarra, 'bloqueada') }),
     ).toHaveAccessibleDescription(
-      new RegExp(`^Guitarra · ${NOMBRE_DEL_TIPO[findUnit(guitarra)!.unit.kind]}$`),
+      new RegExp(`^Guitarra · ${NOMBRE_DEL_TIPO[tipoDe(findUnit(guitarra)!.unit)]}$`),
     );
   });
 });
@@ -234,7 +234,7 @@ describe('La forma de cada nodo', () => {
     const cerrada = screen.getByRole('button', { name: nodo(UNIT_ORDER[1]!, 'bloqueada') });
     expect(dibujo(cerrada)).toHaveAttribute('data-estado', 'cerrada');
     const { container: suelto } = render(
-      <IconoDeUnidad kind={findUnit(UNIT_ORDER[1]!)!.unit.kind} />,
+      <IconoDeUnidad kind={tipoDe(findUnit(UNIT_ORDER[1]!)!.unit)} />,
     );
     expect(cerrada.querySelector('span svg')!.innerHTML).toBe(
       suelto.querySelector('svg')!.innerHTML,
@@ -789,10 +789,14 @@ describe('La vista por asignatura', () => {
     expect(within(seccion).getAllByText('Teoría').length).toBeGreaterThan(0);
   });
 
-  it('dice qué destreza no tiene todavía el curso', () => {
+  it('Lenguaje tiene sus cuatro destrezas, y no dice que falte ninguna', () => {
     porAsignaturas();
 
-    expect(screen.getByText('Sin temas aún de entonación en este curso.')).toBeInTheDocument();
+    const lenguaje = screen.getAllByRole('region', { name: 'Lenguaje Musical' })[0]!;
+    for (const destreza of ['Ritmo', 'Entonación', 'Audición', 'Teoría']) {
+      expect(within(lenguaje).getAllByText(destreza).length, destreza).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText(/Sin temas aún/)).not.toBeInTheDocument();
   });
 
   it('con todo hecho lo dice, y lo cerrado sigue cerrado', () => {
@@ -852,6 +856,33 @@ describe('El tipo de cada unidad', () => {
       expect(boton).toHaveAccessibleDescription(new RegExp(`· ${NOMBRE_DEL_TIPO[kind]}`));
     },
   );
+
+  it.each(['leer-ritmo', 'cantar', 'dictado', 'leer-notas'] as const)(
+    'una práctica de %s lleva el icono de lo que se hace y lo dice',
+    (practica) => {
+      const id = UNIT_ORDER.find((candidata) => {
+        const unit = findUnit(candidata)!.unit;
+        return unit.kind === 'practica' && unit.practica === practica;
+      })!;
+      pintar(tras(UNIT_ORDER.slice(0, UNIT_ORDER.indexOf(id))));
+
+      const boton = screen.getByRole('button', { name: nodo(id) });
+      const { container: suelto } = render(<IconoDeUnidad kind={practica} />);
+      expect(boton.querySelector('span svg')!.innerHTML).toBe(
+        suelto.querySelector('svg')!.innerHTML,
+      );
+      expect(boton).toHaveAccessibleDescription(
+        new RegExp(`^Lenguaje Musical, .* · ${NOMBRE_DEL_TIPO[practica]}`),
+      );
+    },
+  );
+
+  it('las cuatro prácticas se pintan distinto entre sí y de la teoría', () => {
+    const dibujos = (
+      ['theory', 'ear', 'leer-ritmo', 'cantar', 'dictado', 'leer-notas'] as const
+    ).map((tipo) => render(<IconoDeUnidad kind={tipo} />).container.innerHTML);
+    expect(new Set(dibujos).size).toBe(dibujos.length);
+  });
 
   it('el icono de oído no es el de teoría', () => {
     const { container: oido } = render(<IconoDeUnidad kind="ear" />);

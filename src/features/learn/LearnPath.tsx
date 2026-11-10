@@ -24,7 +24,6 @@ import {
   porAsignatura,
   resumenDe,
   type Course,
-  type Destreza,
   type Progress,
   type Unit,
 } from '@core/music';
@@ -39,7 +38,7 @@ import { Segmentado } from '@ui/Segmentado';
 import { Viñeta } from '@ui/Vineta';
 
 import { FormaDeAsignatura, FormaDelNodo, type EstadoDelNodo } from './FormaDelNodo';
-import { IconoDeUnidad, NOMBRE_DEL_TIPO, cuantasHechas } from './TipoDeUnidad';
+import { IconoDeUnidad, NOMBRE_DEL_TIPO, cuantasHechas, tipoDe } from './TipoDeUnidad';
 
 /**
  * El plan que abre el Grado Profesional, por su nombre de verdad.
@@ -764,7 +763,7 @@ function UnitNode({
             className={grande ? 'latido' : ''}
           />
           <span aria-hidden="true" className="relative">
-            {Marca === null ? <IconoDeUnidad kind={unit.kind} /> : <Marca />}
+            {Marca === null ? <IconoDeUnidad kind={tipoDe(unit)} /> : <Marca />}
           </span>
         </button>
 
@@ -784,7 +783,7 @@ function UnitNode({
             <p className="text-text-muted">{DESTREZAS[unit.destreza].nombre}</p>
           )}
           <span id={idTipo} className="sr-only">
-            {materiaDe(unit)} · {NOMBRE_DEL_TIPO[unit.kind]}
+            {materiaDe(unit)} · {NOMBRE_DEL_TIPO[tipoDe(unit)]}
           </span>
           {/* **De qué va, solo en la de «aquí», y solo para quien lo oye.** A la
               vista lo dicen el resumen del curso, abierto justo encima, y la
@@ -955,15 +954,14 @@ function SimulacroAlFinal({ onAbrir }: { readonly onAbrir: () => void }) {
   );
 }
 
-/** Las destrezas de Lenguaje Musical, en el orden de la prueba de acceso. */
-const LAS_DESTREZAS = Object.keys(DESTREZAS) as Destreza[];
-
 /**
  * El curso partido por asignaturas, **como habla un profesor de conservatorio**:
  * «Lenguaje Musical, vas por el tema 4 de 6». Cada asignatura con su forma —la de
  * sus nodos, así que esta vista es también la leyenda del camino—, sus temas
- * numerados en el orden del camino y, en Lenguaje, la destreza de cada uno y la que
- * el curso todavía no tiene (adr/0160: entonar no se enseña aún).
+ * numerados en el orden del camino y, en Lenguaje, la destreza de cada uno. Decía
+ * también la destreza que el curso no tenía —entonar no se enseñaba (adr/0160)—;
+ * desde que cada curso de Lenguaje tiene las cuatro (adr/0169, y lo vigila
+ * `curriculum.test.ts`), no queda ninguna que decir.
  */
 function PorAsignatura({
   course,
@@ -978,10 +976,6 @@ function PorAsignatura({
     <div className="mt-3 flex flex-col gap-6">
       {porAsignatura(course).map(({ asignatura, units }) => {
         const hechas = units.filter((unit) => isUnitDone(progress, unit.id)).length;
-        const sinTemas =
-          asignatura === 'lenguaje'
-            ? LAS_DESTREZAS.filter((destreza) => !units.some((unit) => unit.destreza === destreza))
-            : [];
         const idTitulo = `${course.id}-${asignatura}`;
         return (
           <section key={asignatura} aria-labelledby={idTitulo}>
@@ -1001,15 +995,6 @@ function PorAsignatura({
                 </li>
               ))}
             </ol>
-            {sinTemas.length > 0 && (
-              <p className="text-text-muted mt-3">
-                Sin temas aún de{' '}
-                {sinTemas
-                  .map((destreza) => DESTREZAS[destreza].nombre.toLowerCase())
-                  .join(' ni de ')}{' '}
-                en este curso.
-              </p>
-            )}
           </section>
         );
       })}

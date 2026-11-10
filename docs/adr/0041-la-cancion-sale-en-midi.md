@@ -1,5 +1,7 @@
 # ADR 0041 — La canción sale de aquí, y sale en MIDI
 
+> **Ampliado por [ADR 0170](./0170-una-banda-toca-debajo-de-la-cancion.md):** el MIDI sigue siendo de formato 0, pero lleva canales: la batería en el diez, el bajo en el dos y los acordes y el punteo en el primero.
+
 Fecha: 2026-09-22 · Estado: aceptada
 
 ## Contexto

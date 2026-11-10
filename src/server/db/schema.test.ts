@@ -1,7 +1,20 @@
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 
-import { aiUsage, passwordResets, progress, songs, users } from './schema';
+import {
+  aiUsage,
+  alumnosDeClase,
+  avanceDeAlumno,
+  clases,
+  hitosDeAlumno,
+  passwordResets,
+  progress,
+  simulacrosDeAlumno,
+  songs,
+  tareas,
+  tareasPara,
+  users,
+} from './schema';
 
 /**
  * Lo que se borra al borrar una cuenta.
@@ -21,6 +34,7 @@ const COLGADAS = [
   ['aiUsage', aiUsage],
   ['passwordResets', passwordResets],
   ['songs', songs],
+  ['clases', clases],
 ] as const;
 
 describe('lo que cuelga de una cuenta', () => {
@@ -41,5 +55,43 @@ describe('lo que cuelga de una cuenta', () => {
 
     expect(columna?.isUnique).toBe(true);
     expect(columna?.notNull).toBe(true);
+  });
+});
+
+/**
+ * Y lo que cuelga de una clase, hasta el último hito: quitar a un alumno o borrar
+ * una clase se lleva sus datos, que son de un menor, sin que lo tenga que hacer
+ * ningún código de la aplicación.
+ */
+const DEL_MODO_CLASE = [
+  ['alumnosDeClase', alumnosDeClase, ['clases']],
+  ['tareas', tareas, ['clases']],
+  ['avanceDeAlumno', avanceDeAlumno, ['alumnos_de_clase']],
+  ['hitosDeAlumno', hitosDeAlumno, ['alumnos_de_clase']],
+  ['tareasPara', tareasPara, ['alumnos_de_clase', 'tareas']],
+  ['simulacrosDeAlumno', simulacrosDeAlumno, ['alumnos_de_clase', 'tareas']],
+] as const;
+
+describe('lo que cuelga de una clase', () => {
+  it.each(DEL_MODO_CLASE)('%s se borra con lo que apunta, en cascada', (nombre, tabla, padres) => {
+    const claves = getTableConfig(tabla).foreignKeys;
+    expect(
+      claves.map((clave) => getTableConfig(clave.reference().foreignTable).name).sort(),
+      nombre,
+    ).toEqual([...padres].sort());
+    for (const clave of claves) {
+      expect(clave.onDelete, `${nombre} no se borra en cascada`).toBe('cascade');
+    }
+  });
+
+  it('el código de una clase no se repite', () => {
+    const columna = getTableConfig(clases).columns.find((c) => c.name === 'codigo');
+    expect(columna?.isUnique).toBe(true);
+  });
+
+  it('el PIN no tiene columna: solo su huella', () => {
+    const columnas = getTableConfig(alumnosDeClase).columns.map((c) => c.name);
+    expect(columnas).toContain('pin_huella');
+    expect(columnas).not.toContain('pin');
   });
 });

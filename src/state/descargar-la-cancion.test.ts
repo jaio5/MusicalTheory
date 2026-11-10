@@ -29,7 +29,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  useSessionStore.setState({ pinnedKey: null });
+  useSessionStore.setState({
+    pinnedKey: null,
+    banda: { encendida: false, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+  });
 });
 
 describe('el título de la canción', () => {
@@ -70,5 +73,32 @@ describe('descargar la canción en MIDI', () => {
     expect(descargarLaCancion()).toBe(false);
 
     expect(descargarBytes).not.toHaveBeenCalled();
+  });
+});
+
+describe('descargar con la banda', () => {
+  /** Si el fichero lleva notas en el canal de la batería, que es el diez. */
+  function llevaBateria(): boolean {
+    const fichero = descargarBytes.mock.calls[0]![0] as Uint8Array;
+    return fichero.includes(0x99);
+  }
+
+  it('con la banda encendida, baja tambien la bateria', () => {
+    useArrangementStore.setState({ arrangement: { parts: [parte('a', 'Intro', true)] } });
+    useSessionStore.setState({
+      banda: { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+
+    descargarLaCancion();
+
+    expect(llevaBateria()).toBe(true);
+  });
+
+  it('apagada, lo de siempre', () => {
+    useArrangementStore.setState({ arrangement: { parts: [parte('a', 'Intro', true)] } });
+
+    descargarLaCancion();
+
+    expect(llevaBateria()).toBe(false);
   });
 });

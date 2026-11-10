@@ -46,6 +46,11 @@ function contar(unit: Unit): number {
   if (unit.kind === 'ear') {
     return Math.max(...modos.map((mode) => earExercises(unit.ear, 0, mode).length));
   }
+  // Lo práctico no guarda posiciones: sus pasos no tienen origen (adr/0169), y
+  // una posición suya en la cola sería una pregunta que no se puede volver a hacer.
+  if (unit.kind === 'practica') {
+    return 0;
+  }
   // Un arpegio, una nota por paso: todas las de sus acordes. Se cuenta igual que
   // el resto, en los dos modos, aunque hoy los dos lleven las mismas notas.
   if (unit.arpegio !== undefined) {

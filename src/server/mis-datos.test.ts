@@ -32,6 +32,26 @@ describe('cada tabla del esquema', () => {
     expect(Object.keys(CADA_TABLA).sort()).toEqual(TABLAS.map(([nombre]) => nombre).sort());
   });
 
+  /**
+   * Lo de un alumno de clase se borra con él: toda entrada `es-del-alumno` cuelga
+   * de `alumnos_de_clase` en cascada, o es esa tabla. Si una no lo hiciera, quitar
+   * a un alumno o borrar su clase dejaría datos de un menor sin dueño.
+   */
+  it.each(TABLAS)('%s: si es de un alumno, cuelga de él en cascada', (nombre, tabla) => {
+    const decision = CADA_TABLA[nombre as keyof typeof CADA_TABLA] as LoQueSeHace;
+    const alAlumno = getTableConfig(tabla).foreignKeys.filter(
+      (clave) => getTableConfig(clave.reference().foreignTable).name === 'alumnos_de_clase',
+    );
+    if (decision.se === 'es-del-alumno' && getTableConfig(tabla).name !== 'alumnos_de_clase') {
+      expect(alAlumno, `${nombre} no apunta al alumno`).toHaveLength(1);
+      expect(alAlumno[0]!.onDelete, `${nombre} no se borra con el alumno`).toBe('cascade');
+    }
+    // Y al revés: lo que apunta a un alumno es suyo, y no sale en el fichero de una cuenta.
+    if (alAlumno.length > 0 || getTableConfig(tabla).name === 'alumnos_de_clase') {
+      expect(decision.se, `${nombre} guarda cosas de un alumno`).toBe('es-del-alumno');
+    }
+  });
+
   it.each(TABLAS)('%s: si apunta a una cuenta, se exporta', (nombre, tabla) => {
     const decision = CADA_TABLA[nombre as keyof typeof CADA_TABLA] as LoQueSeHace;
     const apuntaAUsers = getTableConfig(tabla).foreignKeys.some(
@@ -231,8 +251,115 @@ describe('lo que sale', () => {
     delete process.env['DATABASE_URL'];
     try {
       expect(await datos.misDatos({ userId: 'x', email: 'x@y.z' })).toBeNull();
+      expect(await datos.datosDelAlumno('x')).toBeNull();
     } finally {
       process.env['DATABASE_URL'] = url;
     }
+  });
+});
+
+/** Una clase con dos alumnos, una tarea para uno solo y una de simulacro con nota. */
+async function unaClase(profesorId: string, marca: string) {
+  const { db } = await import('./db/client');
+  const base = db()!;
+  const [clase] = await base
+    .insert(schema.clases)
+    .values({
+      profesorId,
+      nombre: `clase ${marca}`,
+      codigo: `CODIGO${marca.toUpperCase().slice(0, 2)}`,
+      inicio: '2026-09-01',
+      finPrimero: '2026-12-22',
+      finSegundo: '2027-03-20',
+      fin: '2027-06-30',
+    })
+    .returning();
+  const [uno, otro] = await base
+    .insert(schema.alumnosDeClase)
+    .values([
+      { claseId: clase!.id, alias: `Uno ${marca}`, pinHuella: `huella-secreta-${marca}` },
+      { claseId: clase!.id, alias: `Otro ${marca}`, pinHuella: `otra-huella-${marca}` },
+    ])
+    .returning();
+  const deUnidades = { unidades: ['e1-notas'], desde: '2026-11-01', hasta: '2026-11-06' };
+  const [soloUno, simulacro] = await base
+    .insert(schema.tareas)
+    .values([
+      { claseId: clase!.id, ...deUnidades },
+      { claseId: clase!.id, ...deUnidades, tipo: 'simulacro', unidades: [] },
+    ])
+    .returning();
+  await base.insert(schema.tareasPara).values({ tareaId: soloUno!.id, alumnoId: uno!.id });
+  await base.insert(schema.avanceDeAlumno).values({ alumnoId: uno!.id, data: { marca } });
+  await base
+    .insert(schema.hitosDeAlumno)
+    .values({ alumnoId: uno!.id, unitId: 'e1-notas', leccion: 1, dia: '2026-11-03' });
+  await base.insert(schema.simulacrosDeAlumno).values({
+    alumnoId: uno!.id,
+    tareaId: simulacro!.id,
+    dia: '2026-11-04',
+    notas: { ritmo: 8, entonacion: null, audicion: 6, teoria: 7, media: 7 },
+  });
+  return { clase: clase!, uno: uno!, otro: otro! };
+}
+
+describe('el modo clase', () => {
+  it('el fichero del profesor trae sus clases y sus tareas, y nada de sus alumnos', async () => {
+    const ana = await cuenta('ana@example.com');
+    const { clase, uno } = await unaClase(ana, 'ana');
+
+    const sacado = await datos.misDatos({ userId: ana, email: 'ana@example.com' });
+
+    expect(sacado!.datos['clases']?.filas).toEqual([
+      expect.objectContaining({ id: clase.id, nombre: 'clase ana' }),
+    ]);
+    expect(sacado!.datos['tareas']?.filas).toHaveLength(2);
+    const texto = JSON.stringify(sacado);
+    expect(texto).not.toContain('Uno ana');
+    expect(texto).not.toContain(uno.id);
+  });
+
+  it('el fichero de un alumno trae lo suyo, sin la huella del PIN y sin nada de otro', async () => {
+    const ana = await cuenta('ana@example.com');
+    const bea = await cuenta('bea@example.com');
+    const { uno, otro } = await unaClase(ana, 'ana');
+    await unaClase(bea, 'bea');
+
+    const sacado = await datos.datosDelAlumno(uno.id, new Date('2026-11-05T10:00:00Z'));
+
+    expect(sacado!.sacadoEl).toBe('2026-11-05T10:00:00.000Z');
+    const d = sacado!.datos;
+    expect(d['alumno']?.filas).toEqual([expect.objectContaining({ alias: 'Uno ana' })]);
+    expect(d['avance']?.filas).toEqual([expect.objectContaining({ data: { marca: 'ana' } })]);
+    expect(d['leccionesTerminadas']?.filas).toEqual([
+      { alumnoId: uno.id, unitId: 'e1-notas', leccion: 1, dia: '2026-11-03' },
+    ]);
+    expect(d['tareasSoloParaTi']?.filas).toEqual([
+      expect.objectContaining({ unidades: ['e1-notas'], hasta: '2026-11-06' }),
+    ]);
+    expect(d['simulacrosDeTarea']?.filas).toEqual([
+      expect.objectContaining({ dia: '2026-11-04', notas: expect.objectContaining({ media: 7 }) }),
+    ]);
+    for (const seccion of Object.values(d)) {
+      expect(seccion.queEs.length).toBeGreaterThan(20);
+    }
+    const texto = JSON.stringify(sacado);
+    expect(texto).not.toContain('huella-secreta-ana');
+    expect(texto).not.toContain('pinHuella');
+    expect(texto).not.toContain(otro.id);
+    expect(texto).not.toContain('bea');
+    expect(sacado!.loQueNoVa.join(' ')).toMatch(/audio/);
+  });
+
+  it('un alumno sin nada más que su fila sale con las secciones vacías', async () => {
+    const ana = await cuenta('ana@example.com');
+    const { otro } = await unaClase(ana, 'ana');
+
+    const sacado = await datos.datosDelAlumno(otro.id);
+
+    expect(sacado!.datos['avance']?.filas).toEqual([]);
+    expect(Object.keys(sacado!.datos)).toHaveLength(
+      Object.values(CADA_TABLA).filter((t) => t.se === 'es-del-alumno').length,
+    );
   });
 });

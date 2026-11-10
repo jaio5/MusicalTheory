@@ -152,6 +152,46 @@ export function IconoTocar() {
 }
 
 /**
+ * Las unidades prácticas de Lenguaje Musical (adr/0169): leer un ritmo, escribir
+ * un dictado y leer notas deprisa. Cantar lleva el micro, que es con lo que se
+ * hace. Un metrónomo, un lápiz y una nota: lo que se coge para hacerlo, distinto
+ * de la hoja de la teoría y de la oreja del oído, que solo reconocen.
+ */
+export function IconoMetronomo() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M9.5 3.5h5L19 20.5H5z" />
+        <path d="M12 16l4.5-8.5" />
+        <path d="M7.5 16h9" opacity="0.5" />
+      </g>
+    </Trazo>
+  );
+}
+
+export function IconoLapiz() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M15.5 4.5l4 4L9 19l-5 1 1-5z" />
+        <path d="M13.5 6.5l4 4" />
+      </g>
+    </Trazo>
+  );
+}
+
+export function IconoNota() {
+  return (
+    <Trazo>
+      <g>
+        <ellipse cx="9" cy="17" rx="3.5" ry="2.5" transform="rotate(-20 9 17)" />
+        <path d="M12.3 16V4.5l5 2.5" />
+      </g>
+    </Trazo>
+  );
+}
+
+/**
  * Los cuatro estados que se leen de un vistazo en el camino.
  *
  * Eran 🔥 🩹 🔑 🔒. Los dos candados son el caso que más importa: el CLAUDE.md ya

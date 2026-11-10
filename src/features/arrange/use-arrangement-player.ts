@@ -2,10 +2,11 @@
 
 import { useCallback, useState } from 'react';
 import { useProgressionPlayer } from '@state/use-progression-player';
+import { useSessionStore } from '@state/session-store';
 
 import {
+  loQueSuena,
   scheduleEvents,
-  soundOf,
   type Arrangement,
   type KeyMode,
   type PitchClass,
@@ -27,6 +28,10 @@ import { crearCabezal, type Cabezal } from './cabezal';
  * milisegundos entre el acorde y la nota se oyen como un golpe doble. Cuando lo
  * que suena es una nota, el bloque encendido no cambia —su dueño es nulo— en vez
  * de apagarse, que es lo que haría parpadear el cabezal en cada corchea.
+ *
+ * Y la banda (adr/0170): si está encendida, suena debajo con el estilo de la
+ * canción. Se lee al pulsar y no se sigue mientras suena: encender una pista a
+ * mitad se oye en la vuelta siguiente, que es como responde un aparato.
  *
  * El `AudioContext` se crea al primer play y no antes: un contexto abierto sin
  * pulsar nada lo bloquea el navegador, y además gasta batería en una pantalla
@@ -60,6 +65,9 @@ export function useArrangementPlayer(
   const [cabezal] = useState(crearCabezal);
 
   const { pedir, parar } = useProgressionPlayer(createPlayer);
+  const banda = useSessionStore((state) => state.banda);
+  const estilo = useSessionStore((state) => state.styleId);
+  const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
 
   const stop = useCallback(() => {
     parar();
@@ -82,7 +90,14 @@ export function useArrangementPlayer(
         return;
       }
 
-      const { events, owners } = soundOf(arrangement, tonic, mode, partId, withMelody);
+      const { events, owners } = loQueSuena(
+        arrangement,
+        tonic,
+        mode,
+        banda.encendida ? { estilo, beatsPerBar, pistas: banda.pistas } : null,
+        partId,
+        withMelody,
+      );
       if (events.length === 0) {
         return;
       }
@@ -106,7 +121,21 @@ export function useArrangementPlayer(
         }
       });
     },
-    [arrangement, bpm, cabezal, mode, pedir, playing, playingPartId, stop, tonic, withMelody],
+    [
+      arrangement,
+      banda,
+      beatsPerBar,
+      bpm,
+      cabezal,
+      estilo,
+      mode,
+      pedir,
+      playing,
+      playingPartId,
+      stop,
+      tonic,
+      withMelody,
+    ],
   );
 
   return { playing, playingPartId, cabezal, toggle, stop };

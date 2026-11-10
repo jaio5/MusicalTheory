@@ -64,8 +64,10 @@ export interface ParteDelSimulacro {
    */
   readonly cuandoLlegue: string | null;
   /**
-   * Adónde ir si se falla un paso que no sale de una pregunta guardada: cantar
-   * no tiene unidad propia y se practica en el Úsalo de los intervalos.
+   * Adónde ir si se falla un paso que no sale de una pregunta guardada: la unidad
+   * práctica de su destreza (adr/0169). Leer un ritmo, cantar una melodía o
+   * escribir un dictado se practica haciéndolo, no en la unidad de oído que
+   * reconoce el ritmo o la melodía de la que salen.
    */
   readonly unidadDeRepuesto: string;
   readonly construir: (para: ParaConstruir) => readonly PasoDeEjercicio[];
@@ -191,6 +193,16 @@ function conOrigen(origen: Origen, ejercicio: Ejercicio): PasoDeEjercicio {
 }
 
 /**
+ * Lo práctico que sale de una pregunta de oído —leer su ritmo, cantar o escribir
+ * su melodía— **sin su origen**: fallarlo lleva a la unidad práctica de la parte
+ * (`unidadDeRepuesto`), que es donde se aprende a hacerlo. El id sigue saliendo de
+ * la pregunta, para que dos pasos no se llamen igual.
+ */
+function practico(origen: Origen, ejercicio: Ejercicio): PasoDeEjercicio {
+  return { ...conOrigen(origen, ejercicio), origen: null };
+}
+
+/**
  * Las cuatro partes, en el orden de la prueba.
  *
  * Las cuentas son las de la prueba donde se puede: veinte preguntas de teoría y
@@ -207,12 +219,13 @@ export const PARTES_DEL_SIMULACRO: readonly ParteDelSimulacro[] = [
     aqui: 'seis ritmos que se leen y se pulsan con el metrónomo, y dos notas que se leen en su clave.',
     tipos: ['leer-ritmo', 'elegir', 'leer-pentagrama'],
     cuandoLlegue: null,
-    unidadDeRepuesto: 'e1-ritmo',
+    // Los ritmos son los del dictado de 1.º y 2.º, con síncopa, tresillo y 6/8.
+    unidadDeRepuesto: 'e2-leer-ritmo',
     construir: (para) => {
       const ritmos = barajada(deOido(['rhythm', 'syncopation'], para), para.semilla)
         .slice(0, 6)
         // Los dictados rítmicos son todos un compás de ritmo: siempre se leen.
-        .map(({ origen, oido }) => conOrigen(origen, leerElRitmo(oido)!));
+        .map(({ origen, oido }) => practico(origen, leerElRitmo(oido)!));
       const claves = preguntasDe(
         deTeoria((unit) => unit.id === LAS_CLAVES),
         2,
@@ -229,11 +242,12 @@ export const PARTES_DEL_SIMULACRO: readonly ParteDelSimulacro[] = [
     aqui: 'el I–IV–V–I desde el La, nota a nota, y tres melodías cortas leídas en el pentagrama. Escucha el micro.',
     tipos: ['cantar', 'cantar-melodia'],
     cuandoLlegue: null,
-    unidadDeRepuesto: 'e2-oido-intervalos',
+    // Hasta dos alteraciones, en mayor y en menor: lo que se canta en 3.º.
+    unidadDeRepuesto: 'e3-cantar',
     construir: (para) => {
       const melodias = barajada(deOido(['melody'], para), para.semilla)
         .slice(0, 3)
-        .map(({ origen, oido }) => conOrigen(origen, cantarLaMelodia(oido, para.tonic, para.mode)));
+        .map(({ origen, oido }) => practico(origen, cantarLaMelodia(oido, para.tonic, para.mode)));
       return [...elIIVVI(para), ...melodias];
     },
   },
@@ -261,7 +275,8 @@ export const PARTES_DEL_SIMULACRO: readonly ParteDelSimulacro[] = [
     aqui: 'ocho compases, uno por paso: cuatro de ritmo que se escriben con fichas y cuatro de melodía que se escriben en el pentagrama.',
     tipos: ['dictado-ritmico', 'dictado-melodico'],
     cuandoLlegue: null,
-    unidadDeRepuesto: 'e1-oido-ritmo',
+    // El rítmico lleva a su dictado de oído; el melódico, a escribirlo en 3.º.
+    unidadDeRepuesto: 'e3-dictado',
     construir: (para) => {
       const ritmos = barajada(deOido(['rhythm', 'syncopation'], para), para.semilla)
         .map(({ origen, oido }) => dictadoConstruido(origen, oido))
@@ -269,7 +284,7 @@ export const PARTES_DEL_SIMULACRO: readonly ParteDelSimulacro[] = [
         .slice(0, 4);
       const melodias = barajada(deOido(['melody'], para), para.semilla)
         .slice(0, 4)
-        .map(({ origen, oido }) => conOrigen(origen, dictadoEscrito(oido, para.tonic, para.mode)));
+        .map(({ origen, oido }) => practico(origen, dictadoEscrito(oido, para.tonic, para.mode)));
       return [...ritmos, ...melodias];
     },
   },

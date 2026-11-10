@@ -1,5 +1,5 @@
 /**
- * Las once tablas. No hay más.
+ * Las dieciocho tablas. No hay más: once de las cuentas y siete del modo clase.
  *
  * Antes de esto la aplicación no tenía base de datos, y sigue sin necesitarla
  * para casi nada: el afinador, la rueda, el mástil, el metrónomo y la grabación
@@ -10,21 +10,30 @@
  * haber más de un servidor— y los vales para recuperar una contraseña olvidada o
  * confirmar el correo.
  *
+ * **El modo clase** (al final del fichero) guarda las clases de un profesor, sus
+ * alumnos —sin correo, sin edad y sin nombre real—, su avance, cuándo terminaron
+ * cada lección y las tareas. Está cerrado salvo `CLASES=1`
+ * ([adr/0170](../../../docs/adr/0170-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)).
+ *
  * **Nada de audio, aquí tampoco.** Lo que se guarda del progreso son
  * identificadores de unidad, números y fechas; lo que se guarda de una canción
  * son grados, un tempo y nombres de sección. Ni una muestra de sonido.
  */
 
+import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   date,
   index,
   integer,
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -364,4 +373,184 @@ export const metricasDias = pgTable(
     // La retención se lee por fechas, y la poda borra por fechas.
     index('metricas_dias_dia_idx').on(table.dia),
   ],
+);
+
+/**
+ * Las clases de un profesor, que es una fila normal de `users`.
+ *
+ * **Borrar al profesor borra sus clases en cascada**, y con ellas todo lo que
+ * cuelga: alumnos, avance, hitos y tareas. La aplicación no deja borrar la cuenta
+ * mientras tenga clases sin archivar (decisión del 30-10-2026); la cascada es para
+ * las archivadas, que se borran solas a los noventa días de todos modos, y para que
+ * ningún camino deje alumnos sin clase.
+ *
+ * `codigo` va **en claro**: no es el secreto —lo saben veinticinco niños—, y el
+ * profesor tiene que poder verlo siempre. Normalizado, ocho caracteres sin guion
+ * (`core/clase/codigo.ts`).
+ */
+export const clases = pgTable(
+  'clases',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    profesorId: uuid('profesor_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Lo escribe el profesor, hasta `MAX_NOMBRE_DE_CLASE`: «2.º EE · grupo B». */
+    nombre: text('nombre').notNull(),
+    codigo: text('codigo').notNull().unique(),
+    entradaAbierta: boolean('entrada_abierta').notNull().default(true),
+    /** El id de un curso de `COURSES` que propone por dónde empezar, o nulo. */
+    curso: text('curso'),
+    /**
+     * El año escolar y sus trimestres, todos incluidos. Hay valores de serie
+     * (`trimestresDeSerie`) y el profesor los corrige.
+     */
+    inicio: date('inicio').notNull(),
+    finPrimero: date('fin_primero').notNull(),
+    finSegundo: date('fin_segundo').notNull(),
+    fin: date('fin').notNull(),
+    /** Cuándo se archivó: solo lectura, sin entrar, y se borra a los noventa días. */
+    archivadaEn: timestamp('archivada_en', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('clases_profesor_idx').on(table.profesorId)],
+);
+
+/**
+ * Los alumnos de una clase, **que no son cuentas**: sin correo, sin edad y sin
+ * nombre real. Si fueran filas de `users` con el correo nulo, cada ruta que da por
+ * hecho que una cuenta tiene correo —la IA, el pago, recuperar la contraseña—
+ * tendría que acordarse de que hay cuentas que no lo son.
+ *
+ * **Del PIN se guarda su huella**: un HMAC-SHA256 con una clave sacada de
+ * `AUTH_SECRET`, nunca el PIN. Con `scrypt`, un millón de PIN se prueban en una
+ * tarde; con HMAC, la tabla sin el secreto no sirve de nada.
+ *
+ * El alias es único en su clase sin mirar mayúsculas: «Ana» y «ANA» serían dos
+ * botones iguales en la lista de elegir.
+ */
+export const alumnosDeClase = pgTable(
+  'alumnos_de_clase',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    claseId: uuid('clase_id')
+      .notNull()
+      .references(() => clases.id, { onDelete: 'cascade' }),
+    /** Lo escribe el profesor, hasta `MAX_ALIAS`. */
+    alias: text('alias').notNull(),
+    /** HMAC-SHA256 del PIN, en hexadecimal. Nunca el PIN. */
+    pinHuella: text('pin_huella').notNull(),
+    /**
+     * Sube al restablecer el PIN o al cerrar sus sesiones. Viaja en la cookie y
+     * echa las sesiones de antes, como `session_version` en `users`; y va en la
+     * clave del tope de intentos, así que restablecer también lo deja a cero.
+     */
+    pinVersion: integer('pin_version').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('alumnos_alias_idx').on(table.claseId, sql`lower(${table.alias})`)],
+);
+
+/** El avance de un alumno: el mismo documento `Progress` que el de una cuenta (`progress`). */
+export const avanceDeAlumno = pgTable('avance_de_alumno', {
+  alumnoId: uuid('alumno_id')
+    .primaryKey()
+    .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+  data: jsonb('data').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Cuándo terminó un alumno cada lección, **la primera vez**. Es lo que permite
+ * contar por trimestre: `Progress` no tiene fechas.
+ *
+ * El día lo pone el servidor al fundir el avance (`hitosNuevos`), y se inserta con
+ * `on conflict do nothing`: la clave es la lección, así que repetirla no la
+ * duplica ni le cambia el día.
+ */
+export const hitosDeAlumno = pgTable(
+  'hitos_de_alumno',
+  {
+    alumnoId: uuid('alumno_id')
+      .notNull()
+      .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+    unitId: text('unit_id').notNull(),
+    /** De 1 a `LECCIONES_POR_UNIDAD`. */
+    leccion: smallint('leccion').notNull(),
+    /** `AAAA-MM-DD`, el del servidor en UTC. */
+    dia: date('dia').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.alumnoId, table.unitId, table.leccion] }),
+    // El progreso se lee por alumno y fechas: un trimestre.
+    index('hitos_alumno_dia_idx').on(table.alumnoId, table.dia),
+  ],
+);
+
+/**
+ * Las tareas de una clase, con fecha. **Sin campo de texto**: lo que haya que
+ * decir de una tarea se dice en clase, y así no hay texto libre sobre menores.
+ */
+export const tareas = pgTable(
+  'tareas',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    claseId: uuid('clase_id')
+      .notNull()
+      .references(() => clases.id, { onDelete: 'cascade' }),
+    /** `unidades` o `simulacro` (`TipoDeTarea`). */
+    tipo: text('tipo').notNull().default('unidades'),
+    /** Los ids de `UNIT_ORDER`, como lista; vacía si es un simulacro. */
+    unidades: jsonb('unidades').notNull(),
+    /** Desde qué día la ven los alumnos. */
+    desde: date('desde').notNull(),
+    /** La fecha límite, incluida. */
+    hasta: date('hasta').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('tareas_clase_hasta_idx').on(table.claseId, table.hasta)],
+);
+
+/**
+ * Para quién es una tarea, cuando no es para toda la clase. **Una tarea sin filas
+ * aquí es para todos.**
+ *
+ * Una tabla y no una lista de ids dentro de `tareas`: con la clave ajena, quitar a
+ * un alumno lo quita también de sus tareas, y una lista se quedaría con ids
+ * huérfanos.
+ */
+export const tareasPara = pgTable(
+  'tareas_para',
+  {
+    tareaId: uuid('tarea_id')
+      .notNull()
+      .references(() => tareas.id, { onDelete: 'cascade' }),
+    alumnoId: uuid('alumno_id')
+      .notNull()
+      .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+  },
+  (table) => [primaryKey({ columns: [table.tareaId, table.alumnoId] })],
+);
+
+/**
+ * La nota de un simulacro **mandado como tarea**, por destreza
+ * (`NotasDeSimulacro`). Por su cuenta, la nota del simulacro sigue sin guardarse
+ * en ningún sitio (adr/0167); como tarea la ve el profesor, sin colocar ni bloquear
+ * nada (decisión del 30-10-2026). Una por alumno y tarea: repetirlo la sustituye.
+ */
+export const simulacrosDeAlumno = pgTable(
+  'simulacros_de_alumno',
+  {
+    alumnoId: uuid('alumno_id')
+      .notNull()
+      .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+    tareaId: uuid('tarea_id')
+      .notNull()
+      .references(() => tareas.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`, el del servidor. */
+    dia: date('dia').notNull(),
+    /** `{ ritmo, entonacion, audicion, teoria, media }`, de 0 a 10 o nulas. */
+    notas: jsonb('notas').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.alumnoId, table.tareaId] })],
 );

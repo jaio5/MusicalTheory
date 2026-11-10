@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { writtenBlock, type Arrangement, type ScheduledStep } from '@core/music';
 import type { ProgressionPlayer } from '@audio/progression-player';
+
+import { useSessionStore } from '@state/session-store';
 
 import { useArrangementPlayer } from './use-arrangement-player';
 
@@ -234,5 +236,53 @@ describe('Escuchar el montaje', () => {
     act(() => vista.result.current.toggle(null));
 
     expect(vista.result.current.playing).toBe(true);
+  });
+});
+
+describe('con la banda', () => {
+  afterEach(() => {
+    useSessionStore.setState({
+      banda: { encendida: false, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+  });
+
+  it('apagada, suena lo de siempre: sin bateria ni bajo', () => {
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+
+    expect(player.pasos.some((paso) => paso.instrumento === 'bateria')).toBe(false);
+  });
+
+  it('encendida, toca debajo con el estilo de la cancion', () => {
+    useSessionStore.setState({
+      styleId: 'reggae',
+      beatsPerBar: 4,
+      banda: { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+
+    const instrumentos = new Set(player.pasos.map((paso) => paso.instrumento));
+    expect(instrumentos).toEqual(new Set(['bateria', 'bajo', 'acordes']));
+    // El reggae calla en el uno: el primer acorde entra en el contratiempo.
+    const primerAcorde = player.pasos.find((paso) => paso.instrumento === 'acordes')!;
+    expect(primerAcorde.startMs).toBeCloseTo(300, 5);
+  });
+
+  it('el cabezal sigue encendiendo el bloque que suena', () => {
+    useSessionStore.setState({
+      banda: { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+    const delSegundo = player.pasos.findIndex(
+      (paso) => paso.instrumento === 'acordes' && paso.startMs >= 2400,
+    );
+    act(() => player.avisar?.(delSegundo));
+
+    expect(vista.result.current.cabezal.valor).toBe('b');
   });
 });

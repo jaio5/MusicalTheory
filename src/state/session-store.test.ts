@@ -19,7 +19,7 @@ import {
   TONALIDAD_DE_PARTIDA,
   useSessionStore,
 } from './session-store';
-import { loadPreferences } from './workspace';
+import { DEFAULT_PREFERENCES, loadPreferences } from './workspace';
 
 describe('store de sesión', () => {
   beforeEach(() => {
@@ -443,5 +443,28 @@ describe('las clases oidas', () => {
 
     actions.setPitch(261.63, 0.99, 2000); // C
     expect(clasesDeLaMascara(selectClasesOidas(useSessionStore.getState()))).toEqual([0, 9]);
+  });
+});
+
+describe('la banda', () => {
+  it('se enciende, se guarda y vuelve al cargar', () => {
+    const banda = { encendida: true, pistas: { bateria: true, bajo: false, acompanamiento: true } };
+    useSessionStore.getState().actions.setBanda(banda);
+
+    expect(useSessionStore.getState().banda).toEqual(banda);
+    expect(loadPreferences().banda).toEqual(banda);
+
+    useSessionStore.setState({ banda: DEFAULT_PREFERENCES.banda });
+    useSessionStore.getState().actions.loadWorkspace();
+
+    expect(useSessionStore.getState().banda).toEqual(banda);
+  });
+
+  it('cambiar de estilo no apaga la banda', () => {
+    const banda = { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } };
+    useSessionStore.getState().actions.setBanda(banda);
+    useSessionStore.getState().actions.setStyle('reggae');
+
+    expect(loadPreferences().banda).toEqual(banda);
   });
 });

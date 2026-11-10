@@ -847,6 +847,76 @@ export interface ArrangementSound {
   readonly owners: readonly (string | null)[];
 }
 
+/**
+ * Un acorde del montaje en su sitio del tiempo, ya resuelto en notas.
+ *
+ * Es lo que necesitan los dos que acompañan —el acompañamiento de siempre y la
+ * banda (`banda.ts`)— para saber qué suena y cuándo. **Sale de un solo sitio**,
+ * `tramosDe`, por lo mismo que `recorrido`: si cada uno contara los pulsos a su
+ * manera, el bajo acabaría tocando el acorde de al lado.
+ */
+export interface AcordeEnElTiempo {
+  readonly blockId: string;
+  /** Pulsos desde que empieza lo que suena. */
+  readonly startBeat: number;
+  readonly beats: number;
+  readonly root: PitchClass;
+  readonly notes: readonly PitchClass[];
+}
+
+/**
+ * Una vuelta de una parte, en su sitio del tiempo: lo que la banda llama tramo.
+ *
+ * La batería necesita saber dónde empieza y dónde acaba cada una, que es donde
+ * entra el platillo y donde va el redoble que lleva a la siguiente.
+ */
+export interface TramoEnElTiempo {
+  readonly part: Part;
+  readonly startBeat: number;
+  /** Lo que mide, con el punteo que se salga de los acordes (`partLength`). */
+  readonly beats: number;
+  readonly acordes: readonly AcordeEnElTiempo[];
+}
+
+/**
+ * Las vueltas de lo que suena, una detrás de otra y con sus acordes colocados.
+ *
+ * Las partes van una detrás de otra, así que cada una empieza donde acabó la
+ * anterior, y cada vuelta donde acabó la anterior: una parte que va dos veces se
+ * toca dos veces entera, solo que no ocupa el doble de papel. El orden lo pone
+ * `recorrido`, el mismo que usan `playbackStepsOf` y `blocksInOrder`.
+ */
+export function tramosDe(
+  arrangement: Arrangement,
+  tonic: PitchClass,
+  mode: KeyMode,
+  partId: string | null = null,
+): TramoEnElTiempo[] {
+  const tramos: TramoEnElTiempo[] = [];
+  let desde = 0;
+  for (const { part } of recorrido(arrangement, partId)) {
+    let enPulsos = desde;
+    const acordes = part.blocks.map((block) => {
+      // Con `blockChord` y no con el grado a secas: si el bloque lleva séptima,
+      // tiene que sonar la séptima.
+      const chord = blockChord(tonic, mode, block);
+      const acorde: AcordeEnElTiempo = {
+        blockId: block.id,
+        startBeat: enPulsos,
+        beats: block.beats,
+        root: chord.root,
+        notes: chord.notes,
+      };
+      enPulsos += block.beats;
+      return acorde;
+    });
+    const beats = partLength(part);
+    tramos.push({ part, startBeat: desde, beats, acordes });
+    desde += beats;
+  }
+  return tramos;
+}
+
 export function soundOf(
   arrangement: Arrangement,
   tonic: PitchClass,
@@ -858,42 +928,29 @@ export function soundOf(
   const events: TimedEvent[] = [];
   const owners: (string | null)[] = [];
 
-  // Las partes van una detrás de otra, así que cada una empieza donde acabó la
-  // anterior, y cada vuelta donde acabó la anterior: una parte que va dos veces
-  // se toca dos veces entera, solo que no ocupa el doble de papel. El punteo se
-  // mide desde el principio de su parte y no de la canción, así que mover una
-  // parte de sitio se lleva su melodía con ella.
-  //
-  // El orden lo pone `recorrido`, el mismo que usan `playbackStepsOf` y
-  // `blocksInOrder`.
-  let desde = 0;
-  for (const { part } of recorrido(arrangement, partId)) {
-    let enPulsos = desde;
-    for (const block of part.blocks) {
-      // Con `blockChord` y no con el grado a secas: si el bloque lleva séptima,
-      // tiene que sonar la séptima. Es todo lo que hacía falta para que se oiga.
-      const chord = blockChord(tonic, mode, block);
+  // El punteo se mide desde el principio de su parte y no de la canción, así que
+  // mover una parte de sitio se lleva su melodía con ella.
+  for (const tramo of tramosDe(arrangement, tonic, mode, partId)) {
+    for (const acorde of tramo.acordes) {
       events.push({
-        startBeat: enPulsos,
-        beats: block.beats,
-        midis: voiceForPlayback(chord.root, chord.notes, baseMidi),
+        startBeat: acorde.startBeat,
+        beats: acorde.beats,
+        midis: voiceForPlayback(acorde.root, acorde.notes, baseMidi),
       });
-      owners.push(block.id);
-      enPulsos += block.beats;
+      owners.push(acorde.blockId);
     }
 
     if (withMelody) {
-      for (const note of part.notes) {
+      for (const note of tramo.part.notes) {
         events.push({
-          startBeat: desde + note.start,
+          startBeat: tramo.startBeat + note.start,
           beats: note.length,
           midis: [midiOf(note, tonic)],
+          instrumento: 'punteo',
         });
         owners.push(null);
       }
     }
-
-    desde += partLength(part);
   }
 
   // Se ordenan a la vez que sus dueños: `scheduleEvents` también ordena, y si

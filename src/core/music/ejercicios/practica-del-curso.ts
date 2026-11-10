@@ -1,0 +1,436 @@
+/**
+ * Las unidades prácticas de Lenguaje Musical, curso a curso: leer un ritmo
+ * pulsándolo, cantar una melodía, escribir un dictado y leer notas deprisa
+ * (adr/0169).
+ *
+ * **La dificultad la pone el curso**, como en la programación de Lenguaje Musical
+ * del CPM de Elda (2024-25), que concreta los decretos valencianos 159/2007 y
+ * 158/2007:
+ *
+ * - **Ritmo.** 1.º lee negras, corcheas, blancas, el silencio y el puntillo en
+ *   2/4, 3/4 y 4/4; 2.º suma la síncopa, el contratiempo, el tresillo y el 6/8;
+ *   3.º, el 9/8 y el 12/8. Cada curso, un poco más deprisa y más compases.
+ * - **Melodía** (cantar y dictar). 1.º en Do mayor, por grados y con la tríada;
+ *   2.º en Do, Sol y Fa mayor y con saltos hasta la quinta; 3.º hasta dos
+ *   alteraciones, ya en mayor y en menor; 4.º hasta cuatro, que es lo que pide la
+ *   prueba de acceso; 1.º del Profesional hasta cinco y más allá de la octava; 2.º,
+ *   en todas.
+ * - **Leer notas.** Sol y fa en 4.ª en 1.º y 2.º; do en 3.ª desde 3.º; do en 4.ª
+ *   desde 4.º; más notas, más líneas adicionales y menos tiempo por nota cada
+ *   curso.
+ *
+ * Lo que se dibuja y se juzga sale de `practicos.ts`; aquí solo se decide **qué**
+ * se lee, se canta o se escribe en cada curso. Todo con una semilla, que es la
+ * unidad y la lección: la misma unidad da los mismos ejercicios, y dos cursos no.
+ *
+ * **La tonalidad la pone el curso, no quien estudia**: en 1.º se canta en Do
+ * mayor aunque la barra diga Mi bemol, porque es lo que se ha visto. Por eso una
+ * unidad práctica no enseña la barra de la tonalidad
+ * (`la-tonalidad-de-la-unidad.ts`).
+ */
+
+import { barajada, semillaDe } from '../baraja';
+import type { PracticaUnit } from '../curriculum';
+import { CELDAS, ritmoEscrito, type Celda, type EarExercise } from '../ear';
+import { keyName, type KeyMode } from '../keys';
+import type { PitchClass } from '../notes';
+import { notaDelPaso, type Clave } from '../pentagrama';
+import { spelledName, spelledNote } from '../spelling';
+
+import {
+  cantarLaMelodia,
+  dictadoEscrito,
+  leerDeprisa,
+  leerEnLaClave,
+  melodiaEscrita,
+} from './practicos';
+import type { Ejercicio, LeerRitmo, Momento, PasoDeEjercicio } from './tipos';
+
+/** Una tonalidad en la que se canta o se escribe. */
+interface Tonalidad {
+  readonly tonic: PitchClass;
+  readonly mode: KeyMode;
+}
+
+/** Lo que cabe en un curso: figuras, tempo, tonalidades, ámbito y claves. */
+export interface NivelPractico {
+  readonly ritmo: {
+    /** Las celdas de los compases simples. Repetir una la hace salir más. */
+    readonly simples: readonly Celda[];
+    /** Las del compuesto; vacío si el curso todavía no lee el 6/8. */
+    readonly compuestas: readonly Celda[];
+    /** Pulsos por compás en los compuestos: 2 es el 6/8, 3 el 9/8 y 4 el 12/8. */
+    readonly pulsosCompuestos: readonly number[];
+    /** Compases de una lectura de Practica; Aprende lee uno menos, Úsalo uno más. */
+    readonly compases: number;
+    /** La negra por minuto, y la negra con puntillo en los compuestos. */
+    readonly bpm: number;
+    readonly bpmCompuesto: number;
+  };
+  readonly melodia: {
+    readonly tonalidades: readonly Tonalidad[];
+    /** Notas de una melodía de Practica; Aprende canta dos menos, Úsalo una más. */
+    readonly notas: number;
+    /** El grado más alto: 8 es la octava de la tónica. */
+    readonly ambito: number;
+    /** El salto más grande, en grados: 2 es una tercera y 7 una octava. */
+    readonly salto: number;
+  };
+  readonly lectura: {
+    /** Las claves que se leen; la última es la nueva del curso. */
+    readonly claves: readonly Clave[];
+    readonly notas: number;
+    readonly adicionales: number;
+    readonly segundosPorNota: number;
+  };
+}
+
+const mayor = (tonic: PitchClass): Tonalidad => ({ tonic, mode: 'major' });
+const menor = (tonic: PitchClass): Tonalidad => ({ tonic, mode: 'minor' });
+
+/** Do, Sol y Fa mayor: hasta una alteración. El menor se explica en 3.º. */
+const CON_UNA = [mayor(0), mayor(7), mayor(5)];
+/** Hasta dos alteraciones, en los dos modos: Re y Sib mayor; La, Mi, Re, Si y Sol menor. */
+const CON_DOS = [
+  ...CON_UNA,
+  mayor(2),
+  mayor(10),
+  menor(9),
+  menor(4),
+  menor(2),
+  menor(11),
+  menor(7),
+];
+/** Hasta cuatro, lo que pide la lectura entonada de la prueba de acceso. */
+const CON_CUATRO = [
+  ...CON_DOS,
+  mayor(9),
+  mayor(3),
+  mayor(4),
+  mayor(8),
+  menor(6),
+  menor(0),
+  menor(1),
+  menor(5),
+];
+/** Hasta cinco: Si y Reb mayor, Sol# y Sib menor. */
+const CON_CINCO = [...CON_CUATRO, mayor(11), mayor(1), menor(8), menor(10)];
+/** Las doce tónicas en los dos modos. */
+const TODAS = [...CON_CINCO, mayor(6), menor(3)];
+
+const DE_PRIMERO: readonly Celda[] = [
+  'negra',
+  'negra',
+  'dosCorcheas',
+  'blanca',
+  'silencio',
+  'puntillo',
+];
+/** Lo de 2.º, con lo que se sale del pulso más a menudo cuanto más arriba. */
+const DE_SEGUNDO: readonly Celda[] = [...DE_PRIMERO, 'sincopa', 'contratiempo', 'tresillo'];
+const DE_LOS_ALTOS: readonly Celda[] = [...DE_SEGUNDO, 'sincopa', 'contratiempo', 'tresillo'];
+const COMPUESTAS: readonly Celda[] = ['tresCorcheas', 'negraYCorchea', 'negraConPuntillo'];
+
+/** Las claves de cada curso, y en el Profesional las cuatro que se dibujan. */
+const SOL_Y_FA: readonly Clave[] = ['sol', 'fa'];
+const CUATRO_CLAVES: readonly Clave[] = ['sol', 'fa', 'do3', 'do4'];
+
+/**
+ * Lo que se lee, se canta y se escribe en cada curso de Lenguaje Musical, por el
+ * id del curso. Un curso que no esté aquí no puede llevar unidades prácticas, y
+ * lo vigila su prueba.
+ */
+export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
+  'elemental-1': {
+    ritmo: {
+      simples: DE_PRIMERO,
+      compuestas: [],
+      pulsosCompuestos: [],
+      compases: 2,
+      bpm: 60,
+      bpmCompuesto: 40,
+    },
+    melodia: { tonalidades: [mayor(0)], notas: 5, ambito: 8, salto: 2 },
+    lectura: { claves: SOL_Y_FA, notas: 8, adicionales: 1, segundosPorNota: 3 },
+  },
+  'elemental-2': {
+    ritmo: {
+      simples: DE_SEGUNDO,
+      compuestas: COMPUESTAS,
+      pulsosCompuestos: [2],
+      compases: 2,
+      bpm: 66,
+      bpmCompuesto: 50,
+    },
+    melodia: { tonalidades: CON_UNA, notas: 6, ambito: 8, salto: 4 },
+    lectura: { claves: SOL_Y_FA, notas: 10, adicionales: 2, segundosPorNota: 2.5 },
+  },
+  'elemental-3': {
+    ritmo: {
+      simples: DE_LOS_ALTOS,
+      compuestas: COMPUESTAS,
+      pulsosCompuestos: [2, 3, 4],
+      compases: 2,
+      bpm: 76,
+      bpmCompuesto: 56,
+    },
+    melodia: { tonalidades: CON_DOS, notas: 7, ambito: 8, salto: 5 },
+    lectura: { claves: ['sol', 'fa', 'do3'], notas: 10, adicionales: 2, segundosPorNota: 2.5 },
+  },
+  'elemental-4': {
+    ritmo: {
+      simples: DE_LOS_ALTOS,
+      compuestas: COMPUESTAS,
+      pulsosCompuestos: [2, 3, 4],
+      compases: 3,
+      bpm: 84,
+      bpmCompuesto: 60,
+    },
+    melodia: { tonalidades: CON_CUATRO, notas: 7, ambito: 8, salto: 7 },
+    lectura: { claves: CUATRO_CLAVES, notas: 12, adicionales: 2, segundosPorNota: 2 },
+  },
+  'profesional-1': {
+    ritmo: {
+      simples: DE_LOS_ALTOS,
+      compuestas: COMPUESTAS,
+      pulsosCompuestos: [2, 3, 4],
+      compases: 3,
+      bpm: 92,
+      bpmCompuesto: 66,
+    },
+    melodia: { tonalidades: CON_CINCO, notas: 7, ambito: 10, salto: 7 },
+    lectura: { claves: CUATRO_CLAVES, notas: 14, adicionales: 3, segundosPorNota: 2 },
+  },
+  'profesional-2': {
+    ritmo: {
+      simples: DE_LOS_ALTOS,
+      compuestas: COMPUESTAS,
+      pulsosCompuestos: [2, 3, 4],
+      compases: 4,
+      bpm: 100,
+      bpmCompuesto: 72,
+    },
+    melodia: { tonalidades: TODAS, notas: 7, ambito: 10, salto: 7 },
+    lectura: { claves: CUATRO_CLAVES, notas: 16, adicionales: 3, segundosPorNota: 1.5 },
+  },
+};
+
+/** Cuántas negras dura una celda. */
+function negrasDe(celda: Celda): number {
+  return CELDAS[celda].golpes.reduce((suma, golpe) => suma + golpe.negras, 0);
+}
+
+/** Lo primero de un ritmo suena: empezar callando se lee como otro ritmo corrido. */
+const EMPIEZA_CALLANDO: ReadonlySet<Celda> = new Set(['silencio', 'contratiempo']);
+
+/**
+ * Un compás lleno con las celdas que caben, elegidas con la sal. Cada celda ocupa
+ * partes enteras, así que el compás se llena sin partir ninguna por la barra.
+ */
+function compas(celdas: readonly Celda[], negras: number, sal: string, primero: boolean): Celda[] {
+  const out: Celda[] = [];
+  let quedan = negras;
+  while (quedan > 0) {
+    const caben = barajada(celdas, semillaDe(`${sal}|${out.length}`)).filter(
+      (celda) =>
+        negrasDe(celda) <= quedan + 1e-9 &&
+        !(primero && out.length === 0 && EMPIEZA_CALLANDO.has(celda)),
+    );
+    const celda = caben[0]!;
+    out.push(celda);
+    quedan -= negrasDe(celda);
+  }
+  return out;
+}
+
+/** Un ritmo de `compases` compases, simple o compuesto según la sal. */
+export function ritmoDelNivel(nivel: NivelPractico, compases: number, sal: string): LeerRitmo {
+  const { ritmo } = nivel;
+  const semilla = semillaDe(sal);
+  // Uno de cada tres, compuesto, si el curso ya lo lee; el compás, con lo demás.
+  const compuesto = ritmo.compuestas.length > 0 && semilla % 3 === 0;
+  const otro = Math.floor(semilla / 3);
+  const pulsos = compuesto
+    ? ritmo.pulsosCompuestos[otro % ritmo.pulsosCompuestos.length]!
+    : [2, 3, 4][otro % 3]!;
+  const negras = compuesto ? pulsos * 1.5 : pulsos;
+  const celdas = compuesto ? ritmo.compuestas : ritmo.simples;
+  const porCompas = Array.from({ length: compases }, (_, indice) =>
+    compas(celdas, negras, `${sal}|${indice}`, indice === 0),
+  );
+  const bpm = compuesto ? ritmo.bpmCompuesto : ritmo.bpm;
+  const cifra = compuesto ? `${pulsos * 3}/8` : `${pulsos}/4`;
+  return {
+    tipo: 'leer-ritmo',
+    enunciado: `Lee el ritmo en ${cifra} y púlsalo a su tiempo, después del compás de entrada.`,
+    ritmo: porCompas.flat(),
+    compuesto,
+    pulsosPorCompas: pulsos,
+    bpm,
+    porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} ${compuesto ? 'la negra con puntillo' : 'la negra'}: un toque por cada nota y ninguno en los silencios.`,
+  };
+}
+
+/**
+ * Los grados de una melodía: empieza y acaba en la tónica (o su octava), no
+ * repite nota y no salta más de lo que el curso ha visto. Los pasos por grado
+ * conjunto salen más que los saltos, como en una lectura de verdad.
+ */
+export function gradosDelNivel(nivel: NivelPractico, cuantas: number, sal: string): number[] {
+  const { ambito, salto } = nivel.melodia;
+  const finales = [1, 8].filter((final) => final <= ambito);
+  /** Si desde ese grado se llega a una tónica que no sea él mismo. */
+  const llega = (grado: number) =>
+    finales.some((final) => final !== grado && Math.abs(final - grado) <= salto);
+  const grados = [1];
+  while (grados.length < cuantas - 1) {
+    const ahora = grados.at(-1)!;
+    const saltos = Array.from({ length: 2 * salto + 1 }, (_, i) => i - salto).filter(
+      (distancia) => distancia !== 0,
+    );
+    // Los grados conjuntos, tres veces; las terceras, dos; lo demás, una.
+    const pesados = saltos.flatMap((distancia) =>
+      Array.from({ length: Math.max(1, 4 - Math.abs(distancia)) }, () => distancia),
+    );
+    const penultima = grados.length === cuantas - 2;
+    const siguiente = barajada(pesados, semillaDe(`${sal}|${grados.length}`))
+      .map((distancia) => ahora + distancia)
+      .find((grado) => grado >= 1 && grado <= ambito && (!penultima || llega(grado)))!;
+    grados.push(siguiente);
+  }
+  // La penúltima se eligió para que llegue: la tónica más cercana que no sea ella.
+  const ultima = grados.at(-1)!;
+  const final = finales
+    .filter((uno) => uno !== ultima && Math.abs(uno - ultima) <= salto)
+    .sort((a, b) => Math.abs(a - ultima) - Math.abs(b - ultima))[0]!;
+  return [...grados, final];
+}
+
+/** La tonalidad de una melodía del curso, elegida con la sal. */
+function tonalidadDe(nivel: NivelPractico, sal: string): Tonalidad {
+  const { tonalidades } = nivel.melodia;
+  return tonalidades[semillaDe(sal) % tonalidades.length]!;
+}
+
+/**
+ * La melodía como un ejercicio de oído —la casa y las notas, una por pulso—, que
+ * es de lo que salen el dictado escrito y el canto (`practicos.ts`).
+ */
+export function melodiaDelNivel(
+  nivel: NivelPractico,
+  cuantas: number,
+  sal: string,
+): { readonly oido: EarExercise; readonly tonalidad: Tonalidad } {
+  const tonalidad = tonalidadDe(nivel, `${sal}|tonalidad`);
+  const grados = gradosDelNivel(nivel, cuantas, sal);
+  const base: EarExercise = {
+    degrees: [
+      tonalidad.mode === 'major' ? 'I' : 'i',
+      ...grados.map((grado) => ({ notes: [grado] })),
+    ],
+    beats: 1,
+    reference: 1,
+    prompt: 'Primero la casa y luego la melodía.',
+    choices: [],
+    why: '',
+  };
+  const { notas } = melodiaEscrita(base, tonalidad.tonic, tonalidad.mode);
+  const nombres = notas.map((nota) => spelledName(spelledNote(nota.letter, nota.alter)));
+  return {
+    tonalidad,
+    oido: {
+      ...base,
+      why: `En ${keyName(tonalidad.tonic, tonalidad.mode)}: ${nombres.join(' – ')}. Empieza y acaba en la tónica.`,
+    },
+  };
+}
+
+/** Cuántos ejercicios lleva cada lección, y cómo de largos respecto al curso. */
+const POR_LECCION: Readonly<Record<Momento, { readonly cuantos: number; readonly mas: number }>> = {
+  aprende: { cuantos: 2, mas: -1 },
+  practica: { cuantos: 3, mas: 0 },
+  usalo: { cuantos: 2, mas: 1 },
+};
+
+/** Lo que se lee deprisa en cada lección: la clave nueva primero, y todas en Practica. */
+function lecturas(nivel: NivelPractico, momento: Momento, sal: string): Ejercicio[] {
+  const { claves, notas, adicionales, segundosPorNota } = nivel.lectura;
+  const nueva = claves.at(-1)!;
+  const como = { adicionales, segundosPorNota };
+  if (momento === 'aprende') {
+    // Una nota suelta en cada una de las dos últimas claves, y una lectura corta
+    // y sin prisa en la nueva.
+    const sueltas = claves.slice(-2).map((clave, indice) => {
+      const paso = barajada(
+        Array.from({ length: 9 }, (_, i) => i),
+        semillaDe(`${sal}|${clave}|${indice}`),
+      )[0]!;
+      return leerEnLaClave(notaDelPaso(paso, clave), clave);
+    });
+    return [
+      ...sueltas,
+      leerDeprisa(nueva, sal, Math.ceil(notas / 2), { adicionales, segundosPorNota: 3 }),
+    ];
+  }
+  if (momento === 'practica') {
+    return claves.map((clave) => leerDeprisa(clave, sal, notas, como));
+  }
+  // Úsalo: la nueva otra vez y otra de antes, con más notas.
+  const otra = claves[semillaDe(sal) % Math.max(1, claves.length - 1)]!;
+  return [nueva, otra].map((clave, indice) =>
+    leerDeprisa(clave, `${sal}|${indice}`, notas + 4, como),
+  );
+}
+
+/**
+ * Los ejercicios de una lección de una unidad práctica, en el nivel de su curso.
+ * Ninguno tiene origen: no son preguntas guardadas, así que fallar uno lo repite
+ * en la lección y no va a la cola del repaso (adr/0161).
+ */
+export function pasosDeLaPractica(
+  unit: PracticaUnit,
+  nivel: NivelPractico,
+  momento: Momento,
+): readonly PasoDeEjercicio[] {
+  const { cuantos, mas } = POR_LECCION[momento];
+  const sal = `${unit.id}|${momento}`;
+  const salDe = (indice: number) => `${sal}|${indice}`;
+  const largo = (base: number) => Math.min(8, Math.max(3, base + 2 * mas));
+  let ejercicios: Ejercicio[];
+  switch (unit.practica) {
+    case 'leer-ritmo':
+      ejercicios = Array.from({ length: cuantos }, (_, indice) =>
+        ritmoDelNivel(nivel, Math.max(1, nivel.ritmo.compases + mas), salDe(indice)),
+      );
+      break;
+    case 'cantar':
+      ejercicios = Array.from({ length: cuantos }, (_, indice) => {
+        const { oido, tonalidad } = melodiaDelNivel(
+          nivel,
+          largo(nivel.melodia.notas),
+          salDe(indice),
+        );
+        return cantarLaMelodia(oido, tonalidad.tonic, tonalidad.mode);
+      });
+      break;
+    case 'dictado':
+      ejercicios = Array.from({ length: cuantos }, (_, indice) => {
+        const { oido, tonalidad } = melodiaDelNivel(
+          nivel,
+          largo(nivel.melodia.notas),
+          salDe(indice),
+        );
+        return dictadoEscrito(oido, tonalidad.tonic, tonalidad.mode);
+      });
+      break;
+    case 'leer-notas':
+      ejercicios = lecturas(nivel, momento, sal);
+      break;
+  }
+  return ejercicios.map((ejercicio, indice) => ({
+    clase: 'ejercicio',
+    id: `${ejercicio.tipo}:${unit.id}-${momento}-${indice}`,
+    origen: null,
+    ejercicio,
+  }));
+}

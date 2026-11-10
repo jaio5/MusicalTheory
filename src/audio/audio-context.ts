@@ -42,7 +42,7 @@ export async function contextoDespierto(actual: AudioContext | null): Promise<Au
  * `progression-player.ts` y en `reference-tone.ts`, que es la manera de que la
  * razón se pierda en una de las dos.
  */
-export function pararOscilador(oscillator: OscillatorNode): void {
+export function pararOscilador(oscillator: AudioScheduledSourceNode): void {
   try {
     oscillator.stop();
   } catch {

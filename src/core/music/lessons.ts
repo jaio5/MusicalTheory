@@ -23,6 +23,17 @@ import { LECCIONES_DE_COMPOSICION } from './lecciones/composicion';
 import { LECCIONES_DE_FORMA_Y_GUITARRA } from './lecciones/forma-y-guitarra';
 import { LECCIONES_DE_LENGUAJE } from './lecciones/lenguaje';
 import { LECCIONES_DE_LENGUAJE_MODERNO } from './lecciones/lenguaje-moderno';
+import { amalgamaLesson } from './lecciones/amalgama-y-cambios-de-compas';
+import { analisisArmonicoCoral } from './lecciones/analisis-armonico-coral';
+import { enarmoniasLesson } from './lecciones/enarmonias';
+import { estilos } from './lecciones/estilos';
+import { formaSonata } from './lecciones/forma-sonata';
+import { formasDeVariacionYRondo } from './lecciones/formas-de-variacion-y-rondo';
+import { gruposArtificialesLesson } from './lecciones/grupos-artificiales';
+import { intervalosAlteradosLesson } from './lecciones/intervalos-alterados';
+import { lasSieteClavesLesson } from './lecciones/las-siete-claves';
+import { ornamentosLesson } from './lecciones/ornamentos';
+import { texturas } from './lecciones/texturas';
 import {
   keyScale,
   keyTonic,
@@ -88,7 +99,20 @@ export type LessonId =
   | 'expresion'
   | 'formasClasicas'
   | 'analisis'
-  | 'caged';
+  | 'caged'
+  // Lo que faltaba de Lenguaje Musical, un fichero cada una en `lecciones/`.
+  | 'intervalosAlterados'
+  | 'sieteClaves'
+  | 'amalgama'
+  | 'gruposArtificiales'
+  | 'enarmonias'
+  | 'ornamentos'
+  // Análisis de 5.º y 6.º del Profesional, también un fichero cada una.
+  | 'texturas'
+  | 'variacionYRondo'
+  | 'formaSonata'
+  | 'analisisCoral'
+  | 'estilos';
 
 export interface Lesson {
   readonly id: LessonId;
@@ -343,6 +367,66 @@ export const LESSONS: readonly Lesson[] = [
     id: 'caged',
     title: 'El sistema CAGED',
     summary: 'Las cinco formas abiertas, movidas con cejilla por todo el mástil.',
+  },
+  {
+    id: 'intervalosAlterados',
+    title: 'Intervalos aumentados y disminuidos',
+    summary:
+      'Un semitono más o menos que el justo, el mayor o el menor, cómo se invierten, cuándo suenan igual y cómo se amplían.',
+  },
+  {
+    id: 'sieteClaves',
+    title: 'Las siete claves',
+    summary: 'Sol, las dos de fa y las cuatro de do: qué nota da cada una y quién la lee.',
+  },
+  {
+    id: 'amalgama',
+    title: 'Amalgama y cambios de compás',
+    summary:
+      'Compases de pulsos desiguales, como el 5/8 y el 7/8, y cómo se pasa de un compás a otro con su equivalencia.',
+  },
+  {
+    id: 'gruposArtificiales',
+    title: 'Los grupos artificiales',
+    summary:
+      'Dosillo, tresillo, cuatrillo, quintillo y seisillo: más o menos figuras de las que caben.',
+  },
+  {
+    id: 'enarmonias',
+    title: 'Tonalidades enarmónicas',
+    summary: 'Las tonalidades que suenan igual con otras letras, y las notas con doble alteración.',
+  },
+  {
+    id: 'ornamentos',
+    title: 'Los ornamentos',
+    summary:
+      'Apoyatura, acciacatura, mordente, trino y grupeto, escritos con las notas de tu escala.',
+  },
+  {
+    id: 'texturas',
+    title: 'Las texturas',
+    summary:
+      'Cuántas líneas suenan y qué relación hay entre ellas: monodia, homofonía y polifonía.',
+  },
+  {
+    id: 'variacionYRondo',
+    title: 'Variaciones, rondó y lied',
+    summary: 'Qué se varía en un tema, dónde vuelve el estribillo y cómo se reconoce cada forma.',
+  },
+  {
+    id: 'formaSonata',
+    title: 'La forma sonata',
+    summary: 'Exposición, desarrollo y reexposición, adónde va el segundo tema y la sonatina.',
+  },
+  {
+    id: 'analisisCoral',
+    title: 'El análisis armónico de un coral',
+    summary: 'Cifrar cada acorde, encontrar las cadencias, las notas extrañas y la modulación.',
+  },
+  {
+    id: 'estilos',
+    title: 'Barroco, Clasicismo y Romanticismo',
+    summary: 'Los rasgos de forma, textura y armonía que dicen de qué estilo es una obra.',
   },
 ];
 
@@ -1615,6 +1699,17 @@ const BUILDERS: Readonly<Record<LessonId, (tonic: PitchClass, mode: KeyMode) => 
   ...LECCIONES_DE_COMPOSICION,
   ...LECCIONES_DE_ARMONIA_3,
   ...LECCIONES_DE_FORMA_Y_GUITARRA,
+  intervalosAlterados: intervalosAlteradosLesson,
+  sieteClaves: lasSieteClavesLesson,
+  amalgama: amalgamaLesson,
+  gruposArtificiales: gruposArtificialesLesson,
+  enarmonias: enarmoniasLesson,
+  ornamentos: ornamentosLesson,
+  texturas,
+  variacionYRondo: formasDeVariacionYRondo,
+  formaSonata,
+  analisisCoral: analisisArmonicoCoral,
+  estilos,
 };
 
 /**

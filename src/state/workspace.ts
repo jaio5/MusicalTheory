@@ -18,7 +18,9 @@
 import {
   SCALES,
   STYLES,
+  TODAS_LAS_PISTAS,
   type KeyMode,
+  type PistasDeLaBanda,
   type PitchClass,
   type ScaleId,
   type StyleId,
@@ -161,7 +163,25 @@ export interface WorkspacePreferences {
    * (`state/microfono.ts`).
    */
   readonly microfono: MicrofonoGuardado | null;
+  /**
+   * La banda que toca debajo de la canción (`core/music/banda.ts`): si suena y
+   * qué pistas. **El estilo no va aquí**: es el de la canción, `styleId`, el
+   * mismo que mira lo que se propone, para que la base y las ideas hablen el
+   * mismo idioma (adr/0170).
+   */
+  readonly banda: BandaGuardada;
 }
+
+export interface BandaGuardada {
+  readonly encendida: boolean;
+  readonly pistas: PistasDeLaBanda;
+}
+
+/**
+ * Apagada de fábrica: quien abre componer por primera vez espera oír lo que ha
+ * escrito, y una batería que entra sin pedirla tapa justo eso.
+ */
+export const BANDA_DE_FABRICA: BandaGuardada = { encendida: false, pistas: TODAS_LAS_PISTAS };
 
 export interface MicrofonoGuardado {
   readonly id: string;
@@ -176,6 +196,7 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   pinnedKey: null,
   banco: DEFAULT_BANCO,
   microfono: null,
+  banda: BANDA_DE_FABRICA,
 };
 
 const STORAGE_KEY = 'caos-ordenado:workspace';
@@ -200,6 +221,31 @@ export function parsePreferences(raw: unknown): WorkspacePreferences {
     pinnedKey: parsePinnedKey(record['pinnedKey']),
     banco: parseBanco(record['banco']),
     microfono: parseMicrofono(record['microfono']),
+    banda: parseBanda(record['banda']),
+  };
+}
+
+/** La banda guardada, interruptor a interruptor: lo que no sea un sí o un no, de fábrica. */
+function parseBanda(raw: unknown): BandaGuardada {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return BANDA_DE_FABRICA;
+  }
+  const { encendida, pistas } = raw as Record<string, unknown>;
+  const guardadas =
+    typeof pistas === 'object' && pistas !== null && !Array.isArray(pistas)
+      ? (pistas as Record<string, unknown>)
+      : {};
+  const pista = (nombre: keyof PistasDeLaBanda): boolean => {
+    const valor = guardadas[nombre];
+    return typeof valor === 'boolean' ? valor : TODAS_LAS_PISTAS[nombre];
+  };
+  return {
+    encendida: typeof encendida === 'boolean' ? encendida : BANDA_DE_FABRICA.encendida,
+    pistas: {
+      bateria: pista('bateria'),
+      bajo: pista('bajo'),
+      acompanamiento: pista('acompanamiento'),
+    },
   };
 }
 

@@ -54,6 +54,10 @@ function pasoDe(
     const oido = earExercises(unit.ear, tonic, mode)[index];
     return oido === undefined ? null : escuchar(origen, oido);
   }
+  // Lo práctico no guarda posiciones (adr/0169): nada que volver a generar.
+  if (unit.kind === 'practica') {
+    return null;
+  }
   // De lo que se toca vuelve la nota que costó, sola: es lo que guarda la cola.
   return index < posicionesDeLaUnidad(unit)
     ? tocarUnTramo(unit.id, queDeLaUnidad(unit), index, index + 1, false)

@@ -206,7 +206,22 @@ El porqué está en
 [adr/0034](./adr/0034-tres-maneras-de-escribir-la-misma-cancion.md) y
 [adr/0153](./adr/0153-ideas-es-un-espacio-de-componer.md).
 
+**La banda está hecha**
+([adr/0170](./adr/0170-una-banda-toca-debajo-de-la-cancion.md)): al escuchar la
+canción puede sonar una batería, un bajo y un acompañamiento con el ritmo del
+estilo de la canción, y la descarga MIDI los lleva en sus canales. Sale apagada de
+fábrica. **Los patrones no se han escuchado con oídos ajenos**: se comprueban golpe
+a golpe en `banda.test.ts`, y que un reggae suene a reggae lo tiene que decir un
+músico.
+
 Lo que queda, en el orden en que se hace:
+
+- **Las capas.** Grabar tomas encima del arreglo y oírlas con la banda, con **un
+  volumen por pista** en el reproductor. Ese volumen es también lo que deja mezclar
+  en caliente: hoy encender o apagar una pista de la banda no se oye hasta volver a
+  escuchar, porque la canción se programa entera al pulsar.
+- **La tablatura de lo que se toca.** Escribir en tablatura lo que suena —el punteo
+  y, con las capas, las tomas—, no solo el cifrado y la partitura.
 
 - **Fundir `path` con el arreglo, lo que le queda.** Ya no se ven dos listas de
   lo mismo —«a dónde ir» viene plegada y, abierta, **escribe en la canción**: lo
@@ -232,8 +247,8 @@ Lo que queda, en el orden en que se hace:
 
 ## 5. Que aprender y componer sean lo mismo
 
-- **Tocar un acorde entero sigue bloqueado.** El temario tiene 86 unidades —48 de
-  teoría, 19 de oído y 19 de tocar— y sigue ordenado como el conservatorio
+- **Tocar un acorde entero sigue bloqueado.** El temario tiene 121 unidades —59 de
+  teoría, 19 de oído, 19 de tocar y 24 prácticas— y sigue ordenado como el conservatorio
   ([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md),
   [adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
   Los cursos de acordes se tocan **arpegiados**
@@ -254,8 +269,19 @@ Lo que queda, en el orden en que se hace:
   ritmo y las escalas enteras se oyen
   ([adr/0134](./adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)); el oído trae inversiones, especies de
   séptima, secundarias, esquemas y dictado melódico; los acordes se tocan
-  arpegiados; y **el repaso hace sonar lo fallado de oído**
+  arpegiados; cada curso de Lenguaje se lee, se canta y se escribe; y **el repaso
+  hace sonar lo fallado de oído**
   ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
+- **Lo práctico no lee todo lo que la teoría explica**
+  ([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)).
+  Cada curso de Lenguaje tiene ya sus cuatro destrezas, con una unidad de leer un
+  ritmo, cantar, dictado y leer notas que sube de curso en curso; pero el ritmo que
+  se pulsa no tiene semicorcheas, grupos artificiales, amalgamas ni cambios de
+  compás, las melodías no llevan alteraciones accidentales (el menor es el
+  natural), el dictado es de alturas y en clave de sol, y las claves de do en 1.ª y
+  2.ª y la de fa en 3.ª no se leen deprisa. Las prácticas tampoco vuelven en la
+  cola del repaso ni en la práctica del día, y no se han probado con voces ni con
+  dedos ajenos.
 - **Una cola de repaso vieja guardada en el navegador, sin sesión, enseña
   posiciones muertas** de lecciones que cambiaron
   (`core/music/posiciones.ts`). El servidor las suelta al guardar, así que quien

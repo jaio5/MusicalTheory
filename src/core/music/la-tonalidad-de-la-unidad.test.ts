@@ -45,6 +45,12 @@ describe('si la unidad se escribe en una tonalidad', () => {
     expect(escribeEnTonalidad(unidad('e1-oido'))).toBe(true);
   });
 
+  it('las prácticas, nunca: la tonalidad la pone su curso', () => {
+    const practicas = UNIT_ORDER.map(unidad).filter((u) => u.kind === 'practica');
+    expect(practicas.length).toBeGreaterThan(0);
+    expect(practicas.some(escribeEnTonalidad)).toBe(false);
+  });
+
   it('las de tocar, siempre', () => {
     const deTocar = UNIT_ORDER.map(unidad).filter((u) => u.kind === 'play');
     expect(deTocar.length).toBeGreaterThan(0);

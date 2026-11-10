@@ -17,6 +17,7 @@ import { Segmentado } from '@ui/Segmentado';
 import { useTraerALaVista } from '@ui/use-traer-a-la-vista';
 
 import { Figura, nombreDeFigura } from './Figura';
+import { MandoDeLaBanda } from './MandoDeLaBanda';
 import type { Punteo } from './PartRow';
 import type { ArrangementPlayback } from './use-arrangement-player';
 
@@ -200,6 +201,10 @@ export function BarraDelLienzo({
           >
             MIDI
           </Button>
+
+          {/* **La banda, al lado de escuchar**: es lo que cambia lo que se oye
+              (adr/0170). */}
+          <MandoDeLaBanda />
 
           {/* La monoespaciada, porque es un dato que se compara (adr/0024). */}
           <span className="text-text-muted font-mono text-xs">

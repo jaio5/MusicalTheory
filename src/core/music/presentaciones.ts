@@ -54,6 +54,11 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'La clave de fa en cuarta línea',
     'Por qué la guitarra se escribe una octava más alta de lo que suena',
   ],
+  'e1-leer-notas': [
+    'Nombrar notas sueltas en clave de sol y en clave de fa',
+    'Ocho notas seguidas, con una línea adicional por cada lado',
+    'El objetivo: tres segundos por nota, con una mal como mucho',
+  ],
   'e1-ritmo': [
     'Las figuras, de la redonda a la semicorchea, y lo que vale cada una',
     'Sus silencios',
@@ -65,6 +70,12 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Negras, corcheas, blancas y el silencio de negra',
     'La negra con puntillo y su corchea',
     'Elegir, entre cuatro escritos, el ritmo que ha sonado',
+  ],
+  'e1-leer-ritmo': [
+    'Negras, corcheas, blancas, el silencio de negra y la negra con puntillo',
+    'Compases de 2/4, 3/4 y 4/4, con la negra a 60',
+    'Un toque por nota y ninguno en los silencios',
+    'Cada golpe dice si entró a tiempo, pronto o tarde',
   ],
   'e2-sincopa': [
     'Partes fuertes y débiles, y la «y» de cada parte',
@@ -81,6 +92,18 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Dinámica: de pp a ff, crescendo y diminuendo',
     'Articulación: legato, staccato y acento',
     'Agógica: ritardando y a tempo',
+  ],
+  'e1-cantar': [
+    'El I–IV–V–I y la primera nota, de referencia',
+    'Melodías en Do mayor de tres a siete notas, que empiezan y acaban en la tónica',
+    'Por grados conjuntos y con saltos de tercera',
+    'Se acierta la altura, en cualquier octava',
+  ],
+  'e1-dictado': [
+    'Melodías en Do mayor, entre el Do central y su octava',
+    'Por grados conjuntos y con saltos de tercera',
+    'Escribir cada nota en su línea o su espacio',
+    'Melodías de tres a siete notas',
   ],
   // 2º de Elemental: Intervalos, frases y armaduras
   'e2-intervalos': [
@@ -105,6 +128,12 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'El tresillo frente a las dos corcheas',
     'El seis por ocho, con el pulso partido en tres',
   ],
+  'e2-leer-ritmo': [
+    'La síncopa, el contratiempo y el tresillo de corcheas',
+    'El 6/8, con la negra con puntillo a 50',
+    'Compases simples con la negra a 66',
+    'Dos compases seguidos',
+  ],
   'e2-motivo-y-frase': [
     'El motivo: una idea de uno o dos compases',
     'Repetirlo y variarlo: la progresión melódica',
@@ -123,6 +152,21 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Tonalidades vecinas: una quinta arriba y una abajo',
     'Tonalidad relativa: la misma armadura con otro centro',
   ],
+  'e2-leer-notas': [
+    'Notas con dos líneas adicionales, por encima y por debajo',
+    'Diez notas seguidas en cada clave',
+    'El objetivo: dos segundos y medio por nota',
+  ],
+  'e2-cantar': [
+    'Do, Sol y Fa mayor, con su armadura',
+    'Saltos de cuarta y de quinta',
+    'Melodías de cuatro a ocho notas que vuelven a la tónica',
+  ],
+  'e2-dictado': [
+    'Do, Sol y Fa mayor, con su armadura',
+    'Saltos de cuarta y de quinta',
+    'Melodías de cuatro a ocho notas',
+  ],
   // 3º de Elemental: El modo menor y otras escalas
   'e3-menores': [
     'La escala menor natural y su relativa mayor',
@@ -135,6 +179,12 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   'e3-melodica': [
     'Subir y bajar la menor melódica ascendente',
     'Oír la sexta y la séptima mayores encima de la tercera menor',
+  ],
+  'e3-intervalos-alterados': [
+    'Aumentados y disminuidos: un semitono más o menos',
+    'La cuarta aumentada y la quinta disminuida, el tritono',
+    'Invertirlos: el aumentado pasa a disminuido',
+    'Intervalos enarmónicos, y ampliar y reducir los alterados',
   ],
   'e3-cromatica': [
     'La escala cromática, subiendo con sostenidos y bajando con bemoles',
@@ -170,6 +220,33 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Tema y variaciones',
     'Adónde va la primera parte de una binaria',
     'Estrofa, estribillo y AABA vistos como formas clásicas',
+  ],
+  'e3-siete-claves': [
+    'Las siete claves y la nota que da cada una',
+    'Quién lee cada clave, hoy y en la escritura antigua',
+    'Leer en clave de do en tercera y en cuarta',
+    'Para qué sirve que haya tantas',
+  ],
+  'e3-leer-notas': [
+    'Leer en clave de do en tercera',
+    'Repasar sol y fa con diez notas en cada una',
+    'El objetivo: dos segundos y medio por nota',
+  ],
+  'e3-leer-ritmo': [
+    'Compases de 2/4, 3/4 y 4/4, con la negra a 76',
+    'El 6/8, el 9/8 y el 12/8, con la negra con puntillo a 56',
+    'Más síncopas, contratiempos y tresillos',
+  ],
+  'e3-cantar': [
+    'Tonalidades hasta con dos sostenidos o dos bemoles',
+    'Mayores y menores',
+    'Saltos hasta la sexta',
+    'Melodías de cinco a ocho notas',
+  ],
+  'e3-dictado': [
+    'Tonalidades hasta con dos sostenidos o dos bemoles',
+    'Mayores y menores',
+    'Saltos hasta la sexta',
   ],
   // 4º de Elemental: Los acordes de la tonalidad
   'e2-calidades': [
@@ -229,6 +306,44 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'En qué traste va el acorde de tu tonalidad',
     'El orden C–A–G–E–D por el mástil',
   ],
+  'e4-amalgama': [
+    'Compases de amalgama: 5/8, 7/8 y 5/4',
+    'Dónde cae el acento en cada grupo',
+    'Cambios de compás y hasta dónde valen',
+    'Las equivalencias: negra = negra y negra = negra con puntillo',
+  ],
+  'e4-grupos-artificiales': [
+    'Qué es un grupo artificial y cómo se escribe',
+    'Tresillo, quintillo y seisillo en los compases simples',
+    'Dosillo y cuatrillo en los compuestos',
+    'Cuánto ocupa cada uno',
+  ],
+  'e4-leer-ritmo': [
+    'Tres compases de corrido',
+    'La negra a 84 y la negra con puntillo a 60',
+    'Todas las figuras y compases del Elemental',
+  ],
+  'e4-enarmonias': [
+    'Las tonalidades enarmónicas, mayores y menores',
+    'Por qué sus armaduras suman doce',
+    'Cuál se escribe y por qué',
+    'Las notas con doble alteración',
+  ],
+  'e4-leer-notas': [
+    'Leer en clave de do en cuarta',
+    'Sol, fa y do en tercera, otra vez',
+    'Doce notas por clave, a dos segundos cada una',
+  ],
+  'e4-cantar': [
+    'Tonalidades hasta con cuatro sostenidos o cuatro bemoles',
+    'Saltos hasta la octava',
+    'Melodías de hasta ocho notas',
+  ],
+  'e4-dictado': [
+    'Tonalidades hasta con cuatro sostenidos o cuatro bemoles',
+    'Saltos hasta la octava',
+    'Melodías de hasta ocho notas',
+  ],
   // 1º de Profesional: Las cadencias y los modos
   'p6-cadencias': [
     'Cadencia perfecta: V–I, y por qué es la más conclusiva',
@@ -263,6 +378,26 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   ],
   'p5-dorico': ['Subir y bajar el modo dórico', 'Oír su sexta mayor'],
   'p5-frigio': ['Subir y bajar el modo frigio', 'Oír su segunda menor'],
+  'p1-leer-ritmo': [
+    'La negra a 92 y la negra con puntillo a 66',
+    'Tres compases de corrido',
+    'Simples y compuestos',
+  ],
+  'p1-leer-notas': [
+    'Notas con tres líneas adicionales',
+    'Catorce notas por clave',
+    'Las cuatro claves, a dos segundos por nota',
+  ],
+  'p1-cantar': [
+    'Tonalidades hasta con cinco alteraciones',
+    'Un ámbito de más de una octava',
+    'Saltos hasta la octava',
+  ],
+  'p1-dictado': [
+    'Tonalidades hasta con cinco alteraciones',
+    'Un ámbito de más de una octava',
+    'Saltos hasta la octava',
+  ],
   // 2º de Profesional: Los modos enteros
   'p3-mixolidio': ['Subir y bajar el modo mixolidio', 'Oír su séptima menor'],
   'p6-lidio': ['Subir y bajar el modo lidio', 'Oír su cuarta aumentada'],
@@ -275,6 +410,33 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   'p5-tonos': [
     'Subir y bajar la escala de tonos enteros',
     'Oír que ninguna nota tira hacia la tónica',
+  ],
+  'p2-ornamentos': [
+    'La apoyatura y la acciacatura, y cuánto valen',
+    'El mordente y el mordente inferior',
+    'El trino y por dónde empieza',
+    'El grupeto y el grupeto invertido',
+    'Cómo se escribe cada signo',
+  ],
+  'p2-leer-ritmo': [
+    'Cuatro compases de corrido',
+    'La negra a 100 y la negra con puntillo a 72',
+    'Simples y compuestos',
+  ],
+  'p2-leer-notas': [
+    'Las cuatro claves, con tres líneas adicionales',
+    'Dieciséis notas seguidas',
+    'Segundo y medio por nota',
+  ],
+  'p2-cantar': [
+    'Las doce tónicas, en mayor y en menor',
+    'Un ámbito de más de una octava',
+    'Saltos hasta la octava',
+  ],
+  'p2-dictado': [
+    'Las doce tónicas, en mayor y en menor',
+    'Un ámbito de más de una octava',
+    'Saltos hasta la octava',
   ],
   // 3º de Profesional: Funciones, inversiones y séptimas
   'p1-funciones': [
@@ -422,12 +584,32 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'La sexta alemana leída como dominante',
     'La subida de tono del último estribillo',
   ],
-  // 5º de Profesional: Analizar, y la armonía de la guitarra
+  // 5º de Profesional: Analizar las formas, y la armonía de la guitarra
   'p1-analisis': [
     'Encontrar la tónica: dónde reposa la música',
     'El grado y la función de cada acorde',
     'Las cadencias al final de cada frase',
     'Dos frases que forman un periodo',
+  ],
+  'p5-texturas': [
+    'La monodia, aunque cante mucha gente',
+    'La homofonía y la melodía acompañada',
+    'La polifonía y el contrapunto',
+    'El contrapunto imitativo: canon, invención y fuga',
+  ],
+  'p5-variacion-y-rondo': [
+    'Qué conserva una variación del tema',
+    'La variación en el otro modo',
+    'La passacaglia y la chacona, sobre un bajo que se repite',
+    'El estribillo del rondó, siempre en la tónica',
+    'La forma lied y el minueto con trío',
+  ],
+  'p5-forma-sonata': [
+    'Exposición, desarrollo y reexposición',
+    'Adónde va el segundo tema',
+    'El puente entre los dos temas',
+    'Qué hace el desarrollo',
+    'La sonatina',
   ],
   'e4-compuestos': [
     'Simple más octava: la novena, la undécima y la decimotercera',
@@ -450,7 +632,20 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'El VI en lugar de la tónica y el II en lugar del IV',
     'La dominante y su sustituto tritonal, juntos y cada uno por su lado',
   ],
-  // 6º de Profesional: Rearmonizar y el jazz
+  // 6º de Profesional: El coral, los estilos y el jazz
+  'p6-coral': [
+    'Las cadencias, en los calderones',
+    'Cifrar un acorde por su bajo',
+    'Perfecta, rota y las demás',
+    'Las notas de paso, que no se cifran',
+    'Reconocer una modulación a la dominante',
+  ],
+  'p6-estilos': [
+    'El Barroco: bajo continuo, contrapunto y dinámica por bloques',
+    'El Clasicismo: melodía acompañada y forma sonata',
+    'El Romanticismo: cromatismo y tonalidades lejanas',
+    'Mirar los tres rasgos a la vez',
+  ],
   'p4-rearmonizar': [
     'La condición: la nota de la melodía sigue en el acorde nuevo',
     'Un sustituto de la misma función',

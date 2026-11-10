@@ -22,7 +22,7 @@ describe('cuántas posiciones tiene cada unidad para el repaso', () => {
   it('una de teoría o de oído tiene las preguntas que genera, en cualquier tónica', () => {
     for (const id of UNIT_ORDER) {
       const { unit } = findUnit(id)!;
-      if (unit.kind === 'play') {
+      if (unit.kind === 'play' || unit.kind === 'practica') {
         // Las de tocar las compara con el ejercicio de verdad `exercise.test.ts`.
         continue;
       }

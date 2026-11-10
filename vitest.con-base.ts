@@ -21,6 +21,7 @@ export const CON_BASE: readonly string[] = [
   'src/server/ai-route.ataques.test.ts',
   'src/server/auth.reloj.test.ts',
   'src/server/auth.test.ts',
+  'src/server/db/clases.con-base.test.ts',
   'src/server/entitlements.test.ts',
   'src/server/metricas.test.ts',
   'src/server/mis-datos.test.ts',

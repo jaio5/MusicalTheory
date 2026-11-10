@@ -261,6 +261,9 @@ describe('Los desplegables', () => {
       // La hoja del día: larga, y en ancho la misma pieza es la columna de la
       // izquierda, que un `<details>` cerrado no puede ser (adr/0165).
       'src/features/learn/BarraDelDia.tsx',
+      // La banda, en la barra del lienzo: en un teléfono es una fila que se
+      // desplaza de lado, el caso del adr/0065 (adr/0170).
+      'src/features/arrange/MandoDeLaBanda.tsx',
     ]);
     const fuera = FICHEROS.filter(({ codigo }) => /\bpopover=/.test(codigo))
       .map(({ ruta }) => ruta)

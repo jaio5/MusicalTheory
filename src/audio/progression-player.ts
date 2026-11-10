@@ -17,7 +17,7 @@
  * convierten en sonido, que es lo que no se puede probar sin oírlo.
  */
 
-import { midiToFrequency, type ScheduledStep } from '@core/music';
+import { GOLPES, midiToFrequency, type ScheduledStep } from '@core/music';
 
 import { cerrarContexto, contextoDespierto, pararOscilador } from './audio-context';
 
@@ -45,10 +45,74 @@ const RELEASE_S = 0.08;
  */
 const CHORD_GAIN = 0.22;
 
+/**
+ * El volumen del bajo. Más que el de una nota del acorde: suena solo, y un
+ * altavoz pequeño pierde los graves antes que nada.
+ */
+const BASS_GAIN = 0.3;
+
+/**
+ * Por dónde corta el filtro del bajo. El diente de sierra sin filtrar suena a
+ * sintetizador de los ochenta; cortado aquí, a bajo eléctrico con los tonos
+ * cerrados, que es lo que se espera debajo de una canción.
+ */
+const BASS_CUTOFF_HZ = 700;
+
+/** Lo que dura el ruido de la batería. Lo más largo, el platillo, cabe dentro. */
+const NOISE_S = 2;
+
+/**
+ * Cómo suena cada golpe de la batería, por su número del general MIDI.
+ *
+ * Los parches son **cuerpo o ruido**: el bombo y el tom son un seno que cae de
+ * tono, que es lo que hace un parche grave al golpearlo; los platos y el charles
+ * son ruido filtrado, que es lo que es un metal. La caja tiene de los dos. Con
+ * esto suena a caja de ritmos y no a batería grabada, pero se reconoce cada
+ * golpe y no descarga ni un byte (adr/0170).
+ */
+interface Parche {
+  /** El seno que cae de tono: desde, hasta, y lo que tarda en caer. */
+  readonly cuerpo?: { readonly desde: number; readonly hasta: number; readonly volumen: number };
+  /** El ruido, con su filtro. */
+  readonly ruido?: {
+    readonly filtro: BiquadFilterType;
+    readonly hz: number;
+    readonly volumen: number;
+  };
+  /** Lo que tarda en apagarse, en segundos. */
+  readonly dura: number;
+}
+
+const PARCHES: Readonly<Record<number, Parche>> = {
+  [GOLPES.bombo]: { cuerpo: { desde: 150, hasta: 45, volumen: 0.9 }, dura: 0.35 },
+  [GOLPES.tom]: { cuerpo: { desde: 160, hasta: 90, volumen: 0.6 }, dura: 0.4 },
+  [GOLPES.caja]: {
+    cuerpo: { desde: 220, hasta: 160, volumen: 0.3 },
+    ruido: { filtro: 'highpass', hz: 1200, volumen: 0.45 },
+    dura: 0.18,
+  },
+  [GOLPES.aro]: { ruido: { filtro: 'bandpass', hz: 3000, volumen: 0.4 }, dura: 0.05 },
+  [GOLPES.charles]: { ruido: { filtro: 'highpass', hz: 7000, volumen: 0.22 }, dura: 0.05 },
+  [GOLPES.abierto]: { ruido: { filtro: 'highpass', hz: 7000, volumen: 0.22 }, dura: 0.3 },
+  [GOLPES.ride]: { ruido: { filtro: 'highpass', hz: 5000, volumen: 0.14 }, dura: 0.6 },
+  [GOLPES.platillo]: { ruido: { filtro: 'highpass', hz: 4000, volumen: 0.3 }, dura: 1.5 },
+};
+
+/**
+ * Lo más bajo a lo que llega una rampa exponencial. Cero no se puede: la cuenta
+ * es un logaritmo, y el navegador lanza.
+ */
+const CASI_CERO = 0.001;
+
 export class WebAudioProgressionPlayer implements ProgressionPlayer {
   #context: AudioContext | null = null;
-  #oscillators: OscillatorNode[] = [];
+  #oscillators: AudioScheduledSourceNode[] = [];
   #timers: ReturnType<typeof setTimeout>[] = [];
+  /**
+   * El ruido de la batería, hecho una vez por contexto: son cien mil muestras.
+   * Se suelta con el contexto en `dispose`, que es el único sitio donde cambia.
+   */
+  #ruido: AudioBuffer | null = null;
 
   async play(
     steps: readonly ScheduledStep[],
@@ -70,26 +134,17 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     for (const step of steps) {
       const desde = empieza + step.startMs / 1000;
       const dura = step.durationMs / 1000;
-      // Un poco menos de lo que dura el compás: sin ese hueco, el final de un
-      // acorde y el principio del siguiente se solapan y suena a barrido.
-      const suena = Math.max(ATTACK_S + RELEASE_S, dura * 0.92);
-      const porNota = step.midis.length === 0 ? 0 : CHORD_GAIN / step.midis.length;
 
-      for (const midi of step.midis) {
-        const oscillator = context.createOscillator();
-        oscillator.type = 'triangle';
-        oscillator.frequency.setValueAtTime(midiToFrequency(midi), desde);
-
-        const gain = context.createGain();
-        gain.gain.setValueAtTime(0, desde);
-        gain.gain.linearRampToValueAtTime(porNota, desde + ATTACK_S);
-        gain.gain.setValueAtTime(porNota, desde + suena - RELEASE_S);
-        gain.gain.linearRampToValueAtTime(0, desde + suena);
-
-        oscillator.connect(gain).connect(context.destination);
-        oscillator.start(desde);
-        oscillator.stop(desde + suena);
-        this.#oscillators.push(oscillator);
+      if (step.instrumento === 'bateria') {
+        for (const golpe of step.midis) {
+          this.#golpe(context, golpe, desde, step.fuerza ?? 1);
+        }
+      } else if (step.instrumento === 'bajo') {
+        for (const midi of step.midis) {
+          this.#bajo(context, midi, desde, dura);
+        }
+      } else {
+        this.#acorde(context, step.midis, desde, dura);
       }
 
       // El aviso a la pantalla sí va con temporizador: si llega un fotograma
@@ -100,13 +155,123 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       }
     }
 
-    const ultimo = steps.at(-1)!;
+    // El final es el del sonido que acaba más tarde, no el del último que
+    // empieza: con la banda, el último en entrar es un golpe de charles, y el
+    // acorde de debajo sigue sonando.
+    const acaba = Math.max(...steps.map((step) => step.startMs + step.durationMs));
     this.#timers.push(
       setTimeout(() => {
         this.#oscillators = [];
         onStep?.(null);
-      }, ultimo.startMs + ultimo.durationMs),
+      }, acaba),
     );
+  }
+
+  /** Las notas de un acorde o del punteo: un triángulo con su envolvente. */
+  #acorde(context: AudioContext, midis: readonly number[], desde: number, dura: number): void {
+    // Un poco menos de lo que dura el compás: sin ese hueco, el final de un
+    // acorde y el principio del siguiente se solapan y suena a barrido.
+    const suena = Math.max(ATTACK_S + RELEASE_S, dura * 0.92);
+    const porNota = midis.length === 0 ? 0 : CHORD_GAIN / midis.length;
+
+    for (const midi of midis) {
+      const oscillator = context.createOscillator();
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(midiToFrequency(midi), desde);
+
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0, desde);
+      gain.gain.linearRampToValueAtTime(porNota, desde + ATTACK_S);
+      gain.gain.setValueAtTime(porNota, desde + suena - RELEASE_S);
+      gain.gain.linearRampToValueAtTime(0, desde + suena);
+
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(desde);
+      oscillator.stop(desde + suena);
+      this.#oscillators.push(oscillator);
+    }
+  }
+
+  /** Una nota del bajo: diente de sierra con el filtro cerrado. */
+  #bajo(context: AudioContext, midi: number, desde: number, dura: number): void {
+    const suena = Math.max(ATTACK_S + RELEASE_S, dura * 0.92);
+
+    const oscillator = context.createOscillator();
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(midiToFrequency(midi), desde);
+
+    const filtro = context.createBiquadFilter();
+    filtro.type = 'lowpass';
+    filtro.frequency.setValueAtTime(BASS_CUTOFF_HZ, desde);
+
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, desde);
+    gain.gain.linearRampToValueAtTime(BASS_GAIN, desde + ATTACK_S);
+    gain.gain.setValueAtTime(BASS_GAIN, desde + suena - RELEASE_S);
+    gain.gain.linearRampToValueAtTime(0, desde + suena);
+
+    oscillator.connect(filtro).connect(gain).connect(context.destination);
+    oscillator.start(desde);
+    oscillator.stop(desde + suena);
+    this.#oscillators.push(oscillator);
+  }
+
+  /** Un golpe de batería. Uno que no se conoce no suena: mejor eso que otro. */
+  #golpe(context: AudioContext, golpe: number, desde: number, fuerza: number): void {
+    const parche = PARCHES[golpe];
+    if (parche === undefined) {
+      return;
+    }
+    const hasta = desde + parche.dura;
+
+    if (parche.cuerpo !== undefined) {
+      const oscillator = context.createOscillator();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(parche.cuerpo.desde, desde);
+      oscillator.frequency.exponentialRampToValueAtTime(parche.cuerpo.hasta, hasta);
+
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(parche.cuerpo.volumen * fuerza, desde);
+      gain.gain.exponentialRampToValueAtTime(CASI_CERO, hasta);
+
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(desde);
+      oscillator.stop(hasta);
+      this.#oscillators.push(oscillator);
+    }
+
+    if (parche.ruido !== undefined) {
+      const fuente = context.createBufferSource();
+      fuente.buffer = this.#ruidoDe(context);
+
+      const filtro = context.createBiquadFilter();
+      filtro.type = parche.ruido.filtro;
+      filtro.frequency.setValueAtTime(parche.ruido.hz, desde);
+
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(parche.ruido.volumen * fuerza, desde);
+      gain.gain.exponentialRampToValueAtTime(CASI_CERO, hasta);
+
+      fuente.connect(filtro).connect(gain).connect(context.destination);
+      fuente.start(desde);
+      fuente.stop(hasta);
+      this.#oscillators.push(fuente);
+    }
+  }
+
+  /** Ruido blanco, hecho la primera vez que suena un metal. */
+  #ruidoDe(context: AudioContext): AudioBuffer {
+    if (this.#ruido === null) {
+      const largo = Math.round(context.sampleRate * NOISE_S);
+      const muestras = new Float32Array(largo);
+      for (let i = 0; i < largo; i += 1) {
+        muestras[i] = Math.random() * 2 - 1;
+      }
+      const buffer = context.createBuffer(1, largo, context.sampleRate);
+      buffer.copyToChannel(muestras, 0);
+      this.#ruido = buffer;
+    }
+    return this.#ruido;
   }
 
   stop(): void {
@@ -126,6 +291,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     this.stop();
     const context = this.#context;
     this.#context = null;
+    this.#ruido = null;
     await cerrarContexto(context);
   }
 }

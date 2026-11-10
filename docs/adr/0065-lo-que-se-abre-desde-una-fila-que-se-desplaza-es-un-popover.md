@@ -4,6 +4,8 @@
 
 > **Ampliado por [ADR 0102](./0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md):** fuera de la barra compacta hay un cuarto `popover`, la hoja del mástil en un teléfono (bajo `lg`).
 
+> **Ampliado por [ADR 0170](./0170-una-banda-toca-debajo-de-la-cancion.md):** otro `popover`, el mando de la banda, en la barra del lienzo junto a «Escuchar la canción».
+
 Fecha: 2026-10-01 · Estado: aceptada · Matiza la regla de `screens/coherencia`
 de que lo que abre un trozo de pantalla es siempre `ui/Disclosure`
 

@@ -35,6 +35,7 @@ import {
   escalaDeLaTonalidad,
   loadPreferences,
   savePreferences,
+  type BandaGuardada,
   type WorkspacePreferences,
 } from './workspace';
 
@@ -166,6 +167,8 @@ export interface SessionActions {
   /** Elige una escala a mano. La de la tonalidad deja de seguirla. */
   setScale(scaleId: ScaleId): void;
   setStyle(styleId: StyleId): void;
+  /** Enciende o apaga la banda, o alguna de sus pistas. */
+  setBanda(banda: BandaGuardada): void;
   setTuning(tuningId: TuningId): void;
   /** Recupera del equipo lo que había configurado. */
   loadWorkspace(): void;
@@ -231,6 +234,8 @@ export interface SessionState {
    */
   readonly scaleId: ScaleId | null;
   readonly styleId: StyleId;
+  /** La banda que toca debajo de la canción, y qué pistas suenan. */
+  readonly banda: BandaGuardada;
   /** La afinación con la que se compara lo que suena. */
   readonly tuningId: TuningId;
   /** Las últimas notas tocadas, de la más antigua a la más reciente. */
@@ -294,6 +299,7 @@ const EMPTY = {
   pinnedKey: null,
   scaleId: DEFAULT_PREFERENCES.scaleId,
   styleId: DEFAULT_PREFERENCES.styleId,
+  banda: DEFAULT_PREFERENCES.banda,
   tuningId: DEFAULT_PREFERENCES.tuningId,
   noteHistory: [],
   currentDegree: null,
@@ -374,6 +380,7 @@ function remember(state: SessionState, patch: Partial<WorkspacePreferences>): vo
   savePreferences({
     ...loadPreferences(),
     styleId: state.styleId,
+    banda: state.banda,
     scaleId: state.scaleId,
     tuningId: state.tuningId,
     pinnedKey: state.pinnedKey,
@@ -454,6 +461,12 @@ export const useSessionStore = create<SessionState>()((set) => ({
         return { styleId };
       }),
 
+    setBanda: (banda) =>
+      set((state) => {
+        remember(state, { banda });
+        return { banda };
+      }),
+
     setTuning: (tuningId) =>
       set((state) => {
         remember(state, { tuningId });
@@ -464,6 +477,7 @@ export const useSessionStore = create<SessionState>()((set) => ({
       const preferences = loadPreferences();
       set({
         styleId: preferences.styleId,
+        banda: preferences.banda,
         scaleId: preferences.scaleId,
         tuningId: preferences.tuningId,
         pinnedKey: preferences.pinnedKey,

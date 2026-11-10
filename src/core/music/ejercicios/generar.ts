@@ -36,6 +36,7 @@ import {
   tocarUnTramo,
   verdaderoOFalso,
 } from './derivar';
+import { NIVELES_PRACTICOS, pasosDeLaPractica } from './practica-del-curso';
 import { practicosDeLaUnidad } from './practicos';
 import { MOMENTOS, type Leccion, type Paso, type PasoDeEjercicio, type Tarjeta } from './tipos';
 
@@ -239,6 +240,25 @@ function deTocar(
 }
 
 /**
+ * Una unidad práctica: la presentación en tarjetas con lo más corto, y después
+ * lo del curso y lo más largo (adr/0169). La dificultad la pone su curso
+ * (`NIVELES_PRACTICOS`), y la tonalidad también: no se lee la de quien estudia.
+ */
+function dePractica(unit: Unit & { readonly kind: 'practica' }): readonly Paso[][] {
+  const nivel = NIVELES_PRACTICOS[findUnit(unit.id)!.course.id];
+  if (nivel === undefined) {
+    throw new Error(`La unidad práctica «${unit.id}» está en un curso sin nivel práctico`);
+  }
+  const { resumen, contenidos } = presentacionDe(unit.id);
+  return MOMENTOS.map((momento) => {
+    const pasos = pasosDeLaPractica(unit, nivel, momento);
+    return momento === 'aprende'
+      ? intercalar(tarjetas([resumen, ...contenidos], 'aprende'), pasos)
+      : [...pasos];
+  });
+}
+
+/**
  * Las tres lecciones de una unidad, en la tonalidad de quien estudia.
  *
  * Ninguna sale vacía con el temario de hoy, y lo vigila su prueba: una unidad
@@ -254,7 +274,9 @@ export function leccionesDeLaUnidad(
       ? deTeoria(unit, tonic, mode)
       : unit.kind === 'ear'
         ? deOidoEntera(unit, tonic, mode)
-        : deTocar(unit, tonic, mode);
+        : unit.kind === 'practica'
+          ? dePractica(unit)
+          : deTocar(unit, tonic, mode);
   // Lo práctico de ejemplo va al final de Úsalo: así no mueve ninguna posición.
   const practicos = practicosDeLaUnidad(unit.id, tonic, mode);
   const [aprende, practica, usalo] = MOMENTOS.map((momento, numero) => ({
