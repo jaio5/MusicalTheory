@@ -32,6 +32,8 @@ Una línea cada una; el porqué, las demás trampas y los enlaces, en [docs/TRAM
 - **El profesor: el modelo elige y la aplicación escribe**; `PROFESOR_MODO=libre` es solo para el examen (`adr/0127`). **Ideas las elige el dominio y la IA solo lee el texto libre**, y solo eso gasta cupo (`adr/0155`). **Las pestañas se avisan por `BroadcastChannel`** (`adr/0118`). **Lo que mide reloj va en `*.reloj.test.ts`** (`adr/0121`).
 - **El micrófono es uno** (`state/use-listening.ts`, `adr/0079`). **`docker compose up -d` no reconstruye** y `down` no para un perfil: `pnpm docker:up` y `pnpm docker:down`. Todo escucha en `127.0.0.1` y la aplicación entra como `caos_app` (`adr/0055`, `adr/0117`).
 - **Un modelo nuevo va a `MODEL_PRICES`** antes de ponerlo en `ANTHROPIC_MODEL` u `OPENAI_MODEL` (`adr/0103`, `adr/0126`). **`planOf` traduce los nombres viejos** (`adr/0104`); **las variables de Stripe van juntas** (`adr/0105`).
+- **Mover una pregunta del repaso lo frena un candado**: `pnpm repaso:huellas` (`adr/0173`). **Una octava que se enseña pasa por `conOctava` u `octavasEn`** (`adr/0177`).
+- **Cancelar es `cancel_at_period_end`**, no borrar el plan, y lo que pasa al cobrar se lee en el registro con `[cobro] ` (`adr/0178`, `adr/0179`).
 - **Aprender no pide tonalidad**; la escala se lee con `selectEscala` (`adr/0109`). **El bajo solo desempata acordes con las mismas notas** (`adr/0107`). **Los exámenes de la IA solo van a la API con `--api`** (`adr/0112`).
 - **Sin cuenta solo cuenta la vuelta quien dice que sí**, borrar la cuenta llama a `olvidarCuenta` y sin `TITULAR_*` no se abre al público (`adr/0110`, `adr/0111`).
 - **El techo `IA_TOPE_*_USD` cierra la IA también a quien paga** (`adr/0114`). **El SDK va con `maxRetries: 0`** y una ruta que llame al modelo pasa por `responderConModelo`. **El tope por minuto es por cuenta; el de dirección existe con `TRUSTED_PROXY_HOPS`.**
@@ -60,27 +62,28 @@ Alias: `@core/*`, `@audio/*`, `@media/*`, `@server/*`, `@state/*`, `@features/*`
 
 La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— está en [docs/ENCONTRAR-UN-FICHERO.md](docs/ENCONTRAR-UN-FICHERO.md); esto es lo que más se busca.
 
-| Busco...                                               | Está en                                                                                      |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                       |
-| Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/Ideas.tsx`, `app/api/salidas`   |
-| Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `chroma.ts` (`leerEspectro`, 0107)                               |
-| Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                         |
-| La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`            |
-| Lo que /componer pide al abrir, y lo diferido          | `app/screens/componer/diferidos.tsx` (0058)                                                  |
-| Decir que la canción vive en este navegador            | `features/songs/EnEsteNavegador.tsx` (0118)                                                  |
-| La escala de una tonalidad, y cómo se lee              | `state/workspace.ts` (`escalaDeLaTonalidad`), `state/session-store.ts` (`selectEscala`)      |
-| El recorrido de la primera visita                      | `features/tour/` (`tramos.ts`, `seguir.ts`), `state/recorrido.ts`                            |
-| Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `state/use-en-linea.ts`                                |
-| Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)     |
-| Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136) |
-| Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                   |
-| La tab del punteo y el capo; la cuerda de una nota     | `core/instrument/tablatura-del-punteo.ts`, `features/arrange/MandoDelCapo.tsx` (0171)        |
-| La IA: rutas, llamada al modelo, qué cuesta            | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                                 |
-| Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                            |
-| Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                               |
+| Busco...                                               | Está en                                                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                                 |
+| Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/Ideas.tsx`, `app/api/salidas`             |
+| Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `chroma.ts` (`leerEspectro`, 0107)                                         |
+| Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                                   |
+| La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`                      |
+| Lo que /componer pide al abrir, y lo diferido          | `app/screens/componer/diferidos.tsx` (0058)                                                            |
+| Decir que la canción vive en este navegador            | `features/songs/EnEsteNavegador.tsx` (0118)                                                            |
+| La escala de una tonalidad, y cómo se lee              | `state/workspace.ts` (`escalaDeLaTonalidad`), `state/session-store.ts` (`selectEscala`)                |
+| El recorrido de la primera visita                      | `features/tour/` (`tramos.ts`, `seguir.ts`), `state/recorrido.ts`                                      |
+| Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `state/use-en-linea.ts`                                          |
+| Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)               |
+| Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136)           |
+| Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                             |
+| La tab del punteo y el capo; la cuerda de una nota     | `core/instrument/tablatura-del-punteo.ts`, `features/arrange/MandoDelCapo.tsx` (0171)                  |
+| La IA: rutas, llamada al modelo, qué cuesta            | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                                           |
+| Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                                      |
+| El cobro: contratos, suscripción, reembolso            | `server/contratos.ts`, `server/billing/` (`stripe.ts`, `reembolso.ts`), `api/suscripcion` (0178, 0181) |
+| Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                                         |
 
-**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se entra por `Escribir` con solo la canción abierta** ([adr/0109](docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/afinar`, `/planes` con `/planes/[plan]`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
+**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se entra por `Escribir` con solo la canción abierta** ([adr/0109](docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/afinar`, `/planes` con `/planes/[plan]`, `/contratacion`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
 
 ## La documentación, y qué contesta cada fichero
 
@@ -113,7 +116,7 @@ Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con 
 Cada una, con su porqué, en [docs/TRAMPAS.md](docs/TRAMPAS.md).
 
 - **No sube audio** (con cuenta sí sube el avance y las canciones, sin sonido) **ni graba vídeo** ([adr/0023](docs/adr/0023-grabar-solo-el-sonido.md)).
-- **No cobra todavía**, ni pide una tarjeta. **No esconde el texto del Grado Profesional**: viaja en el JS; se cobra el camino y la IA (`adr/0116`).
+- **El cobro está escrito, no ejecutado**: Stripe Managed Payments, cancelar al final del periodo, desistimiento y devolución de lo no usado (`adr/0174`, `0178`–`0182`); no se ha probado contra Stripe real ni se ha publicado, y hoy nadie paga (`docs/PARA-PUBLICAR.md`). **No esconde el texto del Grado Profesional**: viaja en el JS; se cobra el camino y la IA (`adr/0116`).
 - **No tiene vidas ni corazones, ni examina a nadie** para colocarle de nivel: el simulacro de acceso puntúa como práctica y no coloca (`adr/0167`).
 - **No exige cuentas**, **no las crea a menores de 14** ni **manda correos sin configurarlo**.
 - **No usa analítica de terceros ni cookies de seguimiento** ([adr/0110](docs/adr/0110-contar-sin-seguir.md)).

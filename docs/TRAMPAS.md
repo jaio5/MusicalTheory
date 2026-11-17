@@ -292,6 +292,11 @@ mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, e
   repartido en meses (`netoDeUnCobroMicros`,
   [adr/0106](adr/0106-el-margen-se-cuenta-sin-iva-y-con-pago-anual.md)): con el
   precio con IVA los cupos prometían el doble de lo que se podía pagar.
+- **Cancelar no borra el plan**: pone `cancel_at_period_end=true` y el plan sigue hasta
+  el final del periodo; desistir devuelve lo no usado
+  ([adr/0178](adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md),
+  [adr/0179](adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md)). Lo que
+  pasa al cobrar queda en el registro con el prefijo `[cobro] `: se busca ahí.
 
 ## Gasto, topes y lo que escribe quien no es de fiar
 
@@ -516,7 +521,7 @@ nombres viejos de los planes**.
   identificadores, números y fechas.
 - **No graba vídeo**: lo hizo y se quitó entero
   ([adr/0023](adr/0023-grabar-solo-el-sonido.md)).
-- **No cobra todavía**, a propósito y con su ADR, ni pide una tarjeta. Los planes de
+- **El cobro está escrito pero no ejecutado** contra Stripe real ni publicado: hoy nadie paga (`docs/PARA-PUBLICAR.md`). Los planes de
   pago son dos, Básico y Medio, con pago anual
   ([adr/0104](adr/0104-el-plan-pro-se-replantea.md)).
 - **No tiene vidas ni corazones**: fallar no bloquea, se explica y se sigue.
