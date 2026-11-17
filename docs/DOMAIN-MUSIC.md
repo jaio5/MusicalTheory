@@ -447,13 +447,17 @@ tocar (14 escalas y 5 arpegios) y 24 prácticas— y una regla de orden: **la te
 antes que su práctica, y cada concepto detrás de lo que necesita**
 ([adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
 
-- **Elemental, Lenguaje Musical** (61 unidades). 1º, trece: notas, la escala mayor
-  y tocarla, claves, figuras y compás, síncopa y anacrusa, tresillo y compás
-  compuesto, dinámica y articulación, el dictado rítmico, y las cuatro prácticas.
-  2º, once: intervalos, su oído, el dictado melódico, motivo y frase, periodo y
-  forma de canción, la síncopa de oído, las armaduras con el círculo de quintas, y
-  las cuatro prácticas. 3º, dieciocho: las tres menores (la natural, la armónica y
-  la melódica, tocadas), los intervalos aumentados y disminuidos, la cromática y la
+- **Elemental, Lenguaje Musical** (61 unidades). 1º, doce: notas, la escala mayor
+  y tocarla, claves, figuras y compás, síncopa y anacrusa, dinámica y
+  articulación, el dictado rítmico, y las cuatro prácticas. 2º, doce: intervalos,
+  su oído, el dictado melódico, tresillo y compás compuesto, la síncopa de oído,
+  motivo y frase, periodo y forma de canción, las armaduras con el círculo de
+  quintas, y las cuatro prácticas. El compás compuesto y el tresillo son de 2.º
+  como en la programación de Elda
+  ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)),
+  aunque el compás de 1.º (`e1-ritmo`) aún pregunta el 6/8. 3º, dieciocho: las tres
+  menores (la natural, la armónica y la melódica, tocadas) y la dórica al final de
+  su lección, como un modo, los intervalos aumentados y disminuidos, la cromática y la
   de tonos, la teoría de pentatónicas y blues y su práctica —con el blues mayor—,
   qué escala ha sonado, las formas clásicas, las siete claves y las cuatro
   prácticas. 4º, diecinueve: las especies de tríada, los grados y su cifrado, el
@@ -485,14 +489,14 @@ y lo de música moderna —pentatónicas, cifrado americano, CAGED, tensiones, j
 Guitarra. **Cada curso de Lenguaje tiene las cuatro destrezas**
 ([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)):
 
-| Curso          | Ritmo                                                              | Entonación                          | Audición                                         | Teoría |
-| -------------- | ------------------------------------------------------------------ | ----------------------------------- | ------------------------------------------------ | ------ |
-| 1º Elemental   | 5: figuras, síncopa, compuesto, leer un ritmo, leer en sol y en fa | 1: cantar en Do mayor               | 2: dictado rítmico, dictado escrito              | 4      |
-| 2º Elemental   | 2: leer síncopa, tresillo y 6/8; leer con dos adicionales          | 1: cantar en Do, Sol y Fa           | 4: intervalos, melodía, síncopa, dictado escrito | 4      |
-| 3º Elemental   | 2: leer hasta el 12/8; leer en do en tercera                       | 1: cantar hasta dos alteraciones    | 2: escalas, dictado escrito                      | 5      |
-| 4º Elemental   | 2: leer tres compases; leer en las cuatro claves                   | 1: cantar hasta cuatro alteraciones | 4: especies, grados, relativa, dictado escrito   | 6      |
-| 1º Profesional | 2: leer a 92; cuatro claves, tres adicionales                      | 1: cantar hasta cinco alteraciones  | 3: cadencias, modos, dictado escrito             | 2      |
-| 2º Profesional | 2: cuatro compases a 100; dieciséis notas                          | 1: cantar en todas                  | 2: modos enteros, dictado escrito                | 1      |
+| Curso          | Ritmo                                                                | Entonación                          | Audición                                         | Teoría |
+| -------------- | -------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------ | ------ |
+| 1º Elemental   | 4: figuras, síncopa, leer un ritmo, leer en sol y en fa              | 1: cantar en Do mayor               | 2: dictado rítmico, dictado escrito              | 4      |
+| 2º Elemental   | 3: compuesto; leer síncopa, tresillo y 6/8; leer con dos adicionales | 1: cantar en Do, Sol y Fa           | 4: intervalos, melodía, síncopa, dictado escrito | 4      |
+| 3º Elemental   | 2: leer hasta el 12/8; leer en do en tercera                         | 1: cantar hasta dos alteraciones    | 2: escalas, dictado escrito                      | 5      |
+| 4º Elemental   | 2: leer tres compases; leer en las cuatro claves                     | 1: cantar hasta cuatro alteraciones | 4: especies, grados, relativa, dictado escrito   | 6      |
+| 1º Profesional | 2: leer a 92; cuatro claves, tres adicionales                        | 1: cantar hasta cinco alteraciones  | 3: cadencias, modos, dictado escrito             | 2      |
+| 2º Profesional | 2: cuatro compases a 100; dieciséis notas                            | 1: cantar en todas                  | 2: modos enteros, dictado escrito                | 1      |
 
 **Las unidades prácticas** (`kind: 'practica'`) leen un ritmo pulsando, cantan una
 melodía, escriben el dictado melódico o leen notas deprisa, con los pasos de

@@ -28,8 +28,6 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Saber cuánto vale una figura no es lo mismo que tocarla a tiempo. Suena un compás de metrónomo y se pulsa el ritmo escrito, golpe a golpe.',
   'e2-sincopa':
     'El ritmo no es solo cuánto dura cada nota, sino en qué parte del pulso cae. Lo que suena donde no se espera es lo que hace que una canción empuje.',
-  'e3-compuesto':
-    'No todo el pulso se parte en dos. Cuando se parte en tres sale el 6/8 de las baladas, el 12/8 del blues y el balanceo del swing.',
   'e1-expresion':
     'La partitura no solo dice qué notas suenan: dice cómo. Cuánto suenan, cómo se unen o se separan y cuándo se frena.',
   'e1-cantar':
@@ -43,6 +41,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suenan dos notas de tu tonalidad y hay que decir qué intervalo forman. Es por donde empieza el oído: un acorde son intervalos apilados.',
   'e2-oido-melodia':
     'Suena la casa y luego unas pocas notas de tu escala, y hay que decir cuáles eran. Es el dictado del conservatorio, con las respuestas a la vista.',
+  'e3-compuesto':
+    'No todo el pulso se parte en dos. Cuando se parte en tres sale el 6/8 de las baladas, el 12/8 del blues y el balanceo del swing.',
   'e2-oido-sincopa':
     'El mismo dictado, ahora con lo que se sale del pulso: la síncopa, el contratiempo, el tresillo y el seis por ocho. Se oyen contra el pulso, que sigue sonando.',
   'e2-leer-ritmo':
@@ -61,7 +61,7 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Un dictado con saltos de cuarta y de quinta, en tonalidades de una alteración: la armadura ya pone el sostenido o el bemol.',
   // 3º de Elemental: El modo menor y otras escalas
   'e3-menores':
-    'El modo menor no es una escala sino tres. La natural es la de la armadura; la armónica sube la séptima para tener sensible; la melódica sube también la sexta para poder cantarla.',
+    'El modo menor no es una escala sino tres. La natural es la de la armadura; la armónica sube la séptima para tener sensible; la melódica sube también la sexta para poder cantarla. Y la dórica, que sube solo la sexta, es ya un modo.',
   'e2-menor':
     'La escala menor tal como sale de su armadura. Tócala entera y escucha cómo cae la tercera.',
   'p6-armonica':

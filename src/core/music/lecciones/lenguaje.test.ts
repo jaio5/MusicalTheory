@@ -501,6 +501,41 @@ describe('Las escalas menores', () => {
     );
   });
 
+  it('la dórica va al final, dibujada: sube solo el VI y no tiene sensible', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const notes = leccion('escalasMenores', tonic, mode);
+      const dibujada = notes.exercises.at(-1)!;
+      const donde = keyName(tonic, mode);
+      // Las seis de antes siguen en su sitio: el repaso guarda posiciones.
+      expect(
+        notes.exercises.slice(0, -1).every((e) => e.pentagrama === undefined),
+        donde,
+      ).toBe(true);
+      expect(dibujada.pentagrama!.clave, donde).toBe('sol');
+      expect(dibujada.pentagrama!.notas, donde).toHaveLength(8);
+      expect(buena(dibujada), donde).toBe('La dórica: el VI subido y el VII sin subir');
+      // El enunciado no dice las notas: hay que leerlas.
+      expect(dibujada.prompt, donde).toMatch(/^¿Qué escala de [A-G][#b]* es esta\?$/);
+    }
+    // En A menor: A B C D E F# G A, de la adicional de abajo hacia arriba.
+    const enLa = leccion('escalasMenores', pc('A'), 'minor');
+    expect(enLa.exercises.at(-1)!.pentagrama!.notas).toEqual([
+      { letter: 'A', alter: 0, octave: 4 },
+      { letter: 'B', alter: 0, octave: 4 },
+      { letter: 'C', alter: 0, octave: 5 },
+      { letter: 'D', alter: 0, octave: 5 },
+      { letter: 'E', alter: 0, octave: 5 },
+      { letter: 'F', alter: 1, octave: 5 },
+      { letter: 'G', alter: 0, octave: 5 },
+      { letter: 'A', alter: 0, octave: 5 },
+    ]);
+    expect(enLa.exercises.at(-1)!.why).toContain('El VI es F#, subido respecto a la natural (F)');
+    expect(enLa.points.at(-1)).toContain('A · B · C · D · E · F# · G · A');
+    // En G# menor, la dórica escribe el VI con su letra: E#, no F.
+    const enSol = leccion('escalasMenores', pc('G#'), 'minor');
+    expect(enSol.exercises.at(-1)!.pentagrama!.notas[5]).toMatchObject({ letter: 'E', alter: 1 });
+  });
+
   it('el modo lo decide la tercera', () => {
     expect(buena(leccion('escalasMenores', pc('E'), 'minor').exercises[5]!)).toBe(
       'La tercera sobre la tónica: de E a G hay tres semitonos',

@@ -505,7 +505,9 @@ describe('El repaso del curso', () => {
     pintar(tras(primero.units.slice(0, -1).map((unit) => unit.id)));
 
     const svg = hito().closest('li')!.querySelector<SVGElement>('span[aria-hidden] svg')!;
-    expect(svg.getAttribute('style')).toMatch(/44px/);
+    // Según el zigzag, el nodo de «aquí» queda a la izquierda del tramo —y lo
+    // mueve 44 px— o a la derecha, y entonces lo alarga 12, lo que mide de más.
+    expect(svg.getAttribute('style')).toMatch(/--desde-px: 44px|--tramo-px: 12px/);
   });
 });
 

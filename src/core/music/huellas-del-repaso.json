@@ -72,14 +72,6 @@
       "Rasgueas en 4/4 por corcheas: abajo, abajo-arriba, arriba-abajo-arriba. En el 3 la mano baja sin tocar. ¿Qué pasa con el arriba de la «y» del 2? → Se queda sonando sobre el 3: es una síncopa",
       "¿Qué diferencia un contratiempo de una síncopa? → En el contratiempo la parte fuerte calla; en la síncopa, la nota se alarga sobre ella"
     ],
-    "e3-compuesto": [
-      "¿Cuántas partes tiene un compás de 9/8? → Tres partes de negra con puntillo",
-      "En 12/8, ¿qué figura ocupa una parte? → La negra con puntillo",
-      "Un tresillo de corcheas, ¿cuánto ocupa? → Lo mismo que una negra",
-      "Un 4/4 con tresillos de corchea en todas las partes, ¿a qué compás suena igual? → 12/8",
-      "En una partitura que pide swing, ¿cómo se tocan dos corcheas escritas iguales? → La primera larga y la segunda corta",
-      "Un blues sobre C en shuffle. ¿Cómo se escribe sin tener que pedir swing? → En 12/8, con negra y corchea en cada parte"
-    ],
     "e1-expresion": [
       "¿Cuál es el orden de la dinámica, de más suave a más fuerte? → pp, p, mp, mf, f, ff",
       "¿Qué pide «cresc.», o un regulador que se abre (<)? → Ir subiendo de volumen poco a poco",
@@ -116,6 +108,14 @@
       "melody: I notes=1 notes=5 notes=4 notes=3 → C – G – F – E",
       "melody: I notes=1 notes=5 notes=6 notes=5 → C – G – A – G",
       "melody: I notes=1 notes=3 notes=5 notes=8 → C – E – G – C"
+    ],
+    "e3-compuesto": [
+      "¿Cuántas partes tiene un compás de 9/8? → Tres partes de negra con puntillo",
+      "En 12/8, ¿qué figura ocupa una parte? → La negra con puntillo",
+      "Un tresillo de corcheas, ¿cuánto ocupa? → Lo mismo que una negra",
+      "Un 4/4 con tresillos de corchea en todas las partes, ¿a qué compás suena igual? → 12/8",
+      "En una partitura que pide swing, ¿cómo se tocan dos corcheas escritas iguales? → La primera larga y la segunda corta",
+      "Un blues sobre C en shuffle. ¿Cómo se escribe sin tener que pedir swing? → En 12/8, con negra y corchea en cada parte"
     ],
     "e2-oido-sincopa": [
       "syncopation: ritmo=negra.sincopa.negra → negra · corchea, negra y corchea · negra",
@@ -156,7 +156,8 @@
       "En la menor armónica de A, ¿qué intervalo hay de F a G#? → Una segunda aumentada, de tres semitonos",
       "¿Cómo es la menor melódica de A al subir? → A · B · C · D · E · F# · G# · A",
       "¿Cómo baja la menor melódica de A, en el uso tradicional? → A · G · F · E · D · C · B · A",
-      "¿Qué hace que A menor sea una tonalidad menor? → La tercera sobre la tónica: de A a C hay tres semitonos"
+      "¿Qué hace que A menor sea una tonalidad menor? → La tercera sobre la tónica: de A a C hay tres semitonos",
+      "¿Qué escala de A es esta? → La dórica: el VI subido y el VII sin subir"
     ],
     "e2-menor": [
       "C subiendo",

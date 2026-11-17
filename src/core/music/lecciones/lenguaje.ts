@@ -914,6 +914,15 @@ function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const septimo = natural[6]!;
   const sensible = armonica[6]!;
   const laHomonima = homonima(tonicaMenor, 'minor');
+  /*
+    La dórica, dibujada para leerla: la tónica en clave de sol, dentro del
+    pentagrama o en la adicional de abajo, y la escala subiendo hasta su octava,
+    sin armadura para que se vean las alteraciones del VI y del VII.
+  */
+  const tonicaDibujada = notaEnElTramo(t, 'sol', -2);
+  const doricaDibujada = [...dorica, t].map((nota, paso) =>
+    notaEscritaArriba(tonicaDibujada, nota, paso),
+  );
 
   return {
     points: [
@@ -921,6 +930,7 @@ function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
       `La armónica sube el VII un semitono para tener sensible: ${serie(armonica)}. Entre el VI y el VII queda una segunda aumentada, ${nombre(sexto)}–${nombre(sensible)}, de tres semitonos: el salto que le da su color.`,
       `La melódica sube también el VI, para no tener que dar ese salto: ${subiendo(melodica)}. Al bajar, en el uso tradicional, los dos vuelven a su sitio y queda la natural: ${bajando(natural)}.`,
       `Lo que hace mayor o menor una escala es la tercera sobre la tónica. En ${clave}, de ${nombre(t)} a ${nombre(natural[2]!)} hay tres semitonos, una tercera menor, y las tres menores la comparten: lo que cambian entre ellas es el VI y el VII.`,
+      `La dórica sube solo el VI y deja el VII a un tono: ${subiendo(dorica)}. Algunos manuales la cuentan como cuarta escala menor, pero sin sensible no hace tonalidad: es un modo, el dórico —las teclas blancas de D a D— sobre ${nombre(t)}. Los modos se estudian en 1.º del Profesional.`,
     ],
     exercises: [
       {
@@ -977,6 +987,17 @@ function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
           ],
         ),
         why: `Lo que decide el modo es la tercera: menor, tres semitonos; mayor, cuatro. El VI y el VII no lo deciden —la melódica los sube y sigue siendo menor—, y la armadura de ${clave} es la misma que la de ${claveRelativa}.`,
+      },
+      // Al final, porque el repaso guarda posiciones (adr/0176).
+      {
+        prompt: `¿Qué escala de ${nombre(t)} es esta?`,
+        pentagrama: { clave: 'sol', notas: doricaDibujada },
+        choices: choices('La dórica: el VI subido y el VII sin subir', [
+          'La melódica: el VI y el VII subidos',
+          'La armónica: el VII subido y el VI sin subir',
+          'La natural: ni el VI ni el VII subidos',
+        ]),
+        why: `El VI es ${nombre(dorica[5]!)}, subido respecto a la natural (${nombre(sexto)}), y el VII es ${nombre(septimo)}, sin subir, a un tono de la tónica: no hay sensible. Subir solo el VI es la dórica; los dos, la melódica, y solo el VII, la armónica.`,
       },
     ],
   };

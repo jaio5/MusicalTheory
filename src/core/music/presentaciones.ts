@@ -83,11 +83,6 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'La anacrusa: lo que entra antes de la primera barra',
     'La síncopa del rasgueo pop',
   ],
-  'e3-compuesto': [
-    'Compases compuestos: el 9/8 y el 12/8, por grupos de tres corcheas',
-    'El tresillo de corcheas',
-    'Las corcheas swing y el shuffle',
-  ],
   'e1-expresion': [
     'Dinámica: de pp a ff, crescendo y diminuendo',
     'Articulación: legato, staccato y acento',
@@ -121,6 +116,11 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Reconocer de oído una melodía corta que sale de la tónica',
     'Grados conjuntos y saltos a las notas del acorde de la tónica',
     'Elegir, entre cuatro, las notas que han sonado',
+  ],
+  'e3-compuesto': [
+    'Compases compuestos: el 9/8 y el 12/8, por grupos de tres corcheas',
+    'El tresillo de corcheas',
+    'Las corcheas swing y el shuffle',
   ],
   'e2-oido-sincopa': [
     'La síncopa: la nota larga donde no cae el pulso',
@@ -173,6 +173,7 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'La escala menor armónica: la sensible y la segunda aumentada',
     'La escala menor melódica: subiendo y bajando',
     'Modo mayor y modo menor: la tercera manda',
+    'La dórica: el VI subido y sin sensible, que es un modo',
   ],
   'e2-menor': ['Subir y bajar la menor natural', 'Oír la tercera menor sobre la tónica'],
   'p6-armonica': ['Subir y bajar la menor armónica', 'Oír la sensible y la segunda aumentada'],

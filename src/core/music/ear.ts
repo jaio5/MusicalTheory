@@ -2230,7 +2230,7 @@ function rhythm(): EarExercise[] {
  * el seis por ocho.
  *
  * Es el oído de **Síncopa, contratiempo y anacrusa** y de **Tresillo, swing y
- * compás compuesto**, que se enseñan en 1.º y aquí se oyen un curso después, con
+ * compás compuesto**, que se enseñan en 1.º y en 2.º (adr/0176) y aquí se oyen, con
  * el compás simple ya en el oído: lo que se pregunta es justo **lo que se sale de
  * él**. Las malas son el mismo compás con las corcheas de siempre, que es con lo
  * que se confunde.

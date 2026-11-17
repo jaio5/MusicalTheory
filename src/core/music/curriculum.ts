@@ -345,10 +345,10 @@ export const COURSES: readonly Course[] = [
       // Un dictado es audición, aunque lo que se dicte sea un ritmo.
       ear('e1-oido-ritmo', 'Dictado rítmico: qué ritmo sonó', 'rhythm', LM_AUDICION),
       practica('e1-leer-ritmo', 'Leer un ritmo: negras, corcheas y blancas', 'leer-ritmo'),
+      // El compás compuesto y el tresillo son de 2.º, como en Elda (adr/0176).
       theory('e2-sincopa', 'Síncopa, contratiempo y anacrusa', 'sincopa', LM_RITMO),
-      theory('e3-compuesto', 'Tresillo, swing y compás compuesto', 'compuesto', LM_RITMO),
       // Detrás de figuras y compás, que es sobre lo que se escriben sus signos, y
-      // al final y no pegada a `e1-ritmo`: así las tres de ritmo van seguidas.
+      // al final y no pegada a `e1-ritmo`: así las de ritmo van seguidas.
       theory('e1-expresion', 'Dinámica, articulación y agógica', 'expresion', LM_TEORIA),
       // Cantar y escribir en Do mayor, por grados y con la tríada de la tónica:
       // piden la escala mayor y el pentagrama, que ya están.
@@ -362,7 +362,7 @@ export const COURSES: readonly Course[] = [
     year: 2,
     title: 'Intervalos, frases y armaduras',
     summary:
-      'Cómo se mide la distancia entre dos notas, cómo se hace una frase con ellas y qué alteraciones lleva cada tonalidad, y cantar y escribir en Sol y en Fa.',
+      'Cómo se mide la distancia entre dos notas, el compás compuesto y el tresillo, cómo se hace una frase y qué alteraciones lleva cada tonalidad, y cantar y escribir en Sol y en Fa.',
     // El dictado va detrás de los intervalos, porque una melodía son intervalos
     // seguidos; la frase y el periodo, juntos, porque el segundo es dos de la
     // primera. Las armaduras cierran el curso y abren el siguiente: la relativa
@@ -371,8 +371,11 @@ export const COURSES: readonly Course[] = [
       theory('e2-intervalos', 'Medir un intervalo', 'intervalos', LM_TEORIA),
       ear('e2-oido-intervalos', 'Reconocer intervalos de oído', 'interval', LM_AUDICION),
       ear('e2-oido-melodia', 'Dictado melódico: qué notas sonaron', 'melody', LM_AUDICION),
-      // El otro dictado, junto al melódico: lo que se sale del pulso, que la teoría
-      // de 1.º explica y aquí se oye un curso después del ritmo simple.
+      // El compás compuesto y el tresillo, de 2.º como en la programación de Elda
+      // (adr/0176), delante de lo que los oye y los lee: así su Úsalo es ese oído.
+      theory('e3-compuesto', 'Tresillo, swing y compás compuesto', 'compuesto', LM_RITMO),
+      // El otro dictado, junto al melódico: lo que se sale del pulso. La síncopa se
+      // explica en 1.º y el compuesto justo antes; aquí se oyen.
       ear('e2-oido-sincopa', 'Síncopa, tresillo y 6/8, de oído', 'syncopation', LM_AUDICION),
       practica('e2-leer-ritmo', 'Leer un ritmo: síncopa, tresillo y 6/8', 'leer-ritmo'),
       theory('e2-motivo-y-frase', 'Motivo y frase', 'motivoYFrase', LM_TEORIA),
@@ -391,12 +394,14 @@ export const COURSES: readonly Course[] = [
     year: 3,
     title: 'El modo menor y otras escalas',
     summary:
-      'Las tres escalas menores, los intervalos aumentados y disminuidos, la cromática, las pentatónicas y el blues, las formas clásicas, las siete claves y leer en do en tercera, y cantar y escribir hasta con dos alteraciones.',
+      'Las escalas menores y la dórica, los intervalos aumentados y disminuidos, la cromática, las pentatónicas y el blues, las formas clásicas, las siete claves y leer en do en tercera, y cantar y escribir hasta con dos alteraciones.',
     // Cada escala se toca detrás de su teoría: las tres menores detrás de
     // `e3-menores`, y las pentatónicas y el blues detrás de `e4-escalas`, que
     // necesita la relativa y por eso no puede ir antes que las menores.
     units: [
-      theory('e3-menores', 'Las tres escalas menores', 'escalasMenores', LM_TEORIA),
+      // La dórica va al final de su lección, como en Elda (adr/0176); se toca en
+      // 1.º del Profesional, con los modos (`p5-dorico`).
+      theory('e3-menores', 'Las escalas menores y la dórica', 'escalasMenores', LM_TEORIA),
       play('e2-menor', 'La escala menor natural', 'naturalMinor'),
       play('p6-armonica', 'La escala menor armónica, la de la sensible', 'harmonicMinor'),
       play('e3-melodica', 'La escala menor melódica, subiendo', 'melodicMinor'),

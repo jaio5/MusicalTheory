@@ -15,6 +15,7 @@ import {
   type Unit,
 } from './curriculum';
 import { LESSONS } from './lessons';
+import { companeras } from './ejercicios/generar';
 
 /**
  * Lo que tiene que cumplir el temario aunque se reordene.
@@ -377,6 +378,13 @@ describe('el temario', () => {
         expect(puesto(oido), `${oido} detrás de ${id}`).toBeGreaterThan(puesto(id));
       }
     }
+    // El compás compuesto y el tresillo, en 2.º como en Elda (adr/0176), y
+    // delante de su oído y de su lectura: son su Úsalo.
+    expect(findUnit('e3-compuesto')!.course.id).toBe('elemental-2');
+    expect(companeras(findUnit('e3-compuesto')!.unit).map((unit) => unit.id)).toEqual([
+      'e2-oido-sincopa',
+      'e2-leer-ritmo',
+    ]);
     // El ritmo simple, en el primer curso; lo que se sale del pulso, uno más tarde.
     expect(findUnit('e1-oido-ritmo')!.course.id).toBe('elemental-1');
     expect(findUnit('e2-oido-sincopa')!.course.id).toBe('elemental-2');

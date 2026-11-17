@@ -70,14 +70,17 @@ y **teoría**. Son las cuatro destrezas de `curriculum.ts`.
 La programación numera las octavas a la franco-belga: Do3 es el Do central (clave de
 sol de Mi2 a Do5, clave de fa de Do2 a Do3).
 
-**Contraste con la aplicación** (a revisar con quien lleve el temario, no corregido):
+**Contraste con la aplicación** (revisado el 17-11-2026, adr/0176):
 
-- La aplicación pone en 1.º de Elemental «tresillo y compás compuesto»; en Elda el
-  6/8 y el tresillo son de 2.º.
-- La aplicación tiene las menores en 3.º, como Elda. Elda añade la **mixta** y la
-  **dórica**; la aplicación enseña natural, armónica y melódica.
-- La aplicación pone los ornamentos en 2.º de Profesional; Elda los tiene en 1.º de
-  EP (apoyatura, mordente de una y dos notas, grupeto de tres y cuatro notas, trino).
+- El compás compuesto y el tresillo (`e3-compuesto`) están ya en 2.º, como en Elda;
+  pero el compás de 1.º (`e1-ritmo`) aún pregunta el 6/8, porque cambiar esa
+  pregunta lo impide el candado del repaso (adr/0173): **pendiente**.
+- Las menores están en 3.º, como en Elda, con la **dórica** al final de su lección,
+  explicada como modo. La **mixta** no está: Elda no la define y no hay fuente
+  comprobada.
+- Los ornamentos siguen en 2.º de Profesional; Elda los tiene en 1.º de EP
+  (apoyatura, mordente de una y dos notas, grupeto de tres y cuatro notas, trino).
+  Moverlos deja 2.º sin unidad de teoría (adr/0169): **pendiente**.
 
 ## Lo que pide la prueba de acceso a 1.º EP (el final del Elemental)
 
