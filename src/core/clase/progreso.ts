@@ -6,7 +6,7 @@
  * tienen a alguien dentro. No hay «quién va primero», ni media de la clase al lado
  * de un alumno, ni XP ni racha, que son de cada uno. La comparación entre alumnos,
  * si el profesor la quiere, vive en su CSV y en su cuaderno, no en la pantalla
- * ([adr/0171](../../../docs/adr/0171-el-progreso-de-clase-se-cuenta-por-destreza-y-trimestre.md)).
+ * ([adr/0172](../../../docs/adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)).
  *
  * Lenguaje Musical se cuenta por sus cuatro destrezas; Armonía, Análisis y
  * Guitarra, que no las tienen, por asignatura. Las dos cosas salen de la propia

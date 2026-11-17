@@ -16,7 +16,7 @@
  * tablas van como `es-del-alumno` y no salen en el del profesor, que las administra
  * pero no son suyas —son del centro, que es el responsable—. El fichero de un
  * alumno lo saca el profesor desde su fila, o el propio alumno, y así el encargado
- * ayuda al centro a contestar un derecho de acceso (RGPD art. 28.3.e, adr/0170).
+ * ayuda al centro a contestar un derecho de acceso (RGPD art. 28.3.e, adr/0172).
  *
  * **Y no se dan los secretos, ni siquiera cifrados.** La contraseña cifrada y la
  * huella de un vale no le sirven de nada a quien los pide, y en un fichero que se

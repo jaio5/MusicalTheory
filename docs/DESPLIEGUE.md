@@ -110,7 +110,7 @@ así no pide pasarela.
      agosto de 2026), nunca en un servidor público.
 4. **Las migraciones, antes de arrancar la versión nueva**:
    `DATABASE_URL=… pnpm db:migrate` desde tu equipo, o el contenedor `migraciones` de
-   compose. _Las nueve (0000 a 0008) las aplica a un Postgres 17 de verdad el trabajo
+   compose. _Las diez (0000 a 0009) las aplica a un Postgres 17 de verdad el trabajo
    `postgres` de la integración continua; la 0006 —la analítica y la edad declarada—
    y la 0007 —el techo de gasto y el plazo de gracia— no se han aplicado a mano a una
    base con datos._
@@ -178,7 +178,7 @@ NODE_EXTRA_CA_CERTS=./caddy-raiz.crt pnpm humo https://localhost
 docker compose -p caos-ensayo --env-file .env.ensayo -f compose.yml -f compose.produccion.yml down -v
 ```
 
-El 15 de octubre de 2026 salió entero: las migraciones de la 0000 a la 0008 contra
+El 15 de octubre de 2026 salió entero: las migraciones de la 0000 a la 0008 (entonces eran nueve; hoy son diez, con la 0009 de las tablas del modo clase) contra
 un Postgres 17 con el rol `caos_app`, `humo` en verde (páginas, cabeceras,
 compresión zstd, la subida a https, el 3000 cerrado y un registro que se borra),
 el registro a 429 en el sexto intento aunque cada uno traiga otro

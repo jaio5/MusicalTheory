@@ -5,7 +5,7 @@
  * que se escribe. Viven en `core/` porque los leen las dos mitades: el servidor
  * los hace cumplir y la pantalla los dice antes de que se choque con ellos. El
  * diseño entero, en
- * [adr/0170](../../../docs/adr/0170-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md).
+ * [adr/0172](../../../docs/adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md).
  */
 
 /** Clases por profesor. Lo normal son unos seis grupos; con doce hay margen. */

@@ -4,7 +4,7 @@
  *
  * Aquí solo vive la forma. Cómo se guarda —su huella con HMAC y `AUTH_SECRET`,
  * nunca el PIN— es cosa de `server/`, y el porqué está en
- * [adr/0170](../../../docs/adr/0170-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md).
+ * [adr/0172](../../../docs/adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md).
  */
 
 /** Cifras del PIN. Con cuatro y treinta intentos al día, un compañero lo saca en unos cinco meses. */

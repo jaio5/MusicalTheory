@@ -4,7 +4,7 @@
  * Igual que `core/music` y `core/billing`, las capas de arriba importan de aquí y
  * no de los ficheros sueltos. **Cada export va nombrado**, como el índice de
  * `salidas`: así se ve de un vistazo qué ofrece el modo clase, y un export nuevo
- * es una decisión y no un accidente. El diseño, en adr/0170 y adr/0171.
+ * es una decisión y no un accidente. El diseño, en adr/0172.
  */
 
 export {

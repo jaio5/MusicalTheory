@@ -25,10 +25,23 @@ src/
 
 ### `core/`
 
-Tres carpetas: `core/music/` con la teoría, `core/instrument/` con la guitarra
-—afinación, trastes, qué nota da cada posición— y `core/billing/` con los planes.
+Cuatro carpetas: `core/music/` con la teoría, `core/instrument/` con la guitarra
+—afinación, trastes, qué nota da cada posición, la tablatura y el capo—,
+`core/billing/` con los planes y `core/clase/` con el modo clase (un profesor, sus
+clases y sus alumnos sin correo; [adr/0172](./adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)).
 El instrumento acabó aquí por la regla 3: lo necesitan el afinador y el mástil,
 que son features distintos.
+
+**La teoría ya no ignora el mástil**, y conviene decirlo: `core/music` importa de
+`core/instrument` en `acorde-escrito.ts` (los tipos de la tablatura y del
+rasgueo), `glossary.ts` y `lecciones/forma-y-guitarra.ts` (`STANDARD_TUNING`), y
+`core/instrument` importa a su vez de `core/music` (notas, círculo de quintas,
+tonalidades). Son dos carpetas que se conocen, y lo que evita el ciclo es que sea
+fichero a fichero: por eso `capoEnSuSitio` vive en `song.ts` y no en el
+instrumento, porque `arrangement.ts` no puede importar de allí. El resto
+de la teoría sigue sin saber de cuerdas
+([adr/0012](./adr/0012-un-instrumento-por-ahora.md) cuenta lo que se midió al
+principio y lo que ha crecido).
 
 `core/billing/` es la tabla de qué incluye cada plan, y está en el dominio porque
 la consultan las dos orillas: el navegador para pintar un candado y el servidor
@@ -37,9 +50,9 @@ la pantalla enseñe abierto lo que la ruta va a cerrar. La única flecha entre l
 dos mitades del dominio va de `billing/` a `music/` —los planes saben qué es un
 grado— y nunca al revés: la teoría musical no cambia según lo que pagues.
 
-Sueltos en la raíz de `core/` hay tres ficheros que no son dominio musical pero
-cumplen la misma regla —TypeScript y nada más—: `parse.ts`, `ai-errors.ts` y
-`estado-observable.ts`. El último es la lista de apuntados que usan el micrófono
+Sueltos en la raíz de `core/` hay ficheros que no son dominio musical pero
+cumplen la misma regla —TypeScript y nada más—: `parse.ts`, `ai-errors.ts`,
+`cifras.ts`, `marca.ts`, `wav.ts` y `estado-observable.ts`, entre otros. El último es la lista de apuntados que usan el micrófono
 de `audio/`, el de `media/`, la grabadora y los dos motores de análisis; estaba
 escrita cinco veces, y es un `Set` con un valor, así que no tiene por qué vivir
 donde se usa.

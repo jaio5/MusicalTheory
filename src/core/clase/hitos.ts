@@ -7,7 +7,7 @@
  * lo hace el servidor al fundir lo que sube un alumno: compara el avance de antes
  * con el de después, y cada lección que aparece es un hito con **el día del
  * servidor**, no el del navegador, que lo pone quien quiere
- * ([adr/0171](../../../docs/adr/0171-el-progreso-de-clase-se-cuenta-por-destreza-y-trimestre.md)).
+ * ([adr/0172](../../../docs/adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)).
  */
 
 import { LECCIONES_POR_UNIDAD, UNIT_ORDER, type Progress } from '../music';

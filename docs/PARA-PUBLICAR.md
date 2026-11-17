@@ -269,10 +269,16 @@ de ahí no es técnico y **es requisito para abrir**:
   (solo medir, solo para el editor, datos anónimos, trece meses de vida), que es más
   de lo que decía adr/0110; preguntar sigue siendo lo seguro, y cambiarlo es una
   decisión con su ADR.
-- **Las migraciones 0006, 0007 y 0008** —la analítica y la edad declarada; el techo
-  de gasto y el plazo de gracia; el correo confirmado— se aplican en los tests y en el Postgres de la integración
+- **Las migraciones 0006 a 0009** —la analítica y la edad declarada; el techo
+  de gasto y el plazo de gracia; el correo confirmado; las tablas del modo clase—
+  se aplican en los tests y en el Postgres de la integración
   continua, pero ninguna se ha aplicado a una base con datos de verdad: la primera
   vez es al desplegar.
+- **El modo clase no se abre sin su papeleo.** Sus alumnos son menores sin cuenta y
+  el centro es el responsable ([adr/0172](./adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)):
+  hace falta el contrato de encargo con cada centro y que
+  [REGISTRO-DE-TRATAMIENTOS.md](./REGISTRO-DE-TRATAMIENTOS.md) cuente esos
+  tratamientos, que hoy no están. Además faltan las rutas y las pantallas.
 
 ## Lo que pedirá cobrar, además de Stripe
 

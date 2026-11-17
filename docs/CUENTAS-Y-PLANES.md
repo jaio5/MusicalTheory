@@ -522,8 +522,8 @@ pierde nada, y salir tampoco borra nada: el avance local se queda donde está.
 
 ## Qué se guarda de quien entra
 
-Lo de las cuentas está en ocho tablas, y la analítica en tres más
-(`src/server/db/schema.ts`):
+Lo de las cuentas está en ocho tablas, la analítica en tres más y el modo clase en
+otras siete: dieciocho en total (`src/server/db/schema.ts`):
 
 - **`users`**: correo en minúsculas, nombre si lo ha dicho, la contraseña cifrada,
   el plan, **cuándo declaró tener 14 años o más** —nulo en las cuentas de antes de
@@ -571,6 +571,24 @@ cuenta sino de cómo se usa la aplicación:
   borran a los trece meses, y los de una cuenta **al borrarla**: el seudónimo no
   cuelga de `users` con una clave foránea, así que lo borra a mano la ruta de borrar
   la cuenta.
+
+Y el modo clase ([adr/0172](./adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)),
+que **no es de las cuentas**: sus alumnos no son filas de `users`, no tienen correo,
+edad ni nombre real, y el responsable de sus datos es el centro. Hay tablas y
+dominio; las rutas y las pantallas no existen todavía:
+
+- **`clases`**: las de un profesor, con su nombre, su código —en claro, que no es el
+  secreto—, el curso que propone, las cuatro fechas del año escolar y cuándo se
+  archivó (se borra a los noventa días).
+- **`alumnos_de_clase`**: el alias que puso el profesor y **la huella del PIN**,
+  un HMAC con `AUTH_SECRET`, nunca el PIN.
+- **`avance_de_alumno`**: el mismo documento que `progress`, uno por alumno.
+- **`hitos_de_alumno`**: qué lección terminó y qué día —el del servidor—, para
+  contar por trimestre.
+- **`tareas`** y **`tareas_para`**: qué unidades o qué simulacro, entre qué fechas y
+  para quién. Sin campo de texto.
+- **`simulacros_de_alumno`**: la nota por destreza de un simulacro **mandado como
+  tarea**; por su cuenta, el simulacro no guarda nada.
 
 **Ni una muestra de audio.** Eso no sale del equipo, y las
 cuentas no han cambiado eso: lo que viaja del progreso son identificadores de
@@ -679,7 +697,7 @@ de avances, la cola de repaso, el punto de partida, las tarjetas de plan y la ve
 de pago tienen tests.
 
 **El camino con base de datos de verdad ya está andado**, con el Postgres de
-`compose.yml` (1 de agosto de 2026): se crean las tablas de entonces (hoy son once), se registra una cuenta
+`compose.yml` (1 de agosto de 2026): se crean las tablas de entonces (hoy son dieciocho, con las del modo clase), se registra una cuenta
 —y el correo se normaliza, y el repetido da 409—, se entra y se rechaza la contraseña
 equivocada, se cambia el nombre y la contraseña —y con la vieja ya no se entra—, se
 sube de plan, el avance se fusiona sin perder nada al mandar menos del que hay, y el

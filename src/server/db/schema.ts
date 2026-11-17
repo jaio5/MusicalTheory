@@ -13,7 +13,7 @@
  * **El modo clase** (al final del fichero) guarda las clases de un profesor, sus
  * alumnos —sin correo, sin edad y sin nombre real—, su avance, cuándo terminaron
  * cada lección y las tareas. Está cerrado salvo `CLASES=1`
- * ([adr/0170](../../../docs/adr/0170-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)).
+ * ([adr/0172](../../../docs/adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)).
  *
  * **Nada de audio, aquí tampoco.** Lo que se guarda del progreso son
  * identificadores de unidad, números y fechas; lo que se guarda de una canción
