@@ -36,7 +36,9 @@ import {
   vincularSesion,
 } from '../contratos';
 import {
+  anotarFallo,
   apuntarPendiente,
+  pasarADeuda,
   quienEsperaReembolso,
   quitarPendiente,
   reclamarReembolso,
@@ -46,6 +48,7 @@ import {
 } from '../reembolsos';
 import { soltarSuscripcion, suscripcionDe } from '../users';
 
+import { avisarDeLaDeuda } from './aviso-de-deuda';
 import type { Billing, Desistimiento, EstadoDeLaSuscripcion, StartResult } from './port';
 import { devolverLoNoUsado, type Motivo } from './reembolso';
 import {
@@ -317,14 +320,52 @@ export function suscripcionDeLaFactura(factura: unknown): string | null {
   return cadena(objeto(padre['subscription_details'])?.['subscription']);
 }
 
+/** Lo que se sabe de una suscripción después de intentar cortarla. */
+type Cortada =
+  /** Ya no cobra. `terminoEl` es cuándo dejó de hacerlo según Stripe, si lo dice. */
+  | { readonly kind: 'cortada'; readonly terminoEl: Date | null }
+  /** Sigue viva, o no se sabe: puede que el corte haya llegado y la respuesta no. */
+  | { readonly kind: 'sin-saber' };
+
+/**
+ * Corta una suscripción en Stripe ya, sin esperar al final del periodo, **y si
+ * la respuesta no es un sí, pregunta cómo ha quedado**.
+ *
+ * Cortar es idempotente: un 404 es que ya no existía, y cortar una ya cortada no
+ * cobra nada. Pero un fallo de la respuesta no dice que el corte no se haya hecho:
+ * un tiempo agotado (`TIEMPO_MAXIMO_DE_STRIPE_MS`) o un 5xx pueden llegar con
+ * Stripe habiéndolo hecho, y tomarlo por un no perdía la devolución —se borraba lo
+ * apuntado y el aviso de baja ya no encontraba a quién devolver—. Así que se
+ * consulta (`GET`): cancelada o caducada es cortada; viva, o sin respuesta, no se
+ * sabe. Qué contesta Stripe al cortar una ya cortada **no se ha visto**
+ * (`docs/PARA-PUBLICAR.md`); con la consulta detrás da igual cómo conteste.
+ */
+async function cortar(id: string): Promise<Cortada> {
+  const ruta = `/subscriptions/${encodeURIComponent(id)}`;
+  const cancelada = await stripeFetch(ruta, {}, 'DELETE');
+  if (cancelada?.status === 404) {
+    return { kind: 'cortada', terminoEl: null };
+  }
+  if (bien(cancelada)) {
+    return { kind: 'cortada', terminoEl: fechaDe(cancelada.body['ended_at']) };
+  }
+  const leida = await stripeGet(ruta);
+  if (leida?.status === 404) {
+    return { kind: 'cortada', terminoEl: null };
+  }
+  return bien(leida) && terminada(leida.body['status'])
+    ? { kind: 'cortada', terminoEl: fechaDe(leida.body['ended_at']) }
+    : { kind: 'sin-saber' };
+}
+
 /**
  * Cancela una suscripción en Stripe ya, sin esperar al final del periodo.
  *
- * Dice si ha dejado de cobrar: un 404 también, que es que ya no existía.
+ * Dice si ha dejado de cobrar: un 404 también, que es que ya no existía, y una que
+ * contestó mal y Stripe dice cancelada (`cortar`).
  */
 export async function cancelarEnStripe(id: string): Promise<boolean> {
-  const cancelada = await stripeFetch(`/subscriptions/${encodeURIComponent(id)}`, {}, 'DELETE');
-  return cancelada?.status === 404 || bien(cancelada);
+  return (await cortar(id)).kind === 'cortada';
 }
 
 /**
@@ -392,40 +433,113 @@ function cuandoSeCancela(suscripcion: Record<string, unknown>): Date | null {
   );
 }
 
+/**
+ * Cuántas veces puede fallar una devolución antes de que borrar la cuenta la
+ * borre igualmente y lo debido pase a devolverse a mano (adr/0183).
+ *
+ * Tres, contando cada intento por cualquier camino —borrar, desistir, el aviso de
+ * baja de Stripe—: un fallo de red se cura en el siguiente; lo que falla tres
+ * veces suele ser lo que no se cura solo, una disputa abierta o un medio de pago
+ * que no admite devoluciones. Y retener el borrado para siempre por eso choca con
+ * el RGPD art. 17 (`docs/LEGAL-PARA-REVISAR.md`, pregunta 14).
+ */
+export const INTENTOS_ANTES_DE_DEBERLA = 3;
+
 /** Lo que sale de cortar y devolver. */
 type Corte =
-  /** Nada se debe: lo que había que cortar está cortado y lo debido, devuelto. */
-  | { readonly kind: 'hecho'; readonly devuelto: number }
+  /**
+   * Nada se debe: lo que había que cortar está cortado y lo debido, devuelto. Con
+   * `aMano`, lo que no salía ha pasado a `devoluciones_debidas` (adr/0183).
+   */
+  | { readonly kind: 'hecho'; readonly devuelto: number; readonly aMano?: true }
   /** Cortada, y la devolución no ha salido: queda apuntada. */
   | { readonly kind: 'pendiente' }
   /** Otra petición de esta cuenta está devolviendo. No se ha tocado nada. */
   | { readonly kind: 'en-curso' }
-  /** No se ha cortado nada nuevo: la base o Stripe no contestan. */
-  | { readonly kind: 'error' };
+  /** La suscripción que se pedía cortar no se ha tocado: la base o Stripe no contestan. */
+  | { readonly kind: 'error' }
+  /**
+   * **Puede que esté cortada**: Stripe no ha dicho que sí. Lo apuntado se queda,
+   * para que el reintento —o el aviso de baja— corte y devuelva, y quien llama no
+   * deshace lo que dependía de no haber cortado.
+   */
+  | { readonly kind: 'sin-saber' };
+
+/** Lo que pasa al intentar saldar lo apuntado. */
+type Saldo =
+  | { readonly kind: 'hecho'; readonly devuelto: number; readonly aMano: boolean }
+  | { readonly kind: 'pendiente' }
+  | { readonly kind: 'sin-cortar' };
 
 /**
- * Devuelve lo que se debía; nulo si Stripe no lo ha dejado, y entonces sigue
- * apuntado. Con la fecha del corte y no la de hoy: es la misma cuenta que se
- * hizo al cortar, y el reintento no pierde los días que tarde.
+ * **Corta y devuelve lo apuntado**, con la fecha en que Stripe dice que terminó —o
+ * la del apunte, si no lo dice— y el motivo apuntado, el mismo en cada reintento.
+ *
+ * **Corta siempre**, también lo que ya se había cortado. Si la función murió entre
+ * apuntar y cortar, o el corte falló sin saberse, lo apuntado podía ser de una
+ * suscripción viva: el reintento devolvía, se borraba la cuenta y Stripe seguía
+ * cobrando. Cortar es idempotente (`cortar`). Si no se sabe si ha quedado cortada,
+ * no se devuelve nada y lo apuntado se queda.
+ *
+ * La fecha de Stripe y no la del apunte porque una suscripción que siguió viva
+ * tras un corte fallido la ha disfrutado quien paga hasta que de verdad se cortó.
+ *
+ * Si la devolución no sale se cuenta el intento; con `aMano` y llegados a
+ * `INTENTOS_ANTES_DE_DEBERLA`, lo que falta pasa a `devoluciones_debidas` y se avisa
+ * al titular (adr/0183).
  */
-async function devolverLoDebido(
+async function cortarYSaldar(
   userId: string,
-  pendiente: Pendiente,
+  debida: Pendiente,
   motivo: Motivo,
-): Promise<number | null> {
-  const devuelto = await devolverLoNoUsado({
-    suscripcion: pendiente.suscripcion,
-    ahora: pendiente.al,
-    motivo,
-  });
-  if (devuelto.kind !== 'ok') {
+  aMano: { readonly cliente: string | null } | null,
+): Promise<Saldo> {
+  const corte = await cortar(debida.suscripcion);
+  if (corte.kind !== 'cortada') {
     console.warn(
-      `[cobro] la cuenta ${userId} tiene ${pendiente.suscripcion} cortada y la devolución no ha salido: queda apuntada para reintentarla (docs/PARA-PUBLICAR.md).`,
+      `[cobro] la cuenta ${userId} tiene apuntada ${debida.suscripcion} y Stripe no dice que esté cortada: no se devuelve nada y queda apuntada.`,
     );
-    return null;
+    return { kind: 'sin-cortar' };
   }
-  await quitarPendiente(userId);
-  return devuelto.devuelto;
+  const cortadaEl = corte.terminoEl ?? debida.al;
+  const porQue = debida.motivo ?? motivo;
+  const devuelto = await devolverLoNoUsado({
+    suscripcion: debida.suscripcion,
+    ahora: cortadaEl,
+    motivo: porQue,
+  });
+  if (devuelto.kind === 'ok') {
+    if (!(await quitarPendiente(userId))) {
+      console.warn(
+        `[cobro] la cuenta ${userId} ya tiene devuelto lo de ${debida.suscripcion} y no se ha podido borrar lo apuntado: el reintento no vuelve a devolver, solo vuelve a consultar.`,
+      );
+    }
+    return { kind: 'hecho', devuelto: devuelto.devuelto, aMano: false };
+  }
+  const intentos = await anotarFallo(userId);
+  console.warn(
+    `[cobro] la cuenta ${userId} tiene ${debida.suscripcion} cortada y la devolución no ha salido (intento ${intentos ?? 'sin contar'}): queda apuntada para reintentarla (docs/PARA-PUBLICAR.md).`,
+  );
+  if (aMano === null || intentos === null || intentos < INTENTOS_ANTES_DE_DEBERLA) {
+    return { kind: 'pendiente' };
+  }
+  const deudas = devuelto.sinDevolver.map((falta) => ({
+    ...falta,
+    cliente: aMano.cliente,
+    suscripcion: debida.suscripcion,
+    motivo: porQue,
+    cortadaEl,
+  }));
+  if (!(await pasarADeuda(userId, deudas))) {
+    return { kind: 'pendiente' };
+  }
+  await avisarDeLaDeuda(deudas);
+  return { kind: 'hecho', devuelto: 0, aMano: true };
+}
+
+/** El corte hecho, con `aMano` solo si algo ha pasado a devolverse a mano. */
+function hecho(devuelto: number, aMano: boolean): Corte {
+  return aMano ? { kind: 'hecho', devuelto, aMano: true } : { kind: 'hecho', devuelto };
 }
 
 /**
@@ -433,21 +547,27 @@ async function devolverLoDebido(
  *
  * 1. Se reclama el candado de la cuenta (`reclamarReembolso`): desistir y borrar a
  *    la vez, o dos pestañas, no devuelven dos veces. Lo que se lee de la base se
- *    lee ya con él.
- * 2. Si se debía una devolución de antes, se salda.
- * 3. Si hay suscripción que cortar, se apunta lo que se va a deber, se corta y se
- *    devuelve. **Cortar va antes**: al revés, una devolución hecha con un corte
- *    fallido dejaba la suscripción cobrando lo que se acababa de devolver. Si no
- *    se puede cortar, se borra lo apuntado y no ha pasado nada; si se corta y no
- *    se puede devolver, queda apuntado.
+ *    lee ya con él, y al acabar se suelta solo si sigue siendo el suyo.
+ * 2. Si se debía una devolución de antes, se corta —otra vez, por si acaso— y se
+ *    salda (`cortarYSaldar`).
+ * 3. Si hay otra suscripción que cortar, se apunta lo que se va a deber, se corta y
+ *    se devuelve. **Cortar va antes**: al revés, una devolución hecha con un corte
+ *    fallido dejaba la suscripción cobrando lo que se acababa de devolver. **Y lo
+ *    apuntado no se borra si el corte no dice que sí**: puede haberse hecho, y sin
+ *    lo apuntado el aviso de baja no encontraba a quién devolver.
+ *
+ * `aMano` lo pasa solo borrar la cuenta: es el único camino que, tras
+ * `INTENTOS_ANTES_DE_DEBERLA`, deja de esperar a la devolución (adr/0183).
  */
 async function cortarYDevolver(input: {
   readonly userId: string;
   readonly suscripcion: string | null;
   readonly ahora: Date;
   readonly motivo: Motivo;
+  readonly aMano?: { readonly cliente: string | null };
 }): Promise<Corte> {
   const { userId, ahora, motivo } = input;
+  const aMano = input.aMano ?? null;
   const candado = await reclamarReembolso(userId, ahora);
   if (candado !== true) {
     return candado === null ? { kind: 'error' } : { kind: 'en-curso' };
@@ -457,32 +577,44 @@ async function cortarYDevolver(input: {
     if (debida === 'error') {
       return { kind: 'error' };
     }
-    const suscripcion = input.suscripcion === debida?.suscripcion ? null : input.suscripcion;
     let devuelto = 0;
+    let algoAMano = false;
     if (debida !== null) {
-      const saldado = await devolverLoDebido(userId, debida, motivo);
-      if (saldado === null) {
+      // Si es la misma que se pide cortar —o no se pide ninguna—, saldarla es todo.
+      const esTodo = input.suscripcion === null || input.suscripcion === debida.suscripcion;
+      const saldado = await cortarYSaldar(userId, debida, motivo, aMano);
+      if (saldado.kind !== 'hecho') {
         // Con otra suscripción viva por cortar, `pendiente` haría que quien llama
         // bajara la cuenta con ella cobrando: es un error, y no se ha cortado nada.
-        return suscripcion === null ? { kind: 'pendiente' } : { kind: 'error' };
+        if (!esTodo) {
+          return { kind: 'error' };
+        }
+        return saldado.kind === 'pendiente' ? { kind: 'pendiente' } : { kind: 'sin-saber' };
       }
-      devuelto += saldado;
+      if (esTodo) {
+        return hecho(saldado.devuelto, saldado.aMano);
+      }
+      devuelto = saldado.devuelto;
+      algoAMano = saldado.aMano;
     }
-    if (suscripcion === null) {
-      return { kind: 'hecho', devuelto };
+    if (input.suscripcion === null) {
+      return hecho(devuelto, algoAMano);
     }
-    const pendiente = { suscripcion, al: ahora };
+    const pendiente = { suscripcion: input.suscripcion, al: ahora, motivo };
     if (!(await apuntarPendiente(userId, pendiente))) {
       return { kind: 'error' };
     }
-    if (!(await cancelarEnStripe(suscripcion))) {
-      await quitarPendiente(userId);
-      return { kind: 'error' };
+    const saldado = await cortarYSaldar(userId, { ...pendiente, intentos: 0 }, motivo, aMano);
+    switch (saldado.kind) {
+      case 'sin-cortar':
+        return { kind: 'sin-saber' };
+      case 'pendiente':
+        return { kind: 'pendiente' };
+      default:
+        return hecho(devuelto + saldado.devuelto, algoAMano || saldado.aMano);
     }
-    const hecho = await devolverLoDebido(userId, pendiente, motivo);
-    return hecho === null ? { kind: 'pendiente' } : { kind: 'hecho', devuelto: devuelto + hecho };
   } finally {
-    await soltarReembolso(userId);
+    await soltarReembolso(userId, ahora);
   }
 }
 
@@ -653,17 +785,20 @@ export const StripeBilling: Billing = {
    * **Al borrar la cuenta: se corta, se devuelve lo no usado y se baja el plan**
    * (adr/0178), con `cortarYDevolver`. Si lo que falla es la devolución, la
    * suscripción ya no cobra y lo debido queda apuntado: se contesta
-   * `devolucionPendiente` y la cuenta no se borra hasta que salga.
+   * `devolucionPendiente` y la cuenta no se borra todavía. **A los
+   * `INTENTOS_ANTES_DE_DEBERLA` se borra igualmente**: lo debido pasa a
+   * `devoluciones_debidas` para devolverlo a mano, y se contesta
+   * `devolucionAMano` (adr/0183).
    *
    * Antes cortaba sin devolver nada, y quien pagaba el año y se iba en febrero
    * perdía diez meses: la «pérdida de las cantidades abonadas por adelantado» del
    * TRLGDCU art. 62.3.
    */
-  async cancel({
-    userId,
-  }: {
-    userId: string;
-  }): Promise<{ readonly ok: boolean; readonly devolucionPendiente?: true }> {
+  async cancel({ userId }: { userId: string }): Promise<{
+    readonly ok: boolean;
+    readonly devolucionPendiente?: true;
+    readonly devolucionAMano?: true;
+  }> {
     const cuenta = await suscripcionDe(userId);
     if (cuenta === null) {
       return { ok: false };
@@ -673,14 +808,18 @@ export const StripeBilling: Billing = {
       suscripcion: cuenta.subscriptionId,
       ahora: new Date(),
       motivo: 'baja',
+      aMano: { cliente: cuenta.customerId },
     });
-    if (corte.kind === 'en-curso' || corte.kind === 'error') {
+    if (corte.kind !== 'hecho' && corte.kind !== 'pendiente') {
       return { ok: false };
     }
     // **Primero se para el cobro, y solo luego se baja el plan**: llegados aquí la
-    // suscripción ya no cobra, con la devolución hecha o apuntada.
+    // suscripción ya no cobra, con la devolución hecha, apuntada o debida a mano.
     const soltada = (await soltarSuscripcion(userId)) === 'ok';
-    return corte.kind === 'pendiente' ? { ok: false, devolucionPendiente: true } : { ok: soltada };
+    if (corte.kind === 'pendiente') {
+      return { ok: false, devolucionPendiente: true };
+    }
+    return corte.aMano === true ? { ok: soltada, devolucionAMano: true } : { ok: soltada };
   },
 
   /**
@@ -749,6 +888,13 @@ export const StripeBilling: Billing = {
    *
    * Una devolución que se debía de antes se salda aquí también, aunque la
    * suscripción ya no esté: es quien vuelve a pulsar tras el error.
+   *
+   * **Si no se sabe si se ha cortado, el desistimiento no se desmarca**: puede que
+   * Stripe sí cortara, y desmarcarlo dejaba a quien vuelve a pulsar con
+   * `fuera-de-plazo` y sin devolución. Lo apuntado de esa suscripción es lo que
+   * dice que hay un corte a medias —de desistir o de borrar la cuenta, que
+   * devuelven lo mismo—, y al volver a pulsar se termina aunque el contrato ya
+   * figure como desistido.
    */
   async desistir({ userId }: { userId: string }): Promise<Desistimiento> {
     const ahora = new Date();
@@ -763,12 +909,21 @@ export const StripeBilling: Billing = {
     if (contrato === 'error') {
       return { kind: 'error' };
     }
+    let marcado: string | null = null;
     if (contrato === null) {
-      return { kind: 'fuera-de-plazo' };
-    }
-    const reclamado = await reclamarDesistimiento(contrato.id, ahora);
-    if (reclamado !== true) {
-      return reclamado === null ? { kind: 'error' } : { kind: 'fuera-de-plazo' };
+      const debida = await reembolsoPendiente(userId);
+      if (debida === 'error') {
+        return { kind: 'error' };
+      }
+      if (debida?.suscripcion !== cuenta.subscriptionId) {
+        return { kind: 'fuera-de-plazo' };
+      }
+    } else {
+      const reclamado = await reclamarDesistimiento(contrato.id, ahora);
+      if (reclamado !== true) {
+        return reclamado === null ? { kind: 'error' } : { kind: 'fuera-de-plazo' };
+      }
+      marcado = contrato.id;
     }
 
     const corte = await cortarYDevolver({
@@ -777,8 +932,11 @@ export const StripeBilling: Billing = {
       ahora,
       motivo: 'desistimiento',
     });
-    if (corte.kind === 'en-curso' || corte.kind === 'error') {
-      await soltarDesistimiento(contrato.id);
+    if (corte.kind === 'en-curso' || corte.kind === 'error' || corte.kind === 'sin-saber') {
+      // Solo se desmarca lo que esta petición marcó, y solo si seguro que no cortó.
+      if (marcado !== null && corte.kind !== 'sin-saber') {
+        await soltarDesistimiento(marcado);
+      }
       return { kind: 'error' };
     }
     // Si la fila no se escribe, el aviso de baja de Stripe la escribirá: la

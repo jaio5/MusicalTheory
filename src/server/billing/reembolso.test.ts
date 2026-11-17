@@ -104,7 +104,7 @@ describe('lo que se devuelve', () => {
     expect(cuerpo.get('payment_intent')).toBe('pi_1');
     expect(cuerpo.get('amount')).toBe('415');
     expect(cuerpo.get('metadata[motivo]')).toBe('desistimiento');
-    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('reembolso-pi_1-0');
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('reembolso-pi_1-0-0');
     // Las facturas, de esa suscripción y solo las cobradas.
     const facturasUrl = new URL(fetchFalso.mock.calls[0]![0] as string);
     expect(facturasUrl.searchParams.get('subscription')).toBe('sub_1');
@@ -148,6 +148,19 @@ describe('lo que se devuelve', () => {
     );
   });
 
+  /**
+   * **Una respuesta guardada no se repite**: con el pago y lo ya devuelto como
+   * clave, un reembolso que pasó a `failed` dejaba lo devuelto igual que antes de
+   * pedirlo, y el siguiente intento llevaba la clave del fallido. Stripe guarda la
+   * respuesta de una clave un día: contestaba la de entonces sin devolver nada.
+   */
+  it('un reembolso fallido de antes cambia la clave, aunque lo devuelto sea el mismo', async () => {
+    reembolsos = [{ amount: 415, status: 'failed' }];
+    await devolverLoNoUsado({ suscripcion: 'sub_1', ahora: AHORA, motivo: 'baja' });
+    const [, init] = peticiones('POST')[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('reembolso-pi_1-0-1');
+  });
+
   it('una factura cuyos días ya pasaron, o sin periodo ni id, no devuelve nada', async () => {
     facturas = [
       factura('in_viejo', INICIO - 30 * DIA, INICIO),
@@ -188,21 +201,68 @@ describe('lo que se devuelve', () => {
   });
 });
 
-describe('si Stripe no contesta, no se sabe', () => {
-  it.each(['/v1/invoices', '/v1/invoice_payments', '/v1/refunds'])('al pedir %s', async (ruta) => {
-    fallaEn = ruta;
+describe('si Stripe no contesta, no se sabe, y se dice qué falta', () => {
+  const TODO = { pago: null, importe: null, moneda: null, fallo: null };
+
+  it('sin las facturas, falta todo', async () => {
+    fallaEn = '/v1/invoices';
     expect(await devolverLoNoUsado({ suscripcion: 'sub_1', ahora: AHORA, motivo: 'baja' })).toEqual(
-      { kind: 'no-se-sabe' },
+      { kind: 'no-se-sabe', sinDevolver: [TODO] },
     );
   });
 
-  it('si el reembolso no sale', async () => {
+  it('sin los pagos de una factura, falta esa, con su moneda', async () => {
+    facturas = [{ ...factura('in_1', INICIO, INICIO + 30 * DIA), currency: 'eur' }];
+    fallaEn = '/v1/invoice_payments';
+    expect(await devolverLoNoUsado({ suscripcion: 'sub_1', ahora: AHORA, motivo: 'baja' })).toEqual(
+      { kind: 'no-se-sabe', sinDevolver: [{ ...TODO, moneda: 'eur' }] },
+    );
+  });
+
+  it('sin lo ya devuelto de un pago, falta ese pago, sin importe', async () => {
+    fallaEn = '/v1/refunds';
+    expect(await devolverLoNoUsado({ suscripcion: 'sub_1', ahora: AHORA, motivo: 'baja' })).toEqual(
+      { kind: 'no-se-sabe', sinDevolver: [{ ...TODO, pago: 'pi_1' }] },
+    );
+  });
+
+  /**
+   * **Un pago que no se deja devolver no para los demás**, y de él se sabe qué
+   * faltaba y por qué: es lo que se apunta para devolverlo a mano si la cuenta se
+   * borra igualmente (adr/0183).
+   */
+  it('si un reembolso no sale, los demás sí, y del que falta se sabe cuánto y por qué', async () => {
+    facturas = [
+      factura('in_1', INICIO, INICIO + 30 * DIA),
+      factura('in_2', INICIO + 15 * DIA, INICIO + 30 * DIA),
+    ];
+    pagos = [{ amount_paid: 499, currency: 'eur', payment: { payment_intent: 'pi_1' } }];
+    const normal = fetchFalso.getMockImplementation()!;
+    fetchFalso.mockImplementation(async (url: string, init: RequestInit) => {
+      const pedido = new URLSearchParams((init.body as string | undefined) ?? '');
+      if (init.method === 'POST' && pedido.get('payment_intent') === 'pi_1') {
+        return contesta({ error: { code: 'charge_disputed', message: 'x' } }, 400);
+      }
+      return normal(url, init);
+    });
+    expect(await devolverLoNoUsado({ suscripcion: 'sub_1', ahora: AHORA, motivo: 'baja' })).toEqual(
+      {
+        kind: 'no-se-sabe',
+        sinDevolver: [{ pago: 'pi_1', importe: 415, moneda: 'eur', fallo: 'charge_disputed' }],
+      },
+    );
+    expect(reembolsos).toEqual([{ amount: 499, status: 'succeeded', pi: 'pi_2' }]);
+  });
+
+  it('un reembolso sin respuesta falta sin código', async () => {
     fetchFalso.mockImplementationOnce(async () => contesta({ object: 'list', data: facturas }));
     fetchFalso.mockImplementationOnce(async () => contesta({ object: 'list', data: pagos }));
     fetchFalso.mockImplementationOnce(async () => contesta({ object: 'list', data: [] }));
-    fetchFalso.mockImplementationOnce(async () => contesta({ error: {} }, 402));
+    fetchFalso.mockImplementationOnce(async () => {
+      throw new DOMException('se ha agotado el tiempo', 'TimeoutError');
+    });
     expect(await devolverLoNoUsado({ suscripcion: 'sub_1', ahora: AHORA, motivo: 'baja' })).toEqual(
-      { kind: 'no-se-sabe' },
+      { kind: 'no-se-sabe', sinDevolver: [{ ...TODO, pago: 'pi_1', importe: 415 }] },
     );
   });
 });

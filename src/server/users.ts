@@ -332,7 +332,8 @@ export type DeleteAccountResult =
   | 'sin-cancelar'
   /**
    * La suscripción está cortada y la devolución de lo no usado no ha salido:
-   * queda apuntada, y no se borra hasta que salga (`reembolsos.ts`).
+   * queda apuntada, y no se borra en este intento. Al tercero fallido, el cobrador
+   * contesta que sí y lo debido pasa a devolverse a mano (adr/0183).
    */
   | 'devolucion-pendiente';
 

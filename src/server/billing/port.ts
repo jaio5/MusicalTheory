@@ -94,12 +94,15 @@ export interface Billing {
    * un plan hasta fin de mes, y lo pagado por adelantado no se pierde.
    *
    * Con `devolucionPendiente`, la suscripción ya está cortada y lo que falla es la
-   * devolución, que queda apuntada para reintentarla: la cuenta no se borra hasta
-   * que salga.
+   * devolución, que queda apuntada para reintentarla: la cuenta no se borra
+   * todavía. Tras unos pocos intentos fallidos se borra igualmente y lo debido
+   * pasa a devolverse a mano: eso es `devolucionAMano` (adr/0183).
    */
-  cancel(input: {
-    userId: string;
-  }): Promise<{ readonly ok: boolean; readonly devolucionPendiente?: true }>;
+  cancel(input: { userId: string }): Promise<{
+    readonly ok: boolean;
+    readonly devolucionPendiente?: true;
+    readonly devolucionAMano?: true;
+  }>;
   /**
    * **Cancelar desde «Cuenta»**: la suscripción sigue hasta el final del periodo
    * pagado y no se renueva (adr/0178). Con `seguir`, se deshace mientras no acabe.

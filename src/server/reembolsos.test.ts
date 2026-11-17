@@ -30,6 +30,7 @@ beforeEach(async () => {
 });
 
 const HOY = new Date('2026-11-17T09:00:00Z');
+const PENDIENTE = { suscripcion: 'sub_1', al: HOY, motivo: 'desistimiento' as const };
 
 async function cuenta(): Promise<string> {
   const creada = await users.createUser({
@@ -78,8 +79,25 @@ describe('el candado', () => {
   it('soltado, se vuelve a poder reclamar', async () => {
     const userId = await cuenta();
     expect(await reembolsos.reclamarReembolso(userId, HOY)).toBe(true);
-    await reembolsos.soltarReembolso(userId);
+    await reembolsos.soltarReembolso(userId, HOY);
     expect(await reembolsos.reclamarReembolso(userId, HOY)).toBe(true);
+  });
+
+  /**
+   * **El candado lo suelta su dueño y nadie más.** Una función que tardó más que la
+   * caducidad ha perdido el candado a manos de otra; al acabar, soltaba a ciegas el
+   * de la otra y dejaba entrar a una tercera con la segunda aún devolviendo.
+   */
+  it('quien lo perdió por caducado no suelta el de quien lo tiene ahora', async () => {
+    const userId = await cuenta();
+    expect(await reembolsos.reclamarReembolso(userId, HOY)).toBe(true);
+    const despues = new Date(HOY.getTime() + reembolsos.CADUCIDAD_DEL_CANDADO_MS + 1000);
+    expect(await reembolsos.reclamarReembolso(userId, despues)).toBe(true);
+
+    await reembolsos.soltarReembolso(userId, HOY);
+    expect(await reembolsos.reclamarReembolso(userId, new Date(despues.getTime() + 1000))).toBe(
+      false,
+    );
   });
 
   it('uno que nadie soltó caduca, y antes no', async () => {
@@ -98,22 +116,49 @@ describe('el candado', () => {
     const userId = await cuenta();
     expect(await sinBase(() => reembolsos.reclamarReembolso(userId, HOY))).toBeNull();
     expect(await sinCuentas(() => reembolsos.reclamarReembolso(userId, HOY))).toBeNull();
-    await expect(sinCuentas(() => reembolsos.soltarReembolso(userId))).resolves.toBeUndefined();
+    await expect(
+      sinCuentas(() => reembolsos.soltarReembolso(userId, HOY)),
+    ).resolves.toBeUndefined();
   });
 });
 
 describe('la devolución que se debe', () => {
-  it('se apunta, se lee, la encuentra el aviso de baja y se quita', async () => {
+  it('se apunta con su motivo, se lee, la encuentra el aviso de baja y se quita', async () => {
     const userId = await cuenta();
     expect(await reembolsos.reembolsoPendiente(userId)).toBeNull();
     expect(await reembolsos.quienEsperaReembolso('sub_1')).toBe('no-existe');
 
-    expect(await reembolsos.apuntarPendiente(userId, { suscripcion: 'sub_1', al: HOY })).toBe(true);
-    expect(await reembolsos.reembolsoPendiente(userId)).toEqual({ suscripcion: 'sub_1', al: HOY });
+    expect(await reembolsos.apuntarPendiente(userId, PENDIENTE)).toBe(true);
+    expect(await reembolsos.reembolsoPendiente(userId)).toEqual({ ...PENDIENTE, intentos: 0 });
     expect(await reembolsos.quienEsperaReembolso('sub_1')).toEqual({ userId });
 
-    await reembolsos.quitarPendiente(userId);
+    expect(await reembolsos.quitarPendiente(userId)).toBe(true);
     expect(await reembolsos.reembolsoPendiente(userId)).toBeNull();
+  });
+
+  it('cada fallo se cuenta, y apuntar otra vez empieza de cero', async () => {
+    const userId = await cuenta();
+    await reembolsos.apuntarPendiente(userId, PENDIENTE);
+    expect(await reembolsos.anotarFallo(userId)).toBe(1);
+    expect(await reembolsos.anotarFallo(userId)).toBe(2);
+    expect(await reembolsos.reembolsoPendiente(userId)).toMatchObject({ intentos: 2 });
+
+    await reembolsos.apuntarPendiente(userId, { ...PENDIENTE, motivo: 'baja' });
+    expect(await reembolsos.reembolsoPendiente(userId)).toMatchObject({
+      motivo: 'baja',
+      intentos: 0,
+    });
+    expect(await reembolsos.anotarFallo('00000000-0000-0000-0000-000000000000')).toBeNull();
+    expect(await sinCuentas(() => reembolsos.anotarFallo(userId))).toBeNull();
+  });
+
+  it('lo apuntado sin motivo, de antes de guardarlo, se lee sin él', async () => {
+    const userId = await cuenta();
+    await reembolsos.apuntarPendiente(userId, PENDIENTE);
+    await base.ejecutar(
+      `update users set reembolso_pendiente_motivo = null where id = '${userId}'`,
+    );
+    expect(await reembolsos.reembolsoPendiente(userId)).toMatchObject({ motivo: null });
   });
 
   it('una suscripción sin la fecha del corte no se puede calcular, y no cuenta', async () => {
@@ -124,19 +169,70 @@ describe('la devolución que se debe', () => {
 
   it('una cuenta que no existe no apunta nada ni debe nada', async () => {
     const nadie = '00000000-0000-0000-0000-000000000000';
-    expect(await reembolsos.apuntarPendiente(nadie, { suscripcion: 'sub_1', al: HOY })).toBe(false);
+    expect(await reembolsos.apuntarPendiente(nadie, PENDIENTE)).toBe(false);
     expect(await reembolsos.reembolsoPendiente(nadie)).toBeNull();
   });
 
   it('sin base, o con la base fallando, se dice', async () => {
     const userId = await cuenta();
-    const pendiente = { suscripcion: 'sub_1', al: HOY };
-    expect(await sinBase(() => reembolsos.apuntarPendiente(userId, pendiente))).toBe(false);
-    expect(await sinCuentas(() => reembolsos.apuntarPendiente(userId, pendiente))).toBe(false);
+    expect(await sinBase(() => reembolsos.apuntarPendiente(userId, PENDIENTE))).toBe(false);
+    expect(await sinCuentas(() => reembolsos.apuntarPendiente(userId, PENDIENTE))).toBe(false);
     expect(await sinBase(() => reembolsos.reembolsoPendiente(userId))).toBe('error');
     expect(await sinCuentas(() => reembolsos.reembolsoPendiente(userId))).toBe('error');
     expect(await sinBase(() => reembolsos.quienEsperaReembolso('sub_1'))).toBe('error');
     expect(await sinCuentas(() => reembolsos.quienEsperaReembolso('sub_1'))).toBe('error');
-    await expect(sinCuentas(() => reembolsos.quitarPendiente(userId))).resolves.toBeUndefined();
+    // **Quitar lo apuntado que no sale se dice**, y no se traga: quien llama lo
+    // escribe en el registro.
+    expect(await sinCuentas(() => reembolsos.quitarPendiente(userId))).toBe(false);
+  });
+});
+
+/**
+ * **Lo debido que pasa a devolverse a mano** (adr/0183): se apunta en
+ * `devoluciones_debidas` y se quita de la cuenta en la misma transacción, y la fila
+ * sobrevive a borrar la cuenta, sin nada que diga de quién era más que Stripe.
+ */
+describe('la devolución que pasa a deberse a mano', () => {
+  const DEUDA = {
+    cliente: 'cus_1',
+    suscripcion: 'sub_1',
+    pago: 'pi_1',
+    importe: 415,
+    moneda: 'eur',
+    motivo: 'baja' as const,
+    fallo: 'charge_disputed',
+    cortadaEl: HOY,
+  };
+
+  async function deudas() {
+    const { db } = await import('./db/client');
+    const { devolucionesDebidas } = await import('./db/schema');
+    return db()!.select().from(devolucionesDebidas);
+  }
+
+  it('se apunta y se quita de la cuenta, y sigue ahí al borrar la cuenta', async () => {
+    const userId = await cuenta();
+    await reembolsos.apuntarPendiente(userId, PENDIENTE);
+
+    expect(await reembolsos.pasarADeuda(userId, [DEUDA])).toBe(true);
+    expect(await reembolsos.reembolsoPendiente(userId)).toBeNull();
+
+    await base.ejecutar(`delete from users where id = '${userId}'`);
+    const [fila] = await deudas();
+    expect(fila).toMatchObject({ ...DEUDA, devueltaEl: null });
+    expect(Object.keys(fila!)).not.toContain('userId');
+  });
+
+  it('las dos cosas o ninguna: si no se puede apuntar, lo de la cuenta se queda', async () => {
+    const userId = await cuenta();
+    await reembolsos.apuntarPendiente(userId, PENDIENTE);
+    await base.ejecutar('alter table devoluciones_debidas rename to escondida');
+    try {
+      expect(await reembolsos.pasarADeuda(userId, [DEUDA])).toBe(false);
+    } finally {
+      await base.ejecutar('alter table escondida rename to devoluciones_debidas');
+    }
+    expect(await reembolsos.reembolsoPendiente(userId)).toMatchObject({ suscripcion: 'sub_1' });
+    expect(await deudas()).toEqual([]);
   });
 });

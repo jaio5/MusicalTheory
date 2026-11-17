@@ -45,6 +45,8 @@ let enStripe: Map<string, string>;
 let stripeCaido = false;
 /** Si los reembolsos fallan: la suscripción se corta y la devolución no sale. */
 let reembolsosCaidos = false;
+/** Si Stripe rechaza cada reembolso: una disputa abierta, o un medio que no los admite. */
+let reembolsosRechazados = false;
 const llamadas: string[] = [];
 
 beforeAll(async () => {
@@ -64,6 +66,7 @@ beforeEach(async () => {
   enStripe = new Map();
   stripeCaido = false;
   reembolsosCaidos = false;
+  reembolsosRechazados = false;
   llamadas.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     llamadas.push(`${init?.method ?? 'GET'} ${url.split('/').at(-1) ?? ''}`);
@@ -93,6 +96,12 @@ beforeEach(async () => {
     }
     if (ruta === '/v1/refunds' && reembolsosCaidos) {
       return Response.json({ error: 'caído' }, { status: 500 });
+    }
+    if (ruta === '/v1/refunds' && init?.method === 'POST' && reembolsosRechazados) {
+      return Response.json(
+        { error: { type: 'invalid_request_error', code: 'charge_disputed' } },
+        { status: 400 },
+      );
     }
     if (ruta === '/v1/refunds') {
       return init?.method === 'POST'
@@ -206,10 +215,52 @@ describe('borrar la cuenta con una suscripción viva', () => {
     reembolsosCaidos = false;
     llamadas.length = 0;
     expect((await borrar()).status).toBe(200);
-    // No se vuelve a cortar: se devuelve lo debido y se borra.
-    expect(llamadas).not.toContain('DELETE sub_1');
-    expect(llamadas).toContain('POST refunds');
+    // Se vuelve a cortar —por si el primer corte no llegó—, y después se devuelve
+    // lo debido y se borra.
+    expect(llamadas.indexOf('DELETE sub_1')).toBeGreaterThan(-1);
+    expect(llamadas.indexOf('DELETE sub_1')).toBeLessThan(llamadas.indexOf('POST refunds'));
     expect(await users.findUserById(userId)).toBeNull();
+  });
+
+  /**
+   * **Borrar aunque la devolución no salga nunca** (adr/0183). Antes, un reembolso
+   * que Stripe rechazaba siempre dejaba la cuenta sin poder borrarse jamás; ahora,
+   * al tercer intento, se borra y lo debido queda para devolverlo a mano, sin nada
+   * que diga de quién era más que los identificadores de Stripe.
+   */
+  it('si la devolución no sale nunca, al tercer intento se borra y se debe a mano', async () => {
+    const userId = await cuenta('deuda@x.es');
+    await pagando(userId);
+    reembolsosRechazados = true;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect((await borrar()).status).toBe(502);
+    expect((await borrar()).status).toBe(502);
+    expect(await users.findUserById(userId)).not.toBeNull();
+
+    const res = await borrar();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ borrada: true, devolucionAMano: true });
+    expect(await users.findUserById(userId)).toBeNull();
+
+    const { devolucionesDebidas } = await import('@server/db/schema');
+    const { db } = await import('@server/db/client');
+    const filas = await db()!.select().from(devolucionesDebidas);
+    expect(filas).toEqual([
+      expect.objectContaining({
+        cliente: 'cus_1',
+        suscripcion: 'sub_1',
+        pago: 'pi_1',
+        motivo: 'baja',
+        fallo: 'charge_disputed',
+        devueltaEl: null,
+      }),
+    ]);
+    expect(filas[0]!.importe).toBeGreaterThan(0);
+    expect(JSON.stringify(filas)).not.toContain('deuda@x.es');
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('devolución que hacer a mano'),
+    );
   });
 
   it('con la contraseña mal no se cancela nada', async () => {

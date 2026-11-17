@@ -335,6 +335,11 @@ export const CADA_TABLA = {
     porque:
       'Son cuentas por día, evento y ruta, sumadas y sin identificador: no se puede volver de ellas a nadie.',
   },
+  devolucionesDebidas: {
+    se: 'no-es-de-nadie',
+    porque:
+      'Es lo que se debe devolver de una cuenta ya borrada (adr/0183): no cuelga de ninguna cuenta viva y solo lleva identificadores de Stripe, así que ninguna cuenta puede bajarla. Quien la reclame lo hace ante el titular, que la encuentra por su cliente de Stripe.',
+  },
 } as const satisfies Record<string, LoQueSeHace>;
 
 /** La fila sin las columnas que no salen. */

@@ -219,6 +219,17 @@ describe('Las peticiones de otro sitio', () => {
     expect(pedir('POST', {}, '/api/pago/webhook').status).not.toBe(403);
   });
 
+  /**
+   * **La ruta, como la leería quien enruta.** Con `next start` una ruta codificada
+   * —`/%61pi/plan`— no llega a `/api/plan` (medido: 404), pero lo que haya delante
+   * en Vercel no se ha comprobado, y mirar la ruta decodificada cuesta una línea.
+   */
+  it('una ruta de la API escrita de otra forma tampoco pasa', () => {
+    for (const ruta of ['/%61pi/plan', '/api%2Fplan', '//api/plan', '/API/plan', '/api/%zz']) {
+      expect(pedir('POST', { 'sec-fetch-site': 'cross-site' }, ruta).status, ruta).toBe(403);
+    }
+  });
+
   it('leer, o lo que no es de la API, no se mira', () => {
     expect(pedir('GET', { 'sec-fetch-site': 'cross-site' }).status).not.toBe(403);
     expect(pedir('POST', { 'sec-fetch-site': 'cross-site' }, '/cuenta').status).not.toBe(403);

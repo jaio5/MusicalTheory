@@ -1,5 +1,5 @@
 /**
- * Las veinte tablas. No hay más: trece de las cuentas y siete del modo clase.
+ * Las veintiuna tablas. No hay más: catorce de las cuentas y siete del modo clase.
  *
  * Antes de esto la aplicación no tenía base de datos, y sigue sin necesitarla
  * para casi nada: el afinador, la rueda, el mástil, el metrónomo y la grabación
@@ -9,7 +9,8 @@
  * guardado, cuántas peticiones seguidas lleva una dirección —desde que puede
  * haber más de un servidor—, los vales para recuperar una contraseña olvidada o
  * confirmar el correo, a quién se ha avisado ya de que su cobro ha fallado y qué
- * aceptó cada uno al contratar un plan.
+ * aceptó cada uno al contratar un plan. Y una que no es de ninguna cuenta: lo que
+ * se debe devolver a mano de una cuenta ya borrada (`devoluciones_debidas`).
  *
  * **El modo clase** (al final del fichero) guarda las clases de un profesor, sus
  * alumnos —sin correo, sin edad y sin nombre real—, su avance, cuándo terminaron
@@ -123,12 +124,24 @@ export const users = pgTable('users', {
   reembolsoEnCursoDesde: timestamp('reembolso_en_curso_desde', { withTimezone: true }),
   /**
    * **La devolución que se debe**: la suscripción ya cortada cuya parte no usada
-   * aún no ha salido, y la fecha del corte, con la que se calcula. Se apunta
-   * antes de cortar y se borra al devolver; mientras está, la cuenta no se borra
-   * y el aviso de baja de Stripe la reintenta (`docs/PARA-PUBLICAR.md`).
+   * aún no ha salido, y cuándo se apuntó, con lo que se calcula si Stripe no dice
+   * cuándo terminó. Se apunta antes de cortar y se borra al devolver —o al pasar a
+   * `devoluciones_debidas`—; mientras está, borrar la cuenta la reintenta y el aviso
+   * de baja de Stripe también (`docs/PARA-PUBLICAR.md`).
    */
   reembolsoPendiente: text('reembolso_pendiente'),
   reembolsoPendienteAl: timestamp('reembolso_pendiente_al', { withTimezone: true }),
+  /**
+   * Por qué se debe —`baja` o `desistimiento`—, y **el mismo en cada reintento**:
+   * va en los metadatos del reembolso, y la misma clave de idempotencia con otros
+   * parámetros es un error de Stripe y no el reembolso de antes.
+   */
+  reembolsoPendienteMotivo: text('reembolso_pendiente_motivo'),
+  /**
+   * Cuántas veces ha fallado ya esa devolución. A la tercera, borrar la cuenta la
+   * borra igualmente y lo debido pasa a `devoluciones_debidas` (adr/0183).
+   */
+  reembolsoPendienteIntentos: integer('reembolso_pendiente_intentos').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -362,6 +375,44 @@ export const contratos = pgTable(
   },
   (table) => [index('contratos_user_idx').on(table.userId, table.createdAt)],
 );
+
+/**
+ * **Lo que se debe devolver a mano de una cuenta ya borrada**
+ * ([adr/0183](../../../docs/adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md)).
+ *
+ * Cuando una devolución falla una y otra vez —una disputa abierta, un medio de pago
+ * que no admite devoluciones—, la cuenta no puede quedarse sin borrar para siempre
+ * (RGPD art. 17): a la tercera se borra igualmente y lo debido se apunta aquí para
+ * que el titular lo devuelva a mano (`docs/PARA-PUBLICAR.md`).
+ *
+ * **No cuelga de `users`** a propósito: tiene que sobrevivir al borrado. Y por eso
+ * no guarda ni correo ni nombre, solo identificadores de Stripe —con ellos el
+ * titular encuentra en el panel a quién devolver—, el importe, el motivo y las
+ * fechas. Una fila por pago sin devolver; con `pago` e `importe` nulos si Stripe ni
+ * siquiera dejó calcularlo, y entonces se calcula a mano con la suscripción y la
+ * fecha del corte.
+ */
+export const devolucionesDebidas = pgTable('devoluciones_debidas', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** El cliente de Stripe (`cus_…`), si la cuenta lo tenía. */
+  cliente: text('cliente'),
+  /** La suscripción cortada (`sub_…`). */
+  suscripcion: text('suscripcion').notNull(),
+  /** El pago que había que devolver en parte (`pi_…`), o nulo si no se llegó a saber. */
+  pago: text('pago'),
+  /** Cuánto, en la unidad menor de `moneda`, o nulo si no se llegó a calcular. */
+  importe: integer('importe'),
+  moneda: text('moneda'),
+  /** `baja` o `desistimiento`. */
+  motivo: text('motivo').notNull(),
+  /** El código de error con el que Stripe rechazó el último intento, si lo dio. */
+  fallo: text('fallo'),
+  /** La fecha del corte, que es con la que se calcula lo no usado. */
+  cortadaEl: timestamp('cortada_el', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Cuándo la devolvió el titular. Nula mientras se debe. */
+  devueltaEl: timestamp('devuelta_el', { withTimezone: true }),
+});
 
 /**
  * El límite de frecuencia, compartido entre instancias.

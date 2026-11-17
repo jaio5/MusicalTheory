@@ -29,6 +29,10 @@ let StripeBilling: (typeof Stripe)['StripeBilling'];
 const DIA = 24 * 60 * 60 * 1000;
 let reembolsos: { amount: number; clave: string }[];
 let cancelada: boolean;
+/** Stripe corta, pero la respuesta no llega: se agota el tiempo. */
+let corteSinRespuesta: boolean;
+/** Consultar la suscripción falla. */
+let consultaCaida: boolean;
 const fetchFalso = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 
 /** Lo que tarda Stripe: lo bastante para que las dos peticiones se crucen. */
@@ -48,6 +52,8 @@ beforeEach(async () => {
   await base.limpiar();
   reembolsos = [];
   cancelada = false;
+  corteSinRespuesta = false;
+  consultaCaida = false;
   const ahora = Date.now() / 1000;
   fetchFalso.mockReset();
   fetchFalso.mockImplementation(async (url, init) => {
@@ -56,7 +62,19 @@ beforeEach(async () => {
     const metodo = init?.method ?? 'GET';
     if (pathname === '/v1/subscriptions/sub_1' && metodo === 'DELETE') {
       cancelada = true;
+      if (corteSinRespuesta) {
+        throw new DOMException('se ha agotado el tiempo', 'TimeoutError');
+      }
       return Response.json({ id: 'sub_1', object: 'subscription', status: 'canceled' });
+    }
+    if (pathname === '/v1/subscriptions/sub_1') {
+      return consultaCaida
+        ? Response.json({ error: { type: 'api_error' } }, { status: 500 })
+        : Response.json({
+            id: 'sub_1',
+            object: 'subscription',
+            status: cancelada ? 'canceled' : 'active',
+          });
     }
     if (pathname === '/v1/invoices') {
       return Response.json({
@@ -171,6 +189,91 @@ describe('desistir y borrar a la vez', () => {
 
     await Promise.all([StripeBilling.cancel({ userId }), StripeBilling.cancel({ userId })]);
 
+    expect(reembolsos).toHaveLength(1);
+  });
+});
+
+/**
+ * **Un corte que contesta mal no pierde la devolución**, por ninguno de los tres
+ * caminos. Stripe corta y la respuesta no llega —un tiempo agotado—: antes se
+ * borraba lo apuntado, y entonces borrar acababa «hecho» sin devolver nada, el
+ * aviso de baja no encontraba a quién devolver y desistir, soltado, contestaba
+ * `fuera-de-plazo`.
+ */
+describe('cortar contesta mal y Stripe sí ha cortado', () => {
+  async function loApuntado(userId: string) {
+    const { reembolsoPendiente } = await import('../reembolsos');
+    return reembolsoPendiente(userId);
+  }
+
+  it('al borrar, se pregunta, se ve cancelada y se devuelve', async () => {
+    const userId = await cuentaQuePaga();
+    corteSinRespuesta = true;
+
+    expect(await StripeBilling.cancel({ userId })).toEqual({ ok: true });
+    expect(cancelada).toBe(true);
+    expect(reembolsos).toHaveLength(1);
+    expect(reembolsos[0]!.amount).toBeGreaterThan(0);
+  });
+
+  it('sin poder preguntar, no se borra y lo apuntado lo salda el aviso de baja', async () => {
+    const userId = await cuentaQuePaga();
+    corteSinRespuesta = true;
+    consultaCaida = true;
+
+    expect(await StripeBilling.cancel({ userId })).toEqual({ ok: false });
+    expect(reembolsos).toHaveLength(0);
+    expect(await loApuntado(userId)).toMatchObject({ suscripcion: 'sub_1', motivo: 'baja' });
+
+    // Llega `customer.subscription.deleted`, cuando Stripe ya contesta: el webhook
+    // baja el plan y salda.
+    corteSinRespuesta = false;
+    consultaCaida = false;
+    const { saldarReembolsoDe } = await import('./stripe');
+    await users.soltarSuscripcion(userId);
+    expect(await saldarReembolsoDe('sub_1')).toBe('hecho');
+    expect(reembolsos).toHaveLength(1);
+    expect(await loApuntado(userId)).toBeNull();
+
+    // Y volver a borrar ya no tiene nada que devolver, y no devuelve otra vez.
+    expect(await StripeBilling.cancel({ userId })).toEqual({ ok: true });
+    expect(reembolsos).toHaveLength(1);
+  });
+
+  it('al desistir, no se suelta el desistimiento: el aviso de baja devuelve y queda desistido', async () => {
+    const userId = await cuentaQuePaga();
+    corteSinRespuesta = true;
+    consultaCaida = true;
+
+    expect(await StripeBilling.desistir({ userId })).toEqual({ kind: 'error' });
+
+    // Cuando Stripe ya contesta.
+    corteSinRespuesta = false;
+    consultaCaida = false;
+    const { saldarReembolsoDe } = await import('./stripe');
+    await users.soltarSuscripcion(userId);
+    expect(await saldarReembolsoDe('sub_1')).toBe('hecho');
+    expect(reembolsos).toHaveLength(1);
+
+    const { db } = await import('../db/client');
+    const { contratos: tabla } = await import('../db/schema');
+    const [contrato] = await db()!.select({ desistido: tabla.desistidoEn }).from(tabla);
+    expect(contrato!.desistido).not.toBeNull();
+    // Volver a pulsar: ya lo hizo, y ya está devuelto.
+    expect(await StripeBilling.desistir({ userId })).toEqual({ kind: 'fuera-de-plazo' });
+    expect(reembolsos).toHaveLength(1);
+  });
+
+  it('al desistir, volver a pulsar con el corte a medias lo termina y devuelve', async () => {
+    const userId = await cuentaQuePaga();
+    corteSinRespuesta = true;
+    consultaCaida = true;
+    expect(await StripeBilling.desistir({ userId })).toEqual({ kind: 'error' });
+
+    corteSinRespuesta = false;
+    consultaCaida = false;
+    const hecho = await StripeBilling.desistir({ userId });
+    expect(hecho.kind).toBe('hecho');
     expect(reembolsos).toHaveLength(1);
   });
 });

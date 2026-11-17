@@ -45,34 +45,70 @@ vi.mock('./reembolso', () => ({ devolverLoNoUsado: (i: unknown) => devolverLoNoU
 
 // El candado y la deuda, en memoria: contra Postgres se prueban en
 // `reembolsos.test.ts`, y desistir y borrar a la vez en `stripe.con-base.test.ts`.
+type Debida = { suscripcion: string; al: Date; motivo: string | null; intentos: number };
 let candado: boolean | null;
-let debida: { suscripcion: string; al: Date } | null | 'error';
+let debida: Debida | null | 'error';
 let apuntado: boolean;
-const reclamarReembolso = vi.fn(async () => candado);
-const soltarReembolso = vi.fn(async () => {});
-const apuntarPendiente = vi.fn(async (_u: string, p: { suscripcion: string; al: Date }) => {
-  if (apuntado) {
-    debida = p;
-  }
-  return apuntado;
-});
+let quitado: boolean;
+let aDeuda: boolean;
+const reclamarReembolso = vi.fn<(u: string, marca: Date) => Promise<boolean | null>>(
+  async () => candado,
+);
+const soltarReembolso = vi.fn<(u: string, marca: Date) => Promise<void>>(async () => {});
+const apuntarPendiente = vi.fn(
+  async (_u: string, p: { suscripcion: string; al: Date; motivo: string }) => {
+    if (apuntado) {
+      debida = { ...p, intentos: 0 };
+    }
+    return apuntado;
+  },
+);
 const quitarPendiente = vi.fn(async () => {
-  debida = null;
+  if (quitado) {
+    debida = null;
+  }
+  return quitado;
+});
+const anotarFallo = vi.fn(async () => {
+  if (debida === null || debida === 'error') {
+    return null;
+  }
+  debida = { ...debida, intentos: debida.intentos + 1 };
+  return debida.intentos;
+});
+const pasarADeuda = vi.fn<(u: string, d: unknown[]) => Promise<boolean>>(async () => {
+  if (aDeuda) {
+    debida = null;
+  }
+  return aDeuda;
 });
 const quienEsperaReembolso = vi.fn();
 vi.mock('../reembolsos', () => ({
-  reclamarReembolso: () => reclamarReembolso(),
-  soltarReembolso: () => soltarReembolso(),
+  reclamarReembolso: (u: string, m: Date) => reclamarReembolso(u, m),
+  soltarReembolso: (u: string, m: Date) => soltarReembolso(u, m),
   reembolsoPendiente: async () => debida,
-  apuntarPendiente: (u: string, p: { suscripcion: string; al: Date }) => apuntarPendiente(u, p),
+  apuntarPendiente: (u: string, p: { suscripcion: string; al: Date; motivo: string }) =>
+    apuntarPendiente(u, p),
   quitarPendiente: () => quitarPendiente(),
+  anotarFallo: () => anotarFallo(),
+  pasarADeuda: (u: string, d: unknown[]) => pasarADeuda(u, d),
   quienEsperaReembolso: (s: string) => quienEsperaReembolso(s),
 }));
+// El aviso al titular se prueba en `aviso-de-deuda.test.ts`: aquí, cuándo se llama.
+const avisarDeLaDeuda = vi.fn<(d: unknown[]) => Promise<void>>(async () => {});
+vi.mock('./aviso-de-deuda', () => ({ avisarDeLaDeuda: (d: unknown[]) => avisarDeLaDeuda(d) }));
+
+/** Una devolución que no sale, como la contaría `devolverLoNoUsado`. */
+const NO_SALE = {
+  kind: 'no-se-sabe',
+  sinDevolver: [{ pago: null, importe: null, moneda: null, fallo: null }],
+} as const;
 
 /** Apuntar el pedido: se llama solo si se va a contratar con Checkout. */
 const pedido = vi.fn<() => Promise<string | null>>();
 
 const {
+  INTENTOS_ANTES_DE_DEBERLA,
   StripeBilling,
   accesoDe,
   cancelarEnStripe,
@@ -83,6 +119,7 @@ const {
   variableDelPrecio,
   VERSION_DE_STRIPE,
 } = await import('./stripe');
+const { TIEMPO_MAXIMO_DE_STRIPE_MS } = await import('./stripe-api');
 
 const fetchFalso = vi.fn();
 
@@ -135,10 +172,15 @@ beforeEach(() => {
   candado = true;
   debida = null;
   apuntado = true;
+  quitado = true;
+  aDeuda = true;
   reclamarReembolso.mockClear();
   soltarReembolso.mockClear();
   apuntarPendiente.mockClear();
   quitarPendiente.mockClear();
+  anotarFallo.mockClear();
+  pasarADeuda.mockClear();
+  avisarDeLaDeuda.mockClear();
   quienEsperaReembolso.mockReset();
   pedido.mockReset();
   pedido.mockResolvedValue('p1');
@@ -218,7 +260,7 @@ describe('qué hace con el plan cada estado de la suscripción', () => {
  */
 describe('cómo está hoy una suscripción', () => {
   it('viva, con el plan del precio que cobra', async () => {
-    fetchFalso.mockResolvedValue(contesta(suscripcion('active', 'price_medio_anual')));
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('active', 'price_medio_anual')));
 
     expect(await suscripcionEnStripe('sub_1')).toEqual({
       kind: 'viva',
@@ -268,7 +310,9 @@ describe('cómo está hoy una suscripción', () => {
   // API: entonces Stripe contesta 401, y eso tampoco da ni quita nada.
   it('sin clave se pregunta igual, y el 401 es no saber', async () => {
     delete process.env['STRIPE_SECRET_KEY'];
-    fetchFalso.mockResolvedValue(contesta({ error: { type: 'invalid_request_error' } }, 401));
+    fetchFalso.mockImplementation(async () =>
+      contesta({ error: { type: 'invalid_request_error' } }, 401),
+    );
 
     expect(await suscripcionEnStripe('sub_1')).toEqual({ kind: 'no-se-sabe' });
     expect(ultimaPeticion().headers['Authorization']).toBe('Bearer ');
@@ -280,7 +324,7 @@ describe('cómo está hoy una suscripción', () => {
    * grafo que recorre el webhook dejaría de encontrar la suscripción.
    */
   it('con la versión de la API fijada, la misma con la que se leen los avisos', async () => {
-    fetchFalso.mockResolvedValue(contesta(suscripcion('active')));
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('active')));
 
     await suscripcionEnStripe('sub_1');
     expect(ultimaPeticion().headers['Stripe-Version']).toBe(VERSION_DE_STRIPE);
@@ -304,13 +348,70 @@ describe('cancelar una suscripción que sobra', () => {
     fetchFalso.mockResolvedValueOnce(contesta({ error: { type: 'api_error' } }, 500));
     expect(await cancelarEnStripe('sub_2')).toBe(false);
   });
+
+  /**
+   * **Un corte que contesta mal no es un corte que no se ha hecho.** Un tiempo
+   * agotado o un 5xx pueden llegar con Stripe habiéndolo cortado: se pregunta.
+   */
+  it('si cortar contesta mal, pregunta cómo ha quedado', async () => {
+    const preguntar = async (...respuestas: (Response | Error)[]) => {
+      fetchFalso.mockReset();
+      for (const r of respuestas) {
+        if (r instanceof Error) {
+          fetchFalso.mockRejectedValueOnce(r);
+        } else {
+          fetchFalso.mockResolvedValueOnce(r);
+        }
+      }
+      return cancelarEnStripe('sub_2');
+    };
+    const agotado = new DOMException('se ha agotado el tiempo', 'TimeoutError');
+
+    expect(await preguntar(agotado, contesta(suscripcion('canceled')))).toBe(true);
+    const { url, init } = ultimaPeticion();
+    expect(url).toBe('https://api.stripe.com/v1/subscriptions/sub_2');
+    expect(init.method).toBeUndefined();
+
+    expect(await preguntar(contesta({}, 500), contesta({}, 404))).toBe(true);
+    expect(await preguntar(contesta({}, 500), contesta(suscripcion('incomplete_expired')))).toBe(
+      true,
+    );
+    expect(await preguntar(agotado, contesta(suscripcion('active')))).toBe(false);
+    expect(await preguntar(agotado, agotado)).toBe(false);
+  });
+});
+
+/**
+ * **Ninguna petición a Stripe espera para siempre**: una colgada tenía la función
+ * esperando hasta que la matara Vercel, con el candado de los reembolsos puesto.
+ */
+describe('el tiempo máximo de una petición a Stripe', () => {
+  it('cada petición lleva su tiempo máximo, y agotarlo es no haber podido', async () => {
+    const tiempo = vi.spyOn(AbortSignal, 'timeout');
+    fetchFalso.mockImplementation(async (_url: string, init: RequestInit) => {
+      if (init.signal?.aborted === true) {
+        throw init.signal.reason;
+      }
+      return contesta(suscripcion('active'));
+    });
+
+    expect(await suscripcionEnStripe('sub_1')).toMatchObject({ kind: 'viva' });
+    expect(tiempo).toHaveBeenCalledWith(TIEMPO_MAXIMO_DE_STRIPE_MS);
+    expect(TIEMPO_MAXIMO_DE_STRIPE_MS).toBeLessThan(60_000);
+
+    tiempo.mockReturnValue(
+      AbortSignal.abort(new DOMException('se ha agotado el tiempo', 'TimeoutError')),
+    );
+    expect(await suscripcionEnStripe('sub_1')).toEqual({ kind: 'no-se-sabe' });
+    tiempo.mockRestore();
+  });
 });
 
 describe('empezar a pagar sin suscripción', () => {
   it('manda un formulario, no JSON', async () => {
     // La API de Stripe no acepta JSON en el cuerpo. Es el fallo más fácil de
     // cometer y el que solo se ve al probarlo de verdad.
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
 
     await StripeBilling.start({
       userId: 'u1',
@@ -327,7 +428,7 @@ describe('empezar a pagar sin suscripción', () => {
   it('el identificador de la cuenta viaja en la sesión y en la suscripción', async () => {
     // En la sesión, para el aviso de pago; en la suscripción, porque los avisos
     // de después —baja, cambio— llegan con ella y no con la sesión.
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
 
     await StripeBilling.start({
       userId: 'u1',
@@ -357,7 +458,7 @@ describe('empezar a pagar sin suscripción', () => {
    * lo que la vendedora controla: impuestos y métodos de pago.
    */
   it('vende Stripe: con Managed Payments, la versión fijada y nada de lo que choca', async () => {
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
 
     await StripeBilling.start({
       userId: 'u1',
@@ -379,7 +480,7 @@ describe('empezar a pagar sin suscripción', () => {
   });
 
   it('al año cobra el precio anual del mismo plan, y lo apunta', async () => {
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
 
     await StripeBilling.start({
       userId: 'u1',
@@ -405,7 +506,7 @@ describe('empezar a pagar sin suscripción', () => {
     // Con `customer_email` Stripe crea un cliente nuevo en cada Checkout, y el
     // portal enseñaría solo las facturas del último.
     suscripcionDe.mockResolvedValue({ customerId: 'cus_viejo', subscriptionId: null });
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
 
     await StripeBilling.start({
       userId: 'u1',
@@ -421,7 +522,7 @@ describe('empezar a pagar sin suscripción', () => {
   });
 
   it('devuelve la dirección de pago cuando la hay', async () => {
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
 
     const result = await StripeBilling.start({
       userId: 'u1',
@@ -435,7 +536,7 @@ describe('empezar a pagar sin suscripción', () => {
   });
 
   it('y no se cree que ha ido bien cuando no la hay', async () => {
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_123' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_123' }));
 
     expect(
       (
@@ -451,7 +552,9 @@ describe('empezar a pagar sin suscripción', () => {
   });
 
   it('si Stripe contesta un error, tampoco', async () => {
-    fetchFalso.mockResolvedValue(contesta({ error: { type: 'invalid_request_error' } }, 400));
+    fetchFalso.mockImplementation(async () =>
+      contesta({ error: { type: 'invalid_request_error' } }, 400),
+    );
 
     expect(
       (
@@ -716,7 +819,7 @@ describe('bajar a gratis', () => {
    */
   it('con suscripción, primero se cancela en Stripe y después se baja el plan', async () => {
     suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: 'sub_1' });
-    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
 
@@ -739,7 +842,9 @@ describe('bajar a gratis', () => {
 
   it('una que Stripe ya no tiene es una cancelada: se baja el plan', async () => {
     suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: 'sub_1' });
-    fetchFalso.mockResolvedValue(contesta({ error: { code: 'resource_missing' } }, 404));
+    fetchFalso.mockImplementation(async () =>
+      contesta({ error: { code: 'resource_missing' } }, 404),
+    );
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
   });
@@ -767,7 +872,7 @@ describe('bajar a gratis', () => {
 describe('el portal de cliente', () => {
   it('se abre con el cliente que se guardó al pagar, sin buscarlo por correo', async () => {
     suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: 'sub_1' });
-    fetchFalso.mockResolvedValue(contesta({ url: 'https://portal' }));
+    fetchFalso.mockImplementation(async () => contesta({ url: 'https://portal' }));
 
     const url = await StripeBilling.portal({ userId: 'u1', email: 'a@b.c' });
 
@@ -802,7 +907,7 @@ describe('el portal de cliente', () => {
 
 describe('el pedido va atado a su sesión de pago', () => {
   it('se ata el pedido a la sesión antes de salir a pagar', async () => {
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
     expect(
       await StripeBilling.start({
         userId: 'u1',
@@ -832,7 +937,7 @@ describe('el pedido va atado a su sesión de pago', () => {
   });
 
   it('sin atarlo no se sale a pagar, y una sesión sin id tampoco vale', async () => {
-    fetchFalso.mockResolvedValue(contesta({ id: 'cs_1', url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ id: 'cs_1', url: 'https://pago' }));
     vincularSesion.mockResolvedValueOnce(false);
     const pedir = () =>
       StripeBilling.start({
@@ -844,7 +949,7 @@ describe('el pedido va atado a su sesión de pago', () => {
       });
     expect((await pedir()).kind).toBe('error');
 
-    fetchFalso.mockResolvedValue(contesta({ url: 'https://pago' }));
+    fetchFalso.mockImplementation(async () => contesta({ url: 'https://pago' }));
     expect((await pedir()).kind).toBe('error');
   });
 });
@@ -870,9 +975,7 @@ describe('al borrar la cuenta', () => {
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
     expect(ultimaPeticion().init.method).toBe('DELETE');
-    const [{ suscripcion: cortada, al }] = apuntarPendiente.mock.calls[0]!.slice(1) as [
-      { suscripcion: string; al: Date },
-    ];
+    const [, { suscripcion: cortada, al }] = apuntarPendiente.mock.calls[0]!;
     expect(cortada).toBe('sub_1');
     expect(devolverLoNoUsado).toHaveBeenCalledWith({
       suscripcion: 'sub_1',
@@ -888,61 +991,163 @@ describe('al borrar la cuenta', () => {
    * **Lo que dejaba la suscripción viva con el dinero devuelto.** Antes se devolvía
    * y luego se cortaba: si cortar fallaba, Stripe seguía cobrando lo devuelto.
    */
-  it('si no se puede cortar, no se devuelve nada ni se baja el plan', async () => {
-    fetchFalso.mockResolvedValue(contesta({ error: {} }, 500));
+  it('si no se puede cortar, no se devuelve nada ni se baja el plan, y lo apuntado se queda', async () => {
+    fetchFalso.mockImplementation(async () => contesta({ error: {} }, 500));
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
     expect(devolverLoNoUsado).not.toHaveBeenCalled();
-    expect(debida).toBeNull();
+    // Puede que Stripe sí cortara: sin lo apuntado, el aviso de baja no
+    // encontraría a quién devolver.
+    expect(debida).toMatchObject({ suscripcion: 'sub_1', motivo: 'baja' });
+    expect(quitarPendiente).not.toHaveBeenCalled();
     expect(soltarSuscripcion).not.toHaveBeenCalled();
     expect(soltarReembolso).toHaveBeenCalledTimes(1);
   });
 
+  /**
+   * **La devolución perdida.** Cortar contestaba mal con Stripe habiéndolo hecho
+   * —un tiempo agotado—, se borraba lo apuntado y el reintento ya no tenía
+   * suscripción: «hecho» con nada devuelto, y la cuenta borrada.
+   */
+  it('si cortar contesta mal y Stripe dice que está cancelada, devuelve igual', async () => {
+    fetchFalso
+      .mockRejectedValueOnce(new DOMException('se ha agotado el tiempo', 'TimeoutError'))
+      .mockResolvedValueOnce(contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 300 });
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
+    expect(devolverLoNoUsado).toHaveBeenCalledWith(
+      expect.objectContaining({ suscripcion: 'sub_1', motivo: 'baja' }),
+    );
+    expect(debida).toBeNull();
+  });
+
+  it('se devuelve con la fecha en que Stripe dice que terminó, si la dice', async () => {
+    const termino = new Date('2026-11-20T10:00:00Z');
+    fetchFalso.mockImplementation(async () =>
+      contesta({ ...suscripcion('canceled'), ended_at: termino.getTime() / 1000 }),
+    );
+    devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 300 });
+
+    await StripeBilling.cancel({ userId: 'u1' });
+    expect(devolverLoNoUsado).toHaveBeenCalledWith(expect.objectContaining({ ahora: termino }));
+  });
+
+  it('el candado lo suelta con su marca, la misma con la que lo reclamó', async () => {
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    await StripeBilling.cancel({ userId: 'u1' });
+    const [, marca] = reclamarReembolso.mock.calls[0]!;
+    expect(soltarReembolso).toHaveBeenCalledWith('u1', marca);
+  });
+
+  it('devuelto, si no se puede quitar lo apuntado se dice en el registro', async () => {
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    quitado = false;
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining('no se ha podido borrar lo apuntado'),
+    );
+  });
+
   it('si se corta y no se puede devolver, queda apuntado y la cuenta no se borra', async () => {
-    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
-    devolverLoNoUsado.mockResolvedValue({ kind: 'no-se-sabe' });
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue(NO_SALE);
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
       ok: false,
       devolucionPendiente: true,
     });
-    expect(debida).toEqual({ suscripcion: 'sub_1', al: expect.any(Date) });
+    expect(debida).toEqual({
+      suscripcion: 'sub_1',
+      al: expect.any(Date),
+      motivo: 'baja',
+      intentos: 1,
+    });
     // Ya no cobra: la cuenta baja a gratis aunque la devolución falte.
     expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('queda apuntada'));
   });
 
-  it('el reintento salda lo debido con su fecha y no vuelve a cortar', async () => {
+  /**
+   * **Lo que se borraba con la suscripción viva.** El reintento no volvía a cortar
+   * lo apuntado: si la función murió entre apuntar y cortar, devolvía, borraba la
+   * cuenta y Stripe seguía cobrando.
+   */
+  it('el reintento vuelve a cortar antes de saldar, con la fecha y el motivo apuntados', async () => {
     const al = new Date('2026-11-01T00:00:00Z');
-    debida = { suscripcion: 'sub_1', al };
+    debida = { suscripcion: 'sub_1', al, motivo: 'desistimiento', intentos: 1 };
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
     devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 120 });
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    expect(ultimaPeticion().init.method).toBe('DELETE');
     expect(devolverLoNoUsado).toHaveBeenCalledTimes(1);
+    // El motivo apuntado, y no el de quien reintenta: la misma clave con otros
+    // parámetros es un error de Stripe.
     expect(devolverLoNoUsado).toHaveBeenCalledWith({
       suscripcion: 'sub_1',
       ahora: al,
-      motivo: 'baja',
+      motivo: 'desistimiento',
     });
-    expect(fetchFalso).not.toHaveBeenCalled();
     expect(debida).toBeNull();
   });
 
-  it('con una deuda vieja que no sale y otra suscripción viva, no se corta nada', async () => {
-    debida = { suscripcion: 'sub_viejo', al: new Date('2026-10-01T00:00:00Z') };
-    devolverLoNoUsado.mockResolvedValue({ kind: 'no-se-sabe' });
+  it('el reintento con la suscripción aún viva no devuelve, no baja el plan ni borra', async () => {
+    debida = { suscripcion: 'sub_1', al: new Date(), motivo: 'baja', intentos: 0 };
+    fetchFalso
+      .mockResolvedValueOnce(contesta({ error: {} }, 500))
+      .mockResolvedValueOnce(contesta(suscripcion('active')));
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
-    expect(fetchFalso).not.toHaveBeenCalled();
+    expect(devolverLoNoUsado).not.toHaveBeenCalled();
     expect(soltarSuscripcion).not.toHaveBeenCalled();
+    expect(debida).not.toBeNull();
+  });
+
+  it('lo apuntado sin motivo se devuelve con el de quien reintenta', async () => {
+    debida = { suscripcion: 'sub_1', al: new Date(), motivo: null, intentos: 0 };
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+
+    await StripeBilling.cancel({ userId: 'u1' });
+    expect(devolverLoNoUsado).toHaveBeenCalledWith(expect.objectContaining({ motivo: 'baja' }));
+  });
+
+  it('con una deuda vieja que no sale y otra suscripción viva, no se corta la viva', async () => {
+    debida = {
+      suscripcion: 'sub_viejo',
+      al: new Date('2026-10-01T00:00:00Z'),
+      motivo: 'baja',
+      intentos: 0,
+    };
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue(NO_SALE);
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    expect(ultimaPeticion().url).toBe('https://api.stripe.com/v1/subscriptions/sub_viejo');
+    expect(soltarSuscripcion).not.toHaveBeenCalled();
+
+    // Y si la vieja ni siquiera se deja cortar, tampoco.
+    fetchFalso.mockReset();
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
+    expect(fetchFalso.mock.calls.map(([u]) => u as string)).not.toContain(
+      'https://api.stripe.com/v1/subscriptions/sub_1',
+    );
   });
 
   it('con una deuda vieja saldada, corta la de ahora y suma las dos devoluciones', async () => {
-    debida = { suscripcion: 'sub_viejo', al: new Date('2026-10-01T00:00:00Z') };
+    debida = {
+      suscripcion: 'sub_viejo',
+      al: new Date('2026-10-01T00:00:00Z'),
+      motivo: 'baja',
+      intentos: 0,
+    };
     devolverLoNoUsado
       .mockResolvedValueOnce({ kind: 'ok', devuelto: 100 })
       .mockResolvedValueOnce({ kind: 'ok', devuelto: 200 });
-    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
     expect(
@@ -973,6 +1178,98 @@ describe('al borrar la cuenta', () => {
 });
 
 /**
+ * **Borrar aunque la devolución no salga** (adr/0183): tras
+ * `INTENTOS_ANTES_DE_DEBERLA` intentos fallidos, la cuenta se borra igualmente y lo
+ * que se debe pasa a devolverse a mano, con un aviso al titular. Retenerla para
+ * siempre por una disputa o un medio que no admite devoluciones chocaba con el
+ * RGPD art. 17.
+ */
+describe('al borrar la cuenta con una devolución que no sale nunca', () => {
+  const FALTA = { pago: 'pi_1', importe: 415, moneda: 'eur', fallo: 'charge_disputed' };
+
+  beforeEach(() => {
+    suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: 'sub_1' });
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue({ kind: 'no-se-sabe', sinDevolver: [FALTA] });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('a la tercera se borra, y lo debido pasa a devolverse a mano sin nada de la cuenta', async () => {
+    expect(INTENTOS_ANTES_DE_DEBERLA).toBe(3);
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: false,
+      devolucionPendiente: true,
+    });
+    // La suscripción ya no está en la cuenta: el reintento salda lo apuntado.
+    suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: null });
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: false,
+      devolucionPendiente: true,
+    });
+    expect(pasarADeuda).not.toHaveBeenCalled();
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: true,
+      devolucionAMano: true,
+    });
+    const deudas = [
+      {
+        ...FALTA,
+        cliente: 'cus_1',
+        suscripcion: 'sub_1',
+        motivo: 'baja',
+        cortadaEl: expect.any(Date),
+      },
+    ];
+    expect(pasarADeuda).toHaveBeenCalledWith('u1', deudas);
+    expect(avisarDeLaDeuda).toHaveBeenCalledWith(deudas);
+    expect(debida).toBeNull();
+  });
+
+  it('desistir y el aviso de baja cuentan los intentos, pero no borran ni pasan nada a mano', async () => {
+    debida = { suscripcion: 'sub_1', al: new Date(), motivo: 'desistimiento', intentos: 5 };
+    quienEsperaReembolso.mockResolvedValue({ userId: 'u1' });
+
+    expect(await saldarReembolsoDe('sub_1')).toBe('reintentar');
+    expect(pasarADeuda).not.toHaveBeenCalled();
+    expect(debida).toMatchObject({ intentos: 6 });
+  });
+
+  it('si no se puede pasar a mano, o contar el intento, sigue pendiente', async () => {
+    debida = { suscripcion: 'sub_1', al: new Date(), motivo: 'baja', intentos: 5 };
+    aDeuda = false;
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: false,
+      devolucionPendiente: true,
+    });
+    expect(avisarDeLaDeuda).not.toHaveBeenCalled();
+
+    anotarFallo.mockResolvedValueOnce(null);
+    aDeuda = true;
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: false,
+      devolucionPendiente: true,
+    });
+    expect(pasarADeuda).toHaveBeenCalledTimes(1);
+  });
+
+  it('una deuda vieja que pasa a mano no impide cortar y devolver la de ahora', async () => {
+    debida = { suscripcion: 'sub_viejo', al: new Date(), motivo: 'baja', intentos: 2 };
+    devolverLoNoUsado
+      .mockResolvedValueOnce({ kind: 'no-se-sabe', sinDevolver: [FALTA] })
+      .mockResolvedValueOnce({ kind: 'ok', devuelto: 200 });
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: true,
+      devolucionAMano: true,
+    });
+    expect(
+      devolverLoNoUsado.mock.calls.map(([i]) => (i as { suscripcion: string }).suscripcion),
+    ).toEqual(['sub_viejo', 'sub_1']);
+  });
+});
+
+/**
  * **El reintento desde el aviso de baja**: Stripe repite el aviso que se contesta
  * con error, y eso es lo que reintenta una devolución pendiente.
  */
@@ -990,14 +1287,21 @@ describe('saldar una devolución pendiente desde el webhook', () => {
 
   it('la salda, o pide que se repita si no sale o la está haciendo otro', async () => {
     quienEsperaReembolso.mockResolvedValue({ userId: 'u1' });
-    debida = { suscripcion: 'sub_1', al: new Date('2026-11-01T00:00:00Z') };
-    devolverLoNoUsado.mockResolvedValueOnce({ kind: 'no-se-sabe' });
+    debida = {
+      suscripcion: 'sub_1',
+      al: new Date('2026-11-01T00:00:00Z'),
+      motivo: 'baja',
+      intentos: 0,
+    };
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValueOnce(NO_SALE);
     expect(await saldarReembolsoDe('sub_1')).toBe('reintentar');
     expect(debida).not.toBeNull();
 
     expect(await saldarReembolsoDe('sub_1')).toBe('hecho');
     expect(debida).toBeNull();
 
+    fetchFalso.mockClear();
     candado = false;
     expect(await saldarReembolsoDe('sub_1')).toBe('reintentar');
     expect(fetchFalso).not.toHaveBeenCalled();
@@ -1028,7 +1332,7 @@ describe('cancelar desde «Cuenta», y deshacerlo', () => {
 
   it('si Stripe no contesta, no se ha hecho', async () => {
     suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: 'sub_1' });
-    fetchFalso.mockResolvedValue(contesta({ error: {} }, 500));
+    fetchFalso.mockImplementation(async () => contesta({ error: {} }, 500));
     expect(await StripeBilling.programarBaja({ userId: 'u1', seguir: false })).toEqual({
       ok: false,
     });
@@ -1066,7 +1370,9 @@ describe('cómo está la suscripción', () => {
   });
 
   it('se renueva al final del periodo, que está en el elemento', async () => {
-    fetchFalso.mockResolvedValue(contesta(conPeriodo({ cancel_at_period_end: false })));
+    fetchFalso.mockImplementation(async () =>
+      contesta(conPeriodo({ cancel_at_period_end: false })),
+    );
     expect(await StripeBilling.estado({ userId: 'u1' })).toEqual({
       kind: 'viva',
       seCancelaEl: null,
@@ -1089,7 +1395,7 @@ describe('cómo está la suscripción', () => {
   it('dentro de los catorce días, hasta cuándo se puede desistir', async () => {
     const alta = new Date('2026-11-17T09:00:00Z');
     contratoParaDesistir.mockResolvedValue({ id: 'p1', contratadoEn: alta });
-    fetchFalso.mockResolvedValue(contesta(conPeriodo({})));
+    fetchFalso.mockImplementation(async () => contesta(conPeriodo({})));
     expect(await StripeBilling.estado({ userId: 'u1' })).toEqual(
       expect.objectContaining({
         desistirHasta: new Date(alta.getTime() + 14 * 24 * 60 * 60 * 1000),
@@ -1133,7 +1439,7 @@ describe('desistir', () => {
 
   it('devuelve, corta y baja el plan', async () => {
     devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 466 });
-    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
 
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({
       kind: 'hecho',
@@ -1147,31 +1453,67 @@ describe('desistir', () => {
     expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
   });
 
-  it('si no se puede cortar, o hay otra devolución en curso, se desmarca y es un error', async () => {
-    fetchFalso.mockResolvedValue(contesta({ error: {} }, 500));
-    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
-    expect(devolverLoNoUsado).not.toHaveBeenCalled();
-
+  it('con otra devolución en curso, o sin poder apuntar, se desmarca y es un error', async () => {
     candado = false;
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
+    candado = true;
+    apuntado = false;
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
     expect(soltarDesistimiento).toHaveBeenCalledTimes(2);
+    expect(devolverLoNoUsado).not.toHaveBeenCalled();
     expect(soltarSuscripcion).not.toHaveBeenCalled();
   });
 
+  /**
+   * **El desistimiento soltado.** Cortar contestaba mal, se desmarcaba el
+   * desistimiento y se borraba lo apuntado; si Stripe sí había cortado, el aviso de
+   * baja soltaba la suscripción y volver a pulsar contestaba `fuera-de-plazo` sin
+   * haber devuelto nada.
+   */
+  it('si no se sabe si se ha cortado, no se desmarca, y volver a pulsar lo termina', async () => {
+    fetchFalso.mockImplementation(async () => contesta({ error: {} }, 500));
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
+    expect(devolverLoNoUsado).not.toHaveBeenCalled();
+    expect(soltarDesistimiento).not.toHaveBeenCalled();
+    expect(debida).toMatchObject({ suscripcion: 'sub_1', motivo: 'desistimiento' });
+
+    // El contrato ya figura como desistido, y lo apuntado dice que está a medias.
+    contratoParaDesistir.mockResolvedValue(null);
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 466 });
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({
+      kind: 'hecho',
+      devuelto: 466,
+    });
+    expect(reclamarDesistimiento).toHaveBeenCalledTimes(1);
+    expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
+  });
+
+  it('volver a pulsar con el corte a medias y aún sin saber sigue siendo un error', async () => {
+    contratoParaDesistir.mockResolvedValue(null);
+    debida = { suscripcion: 'sub_1', al: new Date(), motivo: 'desistimiento', intentos: 0 };
+    fetchFalso.mockImplementation(async () => contesta({ error: {} }, 500));
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
+    expect(soltarDesistimiento).not.toHaveBeenCalled();
+
+    debida = 'error';
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
+  });
+
   it('si se corta y no se puede devolver, el desistimiento queda hecho y la devolución apuntada', async () => {
-    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
-    devolverLoNoUsado.mockResolvedValue({ kind: 'no-se-sabe' });
+    fetchFalso.mockImplementation(async () => contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue(NO_SALE);
 
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({
       kind: 'devolucion-pendiente',
     });
     expect(soltarDesistimiento).not.toHaveBeenCalled();
     expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
-    expect(debida).toEqual({ suscripcion: 'sub_1', al: expect.any(Date) });
+    expect(debida).toMatchObject({ suscripcion: 'sub_1', motivo: 'desistimiento' });
 
     // Volver a pulsar, ya sin suscripción guardada, salda lo debido.
     suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: null });
-    devolverLoNoUsado.mockResolvedValueOnce({ kind: 'no-se-sabe' });
+    devolverLoNoUsado.mockResolvedValueOnce(NO_SALE);
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({
       kind: 'devolucion-pendiente',
     });
@@ -1185,7 +1527,7 @@ describe('desistir', () => {
     // Y si la base no contesta, o la está haciendo otro, es un error.
     debida = 'error';
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
-    debida = { suscripcion: 'sub_1', al: new Date() };
+    debida = { suscripcion: 'sub_1', al: new Date(), motivo: null, intentos: 0 };
     candado = false;
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
   });
@@ -1193,6 +1535,11 @@ describe('desistir', () => {
   it('fuera de plazo, ya desistido o sin suscripción: no hay de qué', async () => {
     contratoParaDesistir.mockResolvedValueOnce(null);
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'fuera-de-plazo' });
+    // Lo apuntado de otra suscripción no es un corte a medias de esta.
+    debida = { suscripcion: 'sub_viejo', al: new Date(), motivo: 'baja', intentos: 0 };
+    contratoParaDesistir.mockResolvedValueOnce(null);
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'fuera-de-plazo' });
+    debida = null;
     reclamarDesistimiento.mockResolvedValueOnce(false);
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'fuera-de-plazo' });
     suscripcionDe.mockResolvedValueOnce({ customerId: 'cus_1', subscriptionId: null });

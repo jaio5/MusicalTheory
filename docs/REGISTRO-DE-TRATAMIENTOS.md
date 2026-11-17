@@ -87,6 +87,30 @@ Escrito el 17 de noviembre de 2026, **provisional** y sin revisar
   cuenta—; **qué papel tiene, sin decidir** (pregunta 11). El proveedor de correo, para
   la confirmación.
 
+### 1 ter. Lo que se debe devolver de una cuenta borrada
+
+Escrito el 17 de noviembre de 2026, **provisional** y sin revisar
+([adr/0183](./adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md);
+`docs/LEGAL-PARA-REVISAR.md`, pregunta 14).
+
+- **Para qué**: devolver a mano lo no usado de una suscripción cuando la devolución
+  automática ha fallado tres veces y la cuenta se ha borrado igualmente, para no
+  retener el borrado que se pidió (art. 17).
+- **Base**: obligación legal (art. 6.1.c): devolver lo pagado por adelantado al
+  terminar el contrato (TRLGDCU art. 62.3) o al desistir (art. 108.4).
+- **Interesados**: quien pagaba un plan y ha borrado su cuenta.
+- **Datos** (`devoluciones_debidas`): los identificadores de Stripe del cliente, la
+  suscripción y el pago; el importe y la moneda; el motivo (`baja` o
+  `desistimiento`); el código de error de Stripe; la fecha del corte, la del apunte
+  y la de la devolución. **Ni correo ni nombre, ni el identificador de la cuenta**:
+  quién es lo sabe Stripe por su cliente, y el titular lo busca allí.
+- **Plazo**: hasta devolverlo y, ya marcado como devuelto, **cinco años**, lo que
+  tarda en prescribir la reclamación de quien pagó (Código Civil art. 1964.2), para
+  poder probar que se devolvió. **Provisional** (pregunta 14), y **se borra a mano**:
+  no hay tarea programada que lo haga.
+- **Destinatarios**: Stripe/Link, que hace la devolución. El proveedor de correo, que
+  lleva el aviso al titular con estos mismos identificadores.
+
 ### 2. Confirmar el correo y recuperar la contraseña
 
 - **Para qué**: comprobar que el buzón es de quien abre la cuenta —la IA lo pide— y

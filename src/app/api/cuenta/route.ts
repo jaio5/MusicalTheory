@@ -247,7 +247,7 @@ const MENSAJES_DELETE = {
   'sin-cancelar':
     'No hemos podido cancelar tu suscripción, así que no hemos borrado nada: borrada la cuenta, te seguiría cobrando. Vuelve a intentarlo en un minuto.',
   'devolucion-pendiente':
-    'Tu suscripción ya está cancelada y no se te volverá a cobrar, pero la devolución de lo que no has usado no ha salido todavía. No hemos borrado la cuenta para no perderla: la reintentamos sola, y puedes volver a borrarla dentro de un rato.',
+    'Tu suscripción ya está cancelada y no se te volverá a cobrar, pero la devolución de lo que no has usado no ha salido todavía. No hemos borrado la cuenta para no perderla: la reintentamos sola, y puedes volver a borrarla dentro de un rato. Si tras unos intentos sigue sin salir, la borraremos igualmente y te la devolveremos a mano.',
 } as const;
 
 const ESTADOS_DELETE = {
@@ -271,10 +271,13 @@ const ESTADOS_DELETE = {
  *    «esa cuenta ya no está». No es el botón de cancelar de «Cuenta», que deja el
  *    plan hasta el final de lo pagado: una cuenta borrada no puede seguir con él,
  *    así que se corta ya y se devuelve la parte de los días que faltan. Si no
- *    sale, no se borra.
+ *    sale, no se borra; **tras unos intentos fallidos, sí**, y lo debido pasa a
+ *    devolverse a mano (adr/0183): retener el borrado para siempre choca con el
+ *    RGPD art. 17. `aMano` lo anota para la respuesta.
  */
 function antesDeBorrar(
   session: Sesion,
+  aMano: { devolucion: boolean },
 ): () => Promise<'ok' | 'sin-cancelar' | 'devolucion-pendiente' | 'error'> {
   return async () => {
     const email = session.account.email;
@@ -285,6 +288,7 @@ function antesDeBorrar(
     if (baja.devolucionPendiente === true) {
       return 'devolucion-pendiente';
     }
+    aMano.devolucion = baja.devolucionAMano === true;
     return baja.ok ? 'ok' : 'sin-cancelar';
   };
 }
@@ -310,7 +314,12 @@ export async function DELETE(request: Request): Promise<NextResponse> {
 
   const record = await readJsonBody(request);
 
-  const result = await deleteAccount(session.userId, record['password'], antesDeBorrar(session));
+  const aMano = { devolucion: false };
+  const result = await deleteAccount(
+    session.userId,
+    record['password'],
+    antesDeBorrar(session, aMano),
+  );
   if (result !== 'ok') {
     return NextResponse.json(
       { error: { code: result, message: MENSAJES_DELETE[result] } },
@@ -326,5 +335,9 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   // después. Si no, quien acaba de borrarse se queda con una sesión que apunta a
   // una fila que ya no existe: `currentSession` devuelve nulo y todo parece roto
   // en vez de parecer cerrado.
-  return NextResponse.json({ borrada: true });
+  // **Borrada aunque la devolución no haya salido** (adr/0183): tras unos intentos,
+  // lo debido ha pasado a devolverse a mano y la pantalla puede decirlo.
+  return NextResponse.json(
+    aMano.devolucion ? { borrada: true, devolucionAMano: true } : { borrada: true },
+  );
 }

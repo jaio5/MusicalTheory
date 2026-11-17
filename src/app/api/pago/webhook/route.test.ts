@@ -74,7 +74,9 @@ vi.mock('@server/reembolsos', () => ({
   reembolsoPendiente: () => reembolsoPendiente(),
   soltarReembolso: async () => {},
   apuntarPendiente: async () => true,
-  quitarPendiente: async () => {},
+  quitarPendiente: async () => true,
+  anotarFallo: async () => 1,
+  pasarADeuda: async () => true,
 }));
 
 const { POST } = await import('./route');
@@ -708,7 +710,12 @@ describe('la baja de una suscripción con la devolución pendiente', () => {
 
   it('si no sale, o la está haciendo otro, 500 para que Stripe lo repita', async () => {
     // La factura no contesta: la devolución no sale y sigue apuntada.
-    reembolsoPendiente.mockResolvedValue({ suscripcion: 'sub_1', al: new Date() });
+    reembolsoPendiente.mockResolvedValue({
+      suscripcion: 'sub_1',
+      al: new Date(),
+      motivo: 'baja',
+      intentos: 0,
+    });
     expect((await POST(aviso(BAJA))).status).toBe(500);
 
     reclamarReembolso.mockResolvedValue(false);

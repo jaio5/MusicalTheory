@@ -562,8 +562,12 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
   que se preguntara— y **desde cuándo falla el cobro**, si falla (`impagada_desde`,
   el plazo de gracia de «Cómo se cobra»). Mientras se corta y se devuelve, **desde
   cuándo hay una devolución en curso** (`reembolso_en_curso_desde`), y si la devolución
-  no ha salido, **qué suscripción se cortó y cuándo** (`reembolso_pendiente`), hasta
-  que salga.
+  no ha salido, **qué suscripción se cortó, cuándo, por qué y cuántas veces ha
+  fallado** (`reembolso_pendiente` y los suyos), hasta que salga.
+- **`devoluciones_debidas`**: lo que se debe devolver a mano de una cuenta **ya
+  borrada** cuya devolución falló tres veces (adr/0183). **No cuelga de la cuenta** y
+  no guarda ni correo ni nombre: identificadores de Stripe, importe, moneda, motivo,
+  el código del error y las fechas.
 - **`contratos`**: una fila por cada vez que se sale a pagar un plan, con **qué
   versión de las condiciones de contratación se aceptó y cuándo, cuándo se pidió que
   empezara ya y cuándo se declaró la mayoría de edad**; y, cuando el pago se confirma,
@@ -693,8 +697,11 @@ cualquier copia publicada a la que le faltara una variable de Stripe.
 **Borrar la cuenta corta antes la suscripción y devuelve lo no usado** (adr/0178):
 primero se para el cobro y después se devuelve. Si no se puede cortar, **no se borra
 nada** y se dice por qué (`502`); si se corta y la devolución no sale, la cuenta baja a
-gratis, la devolución queda apuntada y **la cuenta no se borra hasta que salga**, y
-también se dice. Los reembolsos de una cuenta van de uno en uno: desistir y borrar a la
+gratis, la devolución queda apuntada y **la cuenta no se borra en ese intento**, y
+también se dice. **Al tercer intento fallido se borra igualmente**: lo debido pasa a
+`devoluciones_debidas`, sin nada de la cuenta, y el titular lo devuelve a mano
+([adr/0183](./adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md)). Cada
+reintento vuelve a cortar antes de devolver, por si el primer corte no llegó. Los reembolsos de una cuenta van de uno en uno: desistir y borrar a la
 vez devuelven una vez. Antes se borraba la cuenta y Stripe seguía cobrando
 cada mes a quien ya no existía, con sus avisos contestados «esa cuenta ya no está»
 ([adr/0114](./adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).

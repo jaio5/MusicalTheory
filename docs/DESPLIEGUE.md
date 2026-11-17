@@ -706,8 +706,11 @@ da un secreto de pruebas que vale para lo mismo.
   primero `DELETE /v1/subscriptions/:id` y después, de cada factura cobrada que paga
   días por venir, la parte que falta (`POST /v1/refunds`, con `Idempotency-Key` y
   restando lo ya devuelto). Si no se puede cortar, no se borra nada; si la devolución
-  no sale, queda apuntada y la cuenta no se borra hasta que salga
-  (`docs/PARA-PUBLICAR.md`).
+  no sale, queda apuntada y la cuenta no se borra en ese intento. Al tercer intento
+  fallido se borra igualmente y lo debido pasa a `devoluciones_debidas`, para
+  devolverlo a mano
+  ([adr/0183](./adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md),
+  `docs/PARA-PUBLICAR.md`).
 - **Cancelar desde «Cuenta» no corta**: pone `cancel_at_period_end`, el plan sigue
   hasta el final de lo pagado y lo quita el `customer.subscription.deleted` de ese
   día. «Seguir con el plan» lo deshace mientras no acabe.

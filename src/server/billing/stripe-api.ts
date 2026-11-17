@@ -31,11 +31,27 @@ export interface Contestado {
 }
 
 /**
+ * Cuánto se espera a Stripe como mucho en cada petición.
+ *
+ * Sin tope, una petición colgada tenía a su función esperando hasta que Vercel la
+ * matara, y con ella el candado de los reembolsos sin soltar; y una función que
+ * pasara de los quince minutos del candado (`CADUCIDAD_DEL_CANDADO_MS`) dejaría
+ * entrar a otra con ella aún devolviendo. Veinticinco segundos sobran para una
+ * API que suele contestar en menos de uno, y una devolución son unas pocas
+ * peticiones en fila.
+ */
+export const TIEMPO_MAXIMO_DE_STRIPE_MS = 25_000;
+
+/**
  * Ir a la API de Stripe y volver con lo que diga, o con nulo si no se ha podido.
  *
- * Nulo es la red caída o un cuerpo que no es JSON. **El estado se devuelve**, y no
- * solo «ha ido bien»: un 404 al buscar una suscripción no es un fallo, es que ya
- * no existe, y eso cambia lo que se hace después.
+ * Nulo es la red caída, el tiempo agotado (`TIEMPO_MAXIMO_DE_STRIPE_MS`) o un
+ * cuerpo que no es JSON. **Un tiempo agotado no dice que Stripe no lo haya hecho**:
+ * quien corta lo pregunta después (`cortar` en `stripe.ts`).
+ *
+ * **El estado se devuelve**, y no solo «ha ido bien»: un 404 al buscar una
+ * suscripción no es un fallo, es que ya no existe, y eso cambia lo que se hace
+ * después.
  *
  * La clave se lee en cada llamada y no al cargar el módulo, porque en desarrollo
  * el `.env` puede aparecer después de que Next haya importado esto.
@@ -44,6 +60,7 @@ async function stripeIrY(url: string, init: RequestInit): Promise<Contestado | n
   try {
     const response = await fetch(url, {
       ...init,
+      signal: AbortSignal.timeout(TIEMPO_MAXIMO_DE_STRIPE_MS),
       headers: {
         // Sin clave se manda vacía y Stripe contesta 401, que es «no se ha podido»:
         // le pasa al webhook, que puede tener su secreto sin tener la clave.

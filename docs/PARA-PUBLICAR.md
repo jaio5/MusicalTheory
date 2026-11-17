@@ -81,21 +81,52 @@ está probado con avisos de la forma que ella describe, **nunca contra Stripe**
   la documentación dice que Stripe contesta error a una clave repetida con otros
   parámetros; sin ver.
 - **Una devolución que no sale, cómo se reintenta.** Se corta primero; si la
-  devolución falla, queda apuntada en la cuenta (`users.reembolso_pendiente` y
-  `reembolso_pendiente_al`, la fecha del corte) y el registro dice
-  `[cobro] la cuenta … tiene sub_… cortada y la devolución no ha salido`. Se reintenta
-  sola de tres maneras, todas con la misma cuenta y la misma clave, que no devuelven
-  dos veces: **el aviso `customer.subscription.deleted` de esa suscripción** contesta
-  500 mientras no salga, y Stripe lo repite durante tres días; **volver a borrar la
-  cuenta**, que no se borra mientras se deba; y **volver a desistir**. Si a los tres
-  días sigue sin salir, a mano: en el panel de Stripe, buscar la suscripción del
-  registro, reembolsar desde su factura lo que diga
-  `diasUsados`/`loQueSeDevuelve` con la fecha de `reembolso_pendiente_al`, y vaciar
-  las dos columnas. Nada de esto se ha ejecutado contra Stripe: falta provocar un
-  reembolso fallido en el modo de pruebas y ver que el aviso de baja lo salda.
+  devolución falla, queda apuntada en la cuenta (`users.reembolso_pendiente`,
+  `reembolso_pendiente_al`, `reembolso_pendiente_motivo` y
+  `reembolso_pendiente_intentos`) y el registro dice
+  `[cobro] la cuenta … tiene sub_… cortada y la devolución no ha salido (intento N)`.
+  Se reintenta sola de tres maneras, todas con la misma cuenta, el mismo motivo y la
+  misma clave, que no devuelven dos veces: **el aviso `customer.subscription.deleted`
+  de esa suscripción** contesta 500 mientras no salga, y Stripe lo repite durante
+  tres días; **volver a borrar la cuenta**; y **volver a desistir**. **Cada reintento
+  vuelve a cortar antes de devolver** —cortar es idempotente—, por si el primer corte
+  no llegó. Y **a los tres intentos fallidos, borrar la cuenta la borra igualmente**
+  y lo debido pasa a devolverse a mano
+  ([adr/0183](./adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md)): ver
+  «Devolver a mano» aquí debajo. Nada de esto se ha ejecutado contra Stripe: falta
+  provocar un reembolso fallido en el modo de pruebas —una disputa con la tarjeta de
+  pruebas de disputas— y ver que el aviso de baja lo reintenta, que el código de error
+  que se guarda es el que da Stripe y que al tercer intento la cuenta se borra.
+- **Devolver a mano lo que se debe de una cuenta borrada.** Cada fila de
+  `devoluciones_debidas` con `devuelta_el` nulo es una devolución pendiente, y el
+  titular se entera por el registro (`[cobro] devolución que hacer a mano`) y, con
+  `TITULAR_CORREO` y proveedor de correo, por un correo con los mismos
+  identificadores. Para devolverla: en el panel de Stripe, buscar el pago (`pago`,
+  `pi_…`) —o, si es nulo, la suscripción (`suscripcion`) y sus facturas— y
+  reembolsar `importe` en la unidad menor de `moneda`; si el importe es nulo, se
+  calcula con `diasUsados`/`loQueSeDevuelve` a la fecha `cortada_el`. Si el medio no
+  admite devoluciones o hay una disputa abierta, esperar a que se cierre o devolver
+  por otro medio contactando al cliente por el correo que Stripe tiene de `cliente`
+  (`cus_…`); aquí no se guarda. Hecho, se marca:
+  `update devoluciones_debidas set devuelta_el = now() where id = '…'`, con un usuario
+  que pueda escribir en la base. Las devueltas se borran a mano a los cinco años
+  (`docs/REGISTRO-DE-TRATAMIENTOS.md`, 1 ter). **Sin ejecutar**: ni el correo ni un
+  reembolso desde el panel con Managed Payments.
+- **El corte que contesta mal.** Si `DELETE /v1/subscriptions/:id` falla o se agota el
+  tiempo, se consulta la suscripción (`GET`) antes de decidir: `canceled` o
+  `incomplete_expired`, o un 404, es cortada y se devuelve; cualquier otra cosa deja
+  lo apuntado. Sin ver: **qué contesta Stripe al cortar una suscripción ya cortada**
+  —la guía no lo dice; con la consulta detrás da igual— y que trae `ended_at`, con el
+  que se calcula lo no usado (si no, con la fecha del apunte).
 - **El candado de los reembolsos** (`users.reembolso_en_curso_desde`) caduca a los
-  quince minutos si una función muere sin soltarlo; se ha probado contra PGlite, no
-  contra Neon ni con dos funciones de Vercel a la vez.
+  quince minutos si una función muere sin soltarlo, y lo suelta solo quien lo
+  reclamó; cada petición a Stripe se corta a los 25 segundos
+  (`TIEMPO_MAXIMO_DE_STRIPE_MS`). Probado contra PGlite, no contra Neon ni con dos
+  funciones de Vercel a la vez, ni con Stripe tardando de verdad.
+- **El filtro de peticiones de otro sitio mira la ruta decodificada.** Con `next start`
+  se ha visto que `/%61pi/…`, `/api%2F…` y `/API/…` dan 404 y `//api/…` redirige a
+  `/api/…`, así que la ruta tal cual ya bastaba; lo que haga Vercel delante antes de
+  enrutar, sin ver. Lo vigila `src/proxy.test.ts`.
 - **El pedido y su confirmación**: que la sesión de Checkout devuelve su `id` y el
   `checkout.session.completed` lo trae igual (de eso depende atar el pedido), y que el
   correo de confirmación sale con un proveedor de verdad y se lee bien en un cliente
@@ -127,7 +158,8 @@ localhost:3000/api/pago/webhook` y `stripe trigger`, uno por uno:
 - **Que la clave restringida (`rk_…`) basta.** `STRIPE_SECRET_KEY` lleva una clave
   restringida por entorno —una de pruebas y otra de verdad—, nunca la `sk_`. Lo que
   pide hoy el código: escribir sesiones de Checkout y del portal, leer y cancelar
-  suscripciones, **leer cargos y facturas, y listar pagos de factura**. Qué permiso del
+  suscripciones, **leer cargos y facturas, listar pagos de factura, y crear y listar
+  reembolsos**. Qué permiso del
   panel cubre `invoice_payments` no está comprobado.
 - **El correo del cobro fallido**: que sale con un proveedor de verdad, que el fallo
   de la renovación y su `past_due` dan un correo y no dos, y que **no se cruza con el

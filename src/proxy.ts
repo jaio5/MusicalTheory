@@ -122,6 +122,30 @@ function hostsPropios(request: NextRequest): Set<string> {
 }
 
 /**
+ * Si una ruta es de la API, **leída como la leería quien enruta**: decodificada,
+ * sin barras repetidas y sin distinguir mayúsculas.
+ *
+ * Con `next start`, `/%61pi/plan`, `/api%2Fplan` y `/API/plan` dan 404 y `//api/plan`
+ * redirige a `/api/plan` —medido—, así que comparar la ruta tal cual llega no deja
+ * pasar nada hoy. Pero lo que haya delante en Vercel, o en otra versión de Next,
+ * puede normalizar antes de enrutar, y entonces el filtro miraría una ruta y se
+ * atendería otra. Mirar de más no cuesta nada: una ruta así, si no es de la API, da
+ * 404 igualmente. Una secuencia `%` rota no se decodifica y se mira tal cual.
+ */
+function esDeLaApi(pathname: string): boolean {
+  let ruta = pathname;
+  try {
+    ruta = decodeURIComponent(pathname);
+  } catch {
+    // Tal cual: `%zz` no es nada que un enrutador vaya a leer de otra forma.
+  }
+  return ruta
+    .replace(/\/{2,}/g, '/')
+    .toLowerCase()
+    .startsWith('/api/');
+}
+
+/**
  * **Si una petición que cambia algo en `/api/` la manda otro sitio.**
  *
  * La cookie de sesión de Auth.js va con `SameSite=Lax` por defecto, y eso ya
@@ -139,7 +163,7 @@ function hostsPropios(request: NextRequest): Set<string> {
  *   llevan la cookie de nadie y tienen su propia puerta —la firma, la sesión—.
  */
 export function deOtroSitio(request: NextRequest): boolean {
-  if (SIN_EFECTOS.has(request.method) || !request.nextUrl.pathname.startsWith('/api/')) {
+  if (SIN_EFECTOS.has(request.method) || !esDeLaApi(request.nextUrl.pathname)) {
     return false;
   }
   const sitio = request.headers.get('sec-fetch-site');
