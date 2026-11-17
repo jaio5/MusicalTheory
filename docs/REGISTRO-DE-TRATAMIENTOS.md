@@ -65,6 +65,28 @@ lo borra en cascada (`users` con `onDelete: 'cascade'`) y llama a `olvidarCuenta
 - **Plazo**: hasta borrar la cuenta.
 - **Destinatarios**: alojamiento y base de datos (encargados).
 
+### 1 bis. El contrato de un plan de pago
+
+Escrito el 17 de noviembre de 2026, **provisional** y sin revisar
+([adr/0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md);
+`docs/LEGAL-PARA-REVISAR.md`, pregunta 11 y 13).
+
+- **Para qué**: celebrar el contrato de un plan de pago y poder probar lo aceptado
+  (TRLGDCU arts. 97.5 y 98.9); confirmarlo por correo (art. 98.7); atender la
+  cancelación, el desistimiento y la devolución de lo no usado.
+- **Base**: contrato (art. 6.1.b) y obligación legal (art. 6.1.c).
+- **Interesados**: quien contrata un plan, que declara ser mayor de edad.
+- **Datos** (`contratos`): plan, periodo, versión de las condiciones y las fechas en
+  que se aceptaron, se pidió que el plan empezara ya y se declaró la mayoría de edad;
+  la sesión y la suscripción de Stripe, el alta, cuándo salió la confirmación y, si se
+  desiste, cuándo. Y en `users`, los identificadores de cliente y suscripción y desde
+  cuándo falla un cobro.
+- **Plazo**: hasta borrar la cuenta. **Si hay que conservar la prueba después, y
+  cuánto, está por decidir** (pregunta 13).
+- **Destinatarios**: Stripe/Link, como vendedora oficial —correo e identificador de la
+  cuenta—; **qué papel tiene, sin decidir** (pregunta 11). El proveedor de correo, para
+  la confirmación.
+
 ### 2. Confirmar el correo y recuperar la contraseña
 
 - **Para qué**: comprobar que el buzón es de quien abre la cuenta —la IA lo pide— y

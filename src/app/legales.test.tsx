@@ -24,6 +24,7 @@ const mailConfigured = vi.fn(() => false);
 vi.mock('@server/ai-model', () => ({
   modelProvider: () => modelProvider(),
   openAiBaseUrl: () => openAiBaseUrl(),
+  configuredModel: () => 'claude-sonnet-5-5',
 }));
 vi.mock('@server/auth', () => ({ authAvailable: () => authAvailable() }));
 vi.mock('@server/mail', () => ({ mailConfigured: () => mailConfigured() }));
@@ -32,6 +33,9 @@ const { default: Privacidad, metadata: metaPrivacidad } = await import('./(marco
 const { default: AvisoLegal, metadata: metaAviso } = await import('./(marco)/aviso-legal/page');
 const { default: Condiciones, metadata: metaCondiciones } =
   await import('./(marco)/condiciones/page');
+const { default: Contratacion, metadata: metaContratacion } =
+  await import('./(marco)/contratacion/page');
+const { VERSION_DE_LAS_CONDICIONES } = await import('@core/billing');
 const { VERIFICAR_TTL_MS } = await import('@server/verificar-correo');
 const { RESET_TTL_MS } = await import('@server/password-reset');
 const { CADA_TABLA } = await import('@server/mis-datos');
@@ -423,5 +427,122 @@ describe('el índice de las páginas largas', () => {
       expect(destino).toHaveAttribute('aria-label', enlace.textContent);
     }
     cleanup();
+  });
+});
+
+/**
+ * **Con pasarela, los textos dejan de decir que no se cobra** (adr/0181). Lo
+ * decían escrito fijo, y el test exigía «Es gratis y no se te pide ninguna
+ * tarjeta»: con Stripe puesto, obligaba a mentir. Ahora cuelga de
+ * `billing().charges`, como la ventana de pago, y aquí se prueban las dos caras.
+ */
+describe('con pasarela de pago', () => {
+  const STRIPE = {
+    STRIPE_SECRET_KEY: 'rk_test_loquesea',
+    STRIPE_PRICE_BASICO: 'price_b',
+    STRIPE_PRICE_MEDIO: 'price_m',
+    STRIPE_PRICE_BASICO_ANUAL: 'price_ba',
+    STRIPE_PRICE_MEDIO_ANUAL: 'price_ma',
+  };
+  function conStripe(): void {
+    for (const [v, valor] of Object.entries(STRIPE)) {
+      vi.stubEnv(v, valor);
+    }
+  }
+
+  it('las condiciones de uso no dicen «gratis y sin tarjeta», y enlazan las de contratación', () => {
+    conStripe();
+    render(<Condiciones />);
+    expect(screen.queryByText(/Es gratis y no se te pide ninguna tarjeta/)).toBeNull();
+    expect(screen.queryByText(/beta gratuita/)).toBeNull();
+    expect(screen.getByText(/Se puede usar gratis/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'condiciones de contratación' })).toHaveAttribute(
+      'href',
+      '/contratacion',
+    );
+    expect(screen.getByText(/se te devuelve la parte de lo pagado/)).toBeInTheDocument();
+  });
+
+  it('el aviso legal no dice que no se cobra, y dice que el precio lleva el IVA', () => {
+    conStripe();
+    render(<AvisoLegal />);
+    expect(screen.queryByText(/no se cobra nada/)).toBeNull();
+    expect(screen.queryByText(/beta gratuita/)).toBeNull();
+    expect(screen.getByText(/IVA incluido/)).toBeInTheDocument();
+  });
+
+  it('la privacidad nombra a quien cobra, lo que se guarda del contrato y la edad para pagar', () => {
+    conStripe();
+    render(<Privacidad />);
+    expect(screen.queryByText(/Hoy no se cobra nada/)).toBeNull();
+    expect(screen.getByText(/Link, de Stripe, como vendedora oficial/)).toBeInTheDocument();
+    expect(screen.getByText(/qué versión de las condiciones de contratación/)).toBeInTheDocument();
+    expect(screen.getByText(/Todos, menos quien cobra,/)).toBeInTheDocument();
+    expect(screen.getByText(/hay que ser mayor de edad/)).toBeInTheDocument();
+  });
+
+  it('sin pasarela, los tres siguen diciendo que no se cobra', () => {
+    render(<AvisoLegal />);
+    expect(screen.getByText(/Hoy se usa gratis y no se cobra nada/)).toBeInTheDocument();
+    cleanup();
+    render(<Privacidad />);
+    expect(screen.getByText(/Hoy no se cobra nada/)).toBeInTheDocument();
+    expect(screen.queryByText(/vendedora oficial/)).toBeNull();
+  });
+
+  it('el teléfono del titular sale solo si está puesto', () => {
+    conTitular();
+    render(<AvisoLegal />);
+    expect(screen.queryByText('Teléfono')).toBeNull();
+    cleanup();
+    vi.stubEnv('TITULAR_TELEFONO', '600 000 000');
+    render(<AvisoLegal />);
+    expect(screen.getByText('600 000 000')).toBeInTheDocument();
+  });
+});
+
+describe('las condiciones de contratación', () => {
+  it('lleva su título, dice que están pendientes de revisión y su versión', () => {
+    render(<Contratacion />);
+    expect(metaContratacion.title).toBe('Condiciones de contratación');
+    expect(screen.getByText(/Pendientes de revisión profesional/)).toHaveTextContent(
+      VERSION_DE_LAS_CONDICIONES,
+    );
+  });
+
+  it('sin pasarela dice que hoy no se contrata nada; con ella, no', () => {
+    render(<Contratacion />);
+    expect(screen.getByText(/no se contrata nada con estas/)).toBeInTheDocument();
+    cleanup();
+    vi.stubEnv('STRIPE_SECRET_KEY', 'rk_test_x');
+    for (const v of ['BASICO', 'MEDIO', 'BASICO_ANUAL', 'MEDIO_ANUAL']) {
+      vi.stubEnv(`STRIPE_PRICE_${v}`, `price_${v}`);
+    }
+    render(<Contratacion />);
+    expect(screen.queryByText(/no se contrata nada con estas/)).toBeNull();
+  });
+
+  it('sin titular lo dice; con él, sus datos', () => {
+    render(<Contratacion />);
+    expect(screen.getByText(/no dice todavía quién la publica/)).toBeInTheDocument();
+    cleanup();
+    conTitular();
+    render(<Contratacion />);
+    expect(screen.queryByText(/no dice todavía/)).toBeNull();
+    expect(screen.getByText(/lo presta Ana Pérez/)).toBeInTheDocument();
+  });
+
+  it('lleva un índice, y cada enlace llega a su apartado', () => {
+    const { container } = render(<Contratacion />);
+    const enlaces = [
+      ...screen.getByRole('navigation', { name: 'En esta página' }).querySelectorAll('a'),
+    ];
+    expect(enlaces.length).toBe(container.querySelectorAll('section[id]').length);
+    for (const enlace of enlaces) {
+      expect(container.querySelector(enlace.getAttribute('href')!)).toHaveAttribute(
+        'aria-label',
+        enlace.textContent,
+      );
+    }
   });
 });

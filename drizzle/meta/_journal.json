@@ -78,6 +78,13 @@
       "when": 1794927460030,
       "tag": "0010_flowery_magik",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794930278871,
+      "tag": "0011_powerful_human_cannonball",
+      "breakpoints": true
     }
   ]
 }

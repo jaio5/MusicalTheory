@@ -20,6 +20,7 @@ import {
   ConfirmaTuCorreo,
   DeleteAccountForm,
   DescargarMisDatos,
+  MiSuscripcion,
   NameForm,
   PasswordForm,
   SignOutButton,
@@ -193,6 +194,15 @@ export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
               es justo el motivo de tener pasarela. */}
             <BillingPortalLink />
           </div>
+
+          {/* Cancelar, deshacerlo y desistir, donde se contrató (TRLGDCU art.
+              62.3; adr/0178 y adr/0179). Solo con un plan de pago: en el gratis no
+              hay nada que cancelar. */}
+          {plan.monthlyCents > 0 && (
+            <div className="mt-4">
+              <MiSuscripcion />
+            </div>
+          )}
         </Section>
 
         <Section id="contrasena" title="Contraseña">

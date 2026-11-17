@@ -19,7 +19,7 @@
  * Diez avisos, con los nombres y campos de la documentación de Stripe para la
  * versión fijada (`VERSION_DE_STRIPE`; `billing/subscriptions/webhooks`,
  * `api/checkout/sessions/object`, `api/invoices/object`), en tres grupos
- * (adr/0118):
+ * (adr/0174):
  *
  * **El pago de entrada.**
  *
@@ -51,9 +51,12 @@
  *
  * **El riesgo**: `charge.refunded`, `charge.dispute.created` y
  * `radar.early_fraud_warning.created`. Se sube del cargo a su factura y de ahí a la
- * suscripción y a la cuenta (`suscripcionesDeUnPago`), se escribe en el registro y
- * **no se toca el plan**: qué hacer con él tiene alternativas y está por decidir
- * (adr/0118).
+ * suscripción y a la cuenta (`suscripcionesDeUnPago`) y se escribe en el registro.
+ * El reembolso y la disputa **no tocan el plan**; el aviso de fraude **cancela la
+ * suscripción y baja el plan** en el acto (adr/0182).
+ *
+ * **El pago confirmado da de alta el pedido** y manda la confirmación del contrato
+ * por correo (`conAlta`, adr/0181).
  *
  * Es idempotente: lo que hace con el plan es ponerlo, y ponerlo dos veces deja lo
  * mismo; lo único que no lo sería, el correo, se apunta por el `id` del aviso
@@ -80,6 +83,7 @@ import { NextResponse } from 'next/server';
 import { DIAS_DE_GRACIA, planOf, type PlanId } from '@core/billing';
 import { accesoDe } from '@server/billing';
 import { avisarDelImpago } from '@server/billing/aviso-de-impago';
+import { confirmarElContrato } from '@server/billing/confirmacion';
 import {
   cancelarEnStripe,
   pagoDeUnCargo,
@@ -89,6 +93,7 @@ import {
   VERSION_DE_STRIPE,
 } from '@server/billing/stripe';
 import { verifyStripeSignature } from '@server/billing/stripe-signature';
+import { darDeAlta } from '@server/contratos';
 import { textoAcotado } from '@server/request-body';
 import {
   cuentasDeStripe,
@@ -237,10 +242,46 @@ async function alPagar(session: unknown): Promise<NextResponse> {
   const pago = { plan: hoy, customerId, subscriptionId };
 
   const vinculo = await vincularSuscripcion(userId, pago);
-  if (vinculo.kind !== 'otra') {
+  if (vinculo.kind === 'otra') {
+    return conOtraGuardada(userId, pago, vinculo.guardada, texto(get(session, 'id')));
+  }
+  if (vinculo.kind !== 'ok') {
     return respuestaDe(vinculo.kind, hoy);
   }
-  return conOtraGuardada(userId, pago, vinculo.guardada);
+  return conAlta(texto(get(session, 'id')), subscriptionId, hoy);
+}
+
+/**
+ * **El alta del pedido y la confirmación del contrato**, con el plan ya escrito
+ * (adr/0181): el pedido de esa sesión se marca como contratado —de ahí cuentan los
+ * catorce días para desistir— y se le manda a quien paga el correo con las
+ * condiciones (TRLGDCU art. 98.7).
+ *
+ * Si la base no contesta, 500 y Stripe lo repite: sin alta no hay plazo de
+ * desistimiento que enseñar ni confirmación que mandar, y repetir el aviso es
+ * idempotente. Una sesión sin pedido —de antes de que se apuntaran, o creada en el
+ * panel— se queda con el plan y sin confirmación, y se dice en el registro. **Lo
+ * que pase con el correo no cambia la respuesta**, como el del impago.
+ */
+async function conAlta(
+  sesion: string | null,
+  subscriptionId: string,
+  plan: PlanId,
+): Promise<NextResponse> {
+  const alta =
+    sesion === null
+      ? 'sin-pedido'
+      : await darDeAlta({ sesion, suscripcion: subscriptionId, ahora: new Date() });
+  if (alta === 'error') {
+    return reintentar('no se ha podido dar de alta');
+  }
+  if (alta === 'sin-pedido') {
+    console.warn(
+      `[cobro] la sesión ${sesion ?? 'sin id'} de ${subscriptionId} no tiene pedido apuntado: no hay confirmación del contrato que mandar.`,
+    );
+    return NextResponse.json({ ok: true, plan, confirmacion: 'sin-pedido' });
+  }
+  return NextResponse.json({ ok: true, plan, confirmacion: await confirmarElContrato(alta) });
 }
 
 /**
@@ -255,6 +296,7 @@ async function conOtraGuardada(
   userId: string,
   pago: { plan: PlanId; customerId: string; subscriptionId: string },
   guardada: string,
+  sesion: string | null,
 ): Promise<NextResponse> {
   const vieja = await suscripcionEnStripe(guardada);
   if (vieja.kind === 'no-se-sabe') {
@@ -265,8 +307,11 @@ async function conOtraGuardada(
     // sigue siendo esa la guardada: si ha cambiado entre medias, sale «otra» y se
     // reintenta.
     const vinculo = await vincularSuscripcion(userId, pago, { reemplaza: guardada });
-    return vinculo.kind === 'otra'
-      ? reintentar('ha cambiado entre medias')
+    if (vinculo.kind === 'otra') {
+      return reintentar('ha cambiado entre medias');
+    }
+    return vinculo.kind === 'ok'
+      ? conAlta(sesion, pago.subscriptionId, pago.plan)
       : respuestaDe(vinculo.kind, pago.plan);
   }
 
@@ -362,14 +407,14 @@ function pasaAImpagada(event: unknown): boolean {
 }
 
 /**
- * Un reembolso, una disputa o un aviso de fraude: **se registra y no se toca el
- * plan.**
+ * Un reembolso o una disputa: **se registra y no se toca el plan.** Un aviso de
+ * fraude, en cambio, **corta** (`alFraude`).
  *
- * Qué conviene hacer con el plan —bajarlo ya, esperar a que la disputa se
- * resuelva, o nada— tiene alternativas de verdad y está por decidir (adr/0118).
- * Mientras, el aviso se reconoce con 200 y queda en el registro con lo que hace
- * falta para actuar a mano desde el panel de Stripe: qué aviso, qué cargo, qué
- * suscripción y qué cuenta. Identificadores y nada más.
+ * Es lo decidido, provisionalmente, en adr/0182: con Managed Payments las disputas
+ * las lleva Stripe y un reembolso puede ser parcial y de buena fe, así que bajar el
+ * plan castigaría a quien no ha hecho nada. El aviso se reconoce con 200 y queda en
+ * el registro con lo que hace falta para actuar a mano desde el panel de Stripe:
+ * qué aviso, qué cargo, qué suscripción y qué cuenta. Identificadores y nada más.
  *
  * La cuenta se busca por el grafo de Stripe, como pide su guía para estos tres
  * avisos: el `PaymentIntent` del objeto —o, si no lo trae, el de su cargo—, sus
@@ -408,10 +453,37 @@ async function alRiesgo(
   }
 
   const lista = (ids: readonly string[]) => (ids.length === 0 ? 'ninguna' : ids.join(', '));
-  console.warn(
-    `[cobro] ${type} ${eventId ?? 'sin id'}: cargo ${cargo ?? 'sin cargo'}, suscripción ${lista(suscripciones)}, cuenta ${lista(cuentas)}. El plan no se ha tocado (adr/0118).`,
-  );
+  const linea = `[cobro] ${type} ${eventId ?? 'sin id'}: cargo ${cargo ?? 'sin cargo'}, suscripción ${lista(suscripciones)}, cuenta ${lista(cuentas)}.`;
+  if (type === AVISO_DE_FRAUDE) {
+    return alFraude(suscripciones, linea);
+  }
+  console.warn(`${linea} El plan no se ha tocado (adr/0174).`);
   return NextResponse.json({ registrado: type, cuentas: cuentas.length });
+}
+
+/**
+ * **Un aviso de fraude temprano corta** (adr/0182, provisional): cada suscripción
+ * que pagó ese cargo se cancela en Stripe en el acto y su cuenta baja a gratis.
+ * Suele ser una tarjeta robada, y cada día que sigue con el plan es gasto de IA
+ * que no vuelve. **No se devuelve nada desde aquí**: con Managed Payments las
+ * disputas y los reembolsos de fraude los lleva Stripe, y devolver por nuestra
+ * cuenta podría devolver dos veces.
+ *
+ * Si Stripe no cancela o la base no escribe, 500 y Stripe lo repite: cancelar dos
+ * veces es lo mismo que una (un 404 cuenta como cancelada).
+ */
+async function alFraude(suscripciones: readonly string[], linea: string): Promise<NextResponse> {
+  for (const id of suscripciones) {
+    if (!(await cancelarEnStripe(id))) {
+      return reintentar('no se ha podido cancelar');
+    }
+    const bajada = await planDeSuscripcion(id, 'gratis', { soltar: true });
+    if (bajada === 'error') {
+      return reintentar('no guardado');
+    }
+  }
+  console.warn(`${linea} Canceladas y bajadas a gratis (adr/0182).`);
+  return NextResponse.json({ registrado: AVISO_DE_FRAUDE, canceladas: suscripciones.length });
 }
 
 /**

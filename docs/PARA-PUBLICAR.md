@@ -39,10 +39,16 @@ lea alguien que sepa.
 **El de cobro, en producción, no regala nada**: allí, sin Stripe, es `CobroCerrado`,
 que no deja subir de plan. `FakeBilling` es solo fuera de producción.
 
-**Y lo que hay escrito para Stripe** —cancelar en Stripe antes de bajar el plan,
-cambiar de plan por el portal y no por otro Checkout, los diez avisos del webhook,
-el correo del cobro fallido y el camino de un cargo hasta su cuenta
-([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md))— sale de su documentación y
+**Y lo que hay escrito para Stripe** —cancelar al final del periodo y deshacerlo,
+borrar la cuenta devolviendo lo no usado, desistir en catorce días con prorrateo,
+cambiar de plan por el portal y no por otro Checkout, los diez avisos del webhook, el
+aviso de fraude que corta, el correo del cobro fallido, el pedido atado a su sesión y
+el correo que confirma el contrato
+([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md),
+[0178](./adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md),
+[0179](./adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md),
+[0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md) y
+[0182](./adr/0182-el-fraude-corta-y-el-correo-del-impago-es-el-nuestro.md))— sale de su documentación y
 está probado con avisos de la forma que ella describe, **nunca contra Stripe**
 ([DESPLIEGUE.md](./DESPLIEGUE.md#cobrar-de-verdad)).
 
@@ -56,6 +62,26 @@ está probado con avisos de la forma que ella describe, **nunca contra Stripe**
   mensual a anual.
 - Que cancelar con `DELETE` sobre la suscripción **para el cobro** y que el aviso de
   baja llega y encuentra a su dueño.
+- **Cancelar al final del periodo**: que `POST /v1/subscriptions/:id` con
+  `cancel_at_period_end` lo acepta una suscripción de Managed Payments, que
+  `GET` la devuelve con `cancel_at_period_end` y `items.data[].current_period_end`, que
+  deshacerlo con `false` vale también si se canceló en link.com (que puede poner
+  `cancel_at`, y eso no lo quita), y que el `customer.subscription.deleted` llega al
+  final del periodo y baja el plan.
+- **Devolver lo no usado** (al borrar la cuenta y al desistir): que
+  `GET /v1/invoices?subscription=…&status=paid` trae `lines.data[].period` en cada
+  factura de la lista, que `GET /v1/invoice_payments?invoice=…` da el
+  `payment.payment_intent`, que `GET /v1/refunds?payment_intent=…` lista los ya hechos,
+  y que **Managed Payments acepta un reembolso parcial por la API** con
+  `Idempotency-Key` (la guía dice que se puede reembolsar «in the Dashboard or with the
+  API»; parcial y con esta forma, sin ver). Con Adaptive Pricing, que el importe en la
+  moneda del cobro es el de `amount_paid`. Qué correo manda Link al reembolsar, sin ver.
+- **El pedido y su confirmación**: que la sesión de Checkout devuelve su `id` y el
+  `checkout.session.completed` lo trae igual (de eso depende atar el pedido), y que el
+  correo de confirmación sale con un proveedor de verdad y se lee bien en un cliente
+  de correo: es largo, con las condiciones enteras.
+- **El aviso de fraude corta**: que con `stripe trigger radar.early_fraud_warning.created`
+  se cancela la suscripción y la cuenta baja a gratis.
 - Que los diez avisos llegan con los campos que se leen y que el orden en que llegan
   no cambia el plan que queda. Con `stripe listen --forward-to
 localhost:3000/api/pago/webhook` y `stripe trigger`, uno por uno:
@@ -85,15 +111,14 @@ localhost:3000/api/pago/webhook` y `stripe trigger`, uno por uno:
   panel cubre `invoice_payments` no está comprobado.
 - **El correo del cobro fallido**: que sale con un proveedor de verdad, que el fallo
   de la renovación y su `past_due` dan un correo y no dos, y que **no se cruza con el
-  de Stripe**. Con Managed Payments, Stripe (Link) puede mandar el suyo de cobro
-  fallido y de tarjeta caducada, según «Subscriptions and emails» en el panel: si se
-  dejan los dos, quien paga recibe dos. Hay que elegir uno (está entre las decisiones
-  de [adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
-- **Qué hacer con el plan en un reembolso, una disputa o un aviso de fraude.** Hoy se
-  escribe en el registro y el plan no se toca; está **por decidir**
-  ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
-  Con Managed Payments, Stripe responde él a las disputas y puede devolver un cobro sin
-  preguntar en los 60 días siguientes.
+  de Stripe**: decidido que vale el nuestro
+  ([adr/0182](./adr/0182-el-fraude-corta-y-el-correo-del-impago-es-el-nuestro.md)), y
+  el de Stripe se apaga en el panel (`DESPLIEGUE.md`). Que ese interruptor exista con
+  Managed Payments y apague el de Link, sin ver.
+- **Los precios con el impuesto incluido** (`tax_behavior: inclusive`): sin eso,
+  Managed Payments suma el IVA encima y el «IVA incluido» de la aplicación sería falso.
+  Es configuración del panel (`DESPLIEGUE.md`), y que la página de pago enseñe 4,99 €
+  y no 6,04 €, sin ver.
 
 ### La pasarela como vendedora oficial, decidida y sin dar de alta
 
@@ -337,16 +362,18 @@ de ahí no es técnico y **es requisito para abrir**:
 de contratación y las preguntas para el abogado, está en
 [LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md)**, pendiente de revisión profesional.
 
-- **Que nunca se pueda cobrar a un menor.** La cuenta pide declarar tener 14 años o
-  más (LOPDGDD art. 7), y eso **basta para tratar sus datos, no para contratar**: un
-  menor no emancipado no puede obligarse con una suscripción. Antes de abrir el
-  cobro, la ventana de pago tiene que pedir declarar la mayoría de edad —o el
-  permiso de quien tenga la patria potestad— y negarse sin ella, y las cuentas sin
-  `mayor_de_14_en` (las de antes de que se preguntara) tienen que declararla al
-  pagar. Hoy no hay nada de eso porque no se cobra.
-- **Las condiciones de contratación**: precio con impuestos, renovación, cómo se
-  cancela y el desistimiento de catorce días (y cuándo se pierde al empezar a usar
-  un contenido digital). El aviso legal de hoy solo cubre el uso gratis.
+- **La revisión del abogado de lo decidido provisionalmente**: la mayoría de edad
+  declarada al pagar ([adr/0180](./adr/0180-la-mayoria-de-edad-se-declara-al-pagar.md)),
+  el desistimiento como servicio con prorrateo y la solicitud de empezar ya como
+  condición para pagar ([adr/0179](./adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md)),
+  cancelar al final y devolver al borrar
+  ([adr/0178](./adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md)),
+  y las condiciones de contratación de `/contratacion`, el botón «Contratar con
+  obligación de pago» y el correo de confirmación
+  ([adr/0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
+  Están escritos y probados; **que basten no lo dice nadie que sepa**.
+- **Cuánto se conserva la prueba del contrato** (`contratos`) al borrar la cuenta: hoy
+  se borra con ella (pregunta 13 de `LEGAL-PARA-REVISAR.md`).
 
 ## Qué decidir cuando llegue el momento
 

@@ -619,6 +619,20 @@ configurar con cuidado:
    precios. Pasar de un plan de pago a otro —y de mensual a anual— va por ahí y no
    por otro Checkout: con suscripción viva, otro Checkout crea una segunda y se cobran
    las dos.
+5. **Los cuatro precios, con el impuesto incluido** (`tax_behavior: inclusive`, o
+   «Include tax in prices» en los ajustes de impuestos del panel). Sin eso, Managed
+   Payments **suma el IVA encima** y el precio que enseña la aplicación —«IVA
+   incluido»— no sería el total (guía `payments/managed-payments/update-checkout`,
+   «Configure the tax behavior»). El código fiscal de cada producto se elige en el
+   panel entre los marcados «Eligible for Managed Payments»: no se escribe aquí.
+6. **Apaga el correo de cobro fallido de Stripe** en «Subscriptions and emails»
+   (`dashboard.stripe.com/settings/billing/subscriptions`): el de la aplicación dice
+   los días de gracia, que Stripe no sabe, y con los dos encendidos llegan dos
+   ([adr/0182](./adr/0182-el-fraude-corta-y-el-correo-del-impago-es-el-nuestro.md)).
+   El de tarjeta caducada y el aviso de renovación se quedan.
+7. **La clave restringida** (`rk_`, una por entorno) necesita, además de lo de
+   antes: escribir suscripciones (cancelar al final del periodo y deshacerlo),
+   escribir y leer reembolsos, y leer facturas y pagos de factura.
 
 Qué hace con cada aviso:
 
@@ -645,12 +659,21 @@ Qué hace con cada aviso:
   Stripe dice `past_due`: los días de gracia que quedan y dónde cambiar la tarjeta.
   Uno por aviso y uno por día (`avisos_de_cobro`); sin proveedor de correo no sale y
   no rompe nada.
-- **Reembolso, disputa y aviso de fraude**: sube del cargo a su factura, su
-  suscripción y su cuenta, lo escribe en el registro con identificadores y **no toca
-  el plan**, que está por decidir
+- **Reembolso y disputa**: sube del cargo a su factura, su suscripción y su cuenta,
+  lo escribe en el registro con identificadores y **no toca el plan**
   ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
-  Buscar `[cobro] charge.` en el registro es la lista de lo que hay que mirar en el
-  panel.
+- **Aviso de fraude temprano**: por el mismo camino, y **cancela en el acto** cada
+  suscripción que pagó ese cargo y baja su cuenta a gratis; no devuelve nada, que eso
+  lo lleva Stripe ([adr/0182](./adr/0182-el-fraude-corta-y-el-correo-del-impago-es-el-nuestro.md)).
+  Buscar `[cobro] ` en el registro es la lista de lo que hay que mirar en el panel:
+  los reembolsos y disputas salen como `[cobro] charge.` y el fraude como
+  `[cobro] radar.early_fraud_warning.created`.
+- **Pago confirmado con pedido**: da de alta el pedido apuntado al pulsar el botón
+  (`contratos`, de donde cuentan los catorce días para desistir) y manda **el correo
+  que confirma el contrato**, con las condiciones enteras
+  ([adr/0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
+  Una sesión sin pedido —abierta antes de existir la tabla— da el plan y lo dice en
+  el registro.
 
 Los dos de la suscripción se aplican **a quien la tenga guardada**, no a quien digan
 los metadatos. Así funciona la baja —que llega con la suscripción y no con la
@@ -678,13 +701,17 @@ da un secreto de pruebas que vale para lo mismo.
   esta ruta es idempotente porque lo único que hace es poner un plan. Los eventos que
   no le interesan los acepta y los ignora: contestar error los pondría en cola de
   reintentos para siempre.
-- **Borrar la cuenta también cancela antes** (adr/0114): si Stripe no contesta, no se
-  borra nada. Antes se borraba la cuenta y Stripe seguía cobrando a quien ya no
-  existía.
-- **Cancelar cancela en Stripe primero** (`DELETE /v1/subscriptions/:id`, en el
-  momento) y solo después baja el plan, sin esperar al webhook. Antes bajaba el plan
-  y no avisaba a Stripe, que seguía cobrando. Si Stripe no contesta, el plan no se
-  toca y la pantalla dice que no se ha podido: mejor reintentar que pagar sin plan.
+- **Borrar la cuenta devuelve lo no usado y corta** (adr/0114,
+  [adr/0178](./adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md)):
+  de cada factura cobrada que paga días por venir se devuelve la parte que falta
+  (`POST /v1/refunds`, con `Idempotency-Key` y restando lo ya devuelto), y luego
+  `DELETE /v1/subscriptions/:id`. Si Stripe no contesta, no se borra nada.
+- **Cancelar desde «Cuenta» no corta**: pone `cancel_at_period_end`, el plan sigue
+  hasta el final de lo pagado y lo quita el `customer.subscription.deleted` de ese
+  día. «Seguir con el plan» lo deshace mientras no acabe.
+- **Desistir** (botón en «Cuenta» durante catorce días desde el alta,
+  [adr/0179](./adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md))
+  devuelve el precio menos los días tenidos y corta en el acto.
 - **El portal abre con el cliente guardado**, no buscándolo por correo: Checkout
   con `customer_email` crea un cliente nuevo cada vez, y la búsqueda daba uno
   cualquiera.

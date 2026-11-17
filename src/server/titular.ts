@@ -27,6 +27,14 @@ export interface Titular {
    * ninguno, así que la política de privacidad tiene que nombrarlo.
    */
   readonly alojamiento: string | null;
+  /**
+   * Un teléfono, **si se pone**. El TRLGDCU (art. 97.1.c) lo nombra entre la
+   * información antes de contratar, y si hace falta siendo el correo el medio de
+   * contacto es una pregunta abierta para el abogado (pregunta 9 de
+   * `docs/LEGAL-PARA-REVISAR.md`): por eso no es de las que exige `pnpm listo`, y
+   * sin él no se escribe ninguno.
+   */
+  readonly telefono: string | null;
 }
 
 /** Las variables, y qué dato es cada una. Lo usan la página y su test. */
@@ -36,7 +44,7 @@ const VARIABLES_DEL_TITULAR = {
   domicilio: 'TITULAR_DOMICILIO',
   correo: 'TITULAR_CORREO',
   alojamiento: 'TITULAR_ALOJAMIENTO',
-} as const satisfies Record<keyof Titular, string>;
+} as const satisfies Record<Exclude<keyof Titular, 'telefono'>, string>;
 
 function leer(nombre: string): string | null {
   const valor = process.env[nombre]?.trim();
@@ -50,12 +58,13 @@ export function titular(): Titular {
     domicilio: leer(VARIABLES_DEL_TITULAR.domicilio),
     correo: leer(VARIABLES_DEL_TITULAR.correo),
     alojamiento: leer(VARIABLES_DEL_TITULAR.alojamiento),
+    telefono: leer('TITULAR_TELEFONO'),
   };
 }
 
 /** Las variables que faltan, por su nombre: es lo que hay que ir a poner. */
 export function loQueFalta(datos: Titular): readonly string[] {
-  return (Object.keys(VARIABLES_DEL_TITULAR) as (keyof Titular)[])
+  return (Object.keys(VARIABLES_DEL_TITULAR) as (keyof typeof VARIABLES_DEL_TITULAR)[])
     .filter((campo) => datos[campo] === null)
     .map((campo) => VARIABLES_DEL_TITULAR[campo]);
 }

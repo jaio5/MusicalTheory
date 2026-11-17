@@ -35,6 +35,7 @@ import {
   alumnosDeClase,
   avanceDeAlumno,
   avisosDeCobro,
+  contratos,
   clases,
   hitosDeAlumno,
   metricasDias,
@@ -174,6 +175,19 @@ export const CADA_TABLA = {
         .from(avisosDeCobro)
         .where(eq(avisosDeCobro.userId, userId))
         .orderBy(avisosDeCobro.createdAt),
+  },
+  contratos: {
+    se: 'exporta',
+    como: 'contratosDePlanes',
+    queEs:
+      'Cada vez que pediste un plan de pago: qué plan, al mes o al año, qué versión de las condiciones aceptaste y cuándo, cuándo pediste que empezara ya, cuándo declaraste ser mayor de edad, cuándo se confirmó el pago, cuándo se te mandó la confirmación y, si desististe, cuándo. Es la prueba de lo que aceptaste.',
+    sin: [],
+    leer: (base, { userId }) =>
+      base
+        .select()
+        .from(contratos)
+        .where(eq(contratos.userId, userId))
+        .orderBy(contratos.createdAt),
   },
   rateLimits: {
     se: 'exporta',

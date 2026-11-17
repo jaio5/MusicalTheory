@@ -162,7 +162,7 @@ describe('Las tarjetas de los planes', () => {
     const cifra = within(tarjeta('Básico')).getByText(priceLabel('basico').replace(' al mes', ''));
     expect(cifra).toHaveClass('titular', 'tabular-nums');
     expect(cifra).not.toHaveClass('font-mono');
-    expect(cifra.nextElementSibling).toHaveTextContent(/^al mes$/);
+    expect(cifra.nextElementSibling).toHaveTextContent(/^al mes, IVA incluido$/);
     expect(within(tarjeta('Básico')).getByText(`${MESES_GRATIS_AL_AÑO} meses gratis`)).toHaveClass(
       'text-brass-bright',
     );

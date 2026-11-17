@@ -41,13 +41,29 @@ describe('quién publica esta copia', () => {
       domicilio: 'Calle Mayor 1, Madrid',
       correo: 'hola@ejemplo.test',
       alojamiento: 'Un proveedor, Alemania',
+      telefono: null,
     });
     expect(loQueFalta(titular())).toEqual([]);
+  });
+
+  // El teléfono no es de los que faltan: es una pregunta abierta para el abogado
+  // (pregunta 9 de `docs/LEGAL-PARA-REVISAR.md`), y sin él no se escribe ninguno.
+  it('el teléfono se lee si se pone, y sin él no falta nada', () => {
+    vi.stubEnv('TITULAR_TELEFONO', ' 600 000 000 ');
+    expect(titular().telefono).toBe('600 000 000');
+    expect(loQueFalta(titular())).not.toContain('TITULAR_TELEFONO');
   });
 });
 
 describe('avisar de un fallo', () => {
-  const SIN_NADA = { nombre: null, nif: null, domicilio: null, correo: null, alojamiento: null };
+  const SIN_NADA = {
+    nombre: null,
+    nif: null,
+    domicilio: null,
+    correo: null,
+    alojamiento: null,
+    telefono: null,
+  };
 
   it('sin correo no hay enlace, en vez de uno que no lleva a nadie', () => {
     expect(enlaceParaAvisarDeUnFallo(SIN_NADA)).toBeNull();

@@ -58,6 +58,14 @@ function pintar(props: { plan?: typeof MEDIO; charges?: boolean } = {}, account 
   );
 }
 
+/** Lo que se declara antes de pagar (adr/0180, 0179): sin las dos, no se pide nada. */
+async function declarar(): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, 18 o más' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, que empiece ya' }));
+}
+
+const DECLARADO = { empezarYa: true, mayorDeEdad: true };
+
 beforeEach(() => {
   refrescar.mockReset();
   changePlan.mockReset();
@@ -161,6 +169,7 @@ describe('confirmar', () => {
     changePlan.mockReturnValue(new Promise(() => {}));
     pintar();
 
+    await declarar();
     await userEvent.click(screen.getByRole('button', { name: /Activar el plan/ }));
     const boton = await screen.findByRole('button', { name: /Un momento/ });
 
@@ -172,6 +181,7 @@ describe('confirmar', () => {
     // Sin esto, el resto de la aplicación seguiría con el plan de antes.
     pintar();
 
+    await declarar();
     await userEvent.click(screen.getByRole('button', { name: /Activar el plan/ }));
 
     await waitFor(() => expect(refrescar).toHaveBeenCalled());
@@ -191,6 +201,7 @@ describe('confirmar', () => {
     changePlan.mockResolvedValue({ kind: 'error', message: 'No hemos podido.' });
     pintar();
 
+    await declarar();
     await userEvent.click(screen.getByRole('button', { name: /Activar el plan/ }));
 
     expect(await screen.findByText('No hemos podido.')).toBeInTheDocument();
@@ -204,7 +215,8 @@ describe('confirmar', () => {
     changePlan.mockResolvedValue({ kind: 'ir-a-pagar', url: 'https://pago' });
     pintar({ charges: true });
 
-    await userEvent.click(screen.getByRole('button', { name: /Activar el plan/ }));
+    await declarar();
+    await userEvent.click(screen.getByRole('button', { name: 'Contratar con obligación de pago' }));
 
     await waitFor(() => expect(irA).toHaveBeenCalledWith('https://pago'));
     expect(refrescar).not.toHaveBeenCalled();
@@ -216,9 +228,12 @@ describe('el plan que se pide', () => {
   it('es el de la pantalla, no uno del cuerpo', async () => {
     pintar({ plan: BASICO });
 
+    await declarar();
     await userEvent.click(screen.getByRole('button', { name: /Activar el plan/ }));
 
-    await waitFor(() => expect(changePlan).toHaveBeenCalledWith(planOf('basico').id, 'mensual'));
+    await waitFor(() =>
+      expect(changePlan).toHaveBeenCalledWith(planOf('basico').id, 'mensual', DECLARADO),
+    );
   });
 });
 
@@ -242,10 +257,51 @@ describe('cada cuánto se paga', () => {
 
     expect(screen.getByText('49,90 € al año')).toBeInTheDocument();
     expect(screen.getByText('Pagas 10 meses y tienes 12: 2 gratis.')).toBeInTheDocument();
-    expect(screen.getByText(/se cobra 49,90 € al año hasta que/)).toBeInTheDocument();
+    expect(screen.getByText(/se cobra 49,90 € al año, IVA incluido/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /Activar el plan/ }));
+    await declarar();
+    await userEvent.click(screen.getByRole('button', { name: 'Contratar con obligación de pago' }));
 
-    await waitFor(() => expect(changePlan).toHaveBeenCalledWith('basico', 'anual'));
+    await waitFor(() => expect(changePlan).toHaveBeenCalledWith('basico', 'anual', DECLARADO));
+  });
+});
+
+/**
+ * **Lo que pide la ley antes de pagar** (TRLGDCU arts. 97, 98.2 y 98.8),
+ * provisional hasta que lo revise un abogado.
+ */
+describe('antes de pagar', () => {
+  it('el precio dice que lleva el IVA, y se enlazan las condiciones de contratación', () => {
+    pintar({ charges: true });
+
+    expect(screen.getByText('IVA incluido')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'condiciones de contratación' })).toHaveAttribute(
+      'href',
+      '/contratacion',
+    );
+    expect(screen.getByText(/cobra Link, de Stripe/)).toBeInTheDocument();
+    expect(screen.getByText(/14 días para desistir/)).toBeInTheDocument();
+  });
+
+  it('sin decir la edad ni que empiece ya, no se pide nada y se dice qué falta', async () => {
+    pintar({ charges: true });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Contratar con obligación de pago' }));
+
+    expect(screen.getByText('Falta decir si eres mayor de edad.')).toBeInTheDocument();
+    expect(screen.getByText('Falta decir si quieres que el plan empiece ya.')).toBeInTheDocument();
+    expect(changePlan).not.toHaveBeenCalled();
+  });
+
+  it('con menos de 18, o sin querer que empiece ya, tampoco, y se dice por qué', async () => {
+    pintar({ charges: true });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tengo menos' }));
+    await userEvent.click(screen.getByRole('button', { name: 'No' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Contratar con obligación de pago' }));
+
+    expect(screen.getByText(/hace falta ser mayor de edad/)).toBeInTheDocument();
+    expect(screen.getByText(/aquí no se ofrece esperar/)).toBeInTheDocument();
+    expect(changePlan).not.toHaveBeenCalled();
   });
 });

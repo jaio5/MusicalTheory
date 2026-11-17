@@ -8,6 +8,7 @@ export * from './ElPlanEntreLosDePago';
 export * from './DeleteAccountForm';
 export * from './DescargarMisDatos';
 export * from './ForgottenForm';
+export * from './MiSuscripcion';
 export * from './NameForm';
 export * from './PasswordForm';
 export * from './PlanCards';

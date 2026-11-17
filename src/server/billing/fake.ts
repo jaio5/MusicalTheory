@@ -14,11 +14,12 @@
  * `CobroCerrado`, abajo, que no deja subir de plan (`billing()` en `index.ts`).
  */
 
-import type { Periodo, PlanId } from '@core/billing';
+import { finDelDesistimiento, type Periodo, type PlanId } from '@core/billing';
 
+import { contratoParaDesistir, darDeAltaSinPasarela, reclamarDesistimiento } from '../contratos';
 import { setPlan } from '../users';
 
-import type { Billing, StartResult } from './port';
+import type { Billing, Desistimiento, EstadoDeLaSuscripcion, StartResult } from './port';
 
 export const FakeBilling: Billing = {
   name: 'cobro de mentira',
@@ -27,22 +28,59 @@ export const FakeBilling: Billing = {
   async start({
     userId,
     plan,
+    pedido,
   }: {
     userId: string;
     email: string;
     plan: PlanId;
     periodo: Periodo;
+    pedido: string;
   }): Promise<StartResult> {
     // Aquí «no existe» y «no se ha podido» son lo mismo: quien llama está
     // mirando una pantalla y hay que decirle que no se ha podido.
     const ok = (await setPlan(userId, plan)) === 'ok';
-    return ok
-      ? { kind: 'listo', plan }
-      : { kind: 'error', reason: 'no se ha podido guardar el plan' };
+    if (!ok) {
+      return { kind: 'error', reason: 'no se ha podido guardar el plan' };
+    }
+    // El plan se da ya, así que el pedido se da de alta ya: es lo que deja probar
+    // en desarrollo el botón de desistir. Si no se escribe, el plan sigue dado.
+    await darDeAltaSinPasarela(pedido, new Date());
+    return { kind: 'listo', plan };
   },
 
   async cancel({ userId }: { userId: string }): Promise<{ ok: boolean }> {
     return { ok: (await setPlan(userId, 'gratis')) === 'ok' };
+  },
+
+  /** Aquí no hay periodo pagado: cancelar baja ya, y no hay nada que deshacer. */
+  async programarBaja({
+    userId,
+    seguir,
+  }: {
+    userId: string;
+    seguir: boolean;
+  }): Promise<{ ok: boolean }> {
+    return seguir ? { ok: false } : this.cancel({ userId });
+  },
+
+  /** Sin pasarela no hay renovación ni fecha de baja; el desistimiento sí. */
+  async estado({ userId }: { userId: string }): Promise<EstadoDeLaSuscripcion> {
+    const contrato = await contratoParaDesistir(userId, null, new Date());
+    if (contrato === 'error') {
+      return { kind: 'no-se-sabe' };
+    }
+    return {
+      kind: 'viva',
+      seCancelaEl: null,
+      renuevaEl: null,
+      desistirHasta:
+        contrato?.contratadoEn == null ? null : finDelDesistimiento(contrato.contratadoEn),
+    };
+  },
+
+  /** Desistir sin pasarela: se marca y se baja a gratis. No hay nada que devolver. */
+  async desistir({ userId }: { userId: string }): Promise<Desistimiento> {
+    return desistirSinCobro(userId);
   },
 
   async portal(): Promise<string | null> {
@@ -87,7 +125,38 @@ export const CobroCerrado: Billing = {
     return FakeBilling.cancel({ userId });
   },
 
+  async programarBaja(input: { userId: string; seguir: boolean }): Promise<{ ok: boolean }> {
+    return FakeBilling.programarBaja(input);
+  },
+
+  async estado(): Promise<EstadoDeLaSuscripcion> {
+    return { kind: 'sin-suscripcion' };
+  },
+
+  /** Aquí no se ha podido contratar nada, así que tampoco desistir. */
+  async desistir(): Promise<Desistimiento> {
+    return { kind: 'fuera-de-plazo' };
+  },
+
   async portal(): Promise<string | null> {
     return null;
   },
 };
+
+async function desistirSinCobro(userId: string): Promise<Desistimiento> {
+  const ahora = new Date();
+  const contrato = await contratoParaDesistir(userId, null, ahora);
+  if (contrato === 'error') {
+    return { kind: 'error' };
+  }
+  if (contrato === null) {
+    return { kind: 'fuera-de-plazo' };
+  }
+  const reclamado = await reclamarDesistimiento(contrato.id, ahora);
+  if (reclamado !== true) {
+    return reclamado === null ? { kind: 'error' } : { kind: 'fuera-de-plazo' };
+  }
+  return (await setPlan(userId, 'gratis')) === 'ok'
+    ? { kind: 'hecho', devuelto: 0 }
+    : { kind: 'error' };
+}

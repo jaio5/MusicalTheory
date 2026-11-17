@@ -42,6 +42,26 @@ Fase 1, tal como está decidida y **sin ejecutar**:
   alumnos sin correo y el centro como responsable. Tiene tablas y dominio, **no tiene
   rutas ni pantallas** y no se vende.
 
+## Lo decidido provisionalmente, y ya en la aplicación
+
+El titular eligió el 17 de noviembre de 2026 entre las opciones marcadas
+**[DECIDIR]** abajo. **Son provisionales hasta esta revisión**, cada una con su ADR, y
+están escritas y probadas en el código **sin ejecutar contra Stripe**. Lo que dicen
+los puntos 1 y 2 de «qué hay hoy» es de antes de estos cambios; se deja para que se
+vea de dónde se partía.
+
+| Punto | Decisión provisional                                                                                                                                                                                                                                                                       | ADR                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| 1.4   | **Cancelar: A**, sigue hasta el final del periodo (`cancel_at_period_end`), con botón en «Cuenta» y deshacerlo. **Borrar la cuenta**: corta y devuelve lo no usado.                                                                                                                        | [0178](./adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md) |
+| 1.3   | **Desistimiento: A**, servicio con prorrateo: solicitud de empezar ya antes de pagar, guardada con fecha y **exigida para pagar** (pregunta nueva para la 4); botón de desistir durante catorce días desde el alta; información y formulario.                                              | [0179](./adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md)                 |
+| 1.5   | **Menores: A**, mayoría de edad declarada al pagar, guardada con fecha; sin ella no se paga. Las cuentas con `mayor_de_14_en` nulo la declaran igual.                                                                                                                                      | [0180](./adr/0180-la-mayoria-de-edad-se-declara-al-pagar.md)                                |
+| 1.2   | Condiciones de contratación en `/contratacion` (del borrador del punto 4, marcadas como pendientes de revisión); «IVA incluido» en cada precio; botón «Contratar con obligación de pago»; versión y fechas guardadas por pedido; confirmación del contrato por correo con las condiciones. | [0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)            |
+| 2     | Los tres textos legales dejan de decir «hoy no se cobra nada» y «gratis y sin tarjeta» **cuando hay pasarela**, y lo siguen diciendo sin ella; la política nombra a Link como quien cobra.                                                                                                 | [0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)            |
+| —     | Aviso de fraude temprano: cancela y baja el plan; disputa y reembolso, solo registro. El correo del cobro fallido es el de la aplicación, y el de Stripe se apaga en el panel.                                                                                                             | [0182](./adr/0182-el-fraude-corta-y-el-correo-del-impago-es-el-nuestro.md)                  |
+
+**El teléfono** sigue sin decidir (pregunta 9): hay una variable opcional,
+`TITULAR_TELEFONO`, que se enseña si se pone, y `pnpm listo` no la exige.
+
 ## 1. Lo que bloquea cobrar, en orden
 
 El orden es el de dependencia: lo de arriba cambia lo que hay que escribir abajo.
@@ -407,9 +427,9 @@ pagara, sería un contrato entre empresas y no de consumo: otras condiciones.
 
 Las tres páginas son de servidor y leen el entorno al pintarse
 ([adr/0111](./adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)). Lo que
-dicen de la aplicación lo vigila `src/app/legales.test.tsx`. **Ninguna línea de este
-punto se ha cambiado en la aplicación**: es la lista de lo que habrá que cambiar,
-pendiente de revisión profesional.
+dicen de la aplicación lo vigila `src/app/legales.test.tsx`. Es la lista de lo que
+había que cambiar; **lo del cobro se cambió el 17 de noviembre** (tabla de arriba,
+adr/0181), y lo demás sigue pendiente de revisión profesional.
 
 ### Lo que deja de ser verdad el día que se cobre
 

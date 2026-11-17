@@ -1,6 +1,6 @@
 # ADR 0174 — El webhook atiende las facturas y el riesgo, y avisa del impago
 
-Fecha: 2026-11-17 · Estado: aceptada, **sin ejecutar contra Stripe**, con dos
+Fecha: 2026-11-17 · Estado: aceptada, **sin ejecutar contra Stripe**; las dos
 decisiones pendientes · Completa:
 [ADR 0077](./0077-la-suscripcion-se-guarda-en-la-cuenta.md),
 [ADR 0105](./0105-la-pasarela-y-los-precios-por-pais.md) y

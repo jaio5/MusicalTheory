@@ -77,7 +77,8 @@ export function DeleteAccountForm() {
         Se van con la cuenta: <strong>tu avance</strong> —unidades, XP, racha y medallas—,{' '}
         <strong>tus canciones guardadas</strong>, <strong>tu plan</strong> y la canción que
         componías con ella en este navegador. El avance de este navegador se queda. No hay vuelta
-        atrás ni copia.
+        atrás ni copia. Si pagas un plan, termina ese día y se te devuelve la parte de lo pagado de
+        los días que no has usado.
       </p>
 
       <TextField

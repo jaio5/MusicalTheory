@@ -29,6 +29,7 @@ export const RUTAS_PUBLICAS = [
   '/privacidad',
   '/aviso-legal',
   '/condiciones',
+  '/contratacion',
 ] as const;
 
 /** Direcciones que no existen y tienen que contestar 404, no 200 (adr/0120). */

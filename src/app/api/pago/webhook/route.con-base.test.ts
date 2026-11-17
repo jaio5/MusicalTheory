@@ -284,7 +284,7 @@ describe('lo que diga Stripe hoy, y no el aviso', () => {
 });
 
 /**
- * **El cobro que falla, de punta a punta** (adr/0118): la factura, el correo a
+ * **El cobro que falla, de punta a punta** (adr/0174): la factura, el correo a
  * quien paga y que repetirse no repite nada. Con la firma, la base y la tabla de
  * avisos de verdad; el correo y Stripe, de mentira.
  */

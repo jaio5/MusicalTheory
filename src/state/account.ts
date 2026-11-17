@@ -20,6 +20,7 @@ import {
   type EstadoDelCorreo,
   type Periodo,
   type PlanId,
+  VERSION_DE_LAS_CONDICIONES,
 } from '@core/billing';
 
 import { DEMASIADOS_INTENTOS } from '@core/auth-errors';
@@ -426,13 +427,22 @@ export type ChangePlanResult =
  * escrita ahora cuesta cuatro líneas y evita tocar esta función entonces.
  *
  * El periodo elige el precio, al mes o al año (adr/0106); el plan es el mismo.
+ *
+ * Un plan de pago va con lo que se ha declarado en la ventana de pago —que empiece
+ * ya y la mayoría de edad— y la versión de las condiciones que se han enseñado,
+ * que es la de este paquete (adr/0181): si el servidor tiene otra, lo rechaza.
  */
 export async function changePlan(
   plan: PlanId,
   periodo: Periodo = 'mensual',
+  declarado?: { readonly empezarYa: boolean; readonly mayorDeEdad: boolean },
 ): Promise<ChangePlanResult> {
   try {
-    const response = await pedir('/api/plan', 'POST', { plan, periodo });
+    const response = await pedir('/api/plan', 'POST', {
+      plan,
+      periodo,
+      ...(declarado === undefined ? {} : { ...declarado, condiciones: VERSION_DE_LAS_CONDICIONES }),
+    });
     // Aquí se interpreta el cuerpo una sola vez porque el camino bueno también lo
     // necesita, así que el error se lee con `apiErrorOf` —el de un cuerpo ya
     // interpretado— y no con `apiErrorFrom`, que volvería a leer la respuesta.
@@ -450,5 +460,63 @@ export async function changePlan(
     return { kind: 'listo', plan: planOf(body?.['plan']).id };
   } catch {
     return { kind: 'error', message: 'No hemos podido cambiar el plan. Vuelve a intentarlo.' };
+  }
+}
+
+/** Cómo está tu suscripción, como lo cuenta `GET /api/suscripcion`. */
+export type MiSuscripcion =
+  | { readonly estado: 'sin-suscripcion' | 'no-se-sabe' }
+  | {
+      readonly estado: 'viva';
+      readonly seCancelaEl: string | null;
+      readonly renuevaEl: string | null;
+      readonly desistirHasta: string | null;
+    };
+
+function fechaOnulo(valor: unknown): string | null {
+  return typeof valor === 'string' && valor !== '' ? valor : null;
+}
+
+/**
+ * Cómo está tu suscripción: si se renueva, si se cancela y cuándo, y hasta cuándo
+ * puedes desistir. `no-se-sabe` si el servidor no contesta.
+ */
+export async function leerMiSuscripcion(): Promise<MiSuscripcion> {
+  try {
+    const response = await fetch('/api/suscripcion');
+    const body = (await response.json()) as Record<string, unknown>;
+    if (!response.ok || body['estado'] === 'no-se-sabe') {
+      return { estado: 'no-se-sabe' };
+    }
+    if (body['estado'] !== 'viva') {
+      return { estado: 'sin-suscripcion' };
+    }
+    return {
+      estado: 'viva',
+      seCancelaEl: fechaOnulo(body['seCancelaEl']),
+      renuevaEl: fechaOnulo(body['renuevaEl']),
+      desistirHasta: fechaOnulo(body['desistirHasta']),
+    };
+  } catch {
+    return { estado: 'no-se-sabe' };
+  }
+}
+
+/**
+ * Cancelar la suscripción al final de lo pagado, deshacerlo o desistir (adr/0178,
+ * adr/0179). Con la frase del servidor si no sale.
+ */
+export async function cambiarMiSuscripcion(
+  accion: 'cancelar' | 'seguir' | 'desistir',
+): Promise<ProfileResult> {
+  const fallo = 'No hemos podido hacerlo.';
+  try {
+    const response = await pedir('/api/suscripcion', 'POST', { accion });
+    if (!response.ok) {
+      return { ok: false, message: (await apiErrorFrom(response, fallo)).message };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: `${fallo} Comprueba la conexión.` };
   }
 }

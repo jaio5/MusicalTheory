@@ -221,12 +221,44 @@ Es también donde entra quien no tiene cuenta, sin salir de la pantalla: no hay 
 quién cobrarle sin cuenta, y mandarle a otra dirección a registrarse le hace perder
 el plan que había elegido.
 
-**No hay formulario de tarjeta, y no es un olvido.** Mientras el cobrador no cobre
-(ver más abajo), unos campos de tarjeta que no llevan a ninguna pasarela serían un
-decorado que se parece demasiado a un cobro de verdad. Lo que hay es el resumen, el
-precio, un aviso de que no se cobra nada —antes del botón, no en letra pequeña
-debajo— y un botón que activa el plan. `/planes/gratis` no existe: da 404, porque el
-plan gratis no es una compra.
+**No hay formulario de tarjeta, y no es un olvido.** Los datos de la tarjeta se
+escriben en la pasarela. Lo que hay es el resumen, el precio **con «IVA incluido»** y,
+antes del botón y destacado, lo que pide la ley para contratar a distancia (TRLGDCU
+art. 98.2): si se cobra o no —y, si se cobra, que cobra Link, de Stripe—, que se
+renueva solo, que se cancela desde «Cuenta» y sigue hasta el final de lo pagado, los
+catorce días para desistir y el enlace a las **condiciones de contratación**
+(`/contratacion`). Después, **dos preguntas sin respuesta puesta**: «¿Eres mayor de
+edad?» ([adr/0180](./adr/0180-la-mayoria-de-edad-se-declara-al-pagar.md)) y «¿Quieres
+que el plan empiece ya?» —la solicitud del art. 98.8, que hace que desistir cueste los
+días tenidos ([adr/0179](./adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md))—.
+Sin las dos no se pide nada. El botón, con pasarela, dice **«Contratar con obligación
+de pago»**; sin ella, «Activar el plan». Lo declarado viaja con la versión de las
+condiciones y el servidor lo guarda con la fecha en `contratos`
+([adr/0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
+Todo eso es **provisional hasta que lo revise un abogado**
+([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md)). `/planes/gratis` no existe: da 404,
+porque el plan gratis no es una compra.
+
+## Cancelar, desistir y borrar la cuenta
+
+En «Cuenta», en el apartado de la suscripción y solo con un plan de pago
+(`features/account/MiSuscripcion.tsx`, `app/api/suscripcion`):
+
+- **«Cancelar la suscripción»**: el plan sigue hasta el final de lo pagado y no se
+  renueva; la pantalla dice «Se cancela el…». **«Seguir con el plan»** lo deshace
+  mientras no acabe ([adr/0178](./adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md)).
+- **«Desistir del contrato»**, durante los catorce días desde el alta, con un segundo
+  paso: termina el plan ya y devuelve lo pagado menos la parte de los días tenidos (un
+  día empezado cuenta). Una vez por contrato.
+- **Borrar la cuenta** corta la suscripción ese día y devuelve la parte de los días
+  que no se han usado.
+
+Sin pasarela, cancelar baja a gratis en el acto, no hay nada que deshacer, y
+desistir baja a gratis sin nada que devolver.
+
+Al confirmarse el pago, **se manda un correo que confirma el contrato** (TRLGDCU art.
+98.7): plan, precio con IVA, fechas de lo declarado, hasta cuándo se puede desistir, y
+las condiciones enteras con el formulario de desistimiento. Una vez por contrato.
 
 ## Quién comprueba qué
 
@@ -522,13 +554,19 @@ pierde nada, y salir tampoco borra nada: el avance local se queda donde está.
 
 ## Qué se guarda de quien entra
 
-Lo de las cuentas está en nueve tablas, la analítica en tres más y el modo clase en
-otras siete: diecinueve en total (`src/server/db/schema.ts`):
+Lo de las cuentas está en diez tablas, la analítica en tres más y el modo clase en
+otras siete: veinte en total (`src/server/db/schema.ts`):
 
 - **`users`**: correo en minúsculas, nombre si lo ha dicho, la contraseña cifrada,
   el plan, **cuándo declaró tener 14 años o más** —nulo en las cuentas de antes de
   que se preguntara— y **desde cuándo falla el cobro**, si falla (`impagada_desde`,
   el plazo de gracia de «Cómo se cobra»).
+- **`contratos`**: una fila por cada vez que se pide un plan de pago, con **qué
+  versión de las condiciones de contratación se aceptó y cuándo, cuándo se pidió que
+  empezara ya y cuándo se declaró la mayoría de edad**; y, cuando el pago se confirma,
+  la suscripción, el alta, cuándo salió el correo de confirmación y, si se desiste,
+  cuándo. Es la prueba del contrato. Se borra con la cuenta y sale en «Descargar mis
+  datos» ([adr/0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
 - **`progress`**: el avance entero como un documento JSON, uno por cuenta. Incluye
   por qué curso decidió empezar, que es una preferencia y no un logro.
 - **`ai_usage`**: una fila por cuenta y mes con cuántas preguntas del cupo lleva,
@@ -649,9 +687,9 @@ una pantalla que engaña.
 en `/planes/medio`, pulsa el botón y lo tiene. En producción ya no: antes sí, en
 cualquier copia publicada a la que le faltara una variable de Stripe.
 
-**Borrar la cuenta cancela antes la suscripción**, por el mismo cobrador que el botón
-de cancelar: primero se para el cobro y, si la pasarela no contesta, **no se borra
-nada** y se dice por qué (`502`). Antes se borraba la cuenta y Stripe seguía cobrando
+**Borrar la cuenta corta antes la suscripción y devuelve lo no usado** (adr/0178):
+primero se devuelve, luego se para el cobro y, si la pasarela no contesta, **no se
+borra nada** y se dice por qué (`502`). Antes se borraba la cuenta y Stripe seguía cobrando
 cada mes a quien ya no existía, con sus avisos contestados «esa cuenta ya no está»
 ([adr/0114](./adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).
 
@@ -677,18 +715,21 @@ Todos buscan la cuenta por **lo que Stripe dice de sus objetos** —la suscripci
 cliente guardados en la cuenta—, nunca por los metadatos del aviso; el pago de entrada
 es la excepción, porque es el que los vincula:
 
-| Aviso                                      | Qué hace con el plan                                                                                          |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `checkout.session.completed`               | Si el dinero ha entrado, vincula la suscripción y da el plan de su precio de hoy                              |
-| `checkout.session.async_payment_succeeded` | Lo mismo, cuando el pago tardaba                                                                              |
-| `checkout.session.async_payment_failed`    | Lo que diga Stripe hoy de su suscripción; casi siempre nadie la tiene, porque no se llegó a dar el plan       |
-| `customer.subscription.updated`            | Lo que diga Stripe hoy; si es el paso a `past_due`, además el correo                                          |
-| `customer.subscription.deleted`            | Gratis, y se suelta la suscripción                                                                            |
-| `invoice.paid`                             | Lo que diga Stripe hoy: si está `active`, el plan de su precio, y se acaba la gracia                          |
-| `invoice.payment_failed`                   | Lo que diga Stripe hoy: si está `past_due`, empieza la gracia y se escribe a quien paga                       |
-| `charge.refunded`                          | **Nada.** Sube del cargo a la factura, la suscripción y la cuenta, y lo escribe en el registro                |
-| `charge.dispute.created`                   | **Nada**, igual. Qué hacer con el plan en una disputa, un reembolso o un aviso de fraude está **por decidir** |
-| `radar.early_fraud_warning.created`        | **Nada**, igual                                                                                               |
+| Aviso                                      | Qué hace con el plan                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `checkout.session.completed`               | Si el dinero ha entrado, vincula la suscripción y da el plan de su precio de hoy                        |
+| `checkout.session.async_payment_succeeded` | Lo mismo, cuando el pago tardaba                                                                        |
+| `checkout.session.async_payment_failed`    | Lo que diga Stripe hoy de su suscripción; casi siempre nadie la tiene, porque no se llegó a dar el plan |
+| `customer.subscription.updated`            | Lo que diga Stripe hoy; si es el paso a `past_due`, además el correo                                    |
+| `customer.subscription.deleted`            | Gratis, y se suelta la suscripción                                                                      |
+| `invoice.paid`                             | Lo que diga Stripe hoy: si está `active`, el plan de su precio, y se acaba la gracia                    |
+| `invoice.payment_failed`                   | Lo que diga Stripe hoy: si está `past_due`, empieza la gracia y se escribe a quien paga                 |
+| `charge.refunded`                          | **Nada.** Sube del cargo a la factura, la suscripción y la cuenta, y lo escribe en el registro          |
+| `charge.dispute.created`                   | **Nada**, igual                                                                                         |
+| `radar.early_fraud_warning.created`        | **Cancela** cada suscripción de ese cargo en el acto y baja la cuenta a gratis (adr/0182)               |
+
+El pago de entrada, además, **da de alta el pedido** de esa sesión y manda el correo
+que confirma el contrato.
 
 **La pasarela será Stripe, como vendedora oficial** (Managed Payments): cobra el IVA
 de cada país de la Unión y de Latinoamérica y lo declara ella, que es lo que una
@@ -728,7 +769,7 @@ de avances, la cola de repaso, el punto de partida, las tarjetas de plan y la ve
 de pago tienen tests.
 
 **El camino con base de datos de verdad ya está andado**, con el Postgres de
-`compose.yml` (1 de agosto de 2026): se crean las tablas de entonces (hoy son diecinueve, con las del modo clase), se registra una cuenta
+`compose.yml` (1 de agosto de 2026): se crean las tablas de entonces (hoy son veinte, con las del modo clase), se registra una cuenta
 —y el correo se normaliza, y el repetido da 409—, se entra y se rechaza la contraseña
 equivocada, se cambia el nombre y la contraseña —y con la vieja ya no se entra—, se
 sube de plan, el avance se fusiona sin perder nada al mandar menos del que hay, y el

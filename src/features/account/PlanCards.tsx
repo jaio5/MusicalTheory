@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   can,
   gastoDeLasIdeas,
+  IVA_INCLUIDO,
   MESES_GRATIS_AL_AÑO,
   monthlyAiRequests,
   PLANS,
@@ -217,7 +218,9 @@ function PlanCard({
         </h3>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <span className="titular text-text text-4xl tabular-nums">{gratis ? '0 €' : cifra}</span>{' '}
-          <span className="text-text-muted">{gratis ? 'sin pagar nada' : resto.trim()}</span>
+          <span className="text-text-muted">
+            {gratis ? 'sin pagar nada' : `${resto.trim()}, ${IVA_INCLUIDO}`}
+          </span>
         </p>
         {!gratis && (
           <p className="text-text-muted mt-1">

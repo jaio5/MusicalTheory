@@ -1001,6 +1001,7 @@ describe('Menos chapa', () => {
       'src/app/(marco)/privacidad/page.tsx',
       'src/app/(marco)/condiciones/page.tsx',
       'src/app/(marco)/aviso-legal/page.tsx',
+      'src/app/(marco)/contratacion/page.tsx',
     ]);
     const incumplen: string[] = [];
     const conTitular: string[] = [];

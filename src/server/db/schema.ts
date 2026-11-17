@@ -1,5 +1,5 @@
 /**
- * Las diecinueve tablas. No hay más: doce de las cuentas y siete del modo clase.
+ * Las veinte tablas. No hay más: trece de las cuentas y siete del modo clase.
  *
  * Antes de esto la aplicación no tenía base de datos, y sigue sin necesitarla
  * para casi nada: el afinador, la rueda, el mástil, el metrónomo y la grabación
@@ -8,7 +8,8 @@
  * llevas hoy —y cuánto se ha gastado entre todos—, las canciones que has
  * guardado, cuántas peticiones seguidas lleva una dirección —desde que puede
  * haber más de un servidor—, los vales para recuperar una contraseña olvidada o
- * confirmar el correo, y a quién se ha avisado ya de que su cobro ha fallado.
+ * confirmar el correo, a quién se ha avisado ya de que su cobro ha fallado y qué
+ * aceptó cada uno al contratar un plan.
  *
  * **El modo clase** (al final del fichero) guarda las clases de un profesor, sus
  * alumnos —sin correo, sin edad y sin nombre real—, su avance, cuándo terminaron
@@ -293,6 +294,58 @@ export const avisosDeCobro = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique('avisos_de_cobro_cuenta_dia').on(table.userId, table.dia)],
+);
+
+/**
+ * Cada pedido de un plan de pago: **la prueba de lo que se aceptó y cuándo**.
+ *
+ * La carga de probar que se informó y que se pidió lo que hacía falta es de quien
+ * vende (TRLGDCU arts. 97.5 y 98.9), y antes no había nada: ni qué condiciones, ni
+ * cuándo, ni la solicitud de empezar ya, ni la edad. Una fila por pedido y no
+ * columnas en `users` porque se puede contratar, cancelar y volver a contratar, y
+ * cada contrato tiene su prueba y su plazo de desistimiento
+ * ([adr/0181](../../../docs/adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
+ *
+ * Se apunta **al pulsar el botón de pago**, antes de salir a Stripe, con tres
+ * fechas que solo existen si se dijo que sí: las condiciones, la solicitud de que
+ * el servicio empiece ya (art. 98.8, adr/0179) y la mayoría de edad (adr/0180).
+ * El webhook la completa al confirmarse el pago —`contratado_en` es el alta, de
+ * donde cuentan los catorce días— y la vincula a su suscripción por la sesión de
+ * Checkout, que es un objeto de Stripe y no un metadato.
+ *
+ * Se borra con la cuenta, como todo lo demás. **Cuánto habría que conservarla
+ * después es una pregunta para el abogado** (pregunta 13 de `LEGAL-PARA-REVISAR.md`).
+ */
+export const contratos = pgTable(
+  'contratos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    plan: text('plan').notNull(),
+    /** `mensual` o `anual`. */
+    periodo: text('periodo').notNull(),
+    /** La versión de `/contratacion` que se enseñó (`VERSION_DE_LAS_CONDICIONES`). */
+    condiciones: text('condiciones').notNull(),
+    aceptadasEn: timestamp('aceptadas_en', { withTimezone: true }).notNull(),
+    /** Cuándo pidió que el plan empezara ya, dentro del plazo de desistimiento. */
+    empezarYaEn: timestamp('empezar_ya_en', { withTimezone: true }).notNull(),
+    /** Cuándo declaró ser mayor de edad. */
+    mayorDeEdadEn: timestamp('mayor_de_edad_en', { withTimezone: true }).notNull(),
+    /** La sesión de Checkout que abrió el pedido. Nula en un cambio de plan por el portal. */
+    sesion: text('sesion').unique(),
+    /** La suscripción que salió del pago, cuando se confirma. */
+    suscripcion: text('suscripcion'),
+    /** El alta: cuándo se confirmó el pago. Nula hasta entonces. */
+    contratadoEn: timestamp('contratado_en', { withTimezone: true }),
+    /** Cuándo salió el correo que confirma el contrato (art. 98.7). */
+    confirmadoEn: timestamp('confirmado_en', { withTimezone: true }),
+    /** Cuándo desistió, si lo hizo. */
+    desistidoEn: timestamp('desistido_en', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('contratos_user_idx').on(table.userId, table.createdAt)],
 );
 
 /**

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { billing } from '@server/billing';
 import { loQueFalta, titular } from '@server/titular';
 import { Aviso } from '@ui/Aviso';
 import { Screen, Section } from '@ui/Screen';
@@ -20,9 +21,15 @@ const TEXTO = 'text-text-muted max-w-prose';
  * Los datos del titular salen del entorno y **no se inventan**: si faltan, la
  * página lo dice con el nombre de la variable que hay que poner
  * ([adr/0111](../../../../docs/adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)).
+ *
+ * **Lo que dice del cobro cuelga de la pasarela**, como la ventana de pago: sin
+ * ella dice que no se cobra nada, que es verdad; con ella, que hay planes de pago
+ * con el IVA incluido (LSSI-CE art. 10.1.f) y dónde están sus condiciones
+ * (adr/0181). El teléfono sale solo si está `TITULAR_TELEFONO`.
  */
 export default function AvisoLegal() {
   const datos = titular();
+  const cobra = billing().charges;
   const faltan = loQueFalta(datos).filter((v) => v !== 'TITULAR_ALOJAMIENTO');
 
   return (
@@ -51,14 +58,32 @@ export default function AvisoLegal() {
           <dd className={datos.correo === null ? undefined : 'font-mono'}>
             {datos.correo ?? 'sin configurar'}
           </dd>
+          {datos.telefono !== null && (
+            <>
+              <dt className="text-text font-medium">Teléfono</dt>
+              <dd className="font-mono">{datos.telefono}</dd>
+            </>
+          )}
         </dl>
       </Section>
 
       <Section title="Qué es esto">
         <p className={TEXTO}>
           Caos ordenado es una aplicación para aprender música y componer: escucha lo que tocas por
-          el micrófono, enseña teoría por unidades y propone por dónde seguir. Hoy se usa gratis y
-          no se cobra nada. Qué se hace con tus datos está en la{' '}
+          el micrófono, enseña teoría por unidades y propone por dónde seguir.{' '}
+          {cobra ? (
+            <>
+              Se puede usar gratis, y tiene planes de pago cuyos precios llevan el IVA incluido; se
+              contratan con sus{' '}
+              <Link href="/contratacion" className="enlace">
+                condiciones de contratación
+              </Link>
+              .
+            </>
+          ) : (
+            'Hoy se usa gratis y no se cobra nada.'
+          )}{' '}
+          Qué se hace con tus datos está en la{' '}
           <Link href="/privacidad" className="enlace">
             política de privacidad
           </Link>
@@ -68,8 +93,8 @@ export default function AvisoLegal() {
 
       <Section title="Condiciones de uso">
         <p className={TEXTO}>
-          Es una beta gratuita, para uso personal. Lo que se ofrece, lo que no se garantiza y lo que
-          no se permite está en las{' '}
+          {cobra ? 'Es una beta, para uso personal.' : 'Es una beta gratuita, para uso personal.'}{' '}
+          Lo que se ofrece, lo que no se garantiza y lo que no se permite está en las{' '}
           <Link href="/condiciones" className="enlace">
             condiciones de uso
           </Link>

@@ -9,6 +9,8 @@ import { useEnvio } from './use-envio';
 import {
   can,
   cupoEnPalabras,
+  DIAS_PARA_DESISTIR,
+  IVA_INCLUIDO,
   monthlyAiRequests,
   planOf,
   MESES_GRATIS_AL_AÑO,
@@ -44,6 +46,14 @@ import { Segmentado } from '@ui/Segmentado';
  * **El aviso de que no se cobra cuelga del cobrador**, no de una constante. Si
  * estuviera escrito fijo, el día que se enchufe la pasarela seguiría diciendo que
  * no se cobra mientras se cobra, que es la peor de las dos mentiras posibles.
+ *
+ * **Y antes del botón, lo que pide la ley para contratar a distancia**, todo junto
+ * y destacado (TRLGDCU art. 98.2): el precio con el IVA, que se renueva solo, cómo
+ * se cancela, el desistimiento y un enlace a las condiciones de contratación. Dos
+ * preguntas sin respuesta puesta —la mayoría de edad (adr/0180) y que el plan
+ * empiece ya (art. 98.8, adr/0179)— y un botón que dice que es un pedido con
+ * obligación de pago (art. 98.2). Lo declarado viaja con el pedido y el servidor lo
+ * guarda con la fecha (adr/0181). **Provisional** hasta que lo revise un abogado.
  */
 export function Checkout({
   plan,
@@ -60,14 +70,22 @@ export function Checkout({
   // Al mes por defecto: es lo que se puede dejar en cualquier momento, y quien
   // quiere el año lo elige sabiendo que lo elige (adr/0106).
   const [periodo, setPeriodo] = useState<Periodo>('mensual');
+  // Sin respuesta puesta: lo que se declara no puede venir marcado.
+  const [mayorDeEdad, setMayorDeEdad] = useState<'si' | 'no' | 'sin-decir'>('sin-decir');
+  const [empezarYa, setEmpezarYa] = useState<'si' | 'no' | 'sin-decir'>('sin-decir');
+  const [intentado, setIntentado] = useState(false);
 
   const actual = planOf(account.plan);
   const yaEsTuyo = actual.id === plan.id;
   const esSubida = plan.monthlyCents > actual.monthlyCents;
 
   async function activar(): Promise<void> {
+    setIntentado(true);
+    if (mayorDeEdad !== 'si' || empezarYa !== 'si') {
+      return;
+    }
     await enviar(async () => {
-      const result = await changePlan(plan.id, periodo);
+      const result = await changePlan(plan.id, periodo, { empezarYa: true, mayorDeEdad: true });
       if (result.kind === 'ir-a-pagar') {
         // Con pasarela puesta, se sale a pagar a su dominio. `assign` y no
         // `router.push`: es otra web, no una ruta de esta aplicación.
@@ -132,6 +150,7 @@ export function Checkout({
             <p className="titular text-brass-bright min-w-0 text-xl tabular-nums">
               {priceLabel(plan.id, periodo)}
             </p>
+            <p className="text-text-muted w-full text-right">{IVA_INCLUIDO}</p>
           </div>
 
           {/* **Al mes o al año, en el mismo sitio que el precio**, porque es lo que
@@ -221,16 +240,18 @@ export function Checkout({
         <section aria-label="Confirmar">
           <h2 className="rotulo">Confirmar</h2>
 
-          {/* Lo que sigue es la frase más importante de la pantalla y va antes del
-              botón, no debajo en letra pequeña. */}
-          <div className="superficie-viva mt-3 p-3">
+          {/* Lo que sigue es lo más importante de la pantalla y va antes del
+              botón, no debajo en letra pequeña: es la información que la ley pide
+              «justo antes del pedido» y destacada (TRLGDCU art. 98.2). */}
+          <div className="superficie-viva mt-3 flex flex-col gap-2 p-3">
             <p className="text-text">
               {charges ? (
                 <>
                   <strong>Al confirmar se sale a pagar.</strong> Los datos de la tarjeta se escriben
-                  en la pasarela y no pasan por aquí. El plan {plan.name} se activa cuando el pago
-                  se confirma, y se cobra {priceLabel(plan.id, periodo).toLowerCase()} hasta que lo
-                  canceles.
+                  en la pasarela y no pasan por aquí: cobra Link, de Stripe, como vendedora oficial.
+                  El plan {plan.name} se activa cuando el pago se confirma, y se cobra{' '}
+                  {priceLabel(plan.id, periodo).toLowerCase()}, {IVA_INCLUIDO}, renovándose solo
+                  hasta que lo canceles.
                 </>
               ) : (
                 <>
@@ -241,11 +262,72 @@ export function Checkout({
                 </>
               )}
             </p>
+            <p className="text-text-muted">
+              Lo cancelas cuando quieras desde tu cuenta, y sigue hasta el final de lo pagado.
+              Tienes {DIAS_PARA_DESISTIR} días para desistir: se te devuelve lo pagado menos los
+              días que lo hayas tenido. Todo, en las{' '}
+              <Link href="/contratacion" className="enlace">
+                condiciones de contratación
+              </Link>
+              , que puedes guardar o imprimir.
+            </p>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-1.5">
+            <p className="text-text-muted font-medium">¿Eres mayor de edad?</p>
+            <Segmentado
+              etiqueta="¿Eres mayor de edad?"
+              opciones={[
+                { valor: 'si', texto: 'Sí, 18 o más' },
+                { valor: 'no', texto: 'Tengo menos' },
+              ]}
+              valor={mayorDeEdad}
+              onCambiar={setMayorDeEdad}
+            />
+            <Aviso
+              mensaje={
+                mayorDeEdad === 'no'
+                  ? 'Para contratar un plan hace falta ser mayor de edad. Con tu cuenta sigues teniendo todo lo del plan gratis.'
+                  : intentado && mayorDeEdad === 'sin-decir'
+                    ? 'Falta decir si eres mayor de edad.'
+                    : null
+              }
+            />
+          </div>
+
+          <div className="mt-4 flex flex-col gap-1.5">
+            <p className="text-text-muted font-medium">¿Quieres que el plan empiece ya?</p>
+            <p className="text-text-muted max-w-prose">
+              Si empieza ya y desistes en los {DIAS_PARA_DESISTIR} días, pagas la parte de los días
+              que lo hayas tenido.
+            </p>
+            <Segmentado
+              etiqueta="¿Quieres que el plan empiece ya?"
+              opciones={[
+                { valor: 'si', texto: 'Sí, que empiece ya' },
+                { valor: 'no', texto: 'No' },
+              ]}
+              valor={empezarYa}
+              onCambiar={setEmpezarYa}
+            />
+            <Aviso
+              mensaje={
+                empezarYa === 'no'
+                  ? `Sin pedirlo, el plan no podría empezar hasta pasados los ${DIAS_PARA_DESISTIR} días, y aquí no se ofrece esperar: puedes volver cuando quieras.`
+                  : intentado && empezarYa === 'sin-decir'
+                    ? 'Falta decir si quieres que el plan empiece ya.'
+                    : null
+              }
+            />
           </div>
 
           <div className="mt-4">
             <Button onClick={() => void activar()} cargando={working}>
-              {working ? 'Un momento...' : `Activar el plan ${plan.name}`}
+              {working
+                ? 'Un momento...'
+                : charges
+                  ? 'Contratar con obligación de pago'
+                  : `Activar el plan ${plan.name}`}
             </Button>
           </div>
 

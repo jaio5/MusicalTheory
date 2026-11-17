@@ -20,31 +20,36 @@
  * (`docs/PARA-PUBLICAR.md`).
  */
 
-import { PAID_PLANS, PERIODOS, type Periodo, type PlanId } from '@core/billing';
+import {
+  finDelDesistimiento,
+  PAID_PLANS,
+  PERIODOS,
+  type Periodo,
+  type PlanId,
+} from '@core/billing';
 
 import { appUrl } from '../app-url';
+import {
+  contratoParaDesistir,
+  reclamarDesistimiento,
+  soltarDesistimiento,
+  vincularSesion,
+} from '../contratos';
 import { soltarSuscripcion, suscripcionDe } from '../users';
 
-import type { Billing, StartResult } from './port';
+import type { Billing, Desistimiento, EstadoDeLaSuscripcion, StartResult } from './port';
+import { devolverLoNoUsado } from './reembolso';
+import {
+  bien,
+  cadena,
+  objeto,
+  stripeFetch,
+  stripeGet,
+  VERSION_DE_STRIPE,
+  type Contestado,
+} from './stripe-api';
 
-const API = 'https://api.stripe.com/v1';
-
-/**
- * La versión de la API de Stripe con la que se habla, **fijada**.
- *
- * Sin la cabecera `Stripe-Version`, Stripe contesta con la versión por defecto de
- * la cuenta, que es la del día en que se abrió y se cambia desde el panel. Y la
- * forma de los objetos depende de ella: desde `2025-03-31.basil` la factura ya no
- * trae `subscription` sino `parent.subscription_details.subscription`, y el cargo
- * ya no trae `invoice`. Lo que lee el webhook está escrito para esta versión; con
- * otra, los avisos de factura no encontrarían su suscripción y se ignorarían sin
- * decir nada.
- *
- * **El endpoint del webhook tiene que crearse con esta misma versión**: los
- * avisos llegan con la del endpoint, no con la de las peticiones. Si llega uno con
- * otra, el webhook lo escribe en el registro (`docs/DESPLIEGUE.md`).
- */
-export const VERSION_DE_STRIPE = '2026-10-28.endive';
+export { VERSION_DE_STRIPE };
 
 /**
  * Qué precio de Stripe corresponde a cada plan y cada periodo.
@@ -140,67 +145,6 @@ function terminada(status: unknown): boolean {
   return status === 'canceled' || status === 'incomplete_expired';
 }
 
-interface Contestado {
-  readonly status: number;
-  readonly body: Record<string, unknown>;
-}
-
-/**
- * Ir a la API de Stripe y volver con lo que diga, o con nulo si no se ha podido.
- *
- * Nulo es la red caída o un cuerpo que no es JSON. **El estado se devuelve**, y no
- * solo «ha ido bien»: un 404 al buscar una suscripción no es un fallo, es que ya
- * no existe, y eso cambia lo que se hace después.
- *
- * La clave se lee en cada llamada y no al cargar el módulo, porque en desarrollo
- * el `.env` puede aparecer después de que Next haya importado esto.
- */
-async function stripeIrY(url: string, init: RequestInit): Promise<Contestado | null> {
-  try {
-    const response = await fetch(url, {
-      ...init,
-      headers: {
-        // Sin clave se manda vacía y Stripe contesta 401, que es «no se ha podido»:
-        // le pasa al webhook, que puede tener su secreto sin tener la clave.
-        Authorization: `Bearer ${process.env['STRIPE_SECRET_KEY'] ?? ''}`,
-        'Stripe-Version': VERSION_DE_STRIPE,
-        ...init.headers,
-      },
-    });
-    return { status: response.status, body: (await response.json()) as Record<string, unknown> };
-  } catch {
-    return null;
-  }
-}
-
-/** Si Stripe ha contestado que sí. */
-function bien(respuesta: Contestado | null): respuesta is Contestado {
-  return respuesta !== null && respuesta.status >= 200 && respuesta.status < 300;
-}
-
-/**
- * Una llamada a la API de Stripe.
- *
- * Con `application/x-www-form-urlencoded`, que es lo que espera: la API de
- * Stripe no acepta JSON en el cuerpo.
- */
-async function stripeFetch(
-  path: string,
-  form: Record<string, string>,
-  method = 'POST',
-): Promise<Contestado | null> {
-  return stripeIrY(`${API}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString(),
-  });
-}
-
-/** Una consulta a la API de Stripe. */
-async function stripeGet(path: string): Promise<Contestado | null> {
-  return stripeIrY(`${API}${path}`, {});
-}
-
 /** La dirección de una sesión que contesta Stripe, o nulo si no la trae. */
 function urlDe(respuesta: Contestado | null): string | null {
   const url = bien(respuesta) ? respuesta.body['url'] : undefined;
@@ -249,15 +193,6 @@ export async function suscripcionEnStripe(id: string): Promise<SuscripcionEnStri
   const precio = primerElemento((respuesta as Contestado).body)?.['price'] as
     { id?: unknown } | undefined;
   return { kind: 'viva', status, plan: planOfPrice(precio?.id) };
-}
-
-/** Un objeto de una lista de Stripe, o nada. */
-function objeto(valor: unknown): Record<string, unknown> | null {
-  return typeof valor === 'object' && valor !== null ? (valor as Record<string, unknown>) : null;
-}
-
-function cadena(valor: unknown): string | null {
-  return typeof valor === 'string' && valor !== '' ? valor : null;
 }
 
 /**
@@ -423,6 +358,31 @@ async function cambiarDePlan(
     : { kind: 'ir-a-pagar', url };
 }
 
+/** Una fecha de Stripe —segundos— o nulo. */
+function fechaDe(valor: unknown): Date | null {
+  return typeof valor === 'number' && valor > 0 ? new Date(valor * 1000) : null;
+}
+
+/**
+ * El final del periodo pagado. Desde `2025-03-31.basil` está en cada elemento de
+ * la suscripción (`items.data[].current_period_end`) y no arriba.
+ */
+function finDelPeriodo(suscripcion: Record<string, unknown>): Date | null {
+  return fechaDe(primerElemento(suscripcion)?.['current_period_end']);
+}
+
+/**
+ * Cuándo acaba una suscripción a la que se ha pedido cancelar, o nulo si se
+ * renueva. Con `cancel_at`, que es lo que pone Link si se cancela allí con fecha;
+ * si no, con `cancel_at_period_end`, el final del periodo.
+ */
+function cuandoSeCancela(suscripcion: Record<string, unknown>): Date | null {
+  return (
+    fechaDe(suscripcion['cancel_at']) ??
+    (suscripcion['cancel_at_period_end'] === true ? finDelPeriodo(suscripcion) : null)
+  );
+}
+
 export const StripeBilling: Billing = {
   name: 'Stripe',
   charges: true,
@@ -432,15 +392,17 @@ export const StripeBilling: Billing = {
     email,
     plan,
     periodo,
+    pedido,
   }: {
     userId: string;
     email: string;
     plan: PlanId;
     periodo: Periodo;
+    pedido: string;
   }): Promise<StartResult> {
-    // Bajar de plan no se paga: se cancela lo que hay y se queda en gratis.
+    // Bajar de plan no se paga: se cancela al final de lo pagado, como el botón.
     if (plan === 'gratis') {
-      return (await this.cancel({ userId })).ok
+      return (await this.programarBaja({ userId, seguir: false })).ok
         ? { kind: 'listo', plan: 'gratis' }
         : { kind: 'error', reason: 'no se ha podido cancelar la suscripción' };
     }
@@ -505,27 +467,151 @@ export const StripeBilling: Billing = {
     });
 
     const url = urlDe(session);
-    return url === null
-      ? { kind: 'error', reason: 'la pasarela no ha devuelto una dirección de pago' }
-      : { kind: 'ir-a-pagar', url };
+    const sesion = bien(session) ? cadena(session.body['id']) : null;
+    if (url === null || sesion === null) {
+      return { kind: 'error', reason: 'la pasarela no ha devuelto una dirección de pago' };
+    }
+    // **Sin atar el pedido a la sesión no se sale a pagar**: el webhook encuentra
+    // por ella lo que se aceptó, y sin eso no habría confirmación del contrato ni
+    // prueba de qué condiciones valían. La sesión abierta caduca sola sin cobrar.
+    if (!(await vincularSesion(pedido, sesion))) {
+      return { kind: 'error', reason: 'no se ha podido guardar el pedido' };
+    }
+    return { kind: 'ir-a-pagar', url };
   },
 
+  /**
+   * **Al borrar la cuenta: se devuelve lo no usado, se corta y se baja el plan**
+   * (adr/0178). En ese orden: si Stripe no deja devolver, no se ha cortado nada y
+   * quien borra lo vuelve a intentar; si devuelve y luego no corta, el reintento no
+   * devuelve dos veces (`devolverLoNoUsado` resta lo ya devuelto).
+   *
+   * Antes cortaba sin devolver nada, y quien pagaba el año y se iba en febrero
+   * perdía diez meses: la «pérdida de las cantidades abonadas por adelantado» del
+   * TRLGDCU art. 62.3.
+   */
   async cancel({ userId }: { userId: string }): Promise<{ ok: boolean }> {
     const cuenta = await suscripcionDe(userId);
     if (cuenta === null) {
       return { ok: false };
     }
 
-    // **Primero se para el cobro, y solo luego se baja el plan.** Antes se bajaba
-    // el plan y no se le decía nada a Stripe, que seguía cobrando cada mes a quien
-    // ya no tenía nada. Si Stripe no contesta, no se toca la fila: mejor que quien
-    // cancela vuelva a intentarlo que dejarle pagando sin plan. Un 404 es que ya
-    // no existe, y eso es lo que se quería.
-    if (cuenta.subscriptionId !== null && !(await cancelarEnStripe(cuenta.subscriptionId))) {
-      return { ok: false };
+    if (cuenta.subscriptionId !== null) {
+      const devuelto = await devolverLoNoUsado({
+        suscripcion: cuenta.subscriptionId,
+        ahora: new Date(),
+        motivo: 'baja',
+      });
+      // **Primero se para el cobro, y solo luego se baja el plan.** Si Stripe no
+      // contesta, no se toca la fila: mejor que quien cancela vuelva a intentarlo
+      // que dejarle pagando sin plan. Un 404 es que ya no existe.
+      if (devuelto.kind !== 'ok' || !(await cancelarEnStripe(cuenta.subscriptionId))) {
+        return { ok: false };
+      }
     }
 
     return { ok: (await soltarSuscripcion(userId)) === 'ok' };
+  },
+
+  /**
+   * Cancelar desde «Cuenta», o deshacerlo: `cancel_at_period_end` en Stripe. El
+   * plan sigue hasta el final de lo pagado, y lo quita el aviso de baja que manda
+   * Stripe ese día (adr/0178).
+   *
+   * Una cuenta de pago sin suscripción —puesta a mano— baja a gratis al cancelar,
+   * que es lo único que se puede hacer con ella; y no tiene nada que deshacer.
+   */
+  async programarBaja({
+    userId,
+    seguir,
+  }: {
+    userId: string;
+    seguir: boolean;
+  }): Promise<{ ok: boolean }> {
+    const cuenta = await suscripcionDe(userId);
+    if (cuenta === null) {
+      return { ok: false };
+    }
+    if (cuenta.subscriptionId === null) {
+      return { ok: !seguir && (await soltarSuscripcion(userId)) === 'ok' };
+    }
+    const hecho = await stripeFetch(`/subscriptions/${encodeURIComponent(cuenta.subscriptionId)}`, {
+      cancel_at_period_end: seguir ? 'false' : 'true',
+    });
+    return { ok: bien(hecho) };
+  },
+
+  async estado({ userId }: { userId: string }): Promise<EstadoDeLaSuscripcion> {
+    const cuenta = await suscripcionDe(userId);
+    if (cuenta === null) {
+      return { kind: 'no-se-sabe' };
+    }
+    if (cuenta.subscriptionId === null) {
+      return { kind: 'sin-suscripcion' };
+    }
+    const leida = await stripeGet(`/subscriptions/${encodeURIComponent(cuenta.subscriptionId)}`);
+    if (leida?.status === 404 || (bien(leida) && terminada(leida.body['status']))) {
+      return { kind: 'sin-suscripcion' };
+    }
+    if (!bien(leida)) {
+      return { kind: 'no-se-sabe' };
+    }
+    const contrato = await contratoParaDesistir(userId, cuenta.subscriptionId, new Date());
+    if (contrato === 'error') {
+      return { kind: 'no-se-sabe' };
+    }
+    const seCancelaEl = cuandoSeCancela(leida.body);
+    return {
+      kind: 'viva',
+      seCancelaEl,
+      renuevaEl: seCancelaEl === null ? finDelPeriodo(leida.body) : null,
+      desistirHasta:
+        contrato?.contratadoEn == null ? null : finDelDesistimiento(contrato.contratadoEn),
+    };
+  },
+
+  /**
+   * **Desistir** (adr/0179): se marca el contrato, se devuelve el precio menos los
+   * días tenidos, se corta y se baja el plan. Si devolver o cortar fallan, se
+   * desmarca, y el reintento no devuelve dos veces.
+   */
+  async desistir({ userId }: { userId: string }): Promise<Desistimiento> {
+    const ahora = new Date();
+    const cuenta = await suscripcionDe(userId);
+    if (cuenta === null) {
+      return { kind: 'error' };
+    }
+    if (cuenta.subscriptionId === null) {
+      return { kind: 'fuera-de-plazo' };
+    }
+    const contrato = await contratoParaDesistir(userId, cuenta.subscriptionId, ahora);
+    if (contrato === 'error') {
+      return { kind: 'error' };
+    }
+    if (contrato === null) {
+      return { kind: 'fuera-de-plazo' };
+    }
+    const reclamado = await reclamarDesistimiento(contrato.id, ahora);
+    if (reclamado !== true) {
+      return reclamado === null ? { kind: 'error' } : { kind: 'fuera-de-plazo' };
+    }
+
+    const devuelto = await devolverLoNoUsado({
+      suscripcion: cuenta.subscriptionId,
+      ahora,
+      motivo: 'desistimiento',
+    });
+    if (devuelto.kind !== 'ok' || !(await cancelarEnStripe(cuenta.subscriptionId))) {
+      await soltarDesistimiento(contrato.id);
+      return { kind: 'error' };
+    }
+    // Si la fila no se escribe, el aviso de baja de Stripe la escribirá: la
+    // suscripción ya no existe y el dinero ya ha vuelto.
+    await soltarSuscripcion(userId);
+    console.warn(
+      `[cobro] la cuenta ${userId} ha desistido de ${cuenta.subscriptionId}: devueltos ${devuelto.devuelto} en la unidad menor de su moneda.`,
+    );
+    return { kind: 'hecho', devuelto: devuelto.devuelto };
   },
 
   /**

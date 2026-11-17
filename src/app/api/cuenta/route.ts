@@ -262,10 +262,13 @@ const ESTADOS_DELETE = {
  * 1. **Guardar lo gastado del mes por la huella del correo.** Sin esto, borrarse
  *    y volver con el mismo correo devolvía el cupo entero. Va primero porque no
  *    tiene vuelta atrás que deshacer: si luego no se borra, no ha cambiado nada.
- * 2. **Cancelar la suscripción en la pasarela**, como el botón de cancelar
- *    (adr/0077): primero se para el cobro. Borrar sin cancelar dejaba a Stripe
+ * 2. **Cortar la suscripción en la pasarela y devolver lo no usado** (adr/0077,
+ *    adr/0178): primero se para el cobro. Borrar sin cancelar dejaba a Stripe
  *    cobrando cada mes a una cuenta que ya no existe, y sus avisos contestaban
- *    «esa cuenta ya no está». Si no sale, no se borra.
+ *    «esa cuenta ya no está». No es el botón de cancelar de «Cuenta», que deja el
+ *    plan hasta el final de lo pagado: una cuenta borrada no puede seguir con él,
+ *    así que se corta ya y se devuelve la parte de los días que faltan. Si no
+ *    sale, no se borra.
  */
 function antesDeBorrar(session: Sesion): () => Promise<'ok' | 'sin-cancelar' | 'error'> {
   return async () => {

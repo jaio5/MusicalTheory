@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { billing } from '@server/billing';
 import { loQueFalta, titular } from '@server/titular';
 import { Aviso } from '@ui/Aviso';
 import { Screen, Section } from '@ui/Screen';
@@ -11,7 +12,7 @@ import { IndiceDeApartados } from '../../IndiceDeApartados';
 export const metadata: Metadata = {
   title: 'Condiciones de uso',
   description:
-    'Las condiciones de la beta gratuita de Caos ordenado: qué se ofrece, qué no se garantiza y qué no se permite.',
+    'Las condiciones de uso de la beta de Caos ordenado: qué se ofrece, qué no se garantiza y qué no se permite.',
 };
 
 /** Desde cuándo valen estas condiciones. Cambiarlas cambia esta fecha, y se avisa antes. */
@@ -51,15 +52,21 @@ const APARTADOS = {
  *
  * Los datos de quien publica salen de las mismas `TITULAR_*` que el aviso legal,
  * y si faltan se dice igual que allí.
+ *
+ * **Lo que dicen del dinero cuelga de la pasarela**: sin ella, «es gratis y no se
+ * te pide ninguna tarjeta», que es verdad; con ella eso sería mentir, y lo que
+ * dicen es que se puede usar gratis y que los planes de pago van con sus
+ * condiciones de contratación (`/contratacion`, adr/0181).
  */
 export default function Condiciones() {
   const datos = titular();
+  const cobra = billing().charges;
   const faltan = loQueFalta(datos).filter((v) => v !== 'TITULAR_ALOJAMIENTO');
 
   return (
     <Screen
       title="Condiciones de uso"
-      lead="Lo que se ofrece en esta beta gratuita, lo que no se puede prometer y lo que no se permite."
+      lead={`Lo que se ofrece en esta beta${cobra ? '' : ' gratuita'}, lo que no se puede prometer y lo que no se permite.`}
       ancho="lectura"
     >
       <IndiceDeApartados apartados={APARTADOS} />
@@ -92,18 +99,32 @@ export default function Condiciones() {
         </p>
       </Section>
 
-      <Section id="es-una-beta-y-es-gratis" title={APARTADOS['es-una-beta-y-es-gratis']}>
+      <Section
+        id="es-una-beta-y-es-gratis"
+        title={cobra ? 'Es una beta, y se puede usar gratis' : APARTADOS['es-una-beta-y-es-gratis']}
+      >
         <ul className={LISTA}>
           <li>
             <strong className="text-text">Es una versión de prueba.</strong> Funciona, pero se está
             terminando: cambia a menudo, puede fallar y algunas partes pueden desaparecer o cambiar
             de sitio.
           </li>
-          <li>
-            <strong className="text-text">Es gratis y no se te pide ninguna tarjeta.</strong> Si un
-            día se cobra algo, será con condiciones nuevas que se te enseñarán antes, y nada se
-            cobrará sin que lo aceptes tú, aparte, en ese momento.
-          </li>
+          {cobra ? (
+            <li>
+              <strong className="text-text">Se puede usar gratis.</strong> Los planes de pago se
+              contratan aparte, con sus{' '}
+              <Link href="/contratacion" className="enlace">
+                condiciones de contratación
+              </Link>
+              , y nada se cobra sin que lo aceptes tú en la ventana de pago.
+            </li>
+          ) : (
+            <li>
+              <strong className="text-text">Es gratis y no se te pide ninguna tarjeta.</strong> Si
+              un día se cobra algo, será con condiciones nuevas que se te enseñarán antes, y nada se
+              cobrará sin que lo aceptes tú, aparte, en ese momento.
+            </li>
+          )}
           <li>
             <strong className="text-text">No se garantiza que esté siempre disponible.</strong> Se
             puede parar para arreglarla, ir lenta o cerrarse. Si se cierra la beta, se avisará con
@@ -181,7 +202,9 @@ export default function Condiciones() {
           <li>
             La cuenta la puedes borrar tú en cualquier momento desde tu cuenta, y se lleva lo que
             hay guardado de ti; lo poco que queda unos días, y por qué, lo dice la política de
-            privacidad.
+            privacidad.{' '}
+            {cobra &&
+              'Si pagas un plan, borrarla lo termina ese día y se te devuelve la parte de lo pagado de los días que no has usado.'}
           </li>
         </ul>
       </Section>

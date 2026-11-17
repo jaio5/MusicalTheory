@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ContarVueltas } from '@features/account/ContarVueltas';
 import { modelProvider, openAiBaseUrl } from '@server/ai-model';
 import { authAvailable } from '@server/auth';
+import { billing } from '@server/billing';
 import { mailConfigured } from '@server/mail';
 import { loQueFalta, titular } from '@server/titular';
 import { Aviso } from '@ui/Aviso';
@@ -66,6 +67,9 @@ export default function Privacidad() {
   const openai = modelo === 'openai' ? quienEsOpenAI(openAiBaseUrl()) : null;
   const cuentas = authAvailable();
   const correo = mailConfigured();
+  // Con pasarela, la política nombra a quien cobra y lo que se guarda del contrato;
+  // sin ella, dice que no hay ninguna, que es verdad (adr/0181).
+  const cobra = billing().charges;
 
   return (
     <Screen
@@ -144,9 +148,10 @@ export default function Privacidad() {
         <ul className={LISTA}>
           <li>
             Tu correo, tu nombre si lo pones, tu contraseña cifrada (nunca en claro), tu plan, la
-            fecha en que declaraste tener 14 años o más y la fecha en que confirmaste tu correo. Si
-            algún día pagas, también los identificadores de la pasarela de pago; las facturas y la
-            tarjeta las tiene ella, no esta aplicación.
+            fecha en que declaraste tener 14 años o más y la fecha en que confirmaste tu correo.{' '}
+            {cobra
+              ? 'Si pagas un plan, también los identificadores de la pasarela de pago, desde cuándo falla un cobro si falla, y lo que aceptaste al contratar —qué versión de las condiciones de contratación y cuándo, cuándo pediste que el plan empezara y cuándo declaraste ser mayor de edad—, que es la prueba del contrato (RGPD art. 6.1.b y c); se borra con la cuenta. Las facturas y la tarjeta las tiene la pasarela, no esta aplicación.'
+              : 'Si algún día pagas, también los identificadores de la pasarela de pago; las facturas y la tarjeta las tiene ella, no esta aplicación.'}
           </li>
           <li>
             Tu avance: las unidades que superas, la racha, las medallas y las preguntas que
@@ -281,8 +286,9 @@ export default function Privacidad() {
 
       <Section id="quien-mas-interviene" title={APARTADOS['quien-mas-interviene']}>
         <p className={`${TEXTO} mb-3`}>
-          Además del proveedor de la IA, de arriba. Todos tratan los datos por encargo del titular y
-          para lo que él les pide (RGPD art. 28), no para lo suyo.
+          Además del proveedor de la IA, de arriba. Todos{cobra ? ', menos quien cobra,' : ''}{' '}
+          tratan los datos por encargo del titular y para lo que él les pide (RGPD art. 28), no para
+          lo suyo.
         </p>
         <ul className={LISTA}>
           <li>
@@ -309,7 +315,16 @@ export default function Privacidad() {
             fallo—, tu correo y lo que cuentes se usan para contestarte y arreglarlo, y se borran
             cuando ya no hacen falta para eso.
           </li>
-          <li>Hoy no se cobra nada, así que no hay pasarela de pago ni datos de tarjeta.</li>
+          {cobra ? (
+            <li>
+              Para cobrar los planes de pago, Link, de Stripe, como vendedora oficial: recibe tu
+              correo y el identificador de tu cuenta, y trata los datos del pago —la tarjeta, la
+              dirección de facturación— según su propia política, no por encargo del titular. Esta
+              aplicación no ve ningún número de tarjeta.
+            </li>
+          ) : (
+            <li>Hoy no se cobra nada, así que no hay pasarela de pago ni datos de tarjeta.</li>
+          )}
         </ul>
       </Section>
 
@@ -317,6 +332,8 @@ export default function Privacidad() {
         <p className={TEXTO}>
           Para crear una cuenta hay que tener 14 años o más (LOPDGDD art. 7). Por debajo, la
           aplicación funciona entera sin cuenta, con el avance en el navegador.
+          {cobra &&
+            ' Para contratar un plan de pago hay que ser mayor de edad, y se declara al pagar.'}
         </p>
       </Section>
 

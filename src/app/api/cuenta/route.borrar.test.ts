@@ -67,6 +67,32 @@ beforeEach(async () => {
     if (stripeCaido) {
       return Response.json({ error: 'caído' }, { status: 500 });
     }
+    // Lo que se devuelve al borrar (adr/0178): una factura de este mes cobrada,
+    // con su pago, y ningún reembolso todavía.
+    const ruta = new URL(url).pathname;
+    if (ruta === '/v1/invoices') {
+      const ahora = Math.floor(Date.now() / 1000);
+      return Response.json({
+        object: 'list',
+        data: [
+          {
+            id: 'in_1',
+            lines: { data: [{ period: { start: ahora - 86_400, end: ahora + 29 * 86_400 } }] },
+          },
+        ],
+      });
+    }
+    if (ruta === '/v1/invoice_payments') {
+      return Response.json({
+        object: 'list',
+        data: [{ amount_paid: 999, payment: { type: 'payment_intent', payment_intent: 'pi_1' } }],
+      });
+    }
+    if (ruta === '/v1/refunds') {
+      return init?.method === 'POST'
+        ? Response.json({ id: 're_1', object: 'refund' })
+        : Response.json({ object: 'list', data: [] });
+    }
     const id = url.split('/').at(-1) ?? '';
     const status = enStripe.get(id);
     if (status === undefined) {
@@ -131,6 +157,9 @@ describe('borrar la cuenta con una suscripción viva', () => {
 
     expect(res.status).toBe(200);
     expect(llamadas).toContain('DELETE sub_1');
+    // Primero se devuelve lo no usado, y después se corta.
+    expect(llamadas.indexOf('POST refunds')).toBeGreaterThan(-1);
+    expect(llamadas.indexOf('POST refunds')).toBeLessThan(llamadas.indexOf('DELETE sub_1'));
     expect(enStripe.get('sub_1')).toBe('canceled');
     expect(await users.findUserById(userId)).toBeNull();
   });

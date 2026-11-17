@@ -25,6 +25,33 @@ export type StartResult =
   | { readonly kind: 'ir-a-pagar'; readonly url: string }
   | { readonly kind: 'error'; readonly reason: string };
 
+/**
+ * Cómo está la suscripción de una cuenta, para la pantalla de «Cuenta».
+ *
+ * - `sin-suscripcion`: no paga nada, o paga sin pasarela que lo sepa.
+ * - `viva`: cobra; `seCancelaEl` es cuándo acaba si se ha pedido cancelar, y
+ *   `renuevaEl`, cuándo vuelve a cobrar si no. `desistirHasta` es el último
+ *   instante para desistir, o nulo si ya no se puede (adr/0179).
+ * - `no-se-sabe`: la pasarela o la base no contestan.
+ */
+export type EstadoDeLaSuscripcion =
+  | { readonly kind: 'sin-suscripcion' }
+  | {
+      readonly kind: 'viva';
+      readonly seCancelaEl: Date | null;
+      readonly renuevaEl: Date | null;
+      readonly desistirHasta: Date | null;
+    }
+  | { readonly kind: 'no-se-sabe' };
+
+/** Lo que pasa al desistir. */
+export type Desistimiento =
+  /** Hecho: el plan ha terminado y se ha devuelto `devuelto` (unidad menor de la moneda). */
+  | { readonly kind: 'hecho'; readonly devuelto: number }
+  /** No hay contrato del que desistir: fuera de plazo, o ya desistido. */
+  | { readonly kind: 'fuera-de-plazo' }
+  | { readonly kind: 'error' };
+
 export interface Billing {
   /** Cómo se llama, para poder decir en la pantalla qué pasarela hay puesta. */
   readonly name: string;
@@ -48,9 +75,30 @@ export interface Billing {
     email: string;
     plan: PlanId;
     periodo: Periodo;
+    /**
+     * El pedido apuntado con lo que se aceptó (`contratos.ts`). La pasarela lo
+     * ata a su sesión de pago, y el cobro sin pasarela lo da de alta al momento.
+     */
+    pedido: string;
   }): Promise<StartResult>;
-  /** Deja la cuenta en el plan gratis. */
+  /**
+   * **Corta ya y devuelve lo no usado**, y deja la cuenta en gratis. Es lo que
+   * pasa al borrar la cuenta (adr/0178): una cuenta borrada no puede seguir con
+   * un plan hasta fin de mes, y lo pagado por adelantado no se pierde.
+   */
   cancel(input: { userId: string }): Promise<{ ok: boolean }>;
+  /**
+   * **Cancelar desde «Cuenta»**: la suscripción sigue hasta el final del periodo
+   * pagado y no se renueva (adr/0178). Con `seguir`, se deshace mientras no acabe.
+   */
+  programarBaja(input: { userId: string; seguir: boolean }): Promise<{ ok: boolean }>;
+  /** Cómo está la suscripción, para pintar los botones de «Cuenta». */
+  estado(input: { userId: string }): Promise<EstadoDeLaSuscripcion>;
+  /**
+   * **Desistir en los catorce días** (adr/0179): termina ya y devuelve el precio
+   * menos la parte de los días tenidos.
+   */
+  desistir(input: { userId: string }): Promise<Desistimiento>;
   /**
    * A dónde se va a cambiar la tarjeta o ver las facturas, si esa pasarela lo
    * ofrece.
