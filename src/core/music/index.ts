@@ -18,6 +18,7 @@ export * from './presentaciones';
 export * from './resumenes';
 export * from './progress';
 export * from './posiciones';
+export * from './huellas-del-repaso';
 export * from './days';
 export * from './review';
 export * from './tempo';

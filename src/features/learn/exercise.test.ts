@@ -5,6 +5,7 @@ import {
   arpegioEnLaTonalidad,
   COURSES,
   describePitch,
+  huellasDeLaUnidad,
   midiToFrequency,
   pitchClassFromName,
   posicionesDeLaUnidad,
@@ -357,6 +358,31 @@ describe('lo que cuenta el dominio para el repaso', () => {
               ).steps.length,
             );
           }
+        }
+      }
+    }
+  });
+
+  it('el candado del repaso dice en cada paso la nota que pide el ejercicio (adr/0173)', () => {
+    // Las huellas se sacan en el dominio, en Do mayor, sin importar de aquí: si el
+    // orden del ejercicio cambiase y ellas no, el candado vigilaría otra cosa.
+    for (const unit of COURSES.flatMap((course) => course.units)) {
+      if (unit.kind === 'play') {
+        const pasos = (
+          unit.arpegio === undefined
+            ? createExercise(C, unit.scaleId, 'major')
+            : createArpeggioExercise(C, 'major', unit.arpegio)
+        ).steps;
+        // La nota es lo primero de la huella de una escala y lo último de la de un arpegio.
+        const notas = huellasDeLaUnidad(unit).map((huella) =>
+          unit.arpegio === undefined ? huella.split(' ')[0] : huella.split(': ')[1],
+        );
+        expect(notas, unit.id).toEqual(pasos.map((paso) => paso.name));
+        if (unit.arpegio !== undefined) {
+          expect(
+            huellasDeLaUnidad(unit).map((huella) => huella.split(': ')[0]),
+            unit.id,
+          ).toEqual(pasos.map((paso) => paso.acorde));
         }
       }
     }

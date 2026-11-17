@@ -11,6 +11,11 @@
  * que guardar «¿Cuál es el V grado de Sol mayor?» daría una cola que no encaja
  * con nada en cuanto cambies de tonalidad. Guardando el sitio, el repaso se
  * vuelve a calcular en la tonalidad de hoy y sigue preguntando por lo mismo.
+ *
+ * **Y el sitio no se mueve: lo cierra un candado.** Reordenar, borrar o cambiar
+ * una pregunta haría que el repaso preguntase otra cosa sin que fallase nada, así
+ * que `huellas-del-repaso.test.ts` compara cada lista con la guardada en
+ * `huellas-del-repaso.json` y solo deja añadir al final (adr/0173).
  */
 
 import { daysBetween } from './days';

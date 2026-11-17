@@ -1,0 +1,923 @@
+{
+  "léeme": [
+    "El candado del repaso (adr/0173). Cada unidad lista, en orden y en Do mayor, lo que pregunta cada posición que la cola de repaso puede guardar.",
+    "No se edita a mano. `pnpm repaso:huellas` añade al final lo nuevo; `pnpm repaso:huellas --rehacer` la reescribe entera, y eso se cuenta en el commit.",
+    "El test exige que cada lista de aquí sea el principio de la de hoy: añadir preguntas al final pasa; moverlas, borrarlas o cambiarlas falla."
+  ],
+  "unidades": {
+    "e1-notas": [
+      "Subiendo desde Do (C), ¿qué nota viene después? → Re (D)",
+      "F# se lee «Fa sostenido». ¿Qué le hace el sostenido a la nota? → La sube un semitono",
+      "En un compás aparece F# y, más adelante en el mismo compás, esa nota con becuadro. ¿Qué suena? → F, natural",
+      "Entre las notas naturales casi todo son tonos. ¿Dónde están los dos semitonos? → Mi-Fa y Si-Do",
+      "En C mayor, ¿qué distancia hay de E a F? → Un semitono diatónico",
+      "¿Qué nota es enarmónica de F#? → Gb"
+    ],
+    "e2-escala-mayor": [
+      "¿Cuál es la fórmula de la escala mayor? (T es tono y S, semitono) → T-T-S-T-T-T-S",
+      "¿Cuál es la escala de C mayor? → C · D · E · F · G · A · B",
+      "En C mayor, C es el grado I. ¿Cómo se llama ese grado? → Tónica",
+      "En C mayor el VII es B. ¿Por qué ese grado se llama sensible? → Porque está a un semitono de la tónica y tiende a subir a ella",
+      "¿Cuáles son los grados tonales de C mayor? → I, IV y V: C, F y G",
+      "¿Por qué C mayor no lleva ninguna alteración? → Porque sus semitonos naturales, E-F y B-C, caen donde la fórmula los pide"
+    ],
+    "e1-escala": [
+      "C subiendo",
+      "D subiendo",
+      "E subiendo",
+      "F subiendo",
+      "G subiendo",
+      "A subiendo",
+      "B subiendo",
+      "C en la octava",
+      "B bajando",
+      "A bajando",
+      "G bajando",
+      "F bajando",
+      "E bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "e1-claves": [
+      "La tónica de C mayor es C. En clave de sol, ¿en qué sitio del pentagrama se escribe? → En el tercer espacio",
+      "En clave de fa en cuarta línea, ¿qué nota va en la primera línea? → Sol (G)",
+      "¿Cómo es el pentagrama? → Cinco líneas y cuatro espacios, contados de abajo arriba",
+      "¿Dónde se escribe el Do central (C4) en clave de sol? → En la primera línea adicional por debajo",
+      "La guitarra se escribe en clave de sol. ¿Cómo suena lo escrito? → Una octava más grave",
+      "La sexta cuerda al aire suena E2. ¿Dónde se escribe en una partitura de guitarra? → Debajo de la tercera línea adicional inferior",
+      "¿Qué nota es? → Sol (G)",
+      "En clave de fa, ¿qué nota es? → Fa (F)"
+    ],
+    "e1-ritmo": [
+      "¿Cuántas blancas caben en una redonda? → 2",
+      "¿Cuánto dura una redonda con puntillo? → Tres blancas",
+      "El silencio que cuelga de la cuarta línea, ¿de qué figura es? → De redonda",
+      "Una blanca ligada a una negra de la misma nota, ¿cómo se toca? → Un solo sonido que dura tres negras",
+      "En un compás de 6/8, ¿cuántas partes hay y qué figura vale cada una? → Dos partes de negra con puntillo",
+      "¿Qué dice un compás de 3/4? → Tres partes de negra: es simple ternario"
+    ],
+    "e1-oido-ritmo": [
+      "rhythm: ritmo=negra.negra.dosCorcheas.negra → negra · negra · dos corcheas · negra",
+      "rhythm: ritmo=blanca.negra.negra → blanca · negra · negra",
+      "rhythm: ritmo=negra.silencio.negra.silencio → negra · silencio de negra · negra · silencio de negra",
+      "rhythm: ritmo=puntillo.negra.negra → negra con puntillo y corchea · negra · negra",
+      "rhythm: ritmo=dosCorcheas.dosCorcheas.negra.silencio → dos corcheas · dos corcheas · negra · silencio de negra",
+      "rhythm: ritmo=puntillo.negra → negra con puntillo y corchea · negra"
+    ],
+    "e2-sincopa": [
+      "En 4/4, una nota empieza en la «y» del 1 y sigue sonando, ligada, por encima del 2. ¿Qué es? → Una síncopa",
+      "En la parte 2 hay un silencio de corchea y la nota entra en la «y», sin ligarse a lo que viene. ¿Qué es? → Un contratiempo",
+      "Una canción en 2/4 empieza con una corchea antes de la primera barra de compás. ¿Cómo se llama esa nota? → Anacrusa",
+      "En una canción pop en 4/4, ¿dónde suele sonar la caja de la batería? → En la 2 y la 4, las partes débiles",
+      "Rasgueas en 4/4 por corcheas: abajo, abajo-arriba, arriba-abajo-arriba. En el 3 la mano baja sin tocar. ¿Qué pasa con el arriba de la «y» del 2? → Se queda sonando sobre el 3: es una síncopa",
+      "¿Qué diferencia un contratiempo de una síncopa? → En el contratiempo la parte fuerte calla; en la síncopa, la nota se alarga sobre ella"
+    ],
+    "e3-compuesto": [
+      "¿Cuántas partes tiene un compás de 9/8? → Tres partes de negra con puntillo",
+      "En 12/8, ¿qué figura ocupa una parte? → La negra con puntillo",
+      "Un tresillo de corcheas, ¿cuánto ocupa? → Lo mismo que una negra",
+      "Un 4/4 con tresillos de corchea en todas las partes, ¿a qué compás suena igual? → 12/8",
+      "En una partitura que pide swing, ¿cómo se tocan dos corcheas escritas iguales? → La primera larga y la segunda corta",
+      "Un blues sobre C en shuffle. ¿Cómo se escribe sin tener que pedir swing? → En 12/8, con negra y corchea en cada parte"
+    ],
+    "e1-expresion": [
+      "¿Cuál es el orden de la dinámica, de más suave a más fuerte? → pp, p, mp, mf, f, ff",
+      "¿Qué pide «cresc.», o un regulador que se abre (<)? → Ir subiendo de volumen poco a poco",
+      "Una ligadura de expresión une varias notas distintas. ¿Cómo se tocan? → Legato: unidas, sin cortar entre una y otra",
+      "¿Cómo se toca una nota con un punto encima o debajo? → Staccato: corta, separada de la siguiente",
+      "Un > pequeño encima de una sola nota, ¿qué pide? → Un acento: esa nota, más fuerte que las de alrededor",
+      "Pone «rit.» y, unos compases después, «a tempo». ¿Qué se hace? → Frenar poco a poco y luego volver al tempo de antes"
+    ],
+    "e2-intervalos": [
+      "Contando solo el número, ¿qué intervalo hay de C a E, subiendo? → Tercera",
+      "¿Qué intervalo hay de C a G, subiendo? → Quinta justa",
+      "¿Qué nota está una tercera mayor por encima de C? → E",
+      "A una quinta justa se le quita un semitono sin cambiar las letras. ¿Qué queda? → Una quinta disminuida",
+      "De C a E hay una tercera mayor. Si C sube una octava, ¿qué intervalo queda de E a C? → Sexta menor",
+      "¿Cuál de estos intervalos de C mayor es una consonancia perfecta? → C–G (quinta justa)",
+      "¿Qué intervalo hay entre estas dos notas? → Tercera mayor"
+    ],
+    "e2-oido-intervalos": [
+      "interval: notes=1 notes=2 → Segunda mayor",
+      "interval: notes=7 notes=8 → Segunda menor",
+      "interval: notes=1 notes=3 → Tercera mayor",
+      "interval: notes=6 notes=8 → Tercera menor",
+      "interval: notes=1 notes=4 → Cuarta justa",
+      "interval: notes=1 notes=5 → Quinta justa",
+      "interval: notes=1 notes=6 → Sexta mayor",
+      "interval: notes=1 notes=8 → Octava justa",
+      "interval: notes=5 notes=1 → Quinta justa",
+      "interval: notes=1.3 → Tercera mayor"
+    ],
+    "e2-oido-melodia": [
+      "melody: I notes=1 notes=2 notes=3 → C – D – E",
+      "melody: I notes=1 notes=3 notes=5 → C – E – G",
+      "melody: I notes=1 notes=2 notes=3 notes=2 notes=1 → C – D – E – D – C",
+      "melody: I notes=1 notes=5 notes=4 notes=3 → C – G – F – E",
+      "melody: I notes=1 notes=5 notes=6 notes=5 → C – G – A – G",
+      "melody: I notes=1 notes=3 notes=5 notes=8 → C – E – G – C"
+    ],
+    "e2-oido-sincopa": [
+      "syncopation: ritmo=negra.sincopa.negra → negra · corchea, negra y corchea · negra",
+      "syncopation: ritmo=contratiempo.contratiempo.contratiempo.contratiempo → silencio de corchea y corchea · silencio de corchea y corchea · silencio de corchea y corchea · silencio de corchea y corchea",
+      "syncopation: ritmo=tresillo.tresillo.negra.negra → tresillo de corcheas · tresillo de corcheas · negra · negra",
+      "syncopation: ritmo=negra.tresillo.dosCorcheas.negra → negra · tresillo de corcheas · dos corcheas · negra",
+      "syncopation: compuesto=true,ritmo=negraYCorchea.negraYCorchea → negra y corchea · negra y corchea",
+      "syncopation: compuesto=true,ritmo=tresCorcheas.negraConPuntillo → tres corcheas · negra con puntillo"
+    ],
+    "e2-motivo-y-frase": [
+      "¿Cuánto suele durar un motivo? → Uno o dos compases",
+      "Un motivo C–D–E vuelve empezando en D: D–E–F. ¿Qué se ha hecho? → Una progresión (o secuencia) melódica: el mismo dibujo a otra altura",
+      "¿Cuántos compases dura, lo más a menudo, una frase? → Cuatro",
+      "Una frase en C mayor se para en G. ¿Cómo acaba? → Abierta: pide que venga otra",
+      "¿En qué nota cierra del todo una respuesta en C mayor? → C",
+      "¿Qué es pregunta y respuesta en una melodía? → Una frase abierta y otra que empieza parecido y cierra en la tónica"
+    ],
+    "e3-periodo-y-forma": [
+      "En un periodo en C mayor, ¿en qué nota puede acabar el antecedente? → En G: lo deja abierto",
+      "¿Dónde acaba el consecuente de un periodo en C mayor? → En la tónica, C: cierra el periodo",
+      "Antecedente y consecuente empiezan con el mismo motivo. ¿Qué periodo es? → Paralelo",
+      "¿Qué sección vuelve con la misma letra cada vez? → El estribillo",
+      "¿Qué hace el puente? → Trae algo que no ha sonado, normalmente una vez, antes de volver",
+      "En la forma AABA, ¿qué es la B? → El puente: una sección que contrasta, y luego vuelve la A"
+    ],
+    "e3-rueda": [
+      "¿Cuál es la relativa de C mayor? → A menor",
+      "Desde C mayor, ¿qué tonalidad está una quinta arriba? → G mayor",
+      "¿Con qué se escribe C mayor? → Sin alteraciones",
+      "¿En qué orden entran los sostenidos en la armadura? → Fa, Do, Sol, Re, La, Mi, Si",
+      "Una armadura sin alteraciones. ¿De qué tonalidad mayor es? → C mayor",
+      "Entre C mayor y G mayor, ¿cuántas notas cambian? → Una",
+      "¿De qué tonalidad menor es esta armadura? → A menor"
+    ],
+    "e3-menores": [
+      "¿Cuál es la relativa mayor de A menor? → C mayor",
+      "¿Qué cambia la menor armónica de A respecto a la natural? → Sube el VII: G pasa a G#",
+      "En la menor armónica de A, ¿qué intervalo hay de F a G#? → Una segunda aumentada, de tres semitonos",
+      "¿Cómo es la menor melódica de A al subir? → A · B · C · D · E · F# · G# · A",
+      "¿Cómo baja la menor melódica de A, en el uso tradicional? → A · G · F · E · D · C · B · A",
+      "¿Qué hace que A menor sea una tonalidad menor? → La tercera sobre la tónica: de A a C hay tres semitonos"
+    ],
+    "e2-menor": [
+      "C subiendo",
+      "D subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "G subiendo",
+      "Ab subiendo",
+      "Bb subiendo",
+      "C en la octava",
+      "Bb bajando",
+      "Ab bajando",
+      "G bajando",
+      "F bajando",
+      "Eb bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "p6-armonica": [
+      "C subiendo",
+      "D subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "G subiendo",
+      "Ab subiendo",
+      "B subiendo",
+      "C en la octava",
+      "B bajando",
+      "Ab bajando",
+      "G bajando",
+      "F bajando",
+      "Eb bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "e3-melodica": [
+      "C subiendo",
+      "D subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "G subiendo",
+      "A subiendo",
+      "B subiendo",
+      "C en la octava",
+      "B bajando",
+      "A bajando",
+      "G bajando",
+      "F bajando",
+      "Eb bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "e3-intervalos-alterados": [
+      "¿Qué nota está una cuarta aumentada por encima de C? → F#",
+      "En C mayor, ¿qué intervalo hay de F a B, subiendo? → Una cuarta aumentada",
+      "Si se invierte una cuarta aumentada, ¿qué intervalo queda? → Una quinta disminuida",
+      "¿Cuántos semitonos mide una séptima disminuida? → 9",
+      "¿Qué intervalo suena igual que una segunda aumentada, pero abarca otro número de letras? → Una tercera menor",
+      "Al reducir una undécima aumentada, ¿qué queda? → Una cuarta aumentada"
+    ],
+    "e3-cromatica": [
+      "¿Cuál es la escala cromática de C, subiendo? → C · C# · D · D# · E · F · F# · G · G# · A · A# · B · C",
+      "Bajando por semitonos desde C, entre B y A hay una nota. ¿Cómo se suele escribir? → Bb",
+      "¿Cuál es la escala de tonos que empieza en C? → C · D · E · F# · G# · A#",
+      "En la escala de tonos, ¿qué distancia hay de cada nota a la siguiente? → Un tono, siempre",
+      "¿Cuántas escalas de tonos distintas hay? → Dos",
+      "C mayor tiene por relativa A menor. La menor armónica de A menor sube la séptima, G, medio tono. ¿Cómo se escribe esa nota? → G#"
+    ],
+    "e4-escalas": [
+      "¿Cuántas notas tiene la pentatónica mayor? → Cinco",
+      "¿Qué pentatónica encaja encima de C mayor sin ninguna nota de fuera? → Pentatónica mayor de C",
+      "Sobre C, la escala de blues añade Gb a la pentatónica menor. ¿Qué intervalo forma con la tónica? → Una quinta disminuida",
+      "En la pentatónica mayor de C —C, D, E, G, A—, ¿qué hay entre cada nota y la siguiente? → Un tono o una tercera menor, nunca un semitono",
+      "¿Qué nota añade la escala de blues de C a su pentatónica menor? → Gb",
+      "¿Qué pentatónica menor tiene las mismas notas que la pentatónica mayor de C? → La de A"
+    ],
+    "e3-pentatonica": [
+      "C subiendo",
+      "D subiendo",
+      "E subiendo",
+      "G subiendo",
+      "A subiendo",
+      "C en la octava",
+      "A bajando",
+      "G bajando",
+      "E bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "e4-pentatonica": [
+      "C subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "G subiendo",
+      "Bb subiendo",
+      "C en la octava",
+      "Bb bajando",
+      "G bajando",
+      "F bajando",
+      "Eb bajando",
+      "C bajando"
+    ],
+    "e4-blues": [
+      "C subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "Gb subiendo",
+      "G subiendo",
+      "Bb subiendo",
+      "C en la octava",
+      "Bb bajando",
+      "G bajando",
+      "Gb bajando",
+      "F bajando",
+      "Eb bajando",
+      "C bajando"
+    ],
+    "e3-blues-mayor": [
+      "C subiendo",
+      "D subiendo",
+      "Eb subiendo",
+      "E subiendo",
+      "G subiendo",
+      "A subiendo",
+      "C en la octava",
+      "A bajando",
+      "G bajando",
+      "E bajando",
+      "Eb bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "e3-oido-escalas": [
+      "scales: escala=major → Mayor",
+      "scales: escala=naturalMinor → Menor natural",
+      "scales: escala=harmonicMinor → Menor armónica",
+      "scales: escala=melodicMinor → Menor melódica",
+      "scales: escala=majorPentatonic → Pentatónica mayor",
+      "scales: escala=minorPentatonic → Pentatónica menor",
+      "scales: escala=blues → Blues",
+      "scales: bajando=true,escala=harmonicMinor → Menor armónica"
+    ],
+    "e3-formas-clasicas": [
+      "¿Cuál es el esquema del rondó? → A B A C A",
+      "Minueto, trío y el minueto otra vez. ¿Qué forma es? → Ternaria, A B A",
+      "¿Qué tienen en común las variaciones de un tema y variaciones? → Que en todas se reconoce el tema, aunque cambien ritmo, adorno o armonía",
+      "En una danza binaria barroca en C mayor, ¿adónde suele llegar la A al acabar? → A G mayor, la tonalidad de la dominante",
+      "¿A qué forma clásica se parece una canción de estrofa y estribillo? → Al rondó: una parte que vuelve igual entre otras que cambian",
+      "Si se juntan sus dos primeras A, ¿qué forma clásica es la AABA? → Ternaria: A, una B que contrasta y A otra vez"
+    ],
+    "e3-siete-claves": [
+      "¿En qué clave se escribe la parte del violín? → Sol en 2.ª",
+      "En clave de do en 4.ª, ¿qué nota natural se escribe en la cuarta línea? → C",
+      "¿Qué nota hay en la línea de cualquier clave de do? → El Do central (C4)",
+      "¿Para qué sirve que haya tantas claves? → Para que cada voz o instrumento escriba su registro sin líneas adicionales",
+      "¿Qué nota es esta? → C",
+      "¿Qué nota es esta? → G"
+    ],
+    "e2-calidades": [
+      "¿De qué especie es la tríada Dm? → Menor",
+      "¿Cuál de estas tríadas es disonante por sí misma, aunque suene sola? → Bdim",
+      "En C mayor, ¿sobre qué grados salen tríadas mayores? → I, IV y V",
+      "¿Qué terceras forman una tríada aumentada? → Dos terceras mayores",
+      "C es mayor. ¿Cómo están apiladas sus terceras, de abajo arriba? → Una mayor y encima una menor",
+      "En C —C, E, G—, ¿cuál es la quinta? → G"
+    ],
+    "e2-repaso": [
+      "quality: I → Alegre",
+      "quality: vi → Triste",
+      "quality: ii → Menor",
+      "quality: vii° → Disminuido",
+      "quality: IV → Mayor"
+    ],
+    "e1-grados": [
+      "¿Cuál es el V grado de C mayor? → G",
+      "¿Qué grado es F en C mayor? → IV",
+      "Estás en C y quieres el acorde que más tira de vuelta a casa. ¿Cuál? → G",
+      "¿Por qué el ii de C mayor se escribe en minúscula? → Porque Dm es un acorde menor",
+      "¿Cuáles son los grados tonales? → I, IV y V",
+      "¿Cuál de estos acordes no sale de la escala de C mayor? → D"
+    ],
+    "e1-oido": [
+      "degree: I V → G (V)",
+      "degree: I IV → F (IV)",
+      "degree: I vi → Am (vi)",
+      "degree: I IV V → F (IV) y luego G (V)",
+      "degree: I V IV → G (V) y luego F (IV)"
+    ],
+    "e4-arpegio-tonales": [
+      "C: C",
+      "C: E",
+      "C: G",
+      "F: F",
+      "F: A",
+      "F: C",
+      "G: G",
+      "G: B",
+      "G: D",
+      "C: C",
+      "C: E",
+      "C: G"
+    ],
+    "e3-oido": [
+      "circle: I vi → Las mismas notas, otro centro",
+      "circle: I V/V → Trae una nota que aquí no está",
+      "circle: I V/V V I → Al tercero",
+      "circle: I IV → Sigue en casa",
+      "circle: I bVII → Trae una nota que aquí no está"
+    ],
+    "e4-cifrado": [
+      "Suenan D, F y A. ¿Cómo se cifra? → Dm",
+      "¿Qué diferencia hay entre C7 y Cmaj7? → La séptima: menor en C7 y mayor en Cmaj7",
+      "En la hoja pone C/E. ¿Qué se toca? → C con E en el bajo",
+      "Una canción en C mayor lleva esta hoja: «C – G – Am – F». ¿Qué grados son? → I – V – vi – IV",
+      "En C mayor, sobre el séptimo grado se forma B, D y F. ¿Cómo se cifra? → Bdim",
+      "En C mayor, ¿cómo se cifra el acorde de séptima del V, el que tira hacia C? → G7"
+    ],
+    "e4-esquemas-pop": [
+      "¿Cómo suena I–V–vi–IV en C mayor? → C–G–Am–F",
+      "Am–F–C–G, en C mayor: ¿qué es? → I–V–vi–IV empezando por el vi: el mismo bucle",
+      "¿Cuál es la progresión del doo-wop, I–vi–IV–V, en C mayor? → C–Am–F–G",
+      "En el blues de doce compases en C mayor, ¿qué acorde entra en el compás 5? → F, el IV",
+      "¿Y en el compás 9? → G, el V",
+      "¿Cuáles son el I, el IV y el V de C mayor? → C, F y G"
+    ],
+    "e4-oido-esquemas": [
+      "progressions: I V vi IV → I–V–vi–IV",
+      "progressions: I IV V IV → I–IV–V–IV",
+      "progressions: vi IV I V → vi–IV–I–V",
+      "progressions: I vi IV V → I–vi–IV–V",
+      "progressions: I vi IV I → Desde el IV: IV–I",
+      "progressions: I vi V I → Desde el V: V–I"
+    ],
+    "e4-armonizar": [
+      "En el tiempo fuerte la melodía canta C. ¿Cuál de estos acordes de C mayor la tiene? → F",
+      "¿Qué tres acordes de C mayor tienen G? → C, Em y G",
+      "Sobre C, la melodía hace C–D–E, con C y E en tiempo fuerte. ¿Qué es D? → Una nota de paso: no es de C, va por grado conjunto y cae en tiempo débil",
+      "¿Dónde puede ir una nota que no es del acorde sin pedir otro acorde? → En un tiempo débil, de paso entre dos notas del acorde",
+      "La melodía cae en E en tiempo fuerte. ¿Cuál de estos acordes choca con ella? → G",
+      "La frase acaba en C. ¿Qué acorde la cierra del todo? → C"
+    ],
+    "e4-transporte": [
+      "Quieres que suene C tocando la forma de A. ¿En qué traste pones la cejilla? → En el traste 3",
+      "Con la cejilla en el 3 tocas las formas A · D · E. ¿Qué acordes suenan? → C · F · G",
+      "Una canción en C mayor lleva C · F · G. La subes un tono, dos semitonos. ¿Qué acordes quedan? → D · G · A",
+      "Pones la cejilla en el traste 3. ¿Cuánto sube todo lo que suena? → 3 semitonos",
+      "Pasas a otra tonalidad una canción de C mayor. ¿Qué se conserva? → Los grados: el I sigue siendo el I y el V, el V",
+      "Para cantar más grave bajas una canción de C mayor tres semitonos. ¿En qué tonalidad queda? → A mayor"
+    ],
+    "e4-caged": [
+      "¿En qué traste se toca C con forma de E? → En el traste 8",
+      "¿Y con forma de A? → En el traste 3",
+      "¿En qué cuerdas cae la fundamental más grave de la forma de E y de la de A? → En la sexta y en la quinta",
+      "Con un mismo acorde, subiendo por el mástil, ¿en qué orden se encadenan las formas? → C–A–G–E–D, y vuelta a empezar",
+      "C con forma de E, con la cejilla en el traste 8. ¿Dónde se toca F, el IV, con forma de A? → En el traste 8",
+      "¿Qué hace la cejilla con una forma abierta? → Hace de cejuela: la forma sube un semitono por cada traste"
+    ],
+    "e4-amalgama": [
+      "En un 5/8 que se agrupa 2+3, ¿cuántos pulsos se marcan? → Dos",
+      "En un 5/8 agrupado 3+2, ¿en qué corcheas cae el acento? → 1.ª y 4.ª",
+      "¿Cuál de estos compases es de amalgama? → 5/8",
+      "En una pieza en 4/4 aparece un 3/4 al empezar un compás. ¿Hasta cuándo vale? → Hasta que se escriba otro compás",
+      "Se pasa de 2/4 a 6/8 con «negra = negra con puntillo» encima de la barra. ¿Qué se mantiene? → El pulso: dura lo mismo, pero ahora se divide en tres",
+      "Se pasa de 2/4 a 6/8 con «corchea = corchea». ¿Qué le pasa al pulso? → Se alarga: pasa de dos corcheas a tres"
+    ],
+    "e4-grupos-artificiales": [
+      "¿Cuánto ocupa un quintillo de semicorcheas? → Una negra",
+      "Un cuatrillo, ¿en el sitio de cuántas figuras de su clase va? → Tres",
+      "Un grupo de cinco figuras iguales en el sitio de cuatro se llama... → Quintillo",
+      "¿En qué compases se usa el dosillo? → En los compuestos, donde la parte se divide en tres",
+      "¿Cómo se indica en la partitura que un grupo es artificial? → Con su número encima o debajo, a menudo con un corchete",
+      "En 6/8, ¿qué grupo cabe justo en una parte, la negra con puntillo? → Un dosillo de corcheas"
+    ],
+    "e4-enarmonias": [
+      "¿Qué tonalidad suena igual que C mayor y se escribe con otras letras? → Dbb mayor",
+      "C mayor no lleva alteraciones. ¿Cuántos bemoles llevaría Dbb mayor? → 12",
+      "¿Cuántas alteraciones suman las armaduras de dos tonalidades enarmónicas? → Doce",
+      "¿Cuál de estas parejas son tonalidades enarmónicas? → B mayor y Cb mayor",
+      "¿Por qué se escribe más B mayor que Cb mayor? → Porque lleva menos alteraciones: cinco frente a siete",
+      "¿Qué nota natural suena igual que F##? → G"
+    ],
+    "p6-cadencias": [
+      "¿Cuál de estas cierra con más fuerza? → G → C",
+      "¿Cómo se llama ir de G a Am en vez de a C? → Cadencia rota",
+      "Una frase acaba en G, después de F. ¿Qué cadencia hace? → Semicadencia",
+      "¿Qué cadencia es F → C? → Plagal",
+      "G → C, pero con C en primera inversión (C/E). ¿Qué cadencia es? → Imperfecta",
+      "¿Qué hace falta para que G → C sea una cadencia perfecta? → Los dos en estado fundamental y la tónica en la voz de arriba"
+    ],
+    "p6-oido": [
+      "cadence: I IV V I → Termina",
+      "cadence: I IV I V → Se queda a medias",
+      "cadence: I V IV I → Con el IV, F",
+      "cadence: I IV V vi → No: cae en otro acorde",
+      "cadence: I vi IV V → Se queda a medias"
+    ],
+    "p5-modos": [
+      "¿Qué distingue al dórico de la menor natural? → La sexta, que es mayor",
+      "¿De qué modo sale el bVII que usa medio repertorio de rock? → Mixolidio",
+      "¿Cuál es el modo del semitono pegado encima de la tónica? → Frigio",
+      "¿Qué nota distingue al lidio de la escala mayor? → La cuarta, que es aumentada",
+      "¿Cuáles son los modos mayores? → Jónico, lidio y mixolidio",
+      "Con las notas de C mayor, ¿qué modo empieza en B? → Locrio"
+    ],
+    "p5-oido": [
+      "modes: I V I → Sí",
+      "modes: I bVII I → No, llega más plano",
+      "modes: I IV I → No, vuelve por descanso",
+      "modes: I V/V I → Lidio: la cuarta aumentada",
+      "modes: I bVII I → Mixolidio: la séptima menor"
+    ],
+    "p5-dorico": [
+      "C subiendo",
+      "D subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "G subiendo",
+      "A subiendo",
+      "Bb subiendo",
+      "C en la octava",
+      "Bb bajando",
+      "A bajando",
+      "G bajando",
+      "F bajando",
+      "Eb bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "p5-frigio": [
+      "C subiendo",
+      "Db subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "G subiendo",
+      "Ab subiendo",
+      "Bb subiendo",
+      "C en la octava",
+      "Bb bajando",
+      "Ab bajando",
+      "G bajando",
+      "F bajando",
+      "Eb bajando",
+      "Db bajando",
+      "C bajando"
+    ],
+    "p3-mixolidio": [
+      "C subiendo",
+      "D subiendo",
+      "E subiendo",
+      "F subiendo",
+      "G subiendo",
+      "A subiendo",
+      "Bb subiendo",
+      "C en la octava",
+      "Bb bajando",
+      "A bajando",
+      "G bajando",
+      "F bajando",
+      "E bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "p6-lidio": [
+      "C subiendo",
+      "D subiendo",
+      "E subiendo",
+      "F# subiendo",
+      "G subiendo",
+      "A subiendo",
+      "B subiendo",
+      "C en la octava",
+      "B bajando",
+      "A bajando",
+      "G bajando",
+      "F# bajando",
+      "E bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "p6-locrio": [
+      "C subiendo",
+      "Db subiendo",
+      "Eb subiendo",
+      "F subiendo",
+      "Gb subiendo",
+      "Ab subiendo",
+      "Bb subiendo",
+      "C en la octava",
+      "Bb bajando",
+      "Ab bajando",
+      "Gb bajando",
+      "F bajando",
+      "Eb bajando",
+      "Db bajando",
+      "C bajando"
+    ],
+    "p6-oido-modos": [
+      "modeScales: escala=dorian → Dórico",
+      "modeScales: escala=phrygian → Frigio",
+      "modeScales: escala=lydian → Lidio",
+      "modeScales: escala=mixolydian → Mixolidio",
+      "modeScales: escala=locrian → Locrio",
+      "modeScales: bajando=true,escala=naturalMinor → Eólico, el menor natural"
+    ],
+    "p5-tonos": [
+      "C subiendo",
+      "D subiendo",
+      "E subiendo",
+      "F# subiendo",
+      "G# subiendo",
+      "A# subiendo",
+      "C en la octava",
+      "A# bajando",
+      "G# bajando",
+      "F# bajando",
+      "E bajando",
+      "D bajando",
+      "C bajando"
+    ],
+    "p2-ornamentos": [
+      "En C mayor, ¿qué notas suenan en un mordente sobre E? → E · F · E",
+      "En C mayor, ¿en qué orden suena un grupeto sobre E? → F · E · D · E",
+      "En C mayor, un trino sobre E: ¿con qué nota alterna? → F",
+      "Una apoyatura delante de una negra, ¿cuánto dura? → Una corchea",
+      "¿Cómo se escribe el trino? → Las letras tr, con una línea ondulada si dura",
+      "¿En qué se distingue la acciacatura de la apoyatura? → Se toca muy rápida y apenas quita valor a la principal"
+    ],
+    "p1-funciones": [
+      "¿Qué papel hace G en C mayor? → Dominante: aprieta y pide volver a la tónica",
+      "¿Cuál de estos reposa igual que C? → Am",
+      "¿Qué suele venir después de una subdominante? → La dominante",
+      "Quieres terminar una frase de forma que suene cerrada. ¿En cuál la dejas? → C",
+      "¿Por qué Dm puede hacer de subdominante en C mayor? → Porque comparte F y A con F",
+      "¿Entre qué dos notas de G7 está el tritono? → B y F"
+    ],
+    "p1-oido": [
+      "functions: I IV → Sale de casa, sin tensión",
+      "functions: I degree=V,especie=dominant7 → Tensa, pide volver",
+      "functions: I vi → Reposa",
+      "functions: I IV degree=V,especie=dominant7 I → El tercero",
+      "functions: I vi IV degree=V,especie=dominant7 → El segundo"
+    ],
+    "p1-menor-andaluza": [
+      "¿Cuál es la cadencia andaluza de A menor? → Am – G – F – E",
+      "En la cadencia andaluza de A menor, ¿qué hace el bajo? → Baja por grado conjunto: A–G–F–E",
+      "¿Por qué la dominante de A menor es E y no Em? → Porque se toma de la armónica, que sube G a G# y le da sensible",
+      "Con las notas de la armadura, ¿cuál es el VII de A menor? → G",
+      "¿Qué cadencia es Dm/F → E? → Cadencia frigia, una semicadencia",
+      "En la cadencia frigia de A menor, Dm/F → E, ¿qué hace el bajo? → Baja medio tono, de F a E"
+    ],
+    "p2-inversiones": [
+      "C en primera inversión: ¿qué nota va en el bajo? → E",
+      "¿Cómo se cifra un acorde en segunda inversión? → 6/4",
+      "¿En qué estado está G/B? → Primera inversión (6)",
+      "¿Cómo se escribe en cifrado americano C en segunda inversión? → C/G",
+      "¿Dónde está bien usado C/G? → Antes de G, en la cadencia: C/G → G → C",
+      "¿Por qué la segunda inversión no se usa con la libertad de la primera? → Porque la cuarta contra el bajo suena a disonancia y pide resolver"
+    ],
+    "p2-oido-inversiones": [
+      "inversions: I bajo=3,degree=I → La tercera: primera inversión (6)",
+      "inversions: I bajo=5,degree=I → La quinta: segunda inversión (6/4)",
+      "inversions: I bajo=5,degree=IV I → La quinta: segunda inversión (6/4)",
+      "inversions: I bajo=3,degree=V I → La tercera: primera inversión (6)",
+      "inversions: bajo=5,degree=I V I → La quinta: segunda inversión (6/4)",
+      "inversions: IV → La fundamental: estado fundamental"
+    ],
+    "p2-arpegio-inversiones": [
+      "C: C",
+      "C: E",
+      "C: G",
+      "C/E: E",
+      "C/E: G",
+      "C/E: C",
+      "C/G: G",
+      "C/G: C",
+      "C/G: E"
+    ],
+    "p2-enlaces": [
+      "De C a F, ¿qué nota se queda quieta en la misma voz? → C",
+      "En C → F, la voz que canta E, ¿adónde va? → Sube a F",
+      "En C → F, el bajo va de C a F y la soprano se queda en C. ¿Qué movimiento hacen? → Oblicuo",
+      "En F → G, el bajo sube de F a G y la soprano de C a D. ¿Qué pasa? → Quintas paralelas: no vale",
+      "¿Por qué se evitan las quintas y las octavas paralelas? → Porque las dos voces se funden y dejan de ser independientes",
+      "En G → C, ¿qué hace la sensible, B? → Sube a C"
+    ],
+    "p2-notas-extranas": [
+      "Sobre C, la melodía hace C–D–E. ¿Qué es D? → Una nota de paso",
+      "Sobre C, la melodía hace E–F–E. ¿Qué es F? → Una bordadura (floreo)",
+      "En F → C, una voz tiene F y la mantiene cuando llega C, en parte fuerte; después baja a E. ¿Qué es ese F? → Un retardo",
+      "Sobre C, en la parte fuerte, la melodía llega de un salto a F, que no estaba en el acorde anterior, y luego baja a E. ¿Qué es F? → Una apoyatura",
+      "Suena G y, justo antes de que llegue C, la melodía ya toca C, en parte débil; al llegar C, C se repite. ¿Qué es ese primer C? → Una anticipación",
+      "En G → C, la melodía hace D–E sobre G y salta a C al llegar C. ¿Qué es E? → Una escapada"
+    ],
+    "p2-pedal": [
+      "¿Qué es una nota pedal? → Una nota que se mantiene, casi siempre en el bajo, mientras cambian los acordes de encima",
+      "Pedal de tónica en C mayor: ¿qué nota se mantiene en el bajo? → C",
+      "G/C: ¿es una inversión de G? → No: C no es nota de G, así que es G sobre un bajo ajeno",
+      "F/C, sobre una pedal de tónica: ¿qué es? → F en segunda inversión: C es su quinta",
+      "Pedal de dominante en C mayor: ¿cuál de estos acordes lleva en el bajo una nota que no es suya? → F/G",
+      "¿Dónde suele ir la pedal de dominante? → Antes del final, para alargar la tensión antes de volver a C"
+    ],
+    "p2-cuatriadas": [
+      "¿Cuál de estas cuatríadas aprieta como una dominante en C mayor? → G7",
+      "¿Qué le pasa a C cuando le añades la séptima de la tonalidad? → Se convierte en Cmaj7",
+      "Bm7b5 lleva la quinta bemol. ¿Cómo se llama esa especie? → Semidisminuido",
+      "¿Qué especie es Dm7? → Menor: tríada menor y séptima menor",
+      "¿Cómo está hecho Bdim7, el acorde de séptima disminuida? → Tres terceras menores seguidas",
+      "¿Cómo se escribe en grados Bm7b5? → viiø7"
+    ],
+    "p2-cifrado": [
+      "¿Cuál es la séptima de dominante de C mayor? → G7",
+      "¿Entre qué dos notas de G7 está el tritono? → B y F",
+      "En G7 → C, ¿qué hacen la sensible y la séptima? → B sube a C y F baja a E",
+      "¿Cómo se cifra G7 con B en el bajo? → 6/5, con la quinta disminuida",
+      "¿Qué nota va en el bajo de G7 cifrado +6? → D",
+      "G7 cifrado +4, con F en el bajo: ¿en qué resuelve? → C/E: C en primera inversión"
+    ],
+    "p2-oido": [
+      "sevenths: I degree=I,especie=major7 → Suave, casi dulce",
+      "sevenths: V degree=V,especie=dominant7 → Áspera, pide resolver",
+      "sevenths: degree=I,especie=major7 degree=V,especie=dominant7 → El segundo",
+      "sevenths: IV degree=IV,especie=major7 → Suave, casi dulce",
+      "sevenths: degree=V,especie=dominant7 degree=I,especie=major7 → El primero"
+    ],
+    "p3-oido-especies": [
+      "seventhKinds: degree=I,especie=major7 → Séptima mayor (maj7)",
+      "seventhKinds: degree=V,especie=dominant7 → Séptima de dominante (7)",
+      "seventhKinds: degree=ii,especie=minor7 → Menor con séptima (m7)",
+      "seventhKinds: degree=vii°,especie=halfDiminished7 → Semidisminuido (m7b5)",
+      "seventhKinds: degree=I,especie=major7 degree=I,especie=dominant7 → Séptima de dominante (7)",
+      "seventhKinds: degree=ii,especie=minor7 degree=ii,especie=halfDiminished7 → Semidisminuido (m7b5)"
+    ],
+    "p3-arpegio-septimas": [
+      "Cmaj7: C",
+      "Cmaj7: E",
+      "Cmaj7: G",
+      "Cmaj7: B",
+      "C7: C",
+      "C7: E",
+      "C7: G",
+      "C7: Bb",
+      "Cm7: C",
+      "Cm7: Eb",
+      "Cm7: G",
+      "Cm7: Bb"
+    ],
+    "p3-cuatriadas-diatonicas": [
+      "Con las notas de la armadura, ¿cuál es la cuatríada del II de C mayor? → Dm7",
+      "Con las notas de la armadura, ¿cuál es la cuatríada del VII de C mayor? → Bm7b5",
+      "Con las notas de la armadura, ¿qué grados de C mayor llevan cuatríada de séptima mayor (maj7)? → El I y el IV",
+      "¿Cuál es el ii–V–I con séptimas de C mayor? → Dm7 – G7 – Cmaj7",
+      "En Dm7 → G7, ¿adónde va C, la séptima de Dm7? → Baja a B, la tercera de G7",
+      "Con las notas de la armadura, ¿qué cuatríada sale sobre el V de C mayor? → G7"
+    ],
+    "p3-arpegio-ii-v-i": [
+      "Dm7: D",
+      "Dm7: F",
+      "Dm7: A",
+      "Dm7: C",
+      "G7: G",
+      "G7: B",
+      "G7: D",
+      "G7: F",
+      "Cmaj7: C",
+      "Cmaj7: E",
+      "Cmaj7: G",
+      "Cmaj7: B"
+    ],
+    "p3-quintas": [
+      "Completa la caída por quintas: Am – Dm – ? – C → G",
+      "¿Cuál es el iii–vi–ii–V–I de C mayor? → Em – Am – Dm – G – C",
+      "En el círculo diatónico de C mayor, ¿en qué enlace el bajo cae una quinta disminuida? → F → Bdim",
+      "¿Por qué el círculo diatónico no cae siempre por quintas justas? → Porque una quinta justa por debajo de F es Bb, que no está en C mayor",
+      "¿Cuál recorre los siete grados de C mayor con el bajo cayendo por quintas? → C – F – Bdim – Em – Am – Dm – G – C",
+      "Dm – G, y luego C – F: el mismo enlace, un grado más abajo. ¿Cómo se llama eso? → Una secuencia"
+    ],
+    "p4-secundarias": [
+      "¿Cuál es el V/V de C mayor? → D7",
+      "¿Qué nota de D7 es la sensible del acorde al que va? → F#",
+      "¿Hacia dónde resuelve E7 en C mayor? → Am",
+      "¿Cómo se escribe en grados E7 → Am en C mayor? → V/VI",
+      "¿Por qué no se usa un V/VII en C mayor? → Porque Bdim es disminuido y no puede hacer de tónica",
+      "Suena D7 → G y se vuelve a C. ¿Qué le ha pasado a G? → Ha hecho de tónica un momento: se ha tonicalizado"
+    ],
+    "p4-oido-secundarias": [
+      "secondary: I ii V I → Uno de la tonalidad",
+      "secondary: I V/V V I → La dominante del tercero",
+      "secondary: I V/vi vi → La dominante del tercero",
+      "secondary: I iii vi → Uno de la tonalidad",
+      "secondary: I V/ii ii V → La dominante del tercero",
+      "secondary: I vi ii V → Uno de la tonalidad"
+    ],
+    "p4-arpegio-secundaria": [
+      "D7: D",
+      "D7: F#",
+      "D7: A",
+      "D7: C",
+      "G: G",
+      "G: B",
+      "G: D",
+      "C: C",
+      "C: E",
+      "C: G"
+    ],
+    "p4-modulacion": [
+      "¿Cuál de estas tonalidades es vecina de C mayor? → G mayor",
+      "¿Cuántos tonos vecinos tiene C mayor? → Cinco",
+      "C mayor modula a G mayor. ¿Cuál de estos acordes sirve de pivote? → Am",
+      "¿Qué es un acorde pivote? → Un acorde que pertenece a las dos tonalidades",
+      "¿Qué diferencia una modulación de una tonicalización? → Cuánto dura: la modulación se queda y se confirma con una cadencia; la tonicalización es un momento",
+      "¿Qué confirma que C mayor ha modulado de verdad a G mayor? → Una cadencia en G mayor: D → G"
+    ],
+    "p3-prestados": [
+      "En C mayor, ¿qué acorde es el bVII? → Bb",
+      "En C mayor, ¿qué acorde es el iv menor que se toma de C menor? → Fm",
+      "Un acorde con una nota de fuera de la tonalidad, ¿qué es? → Depende de si tiene un uso conocido",
+      "¿Cuál es el modo paralelo de C mayor? → C menor",
+      "¿Qué nota de fuera de C mayor trae el acorde Bb? → Bb"
+    ],
+    "p3-oido": [
+      "borrowed: I IV → De la tonalidad",
+      "borrowed: I bVII → De fuera",
+      "borrowed: I bVI → Oscurece",
+      "borrowed: I iv → De fuera",
+      "borrowed: I bIII → Oscurece"
+    ],
+    "p1-plagal-rock": [
+      "¿Cuál es la cadencia plagal en C mayor? → F–C",
+      "En C mayor, ¿qué acorde mayor va a F con una plagal, igual que F va a C? → Bb",
+      "¿Cuál es el bVII de C mayor? → Bb",
+      "¿Cuál es el doble plagal en C mayor? → Bb–F–C",
+      "¿Por qué se llama doble plagal bVII–IV–I? → Porque son dos IV–I seguidos: el bVII es el IV del IV",
+      "En C–Bb–F, Bb no es de C mayor. ¿De dónde se toma? → Del menor paralelo, C menor, donde es el VII"
+    ],
+    "p5-napolitana": [
+      "¿Cuál es la sexta napolitana de C mayor? → Db/F",
+      "¿Hacia dónde va Db/F en C mayor? → A G, la dominante",
+      "En C mayor, ¿entre qué dos notas está la sexta aumentada? → Ab y F#",
+      "¿Qué sexta aumentada es Ab–C–Eb–F#? → Alemana",
+      "¿Qué nota añade la sexta francesa a la italiana? → D",
+      "Al resolver una sexta aumentada en G, ¿qué hacen Ab y F#? → Ab baja y F# sube: se abren a una octava de G"
+    ],
+    "p5-disminuidos": [
+      "¿Qué notas tiene Bdim7, la séptima disminuida sobre la sensible de C mayor? → B–D–F–Ab",
+      "Bdim7 hace de dominante en C mayor. ¿Qué acorde es, sin su fundamental? → G7b9 sin G",
+      "Entre C y Dm, ¿qué séptima disminuida va de paso? → C#dim7",
+      "Entre F y C/G, ¿qué séptima disminuida va de paso? → F#dim7",
+      "¿Cuántas séptimas disminuidas distintas hay? → Tres: cada una se repite al subir una tercera menor",
+      "Cuando Bdim7 resuelve a C, ¿qué hace Ab, su séptima? → Baja medio tono a G"
+    ],
+    "p5-modulacion-cromatica": [
+      "¿Qué distingue a una modulación cromática? → Una voz altera una nota sin cambiarle la letra, y el acorde nuevo lleva a la otra tonalidad",
+      "En C mayor suena Am, luego A7 y luego Dm, y la música se queda en D menor. ¿Qué nota hace la modulación? → C, la tercera de Am, que sube a C#",
+      "Bdim7, Ddim7, Fdim7 y G#dim7 suenan igual. ¿A qué cuatro tónicas puede resolver ese acorde? → C, Eb, Gb y A",
+      "En C mayor, la sexta aumentada alemana es Ab–C–Eb–F#. ¿Qué acorde suena igual? → Ab7 (Ab–C–Eb–Gb)",
+      "¿Adónde va Ab–C–Eb–F# como sexta alemana, y adónde leída como Ab7? → Como alemana, a G; como Ab7, a Db",
+      "En el último estribillo, la canción salta de C mayor a Db mayor sin preparar nada. ¿Qué es? → La subida del pop: todo medio tono más arriba, de golpe"
+    ],
+    "p1-analisis": [
+      "C–Am–Dm–G | C–F–G–C: ¿en qué tonalidad está? → C mayor",
+      "En C mayor, ¿qué grado es Am? → El vi",
+      "¿Qué función hace Dm, el ii, en C–Am–Dm–G? → Subdominante: prepara la dominante",
+      "La primera frase acaba en G. ¿Qué cadencia es? → Semicadencia: se para en el V y queda abierta",
+      "La segunda frase acaba G–C. ¿Qué cadencia es? → Cadencia perfecta: del V a la tónica",
+      "Una frase que acaba abierta y otra que cierra: ¿qué forman juntas? → Un periodo: antecedente y consecuente"
+    ],
+    "p5-texturas": [
+      "Un coro entero canta la misma melodía al unísono, sin acompañamiento. ¿Qué textura es? → Monodia: sigue siendo una sola línea",
+      "Cuatro voces cantan con el mismo ritmo y cambian de acorde a la vez. ¿Qué textura es? → Homofonía: se mueven acorde a acorde",
+      "Una voz canta y una guitarra la acompaña rasgueando acordes. ¿Qué textura es? → Melodía acompañada",
+      "¿Qué distingue la polifonía de la homofonía? → En la polifonía cada voz lleva su propio ritmo y su dibujo",
+      "Una voz expone un motivo y otra entra después repitiéndolo a otra altura. ¿Qué es? → Contrapunto imitativo",
+      "¿Qué textura tiene el canto gregoriano? → Monodia"
+    ],
+    "p5-variacion-y-rondo": [
+      "¿Qué conserva casi siempre una variación respecto al tema? → Su plan: los compases, las cadencias y casi siempre la armonía",
+      "En unas variaciones en C mayor, una variación cambia de modo. ¿En qué tonalidad suele estar? → En C menor, la homónima",
+      "Una passacaglia o una chacona barroca, ¿sobre qué se construyen sus variaciones? → Sobre un bajo o una serie de acordes que se repite sin parar",
+      "En un rondó en C mayor, ¿en qué tonalidad vuelve el estribillo? → Siempre en C mayor, la tónica",
+      "En una obra la A vuelve una sola vez, después de una B que contrasta. ¿Qué forma es? → Lied, o ternaria: A B A",
+      "Minueto, trío y minueto, cada uno con su propia forma binaria. ¿Cómo se llama el conjunto? → Lied compuesto"
+    ],
+    "p5-forma-sonata": [
+      "En una forma sonata en C mayor, ¿en qué tonalidad suele estar el segundo tema de la exposición? → En G mayor, la tonalidad de la dominante",
+      "¿Y en la reexposición, en qué tonalidad vuelve el segundo tema? → En la tónica, C mayor",
+      "¿Qué hace el puente, o transición, en la exposición? → Lleva de la tonalidad del primer tema a la del segundo",
+      "¿Qué caracteriza al desarrollo? → Trabaja los temas en motivos y pasa por varias tonalidades",
+      "¿En qué orden van las partes de la forma sonata? → Exposición, desarrollo y reexposición",
+      "¿Qué distingue una sonatina de una forma sonata grande? → Es más breve, con un desarrollo muy corto o sin él"
+    ],
+    "e4-compuestos": [
+      "En C mayor, ¿qué nota queda una novena mayor por encima de C? → D",
+      "¿Cuántos semitonos mide una novena mayor? → 14",
+      "Una undécima justa es una octava más... → Una cuarta justa",
+      "En C mayor, ¿qué nota pone la 9 en G9? → A",
+      "¿Qué diferencia hay entre Cadd9 y Csus2? → Cadd9 conserva la tercera, E, y suma D; Csus2 la quita y pone D en su sitio",
+      "Cmaj9 apila C · E · G · B · D. ¿Por qué D se cuenta como novena y no como segunda? → Porque el acorde se apila por terceras, y después de la séptima viene la novena"
+    ],
+    "p5-tensiones": [
+      "¿Qué nota añade Cadd9? → D",
+      "¿Qué nota añade C6? → A",
+      "¿Qué notas tiene Csus4? → C–F–G: la cuarta en lugar de la tercera",
+      "¿Qué diferencia G9 de Gadd9? → G9 lleva también la séptima, F; Gadd9 no",
+      "¿Qué nota es la 13.ª de G13? → E",
+      "¿Por qué en G11 se suele quitar la tercera, B? → Porque la 11.ª, C, queda medio tono por encima de ella y choca"
+    ],
+    "p4-sustituciones": [
+      "Quieres cambiar C por algo que repose igual pero suene menos obvio. ¿Cuál? → Am",
+      "¿Qué comparten una dominante y su sustituto tritonal? → El tritono",
+      "¿Se puede sustituir G por F sin más? → No: uno aprieta y el otro no, hacen papeles distintos",
+      "¿Qué acorde puede ir donde iría F? → Dm",
+      "¿Qué hace falta para que un acorde sustituya a otro? → Que haga la misma función y comparta notas con él",
+      "¿Cuál es el sustituto tritonal de G7? → Db7"
+    ],
+    "p4-oido": [
+      "substitutions: I IV V I → La casa",
+      "substitutions: I IV V vi → Otro que hace su papel",
+      "substitutions: degree=V,especie=dominant7 I degree=bII,especie=dominant7 I → Sí, las dos aprietan igual",
+      "substitutions: I ii V I → Otro que hace su papel",
+      "substitutions: I IV degree=bII,especie=dominant7 I → Otro que hace su papel",
+      "substitutions: I IV degree=V,especie=dominant7 I → La dominante"
+    ],
+    "p6-coral": [
+      "¿Dónde se buscan primero las cadencias de un coral? → En los calderones, que cierran cada frase",
+      "En C mayor, un acorde de G tiene B, su tercera, en el bajo. ¿Cómo se cifra? → V6: primera inversión",
+      "En un calderón, G–C, los dos en estado fundamental y la tónica arriba. ¿Qué cadencia es? → Perfecta",
+      "Una frase acaba G–Am. ¿Qué cadencia es? → Rota: el V no va a la tónica, sino al VI",
+      "Una nota de paso en la contralto, sobre un acorde, ¿cómo cuenta en el cifrado? → No cuenta: se señala y se cifra el acorde que hay debajo",
+      "En un coral en C mayor aparece F# y la frase cierra D–G. ¿Adónde ha modulado? → A G mayor, la tonalidad de la dominante"
+    ],
+    "p6-estilos": [
+      "Una obra tiene un bajo cifrado que un clave completa con acordes. ¿De qué estilo es lo más probable? → Barroco",
+      "¿Qué textura domina en el Clasicismo? → La melodía acompañada",
+      "¿Qué forma es característica del primer movimiento de una sinfonía clásica? → La forma sonata",
+      "Cromatismo, acordes alterados y modulaciones a tonalidades lejanas. ¿Qué estilo apuntan? → Romanticismo",
+      "En un movimiento barroco, ¿cómo suele cambiar la dinámica? → Por bloques: fuerte o suave, sin pasos graduales",
+      "Nocturnos, impromptus y lieder para voz y piano. ¿Qué estilo los cultiva sobre todo? → Romanticismo"
+    ],
+    "p4-rearmonizar": [
+      "La melodía tiene C sobre C. ¿Qué acorde de la misma función puede ir en su lugar? → Am",
+      "¿Por qué Em no vale ahí, si también hace de tónica? → Porque no tiene C: chocaría con la melodía",
+      "La melodía tiene C sobre F. ¿Qué préstamo del modo menor la conserva? → Fm",
+      "La melodía tiene E sobre Em, y después viene Am. ¿Qué dominante secundaria puede ir en lugar de Em? → E",
+      "Con G en la melodía, ¿vale E en lugar de Em? → No: E lleva G#, que choca con G",
+      "¿Qué tiene que cumplir el acorde nuevo al rearmonizar? → Tener la nota de la melodía que cae en el tiempo fuerte"
+    ],
+    "p6-acorde-escala": [
+      "En C mayor, ¿qué escala va sobre Dm7, el ii7, sin salir de la tonalidad? → D dórico",
+      "En C mayor, ¿qué escala va sobre Fmaj7, el IVmaj7? → F lidio",
+      "¿Qué nota tiene el D dórico que no tiene el D eólico? → B, la sexta mayor",
+      "En C mayor, ¿qué escala va sobre Em7, el iii7, y qué nota la distingue? → E frigio, por la segunda menor, F",
+      "En C mayor, ¿qué escala va sobre G7, el V7? → G mixolidio: G–A–B–C–D–E–F",
+      "En C mayor, ¿qué escala va sobre Bm7b5, el viiø7? → B locrio"
+    ],
+    "p6-jazz": [
+      "¿Cuál es el turnaround I–vi–ii–V de C mayor? → Cmaj7 – Am7 – Dm7 – G7",
+      "En Em7 – Am7 – Dm7 – G7, ¿qué hace el bajo? → Cae por quintas: E–A–D–G",
+      "En C mayor, D7 va a G7. ¿Qué cuatríada forma con D7 su ii–V relacionado? → Am7",
+      "En C mayor, ¿qué cadena de dominantes extendidas llega a C? → E7 – A7 – D7 – G7 – C",
+      "En el blues de jazz en C, tal como se ha visto, ¿qué va en los compases 9 y 10? → Dm7 – G7",
+      "¿Para qué sirve un turnaround? → Para volver al principio: llena el final de la forma y lleva otra vez al I"
+    ]
+  }
+}

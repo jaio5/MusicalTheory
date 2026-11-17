@@ -422,6 +422,11 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
 - **Un pentagrama dibujado va al final de su lección y su `aria-label` no dice la
   nota**; si se coloca delante, se mueven las posiciones del repaso
   ([adr/0135](adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).
+- **Una pregunta nueva va al final de su lista**: el repaso guarda el sitio y un
+  candado (`huellas-del-repaso.test.ts`) falla si se mueve, se borra o se cambia
+  una; corregir sin cambiar lo que pregunta es `pnpm repaso:huellas --rehacer`,
+  dicho en el commit
+  ([adr/0173](adr/0173-el-repaso-guarda-el-sitio-de-la-pregunta-y-un-candado-impide-moverlo.md)).
 - **Una salida de la IA enlaza su unidad por movimiento, modo y grado**
   (`la-unidad-que-lo-explica.ts`), no por una tabla fija: un V–I no es una
   secundaria. Un test lee la frase en la lección real
