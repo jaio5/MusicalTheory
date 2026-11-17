@@ -101,6 +101,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar    |
 | `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                 |
 | `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar  |
+| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún       |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron       |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                |
 | `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento setenta y tres |

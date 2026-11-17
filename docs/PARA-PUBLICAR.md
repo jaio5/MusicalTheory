@@ -78,8 +78,11 @@ y comprobar, en este orden:
   (software como servicio, uso personal) en los dos productos. Los cupos suponen el
   IVA dentro del precio: con el IVA encima, el precio que se ve no sería el de la
   pantalla.
-- **Que la sesión de Checkout no pida nada más para ir por Managed Payments.** Si lo
-  pide, es un parámetro en `server/billing/stripe.ts`; hoy no se manda ninguno.
+- **La sesión de Checkout tiene que pedir Managed Payments.** Su documentación
+  (leída el 17-11-2026) pide `managed_payments[enabled]=true` y una versión de la API
+  `2025-03-31.basil` o posterior; `server/billing/stripe.ts` no manda ninguna de las
+  dos, así que hoy la venta no iría por Managed Payments y el vendedor sería el
+  titular ([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md#11-quién-vende-al-consumidor-y-qué-tiene-que-decir-la-aplicación-por-ello)).
 - **Que el portal funcione con Managed Payments**: cambiar de plan, cancelar y ver
   facturas. La documentación dice que las suscripciones solo se crean desde Checkout
   o enlaces de pago, que es lo que se hace; **no dice nada del portal**, y es de lo
@@ -281,6 +284,10 @@ de ahí no es técnico y **es requisito para abrir**:
   tratamientos, que hoy no están. Además faltan las rutas y las pantallas.
 
 ## Lo que pedirá cobrar, además de Stripe
+
+**Lo legal, con sus normas, lo que no cuadra con el código, un borrador de condiciones
+de contratación y las preguntas para el abogado, está en
+[LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md)**, pendiente de revisión profesional.
 
 - **Que nunca se pueda cobrar a un menor.** La cuenta pide declarar tener 14 años o
   más (LOPDGDD art. 7), y eso **basta para tratar sus datos, no para contratar**: un
