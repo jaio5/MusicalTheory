@@ -405,8 +405,10 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   la de fábrica depende de la tonalidad y de la pantalla
   ([adr/0109](adr/0109-lo-que-se-da-por-hecho-al-empezar.md)). `/componer` entra por
   `Escribir` con solo la canción abierta.
-- **El recorrido son cinco pasos en cuatro tramos**, uno por pantalla
-  (`features/tour/tramos.ts`), y no bloquea. `tour/pasos.test.ts` exige que cada
+- **El recorrido son siete pasos en cuatro tramos**, uno por pantalla
+  (`features/tour/tramos.ts`), y no bloquea. La bienvenida trae lo único que se
+  pregunta al empezar, la numeración de las octavas, y saltarla deja la de
+  conservatorio ([adr/0177](adr/0177-la-octava-se-escribe-como-elija-quien-toca.md)). `tour/pasos.test.ts` exige que cada
   `data-tour` de la interfaz lo busque algún paso: quitar uno sin quitar su paso, o
   al revés, rompe el test
   ([adr/0108](adr/0108-el-recorrido-sale-por-pantallas.md)).
@@ -419,13 +421,20 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   otro modo que pedirían doble alteración se escriben con `escalaEscrita`.
 - **La octava de una nota con alteración se numera por la letra**: `octavaEscrita`
   y no `midiToOctave`, que daba «B#3» para B#2.
+- **Una octava que se enseña pasa por `conOctava` u `octavasEn`**
+  (`core/music/numeracion.ts`): dentro todo va en la científica y cada uno elige
+  si lee La3 o La4 para el La de 440 Hz. En el texto de una lección se escribe con
+  la científica en subíndice (`C₄`) y se pinta con `comoSeLee`; con número normal
+  sale siempre en la científica, y un `C5` es además un acorde de quinta
+  ([adr/0177](adr/0177-la-octava-se-escribe-como-elija-quien-toca.md)).
 - **Un pentagrama dibujado va al final de su lección y su `aria-label` no dice la
   nota**; si se coloca delante, se mueven las posiciones del repaso
   ([adr/0135](adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).
 - **Una pregunta nueva va al final de su lista**: el repaso guarda el sitio y un
   candado (`huellas-del-repaso.test.ts`) falla si se mueve, se borra o se cambia
   una; corregir sin cambiar lo que pregunta es `pnpm repaso:huellas --rehacer`,
-  dicho en el commit
+  dicho en el commit. Pasar una octava a subíndice no cuenta como cambio: la huella
+  se saca en la científica (adr/0177)
   ([adr/0173](adr/0173-el-repaso-guarda-el-sitio-de-la-pregunta-y-un-candado-impide-moverlo.md)).
 - **Una salida de la IA enlaza su unidad por movimiento, modo y grado**
   (`la-unidad-que-lo-explica.ts`), no por una tabla fija: un V–I no es una

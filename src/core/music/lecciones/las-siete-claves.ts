@@ -88,7 +88,7 @@ export function lasSieteClavesLesson(tonic: PitchClass, mode: KeyMode): LessonNo
   return {
     points: [
       'Hay siete claves: sol en 2.ª; fa en 3.ª y en 4.ª; y do en 1.ª, 2.ª, 3.ª y 4.ª. Cada una da nombre a la línea en la que se escribe, y de ella se cuentan las demás.',
-      'La de sol pone el Sol de encima del Do central (G4) en su línea; las de fa, el Fa de debajo (F3); las cuatro de do, el Do central (C4). Por eso una misma nota se escribe en otro sitio en cada clave.',
+      'La de sol pone el Sol de encima del Do central (G₄) en su línea; las de fa, el Fa de debajo (F₃); las cuatro de do, el Do central (C₄). Por eso una misma nota se escribe en otro sitio en cada clave.',
       'Sirven para que cada voz o instrumento escriba su registro dentro del pentagrama, sin líneas adicionales. Sol: violín, flauta, guitarra y voces agudas. Fa en 4.ª: violonchelo, contrabajo, fagot y la mano izquierda del piano. Do en 3.ª: la viola. Do en 4.ª: el agudo del violonchelo, del fagot y del trombón.',
       'En la escritura antigua cada voz tenía la suya: do en 1.ª la soprano, do en 2.ª la mezzosoprano, do en 3.ª la contralto, do en 4.ª el tenor y fa en 3.ª el barítono. Hoy se leen en las ediciones de entonces y para transportar: leer en otra clave cambia los nombres sin mover las notas.',
       'Para leer en una clave nueva se busca su línea y se cuenta una letra por paso. En do en 3.ª, la tercera línea es Do; el tercer espacio, Re, y la cuarta línea, Mi. En do en 4.ª, el Do sube a la cuarta línea y todo baja dos pasos.',
@@ -114,9 +114,9 @@ export function lasSieteClavesLesson(tonic: PitchClass, mode: KeyMode): LessonNo
       },
       {
         prompt: '¿Qué nota hay en la línea de cualquier clave de do?',
-        choices: choices('El Do central (C4)', [
-          'El Do de una octava más arriba (C5)',
-          'El Do de una octava más abajo (C3)',
+        choices: choices('El Do central (C₄)', [
+          'El Do de una octava más arriba (C₅)',
+          'El Do de una octava más abajo (C₃)',
           'Depende de la línea en que vaya la clave',
         ]),
         why: 'Las cuatro claves de do ponen el Do central en su línea. Lo que cambia de una a otra es la línea, y con ella dónde caen las demás notas.',

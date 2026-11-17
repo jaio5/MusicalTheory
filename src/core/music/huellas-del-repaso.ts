@@ -28,6 +28,7 @@ import { arpegioEnLaTonalidad } from './arpegios';
 import { COURSES, type Unit } from './curriculum';
 import { earExercises } from './ear';
 import { lessonNotes, type Choice } from './lessons';
+import { octavasEn } from './numeracion';
 import { scaleTonic, spellScaleOf, spelledName } from './spelling';
 
 /** La huella de cada posición, por unidad y en el orden del temario. */
@@ -36,6 +37,17 @@ export type HuellasDelRepaso = Readonly<Record<string, readonly string[]>>;
 /** Do mayor: la tonalidad en la que se sacan las huellas. */
 const DO = 0;
 const MAYOR = 'major';
+
+/**
+ * Un texto de pregunta con sus octavas en la científica de siempre: `C₄` es
+ * `C4`. El dominio marca las octavas en subíndice para que cada pantalla las
+ * escriba en la numeración elegida (adr/0177), y eso cambia cómo se escribe la
+ * pregunta, no lo que pregunta. La huella se saca sobre el texto ya convertido
+ * para que pasar de `C4` a `C₄` no mueva nada; cambiar la octava, sí.
+ */
+function enCientifica(texto: string): string {
+  return octavasEn(texto, 'cientifica');
+}
 
 /** La respuesta buena. Toda pregunta tiene una: lo exigen los tests de las lecciones y del oído. */
 function laBuena(choices: readonly Choice[]): string {
@@ -79,7 +91,8 @@ function notasDeTocar(unit: Extract<Unit, { kind: 'play' }>): readonly string[] 
 /**
  * Las huellas de una unidad, una por posición guardable.
  *
- * - **Teoría**: el enunciado y la respuesta buena.
+ * - **Teoría**: el enunciado y la respuesta buena, con las octavas en la
+ *   científica (`enCientifica`).
  * - **Oído**: su clase, los grados que suenan y la respuesta buena. La buena va
  *   porque los grados solos no bastan: en los modos suena dos veces I–bVII–I, y
  *   se pregunta una cosa distinta cada vez.
@@ -88,13 +101,15 @@ function notasDeTocar(unit: Extract<Unit, { kind: 'play' }>): readonly string[] 
  */
 export function huellasDeLaUnidad(unit: Unit): readonly string[] {
   if (unit.kind === 'theory') {
-    return lessonNotes(unit.lesson, DO, MAYOR).exercises.map(
-      (pregunta) => `${pregunta.prompt} → ${laBuena(pregunta.choices)}`,
+    return lessonNotes(unit.lesson, DO, MAYOR).exercises.map((pregunta) =>
+      enCientifica(`${pregunta.prompt} → ${laBuena(pregunta.choices)}`),
     );
   }
   if (unit.kind === 'ear') {
-    return earExercises(unit.ear, DO, MAYOR).map(
-      (oido) => `${unit.ear}: ${oido.degrees.map(pasoCorto).join(' ')} → ${laBuena(oido.choices)}`,
+    return earExercises(unit.ear, DO, MAYOR).map((oido) =>
+      enCientifica(
+        `${unit.ear}: ${oido.degrees.map(pasoCorto).join(' ')} → ${laBuena(oido.choices)}`,
+      ),
     );
   }
   if (unit.kind === 'practica') {

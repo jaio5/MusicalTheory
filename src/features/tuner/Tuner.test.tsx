@@ -13,6 +13,7 @@ import { midiToFrequency } from '@core/music';
 import type * as PanelDeUi from '@ui/Panel';
 
 import { useMicrofono } from '@state/microfono';
+import { elegirNumeracion } from '@state/numeracion';
 import { Tuner } from './Tuner';
 
 /**
@@ -204,8 +205,20 @@ describe('Afinador', () => {
     // emisión del motor viene de fuera del ciclo de render.
     await screen.findByText('A');
 
+    // La quinta al aire es La1 en la de conservatorio, la de partida (adr/0177).
     const live = container.querySelector('[aria-live="polite"]');
-    expect(live).toHaveTextContent('A2, está afinada.');
+    expect(live).toHaveTextContent('A1, está afinada.');
+  });
+
+  it('la octava grande sale en la numeración elegida, y cambia al elegir otra', async () => {
+    render(<Tuner createInput={() => new FakeInput()} createEngine={() => engine} />);
+    await userEvent.click(screen.getAllByRole('button', { name: /escuchar la guitarra/i })[0]!);
+    engine.emit({ frequency: 440, clarity: 0.99, rms: 0.2, at: 0 });
+    // El La del diapasón: La3 de conservatorio, La4 en la científica.
+    expect(await screen.findByText('3')).toBeInTheDocument();
+    act(() => elegirNumeracion('cientifica'));
+    expect(screen.getByText('4')).toBeInTheDocument();
+    act(() => elegirNumeracion('conservatorio'));
   });
 
   /**

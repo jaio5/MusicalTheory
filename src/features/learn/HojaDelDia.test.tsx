@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_PROGRESS, TOTAL_XP, UNIT_ORDER, type Progress } from '@core/music';
 import { avisosEncendidos } from '@state/avisos-sonoros';
 import { CLAVE_NOTACION } from '@state/notacion';
+import { CLAVE_NUMERACION } from '@state/numeracion';
 import { CLAVE_RECORRIDO, SIN_EMPEZAR, estadoDelRecorrido } from '@state/recorrido';
 
 import { HojaDelDia } from './HojaDelDia';
@@ -209,6 +210,26 @@ describe('lo que se ajusta una vez', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  /** Se pregunta al empezar y se cambia aquí, al lado de la notación (adr/0177). */
+  it('cómo se numeran las octavas: de conservatorio de partida, y se cambia aquí', () => {
+    localStorage.removeItem(CLAVE_NUMERACION);
+    pintar();
+    expect(screen.getByRole('group', { name: 'Cómo se numeran las octavas' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^De conservatorio \(A3\)/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Científica \(A4\)/ }));
+
+    expect(localStorage.getItem(CLAVE_NUMERACION)).toBe('cientifica');
+    expect(screen.getByRole('button', { name: /^Científica \(A4\)/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    localStorage.removeItem(CLAVE_NUMERACION);
   });
 
   it('si la lección suena, encendido de partida', () => {

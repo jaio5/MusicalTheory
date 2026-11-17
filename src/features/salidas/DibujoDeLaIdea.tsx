@@ -10,6 +10,7 @@ import {
 } from '@core/instrument';
 import type { KeyMode, PitchClass, StyleId } from '@core/music';
 import { useCapo } from '@state/nota-elegida';
+import { useNumeracion } from '@state/numeracion';
 import { PartituraDeAcordes } from '@ui/PartituraDeAcordes';
 import { Tablatura } from '@ui/Tablatura';
 
@@ -45,6 +46,8 @@ export function DibujoDeLaIdea({
   readonly vista: 'tablatura' | 'partitura';
 }) {
   const capo = useCapo();
+  // La partitura dice sus notas con la octava como la cuente cada uno (adr/0177).
+  const numeracion = useNumeracion();
   const tablatura = useMemo(
     () =>
       digitarAcordes(
@@ -75,7 +78,7 @@ export function DibujoDeLaIdea({
       {vista === 'tablatura' ? (
         <Tablatura tablatura={tablatura} patron={patron} />
       ) : (
-        <PartituraDeAcordes tablatura={tablatura} patron={patron} />
+        <PartituraDeAcordes tablatura={tablatura} patron={patron} numeracion={numeracion} />
       )}
     </div>
   );

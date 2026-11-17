@@ -36,15 +36,21 @@ afterEach(() => {
 
 describe('la partitura de los acordes', () => {
   it('se anuncia como imagen, con las notas dichas', () => {
-    render(<PartituraDeAcordes tablatura={tab(['C', 4])} patron={null} />);
+    render(
+      <PartituraDeAcordes numeracion="conservatorio" tablatura={tab(['C', 4])} patron={null} />,
+    );
     expect(screen.getByRole('img')).toHaveAccessibleName(
-      'Partitura en clave de sol, una octava por encima de lo que suena, como se escribe la guitarra. Compás 1: C, redonda: C4 E4 G4 C5 E5.',
+      'Partitura en clave de sol, una octava por encima de lo que suena, como se escribe la guitarra. Compás 1: C, redonda: C3 E3 G3 C4 E4.',
     );
   });
 
   it('en bloques, una figura por acorde con su cifrado; ligada si cruza la barra', () => {
     const { container } = render(
-      <PartituraDeAcordes tablatura={tab(['C', 2], ['G', 4])} patron={null} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={tab(['C', 2], ['G', 4])}
+        patron={null}
+      />,
     );
     const figuras = container.querySelectorAll('[data-figura]');
     expect([...figuras].map((f) => f.getAttribute('data-figura'))).toEqual(['2', '2', '2']);
@@ -60,7 +66,11 @@ describe('la partitura de los acordes', () => {
 
   it('con el rasgueo: una figura por golpe, silencios entre medias y corchetes', () => {
     const { container } = render(
-      <PartituraDeAcordes tablatura={tab(['Am', 4])} patron={PATRONES.skank} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={tab(['Am', 4])}
+        patron={PATRONES.skank}
+      />,
     );
     expect(container.querySelectorAll('[data-figura]')).toHaveLength(2);
     expect(container.querySelector('[data-silencio="1"]')).not.toBeNull();
@@ -74,19 +84,31 @@ describe('la partitura de los acordes', () => {
 
   it('las figuras con puntillo, y los silencios de redonda y de blanca', () => {
     const { container } = render(
-      <PartituraDeAcordes tablatura={tab(['D', 1.5], ['A', 6.5])} patron={null} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={tab(['D', 1.5], ['A', 6.5])}
+        patron={null}
+      />,
     );
     // Negra con puntillo: cada cabeza con su punto (D xx0232, cuatro notas).
     expect(container.querySelectorAll('[data-figura="1.5"] circle')).toHaveLength(4);
     const vacio = render(
-      <PartituraDeAcordes tablatura={{ ...tab(['C', 4]), compases: 2 }} patron={null} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={{ ...tab(['C', 4]), compases: 2 }}
+        patron={null}
+      />,
     );
     expect(vacio.container.querySelector('[data-silencio="4"] rect')).not.toBeNull();
   });
 
   it('un hueco de tres pulsos son dos silencios, de negra y de blanca, y no uno con puntillo', () => {
     const { container } = render(
-      <PartituraDeAcordes tablatura={{ ...tab(['C', 1]), compases: 1 }} patron={null} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={{ ...tab(['C', 1]), compases: 1 }}
+        patron={null}
+      />,
     );
     // Del 1 al 4: el silencio se cuenta por pulsos, negra y blanca.
     expect(container.querySelector('[data-silencio="1"]')).not.toBeNull();
@@ -95,15 +117,23 @@ describe('la partitura de los acordes', () => {
 
   it('con las digitaciones, la clave lleva el ocho; en posición cerrada, no', () => {
     const { container, rerender } = render(
-      <PartituraDeAcordes tablatura={tab(['C', 4])} patron={null} />,
+      <PartituraDeAcordes numeracion="conservatorio" tablatura={tab(['C', 4])} patron={null} />,
     );
     expect(container.querySelector('[data-octava]')).not.toBeNull();
-    rerender(<PartituraDeAcordes tablatura={sinFormas(tab(['C', 4]))} patron={null} />);
+    rerender(
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={sinFormas(tab(['C', 4]))}
+        patron={null}
+      />,
+    );
     expect(container.querySelector('[data-octava]')).toBeNull();
   });
 
   it('las notas graves de la guitarra llevan sus líneas adicionales', () => {
-    const { container } = render(<PartituraDeAcordes tablatura={tab(['E', 4])} patron={null} />);
+    const { container } = render(
+      <PartituraDeAcordes numeracion="conservatorio" tablatura={tab(['E', 4])} patron={null} />,
+    );
     // El Mi de la sexta, escrito E3: tres adicionales por debajo.
     expect(container.querySelectorAll('[data-adicional]')).toHaveLength(3);
   });
@@ -114,7 +144,9 @@ describe('la partitura de los acordes', () => {
       ...agudo,
       acordes: [{ ...agudo.acordes[0]!, trastes: [null, null, null, null, 10, 12] }],
     };
-    const { container } = render(<PartituraDeAcordes tablatura={muyArriba} patron={null} />);
+    const { container } = render(
+      <PartituraDeAcordes numeracion="conservatorio" tablatura={muyArriba} patron={null} />,
+    );
     expect(container.querySelectorAll('[data-adicional]').length).toBeGreaterThan(0);
   });
 
@@ -125,7 +157,9 @@ describe('la partitura de los acordes', () => {
       ...base,
       acordes: [{ ...base.acordes[0]!, trastes: [null, null, null, null, 10, 7] }],
     };
-    const { container } = render(<PartituraDeAcordes tablatura={arriba} patron={null} />);
+    const { container } = render(
+      <PartituraDeAcordes numeracion="conservatorio" tablatura={arriba} patron={null} />,
+    );
     const adicional = container.querySelector('[data-adicional="10"]')!;
     const xs = [...container.querySelectorAll('[data-figura] ellipse')].map((e) =>
       Number(e.getAttribute('cx')),
@@ -135,7 +169,11 @@ describe('la partitura de los acordes', () => {
 
   it('con puntillo y una segunda, el punto va detrás de la cabeza apartada', () => {
     const { container } = render(
-      <PartituraDeAcordes tablatura={sinFormas(tab(['Csus2', 1.5], ['C', 2.5]))} patron={null} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={sinFormas(tab(['Csus2', 1.5], ['C', 2.5]))}
+        patron={null}
+      />,
     );
     const figura = container.querySelector('[data-figura="1.5"]')!;
     const cabezas = [...figura.querySelectorAll('ellipse')].map((e) =>
@@ -148,7 +186,11 @@ describe('la partitura de los acordes', () => {
   it('las alteraciones y la segunda que va al otro lado de la plica', () => {
     // Csus2 en cerrada: C D G, con el Re pegado al Do.
     const { container } = render(
-      <PartituraDeAcordes tablatura={sinFormas(tab(['Csus2', 2], ['F#', 2]))} patron={null} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={sinFormas(tab(['Csus2', 2], ['F#', 2]))}
+        patron={null}
+      />,
     );
     const csus2 = container.querySelectorAll('[data-figura]')[0]!;
     const xs = [...csus2.querySelectorAll('ellipse')].map((e) => e.getAttribute('cx'));
@@ -160,6 +202,7 @@ describe('la partitura de los acordes', () => {
   it('el doble sostenido se escribe con el aspa, y el becuadro cuando vuelve la natural', () => {
     const { container } = render(
       <PartituraDeAcordes
+        numeracion="conservatorio"
         tablatura={sinFormas(tab(['E7#9', 1], ['Db', 1], ['D', 1], ['Bbm', 1]))}
         patron={null}
       />,
@@ -172,7 +215,11 @@ describe('la partitura de los acordes', () => {
 
   it('el swing se dice encima', () => {
     const { container } = render(
-      <PartituraDeAcordes tablatura={tab(['E7', 4])} patron={PATRONES.shuffle} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={tab(['E7', 4])}
+        patron={PATRONES.shuffle}
+      />,
     );
     expect(container.querySelector('[data-swing]')).toHaveTextContent('Con swing');
   });
@@ -190,7 +237,11 @@ describe('la partitura de los acordes', () => {
       },
     );
     const { container } = render(
-      <PartituraDeAcordes tablatura={tab(['C', 4], ['G', 4], ['Am', 4], ['F', 4])} patron={null} />,
+      <PartituraDeAcordes
+        numeracion="conservatorio"
+        tablatura={tab(['C', 4], ['G', 4], ['Am', 4], ['F', 4])}
+        patron={null}
+      />,
     );
     expect(container.querySelectorAll('[data-sistema]')).toHaveLength(2);
     act(() => avisos.forEach((aviso) => aviso([{ contentRect: { width: 1400 } }])));
@@ -215,6 +266,7 @@ describe('la partitura de los acordes', () => {
     );
     const { container } = render(
       <PartituraDeAcordes
+        numeracion="conservatorio"
         tablatura={tab(['C', 4], ['G', 4], ['Am', 4], ['F', 4])}
         patron={PATRONES.rock}
       />,

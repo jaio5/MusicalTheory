@@ -21,6 +21,7 @@ import {
 } from '@core/music';
 import { useAvisosSonoros } from '@state/avisos-sonoros';
 import { useNotacion } from '@state/notacion';
+import { useNumeracion } from '@state/numeracion';
 import { BarraDeLeccion } from '@ui/BarraDeLeccion';
 import { Button } from '@ui/Button';
 import { Comprobar } from '@ui/Comprobar';
@@ -121,6 +122,8 @@ export function SesionDePasos({
   // Do-Re-Mi o C-D-E, como lo haya elegido cada uno (adr/0163): el dominio
   // escribe en cifrado y aquí se dice en la notación elegida.
   const notacion = useNotacion();
+  // Y las octavas, como las cuente cada uno (adr/0177).
+  const numeracion = useNumeracion();
   // Un reproductor para toda la sesión, no uno por pregunta (adr/0131).
   const escuchar = useEscuchar(tonic, mode);
 
@@ -174,7 +177,7 @@ export function SesionDePasos({
         (acierto ? onAcierto : onFallo)?.(apunte);
       }
     }
-    const porque = porqueDe(paso.ejercicio, notacion);
+    const porque = porqueDe(paso.ejercicio, notacion, numeracion);
     if (acierto) {
       void avisos.acierto(tonic);
       setResultado({
@@ -186,7 +189,7 @@ export function SesionDePasos({
     }
     setResultado({
       acierto: false,
-      buena: laBuena(paso.ejercicio, notacion),
+      buena: laBuena(paso.ejercicio, notacion, numeracion),
       ...(porque === undefined ? {} : { porque }),
       vuelve: !vueltaDicha && !sinVolver,
     });

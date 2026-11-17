@@ -235,8 +235,9 @@ describe('las claves de do', () => {
   });
 
   it('una nota se escribe con su octava, y es la misma si coinciden letra, alteración y octava', () => {
-    expect(nombreConOctava(nota('F', 3, 1))).toBe('F#3');
-    expect(nombreConOctava(nota('B', 5, -2))).toBe('Bbb5');
+    expect(nombreConOctava(nota('F', 3, 1), 'cientifica')).toBe('F#3');
+    expect(nombreConOctava(nota('F', 3, 1), 'conservatorio')).toBe('F#2');
+    expect(nombreConOctava(nota('B', 5, -2), 'cientifica')).toBe('Bbb5');
     expect(mismaNotaEscrita(nota('E', 4), nota('E', 4))).toBe(true);
     expect(mismaNotaEscrita(nota('E', 4), nota('F', 4, -1))).toBe(false);
     expect(mismaNotaEscrita(nota('E', 4), nota('E', 5))).toBe(false);

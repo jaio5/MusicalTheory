@@ -13,6 +13,7 @@ import {
 } from '@core/music';
 
 import {
+  comoSeLee,
   estaLista,
   laBuena,
   loQueFalta,
@@ -164,7 +165,10 @@ describe('lo que la lección necesita de cada ejercicio', () => {
 
   it('la buena se escribe para la hoja, en la notación elegida', () => {
     const buenas = Object.fromEntries(
-      Object.entries(DE_TODOS).map(([tipo, ejercicio]) => [tipo, laBuena(ejercicio, 'latina')]),
+      Object.entries(DE_TODOS).map(([tipo, ejercicio]) => [
+        tipo,
+        laBuena(ejercicio, 'latina', 'cientifica'),
+      ]),
     );
     expect(buenas).toMatchObject({
       elegir: 'Re',
@@ -179,14 +183,27 @@ describe('lo que la lección necesita de cada ejercicio', () => {
     });
     expect(buenas['escuchar-y-elegir']).toBeTruthy();
     expect(
-      laBuena({ ...DE_TODOS['verdadero-o-falso'], verdadera: true } as Ejercicio, 'latina'),
+      laBuena(
+        { ...DE_TODOS['verdadero-o-falso'], verdadera: true } as Ejercicio,
+        'latina',
+        'cientifica',
+      ),
     ).toBe('Verdadero');
   });
 
+  it('las octavas de un texto del dominio se leen en la numeración elegida', () => {
+    expect(comoSeLee('El Do central (C₄)', 'anglosajona', 'conservatorio')).toBe(
+      'El Do central (C3)',
+    );
+    expect(comoSeLee('La sexta al aire suena E₂', 'latina', 'cientifica')).toBe(
+      'La sexta al aire suena Mi2',
+    );
+  });
+
   it('el porqué sale de su ejercicio; tocar no lo trae', () => {
-    expect(porqueDe(elegir, 'latina')).toBe('Después de Do va Re.');
-    expect(porqueDe(DE_TODOS['escuchar-y-elegir'], 'anglosajona')).toBe(oido.why);
-    expect(porqueDe(DE_TODOS.tocar, 'latina')).toBeUndefined();
+    expect(porqueDe(elegir, 'latina', 'cientifica')).toBe('Después de Do va Re.');
+    expect(porqueDe(DE_TODOS['escuchar-y-elegir'], 'anglosajona', 'cientifica')).toBe(oido.why);
+    expect(porqueDe(DE_TODOS.tocar, 'latina', 'cientifica')).toBeUndefined();
   });
 
   it('el acierto rota, dice lo de su tipo, y celebra a las cinco y a las diez', () => {
@@ -230,10 +247,12 @@ describe('lo práctico: leer el ritmo, cantar, escribir el dictado y leer depris
     expect(loQueFalta(DE_TODOS['leer-ritmo'])).toMatch(/Empezar/);
     expect(loQueFalta(dictado)).toMatch(/notas/);
     expect(loQueFalta(lectura)).toMatch(/nombra/);
-    expect(laBuena(dictado, 'latina')).toBe('Do4, Re4, Mi4');
-    expect(laBuena(DE_TODOS['cantar-melodia'], 'latina')).toBe('Do, Re, Mi');
-    expect(laBuena(lectura, 'latina')).not.toMatch(/\d/);
-    expect(laBuena(DE_TODOS['leer-ritmo'], 'latina')).toMatch(/negra|corchea|blanca/);
+    expect(laBuena(dictado, 'latina', 'cientifica')).toBe('Do4, Re4, Mi4');
+    // En la de conservatorio, una octava menos (adr/0177).
+    expect(laBuena(dictado, 'latina', 'conservatorio')).toBe('Do3, Re3, Mi3');
+    expect(laBuena(DE_TODOS['cantar-melodia'], 'latina', 'cientifica')).toBe('Do, Re, Mi');
+    expect(laBuena(lectura, 'latina', 'cientifica')).not.toMatch(/\d/);
+    expect(laBuena(DE_TODOS['leer-ritmo'], 'latina', 'cientifica')).toMatch(/negra|corchea|blanca/);
   });
 
   it('cantar la melodía se contesta con el micro y suena su referencia; el dictado suena', () => {

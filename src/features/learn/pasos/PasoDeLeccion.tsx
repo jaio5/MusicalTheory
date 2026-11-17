@@ -2,13 +2,8 @@
 
 import { useId, type Ref } from 'react';
 
-import {
-  enNotacion,
-  type EarExercise,
-  type Notacion,
-  type Paso,
-  type Respuesta,
-} from '@core/music';
+import { type EarExercise, type Notacion, type Paso, type Respuesta } from '@core/music';
+import { useNumeracion } from '@state/numeracion';
 import { TarjetaDeIdea } from '@ui/TarjetaDeIdea';
 
 import { CantarLaMelodia } from './CantarLaMelodia';
@@ -23,7 +18,7 @@ import { Elegir, EscucharYElegir } from './Elegir';
 import { DictadoMelodicoDelPaso, LecturaRapidaDelPaso } from './Escribir';
 import { LeerUnRitmo } from './LeerUnRitmo';
 import { MarcarEnElMastil } from './MarcarEnElMastil';
-import { partirLaIdea, tituloDelPaso } from './respuesta';
+import { comoSeLee, partirLaIdea, tituloDelPaso } from './respuesta';
 import { TocarUnTramo } from './TocarUnTramo';
 import type { Tonalidad } from './tipos';
 
@@ -68,9 +63,11 @@ export function PasoDeLeccion({
   readonly tituloRef?: Ref<HTMLHeadingElement>;
 }) {
   const idTitulo = useId();
+  // Las octavas de la lección, como las cuente cada uno (adr/0177).
+  const numeracion = useNumeracion();
 
   if (paso.clase === 'tarjeta') {
-    const { titulo, resto } = partirLaIdea(enNotacion(paso.texto, notacion));
+    const { titulo, resto } = partirLaIdea(comoSeLee(paso.texto, notacion, numeracion));
     return (
       <TarjetaDeIdea titulo={titulo} {...(tituloRef === undefined ? {} : { tituloRef })}>
         {resto !== '' && <p>{resto}</p>}
@@ -150,7 +147,7 @@ export function PasoDeLeccion({
         tabIndex={-1}
         className="titular text-fluid-subtitle text-text text-pretty"
       >
-        {enNotacion(tituloDelPaso(paso), notacion)}
+        {comoSeLee(tituloDelPaso(paso), notacion, numeracion)}
       </h2>
       {pieza}
     </div>

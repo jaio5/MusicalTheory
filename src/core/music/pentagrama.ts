@@ -14,6 +14,7 @@
  */
 
 import type { KeySignature } from './circle-of-fifths';
+import { conOctava, type Numeracion } from './numeracion';
 import { LETTERS, type Letter, type SpelledNote } from './spelling';
 
 /**
@@ -40,7 +41,10 @@ export const LINEA_DE_LA_CLAVE: Readonly<Record<Clave, number>> = {
   do4: 6,
 };
 
-/** Una nota escrita con su octava, en la numeración de siempre: el Do central es C4. */
+/**
+ * Una nota escrita con su octava, **en la científica**: el Do central es C4. Es la
+ * de dentro; la que se lee la pone `conOctava` (adr/0177).
+ */
 export interface NotaEscrita {
   readonly letter: Letter;
   /** Semitonos que la mueven sus alteraciones, como en `SpelledNote`. */
@@ -88,9 +92,16 @@ export function notaDelPaso(paso: number, clave: Clave, alter = 0): NotaEscrita 
   return { letter: LETTERS[((letras % 7) + 7) % 7]!, alter, octave: Math.floor(letras / 7) };
 }
 
-/** Cómo se escribe una nota con su octava, en cifrado: `C4`, `F#3`, `Bb5`. */
-export function nombreConOctava(nota: NotaEscrita): string {
-  return `${nota.letter}${(nota.alter > 0 ? '#' : 'b').repeat(Math.abs(nota.alter))}${nota.octave}`;
+/**
+ * Cómo se escribe una nota con su octava, en cifrado y en la numeración pedida:
+ * `C4`, `F#3`, `Bb5` en la científica, una menos en la de conservatorio (adr/0177).
+ */
+export function nombreConOctava(nota: NotaEscrita, numeracion: Numeracion): string {
+  return conOctava(
+    `${nota.letter}${(nota.alter > 0 ? '#' : 'b').repeat(Math.abs(nota.alter))}`,
+    nota.octave,
+    numeracion,
+  );
 }
 
 /** Si dos notas escritas son la misma: letra, alteración y octava. */

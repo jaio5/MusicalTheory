@@ -18,7 +18,9 @@ import {
   type EarExercise,
   type Ejercicio,
   type LoQuePide,
+  octavasEn,
   type Notacion,
+  type Numeracion,
   type Paso,
   type Respuesta,
 } from '@core/music';
@@ -123,11 +125,20 @@ export function loQueFalta(ejercicio: Ejercicio): string {
 }
 
 /**
- * La respuesta buena, escrita para la hoja al fallar: «La buena era «X».». En la
- * notación que se haya elegido, como todo lo que se lee.
+ * Un texto del dominio como se lee: sus octavas en la numeración elegida
+ * (adr/0177) y sus notas en la notación elegida (adr/0163). Las dos, siempre
+ * juntas y en este orden: `octavasEn` deja la letra, y `enNotacion` la cambia.
  */
-export function laBuena(ejercicio: Ejercicio, notacion: Notacion): string {
-  const en = (texto: string) => enNotacion(texto, notacion);
+export function comoSeLee(texto: string, notacion: Notacion, numeracion: Numeracion): string {
+  return enNotacion(octavasEn(texto, numeracion), notacion);
+}
+
+/**
+ * La respuesta buena, escrita para la hoja al fallar: «La buena era «X».». En la
+ * notación y la numeración que se hayan elegido, como todo lo que se lee.
+ */
+export function laBuena(ejercicio: Ejercicio, notacion: Notacion, numeracion: Numeracion): string {
+  const en = (texto: string) => comoSeLee(texto, notacion, numeracion);
   switch (ejercicio.tipo) {
     case 'elegir':
     case 'leer-pentagrama':
@@ -158,19 +169,23 @@ export function laBuena(ejercicio: Ejercicio, notacion: Notacion): string {
     case 'lectura-rapida':
       return ejercicio.notas
         .map((nota) =>
-          en(ejercicio.tipo === 'lectura-rapida' ? nota.letter : nombreConOctava(nota)),
+          en(ejercicio.tipo === 'lectura-rapida' ? nota.letter : nombreConOctava(nota, numeracion)),
         )
         .join(', ');
   }
 }
 
 /** El porqué de un ejercicio, si lo trae. Tocar no lo trae: lo que se toca ya suena. */
-export function porqueDe(ejercicio: Ejercicio, notacion: Notacion): string | undefined {
+export function porqueDe(
+  ejercicio: Ejercicio,
+  notacion: Notacion,
+  numeracion: Numeracion,
+): string | undefined {
   if (ejercicio.tipo === 'tocar') {
     return undefined;
   }
   const porque = ejercicio.tipo === 'escuchar-y-elegir' ? ejercicio.oido.why : ejercicio.porque;
-  return enNotacion(porque, notacion);
+  return comoSeLee(porque, notacion, numeracion);
 }
 
 /**

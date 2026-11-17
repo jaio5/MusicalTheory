@@ -1,11 +1,13 @@
 'use client';
 
 import { cifraConSigno } from '@core/cifras';
+import { conOctava } from '@core/music';
 import { useState } from 'react';
 
 import { useClaqueta } from '@state/claqueta';
 import { useSessionStore } from '@state/session-store';
 import { useListening, type ListeningDeps } from '@state/use-listening';
+import { useNumeracion } from '@state/numeracion';
 import { mientrasTrabaja } from '@ui/Button';
 import { IconoMicro, IconoMicroMudo } from '@ui/icons';
 
@@ -46,8 +48,10 @@ export function MicButton({ anuncia = true, ...deps }: MicButtonProps = {}) {
     por segundo para escribir casi siempre lo mismo. Con el texto, React solo se
     entera cuando cambia la nota o el cent redondeado.
   */
+  // La octava, como la cuente cada uno: el La del diapasón es A3 o A4 (adr/0177).
+  const numeracion = useNumeracion();
   const nota = useSessionStore((state) =>
-    state.reading === null ? null : `${state.reading.name}${state.reading.octave}`,
+    state.reading === null ? null : conOctava(state.reading.name, state.reading.octave, numeracion),
   );
   const cents = useSessionStore((state) =>
     state.reading === null ? null : `${cifraConSigno(state.reading.cents)}¢`,

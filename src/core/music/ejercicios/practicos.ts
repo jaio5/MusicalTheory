@@ -383,14 +383,15 @@ export function marcaDeLaLectura(
 
 /** Leer una nota en una clave, con cuatro letras para elegir. */
 export function leerEnLaClave(nota: NotaEscrita, clave: Clave): LeerPentagrama {
+  // La semilla, en la científica siempre: lo que salga no depende de lo elegido.
   const buena = nota.letter;
   const otras = barajada(
     LETTERS.filter((letra) => letra !== buena),
-    semillaDe(`${clave}|${nombreConOctava(nota)}`),
+    semillaDe(`${clave}|${nombreConOctava(nota, 'cientifica')}`),
   ).slice(0, 3);
   const opciones = barajada<Choice>(
     [buena, ...otras].map((letra) => ({ text: letra, correct: letra === buena })),
-    semillaDe(`${nombreConOctava(nota)}|${clave}`),
+    semillaDe(`${nombreConOctava(nota, 'cientifica')}|${clave}`),
   );
   const paso = pasoEnElPentagrama(nota, clave);
   const desdeDo = paso - pasoEnElPentagrama({ letter: 'C', alter: 0, octave: 4 }, clave);

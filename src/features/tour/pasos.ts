@@ -44,6 +44,11 @@ export interface Paso {
    * hay que señalarlo también.
    */
   readonly conLoQueFlota?: boolean;
+  /**
+   * Si el paso pregunta algo además de contarlo. Hoy solo hay una pregunta, la
+   * numeración de las octavas, que se hace al empezar (adr/0177).
+   */
+  readonly pregunta?: 'numeracion';
 }
 
 export const PASOS: readonly Paso[] = [
@@ -55,6 +60,21 @@ export const PASOS: readonly Paso[] = [
       'Aprendes armonía en unidades cortas, escribes tus canciones con ayuda y afinas la guitarra. Te cuento lo justo de cada pantalla al llegar a ella; si lo saltas, lo retomas desde Aprender.',
     objetivo: 'nav[aria-label="Pantallas"], nav[aria-label="Pantallas, abajo"]',
     nombre: 'la navegación entre pantallas',
+  },
+  {
+    // **Lo único que se pregunta al empezar** (adr/0177): sale escrito en el
+    // afinador, en las lecciones y en la partitura, y quien viene del
+    // conservatorio y lee «A4» donde estudió «La3» cree que la aplicación se
+    // equivoca de octava. Señala Aprender, que es donde se cambia luego.
+    id: 'bienvenida-octavas',
+    tramo: 'bienvenida',
+    titulo: '¿Cómo numeras las octavas?',
+    texto:
+      'El mismo La se escribe La3 o La4 según dónde lo aprendieras, y aquí sale como tú lo cuentes. Si dudas, deja la de conservatorio: se cambia cuando quieras en Aprender.',
+    objetivo:
+      'nav[aria-label="Pantallas"] a[href="/aprender"], nav[aria-label="Pantallas, abajo"] a[href="/aprender"]',
+    nombre: 'Aprender, donde se cambia luego',
+    pregunta: 'numeracion',
   },
   {
     id: 'aprender-hoy',

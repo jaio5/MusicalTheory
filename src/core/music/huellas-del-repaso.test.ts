@@ -81,6 +81,15 @@ describe('las huellas de cada unidad', () => {
     expect(primera).toBe('Subiendo desde Do (C), ¿qué nota viene después? → Re (D)');
   });
 
+  it('lleva las octavas en la científica de siempre, no en subíndice (adr/0177)', () => {
+    const claves = huellasDeLaUnidad(findUnit('e1-claves')!.unit);
+
+    expect(claves).toContain(
+      '¿Dónde se escribe el Do central (C4) en clave de sol? → En la primera línea adicional por debajo',
+    );
+    expect(claves.join('\n')).not.toMatch(/[₀-₉]/u);
+  });
+
   it('la de oído es su clase, lo que suena y la buena, que desempata lo que suena igual', () => {
     const modos = huellasDeLaUnidad(findUnit('p5-oido')!.unit);
 

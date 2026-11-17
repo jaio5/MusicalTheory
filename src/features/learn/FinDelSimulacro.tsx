@@ -5,7 +5,6 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 import { cifraCorta } from '@core/cifras';
 import {
-  enNotacion,
   findUnit,
   keyName,
   PARA_APROBAR,
@@ -13,9 +12,10 @@ import {
   type Notacion,
   type Simulacro,
 } from '@core/music';
+import { useNumeracion } from '@state/numeracion';
 import { Disclosure } from '@ui/Disclosure';
 
-import { laBuena, tituloDelPaso } from './pasos/respuesta';
+import { comoSeLee, laBuena, tituloDelPaso } from './pasos/respuesta';
 
 /** «A, B y C»: una lista dicha, con «y» antes de la última. */
 function enLista(textos: readonly string[]): string {
@@ -74,7 +74,9 @@ export function FinDelSimulacro({
   /** «Otro simulacro» y la vuelta al camino, ya montados. */
   readonly acciones: ReactNode;
 }) {
-  const en = (texto: string) => enNotacion(texto, notacion);
+  // Lo fallado se lee con las octavas como las cuente cada uno (adr/0177).
+  const numeracion = useNumeracion();
+  const en = (texto: string) => comoSeLee(texto, notacion, numeracion);
   const tituloRef = useRef<HTMLHeadingElement>(null);
   // Lo último pulsado ya no está: el foco va a la nota, que es lo que ha pasado.
   useEffect(() => {
@@ -163,7 +165,7 @@ export function FinDelSimulacro({
                       <li key={paso.id}>
                         <p className="text-text">{en(tituloDelPaso(paso))}</p>
                         <p className="text-text-muted">
-                          La buena: {laBuena(paso.ejercicio, notacion)}
+                          La buena: {laBuena(paso.ejercicio, notacion, numeracion)}
                         </p>
                       </li>
                     ))}

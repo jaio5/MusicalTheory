@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { AudioInput, AudioInputState } from '@audio/audio-input';
 import type { PitchEngine } from '@audio/pitch-engine';
 import { useClaqueta } from '@state/claqueta';
+import { elegirNumeracion } from '@state/numeracion';
 import { useSessionStore } from '@state/session-store';
 
 import { MicButton } from './MicButton';
@@ -157,8 +158,22 @@ describe('el boton de escuchar', () => {
     pintar();
     await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
 
-    expect(await screen.findByText('A2')).toBeInTheDocument();
+    expect(await screen.findByText('A1')).toBeInTheDocument();
     expect(screen.getByText('\u22127¢')).toBeInTheDocument();
+  });
+
+  it('la octava sale en la numeración elegida: A1 en la de conservatorio y A2 en la científica', async () => {
+    useSessionStore.setState({
+      reading: { name: 'A', pitchClass: 9, octave: 2, cents: 0, frequency: 110, midi: 45 },
+      hasSignal: true,
+    });
+    pintar();
+    await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
+    expect(await screen.findByText('A1')).toBeInTheDocument();
+
+    act(() => elegirNumeracion('cientifica'));
+    expect(screen.getByText('A2')).toBeInTheDocument();
+    act(() => elegirNumeracion('conservatorio'));
   });
 
   it('una desviacion hacia arriba lleva su signo', async () => {
@@ -215,7 +230,7 @@ describe('el boton de escuchar', () => {
     pintar();
     await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
 
-    expect(await screen.findByText('G3')).toBeInTheDocument();
+    expect(await screen.findByText('G2')).toBeInTheDocument();
     expect(screen.getByText('+3¢')).toBeInTheDocument();
   });
 
@@ -360,7 +375,7 @@ describe('mientras se pide el micro', () => {
  */
 describe('lo que anuncia el boton', () => {
   function region(): HTMLElement {
-    return screen.getByText('A2').closest('[aria-live]') as HTMLElement;
+    return screen.getByText('A1').closest('[aria-live]') as HTMLElement;
   }
 
   beforeEach(() => {
@@ -384,7 +399,7 @@ describe('lo que anuncia el boton', () => {
 
     expect(region()).toHaveAttribute('aria-live', 'off');
     // Se sigue viendo: lo que se calla es el anuncio, no la pastilla.
-    expect(screen.getByText('A2')).toBeVisible();
+    expect(screen.getByText('A1')).toBeVisible();
 
     act(() => useClaqueta.setState({ enLaToma: false }));
     expect(region()).toHaveAttribute('aria-live', 'polite');
@@ -418,7 +433,7 @@ describe('lo que repinta el boton', () => {
     const { actions } = useSessionStore.getState();
     act(() => actions.setPitch(440.05, 0.95, 0));
     const conLaNota = pintadas;
-    expect(screen.getByText('A4')).toBeInTheDocument();
+    expect(screen.getByText('A3')).toBeInTheDocument();
 
     // Dentro del mismo cent: 440,05 Hz y 440,1 Hz se escriben los dos «+0¢».
     for (let at = 50; at <= 500; at += 50) {

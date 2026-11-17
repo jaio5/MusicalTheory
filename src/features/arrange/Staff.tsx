@@ -14,13 +14,14 @@ import {
   offsetMasGrave,
   offsetOfStep,
   blockChord,
+  conOctava,
   writeNote,
   type Block,
   type KeyMode,
   type LeadNote,
   type PitchClass,
 } from '@core/music';
-
+import { useNumeracion } from '@state/numeracion';
 import { BOLITA, CLAVE_DE_SOL } from '@ui/clef';
 import {
   CABEZA_MEDIO_ANCHO,
@@ -444,6 +445,8 @@ export const Staff = memo(function Staff({
   onGestureStart,
   onGestureEnd,
 }: StaffProps) {
+  // La octava de cada nota, al decirla, como la cuente cada uno (adr/0177).
+  const numeracion = useNumeracion();
   const svgRef = useRef<SVGSVGElement | null>(null);
   /**
    * Si el último gesto fue un arrastre.
@@ -1312,7 +1315,7 @@ export const Staff = memo(function Staff({
                 role="button"
                 tabIndex={0}
                 data-nota={note.id}
-                aria-label={`${suena.letter}${suena.accidental}${suena.octave}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}`}
+                aria-label={`${conOctava(`${suena.letter}${suena.accidental}`, suena.octave, numeracion)}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}`}
                 className="focus-visible:outline-brass-bright cursor-grab rounded-sm focus-visible:outline-2"
                 // Aquí sí `none`: una nota se mueve en las dos direcciones
                 // —de pulso y de altura— y no hay eje que cederle al

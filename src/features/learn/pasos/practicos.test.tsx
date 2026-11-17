@@ -330,7 +330,7 @@ describe('escribir el dictado y leer deprisa', () => {
     expect(onOir).toHaveBeenCalledWith(DICTADO.oido);
 
     const casillas = screen.getAllByRole('spinbutton');
-    expect(casillas[0]).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Do4/));
+    expect(casillas[0]).toHaveAttribute('aria-valuetext', expect.stringMatching(/^Do3/));
     casillas[1]!.focus();
     await userEvent.keyboard('d{ArrowRight}f');
     expect(onResponder).toHaveBeenLastCalledWith({

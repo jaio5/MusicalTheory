@@ -25,8 +25,20 @@ desviación respecto a ella, que queda entre -50 y +50 cents. No hay caso en
 que el afinador diga «G muy alto» cuando lo que quiere decir es «G#».
 
 **Sobre los nombres**: se usa notación anglosajona (C, C#, D...) porque el
-cifrado de acordes es así en todo el repertorio de rock: `Am`, `G`, `F`. Para
-toda la interfaz se escribe así: C, D, E, no Do, Re, Mi.
+cifrado de acordes es así en todo el repertorio de rock: `Am`, `G`, `F`. El
+dominio escribe así, y la pantalla lo pasa a Do, Re, Mi si se elige
+([adr/0163](adr/0163-las-notas-se-nombran-como-elija-cada-uno.md)).
+
+**Sobre las octavas**: hay dos numeraciones y se llevan una. En la **científica**
+—la de los libros en inglés y MuseScore— el Do central es Do4 y el La de 440 Hz,
+La4; en la **de conservatorio** —la de los conservatorios españoles y de Ableton,
+Logic, Cubase y Pro Tools— son Do3 y La3. **Por dentro todo va en la científica**:
+el MIDI 69 es La4, `midiToOctave(60)` es 4 y una `NotaEscrita` lleva su octava
+científica. Lo que se lee pasa por `numeracion.ts`: `conOctava('A', 4,
+'conservatorio')` es `A3`, y un texto de lección escribe sus octavas en subíndice
+(`el Do central (C₄)`) para que `octavasEn` las ponga en la elegida. La de partida
+es la de conservatorio, y se pregunta en la bienvenida
+([adr/0177](adr/0177-la-octava-se-escribe-como-elija-quien-toca.md)).
 
 **Cada tonalidad decide si se escribe con sostenidos o con bemoles.** La regla
 es su posición en la rueda de quintas: de C a F# se van añadiendo sostenidos,

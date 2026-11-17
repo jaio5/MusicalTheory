@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CLAVE_NUMERACION } from '@state/numeracion';
 import { CLAVE_RECORRIDO, guardarPasoDelRecorrido } from '@state/recorrido';
 
 import { LanzadorDelRecorrido } from './Lanzador';
@@ -86,6 +87,17 @@ async function abrir(nombre: string | RegExp = /./): Promise<HTMLElement> {
       pieza(html);
     }
   }
+  // El enlace a Aprender, que señala la pregunta de las octavas: con su caja, que
+  // es la que se mide, y dentro de la barra de abajo.
+  if (document.querySelector('nav a[href="/aprender"]') === null) {
+    const abajo = document.createElement('nav');
+    abajo.setAttribute('aria-label', 'Pantallas, abajo');
+    const enlace = conCaja(document.createElement('a'), 10, 600);
+    enlace.setAttribute('href', '/aprender');
+    enlace.textContent = 'Aprender';
+    abajo.append(enlace);
+    document.body.append(abajo);
+  }
   render(<LanzadorDelRecorrido />);
   return screen.findByRole('dialog', { name: nombre });
 }
@@ -125,18 +137,49 @@ afterEach(() => {
 
 describe('cuándo sale', () => {
   /**
-   * **La primera vez, la bienvenida y nada más**, en un paso. Eran veintiuno
-   * seguidos en un diálogo modal: «Bienvenida · 1 de 21» tapando la pantalla
-   * antes de haber visto nada (adr/0108).
+   * **La primera vez, la bienvenida y nada más**: lo que hay y la única pregunta,
+   * la de las octavas (adr/0177). Eran veintiuno seguidos en un diálogo modal:
+   * «Bienvenida · 1 de 21» tapando la pantalla antes de haber visto nada
+   * (adr/0108).
    */
-  it('la primera vez, la bienvenida en un solo paso, que dice dónde retomarlo', async () => {
+  it('la primera vez, la bienvenida, que dice dónde retomarlo, y la pregunta de las octavas', async () => {
     navegacion.poner('/profesor');
     const dialogo = await abrir('Bienvenido a Caos ordenado');
 
     expect(dialogo).toHaveAccessibleDescription(/si lo saltas, lo retomas desde Aprender/);
-    expect(screen.getByText('Recorrido')).toBeInTheDocument();
+    expect(screen.getByText('1 de 2')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Anterior' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await screen.findByRole('dialog', { name: '¿Cómo numeras las octavas?' });
+    expect(screen.getByRole('group', { name: 'Cómo se numeran las octavas' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Entendido' })).toBeInTheDocument();
+  });
+
+  /**
+   * **Saltarla deja la de conservatorio**: viene marcada, y no se guarda nada
+   * hasta que alguien elige otra.
+   */
+  it('la de conservatorio viene marcada; elegir la científica se guarda al momento', async () => {
+    navegacion.poner('/profesor');
+    guardarPasoDelRecorrido({ vistos: [], paso: 'bienvenida-octavas' });
+    await abrir('¿Cómo numeras las octavas?');
+
+    const conservatorio = screen.getByRole('button', {
+      name: /^De conservatorio: el La de 440 Hz es A3/,
+    });
+    const cientifica = screen.getByRole('button', { name: /^Científica: el La de 440 Hz es A4/ });
+    expect(conservatorio).toHaveAttribute('aria-pressed', 'true');
+    expect(cientifica).toHaveAttribute('aria-pressed', 'false');
+    expect(localStorage.getItem(CLAVE_NUMERACION)).toBeNull();
+
+    fireEvent.click(cientifica);
+    expect(localStorage.getItem(CLAVE_NUMERACION)).toBe('cientifica');
+    expect(cientifica).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Saltar el recorrido' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(localStorage.getItem(CLAVE_NUMERACION)).toBe('cientifica');
   });
 
   /**
@@ -184,14 +227,16 @@ describe('cuándo sale', () => {
   it('la primera vez en una pantalla con tramo, los dos en la misma tarjeta', async () => {
     navegacion.poner('/afinar');
     await abrir('Bienvenido a Caos ordenado');
-    expect(screen.getByText('1 de 2')).toBeInTheDocument();
+    expect(screen.getByText('1 de 3')).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByText(/^Recorrido, paso 1 de 2\. Bienvenido/)).toBeInTheDocument(),
+      expect(screen.getByText(/^Recorrido, paso 1 de 3\. Bienvenido/)).toBeInTheDocument(),
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await screen.findByRole('dialog', { name: '¿Cómo numeras las octavas?' });
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
     await screen.findByRole('dialog', { name: 'Afinar, cuerda a cuerda' });
-    expect(screen.getByText('2 de 2')).toBeInTheDocument();
+    expect(screen.getByText('3 de 3')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -271,7 +316,8 @@ describe('acabar', () => {
     navegacion.poner('/profesor');
     await abrir('Bienvenido a Caos ordenado');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Entendido' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(JSON.parse(guardado()!)).toEqual({ vistos: ['bienvenida'], paso: null });

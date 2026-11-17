@@ -32,6 +32,7 @@ import type { Tablatura } from '../instrument/tablatura';
 import { parseChordSymbol } from './chord-symbols';
 import { figuraDe, NOTE_LENGTHS } from './melody';
 import { noteName, octavaEscrita, type PitchClass } from './notes';
+import { conOctava, type Numeracion } from './numeracion';
 import { notaEscritaArriba, pasoEnElPentagrama, type NotaEscrita } from './pentagrama';
 import {
   LETTERS,
@@ -406,19 +407,28 @@ export function compasesEscritos(
   return compases;
 }
 
-/** Una nota dicha por su nombre escrito y su octava: «F#4». */
-function notaDicha(nota: NotaEscrita): string {
-  return `${spelledName({ letter: nota.letter, alter: nota.alter, pitch: 0 })}${nota.octave}`;
+/** Una nota dicha por su nombre escrito y su octava, en la numeración pedida: «F#4». */
+function notaDicha(nota: NotaEscrita, numeracion: Numeracion): string {
+  return conOctava(
+    spelledName({ letter: nota.letter, alter: nota.alter, pitch: 0 }),
+    nota.octave,
+    numeracion,
+  );
 }
 
 /**
  * La partitura con palabras, para el `aria-label`: compás a compás, cada figura
  * con su nombre y sus notas, y los silencios. Aquí se dicen las notas, al revés
- * que en las preguntas de `describirPentagrama`: no se pregunta nada.
+ * que en las preguntas de `describirPentagrama`: no se pregunta nada. Las
+ * octavas, en la numeración que se pida (adr/0177).
  */
 export function describirPartitura(
   compases: readonly CompasEscrito[],
-  opciones: { readonly octavado: boolean; readonly swing: boolean },
+  opciones: {
+    readonly octavado: boolean;
+    readonly swing: boolean;
+    readonly numeracion: Numeracion;
+  },
 ): string {
   const cabecera = [
     'Partitura en clave de sol',
@@ -434,7 +444,7 @@ export function describirPartitura(
       }
       const cifrado = figura.cifrado === null ? '' : `${figura.cifrado}, `;
       const ligada = figura.ligada ? ', ligada' : '';
-      return `${cifrado}${nombre}: ${figura.notas.map(notaDicha).join(' ')}${ligada}`;
+      return `${cifrado}${nombre}: ${figura.notas.map((nota) => notaDicha(nota, opciones.numeracion)).join(' ')}${ligada}`;
     });
     return `Compás ${compas.numero + 1}: ${figuras.join('; ')}.`;
   });

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findNote, pitchClassFromName, type LeadNote, type PitchClass } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { elegirNumeracion } from '@state/numeracion';
 
 import { LoElegido } from './LoElegido';
 
@@ -52,7 +53,8 @@ beforeEach(() => {
 describe('Dónde se toca la nota elegida', () => {
   it('salen todos los sitios del mastil, con el de la tab marcado', () => {
     conNota({});
-    const grupo = screen.getByRole('group', { name: 'Dónde se toca C4' });
+    // El Do central es C3 en la de conservatorio, la de partida (adr/0177).
+    const grupo = screen.getByRole('group', { name: 'Dónde se toca C3' });
     const sitios = [...grupo.querySelectorAll('button')];
 
     // El Do central: en la segunda, la tercera, la cuarta, la quinta y la sexta.
@@ -74,8 +76,12 @@ describe('Dónde se toca la nota elegida', () => {
   it('sin la tab a la vista no se ofrece', () => {
     conNota({}, 0, DO, false);
 
-    expect(screen.queryByRole('group', { name: 'Dónde se toca C4' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Dónde se toca C3' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Quitar C3' })).toBeInTheDocument();
+    // Y en la científica, C4.
+    act(() => elegirNumeracion('cientifica'));
     expect(screen.getByRole('button', { name: 'Quitar C4' })).toBeInTheDocument();
+    act(() => elegirNumeracion('conservatorio'));
   });
 
   it('pulsar otro sitio fija esa cuerda', () => {

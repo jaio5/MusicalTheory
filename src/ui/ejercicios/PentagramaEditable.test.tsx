@@ -37,7 +37,7 @@ function Montado({
       armadura={armadura}
       notas={notas}
       fijas={1}
-      nombreDe={nombreConOctava}
+      nombreDe={(nota) => nombreConOctava(nota, 'cientifica')}
       corregida={corregida}
       onCambiar={(nuevas) => {
         setNotas(nuevas);

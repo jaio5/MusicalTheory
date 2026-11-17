@@ -1141,8 +1141,9 @@ describe('el punteo grabado', () => {
       screen.getByRole('region', { name: 'Lo que has tocado' }),
     ).getAllByLabelText(/en el pulso/);
     expect(notas).toHaveLength(3);
-    expect(notas[0]?.getAttribute('aria-label')).toMatch(/^C4/);
-    expect(notas[2]?.getAttribute('aria-label')).toMatch(/^E4/);
+    // El Do central y su Mi, en la numeración de conservatorio, la de partida (adr/0177).
+    expect(notas[0]?.getAttribute('aria-label')).toMatch(/^C3/);
+    expect(notas[2]?.getAttribute('aria-label')).toMatch(/^E3/);
   });
 
   it('lo dice al traerlo', async () => {

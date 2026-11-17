@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { offsetMasGrave, pitchClassFromName, writtenBlock, type LeadNote } from '@core/music';
+import { elegirNumeracion } from '@state/numeracion';
 
 import { CIFRAS_DEL_COMPAS, loQueNoCabe, repartoEnSistemas, Staff } from './Staff';
 
@@ -1026,7 +1027,12 @@ describe('La clave de sol octavada', () => {
   it('la etiqueta dice la nota que suena, no la del papel', () => {
     const { container } = pintar({ notes: [{ id: 'n', start: 0, length: 1, offset: 0 }] });
 
+    // El Do central: C3 en la de conservatorio, la de partida, y C4 en la
+    // científica (adr/0177).
+    expect(laNota(container).getAttribute('aria-label')).toMatch(/^C3,/);
+    act(() => elegirNumeracion('cientifica'));
     expect(laNota(container).getAttribute('aria-label')).toMatch(/^C4,/);
+    act(() => elegirNumeracion('conservatorio'));
   });
 
   /**
@@ -1118,7 +1124,7 @@ describe('La tablatura debajo', () => {
   it('cada nota dice su cuerda y su traste', () => {
     const { container } = pintar({ notes: NOTAS, conTab: true });
 
-    expect(porEtiqueta(container, 'E2').getAttribute('aria-label')).toContain('cuerda 6, traste 0');
+    expect(porEtiqueta(container, 'E1').getAttribute('aria-label')).toContain('cuerda 6, traste 0');
     expect(container.querySelector('[data-tab-nota="mi"]')!.textContent).toBe('0');
   });
 
@@ -1134,7 +1140,7 @@ describe('La tablatura debajo', () => {
     const { container } = pintar({ notes: NOTAS, conTab: true, capo: 2 });
 
     expect(container.textContent).toContain('Capo 2');
-    expect(porEtiqueta(container, 'E2').getAttribute('aria-label')).toContain(
+    expect(porEtiqueta(container, 'E1').getAttribute('aria-label')).toContain(
       'no cabe en la guitarra',
     );
     expect(container.querySelector('[data-tab-fuera="mi"]')!.textContent).toBe('↓');

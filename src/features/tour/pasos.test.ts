@@ -26,12 +26,13 @@ const CODIGO = (() => {
 describe('los pasos', () => {
   /**
    * **Lo esencial, y no más.** Eran veintiuno en un diálogo modal; ahora son
-   * seis repartidos por pantallas (adr/0108); el sexto enseña Ideas (adr/0153). Si
-   * esto sube, que sea a propósito.
+   * seis repartidos por pantallas (adr/0108); el sexto enseña Ideas (adr/0153), y el
+   * séptimo pregunta cómo se numeran las octavas (adr/0177). Si esto sube, que
+   * sea a propósito.
    */
-  it('son pocos: lo esencial, entre cuatro y seis', () => {
+  it('son pocos: lo esencial, entre cuatro y siete', () => {
     expect(PASOS.length).toBeGreaterThanOrEqual(4);
-    expect(PASOS.length).toBeLessThanOrEqual(6);
+    expect(PASOS.length).toBeLessThanOrEqual(7);
   });
 
   it('cada tramo tiene al menos uno, y van en el orden de los tramos', () => {
@@ -52,6 +53,14 @@ describe('los pasos', () => {
       const frases = paso.texto.split(/[.!?](?:\s|$)/).filter((frase) => frase.trim() !== '');
       expect(frases.length, `${paso.id}: ${paso.texto}`).toBeLessThanOrEqual(2);
     }
+  });
+
+  /** Lo único que se pregunta al empezar, y en la bienvenida, que sale en cualquier pantalla (adr/0177). */
+  it('pregunta una cosa, las octavas, y en la bienvenida', () => {
+    const preguntan = PASOS.filter((paso) => paso.pregunta !== undefined);
+    expect(preguntan.map((paso) => [paso.tramo, paso.pregunta])).toEqual([
+      ['bienvenida', 'numeracion'],
+    ]);
   });
 
   it('lo que se señala tiene un nombre para quien no lo ve', () => {

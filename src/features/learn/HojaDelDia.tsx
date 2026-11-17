@@ -2,19 +2,26 @@
 
 import type { PlanId } from '@core/billing';
 import {
+  A4_MIDI,
   METAS_DIARIAS,
   NOTACIONES,
+  NUMERACIONES,
   TOTAL_XP,
   comoVaLaRacha,
+  conOctava,
   dueReview,
   goalCompletion,
+  midiToOctave,
+  nombreDeNota,
   xpEarnedOn,
   type MetaDiaria,
   type Notacion,
+  type Numeracion,
   type Progress,
 } from '@core/music';
 import { useAvisosSonoros } from '@state/avisos-sonoros';
 import { elegirNotacion, useNotacion } from '@state/notacion';
+import { elegirNumeracion, useNumeracion } from '@state/numeracion';
 import { volverAVerElRecorrido } from '@state/recorrido';
 import { Button } from '@ui/Button';
 import { IconoGrieta } from '@ui/icons';
@@ -92,6 +99,7 @@ export function HojaDelDia({
   readonly onChooseStart: (courseId: string | null) => void;
 }) {
   const notacion = useNotacion();
+  const numeracion = useNumeracion();
   const avisos = useAvisosSonoros();
   const pendientes = day === null ? 0 : dueReview(progress.review, day).length;
   const hoy = day === null ? 0 : xpEarnedOn(progress, day);
@@ -203,9 +211,11 @@ export function HojaDelDia({
 
       <StartPicker progress={progress} plan={plan} onChange={onChooseStart} />
 
-      {/* **Lo que se ajusta una vez**: cómo se escriben las notas (adr/0163) y si
-          la lección suena (adr/0159). Los dos son de este aparato, no de la
-          cuenta, y los dos se aplican en toda la aplicación. */}
+      {/* **Lo que se ajusta una vez**: cómo se escriben las notas (adr/0163),
+          cómo se numeran las octavas (adr/0177) y si la lección suena
+          (adr/0159). Los tres son de este aparato, no de la cuenta, y se aplican
+          en toda la aplicación. Las octavas se preguntan al empezar, en la
+          bienvenida, y la bienvenida dice que se cambian aquí. */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="text-text">Las notas</p>
@@ -214,6 +224,20 @@ export function HojaDelDia({
             valor={notacion}
             onCambiar={elegirNotacion}
             opciones={NOTACIONES.map((una) => ({ valor: una.id, texto: una.nombre }))}
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="text-text">Las octavas</p>
+          <Segmentado<Numeracion>
+            etiqueta="Cómo se numeran las octavas"
+            valor={numeracion}
+            onCambiar={elegirNumeracion}
+            opciones={NUMERACIONES.map((una) => ({
+              valor: una.id,
+              // El ejemplo es el La de 440 Hz, escrito como lo escribe cada una.
+              texto: `${una.nombre} (${conOctava(nombreDeNota('A', notacion), midiToOctave(A4_MIDI), una.id)})`,
+              title: una.paraQuien,
+            }))}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

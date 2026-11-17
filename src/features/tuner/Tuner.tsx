@@ -3,13 +3,14 @@
 import { DEFAULT_PITCH_ENGINE_OPTIONS } from '@audio/pitch-engine';
 import { nearestString, semitonesFromString, TUNINGS, type TuningId } from '@core/instrument';
 import { cifra, cifraConSigno } from '@core/cifras';
-import { noteName, type PitchReading } from '@core/music';
+import { noteName, octavaEn, type PitchReading } from '@core/music';
 import { Button } from '@ui/Button';
 import { IconoMicro } from '@ui/icons';
 import { Vacio } from '@ui/Vacio';
 import { Panel } from '@ui/Panel';
 import { useSessionStore, type ListeningState } from '@state/session-store';
 import { useListening, type ListeningDeps } from '@state/use-listening';
+import { useNumeracion } from '@state/numeracion';
 
 import { useEffect, useRef } from 'react';
 
@@ -164,8 +165,9 @@ export function Tuner({ suelto = false, ...deps }: TunerProps = {}) {
  * `MicButton`. Leyendo la lectura se repintaba con cada cent.
  */
 function AvisoEnVivo() {
+  const numeracion = useNumeracion();
   const aviso = useSessionStore((state) =>
-    state.listening === 'listening' ? readingAnnouncement(state.reading) : '',
+    state.listening === 'listening' ? readingAnnouncement(state.reading, numeracion) : '',
   );
   return (
     <p aria-live="polite" className="sr-only">
@@ -348,6 +350,8 @@ function NotaYAguja({
   /** Un solo aviso, el de más prioridad: sin señal, luego suciedad, luego poca señal. */
   readonly aviso: { readonly texto: string; readonly tono: 'alerta' | 'apagado' } | null;
 }) {
+  // La octava, como la cuente cada uno: La3 o La4 para el mismo La (adr/0177).
+  const numeracion = useNumeracion();
   const vacia = reading === null;
   const status = vacia ? 'afinada' : tuningStatus(reading.cents);
   const string = vacia ? null : nearestString(reading.midi, TUNINGS[tuningId].strings);
@@ -373,7 +377,9 @@ function NotaYAguja({
           className={`font-display text-8xl leading-none sm:text-9xl xl:text-[min(10rem,14dvh)] min-[112rem]:text-[min(13rem,19dvh)] ${status === 'afinada' ? 'text-tube-bright' : 'text-brass-bright'}`}
         >
           {vacia ? '—' : noteName(reading.pitchClass)}
-          <span className="text-text-muted text-4xl">{vacia ? '' : reading.octave}</span>
+          <span className="text-text-muted text-4xl">
+            {vacia ? '' : octavaEn(reading.octave, numeracion)}
+          </span>
         </span>
       </p>
 

@@ -18,6 +18,7 @@ import {
   type Respuesta,
 } from '@core/music';
 import { useAvisosSonoros } from '@state/avisos-sonoros';
+import { useNumeracion } from '@state/numeracion';
 import { useEnLinea } from '@state/use-en-linea';
 import { BarraDeLeccion } from '@ui/BarraDeLeccion';
 import { Button, estiloBoton } from '@ui/Button';
@@ -123,6 +124,8 @@ export function Leccion({
   const [resultado, setResultado] = useState<ResultadoDeRespuesta | null>(null);
   const [yaDichoQueVuelve, setYaDichoQueVuelve] = useState(false);
   const avisos = useAvisosSonoros();
+  // Las octavas de la hoja de respuesta, como las cuente cada uno (adr/0177).
+  const numeracion = useNumeracion();
   const enLinea = useEnLinea();
   const escuchar = useEscuchar(tonalidad.tonic, tonalidad.mode);
   // «¿Lo dejas?» y el profesor se abren en la propia pantalla, no flotando: la
@@ -195,7 +198,7 @@ export function Leccion({
         onFallo(origen.unitId, origen.index);
       }
     }
-    const porque = porqueDe(ejercicio, notacion);
+    const porque = porqueDe(ejercicio, notacion, numeracion);
     if (acierto) {
       void avisos.acierto(tonalidad.tonic);
       setResultado({
@@ -207,7 +210,7 @@ export function Leccion({
     }
     setResultado({
       acierto: false,
-      buena: laBuena(ejercicio, notacion),
+      buena: laBuena(ejercicio, notacion, numeracion),
       ...(porque === undefined ? {} : { porque }),
       vuelve: !yaDichoQueVuelve,
     });

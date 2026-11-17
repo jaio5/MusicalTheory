@@ -8,6 +8,7 @@ import {
   seEscribeOctavado,
   type FiguraEscrita,
   type NotaDeLaFigura,
+  type Numeracion,
 } from '@core/music';
 import { useMemo } from 'react';
 
@@ -137,9 +138,12 @@ export function columnasDeAlteraciones(pasos: readonly number[]): number[] {
 export function PartituraDeAcordes({
   tablatura,
   patron,
+  numeracion,
   className = '',
 }: {
   readonly tablatura: Tablatura;
+  /** Cómo se numeran las octavas al decir las notas (adr/0177). */
+  readonly numeracion: Numeracion;
   /** Sin patrón, un bloque por acorde. */
   readonly patron: PatronDeRasgueo | null;
   readonly className?: string;
@@ -209,6 +213,7 @@ export function PartituraDeAcordes({
         aria-label={describirPartitura(compases, {
           octavado,
           swing: patron?.swing === true,
+          numeracion,
         })}
       >
         {Array.from({ length: sistemas }, (_, sistema) => {

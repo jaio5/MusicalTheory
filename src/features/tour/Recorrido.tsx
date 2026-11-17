@@ -11,6 +11,7 @@ import {
 import { Button } from '@ui/Button';
 
 import { indiceDe, pasosDe } from './pasos';
+import { PreguntaDeLaNumeracion } from './PreguntaDeLaNumeracion';
 import { seguirLaPieza, type Vista } from './seguir';
 import { TRAMOS, type Tramo } from './tramos';
 
@@ -188,6 +189,7 @@ export function Recorrido({
             {paso.texto}
             {nombre !== undefined && <span className="sr-only"> Señalado: {nombre}.</span>}
           </p>
+          {paso.pregunta === 'numeracion' && <PreguntaDeLaNumeracion />}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             {/* Un clic y no sale más, en ninguna pantalla. Se retoma desde

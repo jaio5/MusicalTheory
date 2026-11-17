@@ -236,13 +236,19 @@ describe('la partitura con palabras', () => {
   it('compás a compás, con las figuras, las notas y los silencios', () => {
     const tab = digitarAcordes([acordeDeCifrado('Em', 2)!, acordeDeCifrado('Am', 4)!]);
     const compases = compasesEscritos(tab, null);
-    expect(describirPartitura(compases, { octavado: true, swing: true })).toBe(
+    expect(
+      describirPartitura(compases, { octavado: true, swing: true, numeracion: 'cientifica' }),
+    ).toBe(
       'Partitura en clave de sol, una octava por encima de lo que suena, como se escribe la guitarra, con swing. ' +
         'Compás 1: Em, blanca: E3 B3 E4 G4 B4 E5; Am, blanca: A3 E4 A4 C5 E5, ligada. ' +
         'Compás 2: blanca: A3 E4 A4 C5 E5; silencio de blanca.',
     );
-    expect(describirPartitura([], { octavado: false, swing: false })).toBe(
-      'Partitura en clave de sol.',
-    );
+    // En la de conservatorio, una octava menos en cada nota (adr/0177).
+    expect(
+      describirPartitura(compases, { octavado: true, swing: false, numeracion: 'conservatorio' }),
+    ).toContain('Compás 1: Em, blanca: E2 B2 E3 G3 B3 E4;');
+    expect(
+      describirPartitura([], { octavado: false, swing: false, numeracion: 'conservatorio' }),
+    ).toBe('Partitura en clave de sol.');
   });
 });

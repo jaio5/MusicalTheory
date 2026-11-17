@@ -14,6 +14,7 @@ import { Button } from '@ui/Button';
 import { LecturaRapida } from '@ui/ejercicios/LecturaRapida';
 import { PentagramaEditable } from '@ui/ejercicios/PentagramaEditable';
 import { IconoSonar } from '@ui/icons';
+import { useNumeracion } from '@state/numeracion';
 
 import type { ConSonido, PropsDelPaso } from './tipos';
 
@@ -30,6 +31,8 @@ export function DictadoMelodicoDelPaso({
   etiquetadaPor,
   onOir,
 }: PropsDelPaso<DictadoMelodicoDef> & ConSonido) {
+  // El nombre de cada nota lleva su octava, en la numeración elegida (adr/0177).
+  const numeracion = useNumeracion();
   const [notas, setNotas] = useState<readonly (NotaEscrita | null)[]>(() =>
     ejercicio.notas.map((nota, sitio) => (sitio < ejercicio.dadas ? nota : null)),
   );
@@ -50,7 +53,7 @@ export function DictadoMelodicoDelPaso({
           setNotas(nuevas);
           onResponder({ tipo: 'notas', notas: nuevas });
         }}
-        nombreDe={(nota) => enNotacion(nombreConOctava(nota), notacion)}
+        nombreDe={(nota) => enNotacion(nombreConOctava(nota, numeracion), notacion)}
         corregida={
           corregido
             ? {

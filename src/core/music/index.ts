@@ -52,4 +52,5 @@ export * from './la-tonalidad-de-la-unidad';
 export * from './ejercicios';
 export * from './practica-del-dia';
 export * from './notacion';
+export * from './numeracion';
 export * from './simulacro';

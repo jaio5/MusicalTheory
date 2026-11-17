@@ -3,17 +3,19 @@
 import { useState } from 'react';
 
 import {
-  enNotacion,
   type Choice,
   type Elegir as ElegirDef,
   type EscucharYElegir as EscucharYElegirDef,
   type LeerPentagrama as LeerPentagramaDef,
   type Notacion,
+  type Numeracion,
 } from '@core/music';
+import { useNumeracion } from '@state/numeracion';
 import { LeerPentagrama } from '@ui/ejercicios/LeerPentagrama';
 import { OpcionMultiple, type OpcionDeEjercicio } from '@ui/ejercicios/OpcionMultiple';
 
 import { Escuchar } from '../Escuchar';
+import { comoSeLee } from './respuesta';
 import type { ConSonido, PropsDelPaso, Tonalidad } from './tipos';
 
 /**
@@ -21,12 +23,16 @@ import type { ConSonido, PropsDelPaso, Tonalidad } from './tipos';
  *
  * **El id es el texto tal como lo escribe el dominio**, que es como se comprueba
  * (`comprobar` compara por texto, porque la otra cara cambia el orden), y lo que
- * se ve va en la notación elegida.
+ * se ve va en la notación y con la numeración de octavas elegidas.
  */
-function opcionesDe(choices: readonly Choice[], notacion: Notacion): OpcionDeEjercicio[] {
+function opcionesDe(
+  choices: readonly Choice[],
+  notacion: Notacion,
+  numeracion: Numeracion,
+): OpcionDeEjercicio[] {
   return choices.map((choice) => ({
     id: choice.text,
-    etiqueta: enNotacion(choice.text, notacion),
+    etiqueta: comoSeLee(choice.text, notacion, numeracion),
   }));
 }
 
@@ -51,12 +57,13 @@ export function Elegir({
   etiquetadaPor,
 }: PropsDelPaso<ElegirDef | LeerPentagramaDef>) {
   const [elegida, setElegida] = useState<string | null>(null);
+  const numeracion = useNumeracion();
   const elegir = (id: string) => {
     setElegida(id);
     onResponder({ tipo: 'opcion', texto: id });
   };
   const comun = {
-    opciones: opcionesDe(ejercicio.opciones, notacion),
+    opciones: opcionesDe(ejercicio.opciones, notacion, numeracion),
     elegida,
     onElegir: elegir,
     corregida: corregido ? { buena: buenaDe(ejercicio.opciones) } : null,
@@ -85,6 +92,7 @@ export function EscucharYElegir({
   tonalidad,
 }: PropsDelPaso<EscucharYElegirDef> & ConSonido & { readonly tonalidad: Tonalidad }) {
   const [elegida, setElegida] = useState<string | null>(null);
+  const numeracion = useNumeracion();
   const [oido, setOido] = useState(false);
   const choices = ejercicio.oido.choices;
 
@@ -102,7 +110,7 @@ export function EscucharYElegir({
         }}
       />
       <OpcionMultiple
-        opciones={opcionesDe(choices, notacion)}
+        opciones={opcionesDe(choices, notacion, numeracion)}
         columnas={columnasPara(choices)}
         elegida={elegida}
         onElegir={(id) => {

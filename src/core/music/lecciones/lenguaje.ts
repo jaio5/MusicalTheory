@@ -262,22 +262,22 @@ function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const doCentral =
     mode === 'major'
       ? {
-          prompt: '¿Dónde se escribe el Do central (C4) en clave de sol?',
+          prompt: '¿Dónde se escribe el Do central (C₄) en clave de sol?',
           choices: choices('En la primera línea adicional por debajo', [
             'En el tercer espacio',
             'En la primera línea adicional por encima',
             'Debajo de la primera línea',
           ]),
-          why: 'El Do central queda justo entre las dos claves: una línea adicional por debajo de la de sol y una por encima de la de fa. El del tercer espacio es el Do de una octava más arriba (C5).',
+          why: 'El Do central queda justo entre las dos claves: una línea adicional por debajo de la de sol y una por encima de la de fa. El del tercer espacio es el Do de una octava más arriba (C₅).',
         }
       : {
-          prompt: '¿Dónde se escribe el Do central (C4) en clave de fa?',
+          prompt: '¿Dónde se escribe el Do central (C₄) en clave de fa?',
           choices: choices('En la primera línea adicional por encima', [
             'En el segundo espacio',
             'En la primera línea adicional por debajo',
             'Encima de la quinta línea',
           ]),
-          why: 'El Do central queda justo entre las dos claves: una línea adicional por encima de la de fa y una por debajo de la de sol. El del segundo espacio es el Do de una octava más abajo (C3).',
+          why: 'El Do central queda justo entre las dos claves: una línea adicional por encima de la de fa y una por debajo de la de sol. El del segundo espacio es el Do de una octava más abajo (C₃).',
         };
 
   /*
@@ -346,10 +346,10 @@ function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   return {
     points: [
       'El pentagrama son cinco líneas y cuatro espacios, contados de abajo arriba. Cuanto más arriba, más aguda la nota; lo que no cabe se escribe en líneas adicionales, por encima o por debajo.',
-      `La clave de sol en segunda línea dice que esa línea es Sol (G4). Desde ahí, las líneas son Mi, Sol, Si, Re y Fa, y los espacios, Fa, La, Do y Mi. La tónica de ${clave}, ${nombre(tonica)}, va en ${LUGARES[enSol]}.`,
-      'La clave de fa en cuarta línea dice que esa línea es Fa (F3), por debajo del Do central. Sus líneas son Sol, Si, Re, Fa y La, y sus espacios, La, Do, Mi y Sol: el mismo sitio no es la misma nota en las dos claves.',
-      'El Do central (C4) queda entre las dos: en la primera línea adicional por debajo en clave de sol, y en la primera por encima en clave de fa.',
-      'La guitarra se escribe en clave de sol, pero suena una octava más grave de lo escrito. Su sexta cuerda al aire es E2, y escrita donde suena pediría la clave de fa o un puñado de líneas adicionales. A veces la clave lleva un 8 pequeño debajo que lo recuerda.',
+      `La clave de sol en segunda línea dice que esa línea es Sol (G₄). Desde ahí, las líneas son Mi, Sol, Si, Re y Fa, y los espacios, Fa, La, Do y Mi. La tónica de ${clave}, ${nombre(tonica)}, va en ${LUGARES[enSol]}.`,
+      'La clave de fa en cuarta línea dice que esa línea es Fa (F₃), por debajo del Do central. Sus líneas son Sol, Si, Re, Fa y La, y sus espacios, La, Do, Mi y Sol: el mismo sitio no es la misma nota en las dos claves.',
+      'El Do central (C₄) queda entre las dos: en la primera línea adicional por debajo en clave de sol, y en la primera por encima en clave de fa.',
+      'La guitarra se escribe en clave de sol, pero suena una octava más grave de lo escrito. Su sexta cuerda al aire es E₂, y escrita donde suena pediría la clave de fa o un puñado de líneas adicionales. A veces la clave lleva un 8 pequeño debajo que lo recuerda.',
     ],
     exercises: [
       {
@@ -387,16 +387,16 @@ function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
           'Una octava más aguda',
           'Una quinta más grave',
         ]),
-        why: 'Se escribe una octava más alta para que quepa en la clave de sol sin un bosque de líneas adicionales. Lo que se lee como E4 en la primera línea suena E3.',
+        why: 'Se escribe una octava más alta para que quepa en la clave de sol sin un bosque de líneas adicionales. Lo que se lee como E₄ en la primera línea suena E₃.',
       },
       {
-        prompt: 'La sexta cuerda al aire suena E2. ¿Dónde se escribe en una partitura de guitarra?',
+        prompt: 'La sexta cuerda al aire suena E₂. ¿Dónde se escribe en una partitura de guitarra?',
         choices: choices('Debajo de la tercera línea adicional inferior', [
           'En la primera línea',
           'En la tercera línea adicional inferior',
           'En el cuarto espacio',
         ]),
-        why: 'Se escribe una octava más alta, E3, y en clave de sol eso queda debajo de la tercera línea adicional: primera adicional Do, segunda La, tercera Fa, y debajo Mi.',
+        why: 'Se escribe una octava más alta, E₃, y en clave de sol eso queda debajo de la tercera línea adicional: primera adicional Do, segunda La, tercera Fa, y debajo Mi.',
       },
       // Las dos de leer dibujado van al final: el repaso guarda posiciones.
       leerEnSol,

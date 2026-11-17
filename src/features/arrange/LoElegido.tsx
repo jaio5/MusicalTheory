@@ -15,6 +15,7 @@ import {
   barsLabel,
   blockChord,
   capoDe,
+  conOctava,
   findBlock,
   findNote,
   midiOf,
@@ -27,6 +28,7 @@ import {
   type PitchClass,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useNumeracion } from '@state/numeracion';
 import { Chip } from '@ui/Chip';
 import { Disclosure } from '@ui/Disclosure';
 import { Field } from '@ui/Field';
@@ -78,6 +80,8 @@ export function LoElegido({
   onLlevado,
 }: LoElegidoProps) {
   const arrangement = useArrangementStore((state) => state.arrangement);
+  // La nota elegida se nombra con su octava, como la cuente cada uno (adr/0177).
+  const numeracion = useNumeracion();
   const selectedBlockId = useArrangementStore((state) => state.selectedBlockId);
   const acciones = useArrangementStore((state) => state.actions);
 
@@ -221,7 +225,7 @@ export function LoElegido({
 
   if (nota !== null) {
     const escrita = writeNote(nota.note, tonic, mode);
-    const nombre = `${escrita.letter}${escrita.accidental}${escrita.octave}`;
+    const nombre = conOctava(`${escrita.letter}${escrita.accidental}`, escrita.octave, numeracion);
     return (
       <section aria-label="Lo elegido" className="superficie mb-4 flex flex-col gap-3 p-3">
         <Cabecera
