@@ -40,8 +40,9 @@ lea alguien que sepa.
 que no deja subir de plan. `FakeBilling` es solo fuera de producción.
 
 **Y lo que hay escrito para Stripe** —cancelar en Stripe antes de bajar el plan,
-cambiar de plan por el portal y no por otro Checkout, los cuatro avisos del webhook
-con `payment_status` y los estados de la suscripción— sale de su documentación y
+cambiar de plan por el portal y no por otro Checkout, los diez avisos del webhook,
+el correo del cobro fallido y el camino de un cargo hasta su cuenta
+([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md))— sale de su documentación y
 está probado con avisos de la forma que ella describe, **nunca contra Stripe**
 ([DESPLIEGUE.md](./DESPLIEGUE.md#cobrar-de-verdad)).
 
@@ -55,12 +56,44 @@ está probado con avisos de la forma que ella describe, **nunca contra Stripe**
   mensual a anual.
 - Que cancelar con `DELETE` sobre la suscripción **para el cobro** y que el aviso de
   baja llega y encuentra a su dueño.
-- Que los cuatro avisos llegan con los campos que se leen —`payment_status`,
-  `customer`, `subscription` y el precio de `items`— y que el orden en que llegan no
-  cambia el plan que queda.
-- Qué pasa con `past_due` a la vista: el plan se conserva siete días y después se lee
-  como gratis (`DIAS_DE_GRACIA`, [CUENTAS-Y-PLANES.md](./CUENTAS-Y-PLANES.md)), pero
-  **la aplicación no le dice nada a quien paga** durante esa semana.
+- Que los diez avisos llegan con los campos que se leen y que el orden en que llegan
+  no cambia el plan que queda. Con `stripe listen --forward-to
+localhost:3000/api/pago/webhook` y `stripe trigger`, uno por uno:
+  - `checkout.session.*`: `payment_status`, `customer`, `subscription` y
+    `client_reference_id`; y el precio de `items` al pedir la suscripción.
+  - `invoice.paid` e `invoice.payment_failed`: **`parent.type` igual a
+    `subscription_details` y `parent.subscription_details.subscription`**. Es de lo
+    que depende que una factura encuentre su suscripción; con otra forma se ignora sin
+    error.
+  - `charge.refunded`, `charge.dispute.created` y
+    `radar.early_fraud_warning.created`: `payment_intent` —o, en la disputa y el aviso
+    de fraude, `charge`—, y que `GET /v1/invoice_payments` con
+    `payment[type]=payment_intent`, `payment[payment_intent]` y `status=paid` devuelve
+    el pago de la factura, con su `invoice`.
+  - `customer.subscription.updated` en el paso a `past_due`: que trae
+    `data.previous_attributes.status`. Sin él, ese paso no manda correo (el de
+    `invoice.payment_failed`, sí).
+- **Que la versión fijada vale.** Todas las peticiones llevan `Stripe-Version:
+2026-10-28.endive` (`VERSION_DE_STRIPE`), sacada de la guía de Stripe el 17 de
+  noviembre de 2026, y el endpoint del webhook tiene que crearse con la misma: si un
+  aviso llega con otra, el registro lo dice. **No se ha visto contestar a Stripe con
+  ella.**
+- **Que la clave restringida (`rk_…`) basta.** `STRIPE_SECRET_KEY` lleva una clave
+  restringida por entorno —una de pruebas y otra de verdad—, nunca la `sk_`. Lo que
+  pide hoy el código: escribir sesiones de Checkout y del portal, leer y cancelar
+  suscripciones, **leer cargos y facturas, y listar pagos de factura**. Qué permiso del
+  panel cubre `invoice_payments` no está comprobado.
+- **El correo del cobro fallido**: que sale con un proveedor de verdad, que el fallo
+  de la renovación y su `past_due` dan un correo y no dos, y que **no se cruza con el
+  de Stripe**. Con Managed Payments, Stripe (Link) puede mandar el suyo de cobro
+  fallido y de tarjeta caducada, según «Subscriptions and emails» en el panel: si se
+  dejan los dos, quien paga recibe dos. Hay que elegir uno (está entre las decisiones
+  de [adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
+- **Qué hacer con el plan en un reembolso, una disputa o un aviso de fraude.** Hoy se
+  escribe en el registro y el plan no se toca; está **por decidir**
+  ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
+  Con Managed Payments, Stripe responde él a las disputas y puede devolver un cobro sin
+  preguntar en los 60 días siguientes.
 
 ### La pasarela como vendedora oficial, decidida y sin dar de alta
 
@@ -74,20 +107,35 @@ y comprobar, en este orden:
   suscripción de software para uso personal entre los productos, pero la aprobación
   no se puede dar por hecha. **Si no la aprueba**, la alternativa escrita es Paddle,
   que pide un adaptador nuevo: no se escribe hasta entonces.
-- **Los cuatro precios con el IVA incluido** y el código fiscal `txcd_10103000`
-  (software como servicio, uso personal) en los dos productos. Los cupos suponen el
-  IVA dentro del precio: con el IVA encima, el precio que se ve no sería el de la
-  pantalla.
-- **La sesión de Checkout tiene que pedir Managed Payments.** Su documentación
-  (leída el 17-11-2026) pide `managed_payments[enabled]=true` y una versión de la API
-  `2025-03-31.basil` o posterior; `server/billing/stripe.ts` no manda ninguna de las
-  dos, así que hoy la venta no iría por Managed Payments y el vendedor sería el
-  titular ([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md#11-quién-vende-al-consumidor-y-qué-tiene-que-decir-la-aplicación-por-ello)).
+- **Los cuatro precios con el IVA incluido** (`tax_behavior: inclusive`: sin él,
+  Managed Payments suma el impuesto encima) y un código fiscal en los dos productos.
+  **El código no se escribe de memoria**: se elige de la lista de los admitidos por
+  Managed Payments (`docs.stripe.com/payments/managed-payments/eligibility`) y se
+  comprueba con la API de códigos fiscales (`GET /v1/tax_codes/{id}`) con la clave de
+  la cuenta. `txcd_10103000` —«Software as a service (SaaS) - personal use»— está en
+  esa lista el 17 de noviembre de 2026, pero **no es el único que encaja**: también
+  están `txcd_10105001` (IA como servicio, uso personal) y `txcd_20060058` (formación
+  web sin profesor). Cuál vale es una decisión fiscal, no de código, y está sin tomar.
+  Los cupos suponen el IVA dentro del precio: con el IVA encima, el precio que se ve no
+  sería el de la pantalla.
+- **La sesión de Checkout ya pide Managed Payments**: manda
+  `managed_payments[enabled]=true` y la versión fijada, que es posterior a
+  `2025-03-31.basil`, como pide la guía
+  (`payments/managed-payments/update-checkout`, leída el 17 de noviembre de 2026), y
+  ninguno de los parámetros que esa guía prohíbe. **No se ha visto aceptarla a
+  Stripe**: pide la cuenta aprobada y Managed Payments activado en el panel. Las
+  suscripciones de antes de activarlo no pasan a Managed Payments. Sin este
+  parámetro el vendedor era el titular
+  ([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md#11-quién-vende-al-consumidor-y-qué-tiene-que-decir-la-aplicación-por-ello)).
 - **Que el portal funcione con Managed Payments**: cambiar de plan, cancelar y ver
-  facturas. La documentación dice que las suscripciones solo se crean desde Checkout
-  o enlaces de pago, que es lo que se hace; **no dice nada del portal**, y es de lo
-  que depende cambiar de plan sin cobrar dos veces
-  ([adr/0077](./adr/0077-la-suscripcion-se-guarda-en-la-cuenta.md)).
+  facturas. La guía dice que se puede ofrecer el portal además de Link, y que la
+  tarjeta de una suscripción de Managed Payments **solo se cambia desde el portal**,
+  no por la API, que es lo que hace «Tarjeta y facturas». **No dice si el flujo
+  `subscription_update_confirm` funciona**, y es de lo que depende cambiar de plan sin
+  cobrar dos veces ([adr/0077](./adr/0077-la-suscripcion-se-guarda-en-la-cuenta.md)).
+- **Quien paga también puede cancelar desde Link**, que es la vendedora para él. Llega
+  como `customer.subscription.updated` o `deleted` y el webhook lo atiende; no se ha
+  visto.
 - **La comisión de verdad.** Los cupos suponen el peor caso, 8,65 % + 0,25 € por
   cobro (adr/0106). Con las primeras ventas se sabrá cuánto es tarjeta europea y
   cuánto de fuera: si casi todo es europeo, el 5 % + 0,25 € deja subir los cupos.

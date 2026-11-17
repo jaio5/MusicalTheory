@@ -36,6 +36,7 @@ const {
   stripeConfigured,
   suscripcionEnStripe,
   variableDelPrecio,
+  VERSION_DE_STRIPE,
 } = await import('./stripe');
 
 const fetchFalso = vi.fn();
@@ -208,6 +209,21 @@ describe('cómo está hoy una suscripción', () => {
     expect(await suscripcionEnStripe('sub_1')).toEqual({ kind: 'no-se-sabe' });
     expect(ultimaPeticion().headers['Authorization']).toBe('Bearer ');
   });
+
+  /**
+   * **La versión va fijada en cada petición.** Sin ella Stripe contesta con la de
+   * la cuenta, y la forma de una factura o de un cargo cambia según cuál sea: el
+   * grafo que recorre el webhook dejaría de encontrar la suscripción.
+   */
+  it('con la versión de la API fijada, la misma con la que se leen los avisos', async () => {
+    fetchFalso.mockResolvedValue(contesta(suscripcion('active')));
+
+    await suscripcionEnStripe('sub_1');
+    expect(ultimaPeticion().headers['Stripe-Version']).toBe(VERSION_DE_STRIPE);
+
+    await cancelarEnStripe('sub_1');
+    expect(ultimaPeticion().headers['Stripe-Version']).toBe(VERSION_DE_STRIPE);
+  });
 });
 
 describe('cancelar una suscripción que sobra', () => {
@@ -256,6 +272,28 @@ describe('empezar a pagar sin suscripción', () => {
     expect(body.get('line_items[0][price]')).toBe('price_medio');
     expect(body.get('customer_email')).toBe('a@b.c');
     expect(body.has('customer')).toBe(false);
+  });
+
+  /**
+   * **Stripe como vendedora oficial** (adr/0105). Sin `managed_payments[enabled]`
+   * la sesión es una venta normal: el IVA de cada país sería nuestro. La guía
+   * pide además una versión de la API `2025-03-31.basil` o posterior, y quitar
+   * lo que la vendedora controla: impuestos y métodos de pago.
+   */
+  it('vende Stripe: con Managed Payments, la versión fijada y nada de lo que choca', async () => {
+    fetchFalso.mockResolvedValue(contesta({ url: 'https://pago' }));
+
+    await StripeBilling.start({ userId: 'u1', email: 'a@b.c', plan: 'medio', periodo: 'mensual' });
+
+    const { body, headers } = ultimaPeticion();
+    expect(body.get('managed_payments[enabled]')).toBe('true');
+    expect(headers['Stripe-Version']).toBe(VERSION_DE_STRIPE);
+    expect(VERSION_DE_STRIPE >= '2025-03-31').toBe(true);
+    for (const campo of body.keys()) {
+      expect(campo).not.toMatch(
+        /^(automatic_tax|tax_id_collection|payment_method_types|payment_method_configuration|customer_update|adaptive_pricing|invoice_creation)/,
+      );
+    }
   });
 
   it('al año cobra el precio anual del mismo plan, y lo apunta', async () => {

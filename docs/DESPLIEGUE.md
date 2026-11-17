@@ -576,12 +576,22 @@ de Stripe. Los datos de la tarjeta no pasan por aquí en ningún momento.
 **Stripe como vendedora oficial (Managed Payments)**
 ([adr/0105](./adr/0105-la-pasarela-y-los-precios-por-pais.md)): así cobra y declara
 ella el IVA de cada país, de la Unión y de Latinoamérica. Pide tres cosas en el panel
-que el código no puede hacer: tener la cuenta aprobada para Managed Payments, poner a
-cada producto el código fiscal de software como servicio para uso personal
-(`txcd_10103000`) y crear los cuatro precios **con el IVA incluido**, que es lo que
-suponen los cupos. Si la sesión de Checkout pide algún parámetro para activarlo, se
-añade en `server/billing/stripe.ts`; está en [PARA-PUBLICAR.md](./PARA-PUBLICAR.md)
-entre lo que hay que comprobar con una clave de pruebas.
+que el código no puede hacer: tener la cuenta aprobada y Managed Payments activado,
+poner a cada producto un código fiscal **de la lista de los admitidos por Managed
+Payments, comprobado con la API de códigos fiscales** —no de memoria; cuál, está por
+decidir en [PARA-PUBLICAR.md](./PARA-PUBLICAR.md)— y crear los cuatro precios **con el
+IVA incluido** (`tax_behavior: inclusive`), que es lo que suponen los cupos. La sesión
+de Checkout ya manda `managed_payments[enabled]=true`
+(`server/billing/stripe.ts`); que Stripe la acepte está entre lo que hay que comprobar
+con una clave de pruebas.
+
+**La clave es restringida y por entorno**: `STRIPE_SECRET_KEY` lleva una `rk_…` de
+pruebas en la copia de pruebas y otra de verdad en producción, nunca la `sk_`. Los
+permisos que pide el código están en [PARA-PUBLICAR.md](./PARA-PUBLICAR.md).
+
+**La versión de la API va fijada** en cada petición (`VERSION_DE_STRIPE`,
+`2026-10-28.endive`): la forma de una factura o de un cargo depende de ella, y el
+webhook la lee así.
 
 ### El webhook
 
@@ -592,10 +602,18 @@ POST /api/pago/webhook
 Es lo que cambia el plan cuando el dinero ha entrado, y es la parte que hay que
 configurar con cuidado:
 
-1. En Stripe, crea un endpoint apuntando a `https://tu-dominio/api/pago/webhook`.
-2. Suscríbelo a cuatro avisos: `checkout.session.completed`,
-   `checkout.session.async_payment_succeeded`, `customer.subscription.updated` y
-   `customer.subscription.deleted`.
+1. En Stripe, crea un endpoint apuntando a `https://tu-dominio/api/pago/webhook`,
+   **con la versión de la API de `VERSION_DE_STRIPE`**: los avisos llegan con la del
+   endpoint, y con otra las facturas no encontrarían su suscripción. Si llega uno con
+   otra versión, el registro lo dice.
+2. Suscríbelo a diez avisos, y a ninguno más:
+   - el pago de entrada: `checkout.session.completed`,
+     `checkout.session.async_payment_succeeded` y
+     `checkout.session.async_payment_failed`;
+   - la suscripción y sus facturas: `customer.subscription.updated`,
+     `customer.subscription.deleted`, `invoice.paid` e `invoice.payment_failed`;
+   - el riesgo: `charge.refunded`, `charge.dispute.created` y
+     `radar.early_fraud_warning.created`.
 3. Copia su secreto de firma en `STRIPE_WEBHOOK_SECRET`.
 4. En el portal de cliente de Stripe, activa **cambiar de plan** con los cuatro
    precios. Pasar de un plan de pago a otro —y de mensual a anual— va por ahí y no
@@ -620,6 +638,19 @@ Qué hace con cada aviso:
   no estaba configurado para acabar en `unpaid`. Pasada la semana, la cuenta se lee
   como gratis; en cuanto Stripe cobra, vuelve. Si Stripe no contesta, 500 y lo
   repite.
+- **Facturas** (`invoice.paid`, `invoice.payment_failed`) y **el pago que tardaba y
+  no entró** (`async_payment_failed`): por el mismo camino que la suscripción. De la
+  factura se lee `parent.subscription_details.subscription`, nunca sus metadatos.
+- **Correo a quien paga** con `invoice.payment_failed` o el paso a `past_due`, si
+  Stripe dice `past_due`: los días de gracia que quedan y dónde cambiar la tarjeta.
+  Uno por aviso y uno por día (`avisos_de_cobro`); sin proveedor de correo no sale y
+  no rompe nada.
+- **Reembolso, disputa y aviso de fraude**: sube del cargo a su factura, su
+  suscripción y su cuenta, lo escribe en el registro con identificadores y **no toca
+  el plan**, que está por decidir
+  ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
+  Buscar `[cobro] charge.` en el registro es la lista de lo que hay que mirar en el
+  panel.
 
 Los dos de la suscripción se aplican **a quien la tenga guardada**, no a quien digan
 los metadatos. Así funciona la baja —que llega con la suscripción y no con la

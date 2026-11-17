@@ -1,5 +1,5 @@
 /**
- * Las dieciocho tablas. No hay más: once de las cuentas y siete del modo clase.
+ * Las diecinueve tablas. No hay más: doce de las cuentas y siete del modo clase.
  *
  * Antes de esto la aplicación no tenía base de datos, y sigue sin necesitarla
  * para casi nada: el afinador, la rueda, el mástil, el metrónomo y la grabación
@@ -7,8 +7,8 @@
  * navegador: saber quién eres, qué plan tienes, cuántas llamadas al modelo
  * llevas hoy —y cuánto se ha gastado entre todos—, las canciones que has
  * guardado, cuántas peticiones seguidas lleva una dirección —desde que puede
- * haber más de un servidor— y los vales para recuperar una contraseña olvidada o
- * confirmar el correo.
+ * haber más de un servidor—, los vales para recuperar una contraseña olvidada o
+ * confirmar el correo, y a quién se ha avisado ya de que su cobro ha fallado.
  *
  * **El modo clase** (al final del fichero) guarda las clases de un profesor, sus
  * alumnos —sin correo, sin edad y sin nombre real—, su avance, cuándo terminaron
@@ -33,6 +33,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -260,6 +261,38 @@ export const passwordResets = pgTable(
   },
   // Se buscan siempre los de una cuenta al invalidar los anteriores.
   (table) => [index('password_resets_user_idx').on(table.userId)],
+);
+
+/**
+ * Los avisos de cobro fallido que ya han salido: uno por aviso de Stripe y
+ * **uno por cuenta y día**.
+ *
+ * Existe porque Stripe repite. Reintenta durante días un aviso que no se contestó
+ * 2xx, y cada reintento del cobro de una factura es un aviso nuevo; un paso a
+ * `past_due` llega además con su `customer.subscription.updated`. Sin esto, una
+ * tarjeta caducada eran tres o cuatro correos iguales el mismo día.
+ *
+ * Las dos reglas son dos restricciones de la tabla, y apuntar el aviso es un
+ * `insert … on conflict do nothing`: si no inserta, ya se avisó. Una sentencia y
+ * no «mirar y luego escribir», que con dos avisos a la vez —Stripe los manda en
+ * paralelo— dejaba pasar los dos.
+ *
+ * Se guarda el identificador del aviso de Stripe (`evt_…`), la cuenta y el día,
+ * y nada más: ni el correo ni lo que decía.
+ */
+export const avisosDeCobro = pgTable(
+  'avisos_de_cobro',
+  {
+    /** El `id` del aviso de Stripe que lo provocó. */
+    evento: text('evento').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** El día, en UTC, en que salió. */
+    dia: date('dia').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique('avisos_de_cobro_cuenta_dia').on(table.userId, table.dia)],
 );
 
 /**

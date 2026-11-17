@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   aiUsage,
   alumnosDeClase,
+  avisosDeCobro,
   avanceDeAlumno,
   clases,
   hitosDeAlumno,
@@ -35,6 +36,7 @@ const COLGADAS = [
   ['passwordResets', passwordResets],
   ['songs', songs],
   ['clases', clases],
+  ['avisosDeCobro', avisosDeCobro],
 ] as const;
 
 describe('lo que cuelga de una cuenta', () => {

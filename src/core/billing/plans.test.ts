@@ -5,6 +5,8 @@ import {
   cheapestPlanWith,
   DEFAULT_PLAN,
   DIAS_DE_GRACIA,
+  diasDeGraciaQueQuedan,
+  finDeLaGracia,
   MESES_GRATIS_AL_AÑO,
   MESES_QUE_SE_PAGAN_AL_AÑO,
   PAID_PLANS,
@@ -208,5 +210,16 @@ describe('el plan con el cobro fallando', () => {
 
   it('una semana, no más', () => {
     expect(DIAS_DE_GRACIA).toBe(7);
+  });
+
+  /** Lo que dice el correo del impago: tiene que ser lo mismo que hace el plan. */
+  it('los días que quedan cuentan hasta donde el plan se conserva', () => {
+    expect(diasDeGraciaQueQuedan(desde, desde)).toBe(DIAS_DE_GRACIA);
+    // Con medio día por delante queda uno, no cero.
+    expect(diasDeGraciaQueQuedan(desde, new Date(desde.getTime() + 6.5 * dia))).toBe(1);
+    const fin = finDeLaGracia(desde);
+    expect(planEnVigor('medio', desde, fin)).toBe('medio');
+    expect(diasDeGraciaQueQuedan(desde, fin)).toBe(0);
+    expect(diasDeGraciaQueQuedan(desde, new Date(fin.getTime() + dia))).toBe(0);
   });
 });

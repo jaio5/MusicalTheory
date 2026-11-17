@@ -78,12 +78,13 @@ El orden es el de dependencia: lo de arriba cambia lo que hay que escribir abajo
 
 **Qué hace el código hoy:**
 
-- `src/server/billing/stripe.ts:335-358` crea la sesión de Checkout **sin
-  `managed_payments[enabled]`**. Con lo que dice la documentación de Stripe, **la venta
-  no iría por Managed Payments y el vendedor sería el titular**, con el IVA de cada
-  país a su cargo. `docs/PARA-PUBLICAR.md` decía «si lo pide, es un parámetro»; lo
-  pide. No se manda cabecera `Stripe-Version`: qué versión usa depende de la cuenta
-  (sin comprobar).
+- **Desde el 17 de noviembre de 2026**, `src/server/billing/stripe.ts` crea la sesión
+  de Checkout **con `managed_payments[enabled]=true`** y todas las peticiones llevan
+  la cabecera `Stripe-Version: 2026-10-28.endive`
+  ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
+  Antes no mandaba ninguna de las dos, y la venta no habría ido por Managed Payments.
+  **Que Stripe la acepte no se ha visto**: pide la cuenta aprobada. Los números de
+  línea de `stripe.ts` que cita este documento son de antes de ese cambio.
 - Nada en la aplicación nombra a Link ni a Stripe como vendedora: ni la ventana de
   pago (`src/features/account/Checkout.tsx:228-234`), ni las condiciones, ni la
   política de privacidad.

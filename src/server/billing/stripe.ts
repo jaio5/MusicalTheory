@@ -30,6 +30,23 @@ import type { Billing, StartResult } from './port';
 const API = 'https://api.stripe.com/v1';
 
 /**
+ * La versión de la API de Stripe con la que se habla, **fijada**.
+ *
+ * Sin la cabecera `Stripe-Version`, Stripe contesta con la versión por defecto de
+ * la cuenta, que es la del día en que se abrió y se cambia desde el panel. Y la
+ * forma de los objetos depende de ella: desde `2025-03-31.basil` la factura ya no
+ * trae `subscription` sino `parent.subscription_details.subscription`, y el cargo
+ * ya no trae `invoice`. Lo que lee el webhook está escrito para esta versión; con
+ * otra, los avisos de factura no encontrarían su suscripción y se ignorarían sin
+ * decir nada.
+ *
+ * **El endpoint del webhook tiene que crearse con esta misma versión**: los
+ * avisos llegan con la del endpoint, no con la de las peticiones. Si llega uno con
+ * otra, el webhook lo escribe en el registro (`docs/DESPLIEGUE.md`).
+ */
+export const VERSION_DE_STRIPE = '2026-10-28.endive';
+
+/**
  * Qué precio de Stripe corresponde a cada plan y cada periodo.
  *
  * Los identificadores viven en el entorno y no en el código: son distintos en la
@@ -146,6 +163,7 @@ async function stripeIrY(url: string, init: RequestInit): Promise<Contestado | n
         // Sin clave se manda vacía y Stripe contesta 401, que es «no se ha podido»:
         // le pasa al webhook, que puede tener su secreto sin tener la clave.
         Authorization: `Bearer ${process.env['STRIPE_SECRET_KEY'] ?? ''}`,
+        'Stripe-Version': VERSION_DE_STRIPE,
         ...init.headers,
       },
     });
@@ -231,6 +249,128 @@ export async function suscripcionEnStripe(id: string): Promise<SuscripcionEnStri
   const precio = primerElemento((respuesta as Contestado).body)?.['price'] as
     { id?: unknown } | undefined;
   return { kind: 'viva', status, plan: planOfPrice(precio?.id) };
+}
+
+/** Un objeto de una lista de Stripe, o nada. */
+function objeto(valor: unknown): Record<string, unknown> | null {
+  return typeof valor === 'object' && valor !== null ? (valor as Record<string, unknown>) : null;
+}
+
+function cadena(valor: unknown): string | null {
+  return typeof valor === 'string' && valor !== '' ? valor : null;
+}
+
+/**
+ * El `PaymentIntent` de un cargo, preguntándole a Stripe por el cargo.
+ *
+ * Lo pide una disputa o un aviso de fraude que llegan sin `payment_intent`, que
+ * Stripe documenta como nulable. Nulo es que el cargo no tiene: un cargo directo
+ * antiguo, que no sale de ninguna factura.
+ */
+export async function pagoDeUnCargo(
+  chargeId: string,
+): Promise<
+  { readonly kind: 'ok'; readonly paymentIntent: string | null } | { readonly kind: 'no-se-sabe' }
+> {
+  const respuesta = await stripeGet(`/charges/${encodeURIComponent(chargeId)}`);
+  if (!bien(respuesta)) {
+    return { kind: 'no-se-sabe' };
+  }
+  return { kind: 'ok', paymentIntent: cadena(respuesta.body['payment_intent']) };
+}
+
+/** Lo que se encuentra subiendo de un pago a sus facturas: suscripciones y clientes. */
+export type DeUnPago =
+  | {
+      readonly kind: 'ok';
+      readonly suscripciones: readonly string[];
+      readonly clientes: readonly string[];
+    }
+  | { readonly kind: 'no-se-sabe' };
+
+/**
+ * Cuántas páginas de cien pagos se recorren como mucho.
+ *
+ * Un `PaymentIntent` de esta aplicación paga una factura; Stripe dice que puede
+ * pagar varias, y por eso se pagina. El tope es para que una respuesta rara con
+ * `has_more` siempre a `true` no deje el webhook dando vueltas.
+ */
+const PAGINAS_DE_PAGOS = 5;
+
+/**
+ * Las suscripciones —y los clientes— que paga un `PaymentIntent`, por el camino
+ * que documenta Stripe para la versión fijada (`billing/subscriptions/webhooks`,
+ * «Handle refund, dispute, and early fraud warning events»):
+ *
+ * 1. Los pagos de factura de ese `PaymentIntent` ya cobrados:
+ *    `GET /v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=…&status=paid`,
+ *    paginando mientras `has_more`.
+ * 2. Cada factura (`invoice`), y de ella, si `parent.type` es
+ *    `subscription_details`, `parent.subscription_details.subscription`. Y su
+ *    `customer`.
+ *
+ * **No se mira ningún metadato**, que es lo que pide la guía de Stripe: los
+ * metadatos los escribe quien crea el objeto y no todos los objetos los heredan;
+ * el grafo lo escribe Stripe. Cualquier respuesta que no sea un sí es
+ * `no-se-sabe`, y el webhook pide que se lo repitan.
+ */
+export async function suscripcionesDeUnPago(paymentIntent: string): Promise<DeUnPago> {
+  const facturas: string[] = [];
+  let despues: string | null = null;
+  for (let pagina = 0; pagina < PAGINAS_DE_PAGOS; pagina += 1) {
+    const consulta = new URLSearchParams({
+      'payment[type]': 'payment_intent',
+      'payment[payment_intent]': paymentIntent,
+      status: 'paid',
+      limit: '100',
+      ...(despues === null ? {} : { starting_after: despues }),
+    });
+    const lista = await stripeGet(`/invoice_payments?${consulta.toString()}`);
+    const datos = bien(lista) ? lista.body['data'] : undefined;
+    if (!Array.isArray(datos)) {
+      return { kind: 'no-se-sabe' };
+    }
+    const pagos = datos.map(objeto).filter((p) => p !== null);
+    facturas.push(...pagos.map((p) => cadena(p['invoice'])).filter((f) => f !== null));
+    despues = cadena(pagos.at(-1)?.['id']);
+    if ((lista as Contestado).body['has_more'] !== true || despues === null) {
+      break;
+    }
+  }
+
+  const suscripciones = new Set<string>();
+  const clientes = new Set<string>();
+  for (const factura of new Set(facturas)) {
+    const leida = await stripeGet(`/invoices/${encodeURIComponent(factura)}`);
+    if (!bien(leida)) {
+      return { kind: 'no-se-sabe' };
+    }
+    const cliente = cadena(leida.body['customer']);
+    if (cliente !== null) {
+      clientes.add(cliente);
+    }
+    const suscripcion = suscripcionDeLaFactura(leida.body);
+    if (suscripcion !== null) {
+      suscripciones.add(suscripcion);
+    }
+  }
+  return { kind: 'ok', suscripciones: [...suscripciones], clientes: [...clientes] };
+}
+
+/**
+ * La suscripción de una factura, con la forma de la versión fijada: en
+ * `parent.subscription_details.subscription`, y solo si `parent.type` es
+ * `subscription_details`. Una factura suelta —hecha a mano en el panel— no tiene.
+ *
+ * La usa también el webhook con la factura que traen `invoice.paid` e
+ * `invoice.payment_failed`.
+ */
+export function suscripcionDeLaFactura(factura: unknown): string | null {
+  const padre = objeto(objeto(factura)?.['parent']);
+  if (padre?.['type'] !== 'subscription_details') {
+    return null;
+  }
+  return cadena(objeto(padre['subscription_details'])?.['subscription']);
 }
 
 /**
@@ -334,6 +474,13 @@ export const StripeBilling: Billing = {
 
     const session = await stripeFetch('/checkout/sessions', {
       mode: 'subscription',
+      // **Stripe como vendedora oficial** (adr/0105): sin esto la venta es nuestra
+      // y el IVA de cada país también. Es lo que pide su guía
+      // (`payments/managed-payments/update-checkout`), con una versión de la API
+      // `2025-03-31.basil` o posterior, que es la fijada en `VERSION_DE_STRIPE`. Y
+      // con él no caben `automatic_tax`, `tax_id_collection`,
+      // `payment_method_types` ni `customer_update`: aquí no va ninguno.
+      'managed_payments[enabled]': 'true',
       'line_items[0][price]': price,
       'line_items[0][quantity]': '1',
       // El cliente de antes si lo hay, para que el portal enseñe todas sus

@@ -522,8 +522,8 @@ pierde nada, y salir tampoco borra nada: el avance local se queda donde está.
 
 ## Qué se guarda de quien entra
 
-Lo de las cuentas está en ocho tablas, la analítica en tres más y el modo clase en
-otras siete: dieciocho en total (`src/server/db/schema.ts`):
+Lo de las cuentas está en nueve tablas, la analítica en tres más y el modo clase en
+otras siete: diecinueve en total (`src/server/db/schema.ts`):
 
 - **`users`**: correo en minúsculas, nombre si lo ha dicho, la contraseña cifrada,
   el plan, **cuándo declaró tener 14 años o más** —nulo en las cuentas de antes de
@@ -558,6 +558,10 @@ otras siete: dieciocho en total (`src/server/db/schema.ts`):
   [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md) también el **capo** de
   la canción y, en cada nota del punteo, la **cuerda** si quien toca eligió una:
   son números y no cambian lo que se guarda de ti.
+- **`avisos_de_cobro`**: cada correo de cobro fallido que se te ha mandado, con el
+  identificador del aviso de Stripe que lo provocó (`evt_…`) y el día. Ni el correo
+  ni lo que decía: está para no mandarte el mismo dos veces
+  ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
 
 Y la analítica ([adr/0110](./adr/0110-contar-sin-seguir.md)), que no es de la
 cuenta sino de cómo se usa la aplicación:
@@ -659,6 +663,33 @@ se lee como gratis; en cuanto Stripe cobra, vuelve. **Y los avisos de la suscrip
 no se creen**: el webhook le pregunta a Stripe cómo está ahora, igual que con los
 pagos, porque un `active` reintentado días después del `unpaid` devolvía el plan.
 
+**Y a quien paga se le escribe** cuando el cobro falla (`invoice.payment_failed`, o el
+paso a `past_due`): que no ha entrado, cuántos días de gracia le quedan y hasta qué
+día, y que la tarjeta se cambia en «Cuenta» → «Tarjeta y facturas», que abre el portal
+de Stripe. No se manda el enlace del portal, que caduca en minutos. **Un correo por
+aviso de Stripe y ninguno repetido el mismo día**: un aviso que Stripe reintenta, o el
+fallo y el paso a `past_due` juntos, son un correo (`server/billing/aviso-de-impago.ts`).
+Sin proveedor de correo no se manda nada y el webhook contesta igual.
+
+Qué hace el webhook con cada aviso (`app/api/pago/webhook/route.ts`,
+[adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
+Todos buscan la cuenta por **lo que Stripe dice de sus objetos** —la suscripción o el
+cliente guardados en la cuenta—, nunca por los metadatos del aviso; el pago de entrada
+es la excepción, porque es el que los vincula:
+
+| Aviso                                      | Qué hace con el plan                                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `checkout.session.completed`               | Si el dinero ha entrado, vincula la suscripción y da el plan de su precio de hoy                              |
+| `checkout.session.async_payment_succeeded` | Lo mismo, cuando el pago tardaba                                                                              |
+| `checkout.session.async_payment_failed`    | Lo que diga Stripe hoy de su suscripción; casi siempre nadie la tiene, porque no se llegó a dar el plan       |
+| `customer.subscription.updated`            | Lo que diga Stripe hoy; si es el paso a `past_due`, además el correo                                          |
+| `customer.subscription.deleted`            | Gratis, y se suelta la suscripción                                                                            |
+| `invoice.paid`                             | Lo que diga Stripe hoy: si está `active`, el plan de su precio, y se acaba la gracia                          |
+| `invoice.payment_failed`                   | Lo que diga Stripe hoy: si está `past_due`, empieza la gracia y se escribe a quien paga                       |
+| `charge.refunded`                          | **Nada.** Sube del cargo a la factura, la suscripción y la cuenta, y lo escribe en el registro                |
+| `charge.dispute.created`                   | **Nada**, igual. Qué hacer con el plan en una disputa, un reembolso o un aviso de fraude está **por decidir** |
+| `radar.early_fraud_warning.created`        | **Nada**, igual                                                                                               |
+
 **La pasarela será Stripe, como vendedora oficial** (Managed Payments): cobra el IVA
 de cada país de la Unión y de Latinoamérica y lo declara ella, que es lo que una
 persona sola no puede hacer en treinta países. Por qué Stripe y no Paddle, y por qué
@@ -697,7 +728,7 @@ de avances, la cola de repaso, el punto de partida, las tarjetas de plan y la ve
 de pago tienen tests.
 
 **El camino con base de datos de verdad ya está andado**, con el Postgres de
-`compose.yml` (1 de agosto de 2026): se crean las tablas de entonces (hoy son dieciocho, con las del modo clase), se registra una cuenta
+`compose.yml` (1 de agosto de 2026): se crean las tablas de entonces (hoy son diecinueve, con las del modo clase), se registra una cuenta
 —y el correo se normaliza, y el repetido da 409—, se entra y se rechaza la contraseña
 equivocada, se cambia el nombre y la contraseña —y con la vieja ya no se entra—, se
 sube de plan, el avance se fusiona sin perder nada al mandar menos del que hay, y el

@@ -563,3 +563,65 @@ describe('lo que llega de fuera sin forma', () => {
     expect(await users.setPlan('00000000-0000-4000-8000-000000000000', 'basico')).toBe('no-existe');
   });
 });
+
+/**
+ * **A quién escribir y de quién es un cargo** (adr/0118). Las dos por lo que la
+ * cuenta tiene guardado de Stripe, nunca por el correo del cliente de Stripe ni
+ * por metadatos.
+ */
+describe('las cuentas de un cobro', () => {
+  const pago = { plan: 'medio' as const, customerId: 'cus_1', subscriptionId: 'sub_1' };
+
+  it('quien paga una suscripción, con desde cuándo falla', async () => {
+    const user = await crear();
+    await users.vincularSuscripcion(user.id, pago);
+
+    expect(await users.quienPagaLaSuscripcion('sub_1')).toEqual({
+      userId: user.id,
+      email: 'a@b.c',
+      impagadaDesde: null,
+    });
+    const desde = new Date('2026-11-01T10:00:00Z');
+    await users.marcarImpago('sub_1', desde);
+    expect(await users.quienPagaLaSuscripcion('sub_1')).toMatchObject({ impagadaDesde: desde });
+    expect(await users.quienPagaLaSuscripcion('sub_otra')).toBe('no-existe');
+  });
+
+  it('las cuentas de un cargo, por la suscripción o por el cliente que se queda', async () => {
+    const una = await crear('una@b.c');
+    const otra = await crear('otra@b.c');
+    await users.vincularSuscripcion(una.id, pago);
+    // `otra` se dio de baja: la suscripción se soltó y el cliente se quedó.
+    await users.vincularSuscripcion(otra.id, {
+      ...pago,
+      customerId: 'cus_2',
+      subscriptionId: 'sub_2',
+    });
+    await users.soltarSuscripcion(otra.id);
+
+    expect(await users.cuentasDeStripe(['sub_1'], [])).toEqual([una.id]);
+    expect(await users.cuentasDeStripe(['sub_2'], ['cus_2'])).toEqual([otra.id]);
+    expect(await users.cuentasDeStripe([], [])).toEqual([]);
+    expect(await users.cuentasDeStripe(['sub_nadie'], ['cus_nadie'])).toEqual([]);
+  });
+
+  it('sin base o con la base rota, error y no una lista vacía', async () => {
+    // Una lista vacía sería «no es de nadie», y el registro lo daría por bueno.
+    await base.ejecutar('alter table users rename to users_escondida');
+    try {
+      expect(await users.quienPagaLaSuscripcion('sub_1')).toBe('error');
+      expect(await users.cuentasDeStripe(['sub_1'], [])).toBe('error');
+    } finally {
+      await base.ejecutar('alter table users_escondida rename to users');
+    }
+
+    const url = process.env['DATABASE_URL'];
+    delete process.env['DATABASE_URL'];
+    try {
+      expect(await users.quienPagaLaSuscripcion('sub_1')).toBe('error');
+      expect(await users.cuentasDeStripe(['sub_1'], [])).toBe('error');
+    } finally {
+      process.env['DATABASE_URL'] = url;
+    }
+  });
+});

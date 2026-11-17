@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { DIAS_DE_GRACIA } from '@core/billing';
 import { levantarBaseDePrueba, type BaseDePrueba } from '@server/db/para-tests';
+import type { Mail } from '@server/mail/port';
 import type * as Users from '@server/users';
 
 /**
@@ -23,6 +24,19 @@ import type * as Users from '@server/users';
  */
 
 const SECRETO = 'whsec_de_pruebas';
+
+/** El correo que habría salido. */
+const enviados: Mail[] = [];
+vi.mock('@server/mail', () => ({
+  mailer: () => ({
+    name: 'correo de pruebas',
+    sends: true,
+    send: async (mail: Mail) => {
+      enviados.push(mail);
+      return true;
+    },
+  }),
+}));
 
 let base: BaseDePrueba;
 let users: typeof Users;
@@ -45,8 +59,18 @@ function suscripcion(id: string, status: string) {
   };
 }
 
-function aviso(type: string, object: Record<string, unknown>): Request {
-  const body = JSON.stringify({ id: 'evt_1', object: 'event', type, data: { object } });
+function aviso(
+  type: string,
+  object: Record<string, unknown>,
+  extra: { id?: string; previous_attributes?: Record<string, unknown> } = {},
+): Request {
+  const { id = 'evt_1', previous_attributes } = extra;
+  const body = JSON.stringify({
+    id,
+    object: 'event',
+    type,
+    data: { object, ...(previous_attributes === undefined ? {} : { previous_attributes }) },
+  });
   const t = Math.floor(Date.now() / 1000);
   const v1 = createHmac('sha256', SECRETO).update(`${t}.${body}`).digest('hex');
   return new Request('http://x/api/pago/webhook', {
@@ -92,6 +116,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await base.limpiar();
+  enviados.length = 0;
   process.env['STRIPE_WEBHOOK_SECRET'] = SECRETO;
   process.env['STRIPE_SECRET_KEY'] = 'sk_test_loquesea';
   process.env['STRIPE_PRICE_BASICO'] = 'price_basico';
@@ -255,5 +280,56 @@ describe('lo que diga Stripe hoy, y no el aviso', () => {
     enStripe.set('sub_1', 'active');
     await POST(aviso('customer.subscription.updated', suscripcion('sub_1', 'active')));
     expect((await users.findUserById(userId))?.plan).toBe('medio');
+  });
+});
+
+/**
+ * **El cobro que falla, de punta a punta** (adr/0118): la factura, el correo a
+ * quien paga y que repetirse no repite nada. Con la firma, la base y la tabla de
+ * avisos de verdad; el correo y Stripe, de mentira.
+ */
+describe('el cobro de una renovación falla', () => {
+  /** Una factura de renovación de `sub_1`, con la forma de la versión fijada. */
+  const factura = (status: string) => ({
+    id: 'in_1',
+    object: 'invoice',
+    customer: 'cus_1',
+    status,
+    billing_reason: 'subscription_cycle',
+    parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_1' } },
+  });
+
+  it('un correo aunque el fallo llegue dos veces y el paso a past_due también', async () => {
+    const userId = await cuenta();
+    enStripe.set('sub_1', 'active');
+    await POST(pagado(userId, 'sub_1'));
+
+    enStripe.set('sub_1', 'past_due');
+    const fallo = () => aviso('invoice.payment_failed', factura('open'), { id: 'evt_fallo' });
+    expect((await POST(fallo())).status).toBe(200);
+    // Stripe lo repite —una entrega que no vio contestada—, y llega el cambio de estado.
+    expect((await POST(fallo())).status).toBe(200);
+    const paso = await POST(
+      aviso('customer.subscription.updated', suscripcion('sub_1', 'past_due'), {
+        id: 'evt_paso',
+        previous_attributes: { status: 'active' },
+      }),
+    );
+
+    expect(await paso.json()).toMatchObject({ aviso: 'ya-avisado' });
+    expect(enviados).toHaveLength(1);
+    expect(enviados[0]?.to).toBe('a@b.c');
+    expect(enviados[0]?.text).toContain(`${DIAS_DE_GRACIA} días más`);
+    // El plan se conserva durante la gracia.
+    expect((await users.findUserById(userId))?.plan).toBe('medio');
+
+    // Se cambia la tarjeta, se cobra, y la gracia se acaba.
+    enStripe.set('sub_1', 'active');
+    expect((await POST(aviso('invoice.paid', factura('paid'), { id: 'evt_pagada' }))).status).toBe(
+      200,
+    );
+    expect((await users.quienPagaLaSuscripcion('sub_1')) as object).toMatchObject({
+      impagadaDesde: null,
+    });
   });
 });

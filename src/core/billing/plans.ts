@@ -269,6 +269,30 @@ export function planEnVigor(
   if (impagadaDesde === null) {
     return plan;
   }
-  const plazo = impagadaDesde.getTime() + DIAS_DE_GRACIA * 24 * 60 * 60 * 1000;
-  return ahora.getTime() > plazo ? DEFAULT_PLAN : plan;
+  return ahora.getTime() > finDeLaGracia(impagadaDesde).getTime() ? DEFAULT_PLAN : plan;
+}
+
+const UN_DIA_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * El último instante en el que se conserva el plan con el cobro fallando.
+ *
+ * Una función y no la cuenta escrita en cada sitio: la usan `planEnVigor`, que
+ * decide el plan, y el correo que avisa del impago, que dice hasta cuándo. Si
+ * cada uno contara por su lado, el correo podría prometer un día que el plan no
+ * cumple.
+ */
+export function finDeLaGracia(impagadaDesde: Date): Date {
+  return new Date(impagadaDesde.getTime() + DIAS_DE_GRACIA * UN_DIA_MS);
+}
+
+/**
+ * Cuántos días de gracia le quedan, redondeando hacia arriba, y cero si ya no.
+ *
+ * Hacia arriba porque es lo que se le dice a una persona: con medio día por
+ * delante «te queda un día» es verdad y «te quedan cero» no lo es.
+ */
+export function diasDeGraciaQueQuedan(impagadaDesde: Date, ahora: Date = new Date()): number {
+  const queda = finDeLaGracia(impagadaDesde).getTime() - ahora.getTime();
+  return queda <= 0 ? 0 : Math.ceil(queda / UN_DIA_MS);
 }

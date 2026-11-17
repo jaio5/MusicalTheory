@@ -16,8 +16,12 @@
  * objeto cambia espacios y orden de claves. Es el fallo clásico de esta
  * integración.
  *
- * Cuatro avisos, con los nombres y campos de la documentación de Stripe
- * (`billing/subscriptions/webhooks`, `api/checkout/sessions/object`):
+ * Diez avisos, con los nombres y campos de la documentación de Stripe para la
+ * versión fijada (`VERSION_DE_STRIPE`; `billing/subscriptions/webhooks`,
+ * `api/checkout/sessions/object`, `api/invoices/object`), en tres grupos
+ * (adr/0118):
+ *
+ * **El pago de entrada.**
  *
  * - `checkout.session.completed`: se ha pagado. Trae `client_reference_id`,
  *   `customer`, `subscription` —identificadores, sin expandir—, `payment_status` y
@@ -25,16 +29,36 @@
  *   piden, así que el plan sale de los metadatos que escribimos al crear la
  *   sesión, junto con el precio de ese mismo plan.
  * - `checkout.session.async_payment_succeeded`: lo mismo, cuando el pago tardó.
+ * - `checkout.session.async_payment_failed`: el pago que tardaba no ha entrado.
+ *   Como nunca se dio el plan —`payment_status` era `unpaid`—, casi siempre no
+ *   encuentra a nadie; si la suscripción estuviera guardada, se le aplica lo que
+ *   diga Stripe de ella hoy.
+ *
+ * **La suscripción y sus facturas.** De todos se usa solo **qué suscripción es**:
+ * el estado y el precio se le preguntan a Stripe (`alCambiar`, adr/0114), porque
+ * el aviso dice cómo estaba al mandarse y puede llegar días tarde.
+ *
  * - `customer.subscription.updated`: cambio de precio, de estado o renovación.
  * - `customer.subscription.deleted`: se acabó.
+ * - `invoice.paid`: se ha cobrado una factura. Es lo que pide la guía de Stripe:
+ *   al llegar, preguntar por la suscripción y dar el plan si está `active`. Acaba
+ *   el plazo de gracia.
+ * - `invoice.payment_failed`: un cobro ha fallado. Si Stripe dice `past_due`,
+ *   empieza la gracia y **se le escribe a quien paga** (`avisarDelImpago`).
  *
- * De los dos últimos solo se usa **qué suscripción es**: el estado y el precio se
- * le preguntan a Stripe (`alCambiar`, adr/0114), porque el aviso dice cómo estaba
- * al mandarse y puede llegar días tarde.
+ * La suscripción de una factura está en `parent.subscription_details.subscription`
+ * (`suscripcionDeLaFactura`), no en `metadata`.
  *
- * Es idempotente sin llevar registro de eventos vistos, porque lo único que hace
- * es poner un plan: ponerlo dos veces deja lo mismo. Stripe reintenta los
- * webhooks que no contesta 2xx, así que esto pasa de verdad.
+ * **El riesgo**: `charge.refunded`, `charge.dispute.created` y
+ * `radar.early_fraud_warning.created`. Se sube del cargo a su factura y de ahí a la
+ * suscripción y a la cuenta (`suscripcionesDeUnPago`), se escribe en el registro y
+ * **no se toca el plan**: qué hacer con él tiene alternativas y está por decidir
+ * (adr/0118).
+ *
+ * Es idempotente: lo que hace con el plan es ponerlo, y ponerlo dos veces deja lo
+ * mismo; lo único que no lo sería, el correo, se apunta por el `id` del aviso
+ * (`avisos_de_cobro`). Stripe reintenta los webhooks que no contesta 2xx, así que
+ * esto pasa de verdad.
  *
  * **El orden, que Stripe no garantiza, no se le deja al aviso.** Los de la
  * suscripción se aplican a quien la tenga guardada, y una que ya se soltó no
@@ -55,10 +79,19 @@ import { NextResponse } from 'next/server';
 
 import { DIAS_DE_GRACIA, planOf, type PlanId } from '@core/billing';
 import { accesoDe } from '@server/billing';
-import { cancelarEnStripe, suscripcionEnStripe } from '@server/billing/stripe';
+import { avisarDelImpago } from '@server/billing/aviso-de-impago';
+import {
+  cancelarEnStripe,
+  pagoDeUnCargo,
+  suscripcionDeLaFactura,
+  suscripcionEnStripe,
+  suscripcionesDeUnPago,
+  VERSION_DE_STRIPE,
+} from '@server/billing/stripe';
 import { verifyStripeSignature } from '@server/billing/stripe-signature';
 import { textoAcotado } from '@server/request-body';
 import {
+  cuentasDeStripe,
   marcarImpago,
   planDeSuscripcion,
   vincularSuscripcion,
@@ -70,8 +103,14 @@ export const runtime = 'nodejs';
 /** Los avisos que nos importan. Todo lo demás se acepta y se ignora. */
 const PAGADO = 'checkout.session.completed';
 const PAGADO_MAS_TARDE = 'checkout.session.async_payment_succeeded';
+const PAGO_TARDIO_FALLIDO = 'checkout.session.async_payment_failed';
 const CAMBIADA = 'customer.subscription.updated';
 const BORRADA = 'customer.subscription.deleted';
+const FACTURA_COBRADA = 'invoice.paid';
+const FACTURA_FALLIDA = 'invoice.payment_failed';
+const REEMBOLSADO = 'charge.refunded';
+const DISPUTADO = 'charge.dispute.created';
+const AVISO_DE_FRAUDE = 'radar.early_fraud_warning.created';
 
 function get(value: unknown, ...path: readonly string[]): unknown {
   let actual = value;
@@ -260,12 +299,16 @@ async function conOtraGuardada(
  *   encuentre a su dueño.
  * - **`past_due`**: empieza el plazo de gracia (`marcarImpago`), y pasado
  *   `DIAS_DE_GRACIA` la cuenta se lee como gratis. Antes conservaba el plan sin
- *   plazo, y dependía de cómo estuviera configurado Stripe.
+ *   plazo, y dependía de cómo estuviera configurado Stripe. Con `avisarCon` —el
+ *   `id` del aviso que lo provoca— **se le escribe a quien paga**, una vez por
+ *   aviso y una por día. Lo que pase con el correo no cambia la respuesta.
  * - **`active` o `trialing`**: el plan de su precio de hoy, y se acaba la gracia.
  * - **No se sabe**: 500, y Stripe lo reintenta.
+ *
+ * Recibe el identificador de la suscripción y no el aviso, porque llega de cinco
+ * avisos distintos y cada uno la lleva en otro sitio.
  */
-async function alCambiar(subscription: unknown): Promise<NextResponse> {
-  const id = texto(get(subscription, 'id'));
+async function alCambiar(id: string | null, avisarCon: string | null): Promise<NextResponse> {
   if (id === null) {
     return NextResponse.json({ ignorado: 'sin suscripción' });
   }
@@ -288,15 +331,103 @@ async function alCambiar(subscription: unknown): Promise<NextResponse> {
       return NextResponse.json({ ignorado: `estado ${ahora.status}` });
     }
     const marcada = await marcarImpago(id, new Date());
-    return marcada === 'ok'
-      ? NextResponse.json({ ok: true, gracia: DIAS_DE_GRACIA })
-      : respuestaDe(marcada, 'gratis');
+    if (marcada !== 'ok') {
+      return respuestaDe(marcada, 'gratis');
+    }
+    if (avisarCon === null) {
+      return NextResponse.json({ ok: true, gracia: DIAS_DE_GRACIA });
+    }
+    const aviso = await avisarDelImpago({ evento: avisarCon, subscriptionId: id });
+    return NextResponse.json({ ok: true, gracia: DIAS_DE_GRACIA, aviso });
   }
 
   if (ahora.plan === null) {
     return NextResponse.json({ ignorado: 'precio que no es de ningún plan' });
   }
   return respuestaDe(await planDeSuscripcion(id, ahora.plan, { soltar: false }), ahora.plan);
+}
+
+/**
+ * Si un `customer.subscription.updated` es **el paso** a `past_due`, y no otro
+ * cambio de una que ya lo estaba.
+ *
+ * Stripe pone en `data.previous_attributes` los campos que han cambiado con su
+ * valor de antes: si trae `status`, el estado ha cambiado. Sin esto, cada cambio
+ * de una suscripción que sigue impagada era un correo. Que **ahora** esté en
+ * `past_due` no se lee de aquí: lo dice Stripe en `alCambiar`.
+ */
+function pasaAImpagada(event: unknown): boolean {
+  const antes = get(event, 'data', 'previous_attributes', 'status');
+  return typeof antes === 'string' && antes !== 'past_due';
+}
+
+/**
+ * Un reembolso, una disputa o un aviso de fraude: **se registra y no se toca el
+ * plan.**
+ *
+ * Qué conviene hacer con el plan —bajarlo ya, esperar a que la disputa se
+ * resuelva, o nada— tiene alternativas de verdad y está por decidir (adr/0118).
+ * Mientras, el aviso se reconoce con 200 y queda en el registro con lo que hace
+ * falta para actuar a mano desde el panel de Stripe: qué aviso, qué cargo, qué
+ * suscripción y qué cuenta. Identificadores y nada más.
+ *
+ * La cuenta se busca por el grafo de Stripe, como pide su guía para estos tres
+ * avisos: el `PaymentIntent` del objeto —o, si no lo trae, el de su cargo—, sus
+ * pagos de factura, la factura y su suscripción. Si Stripe no contesta, 500: un
+ * registro sin cuenta no serviría para actuar.
+ */
+async function alRiesgo(
+  type: string,
+  eventId: string | null,
+  object: unknown,
+): Promise<NextResponse> {
+  // En el reembolso el objeto es el propio cargo; en los otros dos, lo nombra.
+  const cargo = texto(get(object, type === REEMBOLSADO ? 'id' : 'charge'));
+  let pago = texto(get(object, 'payment_intent'));
+  if (pago === null && type !== REEMBOLSADO && cargo !== null) {
+    const leido = await pagoDeUnCargo(cargo);
+    if (leido.kind === 'no-se-sabe') {
+      return reintentar('no se ha podido consultar');
+    }
+    pago = leido.paymentIntent;
+  }
+
+  let suscripciones: readonly string[] = [];
+  let cuentas: readonly string[] = [];
+  if (pago !== null) {
+    const grafo = await suscripcionesDeUnPago(pago);
+    if (grafo.kind === 'no-se-sabe') {
+      return reintentar('no se ha podido consultar');
+    }
+    const encontradas = await cuentasDeStripe(grafo.suscripciones, grafo.clientes);
+    if (encontradas === 'error') {
+      return reintentar('no se ha podido leer');
+    }
+    suscripciones = grafo.suscripciones;
+    cuentas = encontradas;
+  }
+
+  const lista = (ids: readonly string[]) => (ids.length === 0 ? 'ninguna' : ids.join(', '));
+  console.warn(
+    `[cobro] ${type} ${eventId ?? 'sin id'}: cargo ${cargo ?? 'sin cargo'}, suscripción ${lista(suscripciones)}, cuenta ${lista(cuentas)}. El plan no se ha tocado (adr/0118).`,
+  );
+  return NextResponse.json({ registrado: type, cuentas: cuentas.length });
+}
+
+/**
+ * Si el aviso viene con otra versión de la API que la que se lee, se dice.
+ *
+ * No se rechaza: casi todo lo que se lee es igual en todas. Pero una factura de
+ * antes de `2025-03-31.basil` no trae `parent`, y sus avisos se ignorarían sin
+ * que nadie lo supiera. La versión la pone el endpoint al crearse.
+ */
+function avisarDeLaVersion(event: unknown): void {
+  const version = get(event, 'api_version');
+  if (typeof version === 'string' && version !== VERSION_DE_STRIPE) {
+    console.warn(
+      `[cobro] un aviso llega con la versión ${version.slice(0, 40)} de la API y se lee con ${VERSION_DE_STRIPE}: el endpoint del webhook tiene que usar la misma (docs/DESPLIEGUE.md).`,
+    );
+  }
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -333,18 +464,33 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'cuerpo' }, { status: 400 });
   }
 
+  avisarDeLaVersion(event);
   const type = get(event, 'type');
   const object = get(event, 'data', 'object');
+  // El `id` del aviso, que Stripe repite igual en cada reintento: es lo que hace
+  // que un aviso que llega dos veces escriba un correo y no dos.
+  const eventId = texto(get(event, 'id'));
 
   switch (type) {
     case PAGADO:
     case PAGADO_MAS_TARDE:
       return alPagar(object);
-    // Los dos por el mismo camino: lo que manda es lo que diga Stripe hoy, no
-    // qué aviso ha llegado.
+    // Todos por el mismo camino: lo que manda es lo que diga Stripe hoy de la
+    // suscripción, no qué aviso ha llegado. Cambia dónde la trae cada uno.
+    case PAGO_TARDIO_FALLIDO:
+      return alCambiar(texto(get(object, 'subscription')), null);
     case CAMBIADA:
+      return alCambiar(texto(get(object, 'id')), pasaAImpagada(event) ? eventId : null);
     case BORRADA:
-      return alCambiar(object);
+      return alCambiar(texto(get(object, 'id')), null);
+    case FACTURA_COBRADA:
+      return alCambiar(suscripcionDeLaFactura(object), null);
+    case FACTURA_FALLIDA:
+      return alCambiar(suscripcionDeLaFactura(object), eventId);
+    case REEMBOLSADO:
+    case DISPUTADO:
+    case AVISO_DE_FRAUDE:
+      return alRiesgo(type, eventId, object);
     default:
       // Todo lo demás se acepta y se ignora. Stripe manda decenas de tipos de
       // evento, y contestar error a los que no nos importan los pone en cola de

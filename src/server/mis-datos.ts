@@ -34,6 +34,7 @@ import {
   aiUsoHeredado,
   alumnosDeClase,
   avanceDeAlumno,
+  avisosDeCobro,
   clases,
   hitosDeAlumno,
   metricasDias,
@@ -160,6 +161,19 @@ export const CADA_TABLA = {
         .from(passwordResets)
         .where(eq(passwordResets.userId, userId))
         .orderBy(passwordResets.createdAt),
+  },
+  avisosDeCobro: {
+    se: 'exporta',
+    como: 'avisosDeCobroFallido',
+    queEs:
+      'Los correos que te mandamos cuando no se pudo cobrar tu plan: qué aviso de Stripe los provocó y qué día salieron. Sirve para no mandarte el mismo dos veces.',
+    sin: [],
+    leer: (base, { userId }) =>
+      base
+        .select()
+        .from(avisosDeCobro)
+        .where(eq(avisosDeCobro.userId, userId))
+        .orderBy(avisosDeCobro.createdAt),
   },
   rateLimits: {
     se: 'exporta',
