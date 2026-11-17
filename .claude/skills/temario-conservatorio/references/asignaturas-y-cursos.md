@@ -72,15 +72,14 @@ sol de Mi2 a Do5, clave de fa de Do2 a Do3).
 
 **Contraste con la aplicación** (revisado el 17-11-2026, adr/0176):
 
-- El compás compuesto y el tresillo (`e3-compuesto`) están ya en 2.º, como en Elda;
-  pero el compás de 1.º (`e1-ritmo`) aún pregunta el 6/8, porque cambiar esa
-  pregunta lo impide el candado del repaso (adr/0173): **pendiente**.
+- El compás compuesto y el tresillo (`e3-compuesto`) están ya en 2.º, como en Elda,
+  y desde la adr/0176 el compás de 1.º (`e1-ritmo`) solo pregunta los simples.
 - Las menores están en 3.º, como en Elda, con la **dórica** al final de su lección,
   explicada como modo. La **mixta** no está: Elda no la define y no hay fuente
   comprobada.
-- Los ornamentos siguen en 2.º de Profesional; Elda los tiene en 1.º de EP
-  (apoyatura, mordente de una y dos notas, grupeto de tres y cuatro notas, trino).
-  Moverlos deja 2.º sin unidad de teoría (adr/0169): **pendiente**.
+- Los ornamentos están en 1.º de EP, como en Elda (apoyatura, mordente de una y
+  dos notas, grupeto de tres y cuatro notas, trino), y 2.º estudia las claves de
+  do en 1.ª y 2.ª y fa en 3.ª con el transporte escrito (adr/0176).
 
 ## Lo que pide la prueba de acceso a 1.º EP (el final del Elemental)
 
@@ -97,13 +96,20 @@ compases hasta dos alteraciones. Es el techo del Elemental en la práctica.
 irregulares, polirritmia y polimetría; intervalos fuera de la tonalidad y música
 atonal; todas las claves y grafías contemporáneas; **dictado a una y dos voces**;
 reconocer cadencias y forma; improvisar sobre esquemas armónicos; ornamentación.
+Es un resumen, no una cita: el anexo I dice «Conocimiento del ámbito sonoro de las
+claves» y «Conocimiento y aplicación de ornamentos adecuándolos a la época de la
+obra interpretada», y no nombra el transporte (releído el 17-11-2026).
 
 **Por programación** (Elda EP 2024-25): 1.º EP: grupos de valoración especial en
 posiciones variadas, ritmos que contradicen el compás, cambios de compás con unidades
 distintas, claves de do en 1.ª, 3.ª y 4.ª, dictados a una y dos voces con distintos
 instrumentos, tríadas de oído, **notas de adorno**, ampliar y reducir intervalos,
-escalas hispano-árabe, oriental y pentáfona y **modos griegos**. 2.º EP: no se
-desglosó; **sin comprobar**.
+escalas hispano-árabe, oriental y pentáfona y **modos griegos**. 2.º EP (págs.
+22–26 del PDF): lectura en **do en 2.ª y fa en 3.ª**, dictados a una y dos voces,
+tríadas y séptima de dominante de oído, profundizar en mordentes, apoyaturas y
+grupetos, notación (evolución, sistemas inglés y alemán), acústica y **serie
+armónica**, y **transposición**: transporte escrito, con cambio de clave (mental),
+instrumentos transpositores y «uso de las diferencias».
 
 ## Armonía, Profesional 3.º y 4.º
 

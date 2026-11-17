@@ -309,7 +309,8 @@ function practica(id: string, title: string, que: QuePractica): PracticaUnit {
  * Lo que faltaba de Lenguaje Musical y de Análisis se escribió en su curso, no
  * rellenando con lo de otro: los intervalos alterados y las claves de do en 3.º,
  * la amalgama, los grupos artificiales y las enarmonías en 4.º, los ornamentos en
- * 2.º del Profesional, las formas en 5.º y el coral y los estilos en 6.º.
+ * 1.º del Profesional y las claves que faltan con el transporte en 2.º (adr/0176),
+ * las formas en 5.º y el coral y los estilos en 6.º.
  *
  * **Cada curso de Lenguaje tiene sus cuatro destrezas**, con una unidad práctica
  * de cada una —leer un ritmo, cantar, el dictado escrito y leer notas deprisa—
@@ -485,7 +486,7 @@ export const COURSES: readonly Course[] = [
     year: 1,
     title: 'Las cadencias y los modos',
     summary:
-      'Cómo se termina una frase y cómo suena cada final, los modos de oído y tocados, y leer, cantar y escribir más deprisa y más lejos.',
+      'Cómo se termina una frase y cómo suena cada final, los modos de oído y tocados, los ornamentos, y leer, cantar y escribir más deprisa y más lejos.',
     // Lenguaje Musical de 1.º, como en el conservatorio (cadencias, modos griegos
     // y eclesiásticos). Las cadencias solo piden los grados del Elemental, y por
     // eso pueden ir delante de las funciones, que son de Armonía. Los modos piden
@@ -497,6 +498,11 @@ export const COURSES: readonly Course[] = [
       ear('p5-oido', 'Con sensible y sin ella', 'modes', LM_AUDICION),
       play('p5-dorico', 'El dórico, el menor menos triste', 'dorian'),
       play('p5-frigio', 'El frigio, con el semitono de arriba', 'phrygian'),
+      // Las notas de adorno son de 1.º, como en Elda (adr/0176), y van detrás de
+      // los modos como allí, en la tercera evaluación. Solo piden las notas
+      // vecinas de la escala. El id es el de cuando estaba en 2.º: el avance va
+      // por él.
+      theory('p2-ornamentos', 'Los ornamentos', 'ornamentos', LM_TEORIA),
       practica('p1-leer-ritmo', 'Leer ritmos de tres compases, más deprisa', 'leer-ritmo'),
       practica('p1-leer-notas', 'Leer las cuatro claves, más lejos', 'leer-notas'),
       practica('p1-cantar', 'Cantar más allá de la octava', 'cantar'),
@@ -509,11 +515,12 @@ export const COURSES: readonly Course[] = [
     year: 2,
     title: 'Los modos enteros',
     summary:
-      'El mixolidio, el lidio y el locrio tocados, los modos enteros de oído, la escala de tonos, los ornamentos, y leer, cantar y escribir en todas las tonalidades.',
-    // Lenguaje Musical de 2.º: lo que aún le falta —las claves de do en 1.ª y 2.ª
-    // y la de fa en 3.ª leídas, el transporte escrito, la serie armónica— se
-    // escribe aquí, y no se rellena con Armonía, que necesita lo que todavía no
-    // se ha visto.
+      'El mixolidio, el lidio y el locrio tocados, los modos enteros de oído, la escala de tonos, las claves que faltan y el transporte, y leer, cantar y escribir en todas las tonalidades.',
+    // Lenguaje Musical de 2.º: lo que le falta se escribe aquí, y no se rellena
+    // con Armonía, que necesita lo que todavía no se ha visto. Ya están las claves
+    // de do en 1.ª y 2.ª y la de fa en 3.ª con el transporte escrito; faltan la
+    // serie armónica y leer esas tres claves deprisa (`p2-leer-notas`), que pide
+    // que el pentagrama sepa dibujarlas.
     units: [
       play('p3-mixolidio', 'El mixolidio, de donde sale el bVII', 'mixolydian'),
       play('p6-lidio', 'El lidio, el mayor con la cuarta que sube', 'lydian'),
@@ -522,8 +529,15 @@ export const COURSES: readonly Course[] = [
       ear('p6-oido-modos', 'Los modos enteros, de oído', 'modeScales', LM_AUDICION),
       // Su teoría está en 3.º del Elemental (`e3-cromatica`).
       play('p5-tonos', 'La escala de tonos, sin un solo semitono', 'wholeTone'),
-      // Los ornamentos se escriben con las notas vecinas de la escala.
-      theory('p2-ornamentos', 'Los ornamentos', 'ornamentos', LM_TEORIA),
+      // La teoría de 2.º, como en Elda (adr/0176): las tres claves que el
+      // Elemental no lee y el transporte escrito, con ellas y sin ellas. Pide las
+      // siete claves (3.º del Elemental), los intervalos y las armaduras.
+      theory(
+        'p2-claves-y-transporte',
+        'Las claves que faltan y el transporte',
+        'clavesYTransporte',
+        LM_TEORIA,
+      ),
       practica('p2-leer-ritmo', 'Leer ritmos de cuatro compases', 'leer-ritmo'),
       practica('p2-leer-notas', 'Leer a primera vista en las cuatro claves', 'leer-notas'),
       practica('p2-cantar', 'Cantar en todas las tonalidades', 'cantar'),

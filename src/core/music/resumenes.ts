@@ -4,7 +4,7 @@
  *
  * Está separada de los contenidos (`presentaciones.ts`) para que `/aprender`,
  * que solo enseña el resumen de la unidad siguiente, no descargue la lista de
- * lo que entra en cada una de las ciento veintiuna.
+ * lo que entra en cada una de las ciento veintidós.
  */
 
 /** De qué va cada unidad, por su id y en el orden del temario. */
@@ -144,6 +144,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suenan tres acordes que vuelven a casa por caminos distintos, y hay que oír si traen la sensible: es la nota que separa el modo mayor del mixolidio, y el menor armónico del eólico. Luego, qué modo pinta la nota de fuera.',
   'p5-dorico': 'Un menor con la sexta mayor. Tócalo y escucha esa sexta.',
   'p5-frigio': 'Un menor con la segunda menor pegada a la tónica, el color del flamenco.',
+  'p2-ornamentos':
+    'Las notas pequeñas y los signos que adornan una nota: se escriben con sus vecinas de la escala, y cómo se tocan cambia con la época.',
   'p1-leer-ritmo':
     'Tres compases más deprisa, con la negra a 92: leer a primera vista sin pararse a contar.',
   'p1-leer-notas':
@@ -159,8 +161,8 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
     'Suena un modo entero desde tu tónica, como los acabas de tocar, y hay que decir cuál es. Cada uno se reconoce por una nota: la que lo separa del mayor o del menor.',
   'p5-tonos':
     'Seis notas a un tono cada una. Sin semitonos no hay sensible ni nada que pida resolver, y por eso suena a sueño.',
-  'p2-ornamentos':
-    'Las notas pequeñas y los signos que adornan una nota: se escriben con sus vecinas de la escala, y cómo se tocan cambia con la época.',
+  'p2-claves-y-transporte':
+    'Quedan tres claves por leer, y cambiar de clave es también la forma de transportar de cabeza. Una melodía se escribe a otra altura moviendo cada nota lo mismo, y así se escribe para el clarinete o la trompa.',
   'p2-leer-ritmo':
     'Cuatro compases a la negra a 100: la lectura rítmica más larga y más rápida de la aplicación.',
   'p2-leer-notas':

@@ -63,7 +63,7 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Las figuras, de la redonda a la semicorchea, y lo que vale cada una',
     'Sus silencios',
     'El puntillo y la ligadura',
-    'Compases simples y compuestos: 2/4, 3/4, 4/4 y 6/8',
+    'Compases simples: 2/4, 3/4 y 4/4, y cuántas corcheas caben en cada uno',
   ],
   'e1-oido-ritmo': [
     'Oír el pulso y contar las partes del compás',
@@ -118,7 +118,7 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Elegir, entre cuatro, las notas que han sonado',
   ],
   'e3-compuesto': [
-    'Compases compuestos: el 9/8 y el 12/8, por grupos de tres corcheas',
+    'Compases compuestos: el 6/8, el 9/8 y el 12/8, por grupos de tres corcheas',
     'El tresillo de corcheas',
     'Las corcheas swing y el shuffle',
   ],
@@ -379,6 +379,13 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
   ],
   'p5-dorico': ['Subir y bajar el modo dórico', 'Oír su sexta mayor'],
   'p5-frigio': ['Subir y bajar el modo frigio', 'Oír su segunda menor'],
+  'p2-ornamentos': [
+    'La apoyatura y la acciacatura, y cuánto valen',
+    'El mordente y el mordente inferior',
+    'El trino y por dónde empieza',
+    'El grupeto y el grupeto invertido',
+    'Cómo se escribe cada signo',
+  ],
   'p1-leer-ritmo': [
     'La negra a 92 y la negra con puntillo a 66',
     'Tres compases de corrido',
@@ -412,12 +419,11 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Subir y bajar la escala de tonos enteros',
     'Oír que ninguna nota tira hacia la tónica',
   ],
-  'p2-ornamentos': [
-    'La apoyatura y la acciacatura, y cuánto valen',
-    'El mordente y el mordente inferior',
-    'El trino y por dónde empieza',
-    'El grupeto y el grupeto invertido',
-    'Cómo se escribe cada signo',
+  'p2-claves-y-transporte': [
+    'Leer en do en 1.ª, en do en 2.ª y en fa en 3.ª',
+    'Transportar por escrito: la letra, los semitonos y la armadura de llegada',
+    'Transportar cambiando de clave, y las diferencias',
+    'Los instrumentos transpositores: qué suena y qué se escribe',
   ],
   'p2-leer-ritmo': [
     'Cuatro compases de corrido',

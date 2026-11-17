@@ -17,7 +17,9 @@
  *   en todas.
  * - **Leer notas.** Sol y fa en 4.ª en 1.º y 2.º; do en 3.ª desde 3.º; do en 4.ª
  *   desde 4.º; más notas, más líneas adicionales y menos tiempo por nota cada
- *   curso.
+ *   curso. Do en 1.ª y 2.ª y fa en 3.ª, que Elda lee en el Profesional, se
+ *   explican en 2.º (`p2-claves-y-transporte`) pero aún no se leen aquí: el
+ *   pentagrama no sabe dibujarlas (adr/0176).
  *
  * Lo que se dibuja y se juzga sale de `practicos.ts`; aquí solo se decide **qué**
  * se lee, se canta o se escribe en cada curso. Todo con una semilla, que es la

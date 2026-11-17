@@ -426,9 +426,9 @@ const LIGADURAS = [
 ] as const;
 
 const COMPASES_SIMPLES = [
-  { cifra: '2/4', partes: 'Dos', especie: 'binario' },
-  { cifra: '3/4', partes: 'Tres', especie: 'ternario' },
-  { cifra: '4/4', partes: 'Cuatro', especie: 'cuaternario' },
+  { cifra: '2/4', partes: 'Dos', numero: 2, especie: 'binario' },
+  { cifra: '3/4', partes: 'Tres', numero: 3, especie: 'ternario' },
+  { cifra: '4/4', partes: 'Cuatro', numero: 4, especie: 'cuaternario' },
 ] as const;
 
 // El ritmo no depende de la tonalidad, pero el ejemplo sí cambia con ella: si
@@ -444,6 +444,11 @@ function ritmoLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const mitad = FIGURAS[conPuntillo + 1]!;
   const ligadura = LIGADURAS[vuelta % 3]!;
   const compas = COMPASES_SIMPLES[(vuelta + 1) % 3]!;
+  // La especie que no es la suya, para la opción mala de la última pregunta.
+  const otraEspecie = COMPASES_SIMPLES[(vuelta + 2) % 3]!.especie;
+  // El de contar corcheas es otro que el de la última, para no dar la respuesta.
+  const deCorcheas = COMPASES_SIMPLES[(vuelta + 2) % 3]!;
+  const corcheas = deCorcheas.numero * 2;
   const silencio =
     mode === 'major'
       ? {
@@ -460,8 +465,7 @@ function ritmoLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
       'Las figuras se dividen siempre por la mitad: la redonda vale cuatro negras; la blanca, dos; la negra, una; la corchea, media, y la semicorchea, un cuarto. Una redonda son dieciséis semicorcheas.',
       'Cada figura tiene su silencio, que dura lo mismo que ella. Los de redonda y blanca son el mismo rectángulo: el de redonda cuelga de la cuarta línea y el de blanca se apoya sobre la tercera.',
       'El puntillo suma a la figura la mitad de lo que vale: una negra con puntillo es una negra y una corchea. La ligadura une dos notas de la misma altura en un solo sonido, y es la manera de que una nota pase la barra de compás.',
-      'En un compás simple cada parte se divide en dos. El número de arriba dice cuántas partes hay y el de abajo qué figura vale una, y el 4 es la negra: 2/4, 3/4 y 4/4 son dos, tres y cuatro partes de negra.',
-      'En un compás compuesto cada parte se divide en tres, así que vale una figura con puntillo. El 6/8 son dos partes de negra con puntillo, de tres corcheas cada una: las mismas seis corcheas que el 3/4, agrupadas de otra manera.',
+      'En un compás simple cada parte se divide en dos. El número de arriba dice cuántas partes hay y el de abajo qué figura vale una, y el 4 es la negra: 2/4, 3/4 y 4/4 son dos, tres y cuatro partes de negra. Como cada negra son dos corcheas, en el compás caben el doble de corcheas que partes.',
     ],
     exercises: [
       {
@@ -496,20 +500,22 @@ function ritmoLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
         why: `La ligadura une dos notas de la misma altura: se ataca la primera y se sostiene ${ligadura.total}. Si las notas fueran distintas, la curva sería una ligadura de expresión, que pide tocarlas sin cortar.`,
       },
       {
-        prompt: 'En un compás de 6/8, ¿cuántas partes hay y qué figura vale cada una?',
-        choices: choices('Dos partes de negra con puntillo', [
-          'Seis partes de corchea',
-          'Tres partes de negra',
-          'Dos partes de negra',
+        // Era el 6/8, que es de 2.º como en Elda (adr/0176): contar corcheas en
+        // un simple es lo que 1.º sí ha visto.
+        prompt: `¿Cuántas corcheas caben en un compás de ${deCorcheas.cifra}?`,
+        choices: choices(String(corcheas), [
+          String(deCorcheas.numero),
+          String(deCorcheas.numero * 4),
+          String(deCorcheas.numero * 3),
         ]),
-        why: 'El 6/8 es compuesto: las seis corcheas se agrupan de tres en tres, así que son dos partes y cada una vale una negra con puntillo. Tres partes de negra sería el 3/4.',
+        why: `El ${deCorcheas.cifra} tiene ${deCorcheas.partes.toLowerCase()} partes de negra, y cada parte de un compás simple se divide en dos corcheas: ${corcheas}. ${deCorcheas.numero * 4} serían las semicorcheas, y ${deCorcheas.numero * 3} saldría si cada parte se partiera en tres, que no es un compás simple.`,
       },
       {
         prompt: `¿Qué dice un compás de ${compas.cifra}?`,
         choices: choices(`${compas.partes} partes de negra: es simple ${compas.especie}`, [
           `${compas.partes} partes de corchea: es simple ${compas.especie}`,
           `${compas.partes} partes de blanca: es simple ${compas.especie}`,
-          `${compas.partes} partes de negra con puntillo: es compuesto`,
+          `${compas.partes} partes de negra: es simple ${otraEspecie}`,
         ]),
         why: `El número de arriba cuenta las partes y el de abajo dice qué figura vale una: el 4 es la negra, la redonda dividida en cuatro. Cada parte se divide en dos corcheas, y por eso es simple.`,
       },

@@ -31,6 +31,7 @@ import { formaSonata } from './lecciones/forma-sonata';
 import { formasDeVariacionYRondo } from './lecciones/formas-de-variacion-y-rondo';
 import { gruposArtificialesLesson } from './lecciones/grupos-artificiales';
 import { intervalosAlteradosLesson } from './lecciones/intervalos-alterados';
+import { clavesYTransporteLesson } from './lecciones/claves-y-transporte';
 import { lasSieteClavesLesson } from './lecciones/las-siete-claves';
 import { ornamentosLesson } from './lecciones/ornamentos';
 import { texturas } from './lecciones/texturas';
@@ -107,6 +108,7 @@ export type LessonId =
   | 'gruposArtificiales'
   | 'enarmonias'
   | 'ornamentos'
+  | 'clavesYTransporte'
   // Análisis de 5.º y 6.º del Profesional, también un fichero cada una.
   | 'texturas'
   | 'variacionYRondo'
@@ -401,6 +403,12 @@ export const LESSONS: readonly Lesson[] = [
     title: 'Los ornamentos',
     summary:
       'Apoyatura, acciacatura, mordente, trino y grupeto, escritos con las notas de tu escala.',
+  },
+  {
+    id: 'clavesYTransporte',
+    title: 'Las claves que faltan y el transporte',
+    summary:
+      'Do en 1.ª, do en 2.ª y fa en 3.ª, el transporte escrito y cambiando de clave, y los instrumentos transpositores.',
   },
   {
     id: 'texturas',
@@ -1705,6 +1713,7 @@ const BUILDERS: Readonly<Record<LessonId, (tonic: PitchClass, mode: KeyMode) => 
   gruposArtificiales: gruposArtificialesLesson,
   enarmonias: enarmoniasLesson,
   ornamentos: ornamentosLesson,
+  clavesYTransporte: clavesYTransporteLesson,
   texturas,
   variacionYRondo: formasDeVariacionYRondo,
   formaSonata,

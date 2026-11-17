@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { COURSES, type TheoryUnit } from '../curriculum';
 import { keyName, type KeyMode } from '../keys';
-import type { Exercise } from '../lessons';
+import { lessonNotes, type Exercise } from '../lessons';
 import { pitchClassFromName, type PitchClass } from '../notes';
 import { presentacionDe } from '../presentaciones';
 import { LECCIONES_DE_LENGUAJE } from './lenguaje';
@@ -304,8 +304,34 @@ describe('Figuras y compás', () => {
     expect(buena(blanca)).toBe('Tres negras');
   });
 
-  it('el 6/8 son dos partes de negra con puntillo', () => {
-    expect(buena(leccion('ritmo', pc('C')).exercises[4]!)).toBe('Dos partes de negra con puntillo');
+  it('en un compás simple caben el doble de corcheas que partes', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const ejercicio = leccion('ritmo', tonic, mode).exercises[4]!;
+      const [, partes] = /compás de (\d)\/4\?/.exec(ejercicio.prompt)!;
+      expect(Number(buena(ejercicio))).toBe(Number(partes) * 2);
+    }
+    expect(buena(leccion('ritmo', pc('C')).exercises[4]!)).toBe('8');
+  });
+
+  /**
+   * El compás compuesto es de 2.º, como en Elda (adr/0176): el compás de 1.º no lo
+   * pregunta, no lo explica y no lo pone ni entre las opciones malas.
+   */
+  it('ninguna teoría de 1.º nombra el compás compuesto, el 6/8 ni el tresillo', () => {
+    const dePrimero = COURSES.find((course) => course.id === 'elemental-1')!.units.filter(
+      (unit): unit is TheoryUnit => unit.kind === 'theory',
+    );
+    expect(dePrimero.map((unit) => unit.id)).toContain('e2-sincopa');
+    for (const [tonic, mode] of tonalidades()) {
+      for (const { lesson: id } of dePrimero) {
+        const notes = lessonNotes(id, tonic, mode);
+        const texto = [
+          ...notes.points,
+          ...notes.exercises.flatMap((e) => [e.prompt, e.why, ...e.choices.map((c) => c.text)]),
+        ].join(' ');
+        expect(texto, `${id} en ${tonic} ${mode}`).not.toMatch(/compuest|6\/8|tresillo/i);
+      }
+    }
   });
 
   it('el silencio de redonda cuelga de la cuarta línea; el de blanca se apoya en la tercera', () => {

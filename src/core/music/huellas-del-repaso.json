@@ -53,7 +53,7 @@
       "¿Cuánto dura una redonda con puntillo? → Tres blancas",
       "El silencio que cuelga de la cuarta línea, ¿de qué figura es? → De redonda",
       "Una blanca ligada a una negra de la misma nota, ¿cómo se toca? → Un solo sonido que dura tres negras",
-      "En un compás de 6/8, ¿cuántas partes hay y qué figura vale cada una? → Dos partes de negra con puntillo",
+      "¿Cuántas corcheas caben en un compás de 4/4? → 8",
       "¿Qué dice un compás de 3/4? → Tres partes de negra: es simple ternario"
     ],
     "e1-oido-ritmo": [
@@ -503,6 +503,14 @@
       "Db bajando",
       "C bajando"
     ],
+    "p2-ornamentos": [
+      "En C mayor, ¿qué notas suenan en un mordente sobre E? → E · F · E",
+      "En C mayor, ¿en qué orden suena un grupeto sobre E? → F · E · D · E",
+      "En C mayor, un trino sobre E: ¿con qué nota alterna? → F",
+      "Una apoyatura delante de una negra, ¿cuánto dura? → Una corchea",
+      "¿Cómo se escribe el trino? → Las letras tr, con una línea ondulada si dura",
+      "¿En qué se distingue la acciacatura de la apoyatura? → Se toca muy rápida y apenas quita valor a la principal"
+    ],
     "p3-mixolidio": [
       "C subiendo",
       "D subiendo",
@@ -577,13 +585,13 @@
       "D bajando",
       "C bajando"
     ],
-    "p2-ornamentos": [
-      "En C mayor, ¿qué notas suenan en un mordente sobre E? → E · F · E",
-      "En C mayor, ¿en qué orden suena un grupeto sobre E? → F · E · D · E",
-      "En C mayor, un trino sobre E: ¿con qué nota alterna? → F",
-      "Una apoyatura delante de una negra, ¿cuánto dura? → Una corchea",
-      "¿Cómo se escribe el trino? → Las letras tr, con una línea ondulada si dura",
-      "¿En qué se distingue la acciacatura de la apoyatura? → Se toca muy rápida y apenas quita valor a la principal"
+    "p2-claves-y-transporte": [
+      "La nota que va en la primera línea es E en clave de sol. ¿Qué nota es en clave de do en 1.ª? → C",
+      "Una melodía escrita en clave de sol se quiere tocar una tercera más baja sin reescribirla. ¿En qué clave se lee? → Clave de do en 1.ª",
+      "Transportas por escrito una melodía en C mayor una segunda mayor más alta. ¿En qué tonalidad queda? → D mayor",
+      "En una melodía en C mayor aparece F#, el IV subido. Si la transportas una tercera menor más baja, a A mayor, ¿cómo se escribe esa nota? → D#",
+      "Un clarinete en si bemol suena una segunda mayor más grave de lo que lee. Para que suene en C mayor, ¿en qué tonalidad se le escribe? → D mayor",
+      "De C mayor a D mayor, ¿cuántas diferencias hay? → 2"
     ],
     "p1-funciones": [
       "¿Qué papel hace G en C mayor? → Dominante: aprieta y pide volver a la tónica",

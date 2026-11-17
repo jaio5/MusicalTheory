@@ -221,19 +221,32 @@ describe('Tresillo, swing y compás compuesto', () => {
     for (const [tonic, mode] of tonalidades()) {
       const ejercicio = leccion('compuesto', tonic, mode).exercises[0]!;
       const [, corcheas] = /compás de (\d+)\/8/.exec(ejercicio.prompt)!;
-      const palabra = { 9: 'Tres', 12: 'Cuatro' }[Number(corcheas) as 9 | 12];
+      const palabra = { 6: 'Dos', 9: 'Tres', 12: 'Cuatro' }[Number(corcheas) as 6 | 9 | 12];
       expect(buena(ejercicio)).toBe(`${palabra} partes de negra con puntillo`);
     }
   });
 
-  it('las dos primeras no repiten el 6/8 de 1º: una pregunta el 9/8 y otra el 12/8', () => {
+  /**
+   * El 6/8 se preguntaba en 1.º y el compuesto es de 2.º (adr/0176): ahora entra
+   * aquí, en una de cada tres tónicas. En Do mayor siguen el 9/8 y el 12/8, que es
+   * lo que guarda el repaso.
+   */
+  it('las dos primeras preguntan dos compuestos distintos, y entre las doce tónicas salen los tres', () => {
+    const vistos = new Set<string>();
     for (const [tonic, mode] of tonalidades()) {
       const [partes, figura] = leccion('compuesto', tonic, mode).exercises;
       const compases = [partes!.prompt, figura!.prompt].map(
-        (prompt) => /(\d+)\/8/.exec(prompt)![1],
+        (prompt) => /(\d+)\/8/.exec(prompt)![1]!,
       );
-      expect(compases.sort(), keyName(tonic, mode)).toEqual(['12', '9']);
+      expect(new Set(compases).size, keyName(tonic, mode)).toBe(2);
+      compases.forEach((compas) => vistos.add(compas));
     }
+    expect([...vistos].sort()).toEqual(['12', '6', '9']);
+    const enDo = leccion('compuesto', pc('C')).exercises;
+    expect([enDo[0]!.prompt, enDo[1]!.prompt]).toEqual([
+      '¿Cuántas partes tiene un compás de 9/8?',
+      'En 12/8, ¿qué figura ocupa una parte?',
+    ]);
   });
 
   it('el tresillo de corcheas ocupa una negra, y 4/4 con tresillos es 12/8', () => {

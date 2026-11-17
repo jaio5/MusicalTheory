@@ -454,7 +454,7 @@ curso usa solo lo explicado antes. Es el motivo de que el Elemental empiece por 
 notas y no por los grados: no se puede hablar del quinto grado sin saber qué es una
 escala.
 
-Son **121 unidades en los mismos diez cursos** —59 de teoría, 19 de oído, 19 de
+Son **122 unidades en los mismos diez cursos** —60 de teoría, 19 de oído, 19 de
 tocar (14 escalas y 5 arpegios) y 24 prácticas— y una regla de orden: **la teoría
 antes que su práctica, y cada concepto detrás de lo que necesita**
 ([adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
@@ -467,9 +467,9 @@ antes que su práctica, y cada concepto detrás de lo que necesita**
   quintas, y las cuatro prácticas. El compás compuesto y el tresillo son de 2.º
   como en la programación de Elda
   ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)),
-  aunque el compás de 1.º (`e1-ritmo`) aún pregunta el 6/8. 3º, dieciocho: las tres
-  menores (la natural, la armónica y la melódica, tocadas) y la dórica al final de
-  su lección, como un modo, los intervalos aumentados y disminuidos, la cromática y la
+  y el compás de 1.º (`e1-ritmo`) pregunta solo los simples: el 6/8 se pregunta en
+  2.º, en el compuesto. 3º, dieciocho: las tres menores (la natural, la armónica y
+  la melódica, tocadas) y la dórica al final de su lección, como un modo, los intervalos aumentados y disminuidos, la cromática y la
   de tonos, la teoría de pentatónicas y blues y su práctica —con el blues mayor—,
   qué escala ha sonado, las formas clásicas, las siete claves y las cuatro
   prácticas. 4º, diecinueve: las especies de tríada, los grados y su cifrado, el
@@ -477,13 +477,16 @@ antes que su práctica, y cada concepto detrás de lo que necesita**
   cifrado americano, los esquemas del pop y su oído, armonizar una melodía,
   transporte y cejilla, el CAGED, la amalgama y los cambios de compás, los grupos
   artificiales, las enarmonías y las cuatro prácticas.
-- **Profesional** (60 unidades), repartido como el decreto valenciano 158/2007
+- **Profesional** (61 unidades), repartido como el decreto valenciano 158/2007
   ([adr/0160](./adr/0160-cada-unidad-dice-su-asignatura-y-el-profesional-sigue-al-decreto.md)).
-  **Lenguaje Musical** en 1.º, diez: las cadencias y su oído, los modos y su oído,
-  el dórico y el frigio tocados y las cuatro prácticas; y en 2.º, diez: el
-  mixolidio, el lidio y el locrio tocados, los modos enteros de oído, la escala de
-  tonos, los ornamentos y las cuatro prácticas. **Armonía** en 3.º, catorce:
-  funciones y su oído, el modo menor con la andaluza, inversiones (oído y arpegio),
+  **Lenguaje Musical** en 1.º, once: las cadencias y su oído, los modos y su oído,
+  el dórico y el frigio tocados, los ornamentos y las cuatro prácticas; y en 2.º,
+  diez: el mixolidio, el lidio y el locrio tocados, los modos enteros de oído, la
+  escala de tonos, las claves que faltan (do en 1.ª y 2.ª, fa en 3.ª) con el
+  transporte escrito, por cambio de clave y de los instrumentos transpositores, y
+  las cuatro prácticas. Los ornamentos y el transporte van donde los pone Elda
+  ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)).
+  **Armonía** en 3.º, catorce: funciones y su oído, el modo menor con la andaluza, inversiones (oído y arpegio),
   enlace, notas extrañas, pedal, las especies de séptima y la séptima de dominante
   (7, 6/5, +6, +4), su oído, el de las especies y su arpegio; y en 4.º, trece: las
   cuatríadas de la tonalidad con el ii–V–I, las quintas, dominantes secundarias
@@ -507,7 +510,7 @@ Guitarra. **Cada curso de Lenguaje tiene las cuatro destrezas**
 | 2º Elemental   | 3: compuesto; leer síncopa, tresillo y 6/8; leer con dos adicionales | 1: cantar en Do, Sol y Fa           | 4: intervalos, melodía, síncopa, dictado escrito | 4      |
 | 3º Elemental   | 2: leer hasta el 12/8; leer en do en tercera                         | 1: cantar hasta dos alteraciones    | 2: escalas, dictado escrito                      | 5      |
 | 4º Elemental   | 2: leer tres compases; leer en las cuatro claves                     | 1: cantar hasta cuatro alteraciones | 4: especies, grados, relativa, dictado escrito   | 6      |
-| 1º Profesional | 2: leer a 92; cuatro claves, tres adicionales                        | 1: cantar hasta cinco alteraciones  | 3: cadencias, modos, dictado escrito             | 2      |
+| 1º Profesional | 2: leer a 92; cuatro claves, tres adicionales                        | 1: cantar hasta cinco alteraciones  | 3: cadencias, modos, dictado escrito             | 3      |
 | 2º Profesional | 2: cuatro compases a 100; dieciséis notas                            | 1: cantar en todas                  | 2: modos enteros, dictado escrito                | 1      |
 
 **Las unidades prácticas** (`kind: 'practica'`) leen un ritmo pulsando, cantan una

@@ -222,7 +222,8 @@ function sincopaLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
     exercises: [
       {
         prompt: `En 4/4, una nota empieza en la «y» del ${parte} y sigue sonando, ligada, por encima del ${parte + 1}. ¿Qué es?`,
-        choices: choices('Una síncopa', ['Un contratiempo', 'Una anacrusa', 'Un tresillo']),
+        // Sin «tresillo» entre las malas: es de 2.º, y esta lección, de 1.º (adr/0176).
+        choices: choices('Una síncopa', ['Un contratiempo', 'Una anacrusa', 'Un calderón']),
         why: 'Empieza en la mitad débil de la parte y se alarga sobre la fuerte que viene: eso es una síncopa. Si en lugar de alargarse hubiera un silencio en la fuerte, sería un contratiempo.',
       },
       {
@@ -261,7 +262,7 @@ function sincopaLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
           [
             'La síncopa empieza en parte fuerte y el contratiempo en la débil',
             'Son lo mismo con dos nombres',
-            'El contratiempo solo existe en los compases compuestos',
+            'El contratiempo solo existe en el 4/4',
           ],
         ),
         why: 'Los dos empiezan en parte débil. Lo que los separa es lo que pasa en la fuerte que sigue o que precede: silencio en el contratiempo, la misma nota sonando en la síncopa.',
@@ -286,14 +287,16 @@ const EN_PALABRA: Readonly<Record<number, string>> = {
 function compuestoLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const T = nombre(keyTonic(tonic, mode));
   /*
-    Las dos primeras preguntan el 9/8 y el 12/8, uno cada una y cambiando con la
-    tonalidad. El 6/8 ya lo pregunta el compás de 1º (`e1-ritmo`): aquí se cuenta
-    en la teoría pero no se vuelve a preguntar, que repetir una pregunta no es
-    avanzar.
+    Las dos primeras preguntan dos de los tres compuestos —6/8, 9/8 y 12/8—,
+    distintos y cambiando con la tonalidad. El 6/8 se preguntaba en 1.º
+    (`e1-ritmo`), y desde que el compuesto es de 2.º, como en Elda (adr/0176),
+    se pregunta aquí. En Do mayor siguen siendo el 9/8 y el 12/8, que es lo que
+    guarda el repaso (adr/0173).
   */
-  const partes = tonic % 2 === 0 ? 3 : 4;
+  const giro = tonic % 3;
+  const partes = ([3, 4, 2] as const)[giro]!;
   const corcheas = partes * 3;
-  const otroCompas = partes === 3 ? 12 : 9;
+  const otroCompas = ([12, 6, 9] as const)[giro]!;
 
   return {
     points: [

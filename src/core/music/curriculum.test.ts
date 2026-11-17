@@ -149,6 +149,8 @@ const LAS_QUE_HABIA = [
   'p5-forma-sonata',
   'p6-coral',
   'p6-estilos',
+  // La teoría de 2.º del Profesional cuando los ornamentos pasaron a 1.º (adr/0176).
+  'p2-claves-y-transporte',
   // Las prácticas de Lenguaje Musical, cuatro por curso (adr/0169).
   'e1-leer-ritmo',
   'e1-cantar',
@@ -253,6 +255,8 @@ const NUEVAS_DEL_PROFESIONAL = [
   'p2-cantar',
   'p2-dictado',
   'p2-leer-notas',
+  // Los ornamentos pasaron a 1.º y 2.º se quedaba sin teoría (adr/0176).
+  'p2-claves-y-transporte',
 ];
 
 /**
@@ -389,6 +393,21 @@ describe('el temario', () => {
     expect(findUnit('e1-oido-ritmo')!.course.id).toBe('elemental-1');
     expect(findUnit('e2-oido-sincopa')!.course.id).toBe('elemental-2');
     expect(findUnit('p6-oido-modos')!.course.grade).toBe('profesional');
+  });
+
+  /**
+   * Como en Elda (adr/0176): las notas de adorno en 1.º del Profesional, detrás de
+   * los modos; y en 2.º, las claves que faltan y el transporte, detrás de las
+   * siete claves, los intervalos y las armaduras que usan.
+   */
+  it('los ornamentos son de 1.º del Profesional y el transporte escrito, de 2.º', () => {
+    const puesto = (id: string) => UNIT_ORDER.indexOf(id);
+    expect(findUnit('p2-ornamentos')!.course.id).toBe('profesional-1');
+    expect(puesto('p2-ornamentos')).toBeGreaterThan(puesto('p5-modos'));
+    expect(findUnit('p2-claves-y-transporte')!.course.id).toBe('profesional-2');
+    for (const antes of ['e3-siete-claves', 'e2-intervalos', 'e3-rueda', 'e4-enarmonias']) {
+      expect(puesto('p2-claves-y-transporte'), antes).toBeGreaterThan(puesto(antes));
+    }
   });
 
   it('un arpegio vale lo que una escala', () => {
@@ -660,6 +679,7 @@ describe('las unidades prácticas', () => {
       'e3-dictado': ['e3-menores'],
       'e3-leer-notas': ['e3-siete-claves'],
       'e4-leer-notas': ['e3-siete-claves'],
+      'p2-leer-notas': ['p2-claves-y-transporte'],
     };
     for (const [practica, antes] of Object.entries(detras)) {
       for (const id of antes) {

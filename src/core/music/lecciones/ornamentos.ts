@@ -1,11 +1,16 @@
 /**
  * Los ornamentos: apoyatura, mordente, trino y grupeto.
  *
- * Curso: 1.º–2.º de Profesional.
+ * Curso: 1.º de Profesional (adr/0176).
  * Asignatura: lenguaje. Destreza: teoria.
- * Fuente: Real Decreto 1577/2006 (anexo I, Lenguaje musical: «expresión y
- * ornamentación») y su concreción en el CPM de Elda para las Enseñanzas
- * Profesionales (2024-25), que pone los ornamentos en 1.º y 2.º.
+ * Fuente: Real Decreto 1577/2006 (anexo I, Lenguaje musical: «Conocimiento y
+ * aplicación de ornamentos adecuándolos a la época de la obra interpretada»,
+ * https://www.boe.es/buscar/act.php?id=BOE-A-2007-1221) y su concreción en el CPM
+ * de Elda para las Enseñanzas Profesionales (2024-25,
+ * https://portal.edu.gva.es/conservatorioelda/wp-content/uploads/sites/1677/2024/11/LENGUAJE-MUSICAL-EP.pdf),
+ * que pone las notas de adorno en 1.º (apoyatura, mordente de una y dos notas,
+ * grupeto de tres y cuatro notas, trino; pág. 19 del PDF) y en 2.º solo
+ * «profundizar en la interpretación de mordentes, apoyaturas y grupetos» (pág. 23).
  *
  * Las notas de adorno son las vecinas de la escala, así que se escriben en la
  * tonalidad de quien estudia y por letra (`spelling.ts`). Cómo se toca cada

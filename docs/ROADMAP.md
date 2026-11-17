@@ -255,7 +255,7 @@ Lo que queda, en el orden en que se hace:
 
 ## 5. Que aprender y componer sean lo mismo
 
-- **Tocar un acorde entero sigue bloqueado.** El temario tiene 121 unidades —59 de
+- **Tocar un acorde entero sigue bloqueado.** El temario tiene 122 unidades —60 de
   teoría, 19 de oído, 19 de tocar y 24 prácticas— y sigue ordenado como el conservatorio
   ([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md),
   [adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
@@ -287,9 +287,15 @@ Lo que queda, en el orden en que se hace:
   se pulsa no tiene semicorcheas, grupos artificiales, amalgamas ni cambios de
   compás, las melodías no llevan alteraciones accidentales (el menor es el
   natural), el dictado es de alturas y en clave de sol, y las claves de do en 1.ª y
-  2.ª y la de fa en 3.ª no se leen deprisa. Las prácticas tampoco vuelven en la
-  cola del repaso ni en la práctica del día, y no se han probado con voces ni con
-  dedos ajenos.
+  2.ª y la de fa en 3.ª se explican en 2.º del Profesional pero no se leen deprisa
+  ni se dibujan: `pentagrama.ts` solo sabe sol, fa en 4.ª y do en 3.ª y 4.ª. Las
+  prácticas tampoco vuelven en la cola del repaso ni en la práctica del día, y no se
+  han probado con voces ni con dedos ajenos.
+- **La escala menor mixta no está**, y Elda la pone en 3.º del Elemental con la
+  natural, la armónica, la melódica y la dórica
+  ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)).
+  La programación la nombra y no la define, y no hay todavía una definición
+  publicada que se pueda citar: se escribe cuando la haya, no antes.
 - **Una cola de repaso vieja guardada en el navegador, sin sesión, enseña
   posiciones muertas** de lecciones que cambiaron
   (`core/music/posiciones.ts`). El servidor las suelta al guardar, así que quien
