@@ -12,6 +12,7 @@ import {
   MAX_SECTIONS,
   pitchClassFromName,
   type Song,
+  type SongSection,
 } from '@core/music';
 import { AccountProvider } from '@state/account';
 import { useArrangementStore } from '@state/arrangement-store';
@@ -156,6 +157,8 @@ describe('guardar', () => {
       // El tempo del metrónomo entra en la canción: es lo que hace que al
       // abrirla mañana suene a la velocidad a la que la escribiste.
       bpm: DEFAULT_BPM,
+      // Sin capo puesto viaja el cero, que el servidor lee como sin capo.
+      capo: 0,
       sections: [{ name: 'Parte 1', degrees: ['I', 'V', 'vi', 'IV'] }],
     });
   });
@@ -179,7 +182,7 @@ describe('guardar', () => {
     componiendo([]);
     await userEvent.click(screen.getByRole('button', { name: /Guardar esta progresión/ }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/al menos uno/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/algún acorde o alguna nota/);
   });
 
   it('dice cuántos acordes se han quedado fuera, en vez de perderlos callando', async () => {
@@ -240,6 +243,24 @@ describe('abrir', () => {
     ).toEqual(['I', 'V', 'vi', 'IV']);
   });
 
+  /** Una canción que es solo punteo se abre sin grado puesto, que no tiene ninguno. */
+  it('una que es solo punteo se abre sin grado, con su punteo y su capo', async () => {
+    const RIFF: Song = {
+      ...UNA,
+      capo: 3,
+      sections: [{ name: 'Riff', degrees: [], lead: [[4, 0, 1]] }],
+    };
+    const request = vi.fn().mockResolvedValue(respondWith({ songs: [RIFF] }));
+    render(conCuenta(<SongsPanel request={request} />));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir' }));
+
+    expect(useSessionStore.getState().currentDegree).toBeNull();
+    const { arrangement } = useArrangementStore.getState();
+    expect(arrangement.capo).toBe(3);
+    expect(arrangement.parts[0]?.notes).toHaveLength(1);
+  });
+
   // Con el primero elegido: abrir una canción y no tener nada elegido deja la
   // columna del acorde pidiendo que elijas uno con la canción entera delante.
   it('y con el primer acorde elegido', async () => {
@@ -250,6 +271,30 @@ describe('abrir', () => {
 
     const primero = useArrangementStore.getState().arrangement.parts[0]?.blocks[0]?.id;
     expect(useArrangementStore.getState().selectedBlockId).toBe(primero);
+  });
+
+  // Lo elegido era de la canción de antes: con una que es solo punteo no hay
+  // acorde que elegir, y no puede quedar elegido uno que ya no está.
+  it('una que es solo punteo se abre sin nada elegido, aunque antes lo hubiera', async () => {
+    const RIFF: Song = {
+      ...UNA,
+      id: '66666666-7777-8888-9999-000000000000',
+      name: 'Riff',
+      sections: [{ name: 'Riff', degrees: [], lead: [[4, 0, 1]] }],
+    };
+    const request = vi.fn().mockResolvedValue(respondWith({ songs: [UNA, RIFF] }));
+    render(conCuenta(<SongsPanel request={request} />));
+
+    const [abrirUna, abrirRiff] = await screen.findAllByRole('button', { name: 'Abrir' });
+    await userEvent.click(abrirUna!);
+    expect(useArrangementStore.getState().selectedBlockId).not.toBeNull();
+    await userEvent.click(abrirRiff!);
+    expect(useArrangementStore.getState().selectedBlockId).toBeNull();
+
+    // Y una nota elegida tampoco sobrevive a abrir otra canción.
+    useArrangementStore.getState().actions.elegirNota('una-nota-de-antes');
+    await userEvent.click(abrirRiff!);
+    expect(useArrangementStore.getState().selectedNoteId).toBeNull();
   });
 
   it('abrir dos veces no encadena las dos canciones', async () => {
@@ -361,7 +406,28 @@ describe('añadir una parte', () => {
     componiendo([]);
     await userEvent.click(screen.getByRole('button', { name: 'Añadir parte' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/Escribe algún acorde/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Escribe algún acorde o alguna nota/);
+  });
+
+  /** La tab de una guardada, sin abrirla, y solo si tiene punteo. */
+  it('la que tiene punteo ofrece su tab, y la que no, no', async () => {
+    const RIFF: Song = {
+      ...UNA,
+      id: '22222222-2222-3333-4444-555555555555',
+      name: 'Riff',
+      sections: [{ name: 'Riff', degrees: [], lead: [[4, 0, 1]] }],
+    };
+    const request = vi.fn().mockResolvedValue(respondWith({ songs: [UNA, RIFF] }));
+    const crear = vi.fn(() => 'blob:tab');
+    vi.stubGlobal('URL', { createObjectURL: crear, revokeObjectURL: vi.fn() });
+    render(conCuenta(<SongsPanel request={request} />));
+
+    // Solo una fila con «Tab»: la del riff. Y su resumen cuenta notas.
+    await userEvent.click(await screen.findByRole('button', { name: 'Tab' }));
+    expect(screen.getAllByRole('button', { name: 'Tab' })).toHaveLength(1);
+    expect(screen.getByText(/1 sección · 1 nota/)).toBeInTheDocument();
+    expect(crear).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
   });
 
   it('con varias partes se ven todas, con una sola no se enseña la lista', async () => {
@@ -510,6 +576,32 @@ describe('guardar el montaje', () => {
     expect(cuerpoDelPost(enviado).sections).toEqual([{ name: 'Estribillo', degrees: ['I', 'V'] }]);
   });
 
+  /**
+   * **Una canción que es solo punteo se guarda.** Se miraban solo los grados, y
+   * un riff sin acordes decía «encadena algún acorde» con las notas delante. Y el
+   * capo va con ella: sin él, la tab saldría con otros números en otro aparato.
+   */
+  it('solo con punteo también se guarda, y con su capo', async () => {
+    const enviado = vi.fn(async () => new Response('{}', { status: 200 }));
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    const parte = acciones.addPart('Riff');
+    acciones.addNote(parte, 4, 0, 1);
+    acciones.setCapo(2);
+
+    render(conCuenta(<SongsPanel request={enviado} />));
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar el montaje' }));
+
+    const cuerpo = cuerpoDelPost(enviado) as ReturnType<typeof cuerpoDelPost> & {
+      capo: number;
+      sections: { lead?: unknown[] }[];
+    };
+    expect(cuerpo.capo).toBe(2);
+    expect(cuerpo.sections).toHaveLength(1);
+    expect(cuerpo.sections[0]?.degrees).toEqual([]);
+    expect(cuerpo.sections[0]?.lead).toHaveLength(1);
+  });
+
   it('sin montaje se sigue guardando el camino', async () => {
     const enviado = vi.fn(async () => new Response('{}', { status: 200 }));
     conTonalidad();
@@ -537,6 +629,138 @@ describe('guardar el montaje', () => {
  * canción delante.
  */
 describe('de dónde sale la parte que se añade', () => {
+  /** Lo que se manda al escribir encima, leído del `PUT`. */
+  async function anadirA(cancion: Song): Promise<{ sections: SongSection[] }> {
+    const guardadas: { sections: SongSection[] }[] = [];
+    const request = vi.fn(async (init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        guardadas.push(JSON.parse(String(init.body)));
+        return respondWith({ song: cancion });
+      }
+      return respondWith({ songs: [cancion] });
+    });
+    render(conCuenta(<SongsPanel request={request} />));
+    await userEvent.click(await screen.findByRole('button', { name: 'Añadir parte' }));
+    await waitFor(() => expect(guardadas).toHaveLength(1));
+    return guardadas[0]!;
+  }
+
+  /**
+   * **Con el punteo y sus cuerdas.** Se juntaban los grados de todo el lienzo en
+   * una sola parte y el punteo no viajaba: un riff sin acordes no se podía añadir.
+   */
+  it('una parte que es solo punteo se añade, con sus cuerdas fijadas', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    const riff = acciones.addPart('Riff');
+    const nota = acciones.addNote(riff, 4, 0, 1);
+    acciones.setNoteString(nota, 2);
+
+    const enviada = await anadirA(UNA);
+
+    expect(enviada.sections.at(-1)).toEqual({ name: 'Riff', degrees: [], lead: [[4, 0, 1, 2]] });
+    expect(await screen.findByText('«Riff» añadida a «La mía».')).toBeInTheDocument();
+  });
+
+  /**
+   * Cada parte del lienzo va como la suya: pegadas en una, las notas de la
+   * segunda caerían encima de las de la primera. La de nombre de fábrica se
+   * renumera detrás de las que ya tiene la canción.
+   */
+  it('varias partes van cada una por su lado, y «Parte 1» se renumera', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    acciones.addBlock(acciones.addPart(), 'I', 4);
+    acciones.addBlock(acciones.addPart('Puente'), 'IV', 4);
+
+    const enviada = await anadirA(UNA);
+
+    expect(enviada.sections.map((seccion) => seccion.name)).toEqual([
+      'Parte 1',
+      'Parte 2',
+      'Puente',
+    ]);
+    expect(await screen.findByText('2 partes añadidas a «La mía».')).toBeInTheDocument();
+  });
+
+  /**
+   * El nombre de fábrica se mira con **la posición en el lienzo**, no con la que
+   * queda tras dejar fuera las partes vacías: con una vacía delante, la «Parte 2»
+   * quedaba primera, no se reconocía como de fábrica y repetía un nombre.
+   */
+  it('con una parte vacía delante, «Parte 2» también se renumera', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    acciones.addPart();
+    acciones.addBlock(acciones.addPart(), 'IV', 4);
+    const dos: Song = {
+      ...UNA,
+      sections: [
+        { name: 'Parte 1', degrees: ['I'] },
+        { name: 'Parte 2', degrees: ['V'] },
+      ],
+    };
+
+    const enviada = await anadirA(dos);
+
+    expect(enviada.sections.map((seccion) => seccion.name)).toEqual([
+      'Parte 1',
+      'Parte 2',
+      'Parte 3',
+    ]);
+  });
+
+  /** Manda el capo de la guardada: lo añadido suena igual, pero sus trastes cambian. */
+  it('con otro capo que el del lienzo, se avisa', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    acciones.addBlock(acciones.addPart('Estribillo'), 'I', 4);
+
+    await anadirA({ ...UNA, name: 'Mi canción', capo: 3 });
+    expect(
+      await screen.findByText(
+        '«Estribillo» añadida a «Mi canción», que lleva capo en el 3: cambian los trastes de la tab y las formas de los acordes.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('y si la guardada va sin capo y el lienzo lo lleva, también', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    acciones.addBlock(acciones.addPart('Estribillo'), 'I', 4);
+    acciones.setCapo(2);
+
+    await anadirA(UNA);
+    expect(
+      await screen.findByText(
+        '«Estribillo» añadida a «La mía», que va sin capo: cambian los trastes de la tab y las formas de los acordes.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('si con las del lienzo se pasa del tope, no añade ninguna', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    acciones.addBlock(acciones.addPart('A'), 'I', 4);
+    acciones.addBlock(acciones.addPart('B'), 'IV', 4);
+    const casiLlena: Song = {
+      ...UNA,
+      sections: Array.from({ length: MAX_SECTIONS - 1 }, (_, i) => ({
+        name: `Parte ${i + 1}`,
+        degrees: ['I'],
+      })),
+    };
+    const request = vi.fn().mockResolvedValue(respondWith({ songs: [casiLlena] }));
+    render(conCuenta(<SongsPanel request={request} />));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Añadir parte' }));
+
+    expect(
+      await screen.findByText(/tiene 11 partes y con las 2 de tu canción pasaría de 12/),
+    ).toBeInTheDocument();
+    expect(request.mock.calls.some(([init]) => init?.method === 'PUT')).toBe(false);
+  });
+
   it('de lo escrito en el lienzo, no del camino', async () => {
     const { actions } = useSessionStore.getState();
     actions.pinKey({ tonic: C, mode: 'major' });

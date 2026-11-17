@@ -36,3 +36,10 @@ export function descargarBytes(bytes: Uint8Array, nombre: string, tipo: string):
 
 /** Lo que dice un fichero MIDI que es. */
 export const TIPO_MIDI = 'audio/midi';
+
+/**
+ * Lo que dice un fichero de texto que es: la tablatura. **Con el juego de
+ * caracteres dicho**, porque el nombre de una parte puede llevar tildes y un
+ * editor que lo adivine como Latin-1 escribe «EstribillÃ³».
+ */
+export const TIPO_TEXTO = 'text/plain;charset=utf-8';

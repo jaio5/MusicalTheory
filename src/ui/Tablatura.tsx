@@ -28,7 +28,20 @@ const IZQUIERDA = 30;
 /** El aire de cada compás antes del primer golpe y después del último. */
 const RELLENO = 10;
 const BANDA_CIFRADO = 24;
+/**
+ * Con capo, una línea más debajo del cifrado para la forma (`cifradoDeLaForma`).
+ * En la misma línea, «Bm (Am)» y «G (F)» se tocaban con dos acordes por compás, y
+ * con cifrados largos se montaban.
+ */
+const BANDA_FORMA = 14;
 const BANDA_FLECHAS = 26;
+/**
+ * Con swing, una banda encima de todo para decirlo, como en la partitura: arriba
+ * a la izquierda, sobre el primer compás. Iba en la banda del cifrado, alineado a
+ * la derecha, y con dos acordes por compás quedaba pegado al último de la línea:
+ * «A Con swing» se leía como un acorde con apellido.
+ */
+const BANDA_SWING = 16;
 /** La cejilla debajo: su corchete y su rótulo, que baja hasta 28. */
 const BANDA_CEJILLA = 32;
 const ENTRE_LINEAS = 14;
@@ -115,7 +128,11 @@ export function Tablatura({
   const porLinea = compasesPorLinea(ancho, anchoCompas, compases);
   const lineas = Math.ceil(compases / porLinea);
   const anchoTotal = IZQUIERDA + porLinea * anchoCompas + 4;
-  const altoTotal = lineas * ALTO_LINEA - ENTRE_LINEAS;
+  // Con capo, cada línea lleva debajo del cifrado la forma: todo lo demás baja.
+  const forma = tablatura.capo > 0 ? BANDA_FORMA : 0;
+  const altoLinea = ALTO_LINEA + forma;
+  const swing = patron?.swing ? BANDA_SWING : 0;
+  const altoTotal = swing + lineas * altoLinea - ENTRE_LINEAS;
   const anchoEnPantalla = ancho > 0 ? Math.min(ancho, anchoTotal * ESCALA_MAXIMA) : anchoTotal;
 
   /** Dónde cae un pulso: en qué línea y a qué `x`. */
@@ -148,6 +165,19 @@ export function Tablatura({
         role="img"
         aria-label={descripcion}
       >
+        {swing > 0 && (
+          // A la altura del primer cifrado, que empieza en el primer golpe.
+          <text
+            x={IZQUIERDA + RELLENO + 2}
+            y={12}
+            fontSize={12}
+            fill="currentColor"
+            className="text-text-muted"
+            data-swing
+          >
+            Con swing
+          </text>
+        )}
         {Array.from({ length: lineas }, (_, linea) => {
           const compasesAqui = Math.min(porLinea, compases - linea * porLinea);
           const fin = IZQUIERDA + compasesAqui * anchoCompas;
@@ -157,7 +187,14 @@ export function Tablatura({
             return suyos.length === 0 ? [] : [{ acorde, indice, suyos }];
           });
           return (
-            <g key={linea} data-linea={linea} transform={`translate(0 ${linea * ALTO_LINEA})`}>
+            // La línea entera baja `forma`; el cifrado, que va en la banda de
+            // arriba, la resta para quedarse donde estaba. Y todas bajan lo que
+            // ocupa el swing, que va encima de la primera.
+            <g
+              key={linea}
+              data-linea={linea}
+              transform={`translate(0 ${swing + linea * altoLinea + forma})`}
+            >
               <g className="text-text-muted" fill="currentColor" aria-hidden>
                 {['T', 'A', 'B'].map((letra, i) => (
                   <text
@@ -245,20 +282,6 @@ export function Tablatura({
                 );
               })}
 
-              {linea === 0 && patron?.swing && (
-                <text
-                  x={fin}
-                  y={16}
-                  fontSize={12}
-                  textAnchor="end"
-                  fill="currentColor"
-                  className="text-text-muted"
-                  data-swing
-                >
-                  Con swing
-                </text>
-              )}
-
               {acordesAqui.map(({ acorde, indice, suyos }) => {
                 const primero = sitio(suyos[0]!.inicio).x;
                 const ultimo = sitio(suyos.at(-1)!.inicio).x;
@@ -266,13 +289,27 @@ export function Tablatura({
                   <g key={indice} data-acorde={indice}>
                     <text
                       x={primero - 6}
-                      y={17}
+                      y={17 - forma}
                       fontSize={16}
                       fill="currentColor"
                       className="font-display"
                     >
                       {acorde.cifrado}
                     </text>
+                    {/* Con capo, la forma que coge la mano, debajo, en pequeño y
+                        en gris: el cifrado que suena manda, y la forma es la ayuda
+                        para cogerlo. Entre paréntesis, como en los cancioneros. */}
+                    {acorde.cifradoDeLaForma && (
+                      <text
+                        data-forma
+                        x={primero - 6}
+                        y={17}
+                        fontSize={12}
+                        className="fill-text-muted"
+                      >
+                        ({acorde.cifradoDeLaForma})
+                      </text>
+                    )}
                     {acorde.cejilla && (
                       <g data-cejilla={acorde.cejilla.traste} className="text-text-muted">
                         <path

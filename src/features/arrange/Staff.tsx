@@ -1,15 +1,17 @@
 'use client';
 
 import { cifraCorta, enPulsos } from '@core/cifras';
-import { memo, useCallback, useRef } from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
+import { conElCapo, notasDelPunteo, tabDelPunteo } from '@core/instrument';
 import {
+  clampOffset,
   figuraDe,
   isDoubtful,
   isDoubtfulNote,
   keySignature,
-  MAX_OFFSET,
+  offsetMasGrave,
   offsetOfStep,
   blockChord,
   writeNote,
@@ -38,6 +40,13 @@ import {
 import { useAncho } from '@ui/use-medida';
 
 import { useArrastre } from './arrastrar';
+import { offsetMasAgudo } from './techo-del-punteo';
+import {
+  ALTO_DE_LA_TAB,
+  BandaDeTab,
+  type NotaDibujadaEnLaTab,
+  type NotaFueraDeLaTab,
+} from './TabDelPunteo';
 
 /**
  * La partitura: el mismo punteo, escrito.
@@ -71,6 +80,18 @@ import { useArrastre } from './arrastrar';
  * lo decide la armadura: en Sol mayor, subir del Mi da un Fa **sostenido**. Los
  * cromatismos no se escriben moviendo la nota, sino alterándola, y para eso están
  * las teclas de más y menos.
+ *
+ * ## Clave de sol octavada
+ *
+ * Es la clave de la guitarra: la de sol con un ocho debajo, que dice que **se
+ * escribe una octava por encima de lo que suena**. La guitarra suena una octava
+ * más grave de lo que se lee, y escrita en la clave de sol de un violín su Mi
+ * más grave —el Mi2, la sexta al aire— caería siete escalones por debajo del
+ * pentagrama, con cuatro líneas adicionales. Octavada cae a tres, que es lo que
+ * lee cualquier guitarrista. Lo que suena no cambia: solo el papel.
+ *
+ * Por eso una melodía escrita antes se ve ahora una octava más arriba en el
+ * pentagrama: es la misma nota, escrita como se escribe para guitarra.
  */
 
 /**
@@ -215,6 +236,26 @@ const ALTURA_BEMOLES: Readonly<Record<string, number>> = {
   F: 3,
 };
 
+/**
+ * Lo que sube el papel sobre lo que suena: una octava, la de la clave de sol
+ * octavada. Se suma a la altura antes de escribirla y se resta al leer el
+ * escalón pulsado, así que lo que llega al modelo sigue siendo lo que suena.
+ */
+const OCTAVA = 12;
+
+/**
+ * Lo que queda por debajo de la cabeza más grave antes de que acabe el sistema:
+ * lo justo para que el interrogante de una nota dudosa, que va debajo cuando la
+ * plica sube, no se salga.
+ */
+const BAJO_LA_MAS_GRAVE = 12;
+
+/**
+ * Dónde cuelga el ocho de la clave octavada, desde el centro de la espiral y
+ * la línea de abajo: bajo la cola, que es donde lo lleva impreso.
+ */
+const OCHO = { x: -1, y: 30 } as const;
+
 /** La caja de un pentagrama que no está montado. No pasa; TypeScript no lo sabe. */
 const SIN_PENTAGRAMA = { left: 0, top: 0 } as DOMRect;
 
@@ -301,6 +342,28 @@ function activa(event: ReactKeyboardEvent): boolean {
   return true;
 }
 
+/**
+ * Lo que se dice debajo de la tab cuando alguna nota no cabe en la guitarra:
+ * cuántas, hacia dónde se salen y qué hacer con ellas. La flecha del dibujo es
+ * la misma que se nombra aquí, para que se encuentren.
+ */
+export function loQueNoCabe(fuera: readonly { readonly grave: boolean }[], capo: number): string {
+  const una = fuera.length === 1;
+  const conCapo = conElCapo(capo);
+  const cuantas = una
+    ? `Hay 1 nota que no cabe en la guitarra${conCapo}: va`
+    : `Hay ${fuera.length} notas que no caben en la guitarra${conCapo}: van`;
+  if (fuera.every((nota) => nota.grave)) {
+    const sexta = capo > 0 ? 'la sexta sobre el capo' : 'la sexta al aire';
+    const remedio = capo > 0 ? ' o baja el capo' : '';
+    return `${cuantas} con ↓ en la tab, ${una ? 'más grave' : 'más graves'} que ${sexta}. ${una ? 'Súbela' : 'Súbelas'}${remedio}.`;
+  }
+  if (fuera.every((nota) => !nota.grave)) {
+    return `${cuantas} con ↑ en la tab, ${una ? 'más aguda' : 'más agudas'} que el último traste. ${una ? 'Bájala' : 'Bájalas'}.`;
+  }
+  return `${cuantas} con ↓ las graves y ↑ las agudas. Llévalas dentro del mástil.`;
+}
+
 function yDeStep(step: number): number {
   return BASE - (step - STEP_BASE) * PASO;
 }
@@ -324,6 +387,10 @@ export interface StaffProps {
   readonly partId: string;
   /** Entre qué dos compases caería lo que se está arrastrando, si es aquí. */
   readonly dropAt: number | null;
+  /** Con la tablatura debajo, alineada nota con nota. */
+  readonly conTab?: boolean;
+  /** El traste del capo, que cambia los números de la tab y no lo que suena. */
+  readonly capo?: number;
   readonly onSelectBlock: (blockId: string) => void;
   /**
    * Las teclas sobre un cifrado —flechas, `Shift` y flechas, `Supr`—, que son
@@ -365,6 +432,8 @@ export const Staff = memo(function Staff({
   partName,
   partId,
   dropAt,
+  conTab = false,
+  capo = 0,
   onSelectBlock,
   onBlockKeyDown,
   onResizeBlock,
@@ -413,8 +482,13 @@ export const Staff = memo(function Staff({
    * siempre, y lo único que hay que corregir es el clic, que llega en píxeles de
    * pantalla.
    *
-   * **El aire está siempre puesto, y lo que mide sale del modelo**: se reserva
-   * hasta donde `MAX_OFFSET` deja escribir, que son dos octavas sobre la tónica.
+   * **El aire está siempre puesto, y lo que mide sale de la guitarra**: se
+   * reserva hasta el Re6, el traste 22 de la primera, que es lo más agudo que da
+   * (`offsetMasAgudo`), o hasta donde deja escribir el modelo si llega antes.
+   * Reservaba siempre el techo del modelo, dos octavas sobre la tónica, y con la
+   * clave octavada eso eran cuarenta píxeles más de papel vacío en cada sistema
+   * para notas que la guitarra no da. Lo que se escriba más agudo —con la tecla
+   * de más, o de otra tonalidad— abre el aire hasta ella, como abajo.
    *
    * Medido con lo que hay escrito en cada momento, la partitura pegaba un salto
    * hacia abajo justo al escribir una nota aguda —dieciséis píxeles entre donde se
@@ -426,12 +500,60 @@ export const Staff = memo(function Staff({
    * Y además es lo que hace un cancionero: el cifrado va siempre a la misma altura
    * sobre el pentagrama, no bailando con la melodía.
    */
-  const escalonMasAlto = writeNote(
-    { id: 'techo', offset: MAX_OFFSET, start: 0, length: 1 },
-    tonic,
-    mode,
-  ).step;
+  /**
+   * Cómo se escribe una nota en esta clave: una octava por encima de lo que
+   * suena. Y al revés, qué suena en un escalón del papel.
+   */
+  const enElPapel = useCallback(
+    (note: LeadNote) => writeNote({ ...note, offset: note.offset + OCTAVA }, tonic, mode),
+    [mode, tonic],
+  );
+  /**
+   * Lo más agudo que se escribe pulsando: el Re6 de la guitarra, o el techo del
+   * modelo si queda por debajo. Más arriba no hay traste.
+   */
+  const techo = offsetMasAgudo(tonic);
+  const alturaDelEscalon = useCallback(
+    // Sin bajar del Mi2 ni subir del Re6: fuera de ahí no hay guitarra, y el
+    // pentagrama guarda aire hasta ahí y no más.
+    (step: number) => Math.min(techo, clampOffset(offsetOfStep(step, tonic, mode) - OCTAVA, tonic)),
+    [mode, techo, tonic],
+  );
+
+  const escalonMasAlto = Math.max(
+    enElPapel({ id: 'techo', offset: techo, start: 0, length: 1 }).step,
+    ...notes.map((note) => enElPapel(note).step),
+  );
   const respiro = Math.max(0, 26 - (yDeStep(escalonMasAlto) - CABEZA_RY - 2));
+
+  /**
+   * Y el aire de abajo, **hasta el Mi2**: la sexta al aire, lo más grave que se
+   * puede escribir pulsando. Por lo mismo que el de arriba está siempre puesto:
+   * abierto al escribir la nota, la partitura saltaría bajo el dedo.
+   *
+   * Lo que pueda haber más abajo —una nota escrita en otra tonalidad que ahora
+   * cae por debajo del Mi2— lo baja hasta ella: no se puede escribir pulsando, y
+   * cortada por la tab no se leería.
+   */
+  const escalonMasBajo = Math.min(
+    enElPapel({ id: 'suelo', offset: offsetMasGrave(tonic), start: 0, length: 1 }).step,
+    ...notes.map((note) => enElPapel(note).step),
+  );
+  const fondo = Math.max(ALTO, yDeStep(escalonMasBajo) + CABEZA_RY + BAJO_LA_MAS_GRAVE);
+
+  /**
+   * La tablatura, si se pide: dónde va cada nota en el mástil, con el capo. Se
+   * calcula aquí y no en la tab porque la tab se pinta un trozo por sistema, y
+   * la mano se decide con la frase entera.
+   */
+  const tab = useMemo(
+    () => (conTab ? tabDelPunteo(notasDelPunteo(notes, tonic), { capo }) : null),
+    [capo, conTab, notes, tonic],
+  );
+  const dondeEnLaTab = useMemo(
+    () => new Map((tab?.notas ?? []).map((nota) => [nota.id, nota])),
+    [tab],
+  );
 
   const compases = Math.max(1, bars);
 
@@ -457,7 +579,7 @@ export const Staff = memo(function Staff({
   const pulsosPorSistema = porSistema * beatsPerBar;
   const ancho = margen + pulsosPorSistema * porPulso + 8;
   /** Lo que mide de alto cada sistema, con su aire para los cifrados y las agudas. */
-  const altoSistema = ALTO + respiro;
+  const altoSistema = respiro + fondo + (conTab ? ALTO_DE_LA_TAB : 0);
 
   /**
    * En qué sistema y a qué altura de él cae un pulso.
@@ -488,9 +610,37 @@ export const Staff = memo(function Staff({
     Math.max(ANCHO_PISTA / 2 + 4, ancho - 4 - ANCHO_PISTA / 2),
   );
 
+  /**
+   * Lo que va en la tab de cada sistema, con la `x` de la cabeza de su nota:
+   * es lo que la deja alineada con el pentagrama.
+   */
+  const enLaTab: (NotaDibujadaEnLaTab & { s: number })[] = (tab?.notas ?? []).map((nota) => {
+    const sitio = lugar(nota.start);
+    return { ...nota, s: sitio.s, x: sitio.x + 6, ancho: nota.length * porPulso };
+  });
+  /** El capo que de verdad dibuja la tab: `tabDelPunteo` lo lleva a su rango. */
+  const capoDeLaTab = tab?.capo ?? 0;
+  const fueraDeLaTab: (NotaFueraDeLaTab & { s: number })[] =
+    tab === null
+      ? []
+      : notes
+          .filter((note) => tab.fuera.includes(note.id))
+          .map((note) => {
+            const sitio = lugar(note.start);
+            return {
+              id: note.id,
+              s: sitio.s,
+              x: sitio.x + 6,
+              // Por debajo de la cuerda más grave sobre el capo: no llega. Si no,
+              // es que pasa del último traste. Lo dice la tab, que es la que la
+              // ha dejado fuera y sabe su afinación.
+              grave: tab.graves.includes(note.id),
+            };
+          });
+
   /** Qué escalón y qué pulso hay bajo un punto de la pantalla. */
   const sitioEn = useCallback(
-    (clientX: number, clientY: number): { step: number; start: number } => {
+    (clientX: number, clientY: number): { step: number; start: number; enLaPauta: boolean } => {
       /* v8 ignore next -- el pentagrama está montado: sin él no hay dónde pulsar. */
       const caja = svgRef.current?.getBoundingClientRect() ?? SIN_PENTAGRAMA;
       // La hoja se dibuja a `escala`, así que un píxel de pantalla es un
@@ -507,12 +657,15 @@ export const Staff = memo(function Staff({
       return {
         step: Math.round((BASE - y) / PASO) + STEP_BASE,
         start: s * pulsosPorSistema + Math.max(0, Math.round((x - margen) / porPulso / 0.5) * 0.5),
+        // Debajo del pentagrama está la tab, y pulsar ahí no escribe: lo que se
+        // pulsa en la tab es una nota que ya está.
+        enLaPauta: y <= fondo,
       };
     },
     // El margen entra aquí desde que depende de la tonalidad: en Fa sostenido
     // hay seis sostenidos delante, y con el número de Do mayor cada nota que se
     // escribe caería medio compás a la izquierda de donde se pulsó.
-    [porPulso, margen, respiro, sistemas, altoSistema, pulsosPorSistema, escala],
+    [porPulso, margen, respiro, sistemas, altoSistema, pulsosPorSistema, escala, fondo],
   );
 
   /**
@@ -601,7 +754,7 @@ export const Staff = memo(function Staff({
       // el gesto. Sin esto, cogerla por el final de la plica la mandaba de golpe
       // tres líneas más abajo antes de empezar a moverla.
       const agarre = sitioEn(event.clientX, event.clientY);
-      const escrita = writeNote(note, tonic, mode);
+      const escrita = enElPapel(note);
       const dStep = escrita.step - agarre.step;
       const dStart = note.start - agarre.start;
 
@@ -609,12 +762,21 @@ export const Staff = memo(function Staff({
         mover: (x, y) => {
           arrastradaRef.current = true;
           const sitio = sitioEn(x, y);
-          onMove(note.id, sitio.start + dStart, offsetOfStep(sitio.step + dStep, tonic, mode));
+          onMove(note.id, sitio.start + dStart, alturaDelEscalon(sitio.step + dStep));
         },
         soltar: onGestureEnd,
       });
     },
-    [empezarArrastre, mode, onGestureEnd, onGestureStart, onMove, onSelect, sitioEn, tonic],
+    [
+      alturaDelEscalon,
+      empezarArrastre,
+      enElPapel,
+      onGestureEnd,
+      onGestureStart,
+      onMove,
+      onSelect,
+      sitioEn,
+    ],
   );
 
   return (
@@ -653,7 +815,7 @@ export const Staff = memo(function Staff({
           // eligen. Con `img` el lector no los anunciaba y axe lo marca como
           // interactivos anidados (`docs/ESTILO.md`, lo mismo que la rueda).
           role="group"
-          aria-label={`Partitura de ${partName}: ${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}`}
+          aria-label={`${tab === null ? 'Partitura' : 'Partitura y tablatura'} de ${partName}: ${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}${capoDeLaTab > 0 ? `, capo ${capoDeLaTab}` : ''}`}
           className="text-text block"
           onClick={(event) => {
             if (arrastradaRef.current) {
@@ -661,7 +823,9 @@ export const Staff = memo(function Staff({
               return;
             }
             const sitio = sitioEn(event.clientX, event.clientY);
-            onAdd(offsetOfStep(sitio.step, tonic, mode), sitio.start);
+            if (sitio.enLaPauta) {
+              onAdd(alturaDelEscalon(sitio.step), sitio.start);
+            }
           }}
         >
           {/*
@@ -720,6 +884,21 @@ export const Staff = memo(function Staff({
                   <path d={CLAVE_DE_SOL} />
                   <circle cx={BOLITA.x} cy={BOLITA.y} r={BOLITA.r} />
                 </g>
+                {/* El ocho de la clave octavada, colgando de la cola: es lo
+                    que dice que esto suena una octava más grave de lo escrito. */}
+                <text
+                  aria-hidden
+                  data-octavada
+                  x={MARGEN_CLAVE + OCHO.x}
+                  y={BASE + OCHO.y}
+                  fontSize={12}
+                  fontWeight={700}
+                  textAnchor="middle"
+                  fill="currentColor"
+                  fillOpacity={0.85}
+                >
+                  8
+                </text>
 
                 {/* La armadura, en el orden en que se escribe. */}
                 {armadura.letters.map((letra, indice) => (
@@ -819,6 +998,24 @@ export const Staff = memo(function Staff({
                       strokeWidth={3}
                     />
                   </g>
+                )}
+
+                {tab !== null && (
+                  <BandaDeTab
+                    y={fondo}
+                    desde={4}
+                    hasta={fin}
+                    barras={Array.from(
+                      { length: ultimo ? compasesAqui - 1 : compasesAqui },
+                      (_, i) => margen + (i + 1) * beatsPerBar * porPulso,
+                    )}
+                    ultimo={ultimo}
+                    capo={s === 0 && capoDeLaTab > 0 ? capoDeLaTab : null}
+                    notas={enLaTab.filter((nota) => nota.s === s)}
+                    fuera={fueraDeLaTab.filter((nota) => nota.s === s)}
+                    elegida={selectedNoteId}
+                    onElegir={onSelect}
+                  />
                 )}
               </g>
             );
@@ -1054,7 +1251,17 @@ export const Staff = memo(function Staff({
           )}
 
           {notes.map((note) => {
-            const escrita = writeNote(note, tonic, mode);
+            const escrita = enElPapel(note);
+            // El nombre, el de lo que suena: el papel va una octava arriba, pero
+            // quien oye la etiqueta quiere saber qué nota es.
+            const suena = writeNote(note, tonic, mode);
+            const enElMastil = dondeEnLaTab.get(note.id);
+            const donde =
+              tab === null
+                ? ''
+                : enElMastil === undefined
+                  ? ', no cabe en la guitarra'
+                  : `, cuerda ${enElMastil.cuerda}, traste ${enElMastil.traste}`;
             // Cada nota en el sistema donde empieza; una que cruza el final del
             // renglón se dibuja ahí y lo cruza, igual que cruza una barra.
             const sitio = lugar(note.start);
@@ -1105,7 +1312,7 @@ export const Staff = memo(function Staff({
                 role="button"
                 tabIndex={0}
                 data-nota={note.id}
-                aria-label={`${escrita.letter}${escrita.accidental}${escrita.octave}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${dudosa ? ', dudosa' : ''}`}
+                aria-label={`${suena.letter}${suena.accidental}${suena.octave}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}`}
                 className="focus-visible:outline-brass-bright cursor-grab rounded-sm focus-visible:outline-2"
                 // Aquí sí `none`: una nota se mueve en las dos direcciones
                 // —de pulso y de altura— y no hay eje que cederle al
@@ -1264,6 +1471,13 @@ export const Staff = memo(function Staff({
           })}
         </svg>
       </div>
+      {/* Lo que la tab no puede escribir, dicho con palabras: la flecha del
+          dibujo dice hacia dónde se sale y esto dice qué hacer. */}
+      {fueraDeLaTab.length > 0 && (
+        <p data-fuera-de-la-tab className="text-text-muted mt-1">
+          {loQueNoCabe(fueraDeLaTab, capoDeLaTab)}
+        </p>
+      )}
     </div>
   );
 });

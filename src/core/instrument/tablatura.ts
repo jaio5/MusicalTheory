@@ -19,18 +19,27 @@
  *
  * Con un acorde solo, o con todos al aire, sale lo mismo que la primera forma de
  * cada uno: la búsqueda solo cambia algo cuando la mano saltaría.
+ *
+ * ## El capo
+ *
+ * Con capo, **los trastes se cuentan desde él** y cada acorde dice con qué forma
+ * se coge: la D con el capo en el 2 es la forma de C, `x32010`. El cifrado sigue
+ * siendo el que suena, el que se canta con los demás; la forma va aparte
+ * (`cifradoDeLaForma`).
  */
 
 import { blockChord } from '../music/arrangement';
 import { parseChordSymbol } from '../music/chord-symbols';
 import type { EspecieDeBloque } from '../music/chords';
 import type { KeyMode } from '../music/keys';
-import type { PitchClass } from '../music/notes';
+import type { Accidental, PitchClass } from '../music/notes';
 import type { DegreeSymbol } from '../music/progressions';
+import { capoEnSuSitio } from '../music/song';
 import { STANDARD_TUNING, type GuitarString } from './guitar';
 import {
   cejillaDe,
   chordVoicings,
+  cifradoDesdeElCapo,
   relativeIntervals,
   voicingToText,
   type Cejilla,
@@ -103,10 +112,19 @@ export interface AcordeDigitado {
   readonly cejilla: Cejilla | null;
   /** El nombre de la forma, «Al aire» o «5.ª posición con cejilla». */
   readonly forma: string | null;
+  /**
+   * Con capo, el acorde que dibuja la mano contado desde él: la D con el capo en
+   * el 2 se coge con la forma de C. Nulo sin capo, que la forma y lo que suena
+   * se llaman igual.
+   */
+  readonly cifradoDeLaForma: string | null;
 }
 
 export interface Tablatura {
+  /** La afinación sin capo: lo que suena es cada cuerda más `capo`, más su traste. */
   readonly afinacion: readonly GuitarString[];
+  /** El traste del capo, o cero. Los `trastes` de los acordes se cuentan desde él. */
+  readonly capo: number;
   readonly pulsosPorCompas: number;
   /** Cuántos compases ocupan los acordes, contando el último aunque vaya a medias. */
   readonly compases: number;
@@ -118,6 +136,13 @@ export interface OpcionesDeTablatura {
   readonly afinacion?: readonly GuitarString[];
   /** Cuántas formas de cada acorde entran en la búsqueda. */
   readonly candidatas?: number;
+  /** El traste del capo. Sin él, cero. */
+  readonly capo?: number;
+  /**
+   * Cómo se nombran las formas con capo: la alteración de la tonalidad que queda
+   * debajo del capo (`cifradoDesdeElCapo`).
+   */
+  readonly alteracionDeLasFormas?: Accidental;
 }
 
 /**
@@ -167,11 +192,14 @@ export function posicionDeLaMano(voicing: Pick<Voicing, 'frets' | 'position'>): 
 /** Las formas candidatas de un acorde, y si con todas sus notas no cabe, sin la quinta. */
 function formasDe(
   acorde: AcordeATocar,
-  afinacion: readonly GuitarString[],
-  candidatas: number,
+  busqueda: {
+    readonly tuning: readonly GuitarString[];
+    readonly capo: number;
+    readonly limit: number;
+  },
 ): Voicing[] {
   const intervalos = relativeIntervals(acorde);
-  const formas = chordVoicings(acorde.root, intervalos, { tuning: afinacion, limit: candidatas });
+  const formas = chordVoicings(acorde.root, intervalos, busqueda);
   if (formas.length > 0) {
     return formas;
   }
@@ -181,7 +209,7 @@ function formasDe(
   if (sinQuinta.length === intervalos.length || sinQuinta.length < 3) {
     return [];
   }
-  return chordVoicings(acorde.root, sinQuinta, { tuning: afinacion, limit: candidatas });
+  return chordVoicings(acorde.root, sinQuinta, busqueda);
 }
 
 function costeDeLaForma(forma: Voicing, mejor: number): number {
@@ -256,7 +284,9 @@ export function digitarAcordes(
   opciones: OpcionesDeTablatura = {},
 ): Tablatura {
   const { pulsosPorCompas = 4, afinacion = STANDARD_TUNING, candidatas = CANDIDATAS } = opciones;
-  const listas = acordes.map((acorde) => formasDe(acorde, afinacion, candidatas));
+  const capo = capoEnSuSitio(opciones.capo);
+  const busqueda = { tuning: afinacion, capo, limit: candidatas };
+  const listas = acordes.map((acorde) => formasDe(acorde, busqueda));
   const elegidas = elegirFormas(listas);
 
   let inicio = 0;
@@ -272,6 +302,10 @@ export function digitarAcordes(
       posicion: forma ? posicionDeLaMano(forma) : 0,
       cejilla: forma ? cejillaDe(forma) : null,
       forma: forma?.name ?? null,
+      cifradoDeLaForma:
+        capo === 0
+          ? null
+          : cifradoDesdeElCapo(acorde.cifrado, capo, opciones.alteracionDeLasFormas),
     };
     inicio += acorde.pulsos;
     return colocado;
@@ -279,6 +313,7 @@ export function digitarAcordes(
 
   return {
     afinacion,
+    capo,
     pulsosPorCompas,
     compases: Math.max(1, Math.ceil(inicio / pulsosPorCompas)),
     acordes: digitados,
@@ -307,14 +342,16 @@ export function compasDe(tablatura: Pick<Tablatura, 'pulsosPorCompas'>, pulso: n
  * quien la ve.
  */
 export function describirTablatura(tablatura: Tablatura, rasgueo?: string): string {
+  // El capo va primero: sin él, todos los números que vienen detrás se leen mal.
   const cabecera = `Tablatura de ${tablatura.compases} ${tablatura.compases === 1 ? 'compás' : 'compases'}${
-    rasgueo ? `, rasgueo ${rasgueo}` : ''
-  }.`;
+    tablatura.capo > 0 ? `, con el capo en el ${tablatura.capo}` : ''
+  }${rasgueo ? `, rasgueo ${rasgueo}` : ''}.`;
   const porCompas = new Map<number, string[]>();
   for (const acorde of tablatura.acordes) {
     const compas = compasDe(tablatura, acorde.inicio);
     const cejilla = acorde.cejilla ? `, cejilla en el ${acorde.cejilla.traste}` : '';
-    const dicho = `${acorde.cifrado}, ${trastesEnTexto(acorde.trastes)}${cejilla}`;
+    const forma = acorde.cifradoDeLaForma ? `, forma de ${acorde.cifradoDeLaForma}` : '';
+    const dicho = `${acorde.cifrado}${forma}, ${trastesEnTexto(acorde.trastes)}${cejilla}`;
     porCompas.set(compas, [...(porCompas.get(compas) ?? []), dicho]);
   }
   const compases = [...porCompas.entries()].map(

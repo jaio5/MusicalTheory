@@ -2,7 +2,13 @@
 
 import { useMemo, useState } from 'react';
 
-import { cejillaDe, chordVoicings, relativeIntervals } from '@core/instrument';
+import {
+  alteracionBajoElCapo,
+  cejillaDe,
+  chordVoicings,
+  cifradoDesdeElCapo,
+  relativeIntervals,
+} from '@core/instrument';
 import {
   accidentalForKey,
   comoBloque,
@@ -20,6 +26,7 @@ import {
 } from '@core/music';
 import { useAcordeElegido } from '@state/acorde-elegido';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useCapo } from '@state/nota-elegida';
 import {
   clasesDeLaMascara,
   selectActiveKey,
@@ -98,12 +105,31 @@ export type ShowableChord = Pick<PathChord, 'symbol' | 'root' | 'notes'>;
  *
  * Se enseñan a la vez y no de una en una: la gracia es ver que el mismo acorde
  * vive en cinco sitios distintos, y eso no se ve pasando páginas.
+ *
+ * **Con el capo de la canción, contadas desde él**: la D con capo en el 2 se
+ * enseña como la forma de C, que es para lo que se pone el capo. Cada tarjeta lo
+ * dice debajo, y encima va el capo una vez: sin él, los números del diagrama
+ * parecen los de siempre y no lo son.
  */
 export function VoicingList({ chord }: { chord: ShowableChord }) {
+  const capo = useCapo();
+  const activeKey = useSessionStore(selectActiveKey);
   const voicings = useMemo(
-    () => chordVoicings(chord.root, relativeIntervals(chord), { limit: 6 }),
-    [chord],
+    () => chordVoicings(chord.root, relativeIntervals(chord), { limit: 6, capo }),
+    [chord, capo],
   );
+  // La forma se nombra como en la tonalidad que queda debajo del capo; sin
+  // tonalidad, como el propio cifrado (`cifradoDesdeElCapo`).
+  const forma =
+    capo === 0
+      ? null
+      : cifradoDesdeElCapo(
+          chord.symbol,
+          capo,
+          activeKey === null
+            ? undefined
+            : alteracionBajoElCapo(activeKey.tonic, activeKey.mode, capo),
+        );
 
   if (voicings.length === 0) {
     return (
@@ -114,25 +140,33 @@ export function VoicingList({ chord }: { chord: ShowableChord }) {
   }
 
   return (
-    <ul aria-label={`Formas de hacer ${chord.symbol}`} className="flex flex-wrap gap-2 p-3">
-      {voicings.map((voicing) => (
-        // Cada forma en su tarjeta. Sueltas y pegadas por un hueco, seis
-        // diagramas seguidos se leen como una sola rejilla larga y hay que
-        // contar las cuerdas para saber dónde acaba uno y empieza el siguiente.
-        <li
-          key={voicing.frets.join('-')}
-          className="border-border rounded-lg border px-1.5 pt-1 pb-1.5"
-        >
-          <ChordDiagram
-            frets={voicing.frets}
-            position={voicing.position}
-            cejilla={cejillaDe(voicing)}
-            label={`${chord.symbol}, ${voicing.name.toLowerCase()}`}
-          />
-          <span className="text-text-muted mt-0.5 block text-center text-xs">{voicing.name}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="p-3">
+      {forma !== null && (
+        <p className="text-text-muted mb-2">
+          Capo en el {capo}: {chord.symbol} se coge con la forma de {forma}, y los trastes se
+          cuentan desde el capo.
+        </p>
+      )}
+      <ul aria-label={`Formas de hacer ${chord.symbol}`} className="flex flex-wrap gap-2">
+        {voicings.map((voicing) => (
+          // Cada forma en su tarjeta. Sueltas y pegadas por un hueco, seis
+          // diagramas seguidos se leen como una sola rejilla larga y hay que
+          // contar las cuerdas para saber dónde acaba uno y empieza el siguiente.
+          <li
+            key={voicing.frets.join('-')}
+            className="border-border rounded-lg border px-1.5 pt-1 pb-1.5"
+          >
+            <ChordDiagram
+              frets={voicing.frets}
+              position={voicing.position}
+              cejilla={cejillaDe(voicing)}
+              label={`${chord.symbol}, ${forma === null ? '' : `forma de ${forma} con capo en el ${capo}, `}${voicing.name.toLowerCase()}`}
+            />
+            <span className="text-text-muted mt-0.5 block text-center text-xs">{voicing.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

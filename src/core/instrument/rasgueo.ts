@@ -389,9 +389,11 @@ function laTercera(
   const tercera = [3, 4]
     .map((intervalo) => ((root + intervalo) % 12) as PitchClass)
     .find((nota) => notes.includes(nota));
-  // Solo se pregunta por cuerdas que suenan: su traste es un número.
+  // Solo se pregunta por cuerdas que suenan: su traste es un número, contado
+  // desde el capo, así que lo que suena lleva el capo encima.
   return (cuerda) =>
-    (tablatura.afinacion[cuerda]!.midi + (trastes[cuerda] as number)) % 12 === tercera;
+    (tablatura.afinacion[cuerda]!.midi + tablatura.capo + (trastes[cuerda] as number)) % 12 ===
+    tercera;
 }
 
 /** El acorde que suena en un pulso, o -1 si ya se acabaron. */

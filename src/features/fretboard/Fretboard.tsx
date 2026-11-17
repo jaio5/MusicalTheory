@@ -5,6 +5,7 @@ import {
   STANDARD_TUNING,
 } from '@core/instrument';
 import {
+  midiToPitchClass,
   SCALES,
   scaleNotes,
   scaleNoteNames,
@@ -89,6 +90,37 @@ export interface FretboardProps {
    * distinguir sin depender del color.
    */
   readonly chordNotes?: readonly PitchClass[] | undefined;
+  /**
+   * El traste del capo de la canción, o cero. Se dibuja como una barra sobre las
+   * seis cuerdas, y lo que queda entre él y la cejuela se apaga: ahí no se toca.
+   */
+  readonly capo?: number;
+  /**
+   * Dónde se toca la nota del punteo que tienes elegida: su cuerda y su traste
+   * **desde la cejuela**, los de la tablatura más el capo. Se enmarca en un
+   * cuadrado, aunque no sea de la escala.
+   */
+  readonly notaElegida?: { readonly cuerda: number; readonly traste: number } | null;
+}
+
+/** La frase del dibujo para quien no lo ve: la escala, el acorde, el capo y la nota. */
+function descripcion(
+  base: string,
+  capo: number,
+  notaElegida: { readonly nombre: string; readonly cuerda: number; readonly traste: number } | null,
+): string {
+  const conCapo = capo > 0 ? ` Con el capo en el traste ${capo}.` : '';
+  if (notaElegida === null) {
+    return `${base}${conCapo}`;
+  }
+  const donde =
+    notaElegida.traste === 0
+      ? `la cuerda ${notaElegida.cuerda} al aire`
+      : `la cuerda ${notaElegida.cuerda}, traste ${notaElegida.traste}`;
+  // Más allá del dibujo se dice, en vez de enmarcar nada: el traste existe
+  // aunque el mástil se recorte en el doce.
+  const fuera = notaElegida.traste > DEFAULT_FRET_COUNT ? ', más allá de lo dibujado' : '';
+  return `${base}${conCapo} La nota elegida, ${notaElegida.nombre}, va en ${donde}${fuera}.`;
 }
 
 /**
@@ -104,6 +136,8 @@ export function Fretboard({
   soundingMidi,
   chordNotes,
   accidental = 'sharp',
+  capo = 0,
+  notaElegida = null,
 }: FretboardProps) {
   /**
    * El hueco, medido, para saber cuánto se puede estirar.
@@ -151,6 +185,25 @@ export function Fretboard({
   }, [tonic, scaleId, mode]);
   const delAcorde = useMemo(() => new Set(chordNotes ?? []), [chordNotes]);
   const hayAcorde = delAcorde.size > 0;
+  /** La x de un traste: el aire va delante de la cejuela, lo pisado en medio de su casilla. */
+  const xDe = (fret: number) => (fret === 0 ? NUT_X - 18 : NUT_X + traste * (fret - 0.5));
+
+  /*
+    La nota elegida, con su nombre. **El nombre sale de la cuerda y el traste**, no
+    de la escala: un punteo puede llevar una nota de paso que la escala no tiene,
+    y es justo la que más cuesta encontrar en el mástil.
+  */
+  const cuerdaElegida = notaElegida
+    ? STANDARD_TUNING.find((cuerda) => cuerda.number === notaElegida.cuerda)
+    : undefined;
+  const elegida =
+    notaElegida && cuerdaElegida
+      ? {
+          ...notaElegida,
+          fila: FILA_DE_LA_CUERDA.get(notaElegida.cuerda)!,
+          nombre: noteName(midiToPitchClass(cuerdaElegida.midi + notaElegida.traste), accidental),
+        }
+      : null;
 
   // El alto sale de la proporción del dibujo, así que no sobra ni falta sitio a
   // los lados; el tope es lo que impide que en un área ancha y baja el dibujo
@@ -174,15 +227,17 @@ export function Fretboard({
         // es la promesa de siempre.
         className="h-full w-full"
         role="img"
-        aria-label={
+        aria-label={descripcion(
           hayAcorde
             ? `Mástil de ${DEFAULT_FRET_COUNT} trastes con la escala ${SCALES[
                 scaleId
               ].name.toLowerCase()} de ${noteName(tonic, accidental)}, con las notas del acorde elegido rellenas.`
             : `Mástil de ${DEFAULT_FRET_COUNT} trastes con la escala ${SCALES[
                 scaleId
-              ].name.toLowerCase()} de ${noteName(tonic, accidental)} marcada.`
-        }
+              ].name.toLowerCase()} de ${noteName(tonic, accidental)} marcada.`,
+          capo,
+          elegida,
+        )}
       >
         {INLAY_FRETS.map((fret) => (
           <rect
@@ -245,10 +300,29 @@ export function Fretboard({
           </g>
         ))}
 
+        {/* El capo: una barra sobre las seis cuerdas **en la casilla de su
+            traste**, que es donde quedan ahora las cuerdas al aire. Las notas de
+            ese traste se pintan encima, como se pintan las del aire delante de
+            la cejuela; las de antes se apagan. Pegada al alambre, en cambio, las
+            notas de su casilla quedaban a la izquierda de la barra y parecían
+            tapadas por ella. En el color del texto y no en latón, que es la
+            cejuela: son dos piezas distintas y no se pueden confundir. */}
+        {capo > 0 && capo <= DEFAULT_FRET_COUNT && (
+          <rect
+            data-capo
+            x={xDe(capo) - 4}
+            y={TOP - 13}
+            width={8}
+            height={STRING_GAP * 5 + 26}
+            rx={3}
+            className="fill-text-muted"
+          />
+        )}
+
         {positions.map((position) => {
           /* v8 ignore next -- las posiciones salen de la misma afinacion con la que se hizo el mapa */
           const index = FILA_DE_LA_CUERDA.get(position.string.number) ?? 0;
-          const x = position.fret === 0 ? NUT_X - 18 : NUT_X + traste * (position.fret - 0.5);
+          const x = xDe(position.fret);
           const y = TOP + STRING_GAP * index;
           const isTonic = position.pitchClass === tonic;
           const sounding = soundingMidi !== null && position.midi === soundingMidi;
@@ -256,8 +330,15 @@ export function Fretboard({
           // canción es una nota más si no está en el acorde que suena ahora.
           const cae = hayAcorde ? delAcorde.has(position.pitchClass) : isTonic;
 
+          // Detrás del capo no suena nada: se apaga y no se quita, para que siga
+          // leyéndose la forma de la escala en el mástil.
+          const tapada = position.fret < capo;
+
           return (
-            <g key={`${position.string.number}-${position.fret}`}>
+            <g
+              key={`${position.string.number}-${position.fret}`}
+              opacity={tapada ? 0.3 : undefined}
+            >
               {sounding && (
                 <circle
                   cx={x}
@@ -297,6 +378,39 @@ export function Fretboard({
             </g>
           );
         })}
+
+        {/* La nota elegida en el lienzo, **en un cuadrado**: todo lo demás del
+            mástil son círculos, y la forma la distingue sin depender del color.
+            Debajo, su propio disco con el nombre, por si no es de la escala y ahí
+            no había nada pintado. */}
+        {elegida !== null && elegida.traste <= DEFAULT_FRET_COUNT && (
+          <g data-nota-elegida>
+            <circle
+              cx={xDe(elegida.traste)}
+              cy={TOP + STRING_GAP * elegida.fila}
+              r={11}
+              className="fill-text"
+            />
+            <text
+              x={xDe(elegida.traste)}
+              y={TOP + STRING_GAP * elegida.fila}
+              textAnchor="middle"
+              dominantBaseline="central"
+              className="fill-background font-mono text-[9px]"
+            >
+              {elegida.nombre}
+            </text>
+            <rect
+              x={xDe(elegida.traste) - 14}
+              y={TOP + STRING_GAP * elegida.fila - 14}
+              width={28}
+              height={28}
+              rx={4}
+              className="stroke-text fill-none"
+              strokeWidth={2.5}
+            />
+          </g>
+        )}
 
         {INLAY_FRETS.map((fret) => (
           <text

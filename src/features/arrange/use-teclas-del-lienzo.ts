@@ -2,9 +2,10 @@
 
 import { useCallback, type KeyboardEvent } from 'react';
 
-import { GRID, findBlock, findNote } from '@core/music';
+import { GRID, findBlock, findNote, offsetMasGrave, type PitchClass } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 
+import { offsetMasAgudo } from './techo-del-punteo';
 import type { FocoPendiente } from './use-foco-pendiente';
 
 export interface TeclasDelLienzo {
@@ -12,6 +13,24 @@ export interface TeclasDelLienzo {
   readonly teclaEnPunteo: (event: KeyboardEvent) => void;
   /** Las teclas sobre un acorde, **las mismas en las dos vistas**. */
   readonly teclaEnBloque: (event: KeyboardEvent<Element>, blockId: string) => void;
+}
+
+/**
+ * La altura de una nota tras pulsar más o menos: medio tono, **sin salir de la
+ * guitarra**: ni por debajo del Mi2 —la sexta al aire— ni por encima del Re6
+ * —la primera en el traste 22—, que son los mismos topes que tiene pulsar en la
+ * partitura.
+ *
+ * Bajaba hasta el suelo de lo que se puede guardar, que en las tonalidades altas
+ * son once semitonos por debajo de la guitarra. No se usa `clampOffset` porque
+ * una nota que ya estaba fuera —escrita en otra tonalidad— saltaría de golpe
+ * al tope al pulsar la tecla contraria; así, simplemente, no se aleja más.
+ */
+export function alterada(offset: number, tecla: '+' | '-', tonic: PitchClass): number {
+  if (tecla === '+') {
+    return Math.min(offset + 1, Math.max(offset, offsetMasAgudo(tonic)));
+  }
+  return Math.max(offset - 1, Math.min(offset, offsetMasGrave(tonic)));
 }
 
 /**
@@ -24,11 +43,14 @@ export interface TeclasDelLienzo {
  * ([adr/0059](../../../docs/adr/0059-memo-a-mano-y-no-el-compilador.md)).
  */
 export function useTeclasDelLienzo({
+  tonic,
   selectedNoteId,
   elegirBloque,
   elegirNota,
   apuntarFoco,
 }: {
+  /** La tónica, que es la que dice dónde caen el Mi2 y el Re6 en semitonos. */
+  readonly tonic: PitchClass;
   readonly selectedNoteId: string | null;
   readonly elegirBloque: (id: string | null) => void;
   readonly elegirNota: (id: string | null) => void;
@@ -68,7 +90,7 @@ export function useTeclasDelLienzo({
         elegirNota(null);
       } else if (event.key === '+' || event.key === '-') {
         event.preventDefault();
-        acciones.moveNote(selectedNoteId, note.start, note.offset + (event.key === '+' ? 1 : -1));
+        acciones.moveNote(selectedNoteId, note.start, alterada(note.offset, event.key, tonic));
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         const paso = event.key === 'ArrowLeft' ? -GRID : GRID;
@@ -80,7 +102,7 @@ export function useTeclasDelLienzo({
         }
       }
     },
-    [acciones, apuntarFoco, elegirNota, selectedNoteId],
+    [acciones, apuntarFoco, elegirNota, selectedNoteId, tonic],
   );
 
   /**

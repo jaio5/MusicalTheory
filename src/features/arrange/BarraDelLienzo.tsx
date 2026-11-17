@@ -9,7 +9,7 @@ import {
 } from '@core/music';
 import { apuntarLoTocado } from '@state/apuntar-lo-tocado';
 import { selectCanUndo, useArrangementStore } from '@state/arrangement-store';
-import { descargarLaCancion } from '@state/descargar-la-cancion';
+import { descargarLaCancion, descargarLaTab, hayPunteo } from '@state/descargar-la-cancion';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
@@ -18,14 +18,9 @@ import { useTraerALaVista } from '@ui/use-traer-a-la-vista';
 
 import { Figura, nombreDeFigura } from './Figura';
 import { MandoDeLaBanda } from './MandoDeLaBanda';
-import type { Punteo } from './PartRow';
+import { MandoDelCapo } from './MandoDelCapo';
+import { PUNTEOS, type Punteo } from './PartRow';
 import type { ArrangementPlayback } from './use-arrangement-player';
-
-const PUNTEOS: ReadonlyArray<{ id: Punteo; name: string }> = [
-  { id: 'partitura', name: 'Partitura' },
-  { id: 'bloques', name: 'Bloques' },
-  { id: 'oculto', name: 'Solo acordes' },
-];
 
 /**
  * La raya entre dos grupos de la barra del lienzo.
@@ -87,6 +82,8 @@ export function BarraDelLienzo({
 }: BarraDelLienzoProps) {
   const pulsos = useArrangementStore((state) => arrangementBeats(state.arrangement));
   const hayAlgo = useArrangementStore((state) => state.arrangement.parts.length > 0);
+  /** Si hay punteo: sin él no hay tablatura que bajar, y «Tab» no tendría qué (adr/0145). */
+  const conPunteo = useArrangementStore((state) => hayPunteo(state.arrangement));
   const puedeDeshacer = useArrangementStore(selectCanUndo);
   const deshacer = useArrangementStore((state) => state.actions.undo);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
@@ -202,9 +199,30 @@ export function BarraDelLienzo({
             MIDI
           </Button>
 
+          {/* **La tablatura, al lado del MIDI**: las dos se llevan la canción a
+              otro sitio, una al secuenciador y otra al atril. En texto, la de
+              toda la vida, para pegarla donde sea. Solo con punteo, que es lo
+              único que lleva tab. */}
+          {conPunteo && (
+            <Button
+              variant="quiet"
+              onClick={() => descargarLaTab()}
+              title="Guardar la tablatura del punteo como texto"
+              className="px-3 py-1.5 text-sm"
+            >
+              Tab
+            </Button>
+          )}
+
           {/* **La banda, al lado de escuchar**: es lo que cambia lo que se oye
               (adr/0170). */}
           <MandoDeLaBanda />
+
+          {/* El capo, al lado de la banda: los dos son de la canción y se
+              ajustan mirando el resultado. **Siempre que haya canción**, y no
+              solo con punteo: el capo cuenta también las formas de los acordes
+              desde él, así que quien solo escribe acordes lo necesita igual. */}
+          <MandoDelCapo />
 
           {/* La monoespaciada, porque es un dato que se compara (adr/0024). */}
           <span className="text-text-muted font-mono text-xs">

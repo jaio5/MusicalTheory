@@ -42,8 +42,9 @@ coinciden, manda el código y este documento está mal.
 
 **La canción vive en este navegador, con plan o sin él**
 ([adr/0118](./adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)): el lienzo se
-guarda solo en IndexedDB, y quien no paga se lo puede llevar en MIDI o en una copia
-`.caos.json`. Lo que pide plan es guardarla **también en la cuenta**, con nombre, para
+guarda solo en IndexedDB, y quien no paga se lo puede llevar en MIDI, en una copia
+`.caos.json` o, si tiene punteo, en la tab en texto (desde Canciones y desde la barra del
+lienzo). Lo que pide plan es guardarla **también en la cuenta**, con nombre, para
 abrirla desde otro aparato. La capacidad que abre las salidas se llama `'salidas'`
 (antes `'versiones'`, adr/0124); no se guarda en la base, así que no hubo migración.
 
@@ -553,7 +554,10 @@ Lo de las cuentas está en ocho tablas, y la analítica en tres más
 - **`songs`**: una fila por canción —no un documento por cuenta como el avance,
   porque una canción se abre, se renombra y se borra de una en una—. Dentro van la
   tonalidad, el tempo y **los grados**, nunca los cifrados: por eso una canción
-  guardada se puede abrir en otro tono sin traducir nada.
+  guardada se puede abrir en otro tono sin traducir nada. Desde el
+  [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md) también el **capo** de
+  la canción y, en cada nota del punteo, la **cuerda** si quien toca eligió una:
+  son números y no cambian lo que se guarda de ti.
 
 Y la analítica ([adr/0110](./adr/0110-contar-sin-seguir.md)), que no es de la
 cuenta sino de cómo se usa la aplicación:

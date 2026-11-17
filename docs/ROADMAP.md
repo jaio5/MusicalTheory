@@ -190,6 +190,14 @@ El montaje por bloques está —arrastrar, estirar, escuchar y traer lo grabado
 hace, y falta:
 
 - **El deshacer no se guarda**: es de la sesión.
+- **La tablatura del punteo falla en lo previsible** (83,2 % a ciegas,
+  [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)): los arpegios no
+  evitan repetir cuerda dentro de un acorde, el Do4 se pone en el 5 de la tercera por
+  manía, un ancla arrastra a las vecinas aunque haya una posición más fácil, y no
+  desliza por una cuerda. Las **afinaciones alternativas** (Drop D…) piden bajar
+  del Mi2. Y una idea apuntada, no decidida: **entrar audio como MIDI**, por Web
+  MIDI desde el DAW con un plugin tipo Polygraph o MIDI Guitar —con MPE daría hasta
+  la cuerda— o con Basic Pitch en el navegador para la toma.
 - **Es un solo lienzo, el último**: tener varias canciones sigue pidiendo guardarlas
   desde Canciones, con cuenta; y lo de otro navegador u otro aparato no se ve sin
   ella.

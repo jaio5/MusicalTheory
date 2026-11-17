@@ -51,6 +51,7 @@ import type { CapturedStep } from './capture';
 import {
   clampOffset,
   clampStart,
+  esCuerda,
   GRID,
   midiOf,
   snapLength,
@@ -60,12 +61,15 @@ import {
 import {
   DEFAULT_ROLE,
   isSectionRole,
+  capoEnSuSitio,
+  leerCapo,
   MAX_BARS,
   MAX_SECTIONS,
   MAX_SECTION_DEGREES,
   MAX_SECTION_NAME,
   defaultSectionName,
   nameForRole,
+  tieneAlgo,
   type SectionRole,
   type Song,
   type SongSection,
@@ -295,6 +299,56 @@ export interface Part {
 
 export interface Arrangement {
   readonly parts: readonly Part[];
+  /**
+   * En qué traste va el capo, de 0 a `MAX_CAPO`. Ausente quiere decir sin capo.
+   *
+   * **Vive en el montaje y no junto a la tonalidad**, aunque las dos digan algo
+   * de la canción entera. La tonalidad está en `session-store` porque cambiarla
+   * no toca un bloque; el capo tampoco cambia lo que suena, pero es de **esta**
+   * canción y no del rato que se está tocando: una canción con capo en el tres
+   * la vuelves a abrir mañana con el capo en el tres. Aquí viaja solo a todos los
+   * sitios a los que ya viaja el montaje —el lienzo del navegador, la copia, la
+   * otra pestaña, el deshacer— sin que ninguno tenga que aprender un campo.
+   *
+   * **No cambia ninguna altura.** Las notas siguen siendo lo que suena; el capo
+   * solo dice qué traste se lee en la tablatura. Y se llama capo y no cejilla
+   * porque en este código la cejilla es el barré (`cejillaDe`).
+   *
+   * Opcional y ausente en cero, como `repeats` ausente en uno: lo guardado antes
+   * de existir se sigue leyendo sin tocarlo.
+   */
+  readonly capo?: number;
+}
+
+/** El capo de la canción, con el cero ya resuelto. */
+export function capoDe(arrangement: Arrangement): number {
+  return arrangement.capo ?? 0;
+}
+
+/** El montaje con esas partes y lo demás como estaba: el capo no se pierde por el camino. */
+function conPartes(arrangement: Arrangement, parts: readonly Part[]): Arrangement {
+  return { ...arrangement, parts };
+}
+
+/**
+ * Pone el capo en un traste. Lo de fuera de rango se lleva al más cercano, y un
+ * número con decimales al traste entero.
+ *
+ * Con cero se quita el campo en vez de guardarlo, por lo mismo que el resto de
+ * este fichero: lo que no dice nada no se escribe. Y si no cambia nada devuelve
+ * el mismo montaje, que es lo que mira el deshacer.
+ */
+export function setCapo(arrangement: Arrangement, capo: number): Arrangement {
+  const traste = capoEnSuSitio(capo);
+  if (traste === capoDe(arrangement)) {
+    return arrangement;
+  }
+  if (traste === 0) {
+    const sinCapo: { -readonly [K in keyof Arrangement]: Arrangement[K] } = { ...arrangement };
+    delete sinCapo.capo;
+    return sinCapo;
+  }
+  return { ...arrangement, capo: traste };
 }
 
 /**
@@ -526,7 +580,7 @@ function mapParts(arrangement: Arrangement, change: (part: Part) => Part): Arran
     }
     return siguiente;
   });
-  return alguna ? { parts } : arrangement;
+  return alguna ? conPartes(arrangement, parts) : arrangement;
 }
 
 function mapPart(
@@ -573,23 +627,21 @@ export function addPart(arrangement: Arrangement, id: string, name?: string): Ar
     return arrangement;
   }
   const nombre = name?.trim() ?? '';
-  return {
-    parts: [
-      ...arrangement.parts,
-      {
-        id,
-        name: nombre === '' ? defaultSectionName(arrangement.parts.length) : nombre,
-        blocks: [],
-        notes: [],
-        bars: BARS_POR_DEFECTO,
-      },
-    ],
-  };
+  return conPartes(arrangement, [
+    ...arrangement.parts,
+    {
+      id,
+      name: nombre === '' ? defaultSectionName(arrangement.parts.length) : nombre,
+      blocks: [],
+      notes: [],
+      bars: BARS_POR_DEFECTO,
+    },
+  ]);
 }
 
 export function removePart(arrangement: Arrangement, partId: string): Arrangement {
   const parts = arrangement.parts.filter((part) => part.id !== partId);
-  return parts.length === arrangement.parts.length ? arrangement : { parts };
+  return parts.length === arrangement.parts.length ? arrangement : conPartes(arrangement, parts);
 }
 
 /**
@@ -642,7 +694,7 @@ export function movePart(arrangement: Arrangement, partId: string, to: number): 
   if (from === -1 || from === destino) {
     return arrangement;
   }
-  return { parts: reorder(arrangement.parts, from, destino) };
+  return conPartes(arrangement, reorder(arrangement.parts, from, destino));
 }
 
 /**
@@ -766,8 +818,9 @@ export function moveBlock(
     return arrangement;
   }
 
-  return {
-    parts: arrangement.parts.map((part) => {
+  return conPartes(
+    arrangement,
+    arrangement.parts.map((part) => {
       if (part.id === origen.part.id) {
         return { ...part, blocks: part.blocks.filter((block) => block.id !== blockId) };
       }
@@ -778,7 +831,7 @@ export function moveBlock(
       }
       return part;
     }),
-  };
+  );
 }
 
 /**
@@ -1029,6 +1082,9 @@ export function addNote(arrangement: Arrangement, partId: string, note: LeadNote
       ...(Number.isFinite(note.clarity)
         ? { clarity: Math.min(1, Math.max(0, note.clarity!)) }
         : {}),
+      // Y la cuerda, si es una: una nota que llega con su sitio en el mástil
+      // —pegada de otra parte, devuelta por el deshacer— lo conserva.
+      ...(esCuerda(note.cuerda) ? { cuerda: note.cuerda } : {}),
     };
     return { ...part, notes: ordenar([...part.notes, nueva]) };
   });
@@ -1048,12 +1104,18 @@ export function removeNote(arrangement: Arrangement, noteId: string): Arrangemen
  * coge la nota y se suelta donde sea. Separar «mover en el tiempo» de «cambiar de
  * altura» obligaría a la interfaz a decidir cuál de las dos está pasando a mitad
  * de un arrastre en diagonal.
+ *
+ * `dePartida` es la nota como estaba al empezar el gesto. Un arrastre llama aquí
+ * en cada paso, y sin ella subir la nota y volverla a su altura sin soltar
+ * perdía la cuerda en el primer paso: la regla es que la cuerda se va si cambia
+ * la altura **final**, no si pasa por otra camino de vuelta.
  */
 export function moveNote(
   arrangement: Arrangement,
   noteId: string,
   start: number,
   offset: number,
+  dePartida?: LeadNote,
 ): Arrangement {
   const inicio = inicioQueCabe(start);
   const altura = clampOffset(offset);
@@ -1067,9 +1129,63 @@ export function moveNote(
       ...part,
       notes: ordenar(
         part.notes.map((candidata) =>
-          candidata.id === noteId ? { ...candidata, start: inicio, offset: altura } : candidata,
+          candidata.id === noteId
+            ? movida(candidata, inicio, altura, dePartida ?? candidata)
+            : candidata,
         ),
       ),
+    };
+  });
+}
+
+/**
+ * La nota en su sitio nuevo. **Si cambia de altura pierde la cuerda**: se eligió
+ * para esa nota, y en otra puede no llegar —la sexta no da el Mi de arriba— o
+ * dejar de ser lo que se quería. Moverla solo en el tiempo la conserva.
+ *
+ * La altura se compara con la de `dePartida`, y de ella sale la cuerda: si el
+ * gesto la devuelve a donde empezó, vuelve con la cuerda que tenía entonces.
+ */
+function movida(note: LeadNote, start: number, offset: number, dePartida: LeadNote): LeadNote {
+  if (offset !== dePartida.offset) {
+    return { ...sinCuerda(note), start, offset };
+  }
+  const { cuerda } = dePartida;
+  return cuerda === undefined ? { ...note, start, offset } : { ...note, start, offset, cuerda };
+}
+
+/** La misma nota sin cuerda fijada. */
+function sinCuerda(note: LeadNote): LeadNote {
+  const copia: { -readonly [K in keyof LeadNote]: LeadNote[K] } = { ...note };
+  delete copia.cuerda;
+  return copia;
+}
+
+/**
+ * Fija la cuerda en la que se toca una nota, o la suelta con `null` para que la
+ * elija la tablatura.
+ *
+ * Lo que no es una cuerda —un cero, un siete, un decimal— no cambia nada, en vez
+ * de soltarla: quien pulsa una cuerda que no existe no ha pedido olvidar la que
+ * había. Como el resto, devuelve el mismo montaje si no hay nada que cambiar.
+ */
+export function setNoteString(
+  arrangement: Arrangement,
+  noteId: string,
+  cuerda: number | null,
+): Arrangement {
+  if (cuerda !== null && !esCuerda(cuerda)) {
+    return arrangement;
+  }
+  return mapParts(arrangement, (part) => {
+    const note = part.notes.find((candidata) => candidata.id === noteId);
+    if (note === undefined || (note.cuerda ?? null) === cuerda) {
+      return part;
+    }
+    const nueva: LeadNote = cuerda === null ? sinCuerda(note) : { ...note, cuerda };
+    return {
+      ...part,
+      notes: part.notes.map((candidata) => (candidata.id === noteId ? nueva : candidata)),
     };
   });
 }
@@ -1186,6 +1302,7 @@ export function arrangementFromSong(
   prefijo = 'c',
 ): Arrangement {
   const porCompas = clampBeats(beatsPerBar);
+  const capo = leerCapo(song.capo);
   return {
     parts: song.sections.map((section, parte) => ({
       id: idDePosicion(prefijo, parte),
@@ -1206,17 +1323,22 @@ export function arrangementFromSong(
         source: section.sources?.[desde] ?? 'written',
       })),
       notes: (section.lead ?? [])
-        .map(([offset, start, length], nota) => ({
+        .map(([offset, start, length, cuerda], nota) => ({
           id: `${idDePosicion(prefijo, parte)}n${nota}`,
           offset,
           start,
           length,
+          // `parseSong` ya la dejó en una cuerda o en nada.
+          ...(cuerda === undefined ? {} : { cuerda }),
         }))
         // Una canción de la cuenta es entrada de fuera como una copia, y
         // `parseSong` no sabe cuánto dura una parte: eso es de aquí.
         .filter(cabeEnLaParte),
       bars: Math.max(BARS_POR_DEFECTO, section.bars ?? 0),
     })),
+    // El capo vuelve con la canción, y sin campo si es cero: abrir una canción
+    // sin capo da el mismo montaje que antes de que existiera.
+    ...(capo === 0 ? {} : { capo }),
   };
 }
 
@@ -1240,59 +1362,73 @@ export function sectionsFromArrangement(
 ): SongSection[] {
   const porCompas = clampBeats(beatsPerBar);
 
-  return arrangement.parts
-    .slice(0, MAX_PARTS)
-    .map((part) => {
-      const degrees: DegreeSymbol[] = [];
-      const sources: BlockSource[] = [];
-      const especies: (EspecieDeBloque | null)[] = [];
-      const compasesPorBloque: number[] = [];
-      for (const block of part.blocks) {
-        // Al menos una vez: un bloque más corto que el compás sigue siendo un
-        // acorde de la canción, y redondear a cero lo borraría sin decirlo.
-        const compases = Math.max(1, Math.round(block.beats / porCompas));
-        // Los que de verdad entran, que el tope puede cortar a mitad de un
-        // bloque: apuntar los que se pedían dejaría una agrupación que no suma y
-        // al abrirla se descartaría entera.
-        const antes = degrees.length;
-        for (let i = 0; i < compases && degrees.length < MAX_PART_BLOCKS; i += 1) {
-          degrees.push(block.degree);
-          // La procedencia va en paralelo y se repite con el grado: los dos
-          // compases de un bloque de dos salieron del mismo sitio.
-          sources.push(block.source);
-          // Y la séptima igual. Sin esto, un `Fmaj7` se guardaba como `IV` y
-          // volvía como un `F`: escribías un acorde y te devolvían otro.
-          especies.push(block.especie ?? null);
+  return (
+    arrangement.parts
+      .slice(0, MAX_PARTS)
+      .map((part) => {
+        const degrees: DegreeSymbol[] = [];
+        const sources: BlockSource[] = [];
+        const especies: (EspecieDeBloque | null)[] = [];
+        const compasesPorBloque: number[] = [];
+        for (const block of part.blocks) {
+          // Al menos una vez: un bloque más corto que el compás sigue siendo un
+          // acorde de la canción, y redondear a cero lo borraría sin decirlo.
+          const compases = Math.max(1, Math.round(block.beats / porCompas));
+          // Los que de verdad entran, que el tope puede cortar a mitad de un
+          // bloque: apuntar los que se pedían dejaría una agrupación que no suma y
+          // al abrirla se descartaría entera.
+          const antes = degrees.length;
+          for (let i = 0; i < compases && degrees.length < MAX_PART_BLOCKS; i += 1) {
+            degrees.push(block.degree);
+            // La procedencia va en paralelo y se repite con el grado: los dos
+            // compases de un bloque de dos salieron del mismo sitio.
+            sources.push(block.source);
+            // Y la séptima igual. Sin esto, un `Fmaj7` se guardaba como `IV` y
+            // volvía como un `F`: escribías un acorde y te devolvían otro.
+            especies.push(block.especie ?? null);
+          }
+          if (degrees.length > antes) {
+            compasesPorBloque.push(degrees.length - antes);
+          }
         }
-        if (degrees.length > antes) {
-          compasesPorBloque.push(degrees.length - antes);
-        }
-      }
-      const lead = part.notes.map((note) => [note.offset, note.start, note.length] as const);
+        // La cuerda va de cuarta, y solo en la nota que la tiene: una canción sin
+        // cuerdas fijadas se guarda en ternas, igual que antes, y una que las tenga
+        // la leen las versiones de antes —miran las tres primeras—.
+        const lead = part.notes.map((note) =>
+          note.cuerda === undefined
+            ? ([note.offset, note.start, note.length] as const)
+            : ([note.offset, note.start, note.length, note.cuerda] as const),
+        );
 
-      // **Lo que no dice nada no se escribe.** Una canción sin punteo y toda
-      // escrita a mano se guarda exactamente igual que antes de que existieran
-      // estos dos campos: sin ellos. Si no, cada canción cargaría con una lista
-      // de «written» repetido y un `lead` vacío, y el documento crecería para no
-      // decir nada.
-      return {
-        name: part.name,
-        degrees,
-        // `idea` no se escribe, por lo mismo que el resto: es el valor por
-        // omisión y escribirlo haría crecer la canción sin decir nada.
-        ...(part.role === undefined || part.role === DEFAULT_ROLE ? {} : { role: part.role }),
-        // Solo si se ha alargado a mano: una parte de cuatro compases es lo de
-        // fábrica y no hace falta escribirlo.
-        ...(part.bars === BARS_POR_DEFECTO ? {} : { bars: part.bars }),
-        ...(lead.length > 0 ? { lead } : {}),
-        ...(sources.some((source) => source !== 'written') ? { sources } : {}),
-        ...(especies.some((especie) => especie !== null) ? { especies } : {}),
-        // Solo si agrupa: con todos los bloques de un compás no diría nada y
-        // haría crecer el documento.
-        ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
-      };
-    })
-    .filter((section) => section.degrees.length > 0);
+        // **Lo que no dice nada no se escribe.** Una canción sin punteo y toda
+        // escrita a mano se guarda exactamente igual que antes de que existieran
+        // estos dos campos: sin ellos. Si no, cada canción cargaría con una lista
+        // de «written» repetido y un `lead` vacío, y el documento crecería para no
+        // decir nada.
+        return {
+          name: part.name,
+          degrees,
+          // `idea` no se escribe, por lo mismo que el resto: es el valor por
+          // omisión y escribirlo haría crecer la canción sin decir nada.
+          ...(part.role === undefined || part.role === DEFAULT_ROLE ? {} : { role: part.role }),
+          // Solo si se ha alargado a mano: una parte de cuatro compases es lo de
+          // fábrica y no hace falta escribirlo.
+          ...(part.bars === BARS_POR_DEFECTO ? {} : { bars: part.bars }),
+          ...(lead.length > 0 ? { lead } : {}),
+          ...(sources.some((source) => source !== 'written') ? { sources } : {}),
+          ...(especies.some((especie) => especie !== null) ? { especies } : {}),
+          // Solo si agrupa: con todos los bloques de un compás no diría nada y
+          // haría crecer el documento.
+          ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
+        };
+      })
+      // **Una parte con punteo y sin un acorde es una parte**: un riff, una
+      // intro a una guitarra, un solo que todavía no tiene acompañamiento. Se
+      // filtraba por grados y al guardar en la cuenta desaparecía sin decir nada.
+      // Lo que sigue cayéndose es la parte vacía de todo, que no tiene nada que
+      // guardar.
+      .filter(tieneAlgo)
+  );
 }
 
 /**
@@ -1481,7 +1617,8 @@ export function leerMontaje(raw: unknown): Arrangement | null {
     .map((parte) => leerParte(parte, vistos))
     .filter((part): part is Part => part !== null)
     .slice(0, MAX_PARTS);
-  return { parts };
+  const capo = leerCapo(raw['capo']);
+  return capo === 0 ? { parts } : { parts, capo };
 }
 
 /**
@@ -1626,7 +1763,7 @@ function leerNota(raw: unknown): LeadNote | null {
   if (!esObjeto(raw) || typeof raw['id'] !== 'string') {
     return null;
   }
-  const { offset, start, length, clarity } = raw;
+  const { offset, start, length, clarity, cuerda } = raw;
   // Una nota con algo que no es un número se cae entera, como en `parseSong`:
   // redondear un `null` a cero pondría una nota en la tónica que nadie tocó.
   if (!esNumero(offset) || !esNumero(start) || !esNumero(length)) {
@@ -1638,6 +1775,9 @@ function leerNota(raw: unknown): LeadNote | null {
     start: clampStart(start),
     length: snapLength(length),
     ...(esNumero(clarity) ? { clarity: Math.min(1, Math.max(0, clarity)) } : {}),
+    // Una cuerda que no existe se olvida y la nota se queda: la altura es lo que
+    // importa, y sin cuerda la tablatura elige una.
+    ...(esCuerda(cuerda) ? { cuerda } : {}),
   };
   // Más allá no se acota, se tira: llevarla al final de la parte sería poner una
   // nota donde nadie la escribió.

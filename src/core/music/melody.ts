@@ -63,6 +63,43 @@ export interface LeadNote {
    * ahí es donde el motor monofónico se inventa alturas.
    */
   readonly clarity?: number;
+  /**
+   * La cuerda en la que se toca, si quien escribe la ha fijado. Ausente, la
+   * elige la tablatura.
+   *
+   * Numerada como `GuitarString.number` en `core/instrument/guitar.ts`: la 1 es la
+   * aguda y la 6 la grave. **Es un deseo y no una altura**: la misma nota se toca
+   * en dos o tres sitios del mástil y la tablatura propone uno, pero quien sabe
+   * por dónde va su mano —un punteo en la quinta posición, una nota que se deja
+   * sonar al aire— tiene que poder decirlo y que se quede dicho.
+   *
+   * Por eso viaja con la nota al moverla en el tiempo o estirarla y **se borra al
+   * cambiarla de altura**: la cuerda se eligió para esa nota, y en otra puede ni
+   * existir (una sexta no llega al Mi de arriba). Lo que no se borra es lo que no
+   * toca la nota: cambiar la tonalidad o el capo puede dejarla imposible, y quien
+   * dibuja la tablatura es quien la ignora en ese caso, no esto.
+   */
+  readonly cuerda?: number;
+}
+
+/**
+ * Las cuerdas que existen, de la aguda a la grave.
+ *
+ * Seis, como todas las afinaciones de `core/instrument/tunings.ts` («hoy son seis
+ * siempre»). Se escribe aquí y no se importa de allí porque `core/instrument`
+ * ya importa de `core/music`, y al revés haría un ciclo.
+ */
+export const PRIMERA_CUERDA = 1;
+export const ULTIMA_CUERDA = 6;
+
+/** Si eso es el número de una cuerda: un entero de la primera a la sexta. */
+export function esCuerda(valor: unknown): valor is number {
+  return (
+    typeof valor === 'number' &&
+    Number.isInteger(valor) &&
+    valor >= PRIMERA_CUERDA &&
+    valor <= ULTIMA_CUERDA
+  );
 }
 
 /**
@@ -166,13 +203,6 @@ export function figuraDe(length: number): Figura {
   };
 }
 
-/** Lo más grave y lo más agudo que se puede escribir, en semitonos sobre la tónica. */
-export const MIN_OFFSET = -12;
-export const MAX_OFFSET = 24;
-
-/** Cuántas notas caben en una parte. El mismo orden que los bloques de acorde. */
-export const MAX_LEAD_NOTES = 64;
-
 /**
  * La octava del punteo, como número MIDI de referencia.
  *
@@ -183,15 +213,76 @@ export const MAX_LEAD_NOTES = 64;
  */
 const MELODY_BASE_MIDI = 67;
 
+/** Dónde cae la tónica de cada tonalidad: del Do central (60) al Si de encima (71). */
+function midiDeLaTonica(tonic: PitchClass): number {
+  return MELODY_BASE_MIDI - (MELODY_BASE_MIDI % 12) + tonic;
+}
+
+/**
+ * Lo más grave que suena en el punteo: el Mi2, la sexta cuerda al aire.
+ *
+ * **Es un MIDI y no unos semitonos**, porque lo que manda aquí es la guitarra y
+ * no la tonalidad. El suelo era una octava bajo la tónica, y como la tónica cae
+ * entre el Do central y el Si de encima, lo más grave escribible iba del Do3 al
+ * Si3 según la canción: la sexta cuerda entera, y media quinta, no se podían ni
+ * tocar ni escribir. Un riff en Mi en la sexta al aire es medio rock.
+ */
+export const MIDI_MAS_GRAVE_DEL_PUNTEO = 40;
+
+/**
+ * Lo más grave y lo más agudo que se puede **guardar**, en semitonos sobre la
+ * tónica.
+ *
+ * El suelo es el que deja llegar al Mi2 en la tonalidad donde está más lejos —Si,
+ * con la tónica en el 71—, y se queda fijo en vez de moverse con la tónica por lo
+ * mismo que una nota se guarda en semitonos: **cambiar de tonalidad no puede
+ * romper lo escrito**. Con un suelo que dependiera de la tónica, una nota grave
+ * escrita en Mi pasaría a ser inválida al poner la canción en Do, y cada lector
+ * —el lienzo, la copia, la cuenta— la tiraría.
+ *
+ * Así que en las tonalidades bajas se puede guardar algo por debajo del Mi2. El
+ * suelo de verdad, el que depende de la tónica, es `offsetMasGrave`: es el que
+ * usan lo que se oye y lo que se propone, y el que tiene que ofrecer quien deja
+ * escribir.
+ *
+ * El techo no cambia: dos octavas sobre la tónica.
+ */
+export const MIN_OFFSET = MIDI_MAS_GRAVE_DEL_PUNTEO - midiDeLaTonica(11);
+export const MAX_OFFSET = 24;
+
+/**
+ * La nota más grave que cabe en esta tonalidad, en semitonos sobre la tónica: la
+ * que suena en el Mi2. En Do son veinte por debajo; en Si, treinta y uno.
+ */
+export function offsetMasGrave(tonic: PitchClass): number {
+  return MIDI_MAS_GRAVE_DEL_PUNTEO - midiDeLaTonica(tonic);
+}
+
+/** Si una altura se puede tocar y escribir en esta tonalidad: del Mi2 a dos octavas sobre la tónica. */
+export function cabeEnElPunteo(offset: number, tonic: PitchClass): boolean {
+  return offset >= offsetMasGrave(tonic) && offset <= MAX_OFFSET;
+}
+
+/** Cuántas notas caben en una parte. El mismo orden que los bloques de acorde. */
+export const MAX_LEAD_NOTES = 64;
+
 export function snapToGrid(beats: number): number {
   return Math.round(beats / GRID) * GRID;
 }
 
-export function clampOffset(offset: number): number {
+/**
+ * La altura escribible más cercana.
+ *
+ * Sin tonalidad acota a lo que se puede guardar (`MIN_OFFSET`), que es lo que
+ * hace el modelo, que no la conoce. Con ella acota además al Mi2, que es lo que
+ * quiere quien baja una nota con el teclado: que se pare en la sexta al aire.
+ */
+export function clampOffset(offset: number, tonic?: PitchClass): number {
   if (Number.isNaN(offset)) {
     return 0;
   }
-  return Math.min(MAX_OFFSET, Math.max(MIN_OFFSET, Math.round(offset)));
+  const suelo = tonic === undefined ? MIN_OFFSET : offsetMasGrave(tonic);
+  return Math.min(MAX_OFFSET, Math.max(suelo, Math.round(offset)));
 }
 
 /**
@@ -385,7 +476,7 @@ export function captureMelody(
   const porPulso = msPerBeat(clampBpm(options.bpm));
   const minBeats = options.minBeats ?? 0.25;
   const desde = options.startedAt ?? heard[0]?.at ?? 0;
-  const base = MELODY_BASE_MIDI - (MELODY_BASE_MIDI % 12) + options.tonic;
+  const base = midiDeLaTonica(options.tonic);
 
   // Se funden las iguales seguidas: el historial reapunta la misma altura
   // mientras suena, y sin esto cada nota sostenida sale partida en trozos.
@@ -421,7 +512,7 @@ export function captureMelody(
     }
 
     const offset = Math.round(nota.midi) - base;
-    if (offset < MIN_OFFSET || offset > MAX_OFFSET) {
+    if (!cabeEnElPunteo(offset, options.tonic)) {
       // Fuera del rango escribible. Se cuenta en vez de recortarla: una nota
       // arrastrada dos octavas hasta el techo es una nota que no tocaste, y
       // meterla mentiría sobre lo que sonó.
@@ -635,7 +726,7 @@ export function transcribirPunteo(
 ): MelodyCapture {
   const porPulso = msPerBeat(clampBpm(opciones.bpm));
   const retardo = opciones.retardoMs ?? RETARDO_DEL_TONO_MS;
-  const base = MELODY_BASE_MIDI - (MELODY_BASE_MIDI % 12) + opciones.tonic;
+  const base = midiDeLaTonica(opciones.tonic);
 
   // Lo que cae dentro del tramo, con el retardo ya descontado. Se admite un
   // cuarto de pulso antes del compás uno: quien entra un pelo pronto ha entrado
@@ -721,7 +812,9 @@ export function transcribirPunteo(
 
   for (const [indice, tramo] of validos.entries()) {
     const offset = tramo.alto - base;
-    if (offset < MIN_OFFSET || offset > MAX_OFFSET) {
+    // Por debajo del Mi2 no hay guitarra: es el motor de tono equivocándose de
+    // octava o un ruido grave de la sala, no una nota.
+    if (!cabeEnElPunteo(offset, opciones.tonic)) {
       outOfRange += 1;
       continue;
     }

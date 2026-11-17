@@ -39,8 +39,33 @@ import { Staff } from './Staff';
  * «renombrar» al lado habría metido un tercer control de cuarenta y cuatro
  * píxeles en cada fila, y son doce filas como mucho.
  */
-/** Cómo se enseña el punteo: en bloques, escrito, o nada. */
-export type Punteo = 'bloques' | 'partitura' | 'oculto';
+/**
+ * Cómo se enseña el punteo: en bloques, escrito, escrito con su tablatura
+ * debajo, o nada.
+ *
+ * **«Partitura + tab» es una vista más y no una casilla aparte**: la tab va
+ * alineada nota con nota bajo el pentagrama, como en Guitar Pro, y solo tiene
+ * sentido con él. Una casilla «con tab» al lado del selector valdría también
+ * en bloques, donde no hay pentagrama al que alinearla.
+ */
+export type Punteo = 'bloques' | 'partitura' | 'partitura-tab' | 'oculto';
+
+/**
+ * Las vistas del punteo con su nombre, en el orden en que se ofrecen: primero
+ * la que abre el lienzo. Viven aquí, con el tipo, para que el selector de la
+ * barra no tenga que repetirlas.
+ */
+export const PUNTEOS: ReadonlyArray<{ readonly id: Punteo; readonly name: string }> = [
+  { id: 'partitura-tab', name: 'Partitura + tab' },
+  { id: 'partitura', name: 'Partitura' },
+  { id: 'bloques', name: 'Bloques' },
+  { id: 'oculto', name: 'Solo acordes' },
+];
+
+/** Si la vista lleva pentagrama: con tab o sin ella. */
+export function conPentagrama(punteo: Punteo): boolean {
+  return punteo === 'partitura' || punteo === 'partitura-tab';
+}
 
 export interface PartRowProps {
   readonly part: Part;
@@ -64,6 +89,8 @@ export interface PartRowProps {
   /** Dónde caería el bloque que se está arrastrando, si cae en esta parte. */
   readonly dropIndex: number | null;
   readonly punteo: Punteo;
+  /** El traste del capo de la canción, para los números de la tablatura. */
+  readonly capo: number;
   /** Encendida mientras se arrastra una propuesta por encima de esta parte. */
   readonly dropPart: boolean;
   /** Entre qué dos compases caería lo que se arrastra, si cae en esta parte. */
@@ -124,6 +151,7 @@ export const PartRow = memo(function PartRow({
   draggingBlockId,
   dropIndex,
   punteo,
+  capo,
   dropPart,
   dropAt,
   scaleId,
@@ -383,7 +411,7 @@ export const PartRow = memo(function PartRow({
         decirlo dos veces y ocupar el doble. Quien lee una partitura ya sabe
         dónde mirar; a quien no, esta vista no le habla.
       */}
-      {punteo !== 'partitura' && (
+      {!conPentagrama(punteo) && (
         <ul
           aria-label={`Acordes de ${part.name}`}
           data-parte-vacia={part.blocks.length === 0 ? part.id : undefined}
@@ -458,7 +486,7 @@ export const PartRow = memo(function PartRow({
           onGestureEnd={onGestureEnd}
         />
       )}
-      {punteo === 'partitura' && (
+      {conPentagrama(punteo) && (
         <Staff
           notes={part.notes}
           blocks={part.blocks}
@@ -471,6 +499,8 @@ export const PartRow = memo(function PartRow({
           corrigiendoBlockId={corrigiendoBlockId}
           partName={part.name}
           partId={part.id}
+          conTab={punteo === 'partitura-tab'}
+          capo={capo}
           dropAt={dropAt}
           onSelectBlock={elegirBloque}
           onBlockKeyDown={onBlockKeyDown}

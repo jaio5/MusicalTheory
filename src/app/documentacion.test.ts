@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +33,7 @@ function leer(ruta: string): string {
   return readFileSync(resolve(RAIZ, ruta), 'utf8');
 }
 
-/** Los números hasta ciento setenta, como los escribe esta casa: con letra. */
+/** Los números hasta ciento setenta y uno, como los escribe esta casa: con letra. */
 const EN_LETRA: Readonly<Record<number, string>> = {
   13: 'trece',
   14: 'catorce',
@@ -182,6 +182,7 @@ const EN_LETRA: Readonly<Record<number, string>> = {
   168: 'ciento sesenta y ocho',
   169: 'ciento sesenta y nueve',
   170: 'ciento setenta',
+  171: 'ciento setenta y uno',
 };
 
 describe('lo que la documentación cuenta', () => {
@@ -419,12 +420,38 @@ describe('lo que la documentación cuenta', () => {
   });
 });
 
+/**
+ * Las carpetas en las que no se entra: lo generado, lo instalado y lo de las
+ * herramientas. Se podan **al recorrer** y no filtrando al final: con
+ * `readdirSync({ recursive: true })` se leía todo y se tiraba después, y entre
+ * `.next` y los worktrees de `.claude` eran gigas y más de cinco segundos. Y
+ * `.claude` además traía copias enteras del proyecto de otras ramas, con las
+ * que una ruta que ya no existe aquí parecía existir.
+ */
+const CARPETAS_FUERA = new Set([
+  'node_modules',
+  '.next',
+  '.git',
+  '.claude',
+  'coverage',
+  '.vitest-reports',
+]);
+
 /** Todos los ficheros del proyecto, con ruta relativa, sin lo generado ni lo instalado. */
 function todosLosFicheros(): string[] {
-  const fuera = /(^|\/)(node_modules|\.next|\.git|coverage|\.vitest-reports)(\/|$)/;
-  return (readdirSync(RAIZ, { recursive: true }) as string[])
-    .map((f) => f.split(sep).join('/'))
-    .filter((f) => !fuera.test(f));
+  const ficheros: string[] = [];
+  const pendientes = [''];
+  for (let carpeta = pendientes.pop(); carpeta !== undefined; carpeta = pendientes.pop()) {
+    for (const entrada of readdirSync(resolve(RAIZ, carpeta), { withFileTypes: true })) {
+      if (entrada.isDirectory() && CARPETAS_FUERA.has(entrada.name)) continue;
+      const ruta = carpeta === '' ? entrada.name : `${carpeta}/${entrada.name}`;
+      // Las carpetas también, como las daba `readdirSync` recursivo: un mapa
+      // puede nombrar una carpeta y no un fichero.
+      ficheros.push(ruta);
+      if (entrada.isDirectory()) pendientes.push(ruta);
+    }
+  }
+  return ficheros;
 }
 
 /** ¿Esto, entre comillas invertidas, está diciendo una ruta? */

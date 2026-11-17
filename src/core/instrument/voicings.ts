@@ -7,7 +7,16 @@
  * cualquier acorde, incluidos los raros que no salen en ningún libro.
  */
 
-import { midiToPitchClass, normalizePitchClass, type PitchClass } from '../music/notes';
+import {
+  midiToPitchClass,
+  noteName,
+  normalizePitchClass,
+  type Accidental,
+  type PitchClass,
+} from '../music/notes';
+import { accidentalForKey } from '../music/circle-of-fifths';
+import type { KeyMode } from '../music/keys';
+import { capoEnSuSitio } from '../music/song';
 import { STANDARD_TUNING, type GuitarString } from './guitar';
 
 export interface Voicing {
@@ -36,6 +45,12 @@ export interface VoicingOptions {
   readonly maxSpan?: number;
   readonly tuning?: readonly GuitarString[];
   readonly limit?: number;
+  /**
+   * El traste del capo. Con él, **los trastes se cuentan desde el capo**: la D
+   * con el capo en el 2 sale `x32010`, la forma de C, que es para lo que se pone
+   * (`sobreElCapo`). Sin capo, cero.
+   */
+  readonly capo?: number;
 }
 
 const DEFAULTS = { maxFret: 12, maxSpan: 4, limit: 4 } as const;
@@ -89,6 +104,53 @@ export function relativeIntervals(chord: {
 }
 
 /**
+ * La guitarra que queda con el capo puesto: **cada cuerda al aire suena `capo`
+ * semitonos más aguda**, y el cero es la cuerda que suena sobre el capo.
+ *
+ * Es lo que hace el capo de verdad, y por eso basta para que todo lo demás —el
+ * bajo, el barro en el grave, las cuerdas al aire— se cuente bien sin tocar las
+ * reglas: buscar la D en esta afinación da las formas de C, con los trastes
+ * contados desde el capo, y el barro se mide con lo que suena, que es más agudo.
+ */
+export function sobreElCapo(
+  tuning: readonly GuitarString[],
+  capo: number,
+): readonly GuitarString[] {
+  return capo === 0 ? tuning : tuning.map((cuerda) => ({ ...cuerda, midi: cuerda.midi + capo }));
+}
+
+/**
+ * El cifrado de la forma que coge la mano con el capo: la D con el capo en el 2
+ * se coge con la forma de C. Es el mismo cifrado con la fundamental `capo`
+ * semitonos más abajo; los cifrados de esta aplicación no llevan bajo aparte.
+ *
+ * La alteración la decide quien llama, que sabe la tonalidad: con capo se toca
+ * en la tonalidad que queda debajo —D mayor con capo en el 2 es C mayor—, y las
+ * formas se nombran como en ella. Sin decirla, la del propio cifrado, y si no
+ * lleva, sostenidos: F#m o C#m son como se llaman en cualquier cancionero.
+ */
+export function cifradoDesdeElCapo(cifrado: string, capo: number, alteracion?: Accidental): string {
+  return cifrado.replace(/^([A-G])([#b]?)/, (_, letra: string, signo: string) => {
+    const altura = normalizePitchClass(
+      LETRAS.indexOf(letra) + (signo === '#' ? 1 : signo === 'b' ? -1 : 0) - capo,
+    );
+    return noteName(altura, alteracion ?? (signo === 'b' ? 'flat' : 'sharp'));
+  });
+}
+
+/**
+ * La alteración con que se nombran las formas con capo: la de la tonalidad que
+ * queda debajo de él. D mayor con capo en el 2 se toca con las formas de C
+ * mayor; Eb mayor con capo en el 1, con las de D mayor, y su Ab es la forma de G.
+ */
+export function alteracionBajoElCapo(tonica: PitchClass, modo: KeyMode, capo: number): Accidental {
+  return accidentalForKey(normalizePitchClass(tonica - capo), modo);
+}
+
+/** Cada letra en el semitono que le toca, la C en el 0: de ahí sale la altura. */
+const LETRAS = ['C', '', 'D', '', 'E', 'F', '', 'G', '', 'A', '', 'B'];
+
+/**
  * Busca las formas de tocar un acorde.
  *
  * Reglas que se aplican, y que son las que separan una digitación real de una
@@ -111,11 +173,16 @@ export function chordVoicings(
   options: VoicingOptions = {},
 ): Voicing[] {
   const {
-    maxFret = DEFAULTS.maxFret,
+    maxFret: techo = DEFAULTS.maxFret,
     maxSpan = DEFAULTS.maxSpan,
-    tuning = STANDARD_TUNING,
+    tuning: afinacion = STANDARD_TUNING,
     limit = DEFAULTS.limit,
   } = options;
+  // Con capo, la búsqueda es la misma sobre la guitarra que deja el capo: más
+  // aguda y con `capo` trastes menos hasta el tope (`sobreElCapo`).
+  const capo = capoEnSuSitio(options.capo);
+  const tuning = sobreElCapo(afinacion, capo);
+  const maxFret = Math.max(0, techo - capo);
 
   const acorde = acordeABuscar(root, intervals);
   const chordNotes = acorde.notas;

@@ -24,6 +24,7 @@ import type { KeyMode } from './keys';
 import {
   clampOffset,
   clampStart,
+  esCuerda,
   snapLength,
   MAX_LEAD_NOTES,
   MAX_OFFSET,
@@ -194,8 +195,31 @@ export interface SongSection {
   readonly bars?: number;
 }
 
-/** Una nota del punteo, como se guarda: altura, entrada y duración. */
-type LeadTriple = readonly [offset: number, start: number, length: number];
+/**
+ * Una nota del punteo, como se guarda: altura, entrada, duración y, si se fijó,
+ * la cuerda.
+ *
+ * La cuerda va **de cuarta y opcional**, y no en una lista aparte como `sources`:
+ * es de la nota y no de la sección, y en paralelo habría que mantener los dos
+ * órdenes iguales al leer, que es donde se cuelan los errores. Quien lea solo
+ * las tres primeras —una versión de antes— sigue leyendo la nota entera y pierde
+ * solo la cuerda, que es un deseo y no una altura.
+ */
+type LeadTriple =
+  | readonly [offset: number, start: number, length: number]
+  | readonly [offset: number, start: number, length: number, cuerda: number];
+
+/**
+ * Si una sección tiene algo que guardar: un acorde o una nota.
+ *
+ * Una que solo tiene punteo es una sección —un riff, una intro a una guitarra—
+ * y se perdía al guardar en la cuenta porque solo se miraban los grados. La
+ * vacía de todo sigue sin serlo: es una fila que no se puede ni tocar ni
+ * rearmonizar.
+ */
+export function tieneAlgo(section: SongSection): boolean {
+  return section.degrees.length > 0 || (section.lead?.length ?? 0) > 0;
+}
 
 export interface Song {
   readonly id: string;
@@ -204,6 +228,12 @@ export interface Song {
   readonly mode: KeyMode;
   /** Nulo cuando no se apuntó: una canción puede no tener tempo decidido. */
   readonly bpm: number | null;
+  /**
+   * El traste del capo, de 1 a `MAX_CAPO`. Ausente es sin
+   * capo, y se omite en cero por lo mismo que `role` en `idea`: las canciones de
+   * antes no lo tienen y no están rotas.
+   */
+  readonly capo?: number;
   readonly sections: readonly SongSection[];
   /** Milisegundos desde epoch. Entra por parámetro: aquí no se lee el reloj. */
   readonly updatedAt: number;
@@ -234,6 +264,39 @@ export const MAX_SECTION_DEGREES = 32;
  * Treinta y dos compases: más que eso no es una parte, es la canción.
  */
 export const MAX_BARS = 32;
+
+/**
+ * El traste más alto donde se pone el capo.
+ *
+ * Nueve: con el séptimo ya se sube una quinta, que es lo que casi siempre se
+ * busca, y los dos de más son para quien canta muy agudo y no quiere cambiar
+ * las formas. Pasado el nueve la mano no cabe entre el capo y el cuerpo.
+ */
+export const MAX_CAPO = 9;
+
+/**
+ * El capo que pide un control, entero y entre cero y `MAX_CAPO`.
+ *
+ * Se lleva a su rango en vez de fallar: llega de la pantalla, y un capo en el 9
+ * es mejor respuesta a un 12 que una excepción. Es la única cuenta del rango:
+ * la usan el montaje, las formas de acorde, la tablatura del punteo y
+ * `leerCapo`, y vive aquí, junto al tope, porque `arrangement.ts` no puede
+ * importar de `core/instrument` sin cerrar un ciclo.
+ */
+export function capoEnSuSitio(capo: number | undefined): number {
+  const pedido = Math.round(capo ?? 0);
+  return Number.isFinite(pedido) ? Math.min(MAX_CAPO, Math.max(0, pedido)) : 0;
+}
+
+/**
+ * El capo de algo que llega de fuera. Lo que no es un traste del cero al
+ * `MAX_CAPO`, cero, y no el más cercano como en `capoEnSuSitio`: un capo
+ * inventado movería todos los números de la tablatura, y sin capo por lo menos
+ * se lee lo que suena.
+ */
+export function leerCapo(raw: unknown): number {
+  return typeof raw === 'number' && capoEnSuSitio(raw) === raw ? raw : 0;
+}
 
 /** Cuántas canciones guarda una cuenta. Más allá, la lista deja de ser útil. */
 export const MAX_SONGS = 50;
@@ -389,7 +452,7 @@ function asLead(value: unknown): LeadTriple[] {
     if (!Array.isArray(nota) || nota.length < 3) {
       continue;
     }
-    const [offset, start, length] = nota;
+    const [offset, start, length, cuerda] = nota;
     if (
       typeof offset !== 'number' ||
       typeof start !== 'number' ||
@@ -402,9 +465,18 @@ function asLead(value: unknown): LeadTriple[] {
     ) {
       continue;
     }
-    salida.push([clampOffset(offset), clampStart(start), snapLength(length)]);
+    const terna = [clampOffset(offset), clampStart(start), snapLength(length)] as const;
+    // Una cuerda que no es una se olvida y la nota se queda: la altura es lo que
+    // importa, y sin cuerda la tablatura elige una.
+    salida.push(esCuerda(cuerda) ? [...terna, cuerda] : terna);
   }
   return salida;
+}
+
+/** El capo, como campo: ausente si es cero, para que leer y volver a guardar dé lo mismo. */
+function capoGuardado(value: unknown): { readonly capo?: number } {
+  const capo = leerCapo(value);
+  return capo === 0 ? {} : { capo };
 }
 
 /** El papel guardado, o `idea`. Un papel retirado se olvida sin romper nada. */
@@ -490,9 +562,10 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
           ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
         };
       })
-      // Una sección sin un solo acorde no es una sección: es una fila vacía que
-      // ocupa sitio en la pantalla y no se puede ni tocar ni rearmonizar.
-      .filter((section) => section.degrees.length > 0)
+      // Una sección sin acordes ni notas no es una sección: es una fila vacía que
+      // ocupa sitio en la pantalla y no se puede ni tocar ni rearmonizar. Con
+      // punteo sí lo es, aunque no tenga un acorde (`tieneAlgo`).
+      .filter(tieneAlgo)
   );
 }
 
@@ -502,8 +575,8 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
  * Devuelve nulo, y no una canción vacía, cuando no queda nada aprovechable. Es la
  * diferencia con `parseProgress`, que sí devuelve el avance vacío: un avance sin
  * nada es un avance de alguien que acaba de empezar, pero una canción sin un solo
- * acorde no es una canción, y guardarla llenaría la lista de filas que no se
- * pueden abrir.
+ * acorde ni una sola nota no es una canción, y guardarla llenaría la lista de
+ * filas que no se pueden abrir.
  *
  * Lo que hay en la base de datos lo escribió el navegador de alguien, así que
  * esto es entrada de usuario aunque haya dado la vuelta por Postgres. Se
@@ -527,6 +600,7 @@ export function parseSong(raw: unknown, id: string): Song | null {
     tonic: asTonic(record['tonic']),
     mode,
     bpm: asBpm(record['bpm']),
+    ...capoGuardado(record['capo']),
     sections,
     updatedAt: asTimestamp(record['updatedAt']),
   };
@@ -581,21 +655,39 @@ export function songLength(song: Song): number {
   return song.sections.reduce((total, section) => total + section.degrees.length, 0);
 }
 
+/** Cuántas notas de punteo tiene entera. */
+export function notasDeLaCancion(song: Song): number {
+  return song.sections.reduce((total, section) => total + (section.lead?.length ?? 0), 0);
+}
+
+/** «1 acorde», «24 notas»: el número con su palabra concordada. */
+function cuantos(numero: number, singular: string, plural: string): string {
+  return `${numero} ${numero === 1 ? singular : plural}`;
+}
+
 /**
  * Resumen de una línea para la lista, en español.
  *
- * Dice secciones y acordes, no la fecha: la lista ya va ordenada por fecha, así
- * que repetirla en cada fila gasta sitio sin decir nada que no se vea en el
- * orden.
+ * Dice secciones y lo que hay dentro, no la fecha: la lista ya va ordenada por
+ * fecha, así que repetirla en cada fila gasta sitio sin decir nada que no se vea
+ * en el orden.
+ *
+ * **Lo que hay dentro, acordes y notas, y solo lo que hay.** Una canción que es
+ * un riff decía «0 acordes», que se lee como vacía; ahora dice sus notas. Con
+ * las dos cosas van las dos, cada una con su número y separadas igual que lo
+ * demás, que es lo más corto que se lee sin pensar. Sin ninguna —no se guarda,
+ * pero puede llegar de fuera— queda «0 acordes», que es la verdad.
  */
 export function describeSong(song: Song): string {
-  const sections = song.sections.length;
   const chords = songLength(song);
-  const bpm = song.bpm === null ? '' : ` · ${song.bpm} bpm`;
+  const notas = notasDeLaCancion(song);
+  const dentro = [
+    ...(chords > 0 || notas === 0 ? [cuantos(chords, 'acorde', 'acordes')] : []),
+    ...(notas > 0 ? [cuantos(notas, 'nota', 'notas')] : []),
+  ];
+  const bpm = song.bpm === null ? [] : [`${song.bpm} bpm`];
 
-  return `${sections} ${sections === 1 ? 'sección' : 'secciones'} · ${chords} ${
-    chords === 1 ? 'acorde' : 'acordes'
-  }${bpm}`;
+  return [cuantos(song.sections.length, 'sección', 'secciones'), ...dentro, ...bpm].join(' · ');
 }
 
 /** Las más recientes primero, que es como se listan y como se recortan. */

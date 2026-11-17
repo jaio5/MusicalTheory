@@ -571,3 +571,24 @@ leída como la lee la ruta. Mismo día:
 Con traducción, 2 llamadas y 0,0001 $: «como Chet Baker» se lee como jazz y «tipo Bon
 Jovi» como rock. Sin modelo, esas dos se quedan sin leer. Las dos que no cumplen son
 las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.
+
+## 5. La tablatura del punteo, contra un corpus a ciegas
+
+Lo que se mide es en qué cuerda y en qué traste pone cada nota
+`tabDelPunteo` ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)),
+comparado con cómo lo escribiría un guitarrista. No hay script en el repositorio:
+los corpus se escribieron a mano en una sesión y **no están aquí**, así que la cifra
+se puede repetir con otros fragmentos, no con estos.
+
+| Corpus                                  | Fragmentos | Notas | Acierto estricto |
+| --------------------------------------- | ---------- | ----- | ---------------- |
+| Primero, a ciegas (con él se ajustó)    | 36         | 440   | 85,9 %           |
+| El mismo, tras ajustar                  | 36         | 440   | 97 %             |
+| **Segundo, a ciegas, sin ajustar nada** | 45         | 578   | **83,2 %**       |
+
+**La cifra del segundo es la que vale**; la del 97 % mide lo ajustado a ese corpus.
+En el segundo, 71 % de los fragmentos salen enteros bien. Por tipo: primera
+posición, graves y capo, 100 %; posiciones altas, 88,3 % (55,6 % antes de ajustar);
+arpegios, 58 %; cambios de posición, 36 %, casi todo digitaciones alternativas
+válidas, porque el algoritmo prefiere una posición a deslizar. Unas 3 notas de cada
+100 salen incómodas. Se probó una ventana de cinco trastes y salió peor.

@@ -5,7 +5,12 @@ import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { escribirCopia, keyName, leerCopia, nombreDeLaCopia } from '@core/music';
 import { descargarBytes } from '@media/descargar';
 import { useArrangementStore } from '@state/arrangement-store';
-import { descargarLaCancion, tituloDeLaCancion } from '@state/descargar-la-cancion';
+import {
+  descargarLaCancion,
+  descargarLaTab,
+  hayPunteo,
+  tituloDeLaCancion,
+} from '@state/descargar-la-cancion';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
@@ -15,7 +20,7 @@ import { IconoDescargar } from '@ui/icons';
 const TIPO_DE_LA_COPIA = 'application/json';
 
 const SIN_NADA =
-  'Todavía no hay nada que descargar: escribe algún acorde en la canción y vuelve aquí.';
+  'Todavía no hay nada que descargar: escribe algún acorde o alguna nota en la canción y vuelve aquí.';
 
 /**
  * **Lo primero que dice Canciones: que la tuya ya está guardada.**
@@ -46,9 +51,12 @@ export function EnEsteNavegador() {
   /** Lo que hace falta para descargar algo, o nulo si todavía no hay canción. */
   function loQueSeDescarga() {
     const titulo = tituloDeLaCancion(arrangement);
-    // Partes sin un acorde todavía no son una canción que llevarse.
-    const conAcordes = arrangement.parts.some((parte) => parte.blocks.length > 0);
-    if (activeKey === null || titulo === null || !conAcordes) {
+    // Partes vacías todavía no son una canción que llevarse. **Un acorde o una
+    // nota**: un riff sin acordes es una canción, y miraba solo los acordes.
+    const conAlgo = arrangement.parts.some(
+      (parte) => parte.blocks.length > 0 || parte.notes.length > 0,
+    );
+    if (activeKey === null || titulo === null || !conAlgo) {
       setError(SIN_NADA);
       setHecho(null);
       return null;
@@ -61,6 +69,13 @@ export function EnEsteNavegador() {
     if (loQueSeDescarga() !== null) {
       // El mismo MIDI que baja la barra del lienzo, con el mismo nombre.
       descargarLaCancion();
+    }
+  }
+
+  function descargarTab(): void {
+    if (loQueSeDescarga() !== null) {
+      // La misma tab que baja la barra del lienzo, con el mismo nombre.
+      descargarLaTab();
     }
   }
 
@@ -126,6 +141,13 @@ export function EnEsteNavegador() {
           <IconoDescargar />
           Descargar MIDI
         </Button>
+        {/* La tab al lado del MIDI, y solo con punteo: es lo único que lleva. */}
+        {hayPunteo(arrangement) && (
+          <Button variant="quiet" tamano="compacto" onClick={descargarTab}>
+            <IconoDescargar />
+            Descargar la tab
+          </Button>
+        )}
         <Button variant="quiet" tamano="compacto" onClick={descargarCopia}>
           <IconoDescargar />
           Descargar una copia
@@ -147,7 +169,8 @@ export function EnEsteNavegador() {
         />
       </div>
       <p className="text-text-muted">
-        El MIDI se abre en cualquier programa de música; la copia, aquí.
+        El MIDI se abre en cualquier programa de música; la tab, en cualquier editor de texto; la
+        copia, aquí.
       </p>
       <Aviso mensaje={error} />
       <Aviso mensaje={hecho} tono="hecho" />

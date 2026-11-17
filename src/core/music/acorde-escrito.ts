@@ -322,7 +322,10 @@ export function compasesEscritos(
   tablatura: Tablatura,
   golpes: readonly GolpeEnLaTab[] | null,
 ): CompasEscrito[] {
-  const { pulsosPorCompas, afinacion } = tablatura;
+  const { pulsosPorCompas } = tablatura;
+  // Los trastes se cuentan desde el capo: lo que suena, y lo que se escribe en el
+  // pentagrama, es cada cuerda `capo` semitonos más aguda.
+  const afinacion = tablatura.afinacion.map((cuerda) => ({ midi: cuerda.midi + tablatura.capo }));
   const escrito = (indice: number, trastes: readonly (number | null)[] | null) => {
     const acorde = tablatura.acordes[indice]!;
     return acordeEscrito(acorde, trastes === null ? undefined : { trastes, afinacion }).notas;

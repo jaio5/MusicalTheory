@@ -2,8 +2,14 @@
 
 import { useMemo } from 'react';
 
-import { acordeDeGrado, digitarAcordes, patronDelEstilo } from '@core/instrument';
+import {
+  acordeDeGrado,
+  alteracionBajoElCapo,
+  digitarAcordes,
+  patronDelEstilo,
+} from '@core/instrument';
 import type { KeyMode, PitchClass, StyleId } from '@core/music';
+import { useCapo } from '@state/nota-elegida';
 import { PartituraDeAcordes } from '@ui/PartituraDeAcordes';
 import { Tablatura } from '@ui/Tablatura';
 
@@ -16,6 +22,12 @@ import type { SalidaStepOut } from './contract';
  * dibujos solo los quiere quien los mira, y Ideas entra en cifrados (adr/0153).
  * Las formas las elige `digitarAcordes`, cerca de la anterior para que la mano se
  * mueva poco.
+ *
+ * **Con el capo de la canción, las formas se cuentan desde él**: la idea se toca
+ * con la guitarra que tienes puesta. El capo no viaja a la IA ni al servidor: la
+ * idea llega en grados y se digita aquí. Las formas se nombran en la tonalidad
+ * que queda debajo del capo —D mayor con capo en el 2 se toca con las de C
+ * mayor—, que es como las piensa quien lo pone.
  */
 export function DibujoDeLaIdea({
   steps,
@@ -32,13 +44,18 @@ export function DibujoDeLaIdea({
   readonly estilo: StyleId;
   readonly vista: 'tablatura' | 'partitura';
 }) {
+  const capo = useCapo();
   const tablatura = useMemo(
     () =>
       digitarAcordes(
         steps.map((step) => acordeDeGrado(tonic, mode, step)),
-        { pulsosPorCompas },
+        {
+          pulsosPorCompas,
+          capo,
+          alteracionDeLasFormas: alteracionBajoElCapo(tonic, mode, capo),
+        },
       ),
-    [steps, tonic, mode, pulsosPorCompas],
+    [steps, tonic, mode, pulsosPorCompas, capo],
   );
   const patron = patronDelEstilo(estilo);
 
@@ -49,6 +66,11 @@ export function DibujoDeLaIdea({
       <p className="text-text-muted">
         Rasgueo: {patron.nombre}
         {patron.swing ? ', con swing' : ''}.
+        {/* Solo en la tablatura: la partitura escribe lo que suena, y ahí el
+            capo no cambia nada. */}
+        {capo > 0 && vista === 'tablatura' && (
+          <> Capo en el {capo}: los trastes se cuentan desde él y la forma va entre paréntesis.</>
+        )}
       </p>
       {vista === 'tablatura' ? (
         <Tablatura tablatura={tablatura} patron={patron} />

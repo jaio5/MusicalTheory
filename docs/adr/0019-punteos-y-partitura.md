@@ -2,6 +2,8 @@
 
 > **Sustituido en parte por [ADR 0031](./0031-componer-es-un-banco-de-trabajo.md):** la vista doble se fue con las dos caras.
 
+> **Ampliado por [ADR 0171](./0171-la-tablatura-del-punteo-y-el-capo.md):** el punteo guarda la cuerda de cada nota, baja hasta el Mi2 y sale con tablatura.
+
 Fecha: 2026-09-07 · Estado: aceptada · Amplía: [ADR 0018](./0018-el-lienzo-de-montar.md) ·
 La rejilla de aquí la corrige [ADR 0049](./0049-la-rejilla-llega-a-la-semicorchea.md) ·
 El sistema único lo parte en varios [ADR 0064](./0064-la-partitura-se-parte-en-sistemas.md)

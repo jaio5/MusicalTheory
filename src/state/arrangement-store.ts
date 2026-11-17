@@ -30,6 +30,7 @@ import {
   addPart,
   EMPTY_ARRANGEMENT,
   findBlock,
+  findNote,
   fixBlock,
   translateToMode,
   leerMontaje,
@@ -45,6 +46,8 @@ import {
   resizeBlock,
   resizeNote,
   setBars,
+  setCapo,
+  setNoteString,
   type Arrangement,
   type Block,
   type CapturedStep,
@@ -115,6 +118,17 @@ export interface ArrangementActions {
   /** Otro momento, otra altura, o las dos: arrastrando es un solo gesto. */
   moveNote(noteId: string, start: number, offset: number): void;
   resizeNote(noteId: string, length: number): void;
+  /**
+   * Fija la cuerda en la que se toca una nota (1 la aguda, 6 la grave), o la
+   * suelta con `null` para que la elija la tablatura.
+   *
+   * Por el identificador de la nota y sin la parte, como el resto de las de
+   * notas: los identificadores no se repiten en todo el montaje (`leerMontaje`
+   * lo asegura), y pedir la parte obligaría a la interfaz a buscarla para nada.
+   */
+  setNoteString(noteId: string, cuerda: number | null): void;
+  /** Pone el capo de la canción en un traste, de 0 (sin capo) a `MAX_CAPO`. */
+  setCapo(capo: number): void;
 
   /**
    * Mete de una vez lo que se acaba de grabar: los acordes y el punteo.
@@ -203,6 +217,16 @@ export interface ArrangementActions {
    * ([adr/0032](../../docs/adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
    */
   elegirBloque(blockId: string | null): void;
+  /**
+   * Qué nota del punteo está elegida, o nulo. Elegir una suelta el bloque, y
+   * elegir un bloque la suelta a ella: lo elegido es uno solo.
+   *
+   * Vive aquí por lo mismo que el bloque: **el mástil enseña dónde se toca**, en
+   * qué cuerda y en qué traste, y el mástil no es del lienzo. En el estado del
+   * lienzo no había manera de que se enterara sin que un `feature` importara de
+   * otro.
+   */
+  elegirNota(noteId: string | null): void;
 }
 
 /**
@@ -245,6 +269,12 @@ export interface ArrangementState {
   /** El bloque elegido, o nulo. Lo miran el lienzo y la columna del acorde. */
   readonly selectedBlockId: string | null;
   /**
+   * La nota elegida, o nulo. Puede quedarse apuntando a una que ya no está —se
+   * borró, se deshizo—: quien la lee la busca en la canción y, si no la encuentra,
+   * hace como si no hubiera ninguna (`state/nota-elegida.ts`).
+   */
+  readonly selectedNoteId: string | null;
+  /**
    * Si la canción que se ve llegó de otra pestaña y todavía no se ha dicho que
    * vale. Es para poder decirlo: que la canción cambie sola, sin que nadie la
    * toque aquí, sin una frase es un fallo (adr/0118).
@@ -281,6 +311,12 @@ export function nuevoId(prefijo: string): string {
  */
 let enGesto = false;
 let yaApilado = false;
+/**
+ * El montaje al abrir el gesto, nulo sin gesto. Lo mira `moveNote` para saber
+ * cómo estaba la nota antes de arrastrarla, que `past` no lo dice seguro: hasta
+ * el primer cambio del gesto no se apila nada.
+ */
+let montajeAlAbrirElGesto: Arrangement | null = null;
 
 /**
  * Quien quiere enterarse de que se ha soltado un arrastre: el guardado, que con
@@ -340,10 +376,22 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
     past: [],
     quitadosAlCambiarDeModo: null,
     selectedBlockId: null,
+    selectedNoteId: null,
     llegoDeOtraPestana: false,
     actions: {
       elegirBloque(blockId) {
-        set({ selectedBlockId: blockId });
+        set(
+          blockId === null
+            ? { selectedBlockId: null }
+            : { selectedBlockId: blockId, selectedNoteId: null },
+        );
+      },
+      elegirNota(noteId) {
+        set(
+          noteId === null
+            ? { selectedNoteId: null }
+            : { selectedNoteId: noteId, selectedBlockId: null },
+        );
       },
       addPart(name) {
         const id = nuevoId('parte');
@@ -404,10 +452,25 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         cambiar((actual) => removeNote(actual, noteId));
       },
       moveNote(noteId, start, offset) {
-        cambiar((actual) => moveNote(actual, noteId, start, offset));
+        // La nota como estaba al abrir el gesto: así la cuerda se decide por la
+        // altura final del arrastre y no por cada paso (`moveNote` en
+        // `arrangement.ts`). Sin gesto —una tecla— cada pulsación es un cambio
+        // entero y se mira contra lo que hay.
+        const antes = montajeAlAbrirElGesto ?? get().arrangement;
+        const dePartida = findNote(antes, noteId)?.note;
+        cambiar((actual) => moveNote(actual, noteId, start, offset, dePartida));
       },
       resizeNote(noteId, length) {
         cambiar((actual) => resizeNote(actual, noteId, length));
+      },
+      setNoteString(noteId, cuerda) {
+        cambiar((actual) => setNoteString(actual, noteId, cuerda));
+      },
+      setCapo(capo) {
+        // Con deshacer, como cualquier cambio de la canción: mover el capo cambia
+        // todos los números de la tablatura de golpe, y volver atrás tiene que ser
+        // una pulsación.
+        cambiar((actual) => setCapo(actual, capo));
       },
 
       addRecorded(steps, name, notes = []) {
@@ -457,6 +520,7 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
           // entera al deshacer; y lo elegido allí no existe aquí.
           quitadosAlCambiarDeModo: null,
           selectedBlockId: null,
+          selectedNoteId: null,
           llegoDeOtraPestana: false,
         });
       },
@@ -514,10 +578,12 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
       beginGesture() {
         enGesto = true;
         yaApilado = false;
+        montajeAlAbrirElGesto = get().arrangement;
       },
       endGesture() {
         enGesto = false;
         yaApilado = false;
+        montajeAlAbrirElGesto = null;
         for (const aviso of alCerrarElGesto) {
           aviso();
         }
@@ -543,13 +609,15 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
           past: resto,
           quitadosAlCambiarDeModo: null,
           selectedBlockId: null,
+          selectedNoteId: null,
         });
       },
       clear() {
         cambiar(() => EMPTY_ARRANGEMENT);
         // Sin esto quedaba elegido un bloque que ya no existe, y la columna del
         // acorde seguía enseñando las formas de algo que no está en la canción.
-        set({ selectedBlockId: null });
+        // La nota, igual: el mástil seguiría encendiendo su traste.
+        set({ selectedBlockId: null, selectedNoteId: null });
       },
     },
   };
@@ -817,6 +885,7 @@ const SIN_NADA_DE_NADIE = {
   past: [],
   quitadosAlCambiarDeModo: null,
   selectedBlockId: null,
+  selectedNoteId: null,
   llegoDeOtraPestana: false,
 } as const satisfies Partial<ArrangementState>;
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EMPTY_ARRANGEMENT,
   arrangementLength,
+  capoDe,
   findBlock,
   findNote,
   writtenBlock,
@@ -361,6 +362,71 @@ describe('un gesto entero es un paso atrás', () => {
   });
 });
 
+describe('la tablatura', () => {
+  it('fijar la cuerda de una nota se deshace en un paso', () => {
+    const parte = acciones().addPart();
+    const nota = acciones().addNote(parte, 7, 0, 1);
+    const antes = useArrangementStore.getState().past.length;
+
+    acciones().setNoteString(nota, 2);
+    expect(findNote(montaje(), nota)?.note.cuerda).toBe(2);
+    expect(useArrangementStore.getState().past.length).toBe(antes + 1);
+
+    // La misma otra vez no apila nada: no ha cambiado.
+    acciones().setNoteString(nota, 2);
+    expect(useArrangementStore.getState().past.length).toBe(antes + 1);
+
+    acciones().setNoteString(nota, null);
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+    acciones().undo();
+    expect(findNote(montaje(), nota)?.note.cuerda).toBe(2);
+  });
+
+  // El diseño promete que la cuerda se borra si cambia la altura **final**: un
+  // arrastre pasa por otras alturas en cada paso, y subir y volver sin soltar
+  // no es cambiarla.
+  it('arrastrar una nota y volverla a su altura sin soltar conserva la cuerda', () => {
+    const parte = acciones().addPart();
+    const nota = acciones().addNote(parte, 7, 0, 1);
+    acciones().setNoteString(nota, 3);
+
+    acciones().beginGesture();
+    acciones().moveNote(nota, 0, 8);
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+    acciones().moveNote(nota, 1, 7);
+    acciones().endGesture();
+    expect(findNote(montaje(), nota)?.note).toMatchObject({ start: 1, offset: 7, cuerda: 3 });
+
+    // Soltada en otra altura, sí se va.
+    acciones().beginGesture();
+    acciones().moveNote(nota, 1, 9);
+    acciones().endGesture();
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+  });
+
+  // Sin gesto, cada pulsación es un cambio entero: `+` la borra y `-` no la
+  // devuelve, que la nota ya no la tenía.
+  it('sin gesto, cada cambio de altura se mira por su cuenta', () => {
+    const parte = acciones().addPart();
+    const nota = acciones().addNote(parte, 7, 0, 1);
+    acciones().setNoteString(nota, 3);
+
+    acciones().moveNote(nota, 0, 8);
+    acciones().moveNote(nota, 0, 7);
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+  });
+
+  it('el capo se pone con deshacer, y deshacer lo devuelve', () => {
+    acciones().setCapo(3);
+    expect(capoDe(montaje())).toBe(3);
+    acciones().setCapo(5);
+    acciones().undo();
+    expect(capoDe(montaje())).toBe(3);
+    acciones().undo();
+    expect(capoDe(montaje())).toBe(0);
+  });
+});
+
 describe('decir qué parte es', () => {
   it('lo apunta como un hecho de componer, para que el avance se entere', () => {
     // El emisor existe por las capas: quien sabe que has decidido esto es el
@@ -420,6 +486,30 @@ describe('mover una parte de sitio y vaciarlo todo', () => {
 
     expect(montaje().parts).toEqual([]);
     expect(useArrangementStore.getState().selectedBlockId).toBeNull();
+  });
+
+  /**
+   * Lo elegido es uno: un bloque o una nota. La nota vive aquí desde que el mástil
+   * enciende su cuerda y su traste, y el mástil no es del lienzo.
+   */
+  it('elegir una nota suelta el bloque, y elegir un bloque suelta la nota', () => {
+    const estado = () => useArrangementStore.getState();
+    acciones().elegirBloque('b1');
+    acciones().elegirNota('n1');
+    expect([estado().selectedBlockId, estado().selectedNoteId]).toEqual([null, 'n1']);
+
+    acciones().elegirBloque('b2');
+    expect([estado().selectedBlockId, estado().selectedNoteId]).toEqual(['b2', null]);
+
+    // Soltar una no suelta la otra: no hay nada que soltar.
+    acciones().elegirNota(null);
+    expect(estado().selectedBlockId).toBe('b2');
+    acciones().elegirNota('n2');
+    acciones().elegirBloque(null);
+    expect(estado().selectedNoteId).toBe('n2');
+
+    acciones().clear();
+    expect(estado().selectedNoteId).toBeNull();
   });
 
   // Y dar por bueno un bloque que ya no está no hace nada.

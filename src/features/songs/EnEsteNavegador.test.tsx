@@ -19,6 +19,7 @@ import { useSessionStore } from '@state/session-store';
 const descargarBytes = vi.fn();
 vi.mock('@media/descargar', () => ({
   TIPO_MIDI: 'audio/midi',
+  TIPO_TEXTO: 'text/plain;charset=utf-8',
   descargarBytes: (...args: unknown[]) => descargarBytes(...args),
 }));
 
@@ -90,6 +91,51 @@ describe('descargar', () => {
       'estribillo.mid',
       'audio/midi',
     );
+  });
+
+  /**
+   * **Un riff sin acordes también se lleva**, y con su tab. Miraba solo los
+   * acordes, y con el punteo delante decía que no había nada que descargar.
+   */
+  it('solo con punteo se baja el MIDI y la tab, que sale al lado', async () => {
+    const RIFF: Arrangement = {
+      parts: [
+        {
+          id: 'p1',
+          name: 'Riff',
+          blocks: [],
+          notes: [{ id: 'n', offset: 4, start: 0, length: 1 }],
+          bars: 1,
+        },
+      ],
+    };
+    useArrangementStore.setState({ arrangement: RIFF });
+    const { rerender } = render(<EnEsteNavegador />);
+
+    // Sin tonalidad, la tab tampoco: dice qué falta.
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar la tab' }));
+    expect(descargarBytes).not.toHaveBeenCalled();
+    expect(screen.getByText(/Todavía no hay nada que descargar/)).toBeInTheDocument();
+
+    useSessionStore.getState().actions.pinKey({ tonic: G, mode: 'major' });
+    rerender(<EnEsteNavegador />);
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar MIDI' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar la tab' }));
+
+    expect(descargarBytes).toHaveBeenCalledWith(expect.any(Uint8Array), 'riff.mid', 'audio/midi');
+    // `anything` y no `any(Uint8Array)`: el `TextEncoder` de jsdom da los bytes
+    // con el `Uint8Array` de otro reino, y `any` no lo reconoce.
+    expect(descargarBytes).toHaveBeenCalledWith(
+      expect.anything(),
+      'riff.txt',
+      'text/plain;charset=utf-8',
+    );
+  });
+
+  it('sin punteo no hay botón de la tab', () => {
+    useArrangementStore.setState({ arrangement: CANCION });
+    render(<EnEsteNavegador />);
+    expect(screen.queryByRole('button', { name: 'Descargar la tab' })).not.toBeInTheDocument();
   });
 
   it('la copia lleva la canción entera, y se vuelve a abrir igual', async () => {

@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { findNote, pitchClassFromName, type LeadNote, type PitchClass } from '@core/music';
+import { useArrangementStore } from '@state/arrangement-store';
+
+import { LoElegido } from './LoElegido';
+
+/**
+ * La cuerda de la nota elegida: dónde se puede tocar, dónde la pone la tab y
+ * cómo se fija o se devuelve a la aplicación. Lo demás del panel lo prueba el
+ * lienzo entero.
+ */
+const DO = pitchClassFromName('C');
+
+function conNota(note: Partial<LeadNote>, capo = 0, tonic: PitchClass = DO, conTab = true) {
+  const { actions } = useArrangementStore.getState();
+  actions.replace({
+    parts: [
+      {
+        id: 'p',
+        name: 'Estrofa',
+        bars: 4,
+        blocks: [],
+        notes: [{ id: 'n', offset: 0, start: 0, length: 1, ...note }],
+      },
+    ],
+  });
+  actions.setCapo(capo);
+  return render(
+    <LoElegido
+      tonic={tonic}
+      mode="major"
+      beatsPerBar={4}
+      selectedNoteId="n"
+      conTab={conTab}
+      onSoltar={vi.fn()}
+      onLlevado={vi.fn()}
+    />,
+  );
+}
+
+const cuerdaGuardada = () => findNote(useArrangementStore.getState().arrangement, 'n')?.note.cuerda;
+
+beforeEach(() => {
+  useArrangementStore.getState().actions.replace({ parts: [] });
+});
+
+describe('Dónde se toca la nota elegida', () => {
+  it('salen todos los sitios del mastil, con el de la tab marcado', () => {
+    conNota({});
+    const grupo = screen.getByRole('group', { name: 'Dónde se toca C4' });
+    const sitios = [...grupo.querySelectorAll('button')];
+
+    // El Do central: en la segunda, la tercera, la cuarta, la quinta y la sexta.
+    expect(sitios.map((boton) => boton.getAttribute('aria-label'))).toEqual([
+      'Cuerda 2, traste 1',
+      'Cuerda 3, traste 5',
+      'Cuerda 4, traste 10',
+      'Cuerda 5, traste 15',
+      'Cuerda 6, traste 20',
+    ]);
+    expect(screen.getByRole('button', { name: 'Cuerda 2, traste 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(grupo).toHaveTextContent('La elige la aplicación');
+    expect(screen.queryByRole('button', { name: 'Que la elija la aplicación' })).toBeNull();
+  });
+
+  it('sin la tab a la vista no se ofrece', () => {
+    conNota({}, 0, DO, false);
+
+    expect(screen.queryByRole('group', { name: 'Dónde se toca C4' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Quitar C4' })).toBeInTheDocument();
+  });
+
+  it('pulsar otro sitio fija esa cuerda', () => {
+    conNota({});
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cuerda 3, traste 5' }));
+
+    expect(cuerdaGuardada()).toBe(3);
+    expect(screen.getByRole('button', { name: 'Cuerda 3, traste 5' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText('La fijaste en la cuerda 3.')).toBeInTheDocument();
+  });
+
+  it('y se puede devolver a la aplicacion', () => {
+    conNota({ cuerda: 3 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Que la elija la aplicación' }));
+
+    expect(cuerdaGuardada()).toBeUndefined();
+  });
+
+  it('una cuerda fijada que no llega se dice, con el capo si lo hay', () => {
+    // La primera al aire es un Mi, más aguda que el Do: no llega. Con el capo
+    // en el 2 tampoco la segunda, y va en la tercera.
+    conNota({ cuerda: 1 }, 2);
+
+    expect(
+      screen.getByText(
+        'Fijaste la cuerda 1, pero con el capo en el 2 no llega a esta nota: va en la 3.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('una nota mas grave que la guitarra no ofrece sitios y dice hacia donde llevarla', () => {
+    conNota({ offset: -25 });
+
+    expect(
+      screen.getByText(
+        'No cabe en la guitarra: es más grave que la sexta. Súbela para que salga en la tab.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Cuerda/ })).toBeNull();
+  });
+
+  it('y una mas aguda que el ultimo traste, con el capo puesto', () => {
+    conNota({ offset: 24 }, 1, pitchClassFromName('B'));
+
+    expect(
+      screen.getByText(
+        'No cabe en la guitarra con el capo en el 1: es más aguda que el traste 22. Bájala para que salga en la tab.',
+      ),
+    ).toBeInTheDocument();
+  });
+});

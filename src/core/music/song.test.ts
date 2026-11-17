@@ -6,6 +6,11 @@ import {
   defaultSectionName,
   degreesFromPath,
   describeSong,
+  notasDeLaCancion,
+  capoEnSuSitio,
+  leerCapo,
+  MAX_CAPO,
+  tieneAlgo,
   nameForRole,
   roleInfo,
   roleOf,
@@ -27,6 +32,7 @@ import {
   writtenBlock,
   type Arrangement,
 } from './arrangement';
+import { MIN_OFFSET } from './melody';
 
 /** Una canción mínima para no repetirla en cada prueba. */
 function cancion(extra: Partial<Song> = {}): Song {
@@ -196,6 +202,37 @@ describe('songLength y describeSong', () => {
     const song = cancion({ bpm: null, sections: [{ name: 'A', degrees: ['I'] }] });
 
     expect(describeSong(song)).toBe('1 sección · 1 acorde');
+  });
+
+  /** Un riff decía «0 acordes», que se lee como vacía: ahora dice sus notas. */
+  it('una que es solo punteo cuenta sus notas, y con las dos cosas van las dos', () => {
+    const riff = cancion({
+      bpm: null,
+      sections: [{ name: 'Riff', degrees: [], lead: [[0, 0, 1]] }],
+    });
+    expect(notasDeLaCancion(riff)).toBe(1);
+    expect(describeSong(riff)).toBe('1 sección · 1 nota');
+
+    const entera = cancion({
+      sections: [
+        {
+          name: 'A',
+          degrees: ['I', 'V'],
+          lead: [
+            [0, 0, 1],
+            [2, 1, 1],
+          ],
+        },
+        { name: 'B', degrees: ['IV'] },
+      ],
+    });
+    expect(describeSong(entera)).toBe('2 secciones · 3 acordes · 2 notas · 120 bpm');
+  });
+
+  it('sin nada dentro dice cero acordes, que es la verdad', () => {
+    expect(describeSong(cancion({ bpm: null, sections: [{ name: 'A', degrees: [] }] }))).toBe(
+      '1 sección · 0 acordes',
+    );
   });
 });
 
@@ -571,5 +608,68 @@ describe('una cancion guardada con la forma cambiada', () => {
     // tiene que dar lo mismo.
     expect(seccion({ especies: ['novena', 'onceava'] })?.sections[0]?.especies).toBeUndefined();
     expect(seccion({ especies: 'ninguna' })?.sections[0]?.especies).toBeUndefined();
+  });
+});
+
+describe('capoEnSuSitio', () => {
+  it('redondea y lleva el capo a su rango en vez de fallar', () => {
+    expect(capoEnSuSitio(undefined)).toBe(0);
+    expect(capoEnSuSitio(2.4)).toBe(2);
+    expect(capoEnSuSitio(-3)).toBe(0);
+    expect(capoEnSuSitio(40)).toBe(MAX_CAPO);
+    expect(capoEnSuSitio(Number.NaN)).toBe(0);
+  });
+});
+
+describe('lo que la canción guarda para la tablatura', () => {
+  function con(seccion: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+    return parseSong({ mode: 'major', sections: [{ name: 'A', ...seccion }], ...extra }, 'x');
+  }
+
+  it('el capo se lee si es un traste, y si no es uno no hay capo', () => {
+    expect(con({ degrees: ['I'] }, { capo: 3 })?.capo).toBe(3);
+    expect(con({ degrees: ['I'] }, { capo: MAX_CAPO })?.capo).toBe(MAX_CAPO);
+    for (const capo of [0, MAX_CAPO + 1, -1, 2.5, '2', null]) {
+      // Sin campo y no con un cero: leer y volver a guardar tiene que dar lo mismo.
+      expect(con({ degrees: ['I'] }, { capo })).not.toHaveProperty('capo');
+    }
+    expect(leerCapo(Number.NaN)).toBe(0);
+  });
+
+  it('la cuerda va de cuarta en la nota, y una que no es cuerda se olvida', () => {
+    const song = con({
+      degrees: ['I'],
+      lead: [
+        [7, 0, 1, 2],
+        [5, 1, 1, 0],
+        [4, 2, 1, 'sexta'],
+        [2, 3, 1],
+      ],
+    });
+    expect(song?.sections[0]?.lead).toEqual([
+      [7, 0, 1, 2],
+      [5, 1, 1],
+      [4, 2, 1],
+      [2, 3, 1],
+    ]);
+  });
+
+  // Era el fallo: una parte con solo punteo desaparecía al guardar en la cuenta.
+  it('una sección con punteo y sin acordes es una sección', () => {
+    const song = con({ degrees: [], lead: [[-20, 0, 1, 6]] });
+    expect(song?.sections).toEqual([{ name: 'A', degrees: [], lead: [[-20, 0, 1, 6]] }]);
+    expect(tieneAlgo({ name: 'A', degrees: [] })).toBe(false);
+    expect(tieneAlgo({ name: 'A', degrees: [], lead: [] })).toBe(false);
+    expect(tieneAlgo({ name: 'A', degrees: ['I'] })).toBe(true);
+  });
+
+  it('el Mi2 se guarda en cualquier tonalidad, y lo de más abajo no', () => {
+    // En Si la sexta al aire está a treinta y un semitonos bajo la tónica.
+    expect(con({ degrees: ['I'], lead: [[MIN_OFFSET, 0, 1]] })?.sections[0]?.lead).toEqual([
+      [MIN_OFFSET, 0, 1],
+    ]);
+    expect(con({ degrees: ['I'], lead: [[MIN_OFFSET - 1, 0, 1]] })?.sections[0]).not.toHaveProperty(
+      'lead',
+    );
   });
 });

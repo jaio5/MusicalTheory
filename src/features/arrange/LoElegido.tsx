@@ -1,18 +1,29 @@
 'use client';
 
 import { enPulsos } from '@core/cifras';
+import {
+  conElCapo,
+  notasDelPunteo,
+  posicionesDeUnaNota,
+  tabDelPunteo,
+  TRASTES_DE_LA_GUITARRA,
+} from '@core/instrument';
 import { useMemo } from 'react';
 
 import {
   MAX_BLOCK_BEATS,
   barsLabel,
   blockChord,
+  capoDe,
   findBlock,
   findNote,
+  midiOf,
   writeNote,
   type DegreeSymbol,
   type EspecieDeBloque,
   type KeyMode,
+  type LeadNote,
+  type Part,
   type PitchClass,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
@@ -40,8 +51,17 @@ export interface LoElegidoProps {
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
   readonly beatsPerBar: number;
-  /** La nota elegida, que vive en el lienzo y no en el almacén. */
+  /**
+   * La nota elegida. Vive en el almacén (`selectedNoteId`), igual que el
+   * bloque elegido; la pasa el lienzo, que ya la lee de allí para pintarla.
+   */
   readonly selectedNoteId: string | null;
+  /**
+   * Si la tab está a la vista. Solo entonces se ofrece cambiar la cuerda: sin
+   * los números delante, «cuerda 3, traste 5» es una pregunta que nadie se ha
+   * hecho, y el panel crecía cinco pastillas en cada nota elegida.
+   */
+  readonly conTab: boolean;
   /** Lo elegido se ha quitado: el lienzo suelta la elección. */
   readonly onSoltar: () => void;
   /** El acorde se ha ido a otra parte, que pasa a ser la de destino. */
@@ -53,6 +73,7 @@ export function LoElegido({
   mode,
   beatsPerBar,
   selectedNoteId,
+  conTab,
   onSoltar,
   onLlevado,
 }: LoElegidoProps) {
@@ -211,6 +232,16 @@ export function LoElegido({
             onSoltar();
           }}
         />
+        {conTab && (
+          <LaCuerda
+            note={nota.note}
+            part={nota.part}
+            nombre={nombre}
+            tonic={tonic}
+            capo={capoDe(arrangement)}
+            onCuerda={(cuerda) => acciones.setNoteString(nota.note.id, cuerda)}
+          />
+        )}
       </section>
     );
   }
@@ -241,6 +272,98 @@ function Cabecera({
       <Chip onClick={onQuitar} tamano="compacto" ariaLabel={`Quitar ${nombre}`}>
         Quitar
       </Chip>
+    </div>
+  );
+}
+
+/**
+ * En qué cuerda se toca la nota elegida, y cambiarla.
+ *
+ * La tablatura elige una cuerda para cada nota mirando a sus vecinas, y casi
+ * siempre acierta; pero quien sabe por dónde va su mano —un punteo en la quinta
+ * posición, una nota que quiere dejar sonar al aire— tiene que poder decirlo.
+ * Aquí salen **todos los sitios del mástil donde suena esa nota**, con el que
+ * escribe la tab marcado, y pulsar otro lo fija. Fijada, se puede devolver a la
+ * aplicación.
+ *
+ * **Pastillas que se parten en renglones** y no un segmentado: una nota del
+ * medio del mástil sale en cinco sitios, y cinco piezas de un carril más la de
+ * la aplicación no caben en la columna de 288 píxeles.
+ *
+ * Solo con la tab a la vista (`conTab`): es donde se ve lo que cambia. La
+ * cuerda fijada viaja igual con la canción en las otras vistas.
+ */
+function LaCuerda({
+  note,
+  part,
+  nombre,
+  tonic,
+  capo,
+  onCuerda,
+}: {
+  readonly note: LeadNote;
+  readonly part: Part;
+  readonly nombre: string;
+  readonly tonic: PitchClass;
+  readonly capo: number;
+  readonly onCuerda: (cuerda: number | null) => void;
+}) {
+  // La tab de la parte entera y no de la nota sola: dónde la pone la
+  // aplicación depende de las de al lado.
+  const tab = useMemo(
+    () => tabDelPunteo(notasDelPunteo(part.notes, tonic), { capo }),
+    [capo, part.notes, tonic],
+  );
+  const enLaTab = tab.notas.find((candidata) => candidata.id === note.id);
+  const midi = midiOf(note, tonic);
+  const posiciones = posicionesDeUnaNota(midi, { capo });
+  const conCapo = conElCapo(capo);
+
+  return (
+    <div role="group" aria-label={`Dónde se toca ${nombre}`} className="flex flex-col gap-2">
+      <span aria-hidden="true" className="rotulo">
+        Dónde se toca
+      </span>
+      {enLaTab === undefined ? (
+        // Sin sitio no hay nada que elegir: se dice por qué y hacia dónde
+        // llevarla, que es lo único que se puede hacer.
+        <p className="text-text-muted">
+          No cabe en la guitarra{conCapo}:{' '}
+          {tab.graves.includes(note.id)
+            ? 'es más grave que la sexta. Súbela'
+            : `es más aguda que el traste ${TRASTES_DE_LA_GUITARRA}. Bájala`}
+          {' para que salga en la tab.'}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1">
+            {posiciones.map((posicion) => (
+              <Chip
+                key={posicion.cuerda}
+                tamano="compacto"
+                tone="opcion"
+                pressed={posicion.cuerda === enLaTab.cuerda}
+                onClick={() => onCuerda(posicion.cuerda)}
+                ariaLabel={`Cuerda ${posicion.cuerda}, traste ${posicion.traste}`}
+              >
+                Cuerda {posicion.cuerda} · <span className="font-mono">{posicion.traste}</span>
+              </Chip>
+            ))}
+          </div>
+          <p className="text-text-muted">
+            {note.cuerda === undefined
+              ? 'La elige la aplicación, según las notas de al lado.'
+              : enLaTab.pedida
+                ? `La fijaste en la cuerda ${note.cuerda}.`
+                : `Fijaste la cuerda ${note.cuerda}, pero${conCapo} no llega a esta nota: va en la ${enLaTab.cuerda}.`}
+          </p>
+          {note.cuerda !== undefined && (
+            <Chip tamano="compacto" tone="quiet" onClick={() => onCuerda(null)} className="w-fit">
+              Que la elija la aplicación
+            </Chip>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -4,9 +4,9 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, type LeadNote } from '@core/music';
+import { offsetMasGrave, pitchClassFromName, type LeadNote } from '@core/music';
 
-import { ALTO_FILA, MelodyLane } from './MelodyLane';
+import { ALTO_FILA, alturasDelCarril, MelodyLane } from './MelodyLane';
 
 /**
  * La rejilla del punteo: escribir notas pulsando, moverlas y estirarlas.
@@ -372,5 +372,32 @@ describe('el foco en la rejilla', () => {
     expect(screen.getByRole('button', { name: /en el pulso 0/ })).toHaveClass(
       'focus-visible:-outline-offset-2',
     );
+  });
+});
+
+/**
+ * El carril llega hasta el Mi2 sin medir mil píxeles: mide lo de siempre y
+ * deja una cuarta por debajo de la nota más grave.
+ */
+describe('Hasta dónde baja el carril', () => {
+  const DO = pitchClassFromName('C');
+  const nota = (offset: number): LeadNote => ({ id: `n${offset}`, offset, start: 0, length: 1 });
+
+  it('sin notas graves, de una cuarta abajo a una novena arriba', () => {
+    expect(alturasDelCarril([], DO)).toEqual({ agudo: 16, grave: -5 });
+    expect(alturasDelCarril([nota(3)], DO)).toEqual({ agudo: 16, grave: -5 });
+  });
+
+  it('con una nota abajo, abre una cuarta por debajo de ella', () => {
+    expect(alturasDelCarril([nota(-5)], DO).grave).toBe(-10);
+  });
+
+  it('sin pasar del Mi2, que en Do son veinte semitonos', () => {
+    expect(alturasDelCarril([nota(-18)], DO).grave).toBe(offsetMasGrave(DO));
+  });
+
+  it('y una nota ya por debajo, o por encima, lleva el borde hasta ella', () => {
+    expect(alturasDelCarril([nota(-25)], DO).grave).toBe(-25);
+    expect(alturasDelCarril([nota(20)], DO).agudo).toBe(20);
   });
 });

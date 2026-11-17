@@ -344,6 +344,39 @@ describe('Formas del acorde', () => {
     expect(shapes.children.length).toBeGreaterThan(1);
   });
 
+  it('con capo, las cuenta desde él y dice con qué forma se coge', () => {
+    // Am en La menor con capo en el 2: debajo queda Sol menor, y la Am se coge
+    // con la forma de Gm.
+    play(AM);
+    useArrangementStore.setState({ arrangement: { parts: [], capo: 2 } });
+    render(<Voicings />);
+
+    expect(
+      screen.getByText(
+        'Capo en el 2: Am se coge con la forma de Gm, y los trastes se cuentan desde el capo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('img')[0]).toHaveAccessibleName(
+      expect.stringContaining('Am, forma de Gm con capo en el 2'),
+    );
+  });
+
+  it('con capo y sin tonalidad, nombra la forma como el propio cifrado', () => {
+    useSessionStore.getState().actions.reset();
+    useSessionStore.getState().actions.pushChord(G);
+    useArrangementStore.setState({ arrangement: { parts: [], capo: 1 } });
+    render(<Voicings />);
+
+    expect(screen.getByText(/G se coge con la forma de F#/)).toBeInTheDocument();
+  });
+
+  it('sin capo no dice nada del capo', () => {
+    play(AM);
+    render(<Voicings />);
+
+    expect(screen.queryByText(/Capo en el/)).not.toBeInTheDocument();
+  });
+
   /**
    * Sin acorde no hay nada, **ni el rótulo**.
    *

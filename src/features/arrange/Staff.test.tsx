@@ -4,9 +4,9 @@ import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, writtenBlock, type LeadNote } from '@core/music';
+import { offsetMasGrave, pitchClassFromName, writtenBlock, type LeadNote } from '@core/music';
 
-import { CIFRAS_DEL_COMPAS, repartoEnSistemas, Staff } from './Staff';
+import { CIFRAS_DEL_COMPAS, loQueNoCabe, repartoEnSistemas, Staff } from './Staff';
 
 /**
  * La partitura: los gestos que se hacen encima de ella.
@@ -622,14 +622,16 @@ describe('El dibujo de una nota', () => {
    * caían encima del pentagrama.
    */
   it('la dudosa pone su signo segun mire la plica', () => {
-    const grave = conNota({ offset: 0, clarity: 0.2 }).container.innerHTML;
+    // Una octava bajo la tónica: en la clave octavada cae en el Do de abajo del
+    // pentagrama, con la plica hacia arriba.
+    const grave = conNota({ offset: -12, clarity: 0.2 }).container.innerHTML;
     const aguda = conNota({ offset: 24, clarity: 0.2 }).container.innerHTML;
 
     expect(grave).not.toBe(aguda);
   });
 
   it('y el corchete de la corchea, igual', () => {
-    const grave = conNota({ offset: 0, length: 0.5 }).container.innerHTML;
+    const grave = conNota({ offset: -12, length: 0.5 }).container.innerHTML;
     const aguda = conNota({ offset: 24, length: 0.5 }).container.innerHTML;
 
     expect(grave).not.toBe(aguda);
@@ -864,6 +866,16 @@ describe('Los sistemas', () => {
       expect(onAdd.mock.calls[0]![1]).toBeGreaterThanOrEqual(8);
     });
 
+    // La tab va en cada sistema, con sus barras, y el capo solo en el primero.
+    it('cada sistema lleva su tab, y el capo solo el primero', () => {
+      const { container } = enUnTelefono({ conTab: true, capo: 2 });
+      const tabs = container.querySelectorAll('[data-sistema] [data-tab]');
+
+      expect(tabs).toHaveLength(2);
+      expect(tabs[0]!.textContent).toContain('Capo 2');
+      expect(tabs[1]!.textContent).not.toContain('Capo');
+    });
+
     it('la marca de donde caeria va en su sistema', () => {
       const { container } = enUnTelefono({
         blocks: [writtenBlock('a', 'I', 8), writtenBlock('b', 'IV', 8)],
@@ -995,5 +1007,192 @@ describe('La duda en la partitura', () => {
 
     expect(porEtiqueta(container, 'C, grado I').querySelector('[data-corrigiendo]')).not.toBeNull();
     expect(container.querySelectorAll('[data-corrigiendo]')).toHaveLength(1);
+  });
+});
+
+/**
+ * La clave de la guitarra: la de sol con el ocho debajo. Se escribe una octava
+ * por encima de lo que suena, y por abajo se llega hasta el Mi2 y no más.
+ */
+describe('La clave de sol octavada', () => {
+  const DO = pitchClassFromName('C');
+
+  it('lleva su ocho debajo', () => {
+    const { container } = pintar();
+
+    expect(container.querySelector('[data-octavada]')!.textContent).toBe('8');
+  });
+
+  it('la etiqueta dice la nota que suena, no la del papel', () => {
+    const { container } = pintar({ notes: [{ id: 'n', start: 0, length: 1, offset: 0 }] });
+
+    expect(laNota(container).getAttribute('aria-label')).toMatch(/^C4,/);
+  });
+
+  /**
+   * Pulsar por debajo del Mi2, en el aire que queda bajo él, escribe el Mi2: la
+   * sexta al aire es lo más grave que se puede escribir. En Do, veinte
+   * semitonos bajo la tónica.
+   */
+  it('pulsar por debajo del Mi2 se para en el Mi2', () => {
+    const { onAdd, svg } = pintar();
+    // El aire de arriba más ocho escalones bajo la línea de abajo.
+    const respiro = -Number(svg.getAttribute('viewBox')!.split(' ')[1]);
+
+    fireEvent.click(svg, { clientX: 200, clientY: respiro + 82 + 9 * 6 });
+
+    expect(onAdd).toHaveBeenCalledWith(offsetMasGrave(DO), expect.any(Number));
+  });
+
+  it('y arrastrar una nota hacia abajo, tambien', () => {
+    const { onMove, container } = pintar({
+      notes: [{ id: 'n', start: 0, length: 1, offset: 0 }],
+    });
+
+    fireEvent.pointerDown(laNota(container), { button: 0, clientX: 100, clientY: 100 });
+    arrastrarHasta(100, 900);
+    soltarPuntero();
+
+    expect(onMove).toHaveBeenLastCalledWith('n', expect.any(Number), offsetMasGrave(DO));
+  });
+
+  /**
+   * Una nota guardada por debajo del Mi2 —escrita en otra tonalidad— no se
+   * puede escribir pulsando, pero se dibuja entera: el aire baja hasta ella.
+   */
+  /**
+   * Por arriba se reserva hasta el Re6, lo más agudo de la guitarra, y no
+   * hasta el techo del modelo: en Si, el techo son dos octavas sobre la tónica y
+   * cinco escalones de papel vacío más.
+   */
+  it('pulsar arriba del todo se para en el Re6', () => {
+    const { onAdd, svg } = pintar({ tonic: pitchClassFromName('B') });
+
+    fireEvent.click(svg, { clientX: 200, clientY: 0 });
+
+    // El Re6 es el MIDI 86, y la tónica de Si cae en el 71.
+    expect(onAdd).toHaveBeenCalledWith(86 - 71, expect.any(Number));
+  });
+
+  it('una nota mas aguda que el Re6 abre aire hasta ella', () => {
+    const alto = (offset: number) =>
+      Number(
+        pintar({
+          tonic: pitchClassFromName('B'),
+          notes: [{ id: 'n', start: 0, length: 1, offset }],
+        }).svg.getAttribute('height'),
+      );
+
+    expect(alto(24)).toBeGreaterThan(alto(0));
+  });
+
+  it('una nota por debajo del Mi2 abre aire hasta ella', () => {
+    const alto = (notes: LeadNote[]) => Number(pintar({ notes }).svg.getAttribute('height'));
+
+    expect(alto([{ id: 'n', start: 0, length: 1, offset: -30 }])).toBeGreaterThan(
+      alto([{ id: 'n', start: 0, length: 1, offset: 0 }]),
+    );
+  });
+});
+
+describe('La tablatura debajo', () => {
+  const NOTAS: LeadNote[] = [
+    { id: 'mi', start: 0, length: 1, offset: -20 },
+    { id: 'do', start: 1, length: 1, offset: 0 },
+  ];
+
+  it('sin pedirla no hay tab, y pedida va debajo de cada sistema', () => {
+    expect(pintar({ notes: NOTAS }).container.querySelector('[data-tab]')).toBeNull();
+    expect(
+      pintar({ notes: NOTAS, conTab: true }).container.querySelector('[data-tab]'),
+    ).not.toBeNull();
+  });
+
+  it('la hoja crece lo que mide la tab', () => {
+    const alto = (conTab: boolean) =>
+      Number(pintar({ notes: NOTAS, conTab }).svg.getAttribute('height'));
+
+    expect(alto(true)).toBeGreaterThan(alto(false));
+  });
+
+  it('cada nota dice su cuerda y su traste', () => {
+    const { container } = pintar({ notes: NOTAS, conTab: true });
+
+    expect(porEtiqueta(container, 'E2').getAttribute('aria-label')).toContain('cuerda 6, traste 0');
+    expect(container.querySelector('[data-tab-nota="mi"]')!.textContent).toBe('0');
+  });
+
+  it('el grupo dice que lleva tab, y el capo si lo hay', () => {
+    const { svg } = pintar({ notes: NOTAS, conTab: true, capo: 2 });
+
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Partitura y tablatura de Estrofa: 2 notas, capo 2',
+    );
+  });
+
+  it('con capo, los trastes se cuentan desde el capo y lo que no llega se dice', () => {
+    const { container } = pintar({ notes: NOTAS, conTab: true, capo: 2 });
+
+    expect(container.textContent).toContain('Capo 2');
+    expect(porEtiqueta(container, 'E2').getAttribute('aria-label')).toContain(
+      'no cabe en la guitarra',
+    );
+    expect(container.querySelector('[data-tab-fuera="mi"]')!.textContent).toBe('↓');
+    expect(container.querySelector('[data-fuera-de-la-tab]')!.textContent).toBe(
+      'Hay 1 nota que no cabe en la guitarra con el capo en el 2: va con ↓ en la tab, más grave que la sexta sobre el capo. Súbela o baja el capo.',
+    );
+  });
+
+  it('una nota mas aguda que el ultimo traste sale con la flecha hacia arriba', () => {
+    const { container } = pintar({
+      notes: [{ id: 'alta', start: 0, length: 1, offset: 24 }],
+      tonic: pitchClassFromName('B'),
+      conTab: true,
+    });
+
+    expect(container.querySelector('[data-tab-fuera="alta"]')!.textContent).toBe('↑');
+  });
+
+  it('pulsar en la tab no escribe una nota', () => {
+    const { onAdd, svg } = pintar({ notes: NOTAS, conTab: true });
+
+    fireEvent.click(svg, { clientX: 200, clientY: Number(svg.getAttribute('height')) - 30 });
+
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('pulsar un numero de la tab elige su nota', () => {
+    const { onSelect, container } = pintar({ notes: NOTAS, conTab: true });
+
+    fireEvent.click(container.querySelector('[data-tab-nota="do"] rect')!);
+
+    expect(onSelect).toHaveBeenCalledWith('do');
+  });
+});
+
+describe('Lo que no cabe en la guitarra, dicho', () => {
+  it('una grave sin capo', () => {
+    expect(loQueNoCabe([{ grave: true }], 0)).toBe(
+      'Hay 1 nota que no cabe en la guitarra: va con ↓ en la tab, más grave que la sexta al aire. Súbela.',
+    );
+  });
+
+  it('varias agudas', () => {
+    expect(loQueNoCabe([{ grave: false }, { grave: false }], 0)).toBe(
+      'Hay 2 notas que no caben en la guitarra: van con ↑ en la tab, más agudas que el último traste. Bájalas.',
+    );
+  });
+
+  it('una aguda, y varias graves con capo', () => {
+    expect(loQueNoCabe([{ grave: false }], 0)).toContain('más aguda que el último traste. Bájala.');
+    expect(loQueNoCabe([{ grave: true }, { grave: true }], 3)).toContain(
+      'más graves que la sexta sobre el capo. Súbelas o baja el capo.',
+    );
+  });
+
+  it('de las dos clases', () => {
+    expect(loQueNoCabe([{ grave: true }, { grave: false }], 0)).toBe(
+      'Hay 2 notas que no caben en la guitarra: van con ↓ las graves y ↑ las agudas. Llévalas dentro del mástil.',
+    );
   });
 });

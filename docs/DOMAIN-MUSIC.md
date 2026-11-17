@@ -336,6 +336,23 @@ de manual (Eb `x68886` o `xx1343`) acepta las dos.
 
 Como se buscan y no se copian, funciona igual con un `7#9` que con un `Am`.
 
+### Con capo
+
+Con el capo de la canción puesto, **las formas se cuentan desde el capo**, que
+es para lo que se pone: la D con el capo en el 2 se enseña como la forma de C,
+`x32010`, y su 0 es la cuerda que suena sobre el capo. Por dentro no hay reglas
+nuevas: se busca el mismo acorde en la guitarra que deja el capo —cada cuerda
+`k` semitonos más aguda y `k` trastes menos de mástil (`sobreElCapo`)—, así que
+el bajo, las cuerdas al aire y el barro en el grave se cuentan con lo que suena.
+
+El cifrado sigue siendo **el que suena**, D, que es el que se canta con los
+demás; la forma va al lado, «D (C)» en la tablatura de las ideas y «Am se coge
+con la forma de Gm» encima de las formas del acorde elegido. Se nombra en la
+tonalidad que queda debajo del capo (`alteracionBajoElCapo`): D mayor con capo
+en el 2 se toca con las formas de C mayor. La partitura escribe lo que suena, y
+ahí el capo no cambia nada. El capo no sale del navegador: las ideas llegan en
+grados y se digitan aquí.
+
 ## A dónde ir desde un acorde
 
 Dos cosas mandan: **cómo se mueve el bajo** y **cuántas notas comparten** los dos
@@ -605,6 +622,41 @@ los de la percusión general MIDI.
   variación fuera del redoble. Los patrones no se han escuchado con oídos ajenos
   ([ROADMAP](./ROADMAP.md)).
 
+## La tablatura del punteo (`tablatura-del-punteo.ts`)
+
+Una nota suelta sale en varios sitios del mástil: el Mi de la primera al aire es
+también el 5 de la segunda, el 9 de la tercera y el 14 de la cuarta. Escribirla en
+el que toca es lo que separa una tablatura que se lee con la guitarra en las manos
+de una lista de números ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)).
+
+- **Se busca la mano, no la nota.** Por programación dinámica sobre la cuerda, el
+  traste y la posición de la mano, con una ventana de cuatro trastes. Una nota
+  pisada obliga a la mano; una al aire no, y la mano se queda donde estaba.
+- **Lo que cuesta** (`CAMBIO_DE_POSICION`, `SALTO`, `PISAR`, `POR_TRASTE` y
+  compañía): cambiar de posición pesa un precio fijo —tres— más medio por traste;
+  pisar, un cuarto, y al aire nada; subir, dos centésimas por traste y medio
+  pasado el doce; saltarse una cuerda, tres décimas; una cuerda al aire con la
+  mano arriba, lo que un cambio de posición. Lo que manda es el precio fijo: una
+  caja de pentatónica se toca entera en la séptima y no reptando por una cuerda.
+  La primera posición gana cuando la melodía cabe en ella, porque allí están las
+  cuerdas al aire.
+- **Veintidós trastes**. Lo que no cabe se devuelve aparte (`fuera`).
+- **La cuerda pedida es un ancla**: si quien toca eligió dónde, la búsqueda lo
+  respeta y coloca el resto alrededor.
+- **Con capo**, la cuerda al aire suena `k` semitonos más aguda y los trastes se
+  cuentan desde el capo, que es como se escriben las tablaturas con capo. El tope
+  es el 9 (`MAX_CAPO`). Los acordes tienen su propio «Con capo», más arriba.
+- **El rango del punteo llega al Mi2**, la sexta al aire; por arriba, el aire de
+  la partitura llega al Re6.
+- **La descarga** (`tabEnTexto`) es un `.txt` con título, tonalidad, tempo y capo;
+  el ritmo se lee solo por el espaciado, sin figuras.
+
+**Lo que acierta**, medido a ciegas con un segundo corpus de 45 fragmentos y 578
+notas que no se usó para ajustar: **el 83,2 %** de las notas, 100 % en primera
+posición, graves y con capo; 88,3 % en las altas; 58 % en los arpegios; 36 % en los
+cambios de posición, casi todo digitaciones alternativas válidas (prefiere una
+posición a deslizar). Ver [MEDIR](./MEDIR.md#5-la-tablatura-del-punteo-contra-un-corpus-a-ciegas).
+
 ## El glosario del profesor (`glossary.ts`)
 
 Medio centenar de entradas de lo que de verdad pregunta un guitarrista —cadencias,
@@ -755,3 +807,7 @@ seguridad, y los corpus que lo medían se han usado para ajustar
   unidad de teoría, dictado de oído (`interval`) y `spelling.ts` sabe nombrarlos,
   pero ni `suggestions.ts` ni la detección razonan con ellos: siguen pensando en
   grados y en acordes.
+- **La tablatura del punteo no digita arpegios ni desliza.** Un acorde arpegiado
+  puede repetir cuerda, una nota puede ir a una posición más lejos de lo que haría
+  un guitarrista que se desliza por la cuerda, y solo conoce la afinación estándar:
+  Drop D y las demás pedirían bajar del Mi2 ([ROADMAP](./ROADMAP.md)).

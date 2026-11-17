@@ -32,7 +32,7 @@
  */
 
 import type { KeyMode } from './keys';
-import { MAX_OFFSET, MIN_OFFSET } from './melody';
+import { cabeEnElPunteo, MAX_OFFSET } from './melody';
 import { normalizePitchClass, noteName, type Accidental, type PitchClass } from './notes';
 import { resolveDegree, type DegreeSymbol } from './progressions';
 import { accidentalForScale, scaleNotes, type ScaleId } from './scales';
@@ -94,8 +94,12 @@ export function nearestOffset(pitchClass: PitchClass, tonic: PitchClass, from: n
 
   // Se prueban las octavas que caben en el rango escribible y se elige la que
   // menos se aleja. Empatadas, gana la de arriba: subir se canta mejor.
-  for (let offset = base - 24; offset <= base + 24; offset += 12) {
-    if (offset < MIN_OFFSET || offset > MAX_OFFSET) {
+  //
+  // El rango es el de esta tonalidad, del Mi2 hacia arriba, y no el que se puede
+  // guardar: en Do se puede guardar un La1, pero proponerlo sería proponer una
+  // nota que la guitarra no tiene.
+  for (let offset = base - 36; offset <= base + MAX_OFFSET; offset += 12) {
+    if (!cabeEnElPunteo(offset, tonic)) {
       continue;
     }
     const suya = Math.abs(offset - from);

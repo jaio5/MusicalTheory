@@ -7,7 +7,14 @@ import { join } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { acordeDeCifrado, digitarAcordes, golpesDeLaTablatura, PATRONES } from '@core/instrument';
+import {
+  acordeDeCifrado,
+  digitarAcordes,
+  golpesDeLaTablatura,
+  PATRONES,
+  patronDelEstilo,
+} from '@core/instrument';
+import { STYLE_IDS } from '@core/music';
 
 import { anchoDelPulso, compasesPorLinea, Tablatura } from './Tablatura';
 
@@ -52,6 +59,30 @@ describe('la tablatura', () => {
       expect.stringContaining('Compás 1: C, x32010; F, 133211, cejilla en el 1.'),
     );
     expect(dibujo.getAttribute('aria-label')).toContain('Rasgueo pop: abajo en el 1');
+  });
+
+  it('con capo, la forma va al lado del cifrado, entre paréntesis', () => {
+    const conCapo = digitarAcordes([acordeDeCifrado('D', 4)!], { capo: 2 });
+    const { container } = render(<Tablatura tablatura={conCapo} patron={PATRONES.pop} />);
+    expect(container.querySelector('[data-acorde="0"] text')).toHaveTextContent(/^D$/);
+    expect(container.querySelector('[data-acorde="0"] [data-forma]')).toHaveTextContent('(C)');
+    // La forma va en su propia línea, debajo del cifrado: todo lo demás baja.
+    expect(container.querySelector('[data-linea="0"]')).toHaveAttribute(
+      'transform',
+      'translate(0 14)',
+    );
+    expect(screen.getByRole('img')).toHaveAccessibleName(
+      expect.stringContaining('con el capo en el 2'),
+    );
+  });
+
+  it('sin capo, el cifrado va solo', () => {
+    const { container } = render(<Tablatura tablatura={tab(['D', 4])} patron={PATRONES.pop} />);
+    expect(container.querySelector('[data-forma]')).toBeNull();
+    expect(container.querySelector('[data-linea="0"]')).toHaveAttribute(
+      'transform',
+      'translate(0 0)',
+    );
   });
 
   it('un número por cuerda que suena en cada golpe, y la flecha hacia donde va', () => {
@@ -114,6 +145,57 @@ describe('la tablatura', () => {
     expect(container.querySelector('[data-swing]')).toHaveTextContent('Con swing');
     rerender(<Tablatura tablatura={tab(['E7', 4])} patron={PATRONES.rock} />);
     expect(container.querySelector('[data-swing]')).toBeNull();
+  });
+
+  /**
+   * Iba alineado a la derecha en la banda del cifrado, y con dos acordes por
+   * compás quedaba pegado al último de la línea. Ahora va en su propia banda,
+   * encima: lo que se comprueba es que **ningún cifrado sube hasta ella**, con y
+   * sin capo y en todos los estilos.
+   */
+  it('el swing tiene su banda y ningún cifrado la pisa, en ningún estilo, con y sin capo', () => {
+    const acordes = ['C', 'Am', 'F', 'G', 'Dm', 'G7', 'Em', 'A7'].map((cifrado) =>
+      acordeDeCifrado(cifrado, 2)!,
+    );
+    let conSwing = 0;
+    for (const capo of [0, 2]) {
+      for (const estilo of STYLE_IDS) {
+        const patron = patronDelEstilo(estilo);
+        const { container, unmount } = render(
+          <Tablatura tablatura={digitarAcordes(acordes, { capo })} patron={patron} />,
+        );
+        const rotulo = container.querySelector('[data-swing]');
+        expect(rotulo !== null).toBe(patron.swing === true);
+        if (rotulo !== null) {
+          conSwing += 1;
+          // La base del rótulo, más lo que baja una letra de 12, contra lo más
+          // alto de cada cifrado: su base menos lo que sube una letra de 16.
+          const fondoDelRotulo = Number(rotulo.getAttribute('y')) + 3;
+          for (const linea of container.querySelectorAll('[data-linea]')) {
+            const bajada = Number(
+              /translate\(0 ([\d.]+)\)/.exec(linea.getAttribute('transform')!)![1],
+            );
+            for (const cifrado of linea.querySelectorAll('[data-acorde] > text:first-child')) {
+              const techo = bajada + Number(cifrado.getAttribute('y')) - 12;
+              expect(techo).toBeGreaterThanOrEqual(fondoDelRotulo);
+            }
+          }
+          // Y el dibujo crece lo que ocupa la banda: no se corta por abajo.
+          const [, , , alto] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ');
+          const sinSwing = render(
+            <Tablatura tablatura={digitarAcordes(acordes, { capo })} patron={PATRONES.pop} />,
+          );
+          const [, , , altoSin] = sinSwing.container
+            .querySelector('svg')!
+            .getAttribute('viewBox')!
+            .split(' ');
+          expect(Number(alto) - Number(altoSin)).toBe(16);
+          sinSwing.unmount();
+        }
+        unmount();
+      }
+    }
+    expect(conSwing).toBeGreaterThan(0);
   });
 });
 

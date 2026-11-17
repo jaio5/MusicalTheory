@@ -69,6 +69,8 @@ function documentOf(song: Song): Record<string, unknown> {
     tonic: song.tonic,
     mode: song.mode,
     bpm: song.bpm,
+    // Solo si hay capo: sin él, el documento es el mismo que antes de existir.
+    ...(song.capo === undefined ? {} : { capo: song.capo }),
     sections: song.sections,
     updatedAt: song.updatedAt,
   };

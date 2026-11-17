@@ -412,3 +412,43 @@ describe('lo que no estaba en la cancion', () => {
     ).toBeNull();
   });
 });
+
+/**
+ * El capo es de la canción, no de una parte: quedarse con una idea no lo quita.
+ *
+ * Se perdía en los tres caminos porque cada uno armaba el montaje a mano con solo
+ * sus partes, y la tablatura cambiaba de números sin que nadie tocara el capo.
+ */
+describe('el capo se queda', () => {
+  const CON_CAPO: Arrangement = { ...CANCION, capo: 3 };
+
+  it('al retocar una parte', () => {
+    const puesta = aplicarSalida(
+      CON_CAPO,
+      retoque([paso({ degree: 'IV' })]),
+      DE_LA_ESTROFA,
+      opciones,
+    );
+    expect(puesta?.montaje.capo).toBe(3);
+  });
+
+  it('al continuar desde una parte', () => {
+    const puesta = aplicarSalida(
+      CON_CAPO,
+      continuacion([], [paso({ degree: 'V', from: null })]),
+      DE_LA_ESTROFA,
+      opciones,
+    );
+    expect(puesta?.montaje.capo).toBe(3);
+  });
+
+  it('con lo que no estaba en la canción', () => {
+    const puesta = aplicarSalida(
+      CON_CAPO,
+      retoque([paso({ degree: 'I' })]),
+      { tipo: 'camino' },
+      opciones,
+    );
+    expect(puesta?.montaje.capo).toBe(3);
+  });
+});

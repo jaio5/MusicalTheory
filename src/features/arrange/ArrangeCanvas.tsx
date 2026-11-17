@@ -6,6 +6,7 @@ import {
   HARMONIC_ROLES,
   blockChord,
   bloquesEnDuda,
+  capoDe,
   findBlock,
   findNote,
   isDoubtful,
@@ -164,10 +165,12 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
   const { selectedBlockId, selectedNoteId, elegirBloque, elegirNota, soltarTodo } = useEleccion();
   const [activePartId, setActivePartId] = useState<string | null>(null);
   /**
-   * La partitura es lo primero que se ve: es donde se escribe, los acordes van
-   * encima y las notas dentro. Quien no la lea tiene los bloques a un toque.
+   * La partitura con su tab es lo primero que se ve: es donde se escribe, los
+   * acordes van encima, las notas dentro y debajo dónde se tocan, que es lo que
+   * lee un guitarrista que no lee el pentagrama. Quien no lea ninguna de las
+   * dos tiene los bloques a un toque.
    */
-  const [punteo, setPunteo] = useState<Punteo>('partitura');
+  const [punteo, setPunteo] = useState<Punteo>('partitura-tab');
   /** Lo que hay que contar de la última grabación traída, o de un botón sin nada. */
   const [aviso, setAviso] = useState<string | null>(null);
   // Encendida se dibujan solo las notas de la escala, y no hay manera de escribir
@@ -184,6 +187,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
   const { anchoRef, porPulso } = usePorPulso(arrangement, beatsPerBar);
   const apuntarFoco = useFocoPendiente(listaRef);
   const { teclaEnPunteo, teclaEnBloque } = useTeclasDelLienzo({
+    tonic,
     selectedNoteId,
     elegirBloque,
     elegirNota,
@@ -325,7 +329,14 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
     ) / beatsPerBar;
 
   return (
-    <div className="flex min-h-0 grow flex-col">
+    // **Con el área sin alto, se desplaza el lienzo entero.** Con el mástil y
+    // las canciones abiertos a la vez en un portátil bajo, al área le quedaban
+    // 183 px, la barra se llevaba 167 y las dos columnas de abajo se quedaban
+    // en 16: el panel de lo elegido —con «Dónde se toca»— caía fuera de
+    // cualquier cosa que se pudiera desplazar. Las columnas tienen un suelo
+    // (`min-h-48`) y lo que no cabe se alcanza desplazando esta caja; con alto
+    // de sobra no hay nada que desplazar y no cambia nada.
+    <div className="flex min-h-0 grow flex-col overflow-y-auto">
       <BarraDelLienzo
         player={player}
         punteo={punteo}
@@ -363,9 +374,10 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
       {/*
         En pantalla estrecha se desplaza la caja entera; en ancha, cada columna.
         Apilado, la columna de propuestas no se deja encoger y se comía el alto:
-        la partitura no llegaba a dibujarse.
+        la partitura no llegaba a dibujarse. Nunca baja de doce rem: por debajo,
+        cada columna era una rendija y lo de dentro no se alcanzaba.
       */}
-      <div className="flex min-h-0 grow flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <div className="flex min-h-48 grow flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         {/* Las teclas del punteo se escuchan en la caja entera y no en cada nota:
             en el pentagrama la nota es un `<g>` de SVG, y un grupo de SVG no
             recibe el foco igual en todos los navegadores. */}
@@ -415,6 +427,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
                 draggingBlockId={arrastrado?.part.id === part.id ? arrastrado.block.id : null}
                 dropIndex={drag?.target?.partId === part.id ? drag.target.index : null}
                 punteo={punteo}
+                capo={capoDe(arrangement)}
                 dropPart={destinoDeSugerencia?.partId === part.id}
                 dropAt={destinoDeSugerencia?.partId === part.id ? destinoDeSugerencia.at : null}
                 scaleId={scaleId}
@@ -502,6 +515,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
             mode={mode}
             beatsPerBar={beatsPerBar}
             selectedNoteId={selectedNoteId}
+            conTab={punteo === 'partitura-tab'}
             onSoltar={soltarTodo}
             onLlevado={setActivePartId}
           />

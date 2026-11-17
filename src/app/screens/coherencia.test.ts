@@ -264,6 +264,9 @@ describe('Los desplegables', () => {
       // La banda, en la barra del lienzo: en un teléfono es una fila que se
       // desplaza de lado, el caso del adr/0065 (adr/0170).
       'src/features/arrange/MandoDeLaBanda.tsx',
+      // El capo, en la misma barra y por lo mismo que la banda (adr/0065,
+      // adr/0171).
+      'src/features/arrange/MandoDelCapo.tsx',
     ]);
     const fuera = FICHEROS.filter(({ codigo }) => /\bpopover=/.test(codigo))
       .map(({ ruta }) => ruta)

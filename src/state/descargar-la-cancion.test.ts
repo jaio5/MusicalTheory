@@ -1,14 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EMPTY_ARRANGEMENT, writtenBlock, type Arrangement } from '@core/music';
+import { EMPTY_ARRANGEMENT, writtenBlock, type Arrangement, type Song } from '@core/music';
 
 import { useArrangementStore } from './arrangement-store';
-import { descargarLaCancion, tituloDeLaCancion } from './descargar-la-cancion';
+import {
+  cancionConPunteo,
+  descargarLaCancion,
+  descargarLaTab,
+  descargarLaTabDe,
+  hayPunteo,
+  textoDeLaTab,
+  tituloDeLaCancion,
+} from './descargar-la-cancion';
 import { useSessionStore } from './session-store';
 
 const descargarBytes = vi.hoisted(() => vi.fn());
 vi.mock('@media/descargar', () => ({
   TIPO_MIDI: 'audio/midi',
+  TIPO_TEXTO: 'text/plain;charset=utf-8',
   descargarBytes,
 }));
 
@@ -100,5 +109,160 @@ describe('descargar con la banda', () => {
     descargarLaCancion();
 
     expect(llevaBateria()).toBe(false);
+  });
+});
+
+describe('descargar la tablatura en texto', () => {
+  const CABECERA = { titulo: 'Mi riff', tonic: 0, mode: 'major', bpm: 92 } as const;
+
+  /** Una parte con un Mi y un Sol: lo que se pide de cuerda no importa aquí. */
+  function conPunteo(id: string, name: string, extra: Partial<Arrangement['parts'][number]> = {}) {
+    return {
+      ...parte(id, name, false),
+      notes: [
+        { id: `${id}-1`, offset: 4, start: 0, length: 1 },
+        { id: `${id}-2`, offset: 7, start: 1, length: 1 },
+      ],
+      ...extra,
+    };
+  }
+
+  it('solo las partes con punteo, en su orden, con su nombre y sus vueltas encima', () => {
+    const texto = textoDeLaTab(
+      {
+        parts: [
+          conPunteo('a', 'Intro'),
+          parte('b', 'Estrofa', true),
+          conPunteo('c', 'Solo', { repeats: 2 }),
+        ],
+      },
+      CABECERA,
+      4,
+    )!;
+
+    // Arriba, de qué canción es y cómo se toca, con el capo dicho aunque no haya.
+    expect(texto.startsWith('Mi riff\nC mayor · 92 bpm · Sin capo\n\nIntro\n')).toBe(true);
+    expect(texto).not.toContain('Estrofa');
+    expect(texto.indexOf('Intro')).toBeLessThan(texto.indexOf('Solo (x2)'));
+    // Seis cuerdas por parte, de la primera a la sexta.
+    expect(texto.split('\n').filter((linea) => /^[eBGDAE] ?\|/.test(linea))).toHaveLength(12);
+    expect(texto.endsWith('\n')).toBe(true);
+  });
+
+  it('con capo lo dice, y lo que no cabe en la guitarra se avisa, con capo o sin él', () => {
+    const una = textoDeLaTab(
+      {
+        capo: 3,
+        parts: [
+          conPunteo('a', 'Intro', {
+            notes: [
+              { id: 'x', offset: 4, start: 0, length: 1 },
+              { id: 'y', offset: 60, start: 1, length: 1 },
+            ],
+          }),
+        ],
+      },
+      CABECERA,
+      4,
+    )!;
+    // El capo una vez, en la cabecera: no debajo de cada parte.
+    expect(una.match(/Capo 3/g)).toHaveLength(1);
+    expect(una).toContain('C mayor · 92 bpm · Capo 3');
+    expect(una).toContain('Una nota no cabe en la guitarra con este capo y no está escrita.');
+
+    const dos = textoDeLaTab(
+      {
+        parts: [
+          conPunteo('a', 'Intro', {
+            notes: [
+              { id: 'y', offset: 60, start: 0, length: 1 },
+              { id: 'z', offset: -40, start: 1, length: 1 },
+            ],
+          }),
+        ],
+      },
+      CABECERA,
+      4,
+    )!;
+    // Sin capo también puede no caber, y no se culpa a un capo que no está: la
+    // cabecera dice «Sin capo».
+    expect(dos).toContain('Sin capo');
+    expect(dos).toContain('2 notas no caben en la guitarra y no están escritas.');
+    expect(dos).not.toContain('con este capo');
+  });
+
+  /** En el lienzo el título es el nombre de la primera parte: no se dice dos veces. */
+  it('la parte que se llama como la canción no repite el nombre, pero sí sus vueltas', () => {
+    const una = textoDeLaTab({ parts: [conPunteo('a', 'Mi riff')] }, CABECERA, 4)!;
+    expect(una.startsWith('Mi riff\nC mayor · 92 bpm · Sin capo\n\ne|')).toBe(true);
+
+    const dos = textoDeLaTab({ parts: [conPunteo('a', 'Mi riff', { repeats: 2 })] }, CABECERA, 4)!;
+    expect(dos.startsWith('Mi riff\nC mayor · 92 bpm · Sin capo\n\n(x2)\n')).toBe(true);
+  });
+
+  it('sin punteo no hay tab', () => {
+    const sinPunteo = { parts: [parte('a', 'Intro', true)] };
+    expect(hayPunteo(sinPunteo)).toBe(false);
+    expect(textoDeLaTab(sinPunteo, CABECERA, 4)).toBeNull();
+    expect(hayPunteo({ parts: [conPunteo('a', 'Intro')] })).toBe(true);
+  });
+
+  it('baja un .txt con el nombre de la canción', () => {
+    useArrangementStore.setState({ arrangement: { parts: [conPunteo('a', 'Intro')] } });
+
+    expect(descargarLaTab()).toBe(true);
+
+    const [bytes, nombre, tipo] = descargarBytes.mock.calls[0]!;
+    expect(nombre).toBe('intro.txt');
+    expect(tipo).toBe('text/plain;charset=utf-8');
+    expect(new TextDecoder().decode(bytes as Uint8Array)).toContain('Intro');
+  });
+
+  it('sin tonalidad, sin partes o sin punteo no baja nada', () => {
+    expect(descargarLaTab()).toBe(false);
+
+    useArrangementStore.setState({ arrangement: { parts: [parte('a', 'Intro', true)] } });
+    expect(descargarLaTab()).toBe(false);
+
+    useArrangementStore.setState({ arrangement: { parts: [conPunteo('a', 'Intro')] } });
+    useSessionStore.setState({ pinnedKey: null, keyCandidates: [] });
+    expect(descargarLaTab()).toBe(false);
+
+    expect(descargarBytes).not.toHaveBeenCalled();
+  });
+});
+
+describe('la tab de una canción guardada', () => {
+  const RIFF: Song = {
+    id: 'r',
+    name: 'Riff de Sol',
+    tonic: 7,
+    mode: 'major',
+    bpm: null,
+    capo: 2,
+    sections: [
+      { name: 'Riff', degrees: [], lead: [[0, 0, 1, 3]] },
+      { name: 'Coro', degrees: ['I'] },
+    ],
+    updatedAt: 1,
+  };
+
+  it('baja la que se vería al abrirla, con su nombre, su tonalidad y su capo', () => {
+    expect(cancionConPunteo(RIFF)).toBe(true);
+    expect(descargarLaTabDe(RIFF)).toBe(true);
+
+    const [bytes, nombre] = descargarBytes.mock.calls[0]!;
+    expect(nombre).toBe('riff-de-sol.txt');
+    const texto = new TextDecoder().decode(bytes as Uint8Array);
+    // Sin tempo decidido, no se dice.
+    expect(texto.startsWith('Riff de Sol\nG mayor · Capo 2\n\nRiff\n')).toBe(true);
+    expect(texto).not.toContain('Coro');
+  });
+
+  it('sin punteo no baja nada', () => {
+    const sinPunteo: Song = { ...RIFF, sections: [{ name: 'Coro', degrees: ['I'] }] };
+    expect(cancionConPunteo(sinPunteo)).toBe(false);
+    expect(descargarLaTabDe(sinPunteo)).toBe(false);
+    expect(descargarBytes).not.toHaveBeenCalled();
   });
 });

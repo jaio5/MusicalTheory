@@ -257,3 +257,45 @@ describe('el tope por cuenta', () => {
     expect((await POST(pedir('POST', CANCION))).status).toBe(200);
   });
 });
+
+/**
+ * El capo y las partes que son solo punteo, que llegaron con la tablatura. La
+ * ruta no los mira a mano: pasan por `parseSong`, la misma que lee la base, y lo
+ * que se comprueba aquí es que llegan al repositorio como deben.
+ */
+describe('el capo y el punteo sin acordes', () => {
+  beforeEach(() => {
+    createSong.mockResolvedValue({ kind: 'ok', song: { id: 7, ...CANCION } });
+    updateSong.mockResolvedValue({ kind: 'ok', song: { id: 7, ...CANCION } });
+  });
+
+  it('el capo llega al repositorio al crear y al escribir encima', async () => {
+    await POST(pedir('POST', { ...CANCION, capo: 3 }));
+    await PUT(pedir('PUT', { ...CANCION, id: 'a', capo: 5 }));
+
+    expect(createSong).toHaveBeenCalledWith('u1', expect.objectContaining({ capo: 3 }));
+    expect(updateSong).toHaveBeenCalledWith('u1', expect.objectContaining({ capo: 5 }));
+  });
+
+  /** Un capo inventado movería todos los números de la tab: se lee como sin capo. */
+  it('un capo fuera del cero al nueve, o el cero, no se guarda', async () => {
+    for (const capo of [0, 10, -1, 2.5, '3']) {
+      createSong.mockClear();
+      await POST(pedir('POST', { ...CANCION, capo }));
+      expect(createSong.mock.calls[0]?.[1]).not.toHaveProperty('capo');
+    }
+  });
+
+  it('una canción que es solo punteo se guarda', async () => {
+    const { status } = await leer(
+      await POST(
+        pedir('POST', { ...CANCION, sections: [{ name: 'Riff', degrees: [], lead: [[4, 0, 1]] }] }),
+      ),
+    );
+
+    expect(status).toBe(200);
+    expect(createSong.mock.calls[0]?.[1]).toMatchObject({
+      sections: [{ name: 'Riff', degrees: [], lead: [[4, 0, 1]] }],
+    });
+  });
+});

@@ -1,8 +1,13 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+
+import { conElCapo, DEFAULT_FRET_COUNT } from '@core/instrument';
 import { accidentalForScale, SCALES, scaleNoteNames, noteName } from '@core/music';
 import { useAcordeElegido } from '@state/acorde-elegido';
+import { useCapo, usePosicionDeLaNotaElegida, type PosicionDeLaNota } from '@state/nota-elegida';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
+import { prefersReducedMotion } from '@ui/motion';
 
 import { EscalaDelMastil } from './EscalaDelMastil';
 import { Fretboard, PROPORCION } from './Fretboard';
@@ -17,6 +22,54 @@ import { Fretboard, PROPORCION } from './Fretboard';
  * son trastes y no letras.
  */
 const ALTO_DE_LA_HOJA_REM = 18;
+
+/**
+ * Lo que dice la cabecera de la nota elegida, o nulo si no hay ninguna.
+ *
+ * Hace falta decirlo con palabras en los dos casos en que el mástil no puede
+ * enseñarla: cuando no cabe en la guitarra (con capo o sin él) y cuando cae pasado el
+ * último traste dibujado.
+ */
+function fraseDeLaNota(posicion: PosicionDeLaNota | null, capo: number): string | null {
+  if (posicion === null) {
+    return null;
+  }
+  if (!posicion.cabe) {
+    return ` · La nota elegida no cabe en la guitarra${conElCapo(capo)}.`;
+  }
+  const donde =
+    posicion.traste === 0
+      ? `la ${posicion.cuerda}.ª al aire`
+      : `la ${posicion.cuerda}.ª, traste ${posicion.traste}`;
+  const fuera =
+    posicion.trasteEnElMastil > DEFAULT_FRET_COUNT
+      ? `, más allá del ${DEFAULT_FRET_COUNT} que se dibuja`
+      : '';
+  // Con capo, el traste de la tablatura se cuenta desde él: se dice, porque en el
+  // mástil se ve en otro número.
+  const desdeElCapo = capo > 0 && posicion.traste > 0 ? ' desde el capo' : '';
+  return ` · La nota elegida va en ${donde}${desdeElCapo}${fuera}.`;
+}
+
+/**
+ * El aviso corto de cuando el mástil **no puede enseñar** la nota elegida: no
+ * cabe con ese capo, o cae pasado el último traste dibujado. Nulo si se ve.
+ *
+ * Existe porque la frase larga de la cabecera solo cabe desde 1280 px, y en un
+ * teléfono o en un portátil la nota elegida desaparecía del mástil sin que nada
+ * dijera por qué. Es más corta que aquella para caber donde ella no cabe.
+ */
+function avisoDeLaNota(posicion: PosicionDeLaNota | null, capo: number): string | null {
+  if (posicion === null) {
+    return null;
+  }
+  if (!posicion.cabe) {
+    return `La nota elegida no cabe en la guitarra${conElCapo(capo)}.`;
+  }
+  return posicion.trasteEnElMastil > DEFAULT_FRET_COUNT
+    ? `La nota elegida va en el traste ${posicion.trasteEnElMastil} de la ${posicion.cuerda}.ª, más allá del dibujo.`
+    : null;
+}
 
 /**
  * La cabecera del área: **la escala, que se cambia aquí, y lo que dice el
@@ -53,6 +106,10 @@ export function RotulosDelMastil() {
   const delMontaje = useAcordeElegido();
   const delCamino = useSessionStore((state) => state.path.at(-1) ?? null);
   const elegido = delMontaje ?? delCamino;
+  const capo = useCapo();
+  const posicion = usePosicionDeLaNotaElegida();
+  const deLaNota = fraseDeLaNota(posicion, capo);
+  const aviso = avisoDeLaNota(posicion, capo);
 
   // Sin tonalidad el mástil no dibuja ninguna escala, y un selector que no
   // cambia nada a la vista es peor que no tenerlo: lo que hay que hacer primero
@@ -73,11 +130,19 @@ export function RotulosDelMastil() {
             notas de la escala caen de pie sobre ese acorde. Se dice, porque el
             relleno solo no lo explica. */}
         <span className="text-text-muted">
-          {elegido === null
-            ? ` · ${SCALES[scaleId].character}`
-            : ` · Rellenas, las notas de ${elegido.symbol}: caen de pie. Las huecas entran de paso.`}
+          {/* Y con una nota elegida, dónde va: es lo que se ha encendido. */}
+          {deLaNota ??
+            (elegido === null
+              ? ` · ${SCALES[scaleId].character}`
+              : ` · Rellenas, las notas de ${elegido.symbol}: caen de pie. Las huecas entran de paso.`)}
         </span>
       </p>
+      {/* Entre `lg` y `xl` la frase de arriba no cabe, y el mástil va en su
+          área: el aviso corto, solo si la nota no se ve. Por debajo de `lg` el
+          mástil es una hoja y lo dice dentro, debajo del dibujo. */}
+      {aviso !== null && (
+        <p className="text-text hidden self-center truncate lg:block xl:hidden">{aviso}</p>
+      )}
     </div>
   );
 }
@@ -118,6 +183,46 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
   const delMontaje = useAcordeElegido();
   const delCamino = useSessionStore((state) => state.path.at(-1) ?? null);
   const elegido = delMontaje ?? delCamino;
+  /**
+   * La nota del punteo que tienes elegida, en su cuerda y su traste, y el capo
+   * de la canción. Los dos salen de la tablatura (`state/nota-elegida.ts`): el
+   * mástil enciende lo mismo que escribe la tab debajo de la partitura.
+   */
+  const capo = useCapo();
+  const posicion = usePosicionDeLaNotaElegida();
+  const aviso = avisoDeLaNota(posicion, capo);
+  const notaElegida =
+    posicion?.cabe === true ? { cuerda: posicion.cuerda, traste: posicion.trasteEnElMastil } : null;
+
+  /**
+   * **En la hoja, la nota elegida se trae al centro.** La hoja de un teléfono
+   * enseña cuatro o cinco trastes y el resto se arrastra: elegir una nota en el
+   * octavo y abrir el mástil enseñaba el aire y la cejuela, con el cuadrado
+   * fuera de la vista. Se desplaza al abrirla y cada vez que se elige otra con
+   * ella abierta.
+   *
+   * Solo la caja de la hoja y solo de lado, con `scrollTo` y no con
+   * `scrollIntoView`, que movería también la página hacia arriba o abajo. Sin
+   * animación si el sistema pide menos movimiento.
+   */
+  const deslizable = useRef<HTMLDivElement>(null);
+  const cuerdaElegida = notaElegida?.cuerda ?? null;
+  const trasteElegido = notaElegida?.traste ?? null;
+  useEffect(() => {
+    const caja = deslizable.current;
+    const marca = caja?.querySelector('[data-nota-elegida]') ?? null;
+    // Sin hoja, sin nota o con la nota fuera del dibujo no hay a dónde ir.
+    if (caja === null || marca === null) {
+      return;
+    }
+    const deLaCaja = caja.getBoundingClientRect();
+    const deLaMarca = marca.getBoundingClientRect();
+    const centro = deLaMarca.left + deLaMarca.width / 2 - (deLaCaja.left + deLaCaja.width / 2);
+    caja.scrollTo({
+      left: Math.max(0, caja.scrollLeft + centro),
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }, [cuerdaElegida, trasteElegido]);
 
   return (
     // `grow`, para que el hueco del área llegue hasta el dibujo: el mástil se
@@ -186,24 +291,31 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
               Con 224 px las notas pasan de los 12 de la casa; el que cede ahí es
               el arreglo (`ComposeScreen`, por debajo de 700 de alto). */}
           {hoja ? (
-            <div className="hay-mas-al-lado -mx-3 overflow-x-auto px-3">
-              <div
-                className="shrink-0"
-                style={{
-                  height: `${ALTO_DE_LA_HOJA_REM}rem`,
-                  width: `${Math.round(PROPORCION * ALTO_DE_LA_HOJA_REM * 100) / 100}rem`,
-                }}
-              >
-                <Fretboard
-                  tonic={activeKey.tonic}
-                  accidental={accidentalForScale(activeKey.tonic, scaleId)}
-                  scaleId={scaleId}
-                  mode={activeKey.mode}
-                  soundingMidi={soundingMidi}
-                  chordNotes={elegido?.notes}
-                />
+            <>
+              <div ref={deslizable} className="hay-mas-al-lado -mx-3 overflow-x-auto px-3">
+                <div
+                  className="shrink-0"
+                  style={{
+                    height: `${ALTO_DE_LA_HOJA_REM}rem`,
+                    width: `${Math.round(PROPORCION * ALTO_DE_LA_HOJA_REM * 100) / 100}rem`,
+                  }}
+                >
+                  <Fretboard
+                    tonic={activeKey.tonic}
+                    accidental={accidentalForScale(activeKey.tonic, scaleId)}
+                    scaleId={scaleId}
+                    mode={activeKey.mode}
+                    soundingMidi={soundingMidi}
+                    chordNotes={elegido?.notes}
+                    capo={capo}
+                    notaElegida={notaElegida}
+                  />
+                </div>
               </div>
-            </div>
+              {/* En la hoja la cabecera no tiene sitio para nada más: si la nota
+                elegida no se ve en el dibujo, se dice aquí debajo. */}
+              {aviso !== null && <p className="mt-2">{aviso}</p>}
+            </>
           ) : (
             <div className="aspect-[712/198] w-full shrink-0 lg:max-h-[max(14rem,calc(100dvh-31rem))] xl:max-h-[max(14rem,calc(100dvh-28rem))]">
               <Fretboard
@@ -213,6 +325,8 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
                 mode={activeKey.mode}
                 soundingMidi={soundingMidi}
                 chordNotes={elegido?.notes}
+                capo={capo}
+                notaElegida={notaElegida}
               />
             </div>
           )}

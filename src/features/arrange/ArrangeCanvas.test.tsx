@@ -678,11 +678,13 @@ describe('el punteo', () => {
     await userEvent.click(propuestas()[0]!);
   }
 
-  // La partitura es lo que se ve al entrar: es donde se escribe, y esconderla
+  // La partitura con su tab es lo que se ve al entrar: es donde se escribe, y esconderla
   // detrás de un conmutador la convertía en un extra.
-  it('la partitura es lo primero que se ve', async () => {
+  it('la partitura con su tab es lo primero que se ve', async () => {
     await conAcordes();
-    expect(screen.getByRole('group', { name: /Partitura de Estrofa/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: /Partitura y tablatura de Estrofa/ }),
+    ).toBeInTheDocument();
   });
 
   // En partitura los acordes se leen encima del pentagrama. Una tira de cajas
@@ -1176,7 +1178,9 @@ describe('la longitud de la partitura', () => {
 
   it('una parte nueva ya trae compases donde escribir', async () => {
     await conUnaParte();
-    expect(screen.getByRole('group', { name: /Partitura de Parte 1/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: /Partitura y tablatura de Parte 1/ }),
+    ).toBeInTheDocument();
     expect(compases()).toHaveValue(4);
     // Sin las flechas del navegador, que en 56 px dejaban «12» en «1⁝».
     expect(compases()).toHaveClass('[appearance:textfield]');
@@ -2302,7 +2306,7 @@ describe('Escribir una nota pulsando el pentagrama', () => {
     conTonalidad();
     render(<ArrangeCanvas />);
     await userEvent.click(propuestas()[0]!);
-    const pentagrama = screen.getByLabelText(/^Partitura de Estrofa/);
+    const pentagrama = screen.getByLabelText(/^Partitura y tablatura de Estrofa/);
 
     fireEvent.click(pentagrama, { clientX: 200, clientY: 60 });
 

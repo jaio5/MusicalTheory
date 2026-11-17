@@ -211,7 +211,10 @@ export function aplicarSalida(
     if (montaje.parts.length + partes.length > MAX_PARTS) {
       return null;
     }
-    return { montaje: { parts: [...montaje.parts, ...partes] }, punteoSinRevisar: false };
+    return {
+      montaje: { ...montaje, parts: [...montaje.parts, ...partes] },
+      punteoSinRevisar: false,
+    };
   }
 
   const parte = montaje.parts[indice]!;
@@ -223,6 +226,7 @@ export function aplicarSalida(
     }
     return {
       montaje: {
+        ...montaje,
         parts: [
           ...montaje.parts.slice(0, indice + 1),
           ...nuevas,
@@ -249,6 +253,7 @@ export function aplicarSalida(
 
   return {
     montaje: {
+      ...montaje,
       parts: montaje.parts.map((part, i) => (i === indice ? { ...part, blocks } : part)),
     },
     punteoSinRevisar: cambia && parte.notes.length > 0,
