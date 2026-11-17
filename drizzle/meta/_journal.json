@@ -85,6 +85,13 @@
       "when": 1794930278871,
       "tag": "0011_powerful_human_cannonball",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794933588866,
+      "tag": "0012_loose_red_hulk",
+      "breakpoints": true
     }
   ]
 }

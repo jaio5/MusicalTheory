@@ -43,6 +43,8 @@ let entitlements: typeof Entitlements;
 /** Lo que Stripe tiene, y si contesta. */
 let enStripe: Map<string, string>;
 let stripeCaido = false;
+/** Si los reembolsos fallan: la suscripción se corta y la devolución no sale. */
+let reembolsosCaidos = false;
 const llamadas: string[] = [];
 
 beforeAll(async () => {
@@ -61,6 +63,7 @@ beforeEach(async () => {
   process.env['AUTH_SECRET'] = 'un-secreto-de-pruebas-con-largo-de-sobra';
   enStripe = new Map();
   stripeCaido = false;
+  reembolsosCaidos = false;
   llamadas.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     llamadas.push(`${init?.method ?? 'GET'} ${url.split('/').at(-1) ?? ''}`);
@@ -87,6 +90,9 @@ beforeEach(async () => {
         object: 'list',
         data: [{ amount_paid: 999, payment: { type: 'payment_intent', payment_intent: 'pi_1' } }],
       });
+    }
+    if (ruta === '/v1/refunds' && reembolsosCaidos) {
+      return Response.json({ error: 'caído' }, { status: 500 });
     }
     if (ruta === '/v1/refunds') {
       return init?.method === 'POST'
@@ -157,9 +163,10 @@ describe('borrar la cuenta con una suscripción viva', () => {
 
     expect(res.status).toBe(200);
     expect(llamadas).toContain('DELETE sub_1');
-    // Primero se devuelve lo no usado, y después se corta.
-    expect(llamadas.indexOf('POST refunds')).toBeGreaterThan(-1);
-    expect(llamadas.indexOf('POST refunds')).toBeLessThan(llamadas.indexOf('DELETE sub_1'));
+    // Primero se corta, y después se devuelve lo no usado: al revés, un corte
+    // fallido dejaba la suscripción cobrando lo que se acababa de devolver.
+    expect(llamadas.indexOf('DELETE sub_1')).toBeGreaterThan(-1);
+    expect(llamadas.indexOf('DELETE sub_1')).toBeLessThan(llamadas.indexOf('POST refunds'));
     expect(enStripe.get('sub_1')).toBe('canceled');
     expect(await users.findUserById(userId)).toBeNull();
   });
@@ -178,6 +185,31 @@ describe('borrar la cuenta con una suscripción viva', () => {
     expect(cuerpo.error.message).toContain('te seguiría cobrando');
     expect((await users.findUserById(userId))?.plan).toBe('medio');
     expect((await users.suscripcionDe(userId))?.subscriptionId).toBe('sub_1');
+  });
+
+  it('cortada y sin devolver: no se borra, se dice, y el reintento la devuelve y borra', async () => {
+    const userId = await cuenta();
+    await pagando(userId);
+    reembolsosCaidos = true;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const res = await borrar();
+    const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+
+    expect(res.status).toBe(502);
+    expect(cuerpo.error.code).toBe('devolucion-pendiente');
+    expect(cuerpo.error.message).toContain('no se te volverá a cobrar');
+    // Cortada y en gratis, con lo debido apuntado y la cuenta en pie.
+    expect(enStripe.get('sub_1')).toBe('canceled');
+    expect((await users.findUserById(userId))?.plan).toBe('gratis');
+
+    reembolsosCaidos = false;
+    llamadas.length = 0;
+    expect((await borrar()).status).toBe(200);
+    // No se vuelve a cortar: se devuelve lo debido y se borra.
+    expect(llamadas).not.toContain('DELETE sub_1');
+    expect(llamadas).toContain('POST refunds');
+    expect(await users.findUserById(userId)).toBeNull();
   });
 
   it('con la contraseña mal no se cancela nada', async () => {

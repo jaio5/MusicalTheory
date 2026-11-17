@@ -104,13 +104,31 @@ describe('lo que se devuelve', () => {
     expect(cuerpo.get('payment_intent')).toBe('pi_1');
     expect(cuerpo.get('amount')).toBe('415');
     expect(cuerpo.get('metadata[motivo]')).toBe('desistimiento');
-    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe(
-      'desistimiento-pi_1-415-0',
-    );
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('reembolso-pi_1-0');
     // Las facturas, de esa suscripción y solo las cobradas.
     const facturasUrl = new URL(fetchFalso.mock.calls[0]![0] as string);
     expect(facturasUrl.searchParams.get('subscription')).toBe('sub_1');
     expect(facturasUrl.searchParams.get('status')).toBe('paid');
+  });
+
+  it('la clave no depende del motivo ni del importe: desistir y borrar a la vez chocan', async () => {
+    // Los dos calculan con nada devuelto todavía, uno un día después que el otro:
+    // importes distintos, motivos distintos. Stripe tiene que ver la misma clave.
+    await devolverLoNoUsado({ suscripcion: 'sub_1', ahora: AHORA, motivo: 'desistimiento' });
+    reembolsos = [];
+    await devolverLoNoUsado({
+      suscripcion: 'sub_1',
+      ahora: new Date(AHORA.getTime() + DIA * 1000),
+      motivo: 'baja',
+    });
+
+    const [primera, segunda] = peticiones('POST') as [string, RequestInit][];
+    const clave = (p: [string, RequestInit]) =>
+      (p[1].headers as Record<string, string>)['Idempotency-Key'];
+    expect(new URLSearchParams(primera![1].body as string).get('amount')).not.toBe(
+      new URLSearchParams(segunda![1].body as string).get('amount'),
+    );
+    expect(clave(primera!)).toBe(clave(segunda!));
   });
 
   it('no devuelve dos veces: lo ya devuelto se resta, y lo fallido no cuenta', async () => {

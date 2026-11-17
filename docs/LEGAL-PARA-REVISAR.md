@@ -36,7 +36,7 @@ Fase 1, tal como está decidida y **sin ejecutar**:
 - La IA la contesta **Anthropic**, o **OpenAI** como alternativa. El correo lo manda
   **Resend**.
 - Las cuentas se crean **desde los 14 años declarados** (LOPDGDD art. 7). **Para
-  pagar no se pide nada más.**
+  pagar se declara además la mayoría de edad** (adr/0180).
 - Existe el **modo clase**
   ([adr/0172](./adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)):
   alumnos sin correo y el centro como responsable. Tiene tablas y dominio, **no tiene
@@ -46,9 +46,10 @@ Fase 1, tal como está decidida y **sin ejecutar**:
 
 El titular eligió el 17 de noviembre de 2026 entre las opciones marcadas
 **[DECIDIR]** abajo. **Son provisionales hasta esta revisión**, cada una con su ADR, y
-están escritas y probadas en el código **sin ejecutar contra Stripe**. Lo que dicen
-los puntos 1 y 2 de «qué hay hoy» es de antes de estos cambios; se deja para que se
-vea de dónde se partía.
+están escritas y probadas en el código **sin ejecutar contra Stripe**. En el punto 1,
+**«Qué había antes»** cuenta de dónde se partía, para que se vea por qué se decidió
+lo que se decidió, y **«Qué hace hoy»** dice lo que hace el código; el punto 2 habla
+solo de hoy.
 
 | Punto | Decisión provisional                                                                                                                                                                                                                                                                       | ADR                                                                                         |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -103,11 +104,13 @@ El orden es el de dependencia: lo de arriba cambia lo que hay que escribir abajo
   la cabecera `Stripe-Version: 2026-10-28.endive`
   ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
   Antes no mandaba ninguna de las dos, y la venta no habría ido por Managed Payments.
-  **Que Stripe la acepte no se ha visto**: pide la cuenta aprobada. Los números de
-  línea de `stripe.ts` que cita este documento son de antes de ese cambio.
-- Nada en la aplicación nombra a Link ni a Stripe como vendedora: ni la ventana de
-  pago (`src/features/account/Checkout.tsx:228-234`), ni las condiciones, ni la
-  política de privacidad.
+  **Que Stripe la acepte no se ha visto**: pide la cuenta aprobada.
+- **Con pasarela puesta**, la ventana de pago dice que «cobra Link, de Stripe, como
+  vendedora oficial» (`src/features/account/Checkout.tsx:248-255`) y la política de
+  privacidad nombra a Link como quien cobra y trata los datos del pago para lo suyo
+  (`src/app/(marco)/privacidad/page.tsx:318-327`). **Ni las condiciones de uso ni las
+  de contratación (`/contratacion`) nombran a Link**: dicen quién presta el servicio,
+  no quién lo cobra.
 
 **Qué falta, y por qué bloquea:** todo lo de abajo —quién informa, quién reembolsa,
 quién confirma el contrato, quién responde del desistimiento— depende de cómo reparten
@@ -138,9 +141,19 @@ las condiciones de Link que acepta en el Checkout.
 | Confirmación del contrato en soporte duradero, con la información del art. 97.1 y, si procede, la de la renuncia al desistimiento                  | TRLGDCU art. 98.7 (y art. 100: sin confirmación, el contrato es anulable a instancia del consumidor); LSSI-CE art. 28 (acuse de recibo en 24 horas) |
 | La prueba de haber informado es del empresario                                                                                                     | TRLGDCU arts. 60.5, 97.5, 97.8 y 98.9                                                                                                               |
 
-**Qué hay hoy:**
+**Qué hace hoy** (adr/0181, provisional): hay condiciones de contratación en
+`/contratacion`, sacadas del borrador del punto 4; cada precio dice «IVA incluido»
+(`IVA_INCLUIDO`, `src/core/billing/contratacion.ts:98`); con pasarela, el botón dice
+«Contratar con obligación de pago» (`Checkout.tsx:334`) y antes enseña el precio, la
+renovación, cómo se cancela y el desistimiento (`Checkout.tsx:248-280`); cada pedido
+guarda la versión de las condiciones y las fechas de lo declarado (tabla `contratos`,
+`src/server/contratos.ts`), y al confirmarse el pago se manda un correo con las
+condiciones (`src/server/billing/confirmacion.ts`). Que Stripe marque los precios
+como `tax_behavior: inclusive` está en `PARA-PUBLICAR.md`, sin hacer.
 
-- **No hay condiciones de contratación.** `/condiciones` son las de una beta gratis y
+**Qué había antes del 17 de noviembre de 2026:**
+
+- **No había condiciones de contratación.** `/condiciones` son las de una beta gratis y
   lo dicen: `src/app/(marco)/condiciones/page.tsx:62` («esta beta gratuita») y `:103-106`
   («Es gratis y no se te pide ninguna tarjeta. Si un día se cobra algo, será con
   condiciones nuevas que se te enseñarán antes»). Hay un borrador en el punto 4 de este
@@ -221,10 +234,20 @@ las condiciones de Link que acepta en el Checkout.
   sin comprobar.** El texto consolidado del TRLGDCU en el BOE, actualizado el
   04-11-2026, no contiene esa función (búsqueda en el texto, 17-11-2026).
 
-**Qué hay hoy:** nada. Ni información, ni consentimiento para empezar, ni formulario,
-ni forma de desistir en la aplicación, ni reembolso automático. Lo único que existe es
-lo de Link (14 días desde el acceso, pidiéndolo a su soporte), que **no está dicho en
-ninguna parte de la aplicación**.
+**Qué hace hoy** (adr/0179, provisional): para pagar hay que pedir que el plan
+empiece ya (`empezarYa`, exigido en `src/app/api/plan/route.ts`); durante catorce
+días desde el alta, «Cuenta» enseña un botón de desistir
+(`src/features/account/MiSuscripcion.tsx`) que **corta la suscripción y después
+devuelve el precio menos los días tenidos**, de uno en uno por cuenta
+(`cortarYDevolver`, `src/server/billing/stripe.ts:444`). El alta, de la que cuentan
+los catorce días, es la fecha del aviso de pago de Stripe, no la de su llegada. Si la
+devolución falla con la suscripción ya cortada, el desistimiento queda hecho, la
+devolución apuntada y se reintenta sola (`docs/PARA-PUBLICAR.md`).
+
+**Qué había antes del 17 de noviembre de 2026:** nada. Ni información, ni
+consentimiento para empezar, ni formulario, ni forma de desistir en la aplicación, ni
+reembolso automático. Lo único que existía era lo de Link (14 días desde el acceso,
+pidiéndolo a su soporte), que **no estaba dicho en ninguna parte de la aplicación**.
 
 **[DECIDIR] Cómo se trata el desistimiento.** Opciones, sin elegir:
 
@@ -254,9 +277,18 @@ ninguna parte de la aplicación**.
   <https://www.boe.es/buscar/act.php?id=BOE-A-2007-20555#a62>).
 - **El contrato tiene que decir expresamente cómo se pone fin** (art. 62.4).
 
-**Qué hay hoy:**
+**Qué hace hoy** (adr/0178, provisional): «Cuenta» tiene un botón para cancelar
+(`src/features/account/MiSuscripcion.tsx:124`), que pone `cancel_at_period_end` en
+Stripe (`programarBaja`, `src/server/billing/stripe.ts:689-708`): el plan sigue hasta
+el final de lo pagado, no se renueva, y se deshace con «Seguir con el plan» mientras
+no acabe. **Borrar la cuenta corta ya y devuelve lo no usado** (`cancel`,
+`stripe.ts:657`): primero se corta y después se devuelve; si la devolución falla, la
+cuenta no se borra hasta que salga, y se dice. El aviso de renovación y lo del cobro
+fallido siguen como abajo.
 
-- **No hay en la aplicación un botón para cancelar la suscripción.** La API lo admite
+**Qué había antes del 17 de noviembre de 2026:**
+
+- **No había en la aplicación un botón para cancelar la suscripción.** La API lo admite
   (`plan: 'gratis'`, `src/app/api/plan/route.ts:116-119`), pero ninguna pantalla lo
   llama: la ventana de pago solo existe para los planes de pago y `/planes/gratis` da
   404 (`src/app/(marco)/planes/[plan]/page.tsx`), y en `/planes` la tarjeta del plan
@@ -283,13 +315,14 @@ ninguna parte de la aplicación**.
   `src/core/billing/plans.ts:254`) y después se lee como gratis; **la aplicación no le
   dice nada a quien paga** esa semana (`PARA-PUBLICAR.md`).
 
-**[DECIDIR] Qué pasa al cancelar.** Opciones, sin elegir:
+**[DECIDIR] Qué pasa al cancelar.** Elegida provisionalmente la A, con B al borrar la
+cuenta (adr/0178). Las opciones que había:
 
-| Opción                                          | En Stripe                                 | Para quien paga                                                      |
-| ----------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------- |
-| **A. Sigue hasta el final del periodo pagado**  | `cancel_at_period_end` en vez de `DELETE` | Conserva lo pagado y no se renueva. Es lo habitual en suscripciones. |
-| **B. Termina ya y se devuelve lo no usado**     | `DELETE` con prorrateo y reembolso        | Recibe la parte proporcional. Más trabajo y más comisiones.          |
-| **C. Termina ya sin devolver nada (lo de hoy)** | `DELETE` sin más                          | Pierde lo pagado por adelantado. Choca con la letra del art. 62.3.   |
+| Opción                                            | En Stripe                                 | Para quien paga                                                      |
+| ------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------- |
+| **A. Sigue hasta el final del periodo pagado**    | `cancel_at_period_end` en vez de `DELETE` | Conserva lo pagado y no se renueva. Es lo habitual en suscripciones. |
+| **B. Termina ya y se devuelve lo no usado**       | `DELETE` con prorrateo y reembolso        | Recibe la parte proporcional. Más trabajo y más comisiones.          |
+| **C. Termina ya sin devolver nada (lo de antes)** | `DELETE` sin más                          | Pierde lo pagado por adelantado. Choca con la letra del art. 62.3.   |
 
 Y aparte: **el botón para cancelar dentro de la aplicación**, donde se contrató (art.
 62.3, «en la misma forma»), y lo mismo al borrar la cuenta.
@@ -313,7 +346,12 @@ Y aparte: **el botón para cancelar dentro de la aplicación**, donde se contrat
 - **Si una suscripción de 4,99 € al mes, o de 99,90 € al año, es «de la vida corriente
   propia de su edad»: sin decidir.** Es la pregunta 6 del punto 5.
 
-**Qué hay hoy:**
+**Qué hace hoy** (adr/0180, provisional): la ventana de pago pregunta «¿Eres mayor de
+edad?» y `POST /api/plan` no apunta el pedido ni sale a pagar sin un sí; la fecha se
+guarda en el pedido, y a una cuenta sin la declaración de los catorce se le pone la
+misma (`apuntarPedido`, `src/server/contratos.ts`).
+
+**Qué había antes del 17 de noviembre de 2026:**
 
 - La cuenta pide declarar «¿Tienes 14 años o más?» (`src/features/account/AccessForm.tsx:225-240`)
   y el servidor lo exige al crearla (`createUser`, adr/0111); se guarda **cuándo**
@@ -379,11 +417,13 @@ Ejecución (UE) 2023/1795, <https://eur-lex.europa.eu/eli/dec_impl/2023/1795/oj>
 cláusulas contractuales tipo, Decisión de Ejecución (UE) 2021/914,
 <https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj>).
 
-**Qué manda la aplicación a Stripe** (`src/server/billing/stripe.ts:335-358`): **el
-correo** de la cuenta si aún no hay cliente de Stripe (`:341`, `customer_email`), y
+**Qué manda la aplicación a Stripe** (`src/server/billing/stripe.ts:601-631`): **el
+correo** de la cuenta si aún no hay cliente de Stripe (`:614`, `customer_email`), y
 **el identificador de la cuenta** en `client_reference_id` y en los metadatos de la
-sesión y de la suscripción (`:345-355`), con el plan y el periodo. Y guarda de vuelta
-los identificadores de cliente y de suscripción (`schema.ts:84-85`).
+sesión y de la suscripción (`:618-628`), con el plan y el periodo. Y guarda de vuelta
+los identificadores de cliente y de suscripción (`schema.ts:86-87`), y, mientras una
+devolución está pendiente, la suscripción cortada y la fecha del corte
+(`schema.ts:130-131`).
 
 **Qué papel tiene Stripe/Link: sin decidir.** Como vendedora oficial, contrata en su
 nombre con el comprador y trata sus datos para su propio fin; la política de
@@ -428,47 +468,46 @@ pagara, sería un contrato entre empresas y no de consumo: otras condiciones.
 Las tres páginas son de servidor y leen el entorno al pintarse
 ([adr/0111](./adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)). Lo que
 dicen de la aplicación lo vigila `src/app/legales.test.tsx`. Es la lista de lo que
-había que cambiar; **lo del cobro se cambió el 17 de noviembre** (tabla de arriba,
-adr/0181), y lo demás sigue pendiente de revisión profesional.
+había que cambiar; lo que sigue es lo que dicen hoy, y lo que sigue pendiente de
+revisión profesional.
 
-### Lo que deja de ser verdad el día que se cobre
+### Lo que cambia según haya pasarela
 
-Escrito fijo, no colgado de `billing().charges` como sí hace la ventana de pago
-(`Checkout.tsx:228-242`):
+Lo que dicen del dinero cuelga de `billing().charges`, como la ventana de pago
+(`Checkout.tsx:248`): sin pasarela siguen diciendo que no se cobra, y con ella dejan
+de decirlo (adr/0181). Las dos caras las prueba `src/app/legales.test.tsx:434-491`.
 
-| Dónde                                            | Qué dice                                                                                          |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `src/app/(marco)/privacidad/page.tsx:312`        | «Hoy no se cobra nada, así que no hay pasarela de pago ni datos de tarjeta.»                      |
-| `src/app/(marco)/condiciones/page.tsx:14`, `:62` | «Las condiciones de la beta gratuita», «Lo que se ofrece en esta beta gratuita»                   |
-| `src/app/(marco)/condiciones/page.tsx:103-106`   | «Es gratis y no se te pide ninguna tarjeta. Si un día se cobra algo, será con condiciones nuevas» |
-| `src/app/(marco)/aviso-legal/page.tsx:60-61`     | «Hoy se usa gratis y no se cobra nada.»                                                           |
-| `src/app/(marco)/aviso-legal/page.tsx:71`        | «Es una beta gratuita, para uso personal.»                                                        |
-| `src/app/legales.test.tsx:373`                   | **El test exige** «Es gratis y no se te pide ninguna tarjeta»: con Stripe puesto, obliga a mentir |
+| Dónde                                              | Sin pasarela                                                                      | Con pasarela                                                                      |
+| -------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `src/app/(marco)/privacidad/page.tsx:318-327`      | «Hoy no se cobra nada, así que no hay pasarela de pago ni datos de tarjeta.»      | Link, de Stripe, cobra como vendedora oficial y trata el pago para lo suyo        |
+| `src/app/(marco)/condiciones/page.tsx:104`, `:123` | «Es una beta, y es gratis»; «Es gratis y no se te pide ninguna tarjeta»           | «Es una beta, y se puede usar gratis»; los planes de pago, con sus condiciones    |
+| `src/app/(marco)/aviso-legal/page.tsx:74-96`       | «Hoy se usa gratis y no se cobra nada»; «Es una beta gratuita, para uso personal» | Se cobra por los planes de pago; «Es una beta, para uso personal»                 |
+| `src/features/account/Checkout.tsx:248-280`        | «Aquí todavía no se cobra nada», sin hablar de cancelar ni de desistir            | Quién cobra, el precio con IVA, la renovación, cómo se cancela y el desistimiento |
 
 ### La política de privacidad (`src/app/(marco)/privacidad/page.tsx`)
 
-| Línea      | Qué dice                                                                                                           | Qué hace el código, o qué falta                                                                                                                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `:146-149` | «Si algún día pagas, también los identificadores de la pasarela de pago; las facturas y la tarjeta las tiene ella» | Cierto, y se queda corto: **a Stripe se le manda el correo y el identificador de la cuenta** (`stripe.ts:341`, `:345-355`), y se guarda `impagada_desde` (`schema.ts:103`), que la lista no nombra. No dice quién es la pasarela ni su papel. |
-| `:283-286` | «Todos tratan los datos por encargo del titular [...] (RGPD art. 28), no para lo suyo.»                            | Con Managed Payments, **Link/Stripe no sería encargado** sino responsable independiente (punto 1.7, sin decidir). La frase no podría cubrirla.                                                                                                |
-| `:288-291` | Un solo «quien aloja el servidor y la base de datos», sacado de `TITULAR_ALOJAMIENTO`                              | En la Fase 1 son **dos proveedores** (Vercel y Neon), los dos estadounidenses: **no se dice ninguna transferencia ni su garantía**. Neon aparecía «Inactive – Lapse» en el Marco el 15-10-2026 (`REGISTRO-DE-TRATAMIENTOS.md:160-164`).       |
-| `:293-300` | Resend, Inc. (EE. UU.), amparado en el Marco de Privacidad, «en cuya lista oficial está»                           | El 15-10-2026 estaba activo **con la renovación en revisión** (`REGISTRO-DE-TRATAMIENTOS.md:163-164`). Hay que volver a mirarlo el día de abrir; su DPA trae además las cláusulas tipo (punto 3).                                             |
-| `:316-321` | Menores: 14 años para la cuenta                                                                                    | Nada sobre el pago (punto 1.5).                                                                                                                                                                                                               |
-| `:227-232` | A la IA va «con el plan Medio, qué unidades llevas hechas»                                                         | Cuadra. Se cita porque es dato del avance que sale al proveedor solo con plan de pago.                                                                                                                                                        |
-| —          | Plazo de conservación de lo que exige la ley al cobrar                                                             | No hay: ni de la prueba de lo aceptado (punto 1.2), ni de lo que guarde Stripe al borrar la cuenta. Borrar la cuenta borra los identificadores de Stripe de la base; **lo que conserva Link no lo controla el titular**.                      |
+| Línea      | Qué dice                                                                                                                                                        | Qué hace el código, o qué falta                                                                                                                                                                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:152-154` | Sin pasarela: «Si algún día pagas, también los identificadores de la pasarela de pago»; con ella, además lo aceptado al contratar y desde cuándo falla un cobro | Con pasarela cuadra con lo que se guarda, menos **la devolución pendiente** (`schema.ts:130-131`), que no nombra. Lo que se manda a Stripe —el correo y el identificador de la cuenta (`stripe.ts:614`, `:618-628`)— lo dice la lista de quién más interviene (`:318-327`). |
+| `:288-292` | «Todos, menos quien cobra, tratan los datos por encargo del titular [...] (RGPD art. 28)»                                                                       | Con pasarela trata a Link como responsable independiente, que es lo que pregunta el punto 1.7: **sin confirmar por un abogado**.                                                                                                                                            |
+| `:294-298` | Un solo «quien aloja el servidor y la base de datos», sacado de `TITULAR_ALOJAMIENTO`                                                                           | En la Fase 1 son **dos proveedores** (Vercel y Neon), los dos estadounidenses: **no se dice ninguna transferencia ni su garantía**. Neon aparecía «Inactive – Lapse» en el Marco el 15-10-2026 (`REGISTRO-DE-TRATAMIENTOS.md:160-164`).                                     |
+| `:300-305` | Resend, Inc. (EE. UU.), amparado en el Marco de Privacidad, «en cuya lista oficial está»                                                                        | El 15-10-2026 estaba activo **con la renovación en revisión** (`REGISTRO-DE-TRATAMIENTOS.md:163-164`). Hay que volver a mirarlo el día de abrir; su DPA trae además las cláusulas tipo (punto 3).                                                                           |
+| `:332-337` | Menores: 14 años para la cuenta                                                                                                                                 | Con pasarela añade que para pagar hay que ser mayor de edad (adr/0180); sin ella, nada sobre el pago (punto 1.5).                                                                                                                                                           |
+| `:232-236` | A la IA va «con el plan Medio, qué unidades llevas hechas»                                                                                                      | Cuadra. Se cita porque es dato del avance que sale al proveedor solo con plan de pago.                                                                                                                                                                                      |
+| —          | Plazo de conservación de lo que exige la ley al cobrar                                                                                                          | No hay: ni de la prueba de lo aceptado (punto 1.2), ni de lo que guarde Stripe al borrar la cuenta. Borrar la cuenta borra los identificadores de Stripe de la base; **lo que conserva Link no lo controla el titular**.                                                    |
 
 ### Las condiciones de uso (`src/app/(marco)/condiciones/page.tsx`)
 
-| Línea      | Qué dice                                                                                       | Qué no cuadra, o qué pregunta abre                                                                                                                                                   |
-| ---------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `:88`      | «Usar la aplicación sin cuenta es aceptarlas.»                                                 | Aceptar por usar, sin acto expreso: si eso incorpora condiciones generales (LCGC arts. 5.1 y 7.a) es la pregunta 15.                                                                 |
-| `:88-91`   | Se aceptan con el botón de crear la cuenta; «no se guarda una copia firmada para cada persona» | Cierto en el código (`AccessForm.tsx:264-275`; ninguna columna de aceptación en `users`). Para un contrato de pago no basta (punto 1.2).                                             |
-| `:108-111` | Si se cierra la beta, se avisa con quince días                                                 | A quien pagó por adelantado, ¿qué se le devuelve? No lo dice.                                                                                                                        |
-| `:165`     | No se permite crear una cuenta «con menos de 14 años»                                          | Nada sobre pagar siendo menor de 18.                                                                                                                                                 |
-| `:167-171` | Se puede cortar la IA o cerrar la cuenta, avisando antes salvo urgencia                        | A quien paga: ¿qué pasa con lo pagado? (TRLGDCU arts. 62.3 y 85).                                                                                                                    |
-| `:182-185` | La cuenta se borra cuando quieras y se lleva lo guardado                                       | Borrarla **cancela la suscripción en el acto y sin devolver nada** (`cuenta/route.ts:264-267`, `stripe.ts:241-244`). No lo dice.                                                     |
-| `:189-195` | Cambios con quince días de aviso, y puedes irte sin coste                                      | Para el servicio de pago rige el art. 126: razón válida, sin coste, información en soporte duradero y derecho a resolver en treinta días (art. 126 bis). Quince días contra treinta. |
-| `:213-217` | Ley española, tribunales del domicilio del consumidor, servicios de consumo                    | Cuadra con el art. 90 TRLGDCU. Falta el procedimiento de reclamaciones del art. 97.1.h y u.                                                                                          |
+| Línea      | Qué dice                                                                                                                            | Qué no cuadra, o qué pregunta abre                                                                                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:95`      | «Usar la aplicación sin cuenta es aceptarlas.»                                                                                      | Aceptar por usar, sin acto expreso: si eso incorpora condiciones generales (LCGC arts. 5.1 y 7.a) es la pregunta 15.                                                                                                       |
+| `:95-98`   | Se aceptan con el botón de crear la cuenta; «no se guarda una copia firmada para cada persona»                                      | Cierto para las de uso (`AccessForm.tsx:264-275`). Las de contratación sí se guardan por pedido: versión y fechas, en `contratos` (adr/0181).                                                                              |
+| `:129-131` | Si se cierra la beta, se avisa con quince días                                                                                      | A quien pagó por adelantado, ¿qué se le devuelve? No lo dice.                                                                                                                                                              |
+| `:186`     | No se permite crear una cuenta «con menos de 14 años»                                                                               | Lo de pagar siendo menor de 18 lo pide la ventana de pago (adr/0180) y no lo dicen estas condiciones.                                                                                                                      |
+| `:189-192` | Se puede cortar la IA o cerrar la cuenta, avisando antes salvo urgencia                                                             | A quien paga: ¿qué pasa con lo pagado? (TRLGDCU arts. 62.3 y 85).                                                                                                                                                          |
+| `:203-208` | La cuenta se borra cuando quieras y se lleva lo guardado; con pasarela, que borrarla termina el plan ese día y devuelve lo no usado | Cuadra: borrarla **corta la suscripción y después devuelve la parte de los días no usados** (`cuenta/route.ts:276-291`, `stripe.ts:657`). Si la devolución falla, la cuenta no se borra hasta que salga, y eso no lo dice. |
+| `:212-218` | Cambios con quince días de aviso, y puedes irte sin coste                                                                           | Para el servicio de pago rige el art. 126: razón válida, sin coste, información en soporte duradero y derecho a resolver en treinta días (art. 126 bis). Quince días contra treinta.                                       |
+| `:235-241` | Ley española, tribunales del domicilio del consumidor, servicios de consumo                                                         | Cuadra con el art. 90 TRLGDCU. Falta el procedimiento de reclamaciones del art. 97.1.h y u.                                                                                                                                |
 
 ### El aviso legal (`src/app/(marco)/aviso-legal/page.tsx`)
 
@@ -495,10 +534,11 @@ a quién va la pregunta según el modelo, las cláusulas tipo de Anthropic y Ope
 caducidad de los vales, lo que se exporta en «descargar mis datos», el lienzo, lo que
 queda al borrar la cuenta, Resend en el Marco, la analítica y los enlaces.
 
-**No vigila nada del cobro**: ni que la política nombre a Stripe cuando hay Stripe, ni
-el precio con IVA, ni las condiciones de contratación, ni la cancelación. Cuando se
-escriban esos textos, cada frase que dependa del código necesita su comprobación ahí,
-como ya tienen los vales (`legales.test.tsx:189-199`).
+**Del cobro vigila** que los tres textos digan lo que toca con pasarela y sin ella
+(`legales.test.tsx:434-491`), y que la política nombre a Link cuando hay pasarela.
+**No vigila** que el precio de la pantalla sea el que cobra Stripe ni que las
+condiciones de `/contratacion` cuadren con lo que hace `stripe.ts` al cancelar y al
+desistir: eso lo prueban los tests del cobro, no los de los textos.
 
 ## 3. Acuerdos de tratamiento y transferencias
 
@@ -775,9 +815,12 @@ Concretas, y en el orden en que bloquean.
 
 **Contrato**
 
-14. ¿Cancelar con efecto inmediato y sin devolver nada (lo que hace hoy el código) es
-    una «pérdida de las cantidades abonadas por adelantado» del art. 62.3? ¿Basta con
-    que siga hasta el final del periodo?
+14. Hoy cancelar deja el plan hasta el final del periodo pagado y no se renueva, y
+    borrar la cuenta lo corta ese día y devuelve la parte de los días no usados
+    (adr/0178). ¿Basta lo primero para no ser una «pérdida de las cantidades abonadas
+    por adelantado» del art. 62.3? Y si la devolución falla con la suscripción ya
+    cortada, la cuenta no se borra hasta que salga: ¿es aceptable retener así el
+    borrado que se pidió (RGPD art. 17)?
 15. ¿«Usar la aplicación sin cuenta es aceptarlas» incorpora las condiciones de uso
     (LCGC arts. 5 y 7)? ¿Y crear la cuenta con la frase «al crear la cuenta aceptas
     las condiciones» sin casilla?

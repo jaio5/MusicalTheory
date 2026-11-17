@@ -40,10 +40,13 @@ const CUENTA: Account = {
   aiLeftMonth: 20,
 };
 
+/** Lo que dice al acabar, que pinta quien la contiene (`AccountScreen`). */
+const alHacer = vi.fn<(frase: string) => void>();
+
 function pintar() {
   return render(
     <AccountProvider account={CUENTA} accounts>
-      <MiSuscripcion />
+      <MiSuscripcion onDone={alHacer} />
     </AccountProvider>,
   );
 }
@@ -57,6 +60,7 @@ const VIVA = {
 
 beforeEach(() => {
   refrescar.mockReset();
+  alHacer.mockReset();
   leerMiSuscripcion.mockReset();
   leerMiSuscripcion.mockResolvedValue(VIVA);
   cambiarMiSuscripcion.mockReset();
@@ -81,7 +85,7 @@ describe('cancelar', () => {
 
     expect(cambiarMiSuscripcion).toHaveBeenCalledWith('cancelar');
     expect(await screen.findByText(/Se cancela el 17 de diciembre de 2026/)).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/sigues con el plan/);
+    expect(alHacer).toHaveBeenCalledWith(expect.stringMatching(/sigues con el plan/));
     expect(refrescar).toHaveBeenCalled();
   });
 

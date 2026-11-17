@@ -50,6 +50,11 @@ export type Desistimiento =
   | { readonly kind: 'hecho'; readonly devuelto: number }
   /** No hay contrato del que desistir: fuera de plazo, o ya desistido. */
   | { readonly kind: 'fuera-de-plazo' }
+  /**
+   * El plan ha terminado y la suscripción está cortada, pero la devolución no ha
+   * salido: queda apuntada y se reintenta (`reembolsos.ts`).
+   */
+  | { readonly kind: 'devolucion-pendiente' }
   | { readonly kind: 'error' };
 
 export interface Billing {
@@ -76,17 +81,25 @@ export interface Billing {
     plan: PlanId;
     periodo: Periodo;
     /**
-     * El pedido apuntado con lo que se aceptó (`contratos.ts`). La pasarela lo
-     * ata a su sesión de pago, y el cobro sin pasarela lo da de alta al momento.
+     * Apunta el pedido con lo que se aceptó (`contratos.ts`) y da su id, o nulo si
+     * no se ha podido. **Se llama solo si se va a contratar**: la pasarela lo ata
+     * a su sesión de pago y el cobro sin pasarela lo da de alta al momento, pero
+     * un cambio de plan que va al portal o un cobro cerrado no apuntan nada.
      */
-    pedido: string;
+    pedido: () => Promise<string | null>;
   }): Promise<StartResult>;
   /**
    * **Corta ya y devuelve lo no usado**, y deja la cuenta en gratis. Es lo que
    * pasa al borrar la cuenta (adr/0178): una cuenta borrada no puede seguir con
    * un plan hasta fin de mes, y lo pagado por adelantado no se pierde.
+   *
+   * Con `devolucionPendiente`, la suscripción ya está cortada y lo que falla es la
+   * devolución, que queda apuntada para reintentarla: la cuenta no se borra hasta
+   * que salga.
    */
-  cancel(input: { userId: string }): Promise<{ ok: boolean }>;
+  cancel(input: {
+    userId: string;
+  }): Promise<{ readonly ok: boolean; readonly devolucionPendiente?: true }>;
   /**
    * **Cancelar desde «Cuenta»**: la suscripción sigue hasta el final del periodo
    * pagado y no se renueva (adr/0178). Con `seguir`, se deshace mientras no acabe.

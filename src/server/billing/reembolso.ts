@@ -16,8 +16,10 @@
  *
  * **No se devuelve dos veces.** Antes de devolver se suma lo que ya se ha devuelto
  * de ese pago, por quien sea —esta aplicación, el panel o Link—, y solo se devuelve
- * lo que falta. Y cada reembolso va con su `Idempotency-Key`: dos pulsaciones a la
- * vez calculan lo mismo y Stripe hace uno.
+ * lo que falta. Y cada reembolso va con su `Idempotency-Key`, que depende solo del
+ * pago y de lo ya devuelto: dos peticiones que lleguen a la vez a Stripe son un
+ * reembolso aunque calculen importes distintos. Que no lleguen a la vez lo
+ * asegura antes el candado de la cuenta (`../reembolsos.ts`).
  *
  * El camino de objetos es el de la versión fijada (`VERSION_DE_STRIPE`): las
  * facturas de la suscripción, sus líneas con el `period` que pagan, sus pagos
@@ -35,7 +37,7 @@ export type Devolucion =
   /** Stripe no ha contestado algo que hacía falta. Nada a medias que deshacer: se puede repetir. */
   | { readonly kind: 'no-se-sabe' };
 
-/** Por qué se devuelve: va en la clave de idempotencia y en los metadatos del reembolso. */
+/** Por qué se devuelve: va en los metadatos del reembolso, y no en su clave. */
 export type Motivo = 'desistimiento' | 'baja';
 
 /** Los datos de una lista de Stripe, o nulo si no ha contestado una lista. */
@@ -106,8 +108,12 @@ async function devolverDeUnPago(
       'metadata[motivo]': motivo,
     },
     'POST',
-    // La misma cuenta da la misma clave: dos pulsaciones a la vez son un reembolso.
-    `${motivo}-${paymentIntent}-${objetivo}-${ya}`,
+    // **Ni el motivo ni el importe van en la clave**: desistir y borrar a la vez,
+    // o dos borrados a ambos lados de la medianoche, calculan importes distintos
+    // con lo mismo ya devuelto, y con ellos en la clave eran dos reembolsos. Con
+    // el pago y lo ya devuelto, el segundo choca con el primero y Stripe no lo
+    // hace. Lo de delante es el candado de la cuenta (`reembolsos.ts`).
+    `reembolso-${paymentIntent}-${ya}`,
   );
   return bien(hecho) ? falta : null;
 }

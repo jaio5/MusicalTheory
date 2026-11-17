@@ -87,6 +87,7 @@ import { confirmarElContrato } from '@server/billing/confirmacion';
 import {
   cancelarEnStripe,
   pagoDeUnCargo,
+  saldarReembolsoDe,
   suscripcionDeLaFactura,
   suscripcionEnStripe,
   suscripcionesDeUnPago,
@@ -206,8 +207,24 @@ function respuestaDe(resultado: SetPlanResult, plan: PlanId): NextResponse {
   }
 }
 
+/**
+ * **Cuándo se contrató**: cuando pasó lo que cuenta el aviso —su `created`—, y no
+ * cuando llega. Stripe reintenta durante días el aviso que no se contesta bien, y
+ * con la hora de llegada un primer intento fallido alargaba el plazo de desistir
+ * tantos días como tardara el bueno.
+ *
+ * Del evento y no de la sesión de Checkout: la sesión se crea al salir a pagar, y
+ * puede llevar horas abierta antes del pago; contar desde ahí acortaría el plazo
+ * de quien contrata. Sin `created` en el evento —no debería faltar nunca—, el de
+ * la sesión, y sin ninguno, ahora.
+ */
+function cuandoSeContrato(event: unknown, session: unknown): Date {
+  const segundos = get(event, 'created') ?? get(session, 'created');
+  return typeof segundos === 'number' && segundos > 0 ? new Date(segundos * 1000) : new Date();
+}
+
 /** Lo que hace un pago confirmado: plan, cliente y suscripción, juntos. */
-async function alPagar(session: unknown): Promise<NextResponse> {
+async function alPagar(session: unknown, contratadoEn: Date): Promise<NextResponse> {
   if (!cobrada(session)) {
     // 200 a propósito: el aviso es de verdad, solo que el dinero aún no ha
     // entrado. Llegará otro cuando entre.
@@ -243,12 +260,21 @@ async function alPagar(session: unknown): Promise<NextResponse> {
 
   const vinculo = await vincularSuscripcion(userId, pago);
   if (vinculo.kind === 'otra') {
-    return conOtraGuardada(userId, pago, vinculo.guardada, texto(get(session, 'id')));
+    return conOtraGuardada(userId, pago, vinculo.guardada, {
+      sesion: texto(get(session, 'id')),
+      contratadoEn,
+    });
   }
   if (vinculo.kind !== 'ok') {
     return respuestaDe(vinculo.kind, hoy);
   }
-  return conAlta(texto(get(session, 'id')), subscriptionId, hoy);
+  return conAlta({ sesion: texto(get(session, 'id')), contratadoEn }, subscriptionId, hoy);
+}
+
+/** La sesión de Checkout del pago y cuándo se contrató (`cuandoSeContrato`). */
+interface Alta {
+  readonly sesion: string | null;
+  readonly contratadoEn: Date;
 }
 
 /**
@@ -264,14 +290,14 @@ async function alPagar(session: unknown): Promise<NextResponse> {
  * que pase con el correo no cambia la respuesta**, como el del impago.
  */
 async function conAlta(
-  sesion: string | null,
+  { sesion, contratadoEn }: Alta,
   subscriptionId: string,
   plan: PlanId,
 ): Promise<NextResponse> {
   const alta =
     sesion === null
       ? 'sin-pedido'
-      : await darDeAlta({ sesion, suscripcion: subscriptionId, ahora: new Date() });
+      : await darDeAlta({ sesion, suscripcion: subscriptionId, ahora: contratadoEn });
   if (alta === 'error') {
     return reintentar('no se ha podido dar de alta');
   }
@@ -296,7 +322,7 @@ async function conOtraGuardada(
   userId: string,
   pago: { plan: PlanId; customerId: string; subscriptionId: string },
   guardada: string,
-  sesion: string | null,
+  alta: Alta,
 ): Promise<NextResponse> {
   const vieja = await suscripcionEnStripe(guardada);
   if (vieja.kind === 'no-se-sabe') {
@@ -311,7 +337,7 @@ async function conOtraGuardada(
       return reintentar('ha cambiado entre medias');
     }
     return vinculo.kind === 'ok'
-      ? conAlta(sesion, pago.subscriptionId, pago.plan)
+      ? conAlta(alta, pago.subscriptionId, pago.plan)
       : respuestaDe(vinculo.kind, pago.plan);
   }
 
@@ -390,6 +416,22 @@ async function alCambiar(id: string | null, avisarCon: string | null): Promise<N
     return NextResponse.json({ ignorado: 'precio que no es de ningún plan' });
   }
   return respuestaDe(await planDeSuscripcion(id, ahora.plan, { soltar: false }), ahora.plan);
+}
+
+/**
+ * **El aviso de baja**: lo de `alCambiar`, y después **el reintento de la
+ * devolución pendiente** de esa suscripción, si alguien la espera
+ * (`saldarReembolsoDe`). Si no sale, 500: Stripe repite el aviso durante tres
+ * días, y cada repetición es otro intento. `alCambiar` es idempotente, así que
+ * repetirlo no cambia nada.
+ */
+async function alBorrar(id: string | null): Promise<NextResponse> {
+  const cambio = await alCambiar(id, null);
+  if (id === null || cambio.status >= 500) {
+    return cambio;
+  }
+  const saldado = await saldarReembolsoDe(id);
+  return saldado === 'reintentar' ? reintentar('devolución pendiente') : cambio;
 }
 
 /**
@@ -546,7 +588,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   switch (type) {
     case PAGADO:
     case PAGADO_MAS_TARDE:
-      return alPagar(object);
+      return alPagar(object, cuandoSeContrato(event, object));
     // Todos por el mismo camino: lo que manda es lo que diga Stripe hoy de la
     // suscripción, no qué aviso ha llegado. Cambia dónde la trae cada uno.
     case PAGO_TARDIO_FALLIDO:
@@ -554,7 +596,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     case CAMBIADA:
       return alCambiar(texto(get(object, 'id')), pasaAImpagada(event) ? eventId : null);
     case BORRADA:
-      return alCambiar(texto(get(object, 'id')), null);
+      return alBorrar(texto(get(object, 'id')));
     case FACTURA_COBRADA:
       return alCambiar(suscripcionDeLaFactura(object), null);
     case FACTURA_FALLIDA:

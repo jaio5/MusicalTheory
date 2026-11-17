@@ -701,17 +701,26 @@ da un secreto de pruebas que vale para lo mismo.
   esta ruta es idempotente porque lo único que hace es poner un plan. Los eventos que
   no le interesan los acepta y los ignora: contestar error los pondría en cola de
   reintentos para siempre.
-- **Borrar la cuenta devuelve lo no usado y corta** (adr/0114,
+- **Borrar la cuenta corta y devuelve lo no usado** (adr/0114,
   [adr/0178](./adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md)):
-  de cada factura cobrada que paga días por venir se devuelve la parte que falta
-  (`POST /v1/refunds`, con `Idempotency-Key` y restando lo ya devuelto), y luego
-  `DELETE /v1/subscriptions/:id`. Si Stripe no contesta, no se borra nada.
+  primero `DELETE /v1/subscriptions/:id` y después, de cada factura cobrada que paga
+  días por venir, la parte que falta (`POST /v1/refunds`, con `Idempotency-Key` y
+  restando lo ya devuelto). Si no se puede cortar, no se borra nada; si la devolución
+  no sale, queda apuntada y la cuenta no se borra hasta que salga
+  (`docs/PARA-PUBLICAR.md`).
 - **Cancelar desde «Cuenta» no corta**: pone `cancel_at_period_end`, el plan sigue
   hasta el final de lo pagado y lo quita el `customer.subscription.deleted` de ese
   día. «Seguir con el plan» lo deshace mientras no acabe.
 - **Desistir** (botón en «Cuenta» durante catorce días desde el alta,
   [adr/0179](./adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md))
-  devuelve el precio menos los días tenidos y corta en el acto.
+  corta en el acto y devuelve el precio menos los días tenidos. El plazo cuenta desde
+  el `created` del aviso de pago, no desde que llega.
+- **Las peticiones que cambian algo en `/api/` desde otro sitio se rechazan** con un
+  403 en `src/proxy.ts`: `Sec-Fetch-Site` `cross-site` o `same-site`, o un `Origin`
+  que no es el de la petición, su `Host`, su `X-Forwarded-Host` ni `APP_URL`. El
+  webhook de Stripe no manda ninguna de las dos y pasa. Detrás de un proxy que
+  reescriba `Host` y no ponga `X-Forwarded-Host`, `APP_URL` tiene que ser la
+  dirección pública, o los botones de la cuenta contestan 403.
 - **El portal abre con el cliente guardado**, no buscándolo por correo: Checkout
   con `customer_email` crea un cliente nuevo cada vez, y la búsqueda daba uno
   cualquiera.

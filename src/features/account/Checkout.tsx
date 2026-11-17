@@ -262,15 +262,20 @@ export function Checkout({
                 </>
               )}
             </p>
-            <p className="text-text-muted">
-              Lo cancelas cuando quieras desde tu cuenta, y sigue hasta el final de lo pagado.
-              Tienes {DIAS_PARA_DESISTIR} días para desistir: se te devuelve lo pagado menos los
-              días que lo hayas tenido. Todo, en las{' '}
-              <Link href="/contratacion" className="enlace">
-                condiciones de contratación
-              </Link>
-              , que puedes guardar o imprimir.
-            </p>
+            {/* Solo con pasarela: sin ella no se paga nada, y hablar de cancelar «al
+                final de lo pagado» o de devolver lo pagado contradecía la línea de
+                arriba. */}
+            {charges && (
+              <p className="text-text-muted">
+                Lo cancelas cuando quieras desde tu cuenta, y sigue hasta el final de lo pagado.
+                Tienes {DIAS_PARA_DESISTIR} días para desistir: se te devuelve lo pagado menos los
+                días que lo hayas tenido. Todo, en las{' '}
+                <Link href="/contratacion" className="enlace">
+                  condiciones de contratación
+                </Link>
+                , que puedes guardar o imprimir.
+              </p>
+            )}
           </div>
 
           <div className="mt-4 flex flex-col gap-1.5">

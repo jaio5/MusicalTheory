@@ -35,14 +35,17 @@ function dia(iso: string): string {
  *
  * Cómo está se le pregunta al servidor al pintar, que se lo pregunta a la
  * pasarela: el plan que guarda la cuenta no sabe si se renueva.
+ *
+ * **Lo hecho se dice fuera, con `onDone`**, en un `role="status"` de quien la
+ * pinta: desistir baja la cuenta a gratis, la pantalla deja de pintar esto, y un
+ * aviso que viviera aquí dentro se iba con ello sin que nadie lo oyera.
  */
-export function MiSuscripcion() {
+export function MiSuscripcion({ onDone }: { readonly onDone: (frase: string) => void }) {
   const router = useRouter();
   const { account, refresh } = useAccount();
   const { error, setError, working, enviar } = useEnvio();
   const [estado, setEstado] = useState<Estado | null>(null);
   const [desistiendo, setDesistiendo] = useState(false);
-  const [hecho, setHecho] = useState<string | null>(null);
 
   const plan = account.plan;
   useEffect(() => {
@@ -64,7 +67,7 @@ export function MiSuscripcion() {
         setError(resultado.message);
         return;
       }
-      setHecho(frase);
+      onDone(frase);
       setDesistiendo(false);
       setEstado(await leerMiSuscripcion());
       await refresh();
@@ -164,9 +167,6 @@ export function MiSuscripcion() {
         ))}
 
       <Aviso mensaje={error} anuncio="urgente" />
-      <p role="status" className="text-text-muted">
-        {hecho}
-      </p>
     </div>
   );
 }

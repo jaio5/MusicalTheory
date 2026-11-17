@@ -85,6 +85,75 @@ export function llegaPorHttps(request: NextRequest): boolean {
   return /^\s*https:/i.test(process.env['APP_URL'] ?? '');
 }
 
+/** Los métodos que no cambian nada: a estos no se les mira de dónde vienen. */
+const SIN_EFECTOS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** El `host` —nombre y puerto— de una dirección, o nulo si no es una dirección. */
+function hostDe(direccion: string): string | null {
+  try {
+    return new URL(direccion).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Los nombres con los que esta aplicación se conoce a sí misma: el de la petición,
+ * la cabecera `Host`, la `X-Forwarded-Host` del proxy que hace el TLS —con un
+ * nginx que no reenvía `Host`, la petición llega a `127.0.0.1:3000`— y `APP_URL`,
+ * que es la dirección pública.
+ *
+ * Que alguien escriba esas cabeceras a mano no abre nada: un navegador no deja a
+ * una página ajena poner `X-Forwarded-Host` sin preguntar antes por CORS, y aquí
+ * no se contesta a CORS.
+ */
+function hostsPropios(request: NextRequest): Set<string> {
+  const reenviado = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  return new Set(
+    [
+      request.nextUrl.host,
+      request.headers.get('host'),
+      reenviado,
+      hostDe(process.env['APP_URL'] ?? ''),
+    ]
+      .filter((h): h is string => typeof h === 'string' && h !== '')
+      .map((h) => h.toLowerCase()),
+  );
+}
+
+/**
+ * **Si una petición que cambia algo en `/api/` la manda otro sitio.**
+ *
+ * La cookie de sesión de Auth.js va con `SameSite=Lax` por defecto, y eso ya
+ * impide que un `fetch` o un formulario de otro sitio la lleve en un `POST`; esto
+ * es el cinturón encima de los tirantes para lo que mueve dinero o borra —pagar, cancelar, desistir,
+ * borrar la cuenta—, y se pone en todas las rutas que cambian algo porque es más
+ * sencillo y más difícil de olvidar que ruta a ruta. Lo que hace:
+ *
+ * - **`Sec-Fetch-Site` de otro sitio** —`cross-site`, o `same-site`, que es otro
+ *   subdominio del mismo dominio— se rechaza. Todos los navegadores de hoy la
+ *   mandan, y no la puede escribir una página.
+ * - **Un `Origin` que no es el nuestro** se rechaza, también `null`, que es el de
+ *   un marco aislado.
+ * - **Sin ninguna de las dos** pasa: es el webhook de Stripe, o un `curl`, que no
+ *   llevan la cookie de nadie y tienen su propia puerta —la firma, la sesión—.
+ */
+export function deOtroSitio(request: NextRequest): boolean {
+  if (SIN_EFECTOS.has(request.method) || !request.nextUrl.pathname.startsWith('/api/')) {
+    return false;
+  }
+  const sitio = request.headers.get('sec-fetch-site');
+  if (sitio === 'cross-site' || sitio === 'same-site') {
+    return true;
+  }
+  const origen = request.headers.get('origin');
+  if (origen === null) {
+    return false;
+  }
+  const host = hostDe(origen);
+  return host === null || !hostsPropios(request).has(host);
+}
+
 /**
  * Se llama `proxy` y no `middleware` desde Next 16, que dejó el nombre viejo en
  * desuso: hace lo mismo y lo único que cambian son el fichero y la función
@@ -95,6 +164,18 @@ export function llegaPorHttps(request: NextRequest): boolean {
  * este fichero es un error.
  */
 export function proxy(request: NextRequest) {
+  if (deOtroSitio(request)) {
+    return NextResponse.json(
+      {
+        error: {
+          code: 'otro-sitio',
+          message: 'Esta petición no sale de esta aplicación, así que no se atiende.',
+        },
+      },
+      { status: 403 },
+    );
+  }
+
   const numero = crypto.randomUUID().replaceAll('-', '');
 
   const entrada = new Headers(request.headers);

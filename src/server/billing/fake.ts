@@ -34,8 +34,14 @@ export const FakeBilling: Billing = {
     email: string;
     plan: PlanId;
     periodo: Periodo;
-    pedido: string;
+    pedido: () => Promise<string | null>;
   }): Promise<StartResult> {
+    // Sin pedido apuntado no se da el plan, como con la pasarela: lo que se aceptó
+    // tiene que quedar dicho antes.
+    const apuntado = await pedido();
+    if (apuntado === null) {
+      return { kind: 'error', reason: 'no se ha podido guardar el pedido' };
+    }
     // Aquí «no existe» y «no se ha podido» son lo mismo: quien llama está
     // mirando una pantalla y hay que decirle que no se ha podido.
     const ok = (await setPlan(userId, plan)) === 'ok';
@@ -44,7 +50,7 @@ export const FakeBilling: Billing = {
     }
     // El plan se da ya, así que el pedido se da de alta ya: es lo que deja probar
     // en desarrollo el botón de desistir. Si no se escribe, el plan sigue dado.
-    await darDeAltaSinPasarela(pedido, new Date());
+    await darDeAltaSinPasarela(apuntado, new Date());
     return { kind: 'listo', plan };
   },
 
@@ -112,7 +118,9 @@ export const CobroCerrado: Billing = {
     email: string;
     plan: PlanId;
     periodo: Periodo;
+    pedido: () => Promise<string | null>;
   }): Promise<StartResult> {
+    // Sin pasarela no se contrata: el pedido no se apunta.
     if (plan === 'gratis') {
       return (await this.cancel({ userId })).ok
         ? { kind: 'listo', plan: 'gratis' }

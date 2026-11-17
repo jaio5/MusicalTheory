@@ -43,11 +43,41 @@ vi.mock('../contratos', () => ({
 const devolverLoNoUsado = vi.fn();
 vi.mock('./reembolso', () => ({ devolverLoNoUsado: (i: unknown) => devolverLoNoUsado(i) }));
 
+// El candado y la deuda, en memoria: contra Postgres se prueban en
+// `reembolsos.test.ts`, y desistir y borrar a la vez en `stripe.con-base.test.ts`.
+let candado: boolean | null;
+let debida: { suscripcion: string; al: Date } | null | 'error';
+let apuntado: boolean;
+const reclamarReembolso = vi.fn(async () => candado);
+const soltarReembolso = vi.fn(async () => {});
+const apuntarPendiente = vi.fn(async (_u: string, p: { suscripcion: string; al: Date }) => {
+  if (apuntado) {
+    debida = p;
+  }
+  return apuntado;
+});
+const quitarPendiente = vi.fn(async () => {
+  debida = null;
+});
+const quienEsperaReembolso = vi.fn();
+vi.mock('../reembolsos', () => ({
+  reclamarReembolso: () => reclamarReembolso(),
+  soltarReembolso: () => soltarReembolso(),
+  reembolsoPendiente: async () => debida,
+  apuntarPendiente: (u: string, p: { suscripcion: string; al: Date }) => apuntarPendiente(u, p),
+  quitarPendiente: () => quitarPendiente(),
+  quienEsperaReembolso: (s: string) => quienEsperaReembolso(s),
+}));
+
+/** Apuntar el pedido: se llama solo si se va a contratar con Checkout. */
+const pedido = vi.fn<() => Promise<string | null>>();
+
 const {
   StripeBilling,
   accesoDe,
   cancelarEnStripe,
   planOfPrice,
+  saldarReembolsoDe,
   stripeConfigured,
   suscripcionEnStripe,
   variableDelPrecio,
@@ -102,6 +132,16 @@ beforeEach(() => {
   soltarDesistimiento.mockReset();
   devolverLoNoUsado.mockReset();
   devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 0 });
+  candado = true;
+  debida = null;
+  apuntado = true;
+  reclamarReembolso.mockClear();
+  soltarReembolso.mockClear();
+  apuntarPendiente.mockClear();
+  quitarPendiente.mockClear();
+  quienEsperaReembolso.mockReset();
+  pedido.mockReset();
+  pedido.mockResolvedValue('p1');
   vi.stubGlobal('fetch', fetchFalso);
   process.env['STRIPE_SECRET_KEY'] = 'sk_test_loquesea';
   process.env['STRIPE_PRICE_BASICO'] = 'price_basico';
@@ -277,7 +317,7 @@ describe('empezar a pagar sin suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     const { headers } = ultimaPeticion();
@@ -294,7 +334,7 @@ describe('empezar a pagar sin suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     const { url, body } = ultimaPeticion();
@@ -324,7 +364,7 @@ describe('empezar a pagar sin suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     const { body, headers } = ultimaPeticion();
@@ -346,7 +386,7 @@ describe('empezar a pagar sin suscripción', () => {
       email: 'a@b.c',
       plan: 'basico',
       periodo: 'anual',
-      pedido: 'p1',
+      pedido,
     });
 
     const { body } = ultimaPeticion();
@@ -372,7 +412,7 @@ describe('empezar a pagar sin suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     const { body } = ultimaPeticion();
@@ -388,7 +428,7 @@ describe('empezar a pagar sin suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     expect(result).toEqual({ kind: 'ir-a-pagar', url: 'https://pago' });
@@ -404,7 +444,7 @@ describe('empezar a pagar sin suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -420,7 +460,7 @@ describe('empezar a pagar sin suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -436,7 +476,7 @@ describe('empezar a pagar sin suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -450,7 +490,7 @@ describe('empezar a pagar sin suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     expect(result.kind).toBe('error');
@@ -468,7 +508,7 @@ describe('empezar a pagar sin suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -496,7 +536,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     expect(result).toEqual({ kind: 'ir-a-pagar', url: 'https://portal' });
@@ -512,6 +552,8 @@ describe('cambiar de plan teniendo ya suscripción', () => {
     expect(body.get('flow_data[subscription_update_confirm][items][0][id]')).toBe('si_1');
     expect(body.get('flow_data[subscription_update_confirm][items][0][price]')).toBe('price_medio');
     expect(body.get('flow_data[after_completion][type]')).toBe('redirect');
+    // Cambiar de plan no es un pedido nuevo: no se apunta nada en `contratos`.
+    expect(pedido).not.toHaveBeenCalled();
   });
 
   it('una suscripción que cobra con retraso también es una suscripción viva', async () => {
@@ -524,7 +566,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     expect(ultimaPeticion().url).toBe('https://api.stripe.com/v1/billing_portal/sessions');
@@ -539,7 +581,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
       email: 'a@b.c',
       plan: 'medio',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
     expect(ultimaPeticion().url).toBe('https://api.stripe.com/v1/checkout/sessions');
     expect(ultimaPeticion().body.get('customer')).toBe('cus_1');
@@ -555,7 +597,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
         email: 'a@b.c',
         plan: 'medio',
         periodo: 'mensual',
-        pedido: 'p1',
+        pedido,
       }),
     ).toEqual({
       kind: 'ir-a-pagar',
@@ -572,7 +614,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -585,7 +627,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -601,7 +643,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -614,7 +656,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -627,7 +669,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -646,7 +688,7 @@ describe('cambiar de plan teniendo ya suscripción', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -660,7 +702,7 @@ describe('bajar a gratis', () => {
       email: 'a@b.c',
       plan: 'gratis',
       periodo: 'mensual',
-      pedido: 'p1',
+      pedido,
     });
 
     expect(result).toEqual({ kind: 'listo', plan: 'gratis' });
@@ -715,7 +757,7 @@ describe('bajar a gratis', () => {
           email: 'a@b.c',
           plan: 'gratis',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -767,10 +809,26 @@ describe('el pedido va atado a su sesión de pago', () => {
         email: 'a@b.c',
         plan: 'medio',
         periodo: 'mensual',
-        pedido: 'p1',
+        pedido,
       }),
     ).toEqual({ kind: 'ir-a-pagar', url: 'https://pago' });
     expect(vincularSesion).toHaveBeenCalledWith('p1', 'cs_1');
+  });
+
+  it('sin pedido apuntado no se abre la sesión de pago', async () => {
+    pedido.mockResolvedValue(null);
+    expect(
+      (
+        await StripeBilling.start({
+          userId: 'u1',
+          email: 'a@b.c',
+          plan: 'medio',
+          periodo: 'mensual',
+          pedido,
+        })
+      ).kind,
+    ).toBe('error');
+    expect(fetchFalso).not.toHaveBeenCalled();
   });
 
   it('sin atarlo no se sale a pagar, y una sesión sin id tampoco vale', async () => {
@@ -782,7 +840,7 @@ describe('el pedido va atado a su sesión de pago', () => {
         email: 'a@b.c',
         plan: 'medio',
         periodo: 'mensual',
-        pedido: 'p1',
+        pedido,
       });
     expect((await pedir()).kind).toBe('error');
 
@@ -792,28 +850,157 @@ describe('el pedido va atado a su sesión de pago', () => {
 });
 
 /**
- * **Borrar la cuenta devuelve lo no usado** (adr/0178): primero se devuelve, luego
- * se corta. Si no se puede devolver, no se corta nada.
+ * **Borrar la cuenta devuelve lo no usado** (adr/0178): primero se corta y luego se
+ * devuelve, de uno en uno por cuenta. Si no se puede cortar, no ha pasado nada; si
+ * se corta y no se puede devolver, queda apuntado y la cuenta no se borra.
  */
 describe('al borrar la cuenta', () => {
-  it('devuelve lo no usado y después corta', async () => {
+  beforeEach(() => {
     suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: 'sub_1' });
-    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
-
-    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
-    expect(devolverLoNoUsado).toHaveBeenCalledWith(
-      expect.objectContaining({ suscripcion: 'sub_1', motivo: 'baja' }),
-    );
-    expect(ultimaPeticion().init.method).toBe('DELETE');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
-  it('si no se puede devolver, ni se corta ni se baja el plan', async () => {
-    suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: 'sub_1' });
+  it('corta, después devuelve con la fecha del corte, y suelta el candado', async () => {
+    fetchFalso.mockImplementation(async () => {
+      // Al cortar, todavía no se ha devuelto nada.
+      expect(devolverLoNoUsado).not.toHaveBeenCalled();
+      return contesta(suscripcion('canceled'));
+    });
+    devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 300 });
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
+    expect(ultimaPeticion().init.method).toBe('DELETE');
+    const [{ suscripcion: cortada, al }] = apuntarPendiente.mock.calls[0]!.slice(1) as [
+      { suscripcion: string; al: Date },
+    ];
+    expect(cortada).toBe('sub_1');
+    expect(devolverLoNoUsado).toHaveBeenCalledWith({
+      suscripcion: 'sub_1',
+      ahora: al,
+      motivo: 'baja',
+    });
+    expect(debida).toBeNull();
+    expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
+    expect(soltarReembolso).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * **Lo que dejaba la suscripción viva con el dinero devuelto.** Antes se devolvía
+   * y luego se cortaba: si cortar fallaba, Stripe seguía cobrando lo devuelto.
+   */
+  it('si no se puede cortar, no se devuelve nada ni se baja el plan', async () => {
+    fetchFalso.mockResolvedValue(contesta({ error: {} }, 500));
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
+    expect(devolverLoNoUsado).not.toHaveBeenCalled();
+    expect(debida).toBeNull();
+    expect(soltarSuscripcion).not.toHaveBeenCalled();
+    expect(soltarReembolso).toHaveBeenCalledTimes(1);
+  });
+
+  it('si se corta y no se puede devolver, queda apuntado y la cuenta no se borra', async () => {
+    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue({ kind: 'no-se-sabe' });
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: false,
+      devolucionPendiente: true,
+    });
+    expect(debida).toEqual({ suscripcion: 'sub_1', al: expect.any(Date) });
+    // Ya no cobra: la cuenta baja a gratis aunque la devolución falte.
+    expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('queda apuntada'));
+  });
+
+  it('el reintento salda lo debido con su fecha y no vuelve a cortar', async () => {
+    const al = new Date('2026-11-01T00:00:00Z');
+    debida = { suscripcion: 'sub_1', al };
+    devolverLoNoUsado.mockResolvedValue({ kind: 'ok', devuelto: 120 });
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
+    expect(devolverLoNoUsado).toHaveBeenCalledTimes(1);
+    expect(devolverLoNoUsado).toHaveBeenCalledWith({
+      suscripcion: 'sub_1',
+      ahora: al,
+      motivo: 'baja',
+    });
+    expect(fetchFalso).not.toHaveBeenCalled();
+    expect(debida).toBeNull();
+  });
+
+  it('con una deuda vieja que no sale y otra suscripción viva, no se corta nada', async () => {
+    debida = { suscripcion: 'sub_viejo', al: new Date('2026-10-01T00:00:00Z') };
     devolverLoNoUsado.mockResolvedValue({ kind: 'no-se-sabe' });
 
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
     expect(fetchFalso).not.toHaveBeenCalled();
     expect(soltarSuscripcion).not.toHaveBeenCalled();
+  });
+
+  it('con una deuda vieja saldada, corta la de ahora y suma las dos devoluciones', async () => {
+    debida = { suscripcion: 'sub_viejo', al: new Date('2026-10-01T00:00:00Z') };
+    devolverLoNoUsado
+      .mockResolvedValueOnce({ kind: 'ok', devuelto: 100 })
+      .mockResolvedValueOnce({ kind: 'ok', devuelto: 200 });
+    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
+
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: true });
+    expect(
+      devolverLoNoUsado.mock.calls.map(([i]) => (i as { suscripcion: string }).suscripcion),
+    ).toEqual(['sub_viejo', 'sub_1']);
+  });
+
+  it('con otra devolución en curso, o sin poder apuntar ni reclamar, no se toca nada', async () => {
+    candado = false;
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
+    // Quien no tiene el candado no lo suelta: es de otro.
+    expect(soltarReembolso).not.toHaveBeenCalled();
+
+    candado = null;
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
+
+    candado = true;
+    apuntado = false;
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
+
+    debida = 'error';
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({ ok: false });
+
+    expect(fetchFalso).not.toHaveBeenCalled();
+    expect(devolverLoNoUsado).not.toHaveBeenCalled();
+    expect(soltarSuscripcion).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **El reintento desde el aviso de baja**: Stripe repite el aviso que se contesta
+ * con error, y eso es lo que reintenta una devolución pendiente.
+ */
+describe('saldar una devolución pendiente desde el webhook', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('nadie la espera: nada; la base no contesta: reintentar', async () => {
+    quienEsperaReembolso.mockResolvedValueOnce('no-existe');
+    expect(await saldarReembolsoDe('sub_1')).toBe('nada');
+    quienEsperaReembolso.mockResolvedValueOnce('error');
+    expect(await saldarReembolsoDe('sub_1')).toBe('reintentar');
+  });
+
+  it('la salda, o pide que se repita si no sale o la está haciendo otro', async () => {
+    quienEsperaReembolso.mockResolvedValue({ userId: 'u1' });
+    debida = { suscripcion: 'sub_1', al: new Date('2026-11-01T00:00:00Z') };
+    devolverLoNoUsado.mockResolvedValueOnce({ kind: 'no-se-sabe' });
+    expect(await saldarReembolsoDe('sub_1')).toBe('reintentar');
+    expect(debida).not.toBeNull();
+
+    expect(await saldarReembolsoDe('sub_1')).toBe('hecho');
+    expect(debida).toBeNull();
+
+    candado = false;
+    expect(await saldarReembolsoDe('sub_1')).toBe('reintentar');
+    expect(fetchFalso).not.toHaveBeenCalled();
   });
 });
 
@@ -960,15 +1147,47 @@ describe('desistir', () => {
     expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
   });
 
-  it('si no se puede devolver o cortar, se desmarca y es un error', async () => {
-    devolverLoNoUsado.mockResolvedValueOnce({ kind: 'no-se-sabe' });
-    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
-    expect(fetchFalso).not.toHaveBeenCalled();
-
+  it('si no se puede cortar, o hay otra devolución en curso, se desmarca y es un error', async () => {
     fetchFalso.mockResolvedValue(contesta({ error: {} }, 500));
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
+    expect(devolverLoNoUsado).not.toHaveBeenCalled();
+
+    candado = false;
     expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
     expect(soltarDesistimiento).toHaveBeenCalledTimes(2);
     expect(soltarSuscripcion).not.toHaveBeenCalled();
+  });
+
+  it('si se corta y no se puede devolver, el desistimiento queda hecho y la devolución apuntada', async () => {
+    fetchFalso.mockResolvedValue(contesta(suscripcion('canceled')));
+    devolverLoNoUsado.mockResolvedValue({ kind: 'no-se-sabe' });
+
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({
+      kind: 'devolucion-pendiente',
+    });
+    expect(soltarDesistimiento).not.toHaveBeenCalled();
+    expect(soltarSuscripcion).toHaveBeenCalledWith('u1');
+    expect(debida).toEqual({ suscripcion: 'sub_1', al: expect.any(Date) });
+
+    // Volver a pulsar, ya sin suscripción guardada, salda lo debido.
+    suscripcionDe.mockResolvedValue({ customerId: 'cus_1', subscriptionId: null });
+    devolverLoNoUsado.mockResolvedValueOnce({ kind: 'no-se-sabe' });
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({
+      kind: 'devolucion-pendiente',
+    });
+    devolverLoNoUsado.mockResolvedValueOnce({ kind: 'ok', devuelto: 466 });
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({
+      kind: 'hecho',
+      devuelto: 466,
+    });
+    expect(debida).toBeNull();
+
+    // Y si la base no contesta, o la está haciendo otro, es un error.
+    debida = 'error';
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
+    debida = { suscripcion: 'sub_1', al: new Date() };
+    candado = false;
+    expect(await StripeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
   });
 
   it('fuera de plazo, ya desistido o sin suscripción: no hay de qué', async () => {

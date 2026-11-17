@@ -16,7 +16,7 @@
  * Todo devuelve un resultado con nombre y no una excepción, como `users.ts`.
  */
 
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 
 import { puedeDesistir, type Periodo, type PlanId } from '@core/billing';
 
@@ -109,19 +109,49 @@ export async function apuntarPedido(input: {
   }
 }
 
-/** Le pone al pedido la sesión de Checkout que se acaba de abrir. Dice si se pudo. */
+/**
+ * Cuánto se espera antes de dar por abandonado un pedido sin sesión de pago.
+ *
+ * Entre apuntarlo y atarle la sesión pasa lo que tarde Stripe en abrirla, unos
+ * segundos; con margen de sobra para no barrer el de otra pestaña que va a la vez.
+ */
+const PEDIDO_ABANDONADO = sql`now() - interval '1 hour'`;
+
+/**
+ * Le pone al pedido la sesión de Checkout que se acaba de abrir. Dice si se pudo.
+ *
+ * **Y barre los pedidos de esa cuenta que se quedaron sin sesión**: los que se
+ * apuntaron y no llegaron a la pasarela —Stripe no contestó—. No prueban nada,
+ * porque nadie salió a pagar con ellos, y sin barrerlos se acumulaban uno por
+ * intento. Los que tienen sesión no se tocan: pueden pagarse todavía.
+ */
 export async function vincularSesion(id: string, sesion: string): Promise<boolean> {
   const database = db();
   if (database === null) {
     return false;
   }
   try {
-    const filas = await database
-      .update(contratos)
-      .set({ sesion })
-      .where(eq(contratos.id, id))
-      .returning({ id: contratos.id });
-    return filas.length > 0;
+    return await database.transaction(async (tx) => {
+      const [fila] = await tx
+        .update(contratos)
+        .set({ sesion })
+        .where(eq(contratos.id, id))
+        .returning({ userId: contratos.userId });
+      if (fila === undefined) {
+        return false;
+      }
+      await tx
+        .delete(contratos)
+        .where(
+          and(
+            eq(contratos.userId, fila.userId),
+            isNull(contratos.sesion),
+            isNull(contratos.contratadoEn),
+            lt(contratos.createdAt, PEDIDO_ABANDONADO),
+          ),
+        );
+      return true;
+    });
   } catch {
     return false;
   }

@@ -76,6 +76,26 @@ está probado con avisos de la forma que ella describe, **nunca contra Stripe**
   `Idempotency-Key` (la guía dice que se puede reembolsar «in the Dashboard or with the
   API»; parcial y con esta forma, sin ver). Con Adaptive Pricing, que el importe en la
   moneda del cobro es el de `amount_paid`. Qué correo manda Link al reembolsar, sin ver.
+  Y que **dos `POST /v1/refunds` con la misma `Idempotency-Key` e importes distintos**
+  —lo que mandarían desistir y borrar si el candado de la cuenta fallara— hacen uno:
+  la documentación dice que Stripe contesta error a una clave repetida con otros
+  parámetros; sin ver.
+- **Una devolución que no sale, cómo se reintenta.** Se corta primero; si la
+  devolución falla, queda apuntada en la cuenta (`users.reembolso_pendiente` y
+  `reembolso_pendiente_al`, la fecha del corte) y el registro dice
+  `[cobro] la cuenta … tiene sub_… cortada y la devolución no ha salido`. Se reintenta
+  sola de tres maneras, todas con la misma cuenta y la misma clave, que no devuelven
+  dos veces: **el aviso `customer.subscription.deleted` de esa suscripción** contesta
+  500 mientras no salga, y Stripe lo repite durante tres días; **volver a borrar la
+  cuenta**, que no se borra mientras se deba; y **volver a desistir**. Si a los tres
+  días sigue sin salir, a mano: en el panel de Stripe, buscar la suscripción del
+  registro, reembolsar desde su factura lo que diga
+  `diasUsados`/`loQueSeDevuelve` con la fecha de `reembolso_pendiente_al`, y vaciar
+  las dos columnas. Nada de esto se ha ejecutado contra Stripe: falta provocar un
+  reembolso fallido en el modo de pruebas y ver que el aviso de baja lo salda.
+- **El candado de los reembolsos** (`users.reembolso_en_curso_desde`) caduca a los
+  quince minutos si una función muere sin soltarlo; se ha probado contra PGlite, no
+  contra Neon ni con dos funciones de Vercel a la vez.
 - **El pedido y su confirmación**: que la sesión de Checkout devuelve su `id` y el
   `checkout.session.completed` lo trae igual (de eso depende atar el pedido), y que el
   correo de confirmación sale con un proveedor de verdad y se lee bien en un cliente

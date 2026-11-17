@@ -1,7 +1,8 @@
 # ADR 0174 — El webhook atiende las facturas y el riesgo, y avisa del impago
 
 Fecha: 2026-11-17 · Estado: aceptada, **sin ejecutar contra Stripe**; las dos
-decisiones pendientes · Completa:
+decisiones que dejaba pendientes las toma el
+[ADR 0182](./0182-el-fraude-corta-y-el-correo-del-impago-es-el-nuestro.md) · Completa:
 [ADR 0077](./0077-la-suscripcion-se-guarda-en-la-cuenta.md),
 [ADR 0105](./0105-la-pasarela-y-los-precios-por-pais.md) y
 [ADR 0114](./0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)
@@ -78,10 +79,17 @@ versión `2025-03-31.basil` o posterior. Sin él, la venta era nuestra y el IVA 
 país también, que es justo lo que [adr/0105](./0105-la-pasarela-y-los-precios-por-pais.md)
 quería evitar.
 
-## Lo que queda por decidir
+## Lo que quedó por decidir
 
-**1. Qué hacer con el plan en un reembolso, una disputa o un aviso de fraude.** Hoy:
-nada, y queda en el registro. Las tres opciones de verdad:
+Las dos preguntas de abajo se quedaron abiertas al escribir este ADR, y **las
+decidió el [ADR 0182](./0182-el-fraude-corta-y-el-correo-del-impago-es-el-nuestro.md)**:
+el aviso de fraude cancela la suscripción y baja el plan, la disputa y el reembolso
+solo se registran, y el correo del cobro fallido es el nuestro. Se dejan aquí con
+sus opciones porque son el porqué de aquella decisión.
+
+**1. Qué hacer con el plan en un reembolso, una disputa o un aviso de fraude.**
+Al escribir esto no se hacía nada y quedaba en el registro. Las tres opciones de
+verdad:
 
 - **Bajar a gratis en el acto** —y cancelar la suscripción en el aviso de fraude—.
   Corta el gasto de IA de una tarjeta robada, que es dinero que no vuelve. Castiga a

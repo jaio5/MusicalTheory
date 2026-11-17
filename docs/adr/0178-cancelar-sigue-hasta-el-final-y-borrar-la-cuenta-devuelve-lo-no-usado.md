@@ -33,12 +33,19 @@ un abogado** (preguntas 1, 2 y 14 de `LEGAL-PARA-REVISAR.md`).
 - **Borrar la cuenta corta y devuelve lo no usado**: una cuenta borrada no puede seguir
   con un plan hasta fin de mes. De cada factura cobrada que paga días por venir se
   devuelve la parte de los días que faltan (`devolverLoNoUsado`,
-  `server/billing/reembolso.ts`; la cuenta en `core/billing/contratacion.ts`), y
-  luego `DELETE`. **Primero se devuelve**: si Stripe no deja, no se corta ni se borra
-  nada, y quien borra lo vuelve a intentar.
-- **No se devuelve dos veces**: antes de cada reembolso se suma lo ya devuelto de ese
-  pago —por quien sea: esta aplicación, el panel o Link— y se devuelve lo que falta;
-  y cada `POST /v1/refunds` lleva `Idempotency-Key`.
+  `server/billing/reembolso.ts`; la cuenta en `core/billing/contratacion.ts`).
+  **Primero se corta y después se devuelve** (`cortarYDevolver`, `stripe.ts`). Al
+  principio era al revés, y un corte fallido después de devolver dejaba la
+  suscripción cobrando lo que se acababa de devolver. Si no se puede cortar, no pasa
+  nada y quien borra lo vuelve a intentar; si se corta y no se puede devolver, la
+  devolución queda apuntada con la fecha del corte (`users.reembolso_pendiente`), la
+  cuenta no se borra hasta que salga y la reintenta el aviso de baja de Stripe.
+- **No se devuelve dos veces**: los reembolsos de una cuenta van de uno en uno, con
+  un candado en la base (`server/reembolsos.ts`); antes de cada reembolso se suma lo
+  ya devuelto de ese pago —por quien sea: esta aplicación, el panel o Link— y se
+  devuelve lo que falta; y cada `POST /v1/refunds` lleva una `Idempotency-Key` que
+  depende solo del pago y de lo ya devuelto, no del motivo ni del importe. Con el
+  motivo y el importe en la clave, desistir y borrar a la vez devolvían dos veces.
 - **Un día empezado cuenta como tenido**, y el total de días del tramo se redondea.
   La devolución va hacia abajo, al céntimo.
 

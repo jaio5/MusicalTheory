@@ -63,6 +63,20 @@ vi.mock('@server/billing/confirmacion', () => ({
   confirmarElContrato: (c: unknown) => confirmarElContrato(c),
 }));
 
+// La devolución pendiente se prueba en `stripe.test.ts` y contra la base en
+// `reembolsos.test.ts`; aquí, qué contesta el aviso de baja según salga.
+const quienEsperaReembolso = vi.fn<(s: string) => Promise<unknown>>();
+const reclamarReembolso = vi.fn<() => Promise<boolean | null>>();
+const reembolsoPendiente = vi.fn<() => Promise<unknown>>();
+vi.mock('@server/reembolsos', () => ({
+  quienEsperaReembolso: (s: string) => quienEsperaReembolso(s),
+  reclamarReembolso: () => reclamarReembolso(),
+  reembolsoPendiente: () => reembolsoPendiente(),
+  soltarReembolso: async () => {},
+  apuntarPendiente: async () => true,
+  quitarPendiente: async () => {},
+}));
+
 const { POST } = await import('./route');
 const { DIAS_DE_GRACIA } = await import('@core/billing');
 const { VERSION_DE_STRIPE } = await import('@server/billing/stripe');
@@ -165,6 +179,12 @@ beforeEach(() => {
   avisarDelImpago.mockResolvedValue('mandado');
   darDeAlta.mockReset();
   darDeAlta.mockResolvedValue({ id: 'p1' });
+  quienEsperaReembolso.mockReset();
+  quienEsperaReembolso.mockResolvedValue('no-existe');
+  reclamarReembolso.mockReset();
+  reclamarReembolso.mockResolvedValue(true);
+  reembolsoPendiente.mockReset();
+  reembolsoPendiente.mockResolvedValue(null);
   confirmarElContrato.mockReset();
   confirmarElContrato.mockResolvedValue('mandada');
   process.env['STRIPE_PRICE_BASICO'] = 'price_basico';
@@ -653,6 +673,53 @@ describe('se acaba la suscripción', () => {
     await POST(aviso(evento('customer.subscription.deleted', suscripcion('canceled'))));
 
     expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'gratis', { soltar: true });
+  });
+
+  it('una baja sin suscripción se ignora, sin buscar devoluciones', async () => {
+    const sinId = { ...suscripcion('canceled'), id: undefined };
+    const res = await POST(aviso(evento('customer.subscription.deleted', sinId)));
+
+    expect(await res.json()).toEqual({ ignorado: 'sin suscripción' });
+    expect(quienEsperaReembolso).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **El reintento de la devolución pendiente** (`docs/PARA-PUBLICAR.md`): si al
+ * cortar no salió, el aviso de baja de esa suscripción la vuelve a intentar, y
+ * mientras no salga contesta 500 para que Stripe lo repita.
+ */
+describe('la baja de una suscripción con la devolución pendiente', () => {
+  const BAJA = evento('customer.subscription.deleted', suscripcion('canceled'));
+
+  beforeEach(() => {
+    enStripeEsta('canceled');
+    quienEsperaReembolso.mockResolvedValue({ userId: 'u1' });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('saldada, 200', async () => {
+    const res = await POST(aviso(BAJA));
+
+    expect(res.status).toBe(200);
+    expect(quienEsperaReembolso).toHaveBeenCalledWith('sub_1');
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'gratis', { soltar: true });
+  });
+
+  it('si no sale, o la está haciendo otro, 500 para que Stripe lo repita', async () => {
+    // La factura no contesta: la devolución no sale y sigue apuntada.
+    reembolsoPendiente.mockResolvedValue({ suscripcion: 'sub_1', al: new Date() });
+    expect((await POST(aviso(BAJA))).status).toBe(500);
+
+    reclamarReembolso.mockResolvedValue(false);
+    expect((await POST(aviso(BAJA))).status).toBe(500);
+  });
+
+  it('si no se ha podido bajar el plan, no se intenta: ya lo repetirá Stripe', async () => {
+    planDeSuscripcion.mockResolvedValue('error');
+
+    expect((await POST(aviso(BAJA))).status).toBe(500);
+    expect(quienEsperaReembolso).not.toHaveBeenCalled();
   });
 });
 
@@ -1254,6 +1321,25 @@ describe('el alta del pedido', () => {
       ahora: expect.any(Date),
     });
     expect(confirmarElContrato).toHaveBeenCalledWith({ id: 'p1' });
+  });
+
+  /**
+   * **El plazo de desistir contaba desde que llegaba el aviso**, y Stripe reintenta
+   * durante días: un primer intento fallido alargaba los catorce días.
+   */
+  it('el alta es de cuando pasó el pago, no de cuando llega el aviso', async () => {
+    const pagadoEl = 1_800_000_000;
+    await POST(aviso({ ...PAGADO, created: pagadoEl }));
+    expect(darDeAlta).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ahora: new Date(pagadoEl * 1000) }),
+    );
+
+    // Sin la fecha del evento, la de la sesión.
+    const abierta = 1_799_990_000;
+    await POST(aviso(evento('checkout.session.completed', sesion({ created: abierta }))));
+    expect(darDeAlta).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ahora: new Date(abierta * 1000) }),
+    );
   });
 
   it('una sesión sin pedido da el plan, sin confirmación, y lo dice en el registro', async () => {

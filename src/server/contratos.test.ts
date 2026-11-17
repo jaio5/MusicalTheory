@@ -156,6 +156,27 @@ describe('la sesión y el alta', () => {
     expect(await sinTabla('contratos', () => contratos.vincularSesion(id, 'cs_1'))).toBe(false);
   });
 
+  it('al vincular se barren los pedidos de la cuenta abandonados sin sesión, y nada más', async () => {
+    const userId = await cuenta();
+    const abandonado = await pedido(userId);
+    const reciente = await pedido(userId);
+    const conSesion = await pedido(userId);
+    await contratos.vincularSesion(conSesion, 'cs_viejo');
+    await base.ejecutar(
+      `update contratos set created_at = now() - interval '2 hours' where id in ('${abandonado}', '${conSesion}')`,
+    );
+
+    expect(await contratos.vincularSesion(await pedido(userId), 'cs_1')).toBe(true);
+
+    const { db } = await import('./db/client');
+    const { contratos: tabla } = await import('./db/schema');
+    const quedan = (await db()!.select({ id: tabla.id }).from(tabla)).map((f) => f.id);
+    expect(quedan).not.toContain(abandonado);
+    // El de otra pestaña que va a la vez, y el que ya salió a pagar, se quedan.
+    expect(quedan).toContain(reciente);
+    expect(quedan).toContain(conSesion);
+  });
+
   it('el alta es la del primer aviso, y el reintento devuelve el mismo pedido', async () => {
     const id = await pedido(await cuenta());
     await contratos.vincularSesion(id, 'cs_1');

@@ -103,6 +103,9 @@ describe('decir la verdad sobre si se cobra', () => {
     pintar({ charges: false });
 
     expect(screen.getByText(/todavía no se cobra nada/)).toBeInTheDocument();
+    // Ni cancelar «al final de lo pagado» ni devolver lo pagado: no se paga nada.
+    expect(screen.queryByText(/final de lo pagado/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/días para desistir/)).not.toBeInTheDocument();
   });
 
   it('con pasarela puesta se dice que se sale a pagar', () => {

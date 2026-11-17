@@ -22,6 +22,9 @@ vi.mock('../contratos', () => ({
   reclamarDesistimiento: (id: string, ahora: Date) => reclamarDesistimiento(id, ahora),
 }));
 
+/** Apuntar el pedido: se llama solo si se va a contratar. */
+const pedido = vi.fn<() => Promise<string | null>>();
+
 const { CobroCerrado, FakeBilling } = await import('./fake');
 const { billing } = await import('./index');
 
@@ -34,6 +37,8 @@ beforeEach(() => {
   contratoParaDesistir.mockResolvedValue(null);
   reclamarDesistimiento.mockReset();
   reclamarDesistimiento.mockResolvedValue(true);
+  pedido.mockReset();
+  pedido.mockResolvedValue('p1');
 });
 
 describe('el cobrador de mentira', () => {
@@ -49,7 +54,7 @@ describe('el cobrador de mentira', () => {
         email: 'a@b.c',
         plan: 'medio',
         periodo: 'mensual',
-        pedido: 'p1',
+        pedido,
       }),
     ).toEqual({
       kind: 'listo',
@@ -99,6 +104,23 @@ describe('el cobrador de mentira', () => {
     expect(await FakeBilling.desistir({ userId: 'u1' })).toEqual({ kind: 'error' });
   });
 
+  it('sin pedido apuntado no se da el plan', async () => {
+    pedido.mockResolvedValue(null);
+
+    expect(
+      (
+        await FakeBilling.start({
+          userId: 'u1',
+          email: 'a@b.c',
+          plan: 'medio',
+          periodo: 'mensual',
+          pedido,
+        })
+      ).kind,
+    ).toBe('error');
+    expect(setPlan).not.toHaveBeenCalled();
+  });
+
   it('si no se puede guardar, se dice que no se ha podido', async () => {
     // Aquí «no existe» y «no se ha podido» son lo mismo: quien llama está
     // mirando una pantalla y hay que decirle algo.
@@ -111,7 +133,7 @@ describe('el cobrador de mentira', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
@@ -172,11 +194,13 @@ describe('en producción sin Stripe', () => {
           email: 'a@b.c',
           plan: 'medio',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');
     expect(setPlan).not.toHaveBeenCalled();
+    // Sin pasarela no se contrata, y un pedido apuntado sería uno que no existe.
+    expect(pedido).not.toHaveBeenCalled();
     expect(CobroCerrado.charges).toBe(false);
   });
 
@@ -187,7 +211,7 @@ describe('en producción sin Stripe', () => {
         email: 'a@b.c',
         plan: 'gratis',
         periodo: 'mensual',
-        pedido: 'p1',
+        pedido,
       }),
     ).toEqual({
       kind: 'listo',
@@ -204,7 +228,7 @@ describe('en producción sin Stripe', () => {
           email: 'a@b.c',
           plan: 'gratis',
           periodo: 'mensual',
-          pedido: 'p1',
+          pedido,
         })
       ).kind,
     ).toBe('error');

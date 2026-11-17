@@ -21,6 +21,11 @@ vi.mock('@server/users', () => ({
 vi.mock('@server/auth', () => ({ authAvailable: () => true }));
 const apuntarPedido = vi.fn();
 vi.mock('@server/contratos', () => ({ apuntarPedido: (i: unknown) => apuntarPedido(i) }));
+const frenoPorCuenta =
+  vi.fn<(para: string, userId: string, o: unknown) => Promise<Response | null>>();
+vi.mock('@server/tope-por-cuenta', () => ({
+  frenoPorCuenta: (para: string, userId: string, o: unknown) => frenoPorCuenta(para, userId, o),
+}));
 const { VERSION_DE_LAS_CONDICIONES } = await import('@core/billing');
 
 /** Las tres declaraciones sin las que no se paga (adr/0181). */
@@ -38,7 +43,15 @@ const SESION = { userId: 'u1', account: { plan: 'gratis' } };
 const COBRADOR_FALSO = {
   name: 'sin cobro',
   charges: false,
-  start: vi.fn<(datos: { userId: string; email: string; plan: string }) => Promise<unknown>>(),
+  start:
+    vi.fn<
+      (datos: {
+        userId: string;
+        email: string;
+        plan: string;
+        pedido: () => Promise<string | null>;
+      }) => Promise<unknown>
+    >(),
   cancel: vi.fn<(datos: { userId: string }) => Promise<{ ok: boolean }>>(),
   programarBaja: vi.fn<(datos: { userId: string; seguir: boolean }) => Promise<{ ok: boolean }>>(),
   portal: vi.fn<(datos: { userId: string; email: string }) => Promise<string | null>>(),
@@ -71,6 +84,8 @@ beforeEach(() => {
   COBRADOR_FALSO.programarBaja.mockResolvedValue({ ok: true });
   apuntarPedido.mockReset();
   apuntarPedido.mockResolvedValue('p1');
+  frenoPorCuenta.mockReset();
+  frenoPorCuenta.mockResolvedValue(null);
   COBRADOR_FALSO.portal.mockReset();
   COBRADOR_FALSO.portal.mockResolvedValue(null);
 });
@@ -258,9 +273,13 @@ describe('cuando el cobrador falla', () => {
  * ellas se apunta el pedido antes de ir a la pasarela.
  */
 describe('lo que se declara antes de pagar', () => {
-  it('se apunta el pedido con la versión de hoy y se pasa al cobrador', async () => {
+  it('el cobrador apunta el pedido con la versión de hoy cuando va a contratar', async () => {
     await POST(pedir({ ...DECLARADO, plan: 'medio', periodo: 'anual' }));
 
+    // Hasta que el cobrador no lo pide, no se apunta nada.
+    expect(apuntarPedido).not.toHaveBeenCalled();
+    const { pedido } = COBRADOR_FALSO.start.mock.calls[0]![0];
+    expect(await pedido()).toBe('p1');
     expect(apuntarPedido).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'u1',
@@ -270,7 +289,6 @@ describe('lo que se declara antes de pagar', () => {
         ahora: expect.any(Date),
       }),
     );
-    expect(COBRADOR_FALSO.start).toHaveBeenCalledWith(expect.objectContaining({ pedido: 'p1' }));
   });
 
   it.each([
@@ -287,12 +305,31 @@ describe('lo que se declara antes de pagar', () => {
     expect(COBRADOR_FALSO.start).not.toHaveBeenCalled();
   });
 
-  it('si el pedido no se puede apuntar, no se sale a pagar', async () => {
-    apuntarPedido.mockResolvedValue(null);
+  it('si el cobrador no puede apuntarlo, no se sale a pagar', async () => {
+    COBRADOR_FALSO.start.mockResolvedValue({ kind: 'error', reason: 'sin pedido' });
 
     const { status } = await leer(await POST(pedir({ ...DECLARADO, plan: 'medio' })));
 
     expect(status).toBe(502);
+  });
+});
+
+/**
+ * **Abrir pagos no tenía tope**: un bucle con la sesión de alguien abría sesiones
+ * de Checkout y apuntaba pedidos sin parar. Por cuenta, y contado después de mirar
+ * que el pedido tiene sentido.
+ */
+describe('el tope de cambios de plan', () => {
+  it('con demasiados seguidos, espera, y el tope es de la cuenta', async () => {
+    frenoPorCuenta.mockResolvedValue(new Response(null, { status: 429 }));
+
+    expect((await POST(pedir({ ...DECLARADO, plan: 'medio' }))).status).toBe(429);
     expect(COBRADOR_FALSO.start).not.toHaveBeenCalled();
+    expect(frenoPorCuenta).toHaveBeenCalledWith('plan', 'u1', expect.anything());
+  });
+
+  it('un plan que no existe no gasta el tope', async () => {
+    expect((await POST(pedir({ ...DECLARADO, plan: 'premium' }))).status).toBe(400);
+    expect(frenoPorCuenta).not.toHaveBeenCalled();
   });
 });

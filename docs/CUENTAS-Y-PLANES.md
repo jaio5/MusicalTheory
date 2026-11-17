@@ -560,8 +560,11 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
 - **`users`**: correo en minúsculas, nombre si lo ha dicho, la contraseña cifrada,
   el plan, **cuándo declaró tener 14 años o más** —nulo en las cuentas de antes de
   que se preguntara— y **desde cuándo falla el cobro**, si falla (`impagada_desde`,
-  el plazo de gracia de «Cómo se cobra»).
-- **`contratos`**: una fila por cada vez que se pide un plan de pago, con **qué
+  el plazo de gracia de «Cómo se cobra»). Mientras se corta y se devuelve, **desde
+  cuándo hay una devolución en curso** (`reembolso_en_curso_desde`), y si la devolución
+  no ha salido, **qué suscripción se cortó y cuándo** (`reembolso_pendiente`), hasta
+  que salga.
+- **`contratos`**: una fila por cada vez que se sale a pagar un plan, con **qué
   versión de las condiciones de contratación se aceptó y cuándo, cuándo se pidió que
   empezara ya y cuándo se declaró la mayoría de edad**; y, cuando el pago se confirma,
   la suscripción, el alta, cuándo salió el correo de confirmación y, si se desiste,
@@ -688,8 +691,11 @@ en `/planes/medio`, pulsa el botón y lo tiene. En producción ya no: antes sí,
 cualquier copia publicada a la que le faltara una variable de Stripe.
 
 **Borrar la cuenta corta antes la suscripción y devuelve lo no usado** (adr/0178):
-primero se devuelve, luego se para el cobro y, si la pasarela no contesta, **no se
-borra nada** y se dice por qué (`502`). Antes se borraba la cuenta y Stripe seguía cobrando
+primero se para el cobro y después se devuelve. Si no se puede cortar, **no se borra
+nada** y se dice por qué (`502`); si se corta y la devolución no sale, la cuenta baja a
+gratis, la devolución queda apuntada y **la cuenta no se borra hasta que salga**, y
+también se dice. Los reembolsos de una cuenta van de uno en uno: desistir y borrar a la
+vez devuelven una vez. Antes se borraba la cuenta y Stripe seguía cobrando
 cada mes a quien ya no existía, con sus avisos contestados «esa cuenta ya no está»
 ([adr/0114](./adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).
 

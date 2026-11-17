@@ -329,7 +329,12 @@ export type DeleteAccountResult =
   | 'sin-base-de-datos'
   | 'error'
   /** Lo de antes de borrar —cancelar el cobro— no ha salido: no se borra. */
-  | 'sin-cancelar';
+  | 'sin-cancelar'
+  /**
+   * La suscripción está cortada y la devolución de lo no usado no ha salido:
+   * queda apuntada, y no se borra hasta que salga (`reembolsos.ts`).
+   */
+  | 'devolucion-pendiente';
 
 /**
  * Borra la cuenta y todo lo que cuelga de ella.
@@ -357,7 +362,7 @@ export async function deleteAccount(
    * dice `ok`, no se borra: una cuenta borrada con la suscripción viva sigue
    * cobrando, y sus avisos ya no encuentran a nadie.
    */
-  antesDeBorrar?: () => Promise<'ok' | 'sin-cancelar' | 'error'>,
+  antesDeBorrar?: () => Promise<'ok' | 'sin-cancelar' | 'devolucion-pendiente' | 'error'>,
 ): Promise<DeleteAccountResult> {
   const database = db();
   if (database === null) {

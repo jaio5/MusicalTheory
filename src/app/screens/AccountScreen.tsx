@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 
 import {
   avatarInitial,
@@ -55,6 +56,9 @@ export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
   const { progress, day } = useProgress();
   const plan = planOf(account.plan);
   const precio = priceLabel(plan.id);
+  // Lo último hecho con la suscripción: vive aquí porque `MiSuscripcion` se va al
+  // bajar a gratis, y su aviso con ella.
+  const [hecho, setHecho] = useState<string | null>(null);
 
   const aviso = beta ? (
     <p className="text-text-muted max-w-prose">Versión de prueba: puede fallar y cambiar.</p>
@@ -200,9 +204,14 @@ export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
               hay nada que cancelar. */}
           {plan.monthlyCents > 0 && (
             <div className="mt-4">
-              <MiSuscripcion />
+              <MiSuscripcion onDone={setHecho} />
             </div>
           )}
+          {/* Aquí y no dentro de `MiSuscripcion`: desistir baja a gratis y la
+              desmonta, y el aviso de lo hecho se iba con ella. */}
+          <p role="status" className="text-text-muted mt-3 empty:hidden">
+            {hecho}
+          </p>
         </Section>
 
         <Section id="contrasena" title="Contraseña">

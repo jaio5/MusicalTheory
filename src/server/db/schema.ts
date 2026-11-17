@@ -114,6 +114,21 @@ export const users = pgTable('users', {
    * de pedirlo: no se da por confirmado lo que nadie confirmó.
    */
   correoVerificadoEn: timestamp('correo_verificado_en', { withTimezone: true }),
+  /**
+   * **El candado de los reembolsos**: desde cuándo una petición de esta cuenta
+   * está cortando y devolviendo, o nulo si ninguna. Se reclama con un `update …
+   * where` y se suelta al acabar (`reembolsos.ts`). Sin él, desistir y borrar la
+   * cuenta a la vez calculaban lo mismo por separado y devolvían dos veces.
+   */
+  reembolsoEnCursoDesde: timestamp('reembolso_en_curso_desde', { withTimezone: true }),
+  /**
+   * **La devolución que se debe**: la suscripción ya cortada cuya parte no usada
+   * aún no ha salido, y la fecha del corte, con la que se calcula. Se apunta
+   * antes de cortar y se borra al devolver; mientras está, la cuenta no se borra
+   * y el aviso de baja de Stripe la reintenta (`docs/PARA-PUBLICAR.md`).
+   */
+  reembolsoPendiente: text('reembolso_pendiente'),
+  reembolsoPendienteAl: timestamp('reembolso_pendiente_al', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

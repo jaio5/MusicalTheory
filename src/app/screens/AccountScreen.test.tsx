@@ -2,7 +2,8 @@
 import '@testing-library/jest-dom/vitest';
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS, type Account } from '@core/billing';
 import { AccountProvider } from '@state/account';
@@ -228,5 +229,46 @@ describe('el aviso de versión de prueba', () => {
   it('con BETA=0 no está', () => {
     pintar(DENTRO);
     expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * **Desistir no decía que se había hecho.** Bajar a gratis desmonta
+ * `MiSuscripcion`, y su aviso de lo hecho se iba con ella: el botón desaparecía
+ * sin una palabra. Con la pantalla entera, que es donde se veía.
+ */
+describe('desistir, con la pantalla entera', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('el plan baja a gratis y se sigue leyendo que se ha hecho', async () => {
+    let plan = 'medio';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/suscripcion' && init?.method === 'POST') {
+          plan = 'gratis';
+          return Response.json({ ok: true, devuelto: 466 });
+        }
+        if (url === '/api/suscripcion') {
+          return Response.json({
+            estado: 'viva',
+            seCancelaEl: null,
+            renuevaEl: '2026-12-17T09:00:00.000Z',
+            desistirHasta: '2026-12-01T09:00:00.000Z',
+          });
+        }
+        return Response.json({ account: { ...DENTRO, plan } });
+      }),
+    );
+    pintar(DENTRO);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Desistir del contrato' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, desistir del contrato' }));
+
+    expect(await screen.findByRole('link', { name: 'Ver los planes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Desistir/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Has desistido/);
   });
 });

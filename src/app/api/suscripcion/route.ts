@@ -13,23 +13,30 @@
  *   - `desistir`: dentro de los catorce días, termina ya y devuelve el precio menos
  *     los días tenidos (adr/0179).
  *
- * Todo pide sesión, y las acciones van con el mismo tope que tocar la cuenta: cada
- * una es una llamada a la pasarela, y el desistimiento mueve dinero.
+ * Todo pide sesión, y **todo lleva tope por cuenta** (`frenoPorCuenta`): leer
+ * también, que cada lectura es una consulta a la pasarela, y cada acción una
+ * escritura en ella, y el desistimiento mueve dinero. Por cuenta y no por
+ * dirección: quien actúa es la cuenta, y sin `TRUSTED_PROXY_HOPS` todas las
+ * direcciones comparten contador, así que uno solo frenaba a todos.
  */
 
 import { NextResponse } from 'next/server';
 
-import { tooManyRequests } from '@server/api-response';
 import { billing } from '@server/billing';
 import { currentSession } from '@server/entitlements';
-import { esperaPorFrecuencia } from '@server/rate-limit-db';
-import { SlidingWindowRateLimiter } from '@server/rate-limit';
+import type { RateLimitOptions } from '@server/rate-limit';
 import { readJsonBody } from '@server/request-body';
+import { frenoPorCuenta } from '@server/tope-por-cuenta';
 
 export const runtime = 'nodejs';
 
-const LIMITE = { limit: 10, windowMs: 60_000 } as const;
-const limiter = new SlidingWindowRateLimiter(LIMITE);
+/** Diez acciones por minuto y cuenta: cada una va a la pasarela. */
+const TOPE_DE_ACCIONES: RateLimitOptions = { limit: 10, windowMs: 60_000 };
+/** Treinta lecturas por minuto y cuenta: la pantalla de «Cuenta» lee al pintar. */
+const TOPE_DE_LECTURAS: RateLimitOptions = { limit: 30, windowMs: 60_000 };
+
+const ACCIONES = ['cancelar', 'seguir', 'desistir'] as const;
+type Accion = (typeof ACCIONES)[number];
 
 function sinSesion(): NextResponse {
   return NextResponse.json(
@@ -46,6 +53,10 @@ export async function GET(): Promise<NextResponse> {
   const session = await currentSession();
   if (session === null) {
     return sinSesion();
+  }
+  const frenado = await frenoPorCuenta('suscripcion-estado', session.userId, TOPE_DE_LECTURAS);
+  if (frenado !== null) {
+    return frenado;
   }
   const estado = await billing().estado({ userId: session.userId });
   if (estado.kind !== 'viva') {
@@ -64,6 +75,8 @@ const MENSAJES = {
   'no-hecho': 'No hemos podido hacerlo. Vuelve a intentarlo en un minuto.',
   'fuera-de-plazo':
     'Ya no se puede desistir: han pasado los catorce días desde el alta, o ya lo hiciste. Puedes cancelar, y el plan sigue hasta el final de lo pagado.',
+  'devolucion-pendiente':
+    'Has desistido: el plan ha terminado y no se te volverá a cobrar. La devolución no ha salido todavía; queda apuntada y la reintentamos sola. Si en unos días no la ves, escríbenos.',
 } as const;
 
 function fallo(code: keyof typeof MENSAJES, status: number): NextResponse {
@@ -75,25 +88,33 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (session === null) {
     return sinSesion();
   }
-  const espera = await esperaPorFrecuencia(request, limiter, 'suscripcion', LIMITE);
-  if (espera !== null) {
-    return tooManyRequests(espera);
+
+  // **La acción se mira antes de contar**: una que no existe no va a ninguna parte,
+  // y gastarle el tope dejaba sin cancelar a quien se equivocaba diez veces.
+  const { accion } = await readJsonBody(request);
+  if (!ACCIONES.includes(accion as Accion)) {
+    return fallo('accion-desconocida', 400);
+  }
+  const userId = session.userId;
+  const frenado = await frenoPorCuenta('suscripcion', userId, TOPE_DE_ACCIONES);
+  if (frenado !== null) {
+    return frenado;
   }
 
-  const { accion } = await readJsonBody(request);
   const cobrador = billing();
-  const userId = session.userId;
-
-  if (accion === 'cancelar' || accion === 'seguir') {
+  if (accion !== 'desistir') {
     const { ok } = await cobrador.programarBaja({ userId, seguir: accion === 'seguir' });
     return ok ? NextResponse.json({ ok: true }) : fallo('no-hecho', 502);
   }
-  if (accion === 'desistir') {
-    const hecho = await cobrador.desistir({ userId });
-    if (hecho.kind === 'hecho') {
+  const hecho = await cobrador.desistir({ userId });
+  switch (hecho.kind) {
+    case 'hecho':
       return NextResponse.json({ ok: true, devuelto: hecho.devuelto });
-    }
-    return hecho.kind === 'fuera-de-plazo' ? fallo('fuera-de-plazo', 409) : fallo('no-hecho', 502);
+    case 'fuera-de-plazo':
+      return fallo('fuera-de-plazo', 409);
+    case 'devolucion-pendiente':
+      return fallo('devolucion-pendiente', 502);
+    default:
+      return fallo('no-hecho', 502);
   }
-  return fallo('accion-desconocida', 400);
 }

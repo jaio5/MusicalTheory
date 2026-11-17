@@ -246,6 +246,8 @@ const MENSAJES_DELETE = {
   error: 'No hemos podido borrar la cuenta. Vuelve a intentarlo en un minuto.',
   'sin-cancelar':
     'No hemos podido cancelar tu suscripción, así que no hemos borrado nada: borrada la cuenta, te seguiría cobrando. Vuelve a intentarlo en un minuto.',
+  'devolucion-pendiente':
+    'Tu suscripción ya está cancelada y no se te volverá a cobrar, pero la devolución de lo que no has usado no ha salido todavía. No hemos borrado la cuenta para no perderla: la reintentamos sola, y puedes volver a borrarla dentro de un rato.',
 } as const;
 
 const ESTADOS_DELETE = {
@@ -254,6 +256,7 @@ const ESTADOS_DELETE = {
   error: 500,
   // El que ha fallado es la pasarela, no nosotros.
   'sin-cancelar': 502,
+  'devolucion-pendiente': 502,
 } as const;
 
 /**
@@ -270,14 +273,19 @@ const ESTADOS_DELETE = {
  *    así que se corta ya y se devuelve la parte de los días que faltan. Si no
  *    sale, no se borra.
  */
-function antesDeBorrar(session: Sesion): () => Promise<'ok' | 'sin-cancelar' | 'error'> {
+function antesDeBorrar(
+  session: Sesion,
+): () => Promise<'ok' | 'sin-cancelar' | 'devolucion-pendiente' | 'error'> {
   return async () => {
     const email = session.account.email;
     if (email !== null && !(await guardarGastoDelCorreo(session.userId, email))) {
       return 'error';
     }
-    const { ok } = await billing().cancel({ userId: session.userId });
-    return ok ? 'ok' : 'sin-cancelar';
+    const baja = await billing().cancel({ userId: session.userId });
+    if (baja.devolucionPendiente === true) {
+      return 'devolucion-pendiente';
+    }
+    return baja.ok ? 'ok' : 'sin-cancelar';
   };
 }
 

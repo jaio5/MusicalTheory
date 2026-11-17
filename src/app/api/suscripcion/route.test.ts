@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const currentSession = vi.fn();
-const esperaPorFrecuencia = vi.fn<() => Promise<number | null>>();
+const frenoPorCuenta =
+  vi.fn<(para: string, userId: string, o: unknown) => Promise<Response | null>>();
 const cobrador = {
   estado: vi.fn(),
   programarBaja: vi.fn<(i: { userId: string; seguir: boolean }) => Promise<{ ok: boolean }>>(),
@@ -16,7 +17,12 @@ const cobrador = {
 
 vi.mock('@server/entitlements', () => ({ currentSession: () => currentSession() }));
 vi.mock('@server/billing', () => ({ billing: () => cobrador }));
-vi.mock('@server/rate-limit-db', () => ({ esperaPorFrecuencia: () => esperaPorFrecuencia() }));
+vi.mock('@server/tope-por-cuenta', () => ({
+  frenoPorCuenta: (para: string, userId: string, o: unknown) => frenoPorCuenta(para, userId, o),
+}));
+
+/** El 429 que contesta el tope de verdad. */
+const FRENADO = new Response(null, { status: 429 });
 
 const { GET, POST } = await import('./route');
 
@@ -35,8 +41,8 @@ async function leer(res: Response) {
 beforeEach(() => {
   currentSession.mockReset();
   currentSession.mockResolvedValue({ userId: 'u1', account: { plan: 'medio' } });
-  esperaPorFrecuencia.mockReset();
-  esperaPorFrecuencia.mockResolvedValue(null);
+  frenoPorCuenta.mockReset();
+  frenoPorCuenta.mockResolvedValue(null);
   cobrador.estado.mockReset();
   cobrador.programarBaja.mockReset();
   cobrador.programarBaja.mockResolvedValue({ ok: true });
@@ -68,6 +74,13 @@ describe('cómo está', () => {
     expect((await leer(await GET())).body).toEqual({ estado: 'sin-suscripcion' });
   });
 
+  it('leer también tiene tope por cuenta, aparte del de las acciones', async () => {
+    frenoPorCuenta.mockResolvedValue(FRENADO);
+    expect((await GET()).status).toBe(429);
+    expect(cobrador.estado).not.toHaveBeenCalled();
+    expect(frenoPorCuenta).toHaveBeenCalledWith('suscripcion-estado', 'u1', expect.anything());
+  });
+
   it('sin sesión, nada', async () => {
     currentSession.mockResolvedValue(null);
     expect((await GET()).status).toBe(401);
@@ -93,15 +106,21 @@ describe('cancelar y deshacerlo', () => {
     expect((body['error'] as { code: string }).code).toBe('no-hecho');
   });
 
-  it('una acción que no existe no hace nada', async () => {
+  it('una acción que no existe no hace nada, ni gasta el tope', async () => {
     expect((await POST(pedir({ accion: 'regalar' }))).status).toBe(400);
     expect(cobrador.programarBaja).not.toHaveBeenCalled();
+    expect(frenoPorCuenta).not.toHaveBeenCalled();
   });
 
-  it('con demasiadas seguidas, espera', async () => {
-    esperaPorFrecuencia.mockResolvedValue(30);
+  /**
+   * **El tope era por dirección**, y sin `TRUSTED_PROXY_HOPS` todas comparten
+   * una: diez pulsaciones de cualquiera dejaban sin cancelar a todos.
+   */
+  it('con demasiadas seguidas, espera; y el tope es de la cuenta', async () => {
+    frenoPorCuenta.mockResolvedValue(FRENADO);
     expect((await POST(pedir({ accion: 'cancelar' }))).status).toBe(429);
     expect(cobrador.programarBaja).not.toHaveBeenCalled();
+    expect(frenoPorCuenta).toHaveBeenCalledWith('suscripcion', 'u1', expect.anything());
   });
 });
 
@@ -123,5 +142,14 @@ describe('desistir', () => {
 
     cobrador.desistir.mockResolvedValueOnce({ kind: 'error' });
     expect((await POST(pedir({ accion: 'desistir' }))).status).toBe(502);
+  });
+
+  it('cortada y sin devolver: se dice que ya no cobra y que la devolución sigue', async () => {
+    cobrador.desistir.mockResolvedValueOnce({ kind: 'devolucion-pendiente' });
+    const { status, body } = await leer(await POST(pedir({ accion: 'desistir' })));
+    expect(status).toBe(502);
+    expect((body['error'] as { code: string; message: string }).message).toContain(
+      'no se te volverá a cobrar',
+    );
   });
 });
