@@ -527,7 +527,9 @@ nombres viejos de los planes**.
 - **No examina a nadie** para colocarle de nivel
   ([adr/0007](adr/0007-elegir-por-donde-empezar.md)). El simulacro de la prueba de
   acceso da nota, pero no lee ni escribe el avance: es una práctica
-  ([adr/0167](adr/0167-un-simulacro-de-la-prueba-de-acceso-puntua-y-no-coloca.md)).
+  ([adr/0167](adr/0167-un-simulacro-de-la-prueba-de-acceso-puntua-y-no-coloca.md)),
+  y la calcula como la prueba de Elche
+  ([adr/0175](adr/0175-el-simulacro-puntua-como-la-prueba-de-elche.md)).
 - **No exige cuentas.** Sin `DATABASE_URL` y `AUTH_SECRET` todo el mundo es anónimo,
   con plan gratis y el avance en su navegador.
 - **No crea cuentas a menores de 14**: se declara con un «sí» o un «no» y lo
