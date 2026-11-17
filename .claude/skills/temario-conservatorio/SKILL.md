@@ -26,7 +26,7 @@ meses, vuelve a mirar la vigencia antes de citarla.
      ejercicio): `src/core/music/ejercicios/tipos.ts`, `en-la-leccion.ts`,
      `derivar.ts`, `practicos.ts`.
    - El simulacro: `src/core/music/simulacro.ts` (`PARTES_DEL_SIMULACRO`) y
-     `docs/adr/0167-*`.
+     `docs/adr/0167-*` y `0175-*` (cómo puntúa).
    - El porqué del orden y del reparto: `docs/DOMAIN-MUSIC.md` (sección del
      temario) y los ADR 0096, 0128, 0160, 0161, 0167, 0168 y 0169.
    - Cómo se escribe una nota: `spelling.ts` (`spelledName`, `keyScale`), y el

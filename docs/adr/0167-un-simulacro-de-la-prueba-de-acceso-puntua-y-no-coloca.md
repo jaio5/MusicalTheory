@@ -8,6 +8,13 @@ Completa: [ADR 0161](./0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md) y
 > Lo práctico fallado —leer el ritmo, cantar, el dictado melódico— lleva ahora a la
 > unidad práctica de su parte (`e2-leer-ritmo`, `e3-cantar`, `e3-dictado`):
 > [ADR 0169](./0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md).
+>
+> La nota ya no es proporcional ni sin eliminatorias: se puntúa como la prueba del
+> CPM de Elche —el test resta 0,25 por error, la entonación pesa los acordes un 40
+> % y la lectura un 60 %— y el final dice si la parte de Lenguaje Musical se
+> aprobaría, con una media de 5 y ninguna parte por debajo de 4:
+> [ADR 0175](./0175-el-simulacro-puntua-como-la-prueba-de-elche.md). Sigue sin
+> colocar a nadie.
 
 ## Contexto
 

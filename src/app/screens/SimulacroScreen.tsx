@@ -37,14 +37,16 @@ type Momento =
 
 /**
  * El simulacro de la prueba de acceso a 1.º de Profesional, **como práctica**
- * (adr/0167): puntúa de 0 a 10 y no coloca de nivel, no cierra nada, no suma XP
- * ni toca el avance. Gratis, como la práctica del día, y sin cuenta.
+ * (adr/0167): puntúa de 0 a 10 como la prueba de Elche (adr/0175) y no coloca de
+ * nivel, no cierra nada, no suma XP ni toca el avance. Gratis, como la práctica
+ * del día, y sin cuenta.
  *
  * Tres momentos. **La portada** dice cómo es la prueba de verdad y cómo se hace
  * aquí cada parte, sacado del registro (`PARTES_DEL_SIMULACRO`): cuando una parte
  * cambie de tipo de paso, la portada lo dice sola. **Las cuatro partes, seguidas**,
  * cada una con el motor de la lección en modo `sinVolver`: en un examen no se
- * repite lo fallado. **El final**, con la nota de cada parte y adónde volver.
+ * repite lo fallado. **El final**, con la nota de cada parte, lo que diría la
+ * prueba y adónde volver.
  *
  * El simulacro se construye al pulsar «Empezar», con el día y cuántos se han
  * hecho hoy en esta pestaña: así el servidor no tiene que saber la fecha del
@@ -152,9 +154,10 @@ export function SimulacroScreen() {
             </p>
             <p className="text-text-muted max-w-prose">
               Son {total} ejercicios, como en los conservatorios de Elche y Elda, y cada uno se
-              puntúa de 0 a 10. Aquí no hay eliminatorias ni reloj, y cada pregunta se contesta una
-              vez: lo fallado no vuelve, como en un examen. Al final ves tu nota y a qué unidades
-              del camino volver.
+              puntúa de 0 a 10 como en Elche: en el test cada error resta, y la parte de Lenguaje
+              Musical se aprueba con un 5 de media y ninguna parte por debajo de 4. Aquí no hay
+              reloj, y cada pregunta se contesta una vez: lo fallado no vuelve, como en un examen.
+              Al final ves tu nota, lo que diría la prueba y a qué unidades del camino volver.
             </p>
           </div>
 

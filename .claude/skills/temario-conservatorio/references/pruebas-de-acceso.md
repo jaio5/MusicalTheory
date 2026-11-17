@@ -84,19 +84,13 @@ https://portal.edu.gva.es/cpmelx/wp-content/uploads/sites/1933/2026/05/CONTENIDO
 media es 5 o más y ninguno baja de 4**. Si uno baja de 4, suspenso aunque la media
 pase de 5.
 
-**Lo que conviene vigilar en `simulacro.ts`** (contrastado el 17-11-2026 con
-`puntuarSimulacro`; sin cambiar el código):
-
-- `puntuarSimulacro` es a propósito «proporcional y sin eliminatorias» (aciertos
-  sobre lo contestado, por diez; media de las cuatro). Es una decisión, no un error,
-  pero su comentario dice que en la prueba «la parte de Lenguaje entera se aprueba con
-  un cinco»: en Elche además **ninguna parte puede bajar de 4**.
-- El test real **resta 0,25 por error** y deja en blanco a cero; contar solo
-  aciertos sobre lo contestado da una nota de teoría más alta que la de la prueba.
-- La entonación real pesa los acordes un 40 % y la lectura un 60 %.
-- Todo esto es **solo la parte de Lenguaje Musical (40 % del total)**: el 60 % es el
-  instrumento, que el simulacro no mide. Que la pantalla no hable de «aprobar la
-  prueba».
+**Cómo lo puntúa `simulacro.ts`** (desde el 17-11-2026, adr/0175): como Elche. El
+test resta 0,25 por error y deja en blanco a cero; la entonación pesa los acordes
+(el I–IV–V–I, aquí sus fundamentales nota a nota) un 40 % y las melodías un 60 %; y
+el final dice si la parte de Lenguaje Musical se aprobaría, con media de 5 y ninguna
+parte por debajo de 4, y que es **solo el 40 % de la prueba**: el instrumento no se
+mide. Lo que sigue lejos de la prueba es el ejercicio, no la nota: la lectura
+rítmica y la entonada son pasos sueltos, no 12 a 24 compases de corrido.
 
 ## Madrid (Orden 2387/2008)
 

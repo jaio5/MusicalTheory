@@ -11,7 +11,8 @@ import {
 
 /**
  * El simulacro de la prueba de acceso a 1.º de Profesional (adr/0167): las
- * cuatro partes con el mejor tipo de paso que hay hoy, y una nota proporcional.
+ * cuatro partes con el mejor tipo de paso que hay hoy, y la nota de la prueba de
+ * Elche (adr/0175).
  */
 
 describe('el registro de partes', () => {
@@ -123,7 +124,7 @@ describe('la nota', () => {
     expect(nota.media).toBe(10);
   });
 
-  it('es proporcional y sin eliminatorias: un cero en una parte no anula las demás', () => {
+  it('el test resta 0,25 por error, como en Elche, y una parte por debajo de 4 no se aprobaría', () => {
     const teoria = parte('teoria');
     const ritmo = parte('ritmo');
     const nota = puntuarSimulacro(simulacro, {
@@ -132,16 +133,110 @@ describe('la nota', () => {
       saltados: [],
     });
     const [deRitmo, , deTeoria] = nota.partes;
+    // 15 × 0,5 − 5 × 0,25 = 6,25, con un decimal.
     expect(deTeoria).toMatchObject({
       nombre: 'Test de teoría',
       aciertos: 15,
       total: 20,
-      nota: 7.5,
+      nota: 6.3,
+      apartados: [],
     });
     expect(deTeoria!.fallados).toHaveLength(5);
     expect(deRitmo!.nota).toBe(0);
-    // (0 + 10 + 7,5 + 10) / 4
-    expect(nota.media).toBe(6.9);
+    // (0 + 10 + 6,3 + 10) / 4: la media pasa de 5, y aun así no se aprobaría.
+    expect(nota.media).toBe(6.6);
+    expect(nota.prueba).toMatchObject({ seAprobaria: false, porDebajo: [deRitmo], sinNota: [] });
+  });
+
+  it('en el test, lo que se deja en blanco vale cero y la nota no baja de cero', () => {
+    const teoria = parte('teoria');
+    const deTeoria = (lo: { fallados: string[]; saltados: string[] }) =>
+      puntuarSimulacro(simulacro, lo).partes[2]!;
+    // Catorce bien, dos mal y cuatro en blanco: 7 − 0,5.
+    expect(
+      deTeoria({
+        fallados: teoria.slice(0, 2).map((paso) => paso.id),
+        saltados: teoria.slice(2, 6).map((paso) => paso.id),
+      }),
+    ).toMatchObject({ contestados: 16, aciertos: 14, nota: 6.5 });
+    // Cinco bien y quince mal: 2,5 − 3,75 se queda en cero.
+    expect(
+      deTeoria({ fallados: teoria.slice(0, 15).map((paso) => paso.id), saltados: [] }).nota,
+    ).toBe(0);
+  });
+
+  it('la media de 5 no basta con una parte en 4 y otra por debajo de la media', () => {
+    const entonacion = parte('entonacion');
+    const melodias = entonacion.filter((paso) => paso.ejercicio.tipo === 'cantar-melodia');
+    const nota = puntuarSimulacro(simulacro, {
+      fallados: [
+        // Ritmo y dictado, 5; teoría, 20 − 8 = 12 bien y 8 mal: 6 − 2 = 4.
+        ...parte('ritmo').slice(0, 4),
+        ...parte('audicion').slice(0, 4),
+        ...parte('teoria').slice(0, 8),
+        // Entonación: un acorde y dos melodías mal: 0,4 × 6,7 + 0,6 × 3,3.
+        entonacion[0]!,
+        ...melodias.slice(0, 2),
+      ].map((paso) => paso.id),
+      saltados: [],
+    });
+    expect(nota.partes.map((una) => una.nota)).toEqual([5, 4.7, 4, 5]);
+    expect(nota.media).toBe(4.7);
+    // Ninguna baja de 4, pero la media no llega a 5.
+    expect(nota.prueba).toEqual({ seAprobaria: false, porDebajo: [], sinNota: [] });
+  });
+
+  it('con todo bien se aprobaría', () => {
+    expect(puntuarSimulacro(simulacro, { fallados: [], saltados: [] }).prueba).toEqual({
+      seAprobaria: true,
+      porDebajo: [],
+      sinNota: [],
+    });
+  });
+
+  it('en la entonación los acordes pesan un 40 % y la lectura un 60 %', () => {
+    const entonacion = parte('entonacion');
+    const acordes = entonacion.filter((paso) => paso.ejercicio.tipo === 'cantar');
+    const melodias = entonacion.filter((paso) => paso.ejercicio.tipo === 'cantar-melodia');
+    // Los tres del I–IV–V–I son los acordes; las tres melodías, la lectura.
+    expect([acordes.length, melodias.length]).toEqual([3, 3]);
+    const deEntonacion = (lo: { fallados: string[]; saltados: string[] }) =>
+      puntuarSimulacro(simulacro, lo).partes[1]!;
+
+    // Los acordes todos mal y la lectura bien: 6, no el 5 de contar pasos.
+    expect(deEntonacion({ fallados: acordes.map((paso) => paso.id), saltados: [] })).toMatchObject({
+      nota: 6,
+      apartados: [
+        { nombre: 'Acordes tonales', peso: 0.4, nota: 0 },
+        { nombre: 'Lectura entonada', peso: 0.6, nota: 10 },
+      ],
+    });
+    // Sin las melodías, la parte se queda con los acordes enteros.
+    expect(
+      deEntonacion({
+        fallados: [acordes[0]!.id],
+        saltados: melodias.map((paso) => paso.id),
+      }),
+    ).toMatchObject({
+      nota: 6.7,
+      apartados: [
+        { nombre: 'Acordes tonales', nota: 6.7 },
+        { nombre: 'Lectura entonada', nota: null },
+      ],
+    });
+  });
+
+  it('cada apartado es de unos tipos, y los de la entonación cubren todos sus pasos', () => {
+    for (const registro of PARTES_DEL_SIMULACRO) {
+      if (registro.puntua.como !== 'apartados') {
+        continue;
+      }
+      const { apartados } = registro.puntua;
+      expect(apartados.reduce((suma, apartado) => suma + apartado.peso, 0)).toBeCloseTo(1);
+      const tipos = apartados.flatMap((apartado) => apartado.tipos);
+      expect(new Set(tipos).size).toBe(tipos.length);
+      expect([...tipos].sort()).toEqual([...registro.tipos].sort());
+    }
   });
 
   it('lleva a la unidad que más fallos explica primero', () => {
@@ -176,7 +271,8 @@ describe('la nota', () => {
     const cantado = parte('entonacion')[0]!;
     const nota = puntuarSimulacro(simulacro, { fallados: [cantado.id], saltados: [] });
     expect(nota.partes[1]!.unidades).toEqual(['e3-cantar']);
-    expect(nota.partes[1]!.nota).toBe(8.3);
+    // Uno de los tres acordes: 0,4 × 6,7 + 0,6 × 10.
+    expect(nota.partes[1]!.nota).toBe(8.7);
   });
 
   it('lo saltado no es un fallo: la parte sin nada contestado no tiene nota ni cuenta', () => {
@@ -187,11 +283,16 @@ describe('la nota', () => {
     });
     expect(nota.partes[1]).toMatchObject({ contestados: 0, nota: null, fallados: [] });
     expect(nota.media).toBe(10);
+    // Sin la entonación, la prueba no se puede decir.
+    expect(nota.prueba).toEqual({ seAprobaria: null, porDebajo: [], sinNota: [nota.partes[1]] });
 
     const nada = puntuarSimulacro(simulacro, {
       fallados: [],
       saltados: pasosDelSimulacro(simulacro).map((paso) => paso.id),
     });
     expect(nada.media).toBeNull();
+    expect(nada.partes.map((una) => una.nota)).toEqual([null, null, null, null]);
+    expect(nada.prueba.seAprobaria).toBeNull();
+    expect(nada.prueba.sinNota).toHaveLength(4);
   });
 });
