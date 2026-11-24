@@ -2,7 +2,7 @@
  * Si una entrada de audio **parece la del propio ordenador**, por su nombre.
  *
  * La entrada del estudio es la guitarra por cable a una tarjeta de sonido con
- * entrada de instrumento ([adr/0171](../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+ * entrada de instrumento ([adr/0188](../../docs/adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
  * Para sugerirla justo cuando hace falta habría que saber qué aparato suena, y
  * el navegador solo da **el nombre**, que pone el sistema y no sigue ninguna
  * norma. Así que esto solo contesta «sí» cuando el nombre lo dice sin rodeos

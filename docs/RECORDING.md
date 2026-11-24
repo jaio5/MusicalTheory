@@ -91,7 +91,7 @@ micro el 54 %
 Es lo que hace acertar a un aparato dedicado de transcripción, y una tarjeta de
 una entrada suele costar bastante menos. **Se recomienda, no se exige**: con el
 micro todo funciona igual
-([adr/0171](./adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+([adr/0188](./adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
 
 La dibuja `ui/EntradaDelEstudio`, sin marcas, modelos ni precios, en dos sitios:
 

@@ -176,7 +176,7 @@ export interface WorkspacePreferences {
    * **Una vez para siempre, y solo ahí**: quien ya toca por cable, o ha decidido
    * que no, no tiene por qué leerla en cada toma. El mando del micro la sigue
    * enseñando, que es donde se elige la entrada
-   * ([adr/0171](../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+   * ([adr/0188](../../docs/adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
    */
   readonly entradaDelEstudioOculta: boolean;
 }

@@ -9,7 +9,7 @@ import { IconoCerrar } from './icons';
  * entrada de instrumento, y de ahí al ordenador.
  *
  * Es la recomendación de la casa y no una condición
- * ([adr/0171](../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)):
+ * ([adr/0188](../../docs/adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)):
  * con el micro todo funciona, pero la pastilla oye solo la guitarra, y medido
  * en GuitarSet acierta más la tríada que el micro (62 % contra 54 %, en el
  * conjunto ciego, [adr/0152](../../docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).

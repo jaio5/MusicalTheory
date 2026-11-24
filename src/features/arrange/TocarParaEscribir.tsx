@@ -107,7 +107,7 @@ export function TocarParaEscribir({
   /**
    * La entrada del estudio, **mientras nadie la oculte**, y diciendo que se
    * suena por la del ordenador solo cuando el nombre lo dice sin rodeos
-   * ([adr/0171](../../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+   * ([adr/0188](../../../docs/adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
    * Hasta leer lo guardado no se enseña: saldría un instante a quien ya la
    * ocultó.
    */

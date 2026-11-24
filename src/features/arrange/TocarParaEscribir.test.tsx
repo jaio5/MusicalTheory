@@ -1265,7 +1265,7 @@ describe('cuando el micro no se abre', () => {
 /**
  * **La entrada del estudio**: la toma es donde se prepara lo que se va a
  * grabar, y ahí se recomienda la guitarra por cable
- * ([adr/0171](../../../docs/adr/0171-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+ * ([adr/0188](../../../docs/adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
  * Se oculta una vez y no vuelve, y solo dice que suena por el ordenador cuando
  * el nombre de la entrada lo dice.
  */

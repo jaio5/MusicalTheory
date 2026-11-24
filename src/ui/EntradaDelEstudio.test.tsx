@@ -26,7 +26,7 @@ describe('la entrada del estudio', () => {
     expect(aparte()).toHaveTextContent(/Con el micro también funciona/);
   });
 
-  // Ni marcas ni precios: envejecen y parecen publicidad (adr/0171).
+  // Ni marcas ni precios: envejecen y parecen publicidad (adr/0188).
   it('no nombra precios ni modelos', () => {
     render(<EntradaDelEstudio enElPropioEquipo onOcultar={() => {}} />);
 

@@ -229,7 +229,7 @@ describe('cuando el micro no se ha abierto', () => {
 
 describe('la entrada del estudio', () => {
   // Donde se elige la entrada se dice cuál es la del estudio, y aquí no se
-  // oculta: es el sitio al que se vuelve (adr/0171).
+  // oculta: es el sitio al que se vuelve (adr/0188).
   it('va en la lista, sin botón de ocultar', async () => {
     render(<ElegirMicro />);
     const aparte = within(panel()).getByRole('region', {

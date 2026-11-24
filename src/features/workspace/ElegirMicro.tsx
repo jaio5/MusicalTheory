@@ -204,7 +204,7 @@ export function ElegirMicro({
         {/* **Donde se elige la entrada se dice cuál es la del estudio**, siempre
             y sin poder quitarla: es una línea dentro de una lista que solo se
             abre a propósito, y es el sitio al que se vuelve cuando se ha
-            ocultado en la toma (adr/0171). */}
+            ocultado en la toma (adr/0188). */}
         <EntradaDelEstudio className="border-border mt-3 border-t pt-3" />
       </div>
 

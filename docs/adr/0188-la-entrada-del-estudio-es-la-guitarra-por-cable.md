@@ -1,6 +1,7 @@
-# ADR 0171 — La entrada del estudio es la guitarra por cable
+# ADR 0188 — La entrada del estudio es la guitarra por cable
 
-Fecha: 2026-11-04 · Estado: aceptada · Se apoya en:
+Fecha: 2026-11-04 (numerado 0188 al traerlo a desarrollo el 2026-11-24) · Estado:
+aceptada · Se apoya en:
 [ADR 0152](./0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)
 (la pastilla acierta más que el micro) y
 [ADR 0079](./0079-el-marco-se-monta-una-vez-y-el-micro-sobrevive-a-navegar.md) (la entrada es una para toda la
@@ -141,5 +142,9 @@ Quien ya toca por cable la oculta una vez.
 - La lista de señales del nombre se queda corta con sistemas que no se han visto.
   Ampliarla es añadir una expresión y su caso en `entrada-del-estudio.test.ts`,
   junto a los nombres que deben callar.
-- Si el motor llega a escribir tablatura, la cifra de la pastilla habrá que
-  medirla otra vez para notas sueltas: la de 0152 es de acordes.
+- El punteo ya sale en tablatura
+  ([adr/0171](./0171-la-tablatura-del-punteo-y-el-capo.md)), y la cifra de la
+  pastilla está sin medir para notas sueltas: la de 0152 es de acordes.
+- **La misma lista del micro elige el canal y enseña el nivel**
+  ([adr/0187](./0187-el-canal-de-la-tarjeta-y-su-nivel.md)): con la tarjeta ya
+  enchufada, es lo siguiente que hace falta, y esta recomendación no se repite allí.
