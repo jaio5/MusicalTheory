@@ -89,8 +89,9 @@ falta con una tarjeta enchufada:
 - **«Mezcla», «Canal 1» o «Canal 2».** En una tarjeta de dos entradas cada canal es
   un aparato —la guitarra en uno, un micro en el otro—, y con la mezcla se oyen los
   dos. Con un canal elegido se piden dos canales al navegador y solo ese llega al
-  análisis. Se guarda con el micro y se cambia en caliente; durante una toma espera,
-  como el micro. **La toma se graba entera** —los dos canales— y al parar se vuelve
+  análisis. Se guarda con el micro y se cambia en caliente; si se abrió con la
+  mezcla y el navegador la dio en mono, al pasar a un canal se abre otra vez
+  pidiendo dos, como al cambiar de micro. Durante una toma espera, como el micro. **La toma se graba entera** —los dos canales— y al parar se vuelve
   a analizar el que se oía. En el escritorio no sale: el programa mezcla a uno.
 - **La barra es el pico de lo que entra**, de −60 a 0 dBFS, medido en el worklet
   sobre la señal sin filtrar. Desde −1 dBFS avisa: «Satura: baja la ganancia de la

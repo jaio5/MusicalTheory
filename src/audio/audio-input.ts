@@ -32,6 +32,11 @@ export interface ConCanales {
   readonly canal: CanalDeEntrada;
   /** Cambia de canal sin volver a abrir el aparato. */
   elegirCanal(canal: CanalDeEntrada): void;
+  /**
+   * Si para oír `canal` hay que volver a abrir el aparato: la pista se abrió con
+   * la mezcla, sin pedir dos canales, y no los trae (adr/0187).
+   */
+  hayQueAbrirDeNuevoPara(canal: CanalDeEntrada): boolean;
 }
 
 /** Si `input` deja elegir canal. */

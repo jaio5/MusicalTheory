@@ -813,9 +813,14 @@ class EntradaDeTarjeta extends Entrada implements ConCanales, ConMedidor {
   canal: CanalDeEntrada = 'mezcla';
   readonly elegidos: CanalDeEntrada[] = [];
   readonly oyentesDelPico = new Set<(pico: number) => void>();
+  /** Si se abrió con la mezcla y llegó en mono, como la de verdad. */
+  abiertaEnMono = false;
   elegirCanal(canal: CanalDeEntrada): void {
     this.elegidos.push(canal);
     this.canal = canal;
+  }
+  hayQueAbrirDeNuevoPara(canal: CanalDeEntrada): boolean {
+    return this.abiertaEnMono && canal !== 'mezcla';
   }
   escucharElPico(oyente: (pico: number) => void): () => void {
     this.oyentesDelPico.add(oyente);
@@ -873,6 +878,61 @@ describe('el canal y el pico de la entrada (adr/0187)', () => {
 
     expect((abiertas[0] as EntradaDeTarjeta).elegidos).toEqual(['canal-2']);
     expect(pedidas).toEqual([undefined]);
+    expect(useMicrofono.getState().anuncio).toBe('Canal cambiado: Canal 2.');
+  });
+
+  it('si se abrió con la mezcla y llegó en mono, se abre otra vez pidiendo dos', async () => {
+    // El fallo: «Canal 2» reconectaba una pista que el navegador ya había mezclado,
+    // y se oía lo mismo que con el 1.
+    const { result, abiertas, pedidas } = montar((id) => {
+      const tarjeta = new EntradaDeTarjeta(id);
+      tarjeta.canal = useMicrofono.getState().canal;
+      tarjeta.abiertaEnMono = tarjeta.canal === 'mezcla';
+      return tarjeta;
+    });
+    await act(() => result.current.start());
+
+    await act(() => cambiarDeCanal('canal-2'));
+
+    expect(pedidas).toEqual([undefined, undefined]);
+    expect((abiertas[0] as EntradaDeTarjeta).elegidos).toEqual([]);
+    expect(abiertas[0]!.state).toBe('idle');
+    expect(entradaActiva()).toBe(abiertas[1]);
+    expect(useMicrofono.getState().anuncio).toBe('Canal cambiado: Canal 2.');
+  });
+
+  it('si no se puede abrir otra vez, se reconecta la que hay', async () => {
+    const { result, abiertas, pedidas } = montar((id) => {
+      if (pedidas.length > 1) {
+        return new Entrada(id, 'error');
+      }
+      const tarjeta = new EntradaDeTarjeta(id);
+      tarjeta.abiertaEnMono = true;
+      return tarjeta;
+    });
+    await act(() => result.current.start());
+
+    await act(() => cambiarDeCanal('canal-1'));
+
+    expect(entradaActiva()).toBe(abiertas[0]);
+    expect((abiertas[0] as EntradaDeTarjeta).elegidos).toEqual(['canal-1']);
+    expect(useMicrofono.getState().anuncio).toBe('Canal cambiado: Canal 1.');
+  });
+
+  it('si la que se abre otra vez no deja elegir canal, se dice el pedido', async () => {
+    const { result, pedidas } = montar((id) => {
+      if (pedidas.length > 1) {
+        return new Entrada(id);
+      }
+      const tarjeta = new EntradaDeTarjeta(id);
+      tarjeta.abiertaEnMono = true;
+      return tarjeta;
+    });
+    await act(() => result.current.start());
+
+    await act(() => cambiarDeCanal('canal-2'));
+
+    expect(pedidas).toEqual([undefined, undefined]);
     expect(useMicrofono.getState().anuncio).toBe('Canal cambiado: Canal 2.');
   });
 

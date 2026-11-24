@@ -72,6 +72,8 @@ export class WebAudioInput
   #puente: GainNode | null = null;
   #separador: ChannelSplitterNode | null = null;
   #canales: number | null = null;
+  /** Si la pista abierta se pidió con dos canales: con la mezcla no se piden. */
+  #pidioDos = false;
   #latenciaMs: number | null = null;
   /** Lo que hay que soltar al parar: el vigilante del contexto. */
   #soltarVigilancia: (() => void) | null = null;
@@ -157,6 +159,7 @@ export class WebAudioInput
     this.#error = null;
     this.#estado.cambiarA('requesting');
 
+    const pidioDos = this.#canalPedido !== 'mezcla';
     try {
       // Las tres opciones desactivadas están pensadas para videollamadas y
       // estropean el análisis. El razonamiento, en docs/AUDIO-PITCH.md.
@@ -167,7 +170,7 @@ export class WebAudioInput
           autoGainControl: false,
           // **Dos canales solo si se ha elegido uno** (adr/0187): con la mezcla se
           // pide lo de siempre, que es lo que miden las cifras del adr/0152.
-          ...(this.#canalPedido === 'mezcla' ? {} : { channelCount: { ideal: 2 } }),
+          ...(pidioDos ? { channelCount: { ideal: 2 } } : {}),
           ...(this.#deviceId === undefined ? {} : { deviceId: { exact: this.#deviceId } }),
         },
         video: false,
@@ -192,6 +195,7 @@ export class WebAudioInput
       const ajustes = this.#stream.getAudioTracks()[0]?.getSettings() as
         (MediaTrackSettings & { readonly latency?: number }) | undefined;
       this.#canales = ajustes?.channelCount ?? null;
+      this.#pidioDos = pidioDos;
       this.#latenciaMs = latenciaQueDiceElNavegador(ajustes?.latency, context.baseLatency);
 
       // El canal elegido pasa por un puente antes de la cadena: cambiar de canal es
@@ -256,6 +260,23 @@ export class WebAudioInput
     this.#conectarElCanal();
   }
 
+  /**
+   * **Si para oír ese canal hay que abrir el aparato otra vez.** Con la mezcla no
+   * se piden dos canales, y la pista puede llegar en mono aunque la tarjeta tenga
+   * dos: el navegador ya los ha mezclado, y ni el 2 existe ni el 1 es el 1. Se
+   * abre de nuevo pidiéndolos, que es lo que hace el cambio de micro; la mezcla
+   * sigue abriéndose como siempre (adr/0187). Una pista que se pidió con dos y
+   * trajo uno es que el aparato tiene uno: abrirla otra vez daría lo mismo.
+   */
+  hayQueAbrirDeNuevoPara(canal: CanalDeEntrada): boolean {
+    return (
+      canal !== 'mezcla' &&
+      this.#fuente !== null &&
+      !this.#pidioDos &&
+      (this.#canales === null || this.#canales < 2)
+    );
+  }
+
   /** El canal que se puede oír: el segundo de un aparato de uno es el primero. */
   #canalQueSuena(pedido: CanalDeEntrada): CanalDeEntrada {
     return pedido === 'canal-2' && this.#canales !== null && this.#canales < 2 ? 'canal-1' : pedido;
@@ -287,6 +308,7 @@ export class WebAudioInput
     this.#separador = null;
     this.#latenciaMs = null;
     this.#canales = null;
+    this.#pidioDos = false;
 
     for (const track of this.#stream?.getTracks() ?? []) {
       track.stop();

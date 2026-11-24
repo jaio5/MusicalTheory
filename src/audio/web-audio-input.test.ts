@@ -658,6 +658,44 @@ describe('el canal, la latencia y el worklet (adr/0186, adr/0187)', () => {
     expect(contexto.conexiones.at(-1)).toMatchObject({ de: 'separador', salida: 0 });
   });
 
+  it('abierta con la mezcla y en mono, para oír un canal hay que abrirla otra vez', async () => {
+    // Con la mezcla no se piden dos canales, y la pista puede llegar en mono
+    // aunque la tarjeta tenga dos: reconectar el puente no los separaría.
+    ajustesDeLaPista = { channelCount: 1 };
+    const input = new WebAudioInput();
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+    await input.start();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(true);
+    expect(input.hayQueAbrirDeNuevoPara('canal-1')).toBe(true);
+    expect(input.hayQueAbrirDeNuevoPara('mezcla')).toBe(false);
+
+    await input.stop();
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+  });
+
+  it('si el navegador no dice sus canales, también se abre otra vez', async () => {
+    ajustesDeLaPista = {};
+    const input = await escuchando();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-1')).toBe(true);
+  });
+
+  it('abierta con la mezcla y en estéreo, el canal se cambia en caliente', async () => {
+    ajustesDeLaPista = { channelCount: 2 };
+    const input = await escuchando();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+  });
+
+  it('pedida con dos canales y llegada con uno, abrirla otra vez daría lo mismo', async () => {
+    ajustesDeLaPista = { channelCount: 1 };
+    const input = new WebAudioInput({ canal: 'canal-1' });
+    await input.start();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+  });
+
   it('lo grabado se vuelve a analizar por el canal que se oía', async () => {
     vi.stubGlobal('MediaRecorder', GrabadoraFalsa);
     const canales = [new Float32Array(8).fill(0.1), new Float32Array(8).fill(0.2)];

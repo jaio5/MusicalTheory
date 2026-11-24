@@ -38,6 +38,13 @@ existían:
   `ChannelSplitterNode` deja pasar solo ese a la cadena de análisis. Entre la
   fuente y la cadena hay un `GainNode` a 1 que hace de puente: cambiar de canal es
   reconectar lo que entra en él, **en caliente y sin volver a pedir el aparato**.
+- **Salvo si se abrió con la mezcla y llegó en mono** (o sin decir sus canales):
+  el navegador ya ha mezclado los dos, y reconectar el puente no los separa
+  —«Canal 2» sonaba como el 1 y el mando decía «Esta entrada da un solo canal»
+  con una tarjeta de dos—. Entonces se abre otra vez pidiendo dos, como al cambiar
+  de micro: primero la nueva y luego se cierra la vieja; si la nueva no abre, se
+  reconecta la que hay. Una pista pedida con dos que trae uno no se vuelve a abrir:
+  el aparato tiene uno.
 - **El segundo canal de un aparato de uno es el primero**: lo dice la pista
   (`getSettings().channelCount`), y el mando avisa.
 - **Durante una toma, el cambio espera**, como el del micro: el nivel de dos
@@ -107,7 +114,11 @@ verdad no se ha probado**, ni el canal ni el aviso de saturación, ni se ha medi
 ## Alternativas descartadas
 
 - **Pedir siempre dos canales.** Cambiaría lo que llega con «Mezcla» y dejaría sin
-  valor las medidas del ADR 0152 sin que nadie lo hubiera pedido.
+  valor las medidas del ADR 0152 sin que nadie lo hubiera pedido. Se volvió a
+  mirar al arreglar el canal de una pista mono, y sigue descartada: con una tarjeta
+  estéreo, la toma de «Mezcla» se grabaría con dos canales y al parar se volvería a
+  analizar solo el primero (`stopRecording` usa el índice 0 con la mezcla), no la
+  mezcla que se oía. Abrir de nuevo solo al pasar a un canal deja «Mezcla» igual.
 - **Mezclar a mano los dos canales con otra proporción**, o sumar en vez de
   promediar. La mezcla es la del analizador (la media), que es la de siempre.
 - **El canal por aparato**, guardado con cada tarjeta. Quien tiene una tarjeta de

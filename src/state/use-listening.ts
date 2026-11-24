@@ -429,6 +429,9 @@ export async function cambiarDeMicro(id: string | null): Promise<void> {
  * **Elige otro canal del aparato, y si está escuchando, lo cambia ya** (adr/0187).
  *
  * Sin volver a abrir el aparato: la entrada reconecta lo que entra en su cadena.
+ * **Salvo si se abrió con la mezcla y llegó en mono**: entonces el navegador ya
+ * ha mezclado los dos canales, y se abre de nuevo pidiéndolos, como al cambiar
+ * de micro (`cambiarEnCaliente`). Si no se puede, se reconecta la que hay.
  * **Durante una toma espera, como el micro**: el nivel de dos canales no se
  * parece, y el salto se transcribiría como un ataque que nadie tocó. Al acabar,
  * la entrada se vuelve a abrir con el canal nuevo (`cambiarEnCaliente`).
@@ -445,8 +448,21 @@ export async function cambiarDeCanal(canal: CanalDeEntrada): Promise<void> {
     cambiarAlAcabarLaToma();
     return;
   }
+  if (entrada.hayQueAbrirDeNuevoPara(canal)) {
+    await cambiarEnCaliente(
+      (nueva) => `Canal cambiado: ${NOMBRE_DEL_CANAL[canalDe(nueva, canal)]}.`,
+    );
+    if (entradaSonando !== entrada) {
+      return;
+    }
+  }
   entrada.elegirCanal(canal);
   acciones.anunciar(`Canal cambiado: ${NOMBRE_DEL_CANAL[entrada.canal]}.`);
+}
+
+/** El canal que se oye en `entrada`, o el pedido si no deja elegirlo. */
+function canalDe(entrada: AudioInput, pedido: CanalDeEntrada): CanalDeEntrada {
+  return conCanales(entrada) ? entrada.canal : pedido;
 }
 
 /**
@@ -499,7 +515,7 @@ function cambiarAlAcabarLaToma(): void {
  *
  * Usa la vuelta como el arranque: si se para a mitad, lo abierto aquí se suelta.
  */
-async function cambiarEnCaliente(frase: string): Promise<void> {
+async function cambiarEnCaliente(frase: string | ((nueva: AudioInput) => string)): Promise<void> {
   const vieja = entradaSonando;
   if (vieja === null || vieja.state !== 'running' || arrancandoEn === vuelta) {
     return;
@@ -555,7 +571,7 @@ async function cambiarEnCaliente(frase: string): Promise<void> {
       await motor?.start(abierta);
     }
     await vieja.stop();
-    contarComoQuedo(cayo, frase);
+    contarComoQuedo(cayo, typeof frase === 'string' ? frase : frase(abierta));
   } catch {
     /* v8 ignore next 3 -- si ya no es su vuelta, lo abierto lo soltó quien la cambió */
     if (vuelta !== mia) {
