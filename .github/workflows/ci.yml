@@ -147,6 +147,7 @@ jobs:
       # tablas; y la clave del rol con el que entra la aplicación.
       URL_DEL_DUENO: postgres://caos:solo-para-la-integracion@localhost:5432/caos
       POSTGRES_APP_PASSWORD: tambien-solo-para-la-integracion
+      POSTGRES_COPIAS_PASSWORD: la-de-las-copias-solo-para-la-integracion
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,11 +155,13 @@ jobs:
       - uses: ./.github/actions/preparar
 
       # Lo mismo que el contenedor de las migraciones (`Dockerfile`): migrar con
-      # el superusuario y dar de alta el rol que solo lee y escribe filas.
-      - name: Migrar y dar de alta el rol de la aplicación
+      # el superusuario y dar de alta el rol que solo lee y escribe filas. Y el de
+      # la copia diaria, que solo lee (`copia.yml`): así su guion corre contra un
+      # Postgres 17 en cada empujón, y no solo el día que se da de alta.
+      - name: Migrar y dar de alta los roles de la aplicación y de las copias
         env:
           DATABASE_URL: ${{ env.URL_DEL_DUENO }}
-        run: pnpm db:migrate && node scripts/rol-de-la-aplicacion.mjs
+        run: pnpm db:migrate && node scripts/rol-de-la-aplicacion.mjs && node scripts/rol-de-las-copias.mjs
 
       # Los ficheros que levantan base, los de reloj incluidos, uno cada vez:
       # comparten la base, y el `truncate` de uno vaciaría las filas de otro. El

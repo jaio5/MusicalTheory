@@ -227,15 +227,37 @@ Escrito el 24 de noviembre de 2026, **sin ejecutar contra Sentry**
   no cargó. <https://sentry.io/legal/dpa/> ·
   <https://docs.sentry.io/organization/data-storage-location/>
 
+### 9. Copias de seguridad de la base
+
+- **Para qué**: poder recuperar la base si se pierde o se destruye dentro del
+  proveedor (adr/0185). Es una medida del art. 32.1.c —restablecer la disponibilidad
+  y el acceso a los datos—, no un fin nuevo.
+- **Base**: la misma de cada dato copiado; para la copia en sí, obligación de
+  seguridad (art. 32) e interés legítimo en no perder las cuentas (art. 6.1.f).
+- **Datos**: **todo lo que guarda la base**, de los tratamientos 1 a 6, cifrado con
+  age antes de salir de GitHub Actions. Backblaze guarda un fichero que no puede
+  leer: la clave privada la tiene solo el titular.
+- **Plazo**: cada copia, 35 días bloqueada y uno o dos más hasta que la borra la
+  regla del bucket. **Una cuenta borrada sigue en las copias hasta 37 días** después
+  de borrarse; si se restaura una copia, las cuentas borradas después de ella se
+  vuelven a borrar a mano (`docs/DESPLIEGUE.md`, «Restaurar de verdad»). **[revisar]**:
+  si la política de privacidad tiene que decirlo y cómo (pregunta 21 de
+  `docs/LEGAL-PARA-REVISAR.md`).
+- **Destinatarios**: GitHub (ejecuta el volcado; ve los datos en claro mientras dura
+  el trabajo, en una máquina que se tira después) y Backblaze (guarda la copia
+  cifrada). Encargados los dos.
+
 ## Encargados, y su acuerdo
 
-| Quién                              | Para qué                        | Dónde                                    | Garantía de transferencia                                           | Acuerdo aceptado |
-| ---------------------------------- | ------------------------------- | ---------------------------------------- | ------------------------------------------------------------------- | ---------------- |
-| `TITULAR_ALOJAMIENTO`              | Servidor y registros de acceso  | **[completar]**                          | **[completar]**                                                     | **[completar]**  |
-| Base de datos                      | Postgres                        | **[completar]**                          | **[completar]**                                                     | **[completar]**  |
-| Resend, Inc.                       | Correo de confirmar y recuperar | EE. UU.                                  | Marco de Privacidad (activo)                                        | **[completar]**  |
-| Anthropic u OpenAI                 | La IA, el que esté configurado  | Irlanda, y EE. UU.                       | Cláusulas contractuales tipo                                        | **[completar]**  |
-| Functional Software, Inc. (Sentry) | Avisos de fallos, si hay DSN    | Eventos en Fráncfort; la cuenta, EE. UU. | Marco de Privacidad (sin comprobar en el registro) y cláusulas tipo | **[completar]**  |
+| Quién                              | Para qué                         | Dónde                                                 | Garantía de transferencia                                                     | Acuerdo aceptado |
+| ---------------------------------- | -------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------- |
+| `TITULAR_ALOJAMIENTO`              | Servidor y registros de acceso   | **[completar]**                                       | **[completar]**                                                               | **[completar]**  |
+| Base de datos                      | Postgres                         | **[completar]**                                       | **[completar]**                                                               | **[completar]**  |
+| Resend, Inc.                       | Correo de confirmar y recuperar  | EE. UU.                                               | Marco de Privacidad (activo)                                                  | **[completar]**  |
+| Anthropic u OpenAI                 | La IA, el que esté configurado   | Irlanda, y EE. UU.                                    | Cláusulas contractuales tipo                                                  | **[completar]**  |
+| Functional Software, Inc. (Sentry) | Avisos de fallos, si hay DSN     | Eventos en Fráncfort; la cuenta, EE. UU.              | Marco de Privacidad (sin comprobar en el registro) y cláusulas tipo           | **[completar]**  |
+| Backblaze, Inc.                    | Copia diaria de la base, cifrada | Ámsterdam (región EU Central); la empresa, en EE. UU. | Marco de Privacidad, según su aviso de privacidad; su DPA trae cláusulas tipo | **[completar]**  |
+| GitHub, Inc.                       | Ejecutar el volcado cada noche   | EE. UU.                                               | **[completar]**                                                               | **[completar]**  |
 
 Sobre los de la tabla, del registro oficial del Marco el 15 de octubre de 2026:
 **Vercel Inc.** está activo; **Neon Inc.** aparece **inactivo** («Inactive – Lapse»),
@@ -254,5 +276,9 @@ Las que tiene el código, para la columna de medidas del registro:
 - Todo escucha en `127.0.0.1` y la aplicación entra en Postgres con un usuario sin
   permisos de dueño (adr/0055, adr/0117).
 - La exportación de datos no incluye secretos (`server/mis-datos.ts`).
-- **[completar]**: copias de seguridad de la base, quién tiene acceso, y qué se hace
-  ante una brecha (notificar a la AEPD en 72 horas, art. 33).
+- Copia diaria de la base, cifrada con age antes de salir, en un bucket donde 35
+  días no se puede borrar, con una clave de subir que no puede ni leer ni borrar y
+  un rol de base que solo lee; restaurada de prueba cada noche y una vez al mes
+  con la clave privada, que solo tiene el titular (adr/0185).
+- **[completar]**: quién tiene acceso, y qué se hace ante una brecha (notificar a
+  la AEPD en 72 horas, art. 33).

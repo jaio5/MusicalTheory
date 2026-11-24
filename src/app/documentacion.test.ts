@@ -33,7 +33,7 @@ function leer(ruta: string): string {
   return readFileSync(resolve(RAIZ, ruta), 'utf8');
 }
 
-/** Los números hasta ciento ochenta y cuatro, como los escribe esta casa: con letra. */
+/** Los números hasta ciento ochenta y cinco, como los escribe esta casa: con letra. */
 const EN_LETRA: Readonly<Record<number, string>> = {
   13: 'trece',
   14: 'catorce',
@@ -196,6 +196,7 @@ const EN_LETRA: Readonly<Record<number, string>> = {
   182: 'ciento ochenta y dos',
   183: 'ciento ochenta y tres',
   184: 'ciento ochenta y cuatro',
+  185: 'ciento ochenta y cinco',
 };
 
 describe('lo que la documentación cuenta', () => {

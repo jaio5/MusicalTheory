@@ -112,6 +112,8 @@ así no pide pasarela.
      una cadena con _pooler_, esa es la de la aplicación.
    - **El Postgres de `compose.yml`** en un servidor propio. _Probado en casa_ (1 de
      agosto de 2026), nunca en un servidor público.
+   - **Y sus copias**, antes de que entre la primera cuenta: «Copias de la base», más
+     abajo. _Ensayadas en casa; contra Neon y Backblaze, no._
 4. **Las migraciones, antes de arrancar la versión nueva**:
    `DATABASE_URL=… pnpm db:migrate` desde tu equipo, o el contenedor `migraciones` de
    compose. _Las diez (0000 a 0009) las aplica a un Postgres 17 de verdad el trabajo
@@ -855,6 +857,175 @@ se puede recuperar la contraseña.
 **El flujo está probado contra Postgres** (25 de agosto de 2026). Lo que sigue sin
 probarse es que un proveedor de envío de verdad conteste lo que se espera.
 
+## Copias de la base
+
+Dos capas ([adr/0185](./adr/0185-la-copia-diaria-va-cifrada-a-backblaze-en-la-ue-y-no-se-puede-borrar.md)):
+
+- **El PITR de Neon**, para volver a un momento de hace poco —una migración o un
+  borrado que salió mal—. La ventana depende del plan de Neon; se mira al contratar.
+- **Una copia diaria propia, fuera de Neon**, para lo que pasa dentro de Neon: el
+  proyecto borrado, la cuenta cerrada, alguien con la clave del dueño. Va cifrada a
+  Backblaze B2 en su región de la UE, a un bucket donde durante treinta y cinco días
+  **no se puede borrar**, ni siquiera con la clave que la sube.
+
+### Cómo es la copia diaria
+
+`.github/workflows/copia.yml` corre cada noche a las 03:17 UTC `scripts/copia.sh`, que:
+
+1. Abre una transacción de solo lectura en la base, **cuenta las filas de cada tabla**
+   y, con la misma foto (`pg_export_snapshot`), hace el `pg_dump` en formato _custom_
+   de los esquemas `public` y `drizzle`. Los recuentos son los del volcado exactamente.
+2. **Lo restaura en un Postgres vacío del propio trabajo** y compara los recuentos. Si
+   no cuadran, para ahí.
+3. Cifra el volcado y sus recuentos con **age**, para las claves públicas de
+   `COPIAS_AGE_DESTINATARIOS`.
+4. Lo sube a `diaria/caos-AAAA-MM-DDTHHMMSSZ.tar.age` por la API S3 de B2, con `curl`
+   firmando y `Content-MD5`.
+
+Si un paso falla, el flujo falla y GitHub manda un correo **a quien tocó por última
+vez la línea del `cron`**. Lo que escribe al registro empieza por `copias-` y no lleva
+cifras de ninguna tabla: el registro de un repositorio público lo lee cualquiera.
+
+Lo que necesita para correr en casa: Node, `curl`, **age** —un binario solo, de
+<https://github.com/FiloSottile/age/releases>; el flujo usa la v1.3.2— y los clientes
+de Postgres 17 o Docker, que pone los de la imagen de `compose.yml`. No van como
+dependencias del proyecto.
+
+**Ensayado en casa el 24 de noviembre de 2026**, con tres Postgres 17 de la imagen de
+`compose.yml` en Docker, de usar y tirar (origen, comprobación y destino), y no con la
+base de `pnpm docker:up`, para no tocar sus datos:
+
+- Las catorce migraciones, `caos_app`, `caos_copias` y cinco mil y pico cuentas. Con
+  `caos_copias`, `INSERT`, `DELETE`, `UPDATE` y `CREATE TABLE` dan «permission denied»
+  también en una transacción que se declara de escritura.
+- `pnpm copia --sin-subir` con la contraseña del rol llena de `@`, `%`, `/` y
+  espacios: vuelca, restaura en la base de comprobación y las 22 tablas cuadran,
+  también con otro proceso escribiendo en la base mientras tanto (la copia dice lo
+  que había al empezar; la base siguió creciendo).
+- `pnpm copia:restaurar` de esa copia con la clave privada: descifra, restaura en una
+  base que crea y cuadran tablas y filas. Se niega a restaurar en una base con tablas,
+  con otra clave, con un byte cambiado en la copia y con la clave privada legible por
+  otros usuarios. `pnpm copia` se niega con una clave privada en
+  `COPIAS_AGE_DESTINATARIOS` (sin enseñarla), con la cadena del _pooler_ y con un
+  parámetro de la cadena que no sabe pasar.
+- La subida, el listado y la bajada **contra un almacén S3 local** (versitygw), con
+  dos claves públicas a la vez y un secreto con `/`, `+` y `"`: sube, `--ultima`
+  encuentra la última y la restaura cualquiera de las dos privadas. Con el secreto
+  mal, el flujo falla y el registro dice el código del error, sin el identificador de
+  la clave.
+
+Contra Backblaze, contra Neon y en GitHub Actions **no se ha ejecutado**
+([PARA-PUBLICAR.md](./PARA-PUBLICAR.md#lo-que-exige-publicar-y-hoy-no-existe)).
+
+### Ponerla en marcha, una vez
+
+Nada de esto está hecho. Los nombres son los que esperan los guiones.
+
+1. **Dos parejas de claves age**, en el equipo del titular:
+
+   ```bash
+   age-keygen -o ~/claves/caos-copias.txt && chmod 600 ~/claves/caos-copias.txt
+   age-keygen -o caos-copias-de-reserva.txt   # a papel o a un USB, y se borra de aquí
+   ```
+
+   Las dos públicas (`age1…`, la línea `Public key`) van a `COPIAS_AGE_DESTINATARIOS`,
+   separadas por un espacio. **Las privadas no van ni a GitHub ni al servidor ni a un
+   gestor compartido**: una copia que se descifra con una clave que tiene GitHub no
+   protege de quien entre en GitHub. Dos, porque perder la única es perder todas las
+   copias.
+
+2. **El rol de las copias**, con la cadena del dueño de la base (la de migrar):
+
+   ```bash
+   DATABASE_URL='postgres://dueño:…@ep-….eu-central-1.aws.neon.tech/neondb?sslmode=verify-full' \
+   POSTGRES_COPIAS_PASSWORD="$(openssl rand -hex 24)" pnpm copias:rol
+   ```
+
+   Crea `caos_copias`: entra, ve `public` y `drizzle` y hace `SELECT` en sus tablas y
+   secuencias; cada sesión suya empieza en solo lectura y no abre más de tres
+   conexiones. Idempotente: se vuelve a correr si una migración trae un esquema nuevo
+   (las tablas nuevas de los de siempre las recibe solas). La cadena de la copia es la
+   **directa** —la máquina sin `-pooler`—, con ese rol y esa contraseña: el guion se
+   niega con la del _pooler_, que reparte la transacción entre conexiones. **El
+   proyecto de Neon, en Postgres 17**: un `pg_dump` 17 no vuelca una base 18.
+
+3. **Backblaze B2**:
+   - La cuenta, con la región **EU Central** al registrarse: la región es de la cuenta,
+     se elige al crearla y no se cambia. Está en Ámsterdam.
+   - Un bucket privado, con **Object Lock** activado al crearlo (la retención por
+     defecto solo se puede poner si se activó al crear) y la retención por defecto en
+     **_Compliance_, 35 días**. En _compliance_ nadie la quita antes de tiempo, ni el
+     titular.
+   - Una regla de ciclo de vida que oculte cada fichero a los 36 días de subirlo y lo
+     borre un día después: sin ella las copias se quedan para siempre. Antes de los 35
+     días el bloqueo no deja borrarlas aunque la regla lo intente.
+   - **Dos claves de aplicación, limitadas a ese bucket**, con la CLI `b2` (en la
+     consola, los tipos «Read Only» y «Write Only» no dicen qué capacidades llevan):
+
+     ```bash
+     b2 key create --bucket caos-copias caos-copias-escribir writeFiles
+     b2 key create --bucket caos-copias caos-copias-leer listFiles,readFiles,readFileRetentions
+     ```
+
+     La de escribir va a GitHub; la de leer, con la privada de age. **Ninguna lleva
+     `deleteFiles`, `writeFileRetentions` ni `bypassGovernance`.** Con `writeFiles`
+     se puede «borrar por nombre», que en B2 oculta el fichero sin quitarlo: se
+     recupera quitando la marca. El endpoint es el que dice la página del bucket,
+     `https://s3.eu-central-003.backblazeb2.com` o el que toque.
+
+4. **GitHub**, en Settings del repositorio:
+   - Un entorno `copias`, con «Deployment branches» solo en `main`: un flujo lanzado
+     desde otra rama no ve sus secretos.
+   - En el entorno, los secretos `COPIAS_DATABASE_URL` (la directa de `caos_copias`),
+     `COPIAS_S3_CLAVE_ID` y `COPIAS_S3_CLAVE` (la de escribir), y las variables
+     `COPIAS_S3_ENDPOINT`, `COPIAS_S3_BUCKET` y `COPIAS_AGE_DESTINATARIOS`.
+   - En las variables **del repositorio**, no del entorno, `COPIAS_ACTIVAS=si`: la
+     condición de un trabajo se mira antes de entrar en su entorno. Sin ella la copia
+     programada no corre, para que antes de publicar no falle cada noche.
+
+5. **Lanzarla a mano** (Actions → Copia de la base → Run workflow) y hacer con esa
+   copia la primera restauración de prueba, la de abajo.
+
+### La restauración de prueba, una vez al mes
+
+Lo que no se ha restaurado no es una copia. El primer día laborable de cada mes, en el
+equipo del titular, con la clave de leer de B2 y la privada de age:
+
+```bash
+pnpm docker:db    # un Postgres en casa
+export COPIAS_S3_ENDPOINT=https://s3.eu-central-003.backblazeb2.com COPIAS_S3_BUCKET=caos-copias
+export COPIAS_S3_CLAVE_ID=… COPIAS_S3_CLAVE=…   # la de leer
+COPIAS_DESTINO_URL="postgres://caos:<POSTGRES_PASSWORD del .env>@localhost:5432/caos_restaurada_$(date +%Y%m)" \
+  pnpm copia:restaurar --identidad ~/claves/caos-copias.txt --ultima --crear-base
+```
+
+Lo que hay que mirar:
+
+- **La fecha de la última copia es de anoche.** Si es más vieja, el flujo está
+  apagado: GitHub apaga solo los programados de un repositorio público tras sesenta
+  días sin actividad, sin fallo y sin correo. Se vuelve a encender en Actions.
+- **Que diga que está bloqueada**, en modo `COMPLIANCE` y hasta dentro de unos 35
+  días. Si dice que no lo sabe, se mira en la consola de B2.
+- **Que las tablas y las filas cuadren.** Lo comprueba el guion, y sale con error si
+  no.
+- **Que se puede entrar**: `DATABASE_URL` apuntando a la base restaurada y `pnpm dev`,
+  y entrar con una cuenta propia.
+- Cada seis meses, **lo mismo con la clave de reserva**.
+
+Después, la base restaurada se borra
+(`docker compose exec db dropdb -U caos caos_restaurada_AAAAMM`): lleva las cuentas de
+todo el mundo.
+
+### Restaurar de verdad
+
+Primero el PITR de Neon, si llega. Si no, la copia: una base vacía en Neon (un
+`CREATE DATABASE` en una rama, o un proyecto nuevo en Fráncfort, en Postgres 17),
+`pnpm copia:restaurar` con su cadena de dueño en `COPIAS_DESTINO_URL`, después
+`scripts/rol-de-la-aplicacion.mjs` y `pnpm copias:rol` contra ella, y `DATABASE_URL`
+de Vercel a la nueva. **Lo que se borró después de la copia vuelve con ella**: las
+cuentas que pidieron borrarse entre la copia y la restauración se vuelven a borrar a
+mano.
+
 ## Seguridad del servidor
 
 Lo que un VPS pide además de la aplicación. Nada de esto se ha hecho en un servidor
@@ -907,11 +1078,11 @@ migraciones van por drizzle-kit, que no pasa por ahí: a una base gestionada,
 con `sslmode=verify-full` escrito en la cadena.
 
 **Copias de Postgres**: programadas, cifradas y fuera del servidor, o no son
-copias. Un `pg_dump` diario por cron —`docker compose exec -T db pg_dump -U caos
--Fc caos`—, cifrado antes de salir (`age` o `gpg` con una clave que **no** vive en
-el servidor) y subido a otro proveedor. Lo que no se ha restaurado no es una copia:
-una vez al mes, `pg_restore` en una base vacía y entrar con una cuenta de prueba.
-Una base gestionada trae las suyas; aun así, una exportación propia fuera de ella.
+copias. Las de la base de producción las hace GitHub Actions cada noche y no el
+servidor («Copias de la base», arriba). En un VPS, donde el 5432 no se abre fuera,
+GitHub no llega a la base: el mismo `pnpm copia`, desde un cron del propio servidor
+y con las mismas variables, sin la clave privada, que no vive ahí. _Sin probar en
+un servidor._
 
 **Rotar `AUTH_SECRET`**, si se filtra o al irse alguien con acceso. Se cambia en el
 fichero de variables y se reinicia. Lo que pasa: **todas las sesiones se cierran**

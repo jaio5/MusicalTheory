@@ -36,7 +36,10 @@
     "medir:tomas": "node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts",
     "repaso:huellas": "node --import ./scripts/alias-de-src.ts scripts/huellas-del-repaso.ts",
     "listo": "node --import ./scripts/alias-de-src.ts scripts/listo.ts",
-    "humo": "node scripts/humo-publicada.ts"
+    "humo": "node scripts/humo-publicada.ts",
+    "copia": "bash scripts/copia.sh",
+    "copia:restaurar": "bash scripts/restaurar-copia.sh",
+    "copias:rol": "node scripts/rol-de-las-copias.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

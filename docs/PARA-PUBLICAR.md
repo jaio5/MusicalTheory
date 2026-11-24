@@ -332,6 +332,26 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
   30-10-2026, sin haber comprado nada. **Falta también la dirección**: el
   instalador de verdad sale el día que la web tenga la suya.
 
+- **La copia diaria de la base está escrita y ensayada en casa, y nunca ha corrido
+  contra el servicio real**
+  ([adr/0185](./adr/0185-la-copia-diaria-va-cifrada-a-backblaze-en-la-ue-y-no-se-puede-borrar.md),
+  [DESPLIEGUE.md](./DESPLIEGUE.md#copias-de-la-base)). Lo ensayado el 24-11-2026 es
+  volcar, restaurar, cifrar, subir, listar y bajar contra Postgres 17 en Docker y un
+  almacén S3 local. **Sin ejecutar**, y hay que mirarlo el primer día:
+  - **Contra Backblaze B2**: que una clave con solo `writeFiles` suba por la API S3
+    (si pide además `listBuckets`, se le da; nunca `deleteFiles`); que la retención
+    por defecto del bucket se aplique a lo subido por S3 sin cabeceras de bloqueo
+    —la documentación de B2 lo dice de lo «subido o copiado» en general, y su
+    ejemplo de S3 las pone a mano—; que con la clave de leer la bajada traiga
+    `x-amz-object-lock-mode`; que la de escribir **no** pueda borrar una versión; las
+    órdenes `b2 key create` tal como están escritas; y la regla de ciclo de vida.
+  - **Contra Neon**: la cadena directa con `sslmode=verify-full` y
+    `sslrootcert=system` desde la imagen de Postgres; que el dueño de Neon pueda
+    dar los permisos de `pnpm copias:rol`, y `CREATE DATABASE` para restaurar.
+  - **En GitHub Actions**: el flujo entero, el entorno `copias` limitado a `main`,
+    `COPIAS_ACTIVAS` en la condición del trabajo y el correo cuando falla.
+  - **Falta decir en la política de privacidad** que las cuentas borradas siguen en
+    las copias hasta 37 días ([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md#3-acuerdos-de-tratamiento-y-transferencias)).
 - **«Descargar mis datos» (`/cuenta#privacidad`) cubre lo que hay en la base**
   ([adr/0139](./adr/0139-descargar-mis-datos.md)); lo que vive solo en el navegador
   no sale de él.

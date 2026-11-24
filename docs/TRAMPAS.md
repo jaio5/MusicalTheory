@@ -387,6 +387,17 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   TLS necesita `sslmode=disable`** dicho a propósito; solo lo local va sin TLS solo.
 - **Las imágenes van con digest y las acciones del CI con su commit**; las sube
   Dependabot. No pongas `:latest` ni una etiqueta móvil.
+- **Las de `copia.yml` no las sube Dependabot**: ni la imagen de Postgres —que tiene
+  que ser la de `compose.yml`, y lo vigila `src/app/copias.test.ts`— ni age, que va
+  por versión y huella y se sube a mano (adr/0185).
+- **La copia va por la cadena directa de Neon, no por el _pooler_**: los recuentos y
+  el `pg_dump` comparten una transacción, y el _pooler_ la reparte. El guion se niega.
+- **Restaurar un volcado de `-n public` choca con el `public` que ya trae toda base
+  nueva**, y con `--exit-on-error` para ahí. `copias_pg_restore` lo quita de la lista
+  de lo que se restaura (`scripts/copias-comun.sh`).
+- **GitHub apaga solo un flujo programado** tras sesenta días sin actividad en un
+  repositorio público, sin fallo y sin correo. La prueba mensual de las copias mira
+  la fecha de la última por eso (`docs/DESPLIEGUE.md`).
 
 ## Aprender y el recorrido
 
