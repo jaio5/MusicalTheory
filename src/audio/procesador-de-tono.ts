@@ -101,6 +101,27 @@ export function crearAnalisisDelWorklet(
   const anillo = new Float32Array(frameSize);
   const bloque = new Float32Array(frameSize);
   const mensaje = new Float64Array(7);
+  /**
+   * **Los búferes del detector, reservados aquí y no en el primer análisis.** El
+   * detector los crea la primera vez que los necesita, y esa primera vez caería
+   * en `process()`. Se le pasa un seno con umbrales a cero para que llegue hasta
+   * la correlación y los reserve todos; lo que contesta se tira. Se repite al
+   * cambiar de umbrales, porque el rango de frecuencias cambia el tamaño.
+   */
+  const descarte = { frequency: 0, clarity: 0, rms: 0 };
+  function calentar(minFrequency: number, maxFrequency: number): void {
+    for (let i = 0; i < frameSize; i += 1) {
+      bloque[i] = Math.sin((2 * Math.PI * 220 * i) / sampleRate);
+    }
+    detector.detectar(
+      bloque,
+      { sampleRate, minFrequency, maxFrequency, rmsThreshold: 0, clarityThreshold: 0 },
+      descarte,
+    );
+    bloque.fill(0);
+  }
+  calentar(opciones.minFrequency, opciones.maxFrequency);
+
   let escrito = 0;
   let desdeElUltimo = 0;
   let pico = 0;
@@ -169,6 +190,7 @@ export function crearAnalisisDelWorklet(
   function ordenar(orden: OrdenAlProcesador): void {
     if (orden.tipo === 'opciones') {
       seguidor = crearSeguidor(detector, orden.opciones, ahoraMs());
+      calentar(orden.opciones.minFrequency, orden.opciones.maxFrequency);
       cada = Math.max(1, Math.round((sampleRate * orden.opciones.analysisIntervalMs) / 1000));
       return;
     }

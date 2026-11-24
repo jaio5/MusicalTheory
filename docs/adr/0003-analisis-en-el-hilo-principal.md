@@ -1,6 +1,11 @@
 # ADR 0003 — El análisis de tono corre en el hilo principal, no en un AudioWorklet
 
-Fecha: 2026-07-28 · Estado: aceptada · Revisa: [ADR 0002](./0002-deteccion-de-tono-propia.md)
+> **Sustituido en parte por [ADR 0186](./0186-el-tono-se-calcula-en-el-worklet.md)
+> (2026-11-24):** el tono se calcula en un `AudioWorklet`, con el mismo código
+> llevado como texto, y aquí solo queda como respaldo. Los acordes siguen en el
+> hilo principal, leyendo la FFT del analizador, como se decide abajo.
+
+Fecha: 2026-07-28 · Estado: sustituida en parte por ADR 0186 · Revisa: [ADR 0002](./0002-deteccion-de-tono-propia.md)
 
 > Medido el 29 de julio de 2026, ya con el segundo motor de
 > [ADR 0004](./0004-reconocimiento-de-acordes-por-croma.md) sumando carga. El

@@ -1,5 +1,9 @@
 # ADR 0157 — El escritorio captura el sonido y la web sigue siendo la misma
 
+> **Revisado en parte por [ADR 0187](./0187-el-canal-de-la-tarjeta-y-su-nivel.md)
+> (2026-11-24):** la entrada del navegador ya no vale cero de latencia; dice la que
+> da Chromium (la de la pista y `baseLatency`), y la toma la descuenta igual.
+
 Fecha: 2026-10-30 · Estado: aceptada · Amplía:
 [ADR 0079](./0079-el-marco-se-monta-una-vez-y-el-micro-sobrevive-a-navegar.md) (el micrófono es uno: ahora hay dos
 maneras de abrirlo, y se elige en un solo sitio) y

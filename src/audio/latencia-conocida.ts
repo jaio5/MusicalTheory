@@ -1,15 +1,16 @@
 /**
  * Una entrada que **sabe cuánto tarda el sonido en llegarle**.
  *
- * El navegador no lo dice de forma fiable, y por eso la toma con claqueta no lo
- * descontaba (adr/0072): lo tocado en el compás uno llegaba al análisis unos
- * milisegundos después y se apuntaba así. La entrada de escritorio sí lo sabe
- * —`cpal` da el instante de captura de cada bloque—, y lo que se sabe se
- * descuenta.
+ * La toma con claqueta no lo descontaba (adr/0072): lo tocado en el compás uno
+ * llegaba al análisis unos milisegundos después y se apuntaba así. La entrada de
+ * escritorio lo sabe —`cpal` da el instante de captura de cada bloque— (adr/0157),
+ * y la del navegador dice lo que da el navegador: la latencia de la pista y la del
+ * contexto (adr/0187). Lo que se sabe se descuenta.
  *
  * **Puerto aparte y no un campo de `AudioInput`**, por lo mismo que `recorder.ts`
- * y `stream-source.ts`: la entrada del navegador no lo sabe, y meterlo en la
- * interfaz grande obligaría a todas a inventarse un número.
+ * y `stream-source.ts`: no todas lo saben —un navegador que no da nada, los dobles
+ * de los tests—, y meterlo en la interfaz grande obligaría a todas a inventarse un
+ * número.
  */
 export interface LatenciaConocida {
   /** Milisegundos desde que el sonido entra en el aparato hasta el análisis, o nulo. */

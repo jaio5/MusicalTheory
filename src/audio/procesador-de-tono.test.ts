@@ -112,6 +112,31 @@ describe('el análisis del worklet', () => {
     expect(worklet.mensaje).toBe(antes);
   });
 
+  it('los búferes se reservan al crearlo y al cambiar de umbrales, no al analizar', () => {
+    // Si el detector creara uno en el primer análisis, caería en `process()`.
+    const worklet = analisis();
+    worklet.ordenar({
+      tipo: 'opciones',
+      opciones: { ...DEFAULT_PITCH_ENGINE_OPTIONS, minFrequency: 40 },
+    });
+    const bloques = Array.from({ length: 75 }, (_, k) => la(k * 128, 128));
+    const reales = [globalThis.Float32Array, globalThis.Float64Array] as const;
+    const prohibido = () => {
+      throw new Error('un búfer nuevo mientras suena');
+    };
+    try {
+      globalThis.Float32Array = prohibido as unknown as Float32ArrayConstructor;
+      globalThis.Float64Array = prohibido as unknown as Float64ArrayConstructor;
+      for (const bloque of bloques) {
+        worklet.empujar(bloque, undefined);
+      }
+    } finally {
+      [globalThis.Float32Array, globalThis.Float64Array] = reales;
+    }
+
+    expect(worklet.mensaje[MENSAJE.frecuencia]).toBeCloseTo(110, 0);
+  });
+
   it('otros umbrales y otra cadencia, si el motor los pide', () => {
     const worklet = analisis();
     worklet.ordenar({

@@ -314,6 +314,18 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
 
 ## Lo que exige publicar y hoy no existe
 
+- **El tono en el worklet, medido solo en un equipo de sobremesa**
+  ([adr/0186](./adr/0186-el-tono-se-calcula-en-el-worklet.md)). Cada análisis cae
+  entero en un bloque de 128 y allí ocupa 1,19 ms de los 2,9 que tiene; en un móvil
+  de gama media, cinco a diez veces más lento, no cabría. **Falta medirlo en un
+  teléfono de verdad** con la consola remota de Chromium, mirando si el contexto
+  avisa de cortes y si llegan los veinte mensajes por segundo. Si no cabe, el
+  remedio es repartir la autocorrelación entre bloques, que cambia la forma del
+  detector y pide volver a pasar la prueba de equivalencia.
+- **La latencia de la web, la que dice el navegador y sin contrastar**
+  ([adr/0187](./adr/0187-el-canal-de-la-tarjeta-y-su-nivel.md)). Se descuenta lo que
+  da Chromium (la pista y `baseLatency`: 21,6 ms en el micro falso), pero nadie ha
+  medido con una guitarra de verdad si eso es lo que tarda.
 - **El programa de escritorio tiene instalador y está sin firmar**
   ([adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md),
   [DESPLIEGUE.md](./DESPLIEGUE.md#el-escritorio-una-ventana-sobre-la-web-publicada)).

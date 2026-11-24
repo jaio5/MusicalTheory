@@ -66,7 +66,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                                 |
 | Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/Ideas.tsx`, `app/api/salidas`             |
-| Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `chroma.ts` (`leerEspectro`, 0107)                                         |
+| Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `procesador-de-tono.ts` (0186), `chroma.ts` (`leerEspectro`, 0107)         |
 | Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                                   |
 | La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`                      |
 | Lo que /componer pide al abrir, y lo diferido          | `app/screens/componer/diferidos.tsx` (0058)                                                            |
@@ -89,25 +89,25 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 
 Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqué.**
 
-| Fichero                        | Contesta                                                                |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests            |
-| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»              |
-| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces         |
-| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular               |
-| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico               |
-| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen          |
-| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                           |
-| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                  |
-| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                |
-| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API               |
-| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar     |
-| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                  |
-| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar   |
-| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún        |
-| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron        |
-| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                 |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento ochenta y cinco |
+| Fichero                        | Contesta                                                               |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests           |
+| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»             |
+| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces        |
+| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular              |
+| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico              |
+| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen         |
+| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                          |
+| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                 |
+| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti               |
+| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API              |
+| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar    |
+| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                 |
+| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar  |
+| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún       |
+| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron       |
+| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van ciento ochenta y ocho |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 

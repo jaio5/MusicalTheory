@@ -110,5 +110,6 @@ export interface AudioInput {
 // Lo implementan dos: `web-audio-input.ts`, sobre getUserMedia, con
 // echoCancellation, noiseSuppression y autoGainControl desactivados, y
 // `native-audio-input.ts`, con el sonido que captura el programa de escritorio
-// (adr/0157). Las dos montan la misma cadena (`cadena-de-analisis.ts`). El porqué
-// de cada parámetro está en docs/AUDIO-PITCH.md.
+// (adr/0157). Las dos montan la misma cadena (`cadena-de-analisis.ts`) y el tono
+// en su worklet (`tono-en-el-worklet.ts`, adr/0186). El porqué de cada parámetro
+// está en docs/AUDIO-PITCH.md.

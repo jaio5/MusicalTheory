@@ -88,6 +88,12 @@ Las tres están pensadas para videollamadas y las tres estropean el análisis:
   señal con un umbral de RMS, un control de ganancia automático hace que ese
   umbral no signifique nada: el ruido de fondo acaba subiendo hasta cruzarlo.
 
+Con un canal elegido («Canal 1» o «Canal 2», en la lista del micro) se pide además
+`channelCount: { ideal: 2 }` y solo ese canal llega a la cadena; con «Mezcla», que es
+lo de siempre, no se pide nada más y el analizador mezcla lo que llegue
+([adr/0187](./adr/0187-el-canal-de-la-tarjeta-y-su-nivel.md)). El contexto se abre
+con `latencyHint: 'interactive'`.
+
 Y con `deviceId: { exact }` cuando hay un micrófono elegido
 (`state/microfono.ts`). Exacto y no preferido a propósito: con `ideal`, un
 aparato que no está se sustituye en silencio por otro, y la aplicación no podría
@@ -120,24 +126,49 @@ por su cuenta.
 
 ## Dónde vive el cálculo
 
-**Ahora mismo, en el hilo principal, fuera del ciclo de render.** El bucle es un
-`setInterval` dentro de `AutocorrelationPitchEngine`, no un
-`requestAnimationFrame`: así el análisis no depende de que React pinte, y
-seguir renderizando no cambia la cadencia.
+**En el hilo del audio, en un `AudioWorklet`**
+([adr/0186](./adr/0186-el-tono-se-calcula-en-el-worklet.md)). El procesador
+(`audio/procesador-de-tono.ts`) cuelga del segundo paso bajo de la cadena —oye lo
+mismo que el analizador— y junta las muestras en un anillo de 2048. Cada 2400
+muestras a 48 kHz (2205 a 44,1) copia las últimas 2048 en orden y las pasa por el
+detector: el mismo bloque que da `getFloatTimeDomainData`. Al hilo principal manda
+un mensaje por análisis, veinte por segundo, con la nota, la claridad, los dos
+niveles, el pico del medidor y el reloj, siempre en el mismo `Float64Array`. En
+`process()` no se crea ningún objeto.
 
-El coste real es menor de lo que parece. No son 2048 × 2048 comparaciones: la
-búsqueda está acotada al rango de la guitarra, así que los desplazamientos van
-de 34 a 686 muestras a 48 kHz. Eso son unos **1,2 millones de multiplicaciones
-por análisis** y unos 23 millones por segundo, que en JavaScript moderno se
-resuelven en un par de milisegundos de cada ventana de 50.
+**El código del worklet es el mismo que el del hilo principal.** Las tres funciones
+que deciden —el detector (`crearDetectorDeTono`), el seguidor con los umbrales y la
+histéresis (`seguidor-de-tono.ts`) y el anillo— van al worklet como texto, con
+`toString()`, en un `blob:` que la CSP admite. Por eso **no pueden nombrar nada de
+fuera de ellas**, y por eso dicen lo mismo que el motor de antes número a número:
+lo comprueba `tono-en-el-worklet.equivalencia.test.ts` con seis señales y, fuera de
+la suite, las 180 tomas de punteo de GuitarSet (109 596 análisis, ninguno
+distinto).
 
-La energía acumulada del bloque se calcula una sola vez y sirve para normalizar
-todos los desplazamientos, que es lo que evita recorrer el bloque otra vez por
-cada uno.
+**Sin `AudioWorklet`, el respaldo es el motor de siempre**: un `setInterval` en
+`AutocorrelationPitchEngine` que lee el analizador y decide con el mismo seguidor.
+La consola lo dice con `audio-worklet:`.
 
-Llevarlo a un `AudioWorklet` sigue siendo la salida si esto se queda corto
-cuando haya rueda de quintas y mástil animándose a la vez. Por qué no se ha
-hecho ya está en [adr/0003](./adr/0003-analisis-en-el-hilo-principal.md).
+El coste es menor de lo que parece. No son 2048 × 2048 comparaciones: la búsqueda
+está acotada al rango de la guitarra, así que los desplazamientos van de 34 a 686
+muestras a 48 kHz, unos **1,2 millones de multiplicaciones por análisis**. La
+energía acumulada del bloque se calcula una sola vez y sirve para normalizar todos
+los desplazamientos.
+
+| Medido el 24-11-2026 (adr/0186)                       | Con worklet | Sin worklet |
+| ----------------------------------------------------- | ----------- | ----------- |
+| JavaScript en el hilo principal, `/afinar` escuchando | 14,9 ms/s   | 30,7 ms/s   |
+| Todo el hilo principal                                | 75,7 ms/s   | 87,6 ms/s   |
+| Un análisis en el hilo del audio                      | 1,19 ms     | —           |
+
+Chromium sin ventana en un equipo de sobremesa, tres medidas de 20 s de cada. **Un
+análisis cae entero en un bloque de 128**, y a 44,1 kHz ese bloque tiene 2,9 ms:
+en este equipo sobra, y en un móvil lento está sin medir
+([PARA-PUBLICAR.md](./PARA-PUBLICAR.md)).
+
+Los acordes no se han movido: el analizador de 8192 calcula la FFT en el hilo del
+navegador y el croma la lee diez veces por segundo en el principal, que cuesta
+treinta veces menos que el tono ([adr/0003](./adr/0003-analisis-en-el-hilo-principal.md)).
 
 ## Dos pasadas: mientras suena y al parar
 
@@ -293,10 +324,13 @@ uno de verdad —pero no se ha medido con uno de verdad—.
 
 **Lo que no aguanta:** no hay tresillos ni ligaduras en la partitura, así que un
 tresillo cae en la semicorchea más cercana y una nota de más de cuatro pulsos sale
-partida en dos iguales; y con la entrada del navegador la latencia del micro no
-se descuenta, porque el navegador no la da de forma fiable. **Con la de escritorio
-sí**: se sabe, y el compás uno se corre esos milisegundos
-(`state/use-tocar-y-apuntar.ts`, `audio/latencia-conocida.ts`, adr/0157).
+partida en dos iguales. **La latencia de la entrada se descuenta**: el compás uno
+se corre lo que tarda el sonido en llegar al análisis
+(`state/use-tocar-y-apuntar.ts`, `audio/latencia-conocida.ts`). La de escritorio la
+sabe por `cpal` y su cola (adr/0157); la del navegador dice la que da Chromium, la
+de la pista más `baseLatency` —21,6 ms con el micro falso—, sin contrastar con una
+guitarra (adr/0187). `outputLatency` no se suma: el metrónomo ya la cuenta al decir
+cuándo suena cada clic.
 
 ## Los avisos de la lección callan con el micro abierto
 

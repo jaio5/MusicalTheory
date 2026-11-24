@@ -11,10 +11,9 @@
 /**
  * Desde aquí se avisa de que satura, en dBFS.
  *
- * **Un decibelio por debajo del techo y no el techo**: una tarjeta que ya recorta
- * entrega picos de 0,99 y no de 1, y el navegador puede bajar un poco al
- * convertir. Avisar en −1 dBFS es avisar cuando está recortando o a punto, que
- * es cuando bajar la ganancia todavía salva la toma.
+ * **Un decibelio por debajo del techo y no el techo**: para avisar cuando está a
+ * punto de recortar, que es cuando bajar la ganancia todavía salva la toma, y no
+ * solo cuando ya ha recortado.
  */
 export const SATURA_DESDE_DBFS = -1;
 

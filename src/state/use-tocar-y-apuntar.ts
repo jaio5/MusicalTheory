@@ -323,9 +323,10 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
       }
       // **Lo que tarda el sonido en llegar, descontado** (adr/0072 lo dejaba
       // fuera, adr/0157 lo trae): lo tocado en el compás uno llega al análisis
-      // esos milisegundos después, así que la rejilla se corre lo mismo. Solo lo
-      // sabe la entrada de escritorio; con la del navegador es cero y no cambia
-      // nada.
+      // esos milisegundos después, así que la rejilla se corre lo mismo. La de
+      // escritorio lo sabe por `cpal`; la del navegador dice lo que da el
+      // navegador (adr/0187), y si no da nada es cero. Lo de los altavoces no va
+      // aquí: `empiezaEn` ya es cuando se oye el clic (`metronome.ts`).
       const empiezaEn = cuentaAtras.empiezaEn + latenciaDeEntrada(entradaActiva());
 
       // El micro de análisis ya está abierto: se le pide prestado el flujo en vez
