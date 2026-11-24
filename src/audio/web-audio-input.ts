@@ -20,29 +20,56 @@ import {
   vigilarElContexto,
   type CadenaDeAnalisis,
 } from './cadena-de-analisis';
+import type { LatenciaConocida } from './latencia-conocida';
 import type { AudioRecorder, Recording } from './recorder';
 import type { StreamSource } from './stream-source';
-import type {
-  AudioInput,
-  AudioInputError,
-  AudioInputOptions,
-  AudioInputState,
+import {
+  montarTonoEnElWorklet,
+  type ConTonoEnElWorklet,
+  type TonoEnElWorklet,
+} from './tono-en-el-worklet';
+import {
+  indiceDelCanal,
+  type AudioInput,
+  type AudioInputError,
+  type AudioInputOptions,
+  type AudioInputState,
+  type CanalDeEntrada,
+  type ConCanales,
 } from './audio-input';
 
 /** Se sigue exportando desde aquí: es donde lo buscan los tests de la toma. */
 export { CORTE_DEL_ANALISIS_HZ } from './cadena-de-analisis';
 
-export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
+export class WebAudioInput
+  implements
+    AudioInput,
+    AudioRecorder,
+    StreamSource,
+    LatenciaConocida,
+    ConTonoEnElWorklet,
+    ConCanales
+{
   readonly frameSize: number;
   readonly spectrumSize: number;
 
   readonly #deviceId: string | undefined;
+  /** El canal pedido; el que suena puede ser otro si el aparato no lo tiene. */
+  #canalPedido: CanalDeEntrada;
   readonly #estado = new EstadoObservable<AudioInputState>('idle');
 
   #error: AudioInputError | null = null;
   #context: AudioContext | null = null;
   #stream: MediaStream | null = null;
   #cadena: CadenaDeAnalisis | null = null;
+  #tono: TonoEnElWorklet | null = null;
+  /** El aparato, antes de elegir canal. */
+  #fuente: MediaStreamAudioSourceNode | null = null;
+  /** Lo que va de la fuente a la cadena: el canal elegido, o la mezcla. */
+  #puente: GainNode | null = null;
+  #separador: ChannelSplitterNode | null = null;
+  #canales: number | null = null;
+  #latenciaMs: number | null = null;
   /** Lo que hay que soltar al parar: el vigilante del contexto. */
   #soltarVigilancia: (() => void) | null = null;
   readonly #grabadora = new GrabadoraDelFlujo();
@@ -51,6 +78,7 @@ export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
     this.frameSize = options.frameSize ?? DEFAULT_FRAME_SIZE;
     this.spectrumSize = options.spectrumSize ?? DEFAULT_SPECTRUM_SIZE;
     this.#deviceId = options.deviceId;
+    this.#canalPedido = options.canal ?? 'mezcla';
   }
 
   get state(): AudioInputState {
@@ -74,6 +102,34 @@ export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
    */
   get stream(): MediaStream | null {
     return this.#stream;
+  }
+
+  /** El tono en el worklet, si este navegador lo tiene (adr/0186). */
+  get tonoEnElWorklet(): TonoEnElWorklet | null {
+    return this.#tono;
+  }
+
+  /**
+   * **Lo que el navegador dice que tarda el sonido en llegar al análisis**, en ms,
+   * o nulo si no dice nada (adr/0187).
+   *
+   * Dos partes, las dos del navegador: la de la pista (`getSettings().latency`,
+   * lo que tarda del aparato al navegador, que Chromium da) y la del contexto
+   * (`baseLatency`, lo que espera el sonido en el grafo antes de procesarse).
+   * **`outputLatency` no**: es lo que tarda en salir por los altavoces, y eso ya
+   * lo cuenta el metrónomo al decir cuándo suena cada clic (`metronome.ts`).
+   * Sumarlo aquí lo descontaría dos veces.
+   */
+  get latenciaDeEntradaMs(): number | null {
+    return this.#latenciaMs;
+  }
+
+  get canalesDelAparato(): number | null {
+    return this.#canales;
+  }
+
+  get canal(): CanalDeEntrada {
+    return this.#canalQueSuena(this.#canalPedido);
   }
 
   async start(): Promise<void> {
@@ -101,6 +157,9 @@ export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
+          // **Dos canales solo si se ha elegido uno** (adr/0187): con la mezcla se
+          // pide lo de siempre, que es lo que miden las cifras del adr/0152.
+          ...(this.#canalPedido === 'mezcla' ? {} : { channelCount: { ideal: 2 } }),
           ...(this.#deviceId === undefined ? {} : { deviceId: { exact: this.#deviceId } }),
         },
         video: false,
@@ -111,7 +170,9 @@ export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
     }
 
     try {
-      const context = new AudioContext();
+      // `interactive` es lo que da el navegador si no se dice nada, y se dice para
+      // que no dependa de él: es el búfer más corto que aguanta el aparato.
+      const context = new AudioContext({ latencyHint: 'interactive' });
       this.#context = context;
       // Chrome puede entregar el contexto suspendido aunque la llamada venga de
       // un gesto del usuario.
@@ -119,14 +180,29 @@ export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
         await context.resume();
       }
 
+      // `latency` lo da Chromium y no lo trae el tipo de TypeScript todavía.
+      const ajustes = this.#stream.getAudioTracks()[0]?.getSettings() as
+        | (MediaTrackSettings & { readonly latency?: number })
+        | undefined;
+      this.#canales = ajustes?.channelCount ?? null;
+      this.#latenciaMs = latenciaQueDiceElNavegador(ajustes?.latency, context.baseLatency);
+
+      // El canal elegido pasa por un puente antes de la cadena: cambiar de canal es
+      // cambiar lo que entra en él, sin tocar la cadena ni los motores.
+      this.#fuente = context.createMediaStreamSource(this.#stream);
+      this.#puente = context.createGain();
+      this.#conectarElCanal();
+
       // La misma cadena que la entrada de escritorio (`cadena-de-analisis.ts`).
-      this.#cadena = montarCadenaDeAnalisis(
+      this.#cadena = montarCadenaDeAnalisis(context, this.#puente, {
+        frameSize: this.frameSize,
+        spectrumSize: this.spectrumSize,
+      });
+      this.#tono = await montarTonoEnElWorklet(
         context,
-        context.createMediaStreamSource(this.#stream),
-        {
-          frameSize: this.frameSize,
-          spectrumSize: this.spectrumSize,
-        },
+        this.#cadena.filtrado,
+        this.#puente,
+        this.frameSize,
       );
 
       this.#soltarVigilancia = vigilarElContexto(
@@ -153,14 +229,59 @@ export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
   }
 
   stopRecording(): Promise<Recording | null> {
-    return this.#grabadora.parar(this.#context);
+    // Lo grabado lleva todos los canales del aparato: se vuelve a analizar el que
+    // se estaba oyendo.
+    return this.#grabadora.parar(this.#context, indiceDelCanal(this.canal) ?? 0);
+  }
+
+  /**
+   * Cambia de canal en caliente: solo se reconecta lo que entra en el puente. La
+   * toma que graba no se entera, porque graba el aparato entero.
+   */
+  elegirCanal(canal: CanalDeEntrada): void {
+    this.#canalPedido = canal;
+    if (this.#fuente === null) {
+      return;
+    }
+    this.#fuente.disconnect();
+    this.#separador?.disconnect();
+    this.#separador = null;
+    this.#conectarElCanal();
+  }
+
+  /** El canal que se puede oír: el segundo de un aparato de uno es el primero. */
+  #canalQueSuena(pedido: CanalDeEntrada): CanalDeEntrada {
+    return pedido === 'canal-2' && this.#canales !== null && this.#canales < 2
+      ? 'canal-1'
+      : pedido;
+  }
+
+  #conectarElCanal(): void {
+    const fuente = this.#fuente!;
+    const puente = this.#puente!;
+    const indice = indiceDelCanal(this.canal);
+    if (indice === null) {
+      fuente.connect(puente);
+      return;
+    }
+    const separador = this.#context!.createChannelSplitter(2);
+    fuente.connect(separador);
+    separador.connect(puente, indice);
+    this.#separador = separador;
   }
 
   async stop(): Promise<void> {
     this.#grabadora.cortar();
     this.#soltarVigilancia?.();
     this.#soltarVigilancia = null;
+    this.#tono?.soltar();
+    this.#tono = null;
     this.#cadena = null;
+    this.#fuente = null;
+    this.#puente = null;
+    this.#separador = null;
+    this.#latenciaMs = null;
+    this.#canales = null;
 
     for (const track of this.#stream?.getTracks() ?? []) {
       track.stop();
@@ -221,6 +342,24 @@ export class WebAudioInput implements AudioInput, AudioRecorder, StreamSource {
  * qué ha pasado y qué hacer. La frase la escribe `core/error-del-micro.ts`, la
  * misma que usa el micro de grabar; aquí solo se decide el estado.
  */
+/**
+ * La latencia de entrada que da el navegador, en ms: la de la pista más la del
+ * contexto, o nulo si no da ninguna. Lo que no es un número finito y positivo no
+ * cuenta: Firefox da `baseLatency` y no la de la pista, Safari a veces cero.
+ */
+export function latenciaQueDiceElNavegador(
+  deLaPista: number | undefined,
+  delContexto: number | undefined,
+): number | null {
+  const partes = [deLaPista, delContexto].filter(
+    (parte): parte is number => parte !== undefined && Number.isFinite(parte) && parte > 0,
+  );
+  if (partes.length === 0) {
+    return null;
+  }
+  return partes.reduce((suma, parte) => suma + parte, 0) * 1000;
+}
+
 function describeCaptureError(cause: unknown): AudioInputError {
   const { motivo, mensaje } = errorDelMicro(cause);
   return { state: motivo === 'denegado' ? 'denied' : 'error', message: mensaje };

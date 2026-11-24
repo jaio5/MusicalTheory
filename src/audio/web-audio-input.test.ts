@@ -32,9 +32,43 @@ class ContextoFalso extends EventTarget {
     } as unknown as AnalyserNode;
   }
 
+  /** Lo que se ha conectado a qué, para ver qué canal llega a la cadena. */
+  readonly conexiones: { de: string; a: unknown; salida?: number }[] = [];
+
   createMediaStreamSource() {
-    return { connect: (destino: unknown) => destino } as unknown as MediaStreamAudioSourceNode;
+    return {
+      connect: (destino: unknown) => {
+        this.conexiones.push({ de: 'fuente', a: destino });
+        return destino;
+      },
+      disconnect: () => {
+        this.conexiones.splice(0);
+      },
+    } as unknown as MediaStreamAudioSourceNode;
   }
+
+  createGain() {
+    return {
+      nombre: 'puente',
+      gain: { value: 1 },
+      connect: (destino: unknown) => destino,
+    } as unknown as GainNode;
+  }
+
+  createChannelSplitter(canales: number) {
+    const separador = {
+      nombre: 'separador',
+      canales,
+      connect: (destino: unknown, salida?: number) => {
+        this.conexiones.push({ de: 'separador', a: destino, salida });
+        return destino;
+      },
+      disconnect: vi.fn(),
+    };
+    return separador as unknown as ChannelSplitterNode;
+  }
+
+  baseLatency: number | undefined = 0.01;
 
   /** Los filtros que se piden, para ver qué se le pone delante al análisis. */
   readonly filtros: { type: string; frequency: { value: number }; conectado: unknown[] }[] = [];
@@ -70,7 +104,16 @@ class ContextoFalso extends EventTarget {
 
 let contexto: ContextoFalso;
 
+/** Lo que dice la pista del aparato al abrirlo: canales y latencia, si los da. */
+let ajustesDeLaPista: { channelCount?: number; latency?: number } = {};
+
+function flujoFalso() {
+  const pista = { stop: vi.fn(), getSettings: () => ajustesDeLaPista };
+  return { getTracks: () => [pista], getAudioTracks: () => [pista] };
+}
+
 beforeEach(() => {
+  ajustesDeLaPista = {};
   contexto = new ContextoFalso();
   // `function` y no una flecha: `new AudioContext()` necesita un constructor, y
   // una flecha no lo es.
@@ -79,7 +122,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('navigator', {
     mediaDevices: {
-      getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })),
+      getUserMedia: vi.fn(async () => flujoFalso()),
     },
   });
 });

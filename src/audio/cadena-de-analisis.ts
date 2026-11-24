@@ -49,6 +49,11 @@ export interface CadenaDeAnalisis {
   readonly analizador: AnalyserNode;
   /** El del espectro: ventana larga y un poco de suavizado. */
   readonly delEspectro: AnalyserNode;
+  /**
+   * La salida del segundo paso bajo, que es lo que oyen los dos analizadores. De
+   * aquí cuelga el tono en el worklet (`tono-en-el-worklet.ts`), para oír lo mismo.
+   */
+  readonly filtrado: AudioNode;
 }
 
 /**
@@ -85,7 +90,7 @@ export function montarCadenaDeAnalisis(
   fuente.connect(filtros[0]!).connect(filtros[1]!);
   filtros[1]!.connect(analizador);
   filtros[1]!.connect(delEspectro);
-  return { analizador, delEspectro };
+  return { analizador, delEspectro, filtrado: filtros[1]! };
 }
 
 /**
@@ -202,8 +207,11 @@ export class GrabadoraDelFlujo {
     }
   }
 
-  /** Para y devuelve lo guardado, decodificado con `context`, en un canal. */
-  async parar(context: BaseAudioContext | null): Promise<Recording | null> {
+  /**
+   * Para y devuelve lo guardado, decodificado con `context`, en un canal: el
+   * `canal` (desde cero) si lo trae, o el primero.
+   */
+  async parar(context: BaseAudioContext | null, canal = 0): Promise<Recording | null> {
     const grabadora = this.#grabadora;
     this.#grabadora = null;
     this.#apagarReloj();
@@ -228,8 +236,12 @@ export class GrabadoraDelFlujo {
       const datos = await new Blob(trozos).arrayBuffer();
       const decodificado = await context.decodeAudioData(datos);
       // Un solo canal: el micro de una guitarra es mono, y si viniera estéreo
-      // los dos canales dicen lo mismo para lo que hace falta aquí.
-      const samples = decodificado.getChannelData(0);
+      // los dos canales dicen lo mismo para lo que hace falta aquí. **Salvo en una
+      // tarjeta con dos entradas**, donde cada canal es un aparato: entonces el
+      // que se eligió para escuchar (adr/0187).
+      const samples = decodificado.getChannelData(
+        canal < decodificado.numberOfChannels ? canal : 0,
+      );
       return {
         samples: samples as Float32Array<ArrayBuffer>,
         sampleRate: decodificado.sampleRate,

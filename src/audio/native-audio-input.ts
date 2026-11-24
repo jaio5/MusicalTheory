@@ -50,6 +50,11 @@ import {
 import type { LatenciaConocida } from './latencia-conocida';
 import type { AudioRecorder, Recording } from './recorder';
 import type { StreamSource } from './stream-source';
+import {
+  montarTonoEnElWorklet,
+  type ConTonoEnElWorklet,
+  type TonoEnElWorklet,
+} from './tono-en-el-worklet';
 
 /**
  * Lo que la entrada necesita de Tauri: llamar a un comando y abrir un canal.
@@ -347,7 +352,9 @@ export interface EstadoDeLaCola {
  */
 const PESO_DE_LA_NUEVA = 0.05;
 
-export class NativeAudioInput implements AudioInput, AudioRecorder, StreamSource, LatenciaConocida {
+export class NativeAudioInput
+  implements AudioInput, AudioRecorder, StreamSource, LatenciaConocida, ConTonoEnElWorklet
+{
   readonly frameSize: number;
   readonly spectrumSize: number;
 
@@ -360,6 +367,7 @@ export class NativeAudioInput implements AudioInput, AudioRecorder, StreamSource
   #nodo: AudioWorkletNode | null = null;
   #destino: MediaStreamAudioDestinationNode | null = null;
   #cadena: CadenaDeAnalisis | null = null;
+  #tono: TonoEnElWorklet | null = null;
   #soltarVigilancia: (() => void) | null = null;
   readonly #grabadora = new GrabadoraDelFlujo();
   /** Lo que llega antes de que el worklet esté listo. */
@@ -394,6 +402,14 @@ export class NativeAudioInput implements AudioInput, AudioRecorder, StreamSource
   /** El flujo que sale del worklet, para prestárselo a quien grabe. */
   get stream(): MediaStream | null {
     return this.#destino?.stream ?? null;
+  }
+
+  /**
+   * El tono en el worklet, como en la web (adr/0186): cuelga de la misma cadena,
+   * después de los pasos bajos, y el pico lo mide sobre lo que sale de la cola.
+   */
+  get tonoEnElWorklet(): TonoEnElWorklet | null {
+    return this.#tono;
   }
 
   /** El nombre del aparato abierto, o nulo. */
@@ -494,6 +510,7 @@ export class NativeAudioInput implements AudioInput, AudioRecorder, StreamSource
         frameSize: this.frameSize,
         spectrumSize: this.spectrumSize,
       });
+      this.#tono = await montarTonoEnElWorklet(context, this.#cadena.filtrado, nodo, this.frameSize);
       this.#destino = context.createMediaStreamDestination();
       nodo.connect(this.#destino);
 
@@ -564,6 +581,8 @@ export class NativeAudioInput implements AudioInput, AudioRecorder, StreamSource
     this.#grabadora.cortar();
     this.#soltarVigilancia?.();
     this.#soltarVigilancia = null;
+    this.#tono?.soltar();
+    this.#tono = null;
     this.#cadena = null;
     this.#pendientes = [];
     this.#cola = null;
