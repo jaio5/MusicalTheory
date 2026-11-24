@@ -1,10 +1,11 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useEnvio } from './use-envio';
 
-import { deleteAccount, signOutHere, useAccount } from '@state/account';
+import { deleteAccount, signOutHere, useAccount, type DevolucionAMano } from '@state/account';
 import { olvidarElLienzoDe } from '@state/dueno-del-lienzo';
 import { Button } from '@ui/Button';
 import { TextField } from '@ui/TextField';
@@ -27,8 +28,18 @@ import { Formulario } from '@ui/Formulario';
  *
  * **Se dice qué se va con ella**, y en concreto: el avance, las canciones y el
  * plan. «Se borrarán todos tus datos» no dice nada; una lista de tres cosas sí.
+ *
+ * **Y si la devolución ha pasado a hacerse a mano** (adr/0183), no se va a la
+ * portada: se cierra la sesión aquí y `onBorradaConDeuda` lo cuenta a la pantalla,
+ * que es quien lo enseña. Con la navegación completa de siempre, el aviso se
+ * perdía con la página, y quien se iba no se enteraba de que se le debe dinero.
  */
-export function DeleteAccountForm() {
+export function DeleteAccountForm({
+  onBorradaConDeuda,
+}: {
+  readonly onBorradaConDeuda: (devolucion: DevolucionAMano) => void;
+}) {
+  const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
@@ -49,6 +60,14 @@ export function DeleteAccountForm() {
       // quedaría a la vista de quien creara otra cuenta con el mismo correo.
       if (account.email !== null) {
         await olvidarElLienzoDe(account.email);
+      }
+      if (result.devolucionAMano !== null) {
+        // Primero el aviso y después la sesión: la cuenta ya está borrada, y si
+        // cerrar la sesión fallara, lo que se le debe tiene que haberse dicho.
+        onBorradaConDeuda(result.devolucionAMano);
+        await signOutHere();
+        router.refresh();
+        return;
       }
       // La cookie sigue viva y firmada, así que hay que cerrarla a mano. Sin
       // esto, quien acaba de borrarse se queda con una sesión que apunta a una

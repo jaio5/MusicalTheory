@@ -1211,6 +1211,7 @@ describe('al borrar la cuenta con una devolución que no sale nunca', () => {
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
       ok: true,
       devolucionAMano: true,
+      centimosAMano: 415,
     });
     const deudas = [
       {
@@ -1262,10 +1263,51 @@ describe('al borrar la cuenta con una devolución que no sale nunca', () => {
     expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
       ok: true,
       devolucionAMano: true,
+      centimosAMano: 415,
     });
     expect(
       devolverLoNoUsado.mock.calls.map(([i]) => (i as { suscripcion: string }).suscripcion),
     ).toEqual(['sub_viejo', 'sub_1']);
+  });
+  /**
+   * **La cifra que se le dice a quien se borra**, solo si se sabe entera: un pago
+   * sin importe o en otra moneda la quita, y dos tandas a mano en el mismo borrado
+   * se suman.
+   */
+  it('con dos tandas a mano las suma; con un importe que falta o en otra moneda, sin cifra', async () => {
+    // La de ahora a mano en el mismo borrado no pasa de verdad —empieza sin
+    // intentos—, pero el tipo lo permite y la suma tiene que salir bien.
+    const aLaTercera = () => anotarFallo.mockResolvedValueOnce(3).mockResolvedValueOnce(3);
+    debida = { suscripcion: 'sub_viejo', al: new Date(), motivo: 'baja', intentos: 2 };
+    aLaTercera();
+    devolverLoNoUsado
+      .mockResolvedValueOnce({ kind: 'no-se-sabe', sinDevolver: [FALTA] })
+      .mockResolvedValueOnce({ kind: 'no-se-sabe', sinDevolver: [{ ...FALTA, importe: 100 }] });
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: true,
+      devolucionAMano: true,
+      centimosAMano: 515,
+    });
+
+    debida = { suscripcion: 'sub_viejo', al: new Date(), motivo: 'baja', intentos: 2 };
+    aLaTercera();
+    devolverLoNoUsado
+      .mockResolvedValueOnce({ kind: 'no-se-sabe', sinDevolver: [FALTA] })
+      .mockResolvedValueOnce({ kind: 'no-se-sabe', sinDevolver: [{ ...FALTA, importe: null }] });
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: true,
+      devolucionAMano: true,
+    });
+
+    debida = { suscripcion: 'sub_viejo', al: new Date(), motivo: 'baja', intentos: 2 };
+    aLaTercera();
+    devolverLoNoUsado
+      .mockResolvedValueOnce({ kind: 'no-se-sabe', sinDevolver: [{ ...FALTA, moneda: 'usd' }] })
+      .mockResolvedValueOnce({ kind: 'no-se-sabe', sinDevolver: [FALTA] });
+    expect(await StripeBilling.cancel({ userId: 'u1' })).toEqual({
+      ok: true,
+      devolucionAMano: true,
+    });
   });
 });
 

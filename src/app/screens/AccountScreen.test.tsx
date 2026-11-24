@@ -10,8 +10,11 @@ import { AccountProvider } from '@state/account';
 
 import { AccountScreen } from './AccountScreen';
 
+const refrescar = vi.hoisted(() => vi.fn());
+const salir = vi.hoisted(() => vi.fn(async () => ({})));
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: () => {}, push: () => {} }),
+  useRouter: () => ({ refresh: refrescar, push: () => {} }),
   usePathname: () => '/cuenta',
 }));
 
@@ -24,10 +27,13 @@ const DENTRO: Account = {
   aiLeftMonth: 90,
 };
 
-function pintar(account: Account, accounts = true) {
+// La librería de sesión, que `state/account` descarga al cerrar la sesión.
+vi.mock('next-auth/react', () => ({ signOut: salir, signIn: vi.fn() }));
+
+function pintar(account: Account, accounts = true, correoDelTitular: string | null = null) {
   return render(
     <AccountProvider account={account} accounts={accounts}>
-      <AccountScreen />
+      <AccountScreen correoDelTitular={correoDelTitular} />
     </AccountProvider>,
   );
 }
@@ -270,5 +276,54 @@ describe('desistir, con la pantalla entera', () => {
     expect(await screen.findByRole('link', { name: 'Ver los planes' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Desistir/ })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/Has desistido/);
+  });
+
+  /**
+   * **Borrada con la devolución a mano** (adr/0183), el flujo entero: se borra, la
+   * sesión se cierra sin irse a la portada, el servidor vuelve a pintar sin cuenta
+   * y lo que se debe se sigue leyendo, con la cifra y a quién escribir.
+   */
+  it('al borrarse con una devolución a mano, se lee que se le debe y a quién escribir', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/cuenta' && init?.method === 'DELETE') {
+          return Response.json({ borrada: true, devolucionAMano: true, centimosAMano: 415 });
+        }
+        if (url === '/api/suscripcion') {
+          return Response.json({ estado: 'ninguna' });
+        }
+        return Response.json({ account: DENTRO });
+      }),
+    );
+    const { rerender } = pintar(DENTRO, true, 'titular@example.com');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Quiero borrar mi cuenta' }));
+    await userEvent.type(screen.getByLabelText('Tu contraseña'), 'la mia');
+    await userEvent.type(screen.getByLabelText(/Escribe borrar/), 'borrar');
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Tu cuenta está borrada' }),
+    ).toBeInTheDocument();
+    // Sin ir a ninguna parte: una navegación completa se llevaba el aviso.
+    expect(salir).toHaveBeenCalledWith({ redirect: false });
+    expect(refrescar).toHaveBeenCalled();
+
+    // Lo que hace `refresh`: el layout vuelve a pintar, ya sin cuenta.
+    rerender(
+      <AccountProvider account={ANONYMOUS} accounts>
+        <AccountScreen correoDelTitular="titular@example.com" />
+      </AccountProvider>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tu cuenta está borrada');
+    expect(screen.getByText(/Se te deben 4,15 €/)).toBeInTheDocument();
+    expect(screen.getByText(/te la devolveremos a mano/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'titular@example.com' })).toHaveAttribute(
+      'href',
+      'mailto:titular@example.com',
+    );
+    expect(screen.queryByRole('button', { name: /Entrar/ })).not.toBeInTheDocument();
   });
 });

@@ -257,8 +257,31 @@ describe('borrar la cuenta', () => {
     expect(url).toBe('/api/cuenta');
     expect(init.method).toBe('DELETE');
     expect(JSON.parse(init.body as string)).toEqual({ password: 'miContrasena' });
-    expect(result.ok).toBe(true);
+    expect(result).toEqual({ ok: true, devolucionAMano: null });
     expect(signOut).not.toHaveBeenCalled();
+  });
+
+  /**
+   * **Borrada con la devolución a mano** (adr/0183): la pantalla tiene que decir
+   * que se le debe, y cuánto si el servidor lo sabe.
+   */
+  it('dice si la devolución pasa a hacerse a mano, con la cifra si llega bien', async () => {
+    fetchFalso.mockResolvedValueOnce(
+      respuesta(200, { borrada: true, devolucionAMano: true, centimosAMano: 415 }),
+    );
+    expect(await deleteAccount('x')).toEqual({ ok: true, devolucionAMano: { centimos: 415 } });
+
+    for (const rara of [undefined, 0, -3, 4.5, '415']) {
+      fetchFalso.mockResolvedValueOnce(
+        respuesta(200, { borrada: true, devolucionAMano: true, centimosAMano: rara }),
+      );
+      expect(await deleteAccount('x')).toEqual({ ok: true, devolucionAMano: { centimos: null } });
+    }
+  });
+
+  it('una respuesta sin cuerpo que leer es un borrado sin nada más que decir', async () => {
+    fetchFalso.mockResolvedValueOnce(new Response('', { status: 200 }));
+    expect(await deleteAccount('x')).toEqual({ ok: true, devolucionAMano: null });
   });
 
   it('con la contraseña mal, la frase del servidor', async () => {

@@ -47,6 +47,8 @@ let stripeCaido = false;
 let reembolsosCaidos = false;
 /** Si Stripe rechaza cada reembolso: una disputa abierta, o un medio que no los admite. */
 let reembolsosRechazados = false;
+/** La moneda del pago, si Stripe la dice: sin ella no se sabe cuánto se debe en euros. */
+let moneda: string | undefined;
 const llamadas: string[] = [];
 
 beforeAll(async () => {
@@ -67,6 +69,7 @@ beforeEach(async () => {
   stripeCaido = false;
   reembolsosCaidos = false;
   reembolsosRechazados = false;
+  moneda = undefined;
   llamadas.length = 0;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     llamadas.push(`${init?.method ?? 'GET'} ${url.split('/').at(-1) ?? ''}`);
@@ -91,7 +94,13 @@ beforeEach(async () => {
     if (ruta === '/v1/invoice_payments') {
       return Response.json({
         object: 'list',
-        data: [{ amount_paid: 999, payment: { type: 'payment_intent', payment_intent: 'pi_1' } }],
+        data: [
+          {
+            amount_paid: 999,
+            ...(moneda === undefined ? {} : { currency: moneda }),
+            payment: { type: 'payment_intent', payment_intent: 'pi_1' },
+          },
+        ],
       });
     }
     if (ruta === '/v1/refunds' && reembolsosCaidos) {
@@ -261,6 +270,32 @@ describe('borrar la cuenta con una suscripción viva', () => {
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining('devolución que hacer a mano'),
     );
+  });
+
+  /**
+   * **Y cuánto se le debe**, si Stripe lo dice en euros: es lo que la pantalla le
+   * enseña a quien se acaba de borrar. Un número y nada más.
+   */
+  it('con el pago en euros, la respuesta dice cuánto se debe a mano', async () => {
+    const userId = await cuenta('cifra@x.es');
+    await pagando(userId);
+    reembolsosRechazados = true;
+    moneda = 'eur';
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await borrar();
+    await borrar();
+    const res = await borrar();
+
+    const { devolucionesDebidas } = await import('@server/db/schema');
+    const { db } = await import('@server/db/client');
+    const [fila] = await db()!.select().from(devolucionesDebidas);
+    expect(await res.json()).toEqual({
+      borrada: true,
+      devolucionAMano: true,
+      centimosAMano: fila!.importe,
+    });
+    expect(fila!.importe).toBeGreaterThan(0);
   });
 
   it('con la contraseña mal no se cancela nada', async () => {

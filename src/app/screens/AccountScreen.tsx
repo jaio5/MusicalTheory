@@ -21,13 +21,14 @@ import {
   ConfirmaTuCorreo,
   DeleteAccountForm,
   DescargarMisDatos,
+  LaDevolucionAMano,
   MiSuscripcion,
   NameForm,
   PasswordForm,
   SignOutButton,
 } from '@features/account';
 import { useProgress } from '@features/learn';
-import { useAccount } from '@state/account';
+import { useAccount, type DevolucionAMano } from '@state/account';
 import { Screen, Section } from '@ui/Screen';
 
 import { QueTeDaLaCuenta } from './QueTeDaLaCuenta';
@@ -50,8 +51,17 @@ import { QueTeDaLaCuenta } from './QueTeDaLaCuenta';
  * los dos sitios donde se dice, con el pie de la portada, desde que salió de la
  * barra ([adr/0147](../../../docs/adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
  * Lo apaga `BETA=0`, que lee la página en el servidor (`server/beta.ts`).
+ *
+ * **Y si borrarla deja una devolución a mano**, lo dice en su lugar (adr/0183):
+ * con quién hablar sale de `correoDelTitular`, que la página lee del entorno.
  */
-export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
+export function AccountScreen({
+  beta = false,
+  correoDelTitular = null,
+}: {
+  readonly beta?: boolean;
+  readonly correoDelTitular?: string | null;
+}) {
   const { account, accounts, signedIn } = useAccount();
   const { progress, day } = useProgress();
   const plan = planOf(account.plan);
@@ -59,10 +69,23 @@ export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
   // Lo último hecho con la suscripción: vive aquí porque `MiSuscripcion` se va al
   // bajar a gratis, y su aviso con ella.
   const [hecho, setHecho] = useState<string | null>(null);
+  // Lo que se debe a quien acaba de borrarse. Vive aquí y no en el formulario:
+  // al cerrar la sesión la pantalla pasa a «Entrar» y el formulario se va.
+  const [borrada, setBorrada] = useState<DevolucionAMano | null>(null);
 
   const aviso = beta ? (
     <p className="text-text-muted max-w-prose">Versión de prueba: puede fallar y cambiar.</p>
   ) : null;
+
+  // Va antes que «sin haber entrado»: tras borrarse ya no se ha entrado, y lo que
+  // toca oír es lo que se debe, no un formulario para entrar.
+  if (borrada !== null) {
+    return (
+      <Screen cabecera="compacta" title="Tu cuenta está borrada" ancho="lectura">
+        <LaDevolucionAMano devolucion={borrada} correoDelTitular={correoDelTitular} />
+      </Screen>
+    );
+  }
 
   // Sin haber entrado esto no son ajustes de nada: lo único que se puede hacer es
   // entrar, y se ofrece eso en vez de cuatro secciones vacías con candados.
@@ -253,7 +276,7 @@ export function AccountScreen({ beta = false }: { readonly beta?: boolean }) {
         </Section>
 
         <Section title="Borrar la cuenta">
-          <DeleteAccountForm />
+          <DeleteAccountForm onBorradaConDeuda={setBorrada} />
         </Section>
 
         <Section title="Salir">

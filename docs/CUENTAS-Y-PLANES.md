@@ -251,7 +251,12 @@ En «Cuenta», en el apartado de la suscripción y solo con un plan de pago
   paso: termina el plan ya y devuelve lo pagado menos la parte de los días tenidos (un
   día empezado cuenta). Una vez por contrato.
 - **Borrar la cuenta** corta la suscripción ese día y devuelve la parte de los días
-  que no se han usado.
+  que no se han usado. Si la devolución ha pasado a hacerse a mano (adr/0183), la
+  pantalla no se va a la portada: cierra la sesión allí mismo y dice que la cuenta
+  está borrada, cuánto se debe —si la pasarela lo sabe entero y en euros, que la
+  ruta manda en `centimosAMano` sin nada más— y que se devolverá a mano, con
+  `TITULAR_CORREO` para preguntar si está puesto
+  (`features/account/LaDevolucionAMano.tsx`).
 
 Sin pasarela, cancelar baja a gratis en el acto, no hay nada que deshacer, y
 desistir baja a gratis sin nada que devolver.
@@ -700,7 +705,9 @@ nada** y se dice por qué (`502`); si se corta y la devolución no sale, la cuen
 gratis, la devolución queda apuntada y **la cuenta no se borra en ese intento**, y
 también se dice. **Al tercer intento fallido se borra igualmente**: lo debido pasa a
 `devoluciones_debidas`, sin nada de la cuenta, y el titular lo devuelve a mano
-([adr/0183](./adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md)). Cada
+([adr/0183](./adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md)); la
+respuesta lo dice con `devolucionAMano` y, si se sabe en euros, `centimosAMano`, y la
+pantalla se lo cuenta a quien se ha borrado. Cada
 reintento vuelve a cortar antes de devolver, por si el primer corte no llegó. Los reembolsos de una cuenta van de uno en uno: desistir y borrar a la
 vez devuelven una vez. Antes se borraba la cuenta y Stripe seguía cobrando
 cada mes a quien ya no existía, con sus avisos contestados «esa cuenta ya no está»

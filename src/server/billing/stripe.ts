@@ -44,6 +44,7 @@ import {
   reclamarReembolso,
   reembolsoPendiente,
   soltarReembolso,
+  type Deuda,
   type Pendiente,
 } from '../reembolsos';
 import { soltarSuscripcion, suscripcionDe } from '../users';
@@ -445,13 +446,46 @@ function cuandoSeCancela(suscripcion: Record<string, unknown>): Date | null {
  */
 export const INTENTOS_ANTES_DE_DEBERLA = 3;
 
+/**
+ * Lo que ha pasado a devolverse a mano, y **cuánto en céntimos de euro si se sabe
+ * entero**: `null` si a alguno de los pagos le falta el importe o va en otra
+ * moneda. Es lo que la pantalla le dice a quien se borra (adr/0183), así que una
+ * cifra a medias sería peor que ninguna: diría que se le debe menos de lo que se
+ * le debe.
+ */
+interface AMano {
+  readonly centimos: number | null;
+}
+
+/** Cuánto suman, si todas dicen su importe en euros. */
+function loDebido(deudas: readonly Deuda[]): AMano {
+  let centimos = 0;
+  for (const deuda of deudas) {
+    if (deuda.importe === null || deuda.moneda !== 'eur') {
+      return { centimos: null };
+    }
+    centimos += deuda.importe;
+  }
+  return { centimos };
+}
+
+/** Dos tandas a mano en el mismo corte —la deuda vieja y la de ahora— son una. */
+function juntar(una: AMano | null, otra: AMano | null): AMano | null {
+  if (una === null || otra === null) {
+    return una ?? otra;
+  }
+  return {
+    centimos: una.centimos === null || otra.centimos === null ? null : una.centimos + otra.centimos,
+  };
+}
+
 /** Lo que sale de cortar y devolver. */
 type Corte =
   /**
    * Nada se debe: lo que había que cortar está cortado y lo debido, devuelto. Con
    * `aMano`, lo que no salía ha pasado a `devoluciones_debidas` (adr/0183).
    */
-  | { readonly kind: 'hecho'; readonly devuelto: number; readonly aMano?: true }
+  | { readonly kind: 'hecho'; readonly devuelto: number; readonly aMano?: AMano }
   /** Cortada, y la devolución no ha salido: queda apuntada. */
   | { readonly kind: 'pendiente' }
   /** Otra petición de esta cuenta está devolviendo. No se ha tocado nada. */
@@ -467,7 +501,7 @@ type Corte =
 
 /** Lo que pasa al intentar saldar lo apuntado. */
 type Saldo =
-  | { readonly kind: 'hecho'; readonly devuelto: number; readonly aMano: boolean }
+  | { readonly kind: 'hecho'; readonly devuelto: number; readonly aMano: AMano | null }
   | { readonly kind: 'pendiente' }
   | { readonly kind: 'sin-cortar' };
 
@@ -514,7 +548,7 @@ async function cortarYSaldar(
         `[cobro] la cuenta ${userId} ya tiene devuelto lo de ${debida.suscripcion} y no se ha podido borrar lo apuntado: el reintento no vuelve a devolver, solo vuelve a consultar.`,
       );
     }
-    return { kind: 'hecho', devuelto: devuelto.devuelto, aMano: false };
+    return { kind: 'hecho', devuelto: devuelto.devuelto, aMano: null };
   }
   const intentos = await anotarFallo(userId);
   console.warn(
@@ -534,12 +568,12 @@ async function cortarYSaldar(
     return { kind: 'pendiente' };
   }
   await avisarDeLaDeuda(deudas);
-  return { kind: 'hecho', devuelto: 0, aMano: true };
+  return { kind: 'hecho', devuelto: 0, aMano: loDebido(deudas) };
 }
 
 /** El corte hecho, con `aMano` solo si algo ha pasado a devolverse a mano. */
-function hecho(devuelto: number, aMano: boolean): Corte {
-  return aMano ? { kind: 'hecho', devuelto, aMano: true } : { kind: 'hecho', devuelto };
+function hecho(devuelto: number, aMano: AMano | null): Corte {
+  return aMano === null ? { kind: 'hecho', devuelto } : { kind: 'hecho', devuelto, aMano };
 }
 
 /**
@@ -578,7 +612,7 @@ async function cortarYDevolver(input: {
       return { kind: 'error' };
     }
     let devuelto = 0;
-    let algoAMano = false;
+    let algoAMano: AMano | null = null;
     if (debida !== null) {
       // Si es la misma que se pide cortar —o no se pide ninguna—, saldarla es todo.
       const esTodo = input.suscripcion === null || input.suscripcion === debida.suscripcion;
@@ -611,7 +645,7 @@ async function cortarYDevolver(input: {
       case 'pendiente':
         return { kind: 'pendiente' };
       default:
-        return hecho(devuelto + saldado.devuelto, algoAMano || saldado.aMano);
+        return hecho(devuelto + saldado.devuelto, juntar(algoAMano, saldado.aMano));
     }
   } finally {
     await soltarReembolso(userId, ahora);
@@ -798,6 +832,7 @@ export const StripeBilling: Billing = {
     readonly ok: boolean;
     readonly devolucionPendiente?: true;
     readonly devolucionAMano?: true;
+    readonly centimosAMano?: number;
   }> {
     const cuenta = await suscripcionDe(userId);
     if (cuenta === null) {
@@ -819,7 +854,13 @@ export const StripeBilling: Billing = {
     if (corte.kind === 'pendiente') {
       return { ok: false, devolucionPendiente: true };
     }
-    return corte.aMano === true ? { ok: soltada, devolucionAMano: true } : { ok: soltada };
+    if (corte.aMano === undefined) {
+      return { ok: soltada };
+    }
+    const { centimos } = corte.aMano;
+    return centimos === null
+      ? { ok: soltada, devolucionAMano: true }
+      : { ok: soltada, devolucionAMano: true, centimosAMano: centimos };
   },
 
   /**

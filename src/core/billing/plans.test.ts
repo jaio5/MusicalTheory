@@ -16,6 +16,7 @@ import {
   PLANS,
   priceCents,
   priceLabel,
+  importeEnEuros,
   remaining,
   type Capability,
 } from './plans';
@@ -146,6 +147,14 @@ describe('priceLabel', () => {
     expect(priceLabel('basico', 'anual')).toBe('49,90 € al año');
     expect(priceLabel('medio', 'anual')).toBe('99,90 € al año');
     expect(priceLabel('gratis', 'anual')).toBe('Gratis');
+  });
+});
+
+describe('importeEnEuros', () => {
+  it('con coma, dos decimales y el símbolo detrás', () => {
+    expect(importeEnEuros(415)).toBe('4,15 €');
+    expect(importeEnEuros(5)).toBe('0,05 €');
+    expect(importeEnEuros(4990)).toBe('49,90 €');
   });
 });
 

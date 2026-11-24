@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { enBeta } from '@server/beta';
+import { titular } from '@server/titular';
 
 import { AccountScreen } from '../../screens/AccountScreen';
 
@@ -11,5 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function Cuenta() {
-  return <AccountScreen beta={enBeta()} />;
+  // El correo del titular, para quien se borra con una devolución que hacer a
+  // mano (adr/0183): sale del entorno en cada petición, como en el aviso legal.
+  return <AccountScreen beta={enBeta()} correoDelTitular={titular().correo} />;
 }

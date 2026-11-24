@@ -96,12 +96,15 @@ export interface Billing {
    * Con `devolucionPendiente`, la suscripción ya está cortada y lo que falla es la
    * devolución, que queda apuntada para reintentarla: la cuenta no se borra
    * todavía. Tras unos pocos intentos fallidos se borra igualmente y lo debido
-   * pasa a devolverse a mano: eso es `devolucionAMano` (adr/0183).
+   * pasa a devolverse a mano: eso es `devolucionAMano` (adr/0183), con
+   * `centimosAMano` si se sabe cuánto en euros. Es un número y nada más: ni de
+   * qué pago ni de quién.
    */
   cancel(input: { userId: string }): Promise<{
     readonly ok: boolean;
     readonly devolucionPendiente?: true;
     readonly devolucionAMano?: true;
+    readonly centimosAMano?: number;
   }>;
   /**
    * **Cancelar desde «Cuenta»**: la suscripción sigue hasta el final del periodo

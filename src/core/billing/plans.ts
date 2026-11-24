@@ -222,6 +222,19 @@ export function priceCents(id: unknown, periodo: Periodo = 'mensual'): number {
 }
 
 /**
+ * Unos céntimos de euro como se escriben en español: «4,15 €», «49,90 €».
+ *
+ * Lo usan el precio de un plan y lo que se le debe a quien se borra con una
+ * devolución que no salió (adr/0183): dos cifras de dinero en la misma
+ * aplicación no pueden escribirse de dos maneras.
+ */
+export function importeEnEuros(centimos: number): string {
+  const euros = Math.floor(centimos / 100);
+  const rest = `${centimos % 100}`.padStart(2, '0');
+  return `${euros},${rest} €`;
+}
+
+/**
  * El precio como se escribe en español: coma decimal y el símbolo detrás, y el
  * periodo: «4,99 € al mes», «49,90 € al año».
  *
@@ -234,9 +247,7 @@ export function priceLabel(id: unknown, periodo: Periodo = 'mensual'): string {
   if (cents === 0) {
     return 'Gratis';
   }
-  const euros = Math.floor(cents / 100);
-  const rest = `${cents % 100}`.padStart(2, '0');
-  return `${euros},${rest} € ${periodo === 'anual' ? 'al año' : 'al mes'}`;
+  return `${importeEnEuros(cents)} ${periodo === 'anual' ? 'al año' : 'al mes'}`;
 }
 
 /**

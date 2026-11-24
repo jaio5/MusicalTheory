@@ -326,13 +326,30 @@ export async function updateAccount(changes: {
 }
 
 /**
+ * Lo que se le debe a quien se acaba de borrar y se le devolverá a mano
+ * (adr/0183): `centimos` en euros si el servidor lo sabe entero, y nulo si no.
+ */
+export interface DevolucionAMano {
+  readonly centimos: number | null;
+}
+
+export type DeleteResult =
+  | { readonly ok: true; readonly devolucionAMano: DevolucionAMano | null }
+  | { readonly ok: false; readonly message: string };
+
+/**
  * Borra la cuenta. Pide la contraseña, y no tiene vuelta atrás.
  *
  * No cierra la sesión: eso lo hace quien llama, porque la cookie sigue firmada y
  * viva. Sin cerrarla, quien acaba de borrarse se queda con una sesión que apunta
  * a una fila que ya no existe y todo parece roto en vez de parecer cerrado.
+ *
+ * **Y dice si la devolución ha pasado a hacerse a mano**: la cuenta se ha borrado
+ * igualmente, y quien se va tiene que saber que se le debe y que nadie se ha
+ * olvidado. Una cifra que no sea un entero positivo no se cree: sin cifra se dice
+ * igual, y una mal leída diría que se le debe otra cosa.
  */
-export async function deleteAccount(password: string): Promise<ProfileResult> {
+export async function deleteAccount(password: string): Promise<DeleteResult> {
   try {
     const response = await pedir('/api/cuenta', 'DELETE', { password });
 
@@ -342,10 +359,25 @@ export async function deleteAccount(password: string): Promise<ProfileResult> {
         message: (await apiErrorFrom(response, 'No hemos podido borrar la cuenta.')).message,
       };
     }
-    return { ok: true };
+    return { ok: true, devolucionAMano: await laDevolucionAMano(response) };
   } catch {
     return { ok: false, message: 'No hemos podido borrar la cuenta. Vuelve a intentarlo.' };
   }
+}
+
+/** Lo que dice de la devolución la respuesta de borrar, o nulo si no dice nada. */
+async function laDevolucionAMano(response: Response): Promise<DevolucionAMano | null> {
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+  if (body === null || body['devolucionAMano'] !== true) {
+    return null;
+  }
+  const centimos = body['centimosAMano'];
+  return {
+    centimos:
+      typeof centimos === 'number' && Number.isSafeInteger(centimos) && centimos > 0
+        ? centimos
+        : null,
+  };
 }
 
 /** Salga bien o mal, con la frase que hay que leer. */

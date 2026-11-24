@@ -59,5 +59,7 @@ tarea programada que no hay (`docs/PARA-PUBLICAR.md`) para borrar al cumplirse.
 - Devolver a mano es trabajo del titular, y se entera por el registro o el correo.
   Mientras haya pocas ventas, son pocas filas.
 - Quien se borra con una devolución pendiente oye en el segundo intento que, si sigue
-  sin salir, se borrará igualmente y se le devolverá a mano. La pantalla no dice nada
-  más al borrarse: la respuesta trae `devolucionAMano` por si se quiere decir.
+  sin salir, se borrará igualmente y se le devolverá a mano. Al borrarse, la respuesta
+  trae `devolucionAMano` —y `centimosAMano` si se sabe cuánto en euros— y la pantalla
+  se queda en «Cuenta» para decirle que está borrada, cuánto se le debe y a quién
+  escribir (`features/account/LaDevolucionAMano.tsx`).

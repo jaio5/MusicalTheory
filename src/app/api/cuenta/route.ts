@@ -273,11 +273,12 @@ const ESTADOS_DELETE = {
  *    así que se corta ya y se devuelve la parte de los días que faltan. Si no
  *    sale, no se borra; **tras unos intentos fallidos, sí**, y lo debido pasa a
  *    devolverse a mano (adr/0183): retener el borrado para siempre choca con el
- *    RGPD art. 17. `aMano` lo anota para la respuesta.
+ *    RGPD art. 17. `aMano` lo anota para la respuesta, con cuánto en céntimos
+ *    de euro si la pasarela lo sabe entero.
  */
 function antesDeBorrar(
   session: Sesion,
-  aMano: { devolucion: boolean },
+  aMano: { devolucion: boolean; centimos: number | null },
 ): () => Promise<'ok' | 'sin-cancelar' | 'devolucion-pendiente' | 'error'> {
   return async () => {
     const email = session.account.email;
@@ -289,6 +290,7 @@ function antesDeBorrar(
       return 'devolucion-pendiente';
     }
     aMano.devolucion = baja.devolucionAMano === true;
+    aMano.centimos = baja.centimosAMano ?? null;
     return baja.ok ? 'ok' : 'sin-cancelar';
   };
 }
@@ -314,7 +316,10 @@ export async function DELETE(request: Request): Promise<NextResponse> {
 
   const record = await readJsonBody(request);
 
-  const aMano = { devolucion: false };
+  const aMano: { devolucion: boolean; centimos: number | null } = {
+    devolucion: false,
+    centimos: null,
+  };
   const result = await deleteAccount(
     session.userId,
     record['password'],
@@ -336,8 +341,15 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   // una fila que ya no existe: `currentSession` devuelve nulo y todo parece roto
   // en vez de parecer cerrado.
   // **Borrada aunque la devolución no haya salido** (adr/0183): tras unos intentos,
-  // lo debido ha pasado a devolverse a mano y la pantalla puede decirlo.
+  // lo debido ha pasado a devolverse a mano y la pantalla lo dice, con la cifra si
+  // se sabe. Solo el número: ni de qué pago ni de quién, que eso ya no es de nadie
+  // que haya entrado.
+  if (!aMano.devolucion) {
+    return NextResponse.json({ borrada: true });
+  }
   return NextResponse.json(
-    aMano.devolucion ? { borrada: true, devolucionAMano: true } : { borrada: true },
+    aMano.centimos === null
+      ? { borrada: true, devolucionAMano: true }
+      : { borrada: true, devolucionAMano: true, centimosAMano: aMano.centimos },
   );
 }
