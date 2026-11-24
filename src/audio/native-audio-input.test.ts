@@ -76,6 +76,8 @@ class PistaFalsa {
 
 class NodoDelWorklet {
   static ultimo: NodoDelWorklet | null = null;
+  /** El del tono (adr/0186), que cuelga de la cadena después de los filtros. */
+  static delTono: NodoDelWorklet | null = null;
   readonly recibido: Float32Array[] = [];
   readonly conectado: unknown[] = [];
   readonly opciones: AudioWorkletNodeOptions;
@@ -85,8 +87,12 @@ class NodoDelWorklet {
   };
   disconnect = vi.fn();
   constructor(_contexto: unknown, nombre: string, opciones: AudioWorkletNodeOptions) {
-    expect(nombre).toBe('entrada-nativa');
     this.opciones = opciones;
+    if (nombre === 'tono-de-caos-ordenado') {
+      NodoDelWorklet.delTono = this;
+      return;
+    }
+    expect(nombre).toBe('entrada-nativa');
     NodoDelWorklet.ultimo = this;
   }
   connect(destino: unknown) {
@@ -103,7 +109,8 @@ class ContextoFalso extends EventTarget {
   static ultimo: ContextoFalso;
   state: 'running' | 'suspended' | 'closed' = 'running';
   readonly sampleRate: number;
-  readonly filtros: Array<{ type: string; frequency: { value: number } }> = [];
+  readonly filtros: Array<{ type: string; frequency: { value: number }; disconnect: unknown }> =
+    [];
   readonly pista = new PistaFalsa();
   addModule = vi.fn(async (url: string) => void url);
   readonly audioWorklet = { addModule: (url: string) => this.addModule(url) };
@@ -135,6 +142,7 @@ class ContextoFalso extends EventTarget {
       type: '',
       frequency: { value: 0 },
       connect: (destino: unknown) => destino,
+      disconnect: vi.fn(),
     };
     this.filtros.push(filtro);
     return filtro;
@@ -256,14 +264,34 @@ describe('abrir la entrada', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:procesador');
     expect(nodo.opciones.processorOptions).toEqual(marcasDeLaCola(44_100));
     expect(nodo.opciones.outputChannelCount).toEqual([1]);
-    // El worklet va a los filtros y al destino que presta el flujo al grabador.
-    expect(nodo.conectado).toHaveLength(2);
+    // El worklet va a los filtros, al pico del tono (adr/0186) y al destino que
+    // presta el flujo al grabador.
+    expect(nodo.conectado).toHaveLength(3);
+    expect(nodo.conectado[1]).toBe(NodoDelWorklet.delTono);
+    expect(entrada.tonoEnElWorklet).not.toBeNull();
     expect(entrada.stream).not.toBeNull();
 
     const bloque = new Float32Array(entrada.frameSize);
     expect(entrada.readTimeDomain(bloque)).toBe(true);
     expect(bloque[0]).toBe(0.5);
     expect(entrada.readSpectrum(new Float32Array(entrada.spectrumSize / 2))).toBe(true);
+  });
+
+  it('el tono va en su worklet, como en la web, y se suelta al parar', async () => {
+    const { entrada, contexto } = await abierta();
+    const delTono = NodoDelWorklet.delTono!;
+
+    expect(delTono.opciones).toMatchObject({
+      numberOfInputs: 2,
+      numberOfOutputs: 0,
+      processorOptions: { sampleRate: 44_100, frameSize: 2048 },
+    });
+
+    await entrada.stop();
+
+    expect(entrada.tonoEnElWorklet).toBeNull();
+    expect(delTono.disconnect).toHaveBeenCalled();
+    expect(contexto.filtros[1]).toMatchObject({ disconnect: expect.any(Function) });
   });
 
   it('con un aparato elegido, se pide por su identificador', async () => {
