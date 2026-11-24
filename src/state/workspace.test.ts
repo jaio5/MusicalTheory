@@ -9,6 +9,7 @@ import {
   parsePreferences,
   REPARTOS_DE_FABRICA,
   BANDA_DE_FABRICA,
+  VOLUMEN_DE_OIRME_DE_FABRICA,
 } from './workspace';
 
 describe('Preferencias', () => {
@@ -23,7 +24,18 @@ describe('Preferencias', () => {
       banda: BANDA_DE_FABRICA,
       entradaDelEstudioOculta: false,
       canalDeEntrada: 'mezcla',
+      volumenDeOirme: VOLUMEN_DE_OIRME_DE_FABRICA,
     });
+  });
+
+  it('el volumen de oírse: entre 0 y 1, o el de fábrica (adr/0189)', () => {
+    expect(parsePreferences({ volumenDeOirme: 0.4 }).volumenDeOirme).toBe(0.4);
+    expect(parsePreferences({ volumenDeOirme: 0 }).volumenDeOirme).toBe(0);
+    for (const raro of [1.5, -0.1, Number.NaN, '0.5', null]) {
+      expect(parsePreferences({ volumenDeOirme: raro }).volumenDeOirme).toBe(
+        VOLUMEN_DE_OIRME_DE_FABRICA,
+      );
+    }
   });
 
   it('el canal de la entrada: uno de los tres, o la mezcla', () => {

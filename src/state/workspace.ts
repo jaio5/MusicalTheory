@@ -186,6 +186,13 @@ export interface WorkspacePreferences {
    * guitarra siempre en la misma.
    */
   readonly canalDeEntrada: CanalDeEntrada;
+  /**
+   * El volumen de oírse al tocar, de 0 a 1 (adr/0189). **Solo el volumen**: el
+   * interruptor no se guarda y al recargar empieza siempre apagado, porque un
+   * acople que se enciende solo al abrir la página es lo peor que puede pasar con
+   * unos altavoces.
+   */
+  readonly volumenDeOirme: number;
 }
 
 export interface BandaGuardada {
@@ -205,6 +212,9 @@ export interface MicrofonoGuardado {
   readonly nombre: string;
 }
 
+/** Por debajo de lo que entra: se sube si hace falta, y no asusta al encenderlo. */
+export const VOLUMEN_DE_OIRME_DE_FABRICA = 0.7;
+
 export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   styleId: 'rock',
   scaleId: null,
@@ -215,6 +225,7 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   banda: BANDA_DE_FABRICA,
   entradaDelEstudioOculta: false,
   canalDeEntrada: 'mezcla',
+  volumenDeOirme: VOLUMEN_DE_OIRME_DE_FABRICA,
 };
 
 const STORAGE_KEY = 'caos-ordenado:workspace';
@@ -244,7 +255,15 @@ export function parsePreferences(raw: unknown): WorkspacePreferences {
     entradaDelEstudioOculta: record['entradaDelEstudioOculta'] === true,
     canalDeEntrada:
       CANALES_DE_ENTRADA.find((canal) => canal === record['canalDeEntrada']) ?? 'mezcla',
+    volumenDeOirme: parseVolumen(record['volumenDeOirme']),
   };
+}
+
+/** Un volumen entre 0 y 1; lo que no lo sea, el de fábrica. */
+function parseVolumen(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 1
+    ? raw
+    : VOLUMEN_DE_OIRME_DE_FABRICA;
 }
 
 /** La banda guardada, interruptor a interruptor: lo que no sea un sí o un no, de fábrica. */

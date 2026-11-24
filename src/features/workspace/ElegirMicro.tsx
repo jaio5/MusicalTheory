@@ -12,6 +12,7 @@ import { EntradaDelEstudio } from '@ui/EntradaDelEstudio';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 
 import { MedidorDeNivel } from './MedidorDeNivel';
+import { Oirme } from './Oirme';
 
 /** Los canales que se ofrecen, en el orden en que se leen. */
 const CANALES = ['mezcla', 'canal-1', 'canal-2'] as const;
@@ -238,6 +239,10 @@ export function ElegirMicro({
         )}
 
         <MedidorDeNivel activo={abierta && escuchando} />
+
+        {/* **Junto al medidor, oírse**: con la ganancia puesta, lo siguiente es
+            oír lo que entra (adr/0189). Apagado de fábrica. */}
+        <Oirme activo={abierta && escuchando} />
 
         {/* **Donde se elige la entrada se dice cuál es la del estudio**, siempre
             y sin poder quitarla: es una línea dentro de una lista que solo se

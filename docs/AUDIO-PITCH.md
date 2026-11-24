@@ -94,6 +94,15 @@ lo de siempre, no se pide nada más y el analizador mezcla lo que llegue
 ([adr/0187](./adr/0187-el-canal-de-la-tarjeta-y-su-nivel.md)). El contexto se abre
 con `latencyHint: 'interactive'`.
 
+**El análisis no va a los altavoces, y oírse va aparte.** «Oírme», en la lista del
+micro, cuelga un `GainNode` propio del puente del canal hasta `destination`: antes
+de los dos pasos bajos —se oye la guitarra entera y no recortada a 3 kHz—, en mono
+y a ganancia cero mientras está apagado
+([adr/0189](./adr/0189-oirse-al-tocar-va-apagado-y-avisa-de-los-auriculares.md)).
+La cadena y los motores no cambian: el puente reparte la misma señal a las dos
+ramas, y lo prueba `web-audio-input.test.ts`. En la ventana de escritorio no se
+ofrece.
+
 Y con `deviceId: { exact }` cuando hay un micrófono elegido
 (`state/microfono.ts`). Exacto y no preferido a propósito: con `ideal`, un
 aparato que no está se sustituye en silencio por otro, y la aplicación no podría

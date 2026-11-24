@@ -25,6 +25,12 @@ import type { AudioRecorder, Recording } from './recorder';
 import type { StreamSource } from './stream-source';
 import type { ConMedidor } from './medidor-de-entrada';
 import {
+  latenciaDeIdaYVuelta,
+  montarRamaDelMonitor,
+  type ConMonitor,
+  type RamaDelMonitor,
+} from './monitor';
+import {
   escucharElPicoDe,
   montarTonoEnElWorklet,
   type ConTonoEnElWorklet,
@@ -51,7 +57,8 @@ export class WebAudioInput
     LatenciaConocida,
     ConTonoEnElWorklet,
     ConCanales,
-    ConMedidor
+    ConMedidor,
+    ConMonitor
 {
   readonly frameSize: number;
   readonly spectrumSize: number;
@@ -75,6 +82,12 @@ export class WebAudioInput
   /** Si la pista abierta se pidió con dos canales: con la mezcla no se piden. */
   #pidioDos = false;
   #latenciaMs: number | null = null;
+  /** La rama de oírse, colgada del puente (adr/0189). */
+  #monitor: RamaDelMonitor | null = null;
+  /** Lo pedido para oírse, que se aplica también al abrir. Apagado de fábrica. */
+  #oirse = { encendido: false, volumen: 0 };
+  /** Lo que hace la rama de verdad, para no contarlo dos veces en el registro. */
+  #monitorSonando = false;
   /** Lo que hay que soltar al parar: el vigilante del contexto. */
   #soltarVigilancia: (() => void) | null = null;
   readonly #grabadora = new GrabadoraDelFlujo();
@@ -132,6 +145,41 @@ export class WebAudioInput
    */
   get latenciaDeEntradaMs(): number | null {
     return this.#latenciaMs;
+  }
+
+  /**
+   * Enciende o apaga oírse (adr/0189). Lo pedido se recuerda: si llega antes de
+   * abrir, se aplica al abrir.
+   */
+  oirse(encendido: boolean, volumen: number): void {
+    this.#oirse = { encendido, volumen };
+    this.#aplicarOirse();
+  }
+
+  /** Lleva lo pedido a la rama, si la hay, y cuenta en el registro cuándo cambia. */
+  #aplicarOirse(): void {
+    if (this.#monitor === null) {
+      return;
+    }
+    const { encendido, volumen } = this.#oirse;
+    this.#monitor.ajustar(encendido, volumen);
+    if (this.#monitorSonando !== encendido) {
+      this.#monitorSonando = encendido;
+      const ms = this.latenciaDeIdaYVueltaMs;
+      console.info(
+        `monitor-oirse: ${encendido ? 'encendido' : 'apagado'}; ida y vuelta ${ms === null ? 'sin saber' : `${ms.toFixed(1)} ms`}`,
+      );
+    }
+  }
+
+  /**
+   * **Lo que tarda lo tocado en volver a los oídos**, según el navegador: la
+   * entrada (`latenciaDeEntradaMs`) más `outputLatency`, que aquí sí cuenta porque
+   * el sonido sale por los altavoces. Se lee cada vez: `outputLatency` cambia
+   * mientras el contexto suena.
+   */
+  get latenciaDeIdaYVueltaMs(): number | null {
+    return latenciaDeIdaYVuelta(this.#latenciaMs, this.#context?.outputLatency);
   }
 
   get canalesDelAparato(): number | null {
@@ -209,6 +257,10 @@ export class WebAudioInput
         frameSize: this.frameSize,
         spectrumSize: this.spectrumSize,
       });
+      // Oírse cuelga del puente, antes de los pasos bajos: la guitarra se oye
+      // entera, y la cadena no se toca (adr/0189).
+      this.#monitor = montarRamaDelMonitor(context, this.#puente);
+      this.#aplicarOirse();
       this.#tono = await montarTonoEnElWorklet(
         context,
         this.#cadena.filtrado,
@@ -302,6 +354,9 @@ export class WebAudioInput
     this.#soltarVigilancia = null;
     this.#tono?.soltar();
     this.#tono = null;
+    this.#monitor?.soltar();
+    this.#monitor = null;
+    this.#monitorSonando = false;
     this.#cadena = null;
     this.#fuente = null;
     this.#puente = null;

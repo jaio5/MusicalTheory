@@ -12,7 +12,9 @@ import type { ChordEngine } from '@audio/chord-engine';
 import { listAudioInputDevices, pistaDe, vigilarEntradas } from '@audio/entradas-de-audio';
 import { enEscritorio } from '@audio/escritorio';
 import { medidorDe } from '@audio/medidor-de-entrada';
+import { monitorDe } from '@audio/monitor';
 import type { PitchEngine } from '@audio/pitch-engine';
+import { pareceLaDelPropioEquipo } from '@core/entrada-del-estudio';
 import { Emisor } from '@core/estado-observable';
 
 import { useClaqueta } from './claqueta';
@@ -21,8 +23,10 @@ import {
   microfonoElegido,
   NOMBRE_DEL_CANAL,
   nombreDeLaEntrada,
+  nombreDeLaEntradaEnUso,
   useMicrofono,
 } from './microfono';
+import { sePuedeOirPor, useOirme } from './oirme';
 import { useSessionStore, type ListeningState, type SessionActions } from './session-store';
 
 /**
@@ -236,8 +240,68 @@ export function escucharElPicoDeLaEntrada(oyente: (pico: number) => void): () =>
   return picos.suscribir(oyente);
 }
 
-/** Lo que se sabe de una entrada al quedar abierta: sus canales y su pico. */
+/**
+ * El nombre de la entrada **por la que se oye de verdad**: el de su pista, que es
+ * el aparato que abrió el navegador, o si no lo da, el de la elegida
+ * (`nombreDeLaEntradaEnUso`). La pista va primero porque al caer al del sistema
+ * la entrada nueva suena antes de que el mando se entere.
+ */
+function nombreDeLoQueSuena(): string | null {
+  return pistaDe(entradaSonando)?.nombre ?? nombreDeLaEntradaEnUso(useMicrofono.getState());
+}
+
+/**
+ * **Lleva «Oírme» a la entrada que suena**, o lo apaga si ahora suena por la del
+ * propio ordenador sin haberlo confirmado (adr/0189). Solo con la entrada ya
+ * abierta: antes, su pista todavía no dice qué aparato es, y la que se abre nace
+ * con oírse apagado hasta que esto lo mire.
+ */
+function aplicarOirme(): void {
+  const { encendido, volumen, confirmadoPara, acciones } = useOirme.getState();
+  if (encendido && !sePuedeOirPor(nombreDeLoQueSuena(), confirmadoPara)) {
+    // Al apagarse vuelve a entrar aquí, por la suscripción, y ya llega apagado.
+    acciones.apagarSolo();
+    return;
+  }
+  if (entradaSonando?.state === 'running') {
+    monitorDe(entradaSonando)?.oirse(encendido, volumen);
+  }
+}
+
+/**
+ * **El interruptor «Oírme»**: apaga si está encendido; si no, lo enciende, salvo
+ * con la entrada del propio ordenador, que antes pide que se diga que hay
+ * auriculares.
+ */
+export function pulsarOirme(): void {
+  const { encendido, acciones } = useOirme.getState();
+  if (encendido) {
+    acciones.apagar();
+    return;
+  }
+  if (pareceLaDelPropioEquipo(nombreDeLoQueSuena())) {
+    acciones.pedirConfirmacion();
+    return;
+  }
+  acciones.encender(null);
+}
+
+/** «Llevo auriculares»: se enciende con la entrada del propio ordenador que hay ahora. */
+export function confirmarOirme(): void {
+  useOirme.getState().acciones.encender(nombreDeLoQueSuena());
+}
+
+/** Lo que tarda en volver lo tocado según el navegador, en ms, o nulo (adr/0189). */
+export function latenciaDeOirmeMs(): number | null {
+  return monitorDe(entradaSonando)?.latenciaDeIdaYVueltaMs ?? null;
+}
+
+/** Deja de mirar «Oírme» y la entrada elegida. */
+let dejarDeVigilarOirme: (() => void) | null = null;
+
+/** Lo que se sabe de una entrada al quedar abierta: sus canales, su pico y si se oye. */
 function conocerLaQueSuena(input: AudioInput): void {
+  aplicarOirme();
   dejarDeOirElPico?.();
   dejarDeOirElPico = medidorDe(input)?.escucharElPico((pico) => picos.emitir(pico)) ?? null;
   useMicrofono
@@ -863,12 +927,22 @@ export function useListening({
     montados += 1;
     if (montados === 1) {
       dejarDeVigilarLasEntradas = vigilarEntradas(() => void alCambiarLasEntradas());
+      // «Oírme» se vuelve a mirar al cambiar lo pedido y al cambiar la entrada
+      // elegida: si cae a la del propio ordenador, se apaga solo (adr/0189).
+      const oirme = useOirme.subscribe(aplicarOirme);
+      const microfono = useMicrofono.subscribe(aplicarOirme);
+      dejarDeVigilarOirme = () => {
+        oirme();
+        microfono();
+      };
     }
     return () => {
       montados -= 1;
       if (montados === 0) {
         dejarDeVigilarLasEntradas?.();
         dejarDeVigilarLasEntradas = null;
+        dejarDeVigilarOirme?.();
+        dejarDeVigilarOirme = null;
         dejarDeEsperarLaToma?.();
         dejarDeEsperarLaToma = null;
         useMicrofono.getState().acciones.marcarPendiente(false);

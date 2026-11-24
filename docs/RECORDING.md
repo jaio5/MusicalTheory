@@ -98,6 +98,27 @@ falta con una tarjeta enchufada:
   tarjeta hasta que deje de avisar». Solo se mueve con la lista abierta y el micro
   escuchando.
 
+### Oírse al tocar
+
+**Debajo del nivel, el interruptor «Oírme», apagado de fábrica**
+([adr/0189](./adr/0189-oirse-al-tocar-va-apagado-y-avisa-de-los-auriculares.md)).
+Con la guitarra por cable no se oye nada si nadie devuelve la señal, y esto la
+devuelve por los auriculares:
+
+- **Al encenderlo avisa de los auriculares**: por los altavoces, lo que suena vuelve
+  a entrar por el micro y se acopla.
+- **Con la entrada del propio ordenador pide confirmarlo** («Llevo auriculares») y,
+  si con él encendido la entrada pasa a serlo —se desenchufa la tarjeta—, **se apaga
+  solo** y lo dice. Se reconoce como la línea de la entrada del estudio, por el
+  nombre.
+- **Volumen propio**, y junto a él la ida y vuelta que dice el navegador, en ms.
+- **Con una tarjeta con monitorización directa, mejor apagado**: se oiría dos veces.
+- **Al recargar empieza apagado**: solo se guarda el volumen (`volumenDeOirme`).
+- **No entra en la toma**: lo que se graba es la pista del aparato, y lo que sale
+  por los auriculares no vuelve a ella.
+- **En el escritorio no se ofrece**: la cola de 50 ms de la entrada nativa lo haría
+  llegar tarde, y la lista lo explica.
+
 ## La entrada del estudio
 
 **La entrada que se recomienda es la guitarra por cable**: guitarra → cable de

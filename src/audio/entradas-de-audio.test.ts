@@ -101,15 +101,27 @@ describe('vigilar si se enchufa algo', () => {
 });
 
 describe('de qué aparato sale una entrada', () => {
-  const pista = (deviceId: string | undefined, readyState: string) => ({
+  const pista = (deviceId: string | undefined, readyState: string, label?: string) => ({
     stream: {
-      getAudioTracks: () => [{ getSettings: () => ({ deviceId }), readyState }],
+      getAudioTracks: () => [{ getSettings: () => ({ deviceId }), readyState, label }],
     },
   });
 
   it('lo dice su pista, y si sigue viva', () => {
-    expect(pistaDe(pista('tarjeta', 'live'))).toEqual({ dispositivo: 'tarjeta', viva: true });
-    expect(pistaDe(pista(undefined, 'ended'))).toEqual({ dispositivo: null, viva: false });
+    expect(pistaDe(pista('tarjeta', 'live'))).toEqual({
+      dispositivo: 'tarjeta',
+      viva: true,
+      nombre: null,
+    });
+    expect(pistaDe(pista(undefined, 'ended', ''))).toEqual({
+      dispositivo: null,
+      viva: false,
+      nombre: null,
+    });
+  });
+
+  it('y el nombre del aparato que se abrió de verdad (adr/0189)', () => {
+    expect(pistaDe(pista('x', 'live', 'Micrófono integrado'))?.nombre).toBe('Micrófono integrado');
   });
 
   it('sin flujo o sin pista no lo sabe', () => {

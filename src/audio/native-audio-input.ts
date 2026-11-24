@@ -26,6 +26,10 @@
  * Presta su flujo a quien grabe, como la del navegador: un
  * `MediaStreamAudioDestinationNode` colgado del worklet. El micrófono sigue
  * siendo uno (adr/0079).
+ *
+ * **No deja oírse al tocar** (no es `ConMonitor`, adr/0189): lo que sale de la
+ * cola llega con sus 50 ms más la captura y la salida, y oírse tan tarde estorba
+ * más que no oírse. Quien toca con tarjeta tiene su monitorización directa.
  */
 
 import { Channel, invoke } from '@tauri-apps/api/core';

@@ -327,6 +327,14 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
   ([adr/0187](./adr/0187-el-canal-de-la-tarjeta-y-su-nivel.md)). Se descuenta lo que
   da Chromium (la pista y `baseLatency`: 21,6 ms en el micro falso), pero nadie ha
   medido con una guitarra de verdad si eso es lo que tarda.
+- **Oírse al tocar, sin probar con una tarjeta ni con auriculares**
+  ([adr/0189](./adr/0189-oirse-al-tocar-va-apagado-y-avisa-de-los-auriculares.md)).
+  La ida y vuelta que se enseña es la del navegador (pista, `baseLatency` y
+  `outputLatency`); en el micro falso de WSL2 sale entre 83 y 272 ms, porque la
+  salida es un servidor de audio emulado. **Falta medirla en un equipo con
+  tarjeta**, con un bucle (la salida de auriculares a la entrada) para saber si la
+  cifra es lo que tarda, y comprobar que el apagado solo salta al desenchufar la
+  tarjeta en Windows y macOS.
 - **El programa de escritorio tiene instalador y está sin firmar**
   ([adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md),
   [DESPLIEGUE.md](./DESPLIEGUE.md#el-escritorio-una-ventana-sobre-la-web-publicada)).

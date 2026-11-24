@@ -47,12 +47,40 @@ class ContextoFalso extends EventTarget {
     } as unknown as MediaStreamAudioSourceNode;
   }
 
+  /** La salida del contexto: lo que se conecta aquí suena por los altavoces. */
+  readonly destination = { nombre: 'altavoces' };
+  currentTime = 0;
+  outputLatency: number | undefined = 0.02;
+
+  /** Las ganancias que se piden, en orden: el puente y la de oírse. */
+  readonly ganancias: GananciaFalsa[] = [];
+
   createGain() {
-    return {
-      nombre: 'puente',
-      gain: { value: 1 },
-      connect: (destino: unknown) => destino,
-    } as unknown as GainNode;
+    const ganancia: GananciaFalsa = {
+      nombre: this.ganancias.length === 0 ? 'puente' : 'oirse',
+      channelCount: 2,
+      channelCountMode: 'max',
+      channelInterpretation: 'speakers',
+      gain: {
+        value: 1,
+        objetivos: [],
+        cancelScheduledValues: vi.fn(),
+        setTargetAtTime(objetivo: number) {
+          ganancia.gain.objetivos.push(objetivo);
+        },
+      },
+      conectado: [],
+      connect(destino: unknown) {
+        ganancia.conectado.push(destino);
+        return destino;
+      },
+      disconnect: vi.fn((destino?: unknown) => {
+        ganancia.conectado =
+          destino === undefined ? [] : ganancia.conectado.filter((uno) => uno !== destino);
+      }),
+    };
+    this.ganancias.push(ganancia);
+    return ganancia as unknown as GainNode;
   }
 
   createChannelSplitter(canales: number) {
@@ -100,6 +128,22 @@ class ContextoFalso extends EventTarget {
     this.state = 'suspended';
     this.dispatchEvent(new Event('statechange'));
   }
+}
+
+interface GananciaFalsa {
+  nombre: string;
+  channelCount: number;
+  channelCountMode: string;
+  channelInterpretation: string;
+  gain: {
+    value: number;
+    objetivos: number[];
+    cancelScheduledValues: ReturnType<typeof vi.fn>;
+    setTargetAtTime(objetivo: number): void;
+  };
+  conectado: unknown[];
+  connect(destino: unknown): unknown;
+  disconnect: ReturnType<typeof vi.fn>;
 }
 
 let contexto: ContextoFalso;
@@ -224,7 +268,7 @@ class GrabadoraFalsa {
   state: 'inactive' | 'recording' = 'inactive';
   readonly oyentes = new Map<string, ((e: unknown) => void)[]>();
 
-  constructor() {
+  constructor(readonly flujo?: unknown) {
     if (!GrabadoraFalsa.construible) {
       throw new Error('no se puede grabar de aquí');
     }
@@ -756,9 +800,6 @@ describe('el canal, la latencia y el worklet (adr/0186, adr/0187)', () => {
     const filtro = contexto.createBiquadFilter.bind(contexto);
     contexto.createBiquadFilter = () =>
       Object.assign(filtro(), { disconnect: vi.fn() }) as unknown as BiquadFilterNode;
-    const puente = contexto.createGain.bind(contexto);
-    contexto.createGain = () => Object.assign(puente(), { disconnect: vi.fn() }) as GainNode;
-
     const input = await escuchando();
     expect(input.tonoEnElWorklet).not.toBeNull();
     expect(nodos).toEqual(['tono-de-caos-ordenado']);
@@ -776,6 +817,115 @@ describe('el canal, la latencia y el worklet (adr/0186, adr/0187)', () => {
     expect(input.tonoEnElWorklet).toBeNull();
     // Y el medidor no tiene nada que decir.
     input.escucharElPico(() => {})();
+  });
+});
+
+describe('oírse al tocar (adr/0189)', () => {
+  const oirse = () => contexto.ganancias.find((uno) => uno.nombre === 'oirse')!;
+  const puente = () => contexto.ganancias.find((uno) => uno.nombre === 'puente')!;
+  /** Lo que el monitor ha dejado en el registro, sin lo del worklet. */
+  const delMonitor = () =>
+    vi
+      .mocked(console.info)
+      .mock.calls.map(([linea]) => String(linea))
+      .filter((linea) => linea.startsWith('monitor-'));
+
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+
+  it('cuelga del puente, antes de los pasos bajos, en mono y apagado', async () => {
+    await escuchando();
+
+    // Del puente salen la cadena (el primer paso bajo) y oírse; oírse va a los
+    // altavoces y a nada más.
+    expect(puente().conectado).toEqual([contexto.filtros[0], oirse()]);
+    expect(oirse().conectado).toEqual([contexto.destination]);
+    expect(oirse()).toMatchObject({ channelCount: 1, channelCountMode: 'explicit' });
+    expect(oirse().gain.value).toBe(0);
+    expect(oirse().gain.objetivos).toEqual([0]);
+    // La cadena de análisis es la de siempre: nada de ella llega a los altavoces.
+    expect(contexto.filtros[1]!.conectado).toHaveLength(2);
+    for (const filtro of contexto.filtros) {
+      expect(filtro.conectado).not.toContain(contexto.destination);
+      expect(filtro.conectado).not.toContain(oirse());
+    }
+  });
+
+  it('se enciende con su volumen, con rampa, y lo cuenta una vez en el registro', async () => {
+    const input = await escuchando();
+
+    input.oirse(true, 0.5);
+    input.oirse(true, 0.8);
+    input.oirse(false, 0.8);
+
+    expect(oirse().gain.objetivos).toEqual([0, 0.5, 0.8, 0]);
+    expect(oirse().gain.cancelScheduledValues).toHaveBeenCalledTimes(4);
+    expect(delMonitor()).toEqual([
+      'monitor-oirse: encendido; ida y vuelta 30.0 ms',
+      'monitor-oirse: apagado; ida y vuelta 30.0 ms',
+    ]);
+  });
+
+  it('pedido antes de abrir, suena al abrir', async () => {
+    const input = new WebAudioInput();
+    input.oirse(true, 0.6);
+    await input.start();
+
+    expect(oirse().gain.objetivos).toEqual([0.6]);
+  });
+
+  it('cambiar de canal no lo descuelga', async () => {
+    ajustesDeLaPista = { channelCount: 2 };
+    const input = new WebAudioInput({ canal: 'canal-1' });
+    await input.start();
+
+    input.elegirCanal('canal-2');
+    input.elegirCanal('mezcla');
+
+    expect(puente().conectado).toContain(oirse());
+  });
+
+  it('no entra en lo que se graba: la toma graba la pista del aparato', async () => {
+    GrabadoraFalsa.construible = true;
+    vi.stubGlobal('MediaRecorder', GrabadoraFalsa);
+    const input = await escuchando();
+    const flujo = input.stream;
+
+    input.oirse(true, 1);
+    expect(input.startRecording()).toBe(true);
+
+    expect(GrabadoraFalsa.ultima!.flujo).toBe(flujo);
+    expect(input.stream).toBe(flujo);
+  });
+
+  it('al parar se descuelga, y lo pedido se queda para la próxima', async () => {
+    const input = await escuchando();
+    input.oirse(true, 0.5);
+    const rama = oirse();
+
+    await input.stop();
+    expect(rama.disconnect).toHaveBeenCalled();
+    expect(puente().disconnect).toHaveBeenCalledWith(rama);
+    // Parado, encenderlo no toca nada ni lo cuenta.
+    vi.mocked(console.info).mockClear();
+    input.oirse(false, 0.5);
+    expect(delMonitor()).toEqual([]);
+  });
+
+  it('la ida y vuelta: la entrada más la salida, y sin una de las dos no se sabe', async () => {
+    ajustesDeLaPista = { latency: 0.01 };
+    contexto.outputLatency = 0.03;
+    const input = await escuchando();
+
+    expect(input.latenciaDeIdaYVueltaMs).toBeCloseTo(50);
+    contexto.outputLatency = undefined;
+    expect(input.latenciaDeIdaYVueltaMs).toBeNull();
+    input.oirse(true, 0.5);
+    expect(delMonitor()).toEqual(['monitor-oirse: encendido; ida y vuelta sin saber']);
+
+    await input.stop();
+    expect(input.latenciaDeIdaYVueltaMs).toBeNull();
   });
 });
 

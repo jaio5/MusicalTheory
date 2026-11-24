@@ -1,5 +1,7 @@
 # ADR 0187 — El canal de la tarjeta, su nivel y la latencia que dice el navegador
 
+> **Ampliado por [ADR 0189](./0189-oirse-al-tocar-va-apagado-y-avisa-de-los-auriculares.md):** del puente del canal cuelga también «Oírme», y `outputLatency` se lee para enseñar la ida y vuelta junto al interruptor. Para la toma sigue sin sumarse.
+
 Fecha: 2026-11-24 · Estado: aceptada · Amplía:
 [ADR 0079](./0079-el-marco-se-monta-una-vez-y-el-micro-sobrevive-a-navegar.md) (la
 entrada es una, y ahora se elige también su canal) y
