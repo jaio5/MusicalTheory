@@ -257,6 +257,12 @@ En «Cuenta», en el apartado de la suscripción y solo con un plan de pago
   ruta manda en `centimosAMano` sin nada más— y que se devolverá a mano, con
   `TITULAR_CORREO` para preguntar si está puesto
   (`features/account/LaDevolucionAMano.tsx`).
+  **Lo borrado sigue hasta 37 días en las copias cifradas** de la base: cada noche
+  se hace una, dura 35 días sin que nadie pueda borrarla y desaparece uno o dos días
+  después. Ahí no se usa para nada, y si hubiera que restaurar una, lo que se borró
+  después se vuelve a borrar. La política de privacidad lo dice siempre que hay
+  cuentas ([adr/0185](./adr/0185-la-copia-diaria-va-cifrada-a-backblaze-en-la-ue-y-no-se-puede-borrar.md);
+  lo que no se ha ejecutado contra Backblaze ni Neon, en `docs/PARA-PUBLICAR.md`).
 
 Sin pasarela, cancelar baja a gratis en el acto, no hay nada que deshacer, y
 desistir baja a gratis sin nada que devolver.
@@ -648,6 +654,26 @@ dominio; las rutas y las pantallas no existen todavía:
   para quién. Sin campo de texto.
 - **`simulacros_de_alumno`**: la nota por destreza de un simulacro **mandado como
   tarea**; por su cuenta, el simulacro no guarda nada.
+
+Fuera de la base hay dos sitios más, y los dos con lo mismo que ella o menos:
+
+- **Las copias de seguridad**: la base entera, cifrada con una clave que solo tiene
+  el titular, una por noche. **Lo que se borra sigue en ellas hasta 37 días**, los 35
+  de retención y uno o dos hasta que desaparece, sin usarse para nada
+  ([adr/0185](./adr/0185-la-copia-diaria-va-cifrada-a-backblaze-en-la-ue-y-no-se-puede-borrar.md)).
+- **Sentry, si la copia tiene DSN** (`SENTRY_DSN` en el servidor,
+  `NEXT_PUBLIC_SENTRY_DSN` en el navegador), en su región de la UE
+  ([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)).
+  **Recibe un fallo cuando ocurre**: qué ha fallado, en qué parte del código, en qué
+  página —el método y la dirección sin la consulta—, y los avisos con nombre del
+  cobro y del gasto de la IA, que llevan identificadores de Stripe y nada más.
+  **No recibe** ni la cuenta ni su identificador, ni la IP, ni cookies, ni
+  cabeceras, ni cuerpos, ni consultas, ni lo que se pregunta a la IA, ni las
+  variables de la pila, ni lo que el código escribe en el registro; en lo que queda
+  se tachan correos, claves e IPs. Tampoco cuenta visitas ni guarda nada en el
+  navegador. Las trazas, apagadas salvo `SENTRY_TRAZAS` o `NEXT_PUBLIC_SENTRY_TRAZAS`.
+  Lo vigilan `core/errores-sin-datos.test.ts` y `server/errores.sdk.test.ts`; lo que
+  no se ha ejecutado contra Sentry, en `docs/PARA-PUBLICAR.md`.
 
 **Ni una muestra de audio.** Eso no sale del equipo, y las
 cuentas no han cambiado eso: lo que viaja del progreso son identificadores de

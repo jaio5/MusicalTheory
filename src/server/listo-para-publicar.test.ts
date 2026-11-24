@@ -435,6 +435,32 @@ describe('Sentry', () => {
     expect(de(con({ SENTRY_TRAZAS: '0.1' }), 'SENTRY_TRAZAS').estado).toBe('aviso');
     expect(todas(con({ NEXT_PUBLIC_SENTRY_TRAZAS: '0' }), 'NEXT_PUBLIC_SENTRY_TRAZAS')).toEqual([]);
   });
+
+  it('el del navegador solo, si no es de la UE, falta igual que el del servidor', () => {
+    const eeuu = con({ NEXT_PUBLIC_SENTRY_DSN: 'https://k@o12.ingest.us.sentry.io/34' });
+    expect(todas(eeuu, 'NEXT_PUBLIC_SENTRY_DSN')[0]).toMatchObject({
+      estado: 'falta',
+      nota: expect.stringContaining('región de la UE'),
+    });
+    expect(listoParaAbrir(eeuu)).toBe(false);
+  });
+
+  it('en Docker, el del navegador va al construir y sus trazas no encienden nada', () => {
+    const docker = comprobarEntorno({ ...DOCKER, NEXT_PUBLIC_SENTRY_TRAZAS: '0.1' }, 'docker');
+    expect(todas(docker, 'NEXT_PUBLIC_SENTRY_DSN')[0]).toMatchObject({
+      estado: 'bien',
+      nota: expect.stringContaining('--build-arg'),
+    });
+    expect(de(docker, 'NEXT_PUBLIC_SENTRY_TRAZAS').nota).toContain('no tiene `ARG`');
+    const eeuu = comprobarEntorno(
+      { ...DOCKER, NEXT_PUBLIC_SENTRY_DSN: 'https://k@o12.ingest.us.sentry.io/34' },
+      'docker',
+    );
+    expect(de(eeuu, 'NEXT_PUBLIC_SENTRY_DSN')).toMatchObject({
+      estado: 'falta',
+      nota: expect.stringContaining('--build-arg'),
+    });
+  });
 });
 
 describe('los puertos de compose', () => {

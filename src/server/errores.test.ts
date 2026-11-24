@@ -24,9 +24,11 @@ import {
   arrancarSentry,
   avisarASentry,
   avisarDeLaPeticion,
+  dsnDelNavegador,
   dsnDelServidor,
   INTEGRACIONES_FUERA,
   lineasDeArranque,
+  mandaFallosASentry,
   opcionesDelServidor,
   programar,
   sentryEncendido,
@@ -60,6 +62,7 @@ afterEach(() => {
 describe('sin DSN', () => {
   it('no hay Sentry, y nada se importa ni se manda', async () => {
     vi.stubEnv('SENTRY_DSN', '');
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
 
     expect(sentryEncendido()).toBe(false);
     await arrancarSentry();
@@ -149,6 +152,10 @@ describe('las opciones', () => {
 });
 
 describe('al arrancar', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
+  });
+
   it('arranca el SDK y dice a dónde manda, sin la clave', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -156,7 +163,9 @@ describe('al arrancar', () => {
     await arrancarSentry({ SENTRY_DSN: DSN_UE });
 
     expect(sdk.init).toHaveBeenCalledWith(expect.objectContaining({ dsn: DSN_UE }));
-    expect(info).toHaveBeenCalledWith('sentry-arranque: los fallos van a o1.ingest.de.sentry.io.');
+    expect(info).toHaveBeenCalledWith(
+      'sentry-arranque: los fallos del servidor van a o1.ingest.de.sentry.io.',
+    );
     expect(info.mock.calls.flat().join()).not.toContain('clave');
     expect(warn).not.toHaveBeenCalled();
   });
@@ -167,8 +176,50 @@ describe('al arrancar', () => {
 
     await arrancarSentry({ SENTRY_DSN: DSN_EEUU });
 
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^sentry-region: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^sentry-region: SENTRY_DSN /));
     expect(lineasDeArranque(DSN_UE)).toHaveLength(1);
+  });
+
+  /*
+    El caso de Docker: la imagen se construyó con el DSN del navegador y arranca
+    sin ninguno. Next escribe `process.env.NEXT_PUBLIC_SENTRY_DSN` al construir;
+    en vitest esa forma lee `process.env` al correr, así que se prueba como la
+    CSP de `src/proxy.test.ts`: poniendo la variable en el proceso.
+  */
+  it('sin el del servidor no carga el SDK, pero dice a dónde manda el navegador y si es la UE', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', DSN_EEUU);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await arrancarSentry({});
+
+    expect(sdk.init).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith(
+      'sentry-arranque: los fallos del navegador van a o1.ingest.us.sentry.io.',
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/^sentry-region: NEXT_PUBLIC_SENTRY_DSN /),
+    );
+    expect(lineasDeArranque(null, DSN_UE)).toEqual([
+      'sentry-arranque: los fallos del navegador van a o1.ingest.de.sentry.io.',
+    ]);
+  });
+});
+
+describe('el DSN del navegador', () => {
+  it('es el escrito al construir, y basta para que la política nombre a Sentry', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', ` ${DSN_UE} `);
+
+    expect(dsnDelNavegador()).toBe(DSN_UE);
+    // Sin la variable en el entorno que se pasa: el navegador manda igual.
+    expect(mandaFallosASentry({})).toBe(true);
+  });
+
+  it('sin él, o con uno que no es DSN, no hay', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'no-es-un-dsn');
+    expect(dsnDelNavegador()).toBeNull();
+    expect(mandaFallosASentry({})).toBe(false);
+    expect(mandaFallosASentry({ SENTRY_DSN: DSN_UE })).toBe(true);
   });
 });
 

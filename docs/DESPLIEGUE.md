@@ -94,6 +94,15 @@ bundle del navegador. Si alguna vez añades otra, ten claro que eso es publicarl
 `NEXT_PUBLIC_` se escriben al construir, y el camino del contenedor construye sin
 variables; leídas en el servidor valen las del arranque.
 
+**En Docker, `NEXT_PUBLIC_SENTRY_DSN` es un `--build-arg`** (el `ARG` del `Dockerfile`):
+lo que vale es lo que había al construir, en el navegador, en la CSP y en el servidor,
+que lo lee con la misma forma literal para que la política de privacidad nombre a
+Sentry y el arranque diga si es de la UE (`dsnDelNavegador`, `src/server/errores.ts`).
+**`NEXT_PUBLIC_SENTRY_TRAZAS` no tiene `ARG`, y es a propósito**: en la imagen de
+Docker las trazas del navegador quedan apagadas, que es lo prudente —son rutas y
+tiempos de quien navega, y gastan cuota—. Ponerla al arrancar el contenedor no hace
+nada.
+
 ## La primera copia pública, sin cobro: los pasos
 
 Lo que tiene que hacer una persona, en orden. **Nada de esto se ha hecho todavía**;

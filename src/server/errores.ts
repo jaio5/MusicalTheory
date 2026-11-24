@@ -61,12 +61,28 @@ export function sentryEncendido(env: Entorno = process.env): boolean {
 }
 
 /**
+ * El DSN al que manda **el navegador**, si vale, o nulo.
+ *
+ * **Se lee con la forma literal `process.env.NEXT_PUBLIC_SENTRY_DSN`, y no con
+ * `env[...]`, a propósito.** Next sustituye esa forma, y solo esa, por el valor
+ * que había al construir, también en el código del servidor; es lo que lleva el
+ * navegador y lo que abre la CSP de `src/proxy.ts`. Una imagen de Docker hecha
+ * con `--build-arg NEXT_PUBLIC_SENTRY_DSN=…` y arrancada sin la variable manda
+ * los fallos del navegador a Sentry, y leyéndola de `env[...]` el servidor lo
+ * habría negado: la política de privacidad no lo nombraba.
+ */
+export function dsnDelNavegador(): string | null {
+  const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
+  return origenDelDsn(dsn) === null ? null : dsn!;
+}
+
+/**
  * Si esta copia manda algún fallo a Sentry, del servidor o del navegador. Es lo
  * que mira la política de privacidad para nombrarlo, como hace con la pasarela:
  * el del navegador basta, que es el que sale del aparato de quien lee.
  */
 export function mandaFallosASentry(env: Entorno = process.env): boolean {
-  return sentryEncendido(env) || origenDelDsn(env['NEXT_PUBLIC_SENTRY_DSN']) !== null;
+  return sentryEncendido(env) || dsnDelNavegador() !== null;
 }
 
 /**
@@ -98,30 +114,54 @@ export function opcionesDelServidor(dsn: string, env: Entorno = process.env): No
   };
 }
 
-/** Lo que se escribe al arrancar: a dónde manda, sin la clave, y si es la UE. */
-export function lineasDeArranque(dsn: string): string[] {
-  const origen = origenDelDsn(dsn)!;
-  const lineas = [`sentry-arranque: los fallos van a ${new URL(origen).hostname}.`];
-  if (!dsnDeLaUE(dsn)) {
+/**
+ * Lo que se escribe al arrancar: a dónde manda cada uno, sin la clave, y si es
+ * de la UE. **Los dos**, el del servidor y el del navegador —que es el escrito al
+ * construir—, porque la política de privacidad promete la UE para ambos y en
+ * Docker pueden no ser el mismo.
+ */
+export function lineasDeArranque(
+  servidor: string | null,
+  navegador: string | null = dsnDelNavegador(),
+): string[] {
+  const lineas: string[] = [];
+  for (const [dsn, quien, variable] of [
+    [servidor, 'del servidor', 'SENTRY_DSN'],
+    [navegador, 'del navegador', 'NEXT_PUBLIC_SENTRY_DSN'],
+  ] as const) {
+    if (dsn === null) {
+      continue;
+    }
     lineas.push(
-      'sentry-region: el DSN no es de la región de la UE (*.de.sentry.io); la política de privacidad dice que lo es (docs/DESPLIEGUE.md).',
+      `sentry-arranque: los fallos ${quien} van a ${new URL(origenDelDsn(dsn)!).hostname}.`,
     );
+    if (!dsnDeLaUE(dsn)) {
+      lineas.push(
+        `sentry-region: ${variable} no es de la región de la UE (*.de.sentry.io); la política de privacidad dice que lo es (docs/DESPLIEGUE.md).`,
+      );
+    }
   }
   return lineas;
 }
 
-/** Arranca el SDK si hay DSN. Lo llama `register` de `src/instrumentation.ts`. */
+/**
+ * Arranca el SDK si hay DSN del servidor, y dice a dónde mandan los dos. Lo
+ * llama `register` de `src/instrumentation.ts`. Sin el del servidor no se carga
+ * el SDK, pero si el navegador manda se dice igual: es quien comprueba al
+ * arrancar que va a la UE.
+ */
 export async function arrancarSentry(env: Entorno = process.env): Promise<void> {
   const dsn = dsnDelServidor(env);
-  if (dsn === null) {
-    return;
+  if (dsn !== null) {
+    const Sentry = await import('@sentry/nextjs');
+    Sentry.init(opcionesDelServidor(dsn, env));
   }
-  const Sentry = await import('@sentry/nextjs');
-  Sentry.init(opcionesDelServidor(dsn, env));
-  const [arranque, ...avisos] = lineasDeArranque(dsn);
-  console.info(arranque);
-  for (const aviso of avisos) {
-    console.warn(aviso);
+  for (const linea of lineasDeArranque(dsn)) {
+    if (linea.startsWith('sentry-region: ')) {
+      console.warn(linea);
+    } else {
+      console.info(linea);
+    }
   }
 }
 

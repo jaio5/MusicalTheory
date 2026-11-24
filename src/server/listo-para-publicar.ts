@@ -492,8 +492,13 @@ function comprobarPuertos(env: Entorno): Comprobacion[] {
  * falta (adr/0184). Lo que sí se mira es que, si está, sea de la región de la UE,
  * que es lo que dice la política de privacidad, y que estén los dos: el del
  * servidor y el del navegador.
+ *
+ * **El del navegador se mira igual de la UE que el del servidor**, y es el que
+ * queda escrito al construir: el servidor lo lee así (`dsnDelNavegador`). En
+ * Docker eso es el `--build-arg`, y por eso se recuerda; y
+ * `NEXT_PUBLIC_SENTRY_TRAZAS` allí no tiene `ARG` y no enciende nada.
  */
-function comprobarSentry(env: Entorno): Comprobacion[] {
+function comprobarSentry(env: Entorno, camino: Camino): Comprobacion[] {
   const servidor = valor(env, 'SENTRY_DSN');
   const navegador = valor(env, 'NEXT_PUBLIC_SENTRY_DSN');
   if (servidor === undefined && navegador === undefined) {
@@ -516,16 +521,30 @@ function comprobarSentry(env: Entorno): Comprobacion[] {
     if (origenDelDsn(dsn) === null) {
       return falta(nombre, 'no es un DSN: https://clave@o….ingest.de.sentry.io/proyecto.');
     }
+    const alConstruir =
+      camino === 'docker' && nombre === 'NEXT_PUBLIC_SENTRY_DSN'
+        ? ' Va con `--build-arg` al construir la imagen: al arrancar no vale.'
+        : '';
     return dsnDeLaUE(dsn)
-      ? bien(nombre, `a ${new URL(origenDelDsn(dsn)!).hostname}, en la UE.`)
-      : falta(nombre, 'no es de la región de la UE (*.de.sentry.io), y la política dice que sí.');
+      ? bien(nombre, `a ${new URL(origenDelDsn(dsn)!).hostname}, en la UE.${alConstruir}`)
+      : falta(
+          nombre,
+          `no es de la región de la UE (*.de.sentry.io), y la política dice que sí.${alConstruir}`,
+        );
   });
   if (servidor !== undefined && navegador !== undefined && servidor !== navegador) {
     hechas.push(aviso('NEXT_PUBLIC_SENTRY_DSN', 'no es el mismo que SENTRY_DSN: ¿dos proyectos?'));
   }
   for (const nombre of ['SENTRY_TRAZAS', 'NEXT_PUBLIC_SENTRY_TRAZAS']) {
     if (fraccionDeTrazas(valor(env, nombre)) > 0) {
-      hechas.push(aviso(nombre, 'manda trazas: rutas y tiempos de quien navega, y gastan cuota.'));
+      hechas.push(
+        camino === 'docker' && nombre === 'NEXT_PUBLIC_SENTRY_TRAZAS'
+          ? aviso(
+              nombre,
+              'en Docker no hace nada: no tiene `ARG`, y las trazas del navegador quedan apagadas.',
+            )
+          : aviso(nombre, 'manda trazas: rutas y tiempos de quien navega, y gastan cuota.'),
+      );
     }
   }
   return hechas;
@@ -550,7 +569,7 @@ export function comprobarEntorno(env: Entorno, camino: Camino = caminoDe(env)): 
     ...comprobarCorreo(env),
     comprobarMetricas(env),
     comprobarStripe(env),
-    ...comprobarSentry(env),
+    ...comprobarSentry(env, camino),
     ...(camino === 'docker' ? comprobarPuertos(env) : []),
     comprobarBeta(env),
   ];

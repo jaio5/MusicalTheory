@@ -256,6 +256,15 @@ mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, e
   anula su `memo`**, y lo caza `ArrangeCanvas.pintados.test.tsx`, que cuenta con
   `<Profiler>` los pintados de cada fila
   ([adr/0059](adr/0059-memo-a-mano-y-no-el-compilador.md), [0119](adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)).
+- **Lo que viaja al AudioWorklet con `toString()` no puede nombrar nada de fuera**:
+  `crearDetectorDeTono` (`audio/autocorrelation.ts`), `crearSeguidorDeTono`
+  (`audio/seguidor-de-tono.ts`) y `crearAnalisisDelWorklet`
+  (`audio/procesador-de-tono.ts`) llegan al worklet como texto, sin sus
+  importaciones ni las constantes del módulo. Una constante de arriba, un `import` o
+  una función auxiliar de fuera pasan los tests de cada pieza y rompen el afinador en
+  el navegador. Lo que necesiten, dentro o por parámetro. Lo vigila
+  `audio/procesador-de-tono.test.ts`, que evalúa el texto solo
+  ([adr/0186](adr/0186-el-tono-se-calcula-en-el-worklet.md)).
 
 ## Modelos, planes y dinero
 
