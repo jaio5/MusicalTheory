@@ -242,9 +242,23 @@ describe('la política de privacidad', () => {
 
   it('dice lo que queda al borrar la cuenta, y por qué', () => {
     render(<Privacidad />);
-    expect(
-      screen.getByText(/Lo único que queda unos días al borrarla/).closest('p'),
-    ).toHaveTextContent('hasta que acaba el mes');
+    expect(screen.getByText(/Lo que queda unos días al borrarla/).closest('p')).toHaveTextContent(
+      'hasta que acaba el mes',
+    );
+  });
+
+  it('con cuentas, dice que lo borrado sigue hasta 37 días en las copias cifradas', () => {
+    render(<Privacidad />);
+    const copias = screen.getByText(/en las copias de seguridad, hasta 37 días/).closest('p');
+    expect(copias).toHaveTextContent('cifrada con una clave que solo tiene el titular');
+    expect(copias).toHaveTextContent('Backblaze, Inc.');
+    expect(copias).toHaveTextContent('35 días');
+  });
+
+  it('sin cuentas no habla de las copias: no hay cuenta que borrar', () => {
+    authAvailable.mockReturnValue(false);
+    render(<Privacidad />);
+    expect(screen.queryByText(/en las copias de seguridad/)).not.toBeInTheDocument();
   });
 
   it('los derechos: la AEPD enlazada, el plazo y las condiciones', () => {

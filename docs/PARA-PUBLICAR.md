@@ -71,8 +71,9 @@ Sentry**. Sin cuenta ni DSN, lo que no se sabe:
 - **El túnel** —que el navegador mande a una ruta propia y la IP no llegue a Sentry ni
   en la conexión— queda como alternativa sin decidir (adr/0184, pregunta 20 de
   `LEGAL-PARA-REVISAR.md`).
-- **El camino de Docker** no lleva el del navegador: el `Dockerfile` construye sin
-  variables, y haría falta un `ARG` para `NEXT_PUBLIC_SENTRY_DSN`.
+- **El camino de Docker** lleva el del navegador solo con
+  `--build-arg NEXT_PUBLIC_SENTRY_DSN=…` (`docs/DESPLIEGUE.md`); sin él, la imagen
+  se construye igual y sin el SDK del navegador. Con un DSN de verdad, sin probar.
 
 **Lo que falta probar contra Stripe**, con una clave de pruebas y la CLI
 (`stripe listen`), y hasta entonces no se sabe
@@ -362,8 +363,11 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
     dar los permisos de `pnpm copias:rol`, y `CREATE DATABASE` para restaurar.
   - **En GitHub Actions**: el flujo entero, el entorno `copias` limitado a `main`,
     `COPIAS_ACTIVAS` en la condición del trabajo y el correo cuando falla.
-  - **Falta decir en la política de privacidad** que las cuentas borradas siguen en
-    las copias hasta 37 días ([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md#3-acuerdos-de-tratamiento-y-transferencias)).
+  - **La política de privacidad dice** que las cuentas borradas siguen en las copias
+    hasta 37 días, siempre que hay cuentas: `COPIAS_ACTIVAS` es una variable del
+    repositorio y la aplicación no la ve, así que lo dice aunque las copias no corran.
+    Si basta como está dicho lo tiene que decir el abogado
+    ([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md#3-acuerdos-de-tratamiento-y-transferencias)).
 - **«Descargar mis datos» (`/cuenta#privacidad`) cubre lo que hay en la base**
   ([adr/0139](./adr/0139-descargar-mis-datos.md)); lo que vive solo en el navegador
   no sale de él.

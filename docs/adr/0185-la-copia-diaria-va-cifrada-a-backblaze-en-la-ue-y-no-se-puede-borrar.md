@@ -90,7 +90,8 @@ subió, listó y bajó contra un almacén S3 local: un programa menos que tenga 
   que no se ha probado, en `docs/PARA-PUBLICAR.md`.
 - **Las cuentas borradas siguen en las copias** hasta que caduca la última que las
   tenía: treinta y cinco días y lo que tarde la regla de ciclo de vida. La política de
-  privacidad y el registro de tratamientos lo tienen que decir, y restaurar una copia
+  privacidad lo dice, hasta 37 días, siempre que hay cuentas —la aplicación no ve
+  `COPIAS_ACTIVAS`—, y el registro de tratamientos también; y restaurar una copia
   obliga a volver a borrar lo que se borró después de ella
   (`docs/LEGAL-PARA-REVISAR.md`, pregunta de las copias).
 - **Backblaze, Inc. es un encargado más**, de EE. UU.: entra en

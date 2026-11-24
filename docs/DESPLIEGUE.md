@@ -661,8 +661,17 @@ que llevaba la página.
    firma buena y una base caída, en una copia de prueba— tiene que llegar a Sentry sin
    correo, sin cookie y sin IP. Es lo que está sin hacer.
 
-**Con Docker**, el del navegador no se escribe: el `Dockerfile` construye sin
-variables. El del servidor funciona igual, que se lee al arrancar.
+**Con Docker**, el del navegador se pasa al construir, como argumento:
+
+```bash
+docker build --build-arg NEXT_PUBLIC_SENTRY_DSN=https://…@….ingest.de.sentry.io/… -t caos-ordenado .
+```
+
+**Sin `--build-arg` no se activa**: el `Dockerfile` lo deja vacío y la imagen sale
+sin el SDK del navegador, que es lo de siempre. El argumento llega solo a
+`pnpm build`, no se queda como variable de la imagen, y el DSN no es un secreto: viaja
+en el JS. El del servidor funciona igual que fuera de Docker: `SENTRY_DSN` en el
+fichero de `--env-file`, que se lee al arrancar.
 
 ## Cobrar de verdad
 

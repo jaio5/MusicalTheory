@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 /** Cuándo se revisó por última vez lo que dice esta página contra el código. */
-const REVISADA = '15 de octubre de 2026';
+const REVISADA = '24 de noviembre de 2026';
 
 const TEXTO = 'text-text-muted max-w-prose';
 const LISTA = 'text-text-muted flex max-w-prose list-disc flex-col gap-1.5 pl-5';
@@ -202,12 +202,29 @@ export default function Privacidad() {
           con ello ninguna decisión automática sobre ti ni se te hace un perfil.
         </p>
         <p className={`${TEXTO} mt-3`}>
-          <strong className="text-text">Lo único que queda unos días al borrarla</strong>: una
-          huella cifrada de tu correo —no el correo— con cuántas preguntas a la IA llevabas ese mes,
-          hasta que acaba el mes. Es para que borrar la cuenta y volver a crearla no dé otra vez las
+          <strong className="text-text">Lo que queda unos días al borrarla</strong>: una huella
+          cifrada de tu correo —no el correo— con cuántas preguntas a la IA llevabas ese mes, hasta
+          que acaba el mes. Es para que borrar la cuenta y volver a crearla no dé otra vez las
           preguntas gratis; es interés legítimo en que el servicio gratis no se gaste entre unos
           pocos (RGPD art. 6.1.f).
         </p>
+        {/* Las copias las enciende `COPIAS_ACTIVAS`, que es una variable del
+            repositorio de GitHub y no llega a la aplicación: desde aquí no se sabe
+            si corren. Se dice siempre que hay cuentas —que es cuando hay base que
+            copiar y algo que borrar—, porque callarlo con copias encendidas sería
+            peor que contarlo sin ellas (adr/0185). Los 37 días son los 35 de la
+            retención y los dos de la regla de ciclo de vida (docs/DESPLIEGUE.md). */}
+        {cuentas && (
+          <p className={`${TEXTO} mt-3`}>
+            <strong className="text-text">Y en las copias de seguridad, hasta 37 días</strong>: la
+            base se copia cada noche, cifrada con una clave que solo tiene el titular, a Backblaze
+            (Backblaze, Inc., Estados Unidos; la copia se guarda en Ámsterdam). Cada copia dura 35
+            días sin que nadie pueda borrarla y desaparece uno o dos días después, así que lo que
+            borras sigue en ellas hasta 37 días, sin que se use para nada. Si hubiera que restaurar
+            una, lo que se borró después se vuelve a borrar. Es para no perder las cuentas si se
+            pierde la base (RGPD art. 32).
+          </p>
+        )}
       </Section>
 
       <Section id="llevarte-tus-datos" title={APARTADOS['llevarte-tus-datos']}>

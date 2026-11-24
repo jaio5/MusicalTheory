@@ -240,8 +240,9 @@ Escrito el 24 de noviembre de 2026, **sin ejecutar contra Sentry**
 - **Plazo**: cada copia, 35 días bloqueada y uno o dos más hasta que la borra la
   regla del bucket. **Una cuenta borrada sigue en las copias hasta 37 días** después
   de borrarse; si se restaura una copia, las cuentas borradas después de ella se
-  vuelven a borrar a mano (`docs/DESPLIEGUE.md`, «Restaurar de verdad»). **[revisar]**:
-  si la política de privacidad tiene que decirlo y cómo (pregunta 21 de
+  vuelven a borrar a mano (`docs/DESPLIEGUE.md`, «Restaurar de verdad»). La política de
+  privacidad lo dice siempre que hay cuentas, porque desde la aplicación no se sabe si
+  las copias corren. **[revisar]**: si basta como está dicho (pregunta 21 de
   `docs/LEGAL-PARA-REVISAR.md`).
 - **Destinatarios**: GitHub (ejecuta el volcado; ve los datos en claro mientras dura
   el trabajo, en una máquina que se tira después) y Backblaze (guarda la copia

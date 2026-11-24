@@ -866,8 +866,8 @@ Concretas, y en el orden en que bloquean.
     46), o el cifrado con la clave en la UE la deja fuera? ¿Vale el Marco de
     Privacidad, o sus cláusulas tipo, y cuál de sus módulos, si el titular contrata
     como particular? La alternativa descartada era Scaleway, francesa. Y una cuenta
-    borrada sigue en las copias hasta 37 días: ¿hay que decirlo en la política de
-    privacidad, y basta con volver a borrar a mano lo borrado después de una copia
+    borrada sigue en las copias hasta 37 días, y la política de privacidad lo dice
+    siempre que hay cuentas, corran o no las copias: ¿basta así, y basta con volver a borrar a mano lo borrado después de una copia
     si un día se restaura (art. 17)? GitHub ejecuta el volcado y lo ve en claro
     unos minutos: ¿es encargado, y qué acuerdo hace falta con una cuenta personal?
 
