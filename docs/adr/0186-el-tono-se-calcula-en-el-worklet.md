@@ -89,6 +89,10 @@ respaldo, que es el camino de antes. Cifras de `Performance.getMetrics` de CDP:
 | Media                          | **75,7**           | **87,6**           |
 | Mensajes del worklet           | 20,0 por segundo   | —                  |
 
+Las tres medidas se tomaron con el equipo casi en reposo (carga 1,4). Repetida una
+vez de 10 s con el equipo cargado por otros procesos (carga 11): 30,1 ms/s con
+worklet frente a 76,9 sin él.
+
 **El JavaScript del hilo principal baja a la mitad**, 15,8 ms por segundo menos,
 que es lo que costaba la autocorrelación allí. Lo que queda es pintar el afinador.
 

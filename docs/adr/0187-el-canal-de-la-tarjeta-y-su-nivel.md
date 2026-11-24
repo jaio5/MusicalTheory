@@ -65,6 +65,9 @@ veinte por segundo, sin un mensaje más.
   lista entera para mover un ancho no tienen sentido. El aviso sí pasa por React,
   porque cambia una vez cada mucho, y va en un `role="status"`.
 - Sin worklet (el respaldo del ADR 0186), no hay pico y la barra no se mueve.
+- **Con «Mezcla», el pico es el de la media de los dos canales**, porque el worklet
+  mezcla a uno como el analizador: un canal que recorta solo puede quedarse por
+  debajo del aviso. Con un canal elegido, el pico es el suyo.
 
 La recomendación de la tarjeta **no se repite aquí**: es la entrada del estudio, y
 ya está en la misma lista, debajo (ADR 0188).
