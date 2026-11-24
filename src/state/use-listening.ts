@@ -2,14 +2,27 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { AudioInput, AudioInputState } from '@audio/audio-input';
+import {
+  conCanales,
+  type AudioInput,
+  type AudioInputState,
+  type CanalDeEntrada,
+} from '@audio/audio-input';
 import type { ChordEngine } from '@audio/chord-engine';
 import { listAudioInputDevices, pistaDe, vigilarEntradas } from '@audio/entradas-de-audio';
 import { enEscritorio } from '@audio/escritorio';
+import { medidorDe } from '@audio/medidor-de-entrada';
 import type { PitchEngine } from '@audio/pitch-engine';
+import { Emisor } from '@core/estado-observable';
 
 import { useClaqueta } from './claqueta';
-import { microfonoElegido, nombreDeLaEntrada, useMicrofono } from './microfono';
+import {
+  canalElegido,
+  microfonoElegido,
+  NOMBRE_DEL_CANAL,
+  nombreDeLaEntrada,
+  useMicrofono,
+} from './microfono';
 import { useSessionStore, type ListeningState, type SessionActions } from './session-store';
 
 /**
@@ -206,10 +219,39 @@ export function motorDeTonoActivo(): PitchEngine | null {
   return motorSonando;
 }
 
+/**
+ * Los picos de la entrada que suena, para el medidor del mando (adr/0187).
+ *
+ * Un emisor del módulo y no de la entrada porque **la entrada cambia** —otro
+ * micro, en caliente— y el medidor no tiene por qué enterarse: sigue apuntado
+ * aquí. No pasa por el almacén a propósito: veinte cambios por segundo en un
+ * almacén de Zustand avisan a todos sus suscriptores, y el medidor solo hace
+ * falta con el mando abierto.
+ */
+const picos = new Emisor<number>();
+let dejarDeOirElPico: (() => void) | null = null;
+
+/** Se apunta a los picos de la entrada que suene. Devuelve la baja. */
+export function escucharElPicoDeLaEntrada(oyente: (pico: number) => void): () => void {
+  return picos.suscribir(oyente);
+}
+
+/** Lo que se sabe de una entrada al quedar abierta: sus canales y su pico. */
+function conocerLaQueSuena(input: AudioInput): void {
+  dejarDeOirElPico?.();
+  dejarDeOirElPico = medidorDe(input)?.escucharElPico((pico) => picos.emitir(pico)) ?? null;
+  useMicrofono
+    .getState()
+    .acciones.ponerCanales(conCanales(input) ? input.canalesDelAparato : null, !enEscritorio());
+}
+
 /** Suelta el aparato sin tocar el estado de la interfaz. */
 async function soltarLoAbierto(): Promise<void> {
   // Lo primero: un arranque que esté esperando ya sabe, al volver, que no es suyo.
   vuelta += 1;
+
+  dejarDeOirElPico?.();
+  dejarDeOirElPico = null;
 
   motorSonando?.stop();
   motorSonando = null;
@@ -247,7 +289,9 @@ async function crearEntradaDeCasa(deviceId?: string): Promise<AudioInput> {
     return new NativeAudioInput(opciones);
   }
   const { WebAudioInput } = await import('@audio/web-audio-input');
-  return new WebAudioInput(opciones);
+  // El canal solo lo atiende la del navegador: el programa de escritorio mezcla
+  // a uno al capturar (adr/0157).
+  return new WebAudioInput({ ...opciones, canal: canalElegido() });
 }
 
 async function crearMotorDeCasa(): Promise<PitchEngine> {
@@ -304,7 +348,9 @@ export async function ponerAlDiaLasEntradas(): Promise<void> {
   const lista = enEscritorio()
     ? await (await import('@audio/native-audio-input')).entradasNativas()
     : await listAudioInputDevices();
-  useMicrofono.getState().acciones.ponerEntradas(lista);
+  const { acciones, canalesDelAparato } = useMicrofono.getState();
+  acciones.ponerEntradas(lista);
+  acciones.ponerCanales(canalesDelAparato, !enEscritorio());
 }
 
 /**
@@ -377,6 +423,30 @@ export async function cambiarDeMicro(id: string | null): Promise<void> {
     return;
   }
   await cambiarEnCaliente(`Micrófono cambiado: ${nombre}.`);
+}
+
+/**
+ * **Elige otro canal del aparato, y si está escuchando, lo cambia ya** (adr/0187).
+ *
+ * Sin volver a abrir el aparato: la entrada reconecta lo que entra en su cadena.
+ * **Durante una toma espera, como el micro**: el nivel de dos canales no se
+ * parece, y el salto se transcribiría como un ataque que nadie tocó. Al acabar,
+ * la entrada se vuelve a abrir con el canal nuevo (`cambiarEnCaliente`).
+ */
+export async function cambiarDeCanal(canal: CanalDeEntrada): Promise<void> {
+  const { acciones } = useMicrofono.getState();
+  acciones.elegirCanal(canal);
+  const entrada = entradaSonando;
+  if (entrada === null || !conCanales(entrada)) {
+    acciones.anunciar(`Canal: ${NOMBRE_DEL_CANAL[canal]}.`);
+    return;
+  }
+  if (hayToma()) {
+    cambiarAlAcabarLaToma();
+    return;
+  }
+  entrada.elegirCanal(canal);
+  acciones.anunciar(`Canal cambiado: ${NOMBRE_DEL_CANAL[entrada.canal]}.`);
 }
 
 /**
@@ -476,6 +546,7 @@ async function cambiarEnCaliente(frase: string): Promise<void> {
     dejarDeMirarElEstado?.();
     entradaSonando = nueva;
     pedidoDeLaQueSuena = pedido;
+    conocerLaQueSuena(nueva);
     const abierta = nueva;
     dejarDeMirarElEstado = nueva.subscribe((state) => {
       actions.setListening(LISTENING_BY_INPUT_STATE[state], abierta.error?.message ?? null);
@@ -708,6 +779,7 @@ export function useListening({
         }
 
         fabricaDeLaEntrada = crear;
+        conocerLaQueSuena(input);
         contarComoQuedo(cayo, null);
         // Con el permiso dado, la lista ya trae los nombres.
         void ponerAlDiaLasEntradas();

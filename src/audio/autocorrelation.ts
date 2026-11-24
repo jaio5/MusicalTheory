@@ -49,11 +49,7 @@ export interface DetectorDeTono {
    * bastante claro o si la frecuencia se sale del rango. **No reserva memoria**
    * mientras la ventana no crezca: es lo que permite llamarlo desde `process()`.
    */
-  detectar(
-    samples: Float32Array,
-    options: PitchDetectionOptions,
-    salida: LecturaDeTono,
-  ): boolean;
+  detectar(samples: Float32Array, options: PitchDetectionOptions, salida: LecturaDeTono): boolean;
   /** Valor eficaz del bloque: cuánta señal está entrando. */
   rms(samples: Float32Array): number;
 }

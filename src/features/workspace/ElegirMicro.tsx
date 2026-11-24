@@ -1,15 +1,20 @@
 'use client';
 
-import { useEffect, useId, type MouseEvent } from 'react';
+import { useEffect, useId, useState, type MouseEvent } from 'react';
 
 import { useClaqueta } from '@state/claqueta';
-import { nombreDeLaEntrada, useMicrofono } from '@state/microfono';
+import { NOMBRE_DEL_CANAL, nombreDeLaEntrada, useMicrofono } from '@state/microfono';
 import { useSessionStore } from '@state/session-store';
-import { cambiarDeMicro, ponerAlDiaLasEntradas } from '@state/use-listening';
+import { cambiarDeCanal, cambiarDeMicro, ponerAlDiaLasEntradas } from '@state/use-listening';
 import { Aviso } from '@ui/Aviso';
 import { Chevron } from '@ui/Chevron';
 import { EntradaDelEstudio } from '@ui/EntradaDelEstudio';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
+
+import { MedidorDeNivel } from './MedidorDeNivel';
+
+/** Los canales que se ofrecen, en el orden en que se leen. */
+const CANALES = ['mezcla', 'canal-1', 'canal-2'] as const;
 
 /**
  * El mando para elegir micrófono, **en la barra y en todas las pantallas**.
@@ -64,7 +69,14 @@ export function ElegirMicro({
   */
   const enLaToma = useClaqueta((estado) => estado.enLaToma);
   const capturando = useSessionStore((estado) => estado.capturing);
+  const escuchando = useSessionStore((estado) => estado.listening === 'listening');
+  const canal = useMicrofono((estado) => estado.canal);
+  const canalesDelAparato = useMicrofono((estado) => estado.canalesDelAparato);
+  const canalElegible = useMicrofono((estado) => estado.canalElegible);
+  /** Con la lista cerrada, el medidor no escucha: no hay nada que pintar. */
+  const [abierta, setAbierta] = useState(false);
   const panel = useId();
+  const rotuloDelCanal = useId();
 
   useEffect(() => {
     const lista = document.getElementById(panel) as HTMLElement;
@@ -139,6 +151,7 @@ export function ElegirMicro({
         // Al abrir se vuelve a preguntar: el permiso puede haber llegado ahora, y
         // con él los nombres.
         onToggle={(evento) => {
+          setAbierta(evento.newState === 'open');
           if (evento.newState === 'open') {
             void ponerAlDiaLasEntradas();
           }
@@ -201,6 +214,31 @@ export function ElegirMicro({
           </p>
         )}
 
+        {/* **El canal, para una tarjeta de dos entradas** (adr/0187): la guitarra
+            en una y un micro en la otra se oyen a la vez si se mezclan. En el
+            escritorio no sale: el programa mezcla a uno al capturar. */}
+        {canalElegible && (
+          <div className="mt-3" role="group" aria-labelledby={rotuloDelCanal}>
+            <p id={rotuloDelCanal} className="rotulo mb-1">
+              Canal
+            </p>
+            <ul className="grid grid-cols-3 gap-1">
+              {CANALES.map((uno) => (
+                <li key={uno}>
+                  <Opcion puesto={canal === uno} centrada onClick={() => void cambiarDeCanal(uno)}>
+                    {NOMBRE_DEL_CANAL[uno]}
+                  </Opcion>
+                </li>
+              ))}
+            </ul>
+            {canalesDelAparato === 1 && canal === 'canal-2' && (
+              <p className="text-text-muted mt-1">Esta entrada da un solo canal: se oye el 1.</p>
+            )}
+          </div>
+        )}
+
+        <MedidorDeNivel activo={abierta && escuchando} />
+
         {/* **Donde se elige la entrada se dice cuál es la del estudio**, siempre
             y sin poder quitarla: es una línea dentro de una lista que solo se
             abre a propósito, y es el sitio al que se vuelve cuando se ha
@@ -223,10 +261,13 @@ export function ElegirMicro({
  */
 function Opcion({
   puesto,
+  centrada = false,
   onClick,
   children,
 }: {
   readonly puesto: boolean;
+  /** Los tres canales van en fila y su nombre, al centro. */
+  readonly centrada?: boolean;
   readonly onClick: (evento: MouseEvent<HTMLButtonElement>) => void;
   readonly children: React.ReactNode;
 }) {
@@ -237,7 +278,9 @@ function Opcion({
       onClick={onClick}
       // Más relleno abajo que arriba: el piloto se enciende a 5 px del borde, y con
       // el nombre del del sistema debajo, lo pisaba.
-      className={`min-h-tap w-full cursor-pointer rounded-md px-3 pt-1.5 pb-3 text-left text-sm transition-colors ${
+      className={`min-h-tap w-full cursor-pointer rounded-md px-3 pt-1.5 pb-3 text-sm transition-colors ${
+        centrada ? 'text-center' : 'text-left'
+      } ${
         puesto
           ? 'bg-surface text-brass-bright piloto'
           : 'text-text hover:bg-surface hover:text-brass-bright'

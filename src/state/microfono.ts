@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 
+import type { CanalDeEntrada } from '@audio/audio-input';
 import { conocerEntradas, type EntradaDeAudio } from '@audio/entradas-de-audio';
 
 import { loadPreferences, savePreferences, type MicrofonoGuardado } from './workspace';
@@ -62,6 +63,19 @@ export interface EstadoDelMicrofono {
    * aquí y no en la toma porque es de la entrada, y se guarda con lo elegido.
    */
   readonly estudioOculto: boolean;
+  /** Qué canal del aparato se escucha (adr/0187). Se guarda con lo elegido. */
+  readonly canal: CanalDeEntrada;
+  /**
+   * Los canales que da el aparato abierto, o nulo si no se sabe —sin abrir, o
+   * porque el navegador no lo dice—. Con uno, el segundo canal no existe.
+   */
+  readonly canalesDelAparato: number | null;
+  /**
+   * Si la entrada que abre esta ventana deja elegir canal. **La del escritorio
+   * no**: el programa mezcla a uno al capturar (adr/0157), y ofrecerlo ahí sería
+   * un mando que no hace nada.
+   */
+  readonly canalElegible: boolean;
   readonly acciones: {
     /** Trae lo guardado. Una vez por carga, como el resto del espacio de trabajo. */
     cargar(): void;
@@ -74,6 +88,10 @@ export interface EstadoDelMicrofono {
     anunciar(frase: string): void;
     /** No volver a sugerir la entrada del estudio en la toma. */
     ocultarEstudio(): void;
+    /** Guarda el canal. Cambiarlo en la entrada abierta es de `use-listening.ts`. */
+    elegirCanal(canal: CanalDeEntrada): void;
+    /** Lo que dice del aparato la entrada que se ha abierto. */
+    ponerCanales(canales: number | null, elegible: boolean): void;
   };
 }
 
@@ -88,13 +106,17 @@ export const useMicrofono = create<EstadoDelMicrofono>()((set, get) => ({
   pendiente: false,
   anuncio: '',
   estudioOculto: false,
+  canal: 'mezcla',
+  canalesDelAparato: null,
+  canalElegible: true,
   acciones: {
     cargar: () => {
-      const { microfono: guardado, entradaDelEstudioOculta } = loadPreferences();
+      const { microfono: guardado, entradaDelEstudioOculta, canalDeEntrada } = loadPreferences();
       set({
         elegido: guardado?.id ?? null,
         nombreElegido: guardado?.nombre ?? '',
         estudioOculto: entradaDelEstudioOculta,
+        canal: canalDeEntrada,
         cargado: true,
       });
     },
@@ -135,12 +157,35 @@ export const useMicrofono = create<EstadoDelMicrofono>()((set, get) => ({
       set({ estudioOculto: true });
       savePreferences({ ...loadPreferences(), entradaDelEstudioOculta: true });
     },
+    elegirCanal: (canal) => {
+      set({ canal });
+      savePreferences({ ...loadPreferences(), canalDeEntrada: canal });
+    },
+    ponerCanales: (canalesDelAparato, canalElegible) => {
+      set({ canalesDelAparato, canalElegible });
+    },
   },
 }));
 
 function guardar(microfono: MicrofonoGuardado | null): void {
   savePreferences({ ...loadPreferences(), microfono });
 }
+
+/** El canal elegido, leyendo lo guardado si nadie lo había leído todavía. */
+export function canalElegido(): CanalDeEntrada {
+  const estado = useMicrofono.getState();
+  if (!estado.cargado) {
+    estado.acciones.cargar();
+  }
+  return useMicrofono.getState().canal;
+}
+
+/** Cómo se dice un canal, en el mando y al cambiarlo. */
+export const NOMBRE_DEL_CANAL: Readonly<Record<CanalDeEntrada, string>> = {
+  mezcla: 'Mezcla',
+  'canal-1': 'Canal 1',
+  'canal-2': 'Canal 2',
+};
 
 /** El elegido, leyendo lo guardado si nadie lo había leído todavía. */
 export function microfonoElegido(): string | null {

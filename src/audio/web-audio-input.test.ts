@@ -724,6 +724,8 @@ describe('el canal, la latencia y el worklet (adr/0186, adr/0187)', () => {
     const input = await escuchando();
     expect(input.tonoEnElWorklet).not.toBeNull();
     expect(nodos).toEqual(['tono-de-caos-ordenado']);
+    // El medidor se apunta al mismo worklet.
+    expect(typeof input.escucharElPico(() => {})).toBe('function');
 
     await input.stop();
     expect(input.tonoEnElWorklet).toBeNull();
@@ -734,6 +736,8 @@ describe('el canal, la latencia y el worklet (adr/0186, adr/0187)', () => {
     const input = await escuchando();
 
     expect(input.tonoEnElWorklet).toBeNull();
+    // Y el medidor no tiene nada que decir.
+    input.escucharElPico(() => {})();
   });
 });
 

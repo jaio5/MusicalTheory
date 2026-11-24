@@ -7,6 +7,7 @@ import { DEFAULT_PITCH_ENGINE_OPTIONS, type PitchSample } from './pitch-engine';
 import { LARGO_DEL_MENSAJE, MENSAJE, PROCESADOR_DE_TONO } from './procesador-de-tono';
 import { SUCESO_NADA, SUCESO_NOTA, SUCESO_SILENCIO } from './seguidor-de-tono';
 import {
+  escucharElPicoDe,
   montarTonoEnElWorklet,
   tonoEnElWorkletDe,
   type TonoEnElWorklet,
@@ -133,6 +134,21 @@ describe('montar el tono en el worklet', () => {
       expect.stringMatching(/^audio-worklet: /),
       expect.any(Error),
     );
+  });
+
+  it('el pico de cada mensaje, para el medidor; sin worklet, nada', async () => {
+    const tono = (await montarTonoEnElWorklet(contexto(), nodoDeAudio(), nodoDeAudio(), 2048))!;
+    const picos: number[] = [];
+    const baja = escucharElPicoDe(tono, (pico) => picos.push(pico));
+    const mensaje = new Float64Array(LARGO_DEL_MENSAJE);
+    mensaje[MENSAJE.pico] = 0.42;
+
+    NodoFalso.ultimo!.port.onmessage!({ data: mensaje });
+    baja();
+    NodoFalso.ultimo!.port.onmessage!({ data: mensaje });
+    escucharElPicoDe(null, (pico) => picos.push(pico))();
+
+    expect(picos).toEqual([0.42]);
   });
 
   it('se sabe si una entrada lo tiene', () => {

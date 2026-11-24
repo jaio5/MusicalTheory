@@ -26,6 +26,7 @@ import {
   type StyleId,
 } from '@core/music';
 import { TUNINGS, type TuningId } from '@core/instrument';
+import { CANALES_DE_ENTRADA, type CanalDeEntrada } from '@audio/audio-input';
 
 /** La tonalidad fijada a mano. Nula significa «sigue a la detección». */
 interface PinnedKey {
@@ -179,6 +180,12 @@ export interface WorkspacePreferences {
    * ([adr/0188](../../docs/adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
    */
   readonly entradaDelEstudioOculta: boolean;
+  /**
+   * Qué canal del aparato se escucha (adr/0187). Va con la elección del micro y
+   * no con cada aparato: quien tiene una tarjeta de dos entradas enchufa la
+   * guitarra siempre en la misma.
+   */
+  readonly canalDeEntrada: CanalDeEntrada;
 }
 
 export interface BandaGuardada {
@@ -207,6 +214,7 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   microfono: null,
   banda: BANDA_DE_FABRICA,
   entradaDelEstudioOculta: false,
+  canalDeEntrada: 'mezcla',
 };
 
 const STORAGE_KEY = 'caos-ordenado:workspace';
@@ -234,6 +242,8 @@ export function parsePreferences(raw: unknown): WorkspacePreferences {
     banda: parseBanda(record['banda']),
     // Solo un `true` la oculta: cualquier otra cosa es que nadie la ocultó.
     entradaDelEstudioOculta: record['entradaDelEstudioOculta'] === true,
+    canalDeEntrada:
+      CANALES_DE_ENTRADA.find((canal) => canal === record['canalDeEntrada']) ?? 'mezcla',
   };
 }
 

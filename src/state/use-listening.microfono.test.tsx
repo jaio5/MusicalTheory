@@ -3,16 +3,25 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AudioInput, AudioInputError, AudioInputState } from '@audio/audio-input';
+import type {
+  AudioInput,
+  AudioInputError,
+  AudioInputState,
+  CanalDeEntrada,
+  ConCanales,
+} from '@audio/audio-input';
 import type { ChordEngine } from '@audio/chord-engine';
+import type { ConMedidor } from '@audio/medidor-de-entrada';
 import type { PitchEngine } from '@audio/pitch-engine';
 
 import { useClaqueta } from './claqueta';
 import { useMicrofono } from './microfono';
 import { useSessionStore } from './session-store';
 import {
+  cambiarDeCanal,
   cambiarDeMicro,
   entradaActiva,
+  escucharElPicoDeLaEntrada,
   sujetarLaEntrada,
   useListening,
   type ListeningDeps,
@@ -182,6 +191,8 @@ beforeEach(() => {
     cayo: false,
     pendiente: false,
     anuncio: '',
+    canal: 'mezcla',
+    canalesDelAparato: null,
   });
   useClaqueta.getState().acciones.marcarToma(false);
   useSessionStore.getState().actions.reset();
@@ -793,5 +804,98 @@ describe('al conectar y desconectar', () => {
     unmount();
 
     expect(alCambiar).toBeNull();
+  });
+});
+
+/** Una entrada de tarjeta: deja elegir canal y dice su pico (adr/0187). */
+class EntradaDeTarjeta extends Entrada implements ConCanales, ConMedidor {
+  canalesDelAparato: number | null = 2;
+  canal: CanalDeEntrada = 'mezcla';
+  readonly elegidos: CanalDeEntrada[] = [];
+  readonly oyentesDelPico = new Set<(pico: number) => void>();
+  elegirCanal(canal: CanalDeEntrada): void {
+    this.elegidos.push(canal);
+    this.canal = canal;
+  }
+  escucharElPico(oyente: (pico: number) => void): () => void {
+    this.oyentesDelPico.add(oyente);
+    return () => this.oyentesDelPico.delete(oyente);
+  }
+  pico(valor: number): void {
+    for (const oyente of this.oyentesDelPico) {
+      oyente(valor);
+    }
+  }
+}
+
+describe('el canal y el pico de la entrada (adr/0187)', () => {
+  it('al abrirse dice sus canales, y el pico llega a quien lo escuche', async () => {
+    const { result, abiertas } = montar((id) => new EntradaDeTarjeta(id));
+    const picos: number[] = [];
+    const baja = escucharElPicoDeLaEntrada((pico) => picos.push(pico));
+
+    await act(() => result.current.start());
+    const tarjeta = abiertas[0] as EntradaDeTarjeta;
+    tarjeta.pico(0.5);
+    baja();
+    tarjeta.pico(0.7);
+
+    expect(useMicrofono.getState().canalesDelAparato).toBe(2);
+    expect(useMicrofono.getState().canalElegible).toBe(true);
+    expect(picos).toEqual([0.5]);
+
+    // Al parar se deja de oír su pico.
+    await act(() => result.current.stop());
+    expect(tarjeta.oyentesDelPico.size).toBe(0);
+  });
+
+  it('una entrada sin canales ni medidor no sabe de canales', async () => {
+    useMicrofono.setState({ canalesDelAparato: 2 });
+    const { result } = montar();
+
+    await act(() => result.current.start());
+
+    expect(useMicrofono.getState().canalesDelAparato).toBeNull();
+  });
+
+  it('con el micro cerrado, el canal solo se guarda', async () => {
+    await act(() => cambiarDeCanal('canal-1'));
+
+    expect(useMicrofono.getState().canal).toBe('canal-1');
+    expect(useMicrofono.getState().anuncio).toBe('Canal: Canal 1.');
+  });
+
+  it('escuchando, se cambia en caliente y sin volver a abrir nada', async () => {
+    const { result, abiertas, pedidas } = montar((id) => new EntradaDeTarjeta(id));
+    await act(() => result.current.start());
+
+    await act(() => cambiarDeCanal('canal-2'));
+
+    expect((abiertas[0] as EntradaDeTarjeta).elegidos).toEqual(['canal-2']);
+    expect(pedidas).toEqual([undefined]);
+    expect(useMicrofono.getState().anuncio).toBe('Canal cambiado: Canal 2.');
+  });
+
+  it('una entrada que no deja elegir canal lo guarda para la próxima', async () => {
+    const { result } = montar();
+    await act(() => result.current.start());
+
+    await act(() => cambiarDeCanal('canal-2'));
+
+    expect(useMicrofono.getState().canal).toBe('canal-2');
+    expect(useMicrofono.getState().anuncio).toBe('Canal: Canal 2.');
+  });
+
+  it('durante una toma espera a que acabe, y entonces vuelve a abrir la entrada', async () => {
+    const { result, abiertas, pedidas } = montar((id) => new EntradaDeTarjeta(id));
+    await act(() => result.current.start());
+    useClaqueta.getState().acciones.marcarToma(true);
+
+    await act(() => cambiarDeCanal('canal-1'));
+
+    expect((abiertas[0] as EntradaDeTarjeta).elegidos).toEqual([]);
+    expect(useMicrofono.getState().pendiente).toBe(true);
+    act(() => useClaqueta.getState().acciones.marcarToma(false));
+    await waitFor(() => expect(pedidas).toEqual([undefined, undefined]));
   });
 });

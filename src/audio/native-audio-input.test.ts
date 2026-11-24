@@ -109,8 +109,7 @@ class ContextoFalso extends EventTarget {
   static ultimo: ContextoFalso;
   state: 'running' | 'suspended' | 'closed' = 'running';
   readonly sampleRate: number;
-  readonly filtros: Array<{ type: string; frequency: { value: number }; disconnect: unknown }> =
-    [];
+  readonly filtros: Array<{ type: string; frequency: { value: number }; disconnect: unknown }> = [];
   readonly pista = new PistaFalsa();
   addModule = vi.fn(async (url: string) => void url);
   readonly audioWorklet = { addModule: (url: string) => this.addModule(url) };
@@ -280,6 +279,10 @@ describe('abrir la entrada', () => {
   it('el tono va en su worklet, como en la web, y se suelta al parar', async () => {
     const { entrada, contexto } = await abierta();
     const delTono = NodoDelWorklet.delTono!;
+    const picos: number[] = [];
+    entrada.escucharElPico((pico) => picos.push(pico));
+    delTono.cuenta(Float64Array.from([0, NaN, 0, 0, 0.01, 0.6, 50]));
+    expect(picos).toEqual([0.6]);
 
     expect(delTono.opciones).toMatchObject({
       numberOfInputs: 2,

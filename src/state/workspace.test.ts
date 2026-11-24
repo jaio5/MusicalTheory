@@ -22,7 +22,14 @@ describe('Preferencias', () => {
       microfono: null,
       banda: BANDA_DE_FABRICA,
       entradaDelEstudioOculta: false,
+      canalDeEntrada: 'mezcla',
     });
+  });
+
+  it('el canal de la entrada: uno de los tres, o la mezcla', () => {
+    expect(parsePreferences({ canalDeEntrada: 'canal-2' }).canalDeEntrada).toBe('canal-2');
+    expect(parsePreferences({ canalDeEntrada: 'canal-3' }).canalDeEntrada).toBe('mezcla');
+    expect(parsePreferences({ canalDeEntrada: 2 }).canalDeEntrada).toBe('mezcla');
   });
 
   it('recupera la banda, interruptor a interruptor', () => {
@@ -45,7 +52,6 @@ describe('Preferencias', () => {
     ).toEqual({ encendida: true, pistas: { bateria: false, bajo: true, acompanamiento: true } });
     expect(parsePreferences({ banda: { pistas: null } }).banda).toEqual(BANDA_DE_FABRICA);
   });
-
 
   it('la entrada del estudio solo se queda oculta con un sí', () => {
     expect(parsePreferences({ entradaDelEstudioOculta: true }).entradaDelEstudioOculta).toBe(true);

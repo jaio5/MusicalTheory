@@ -23,7 +23,9 @@ import {
 import type { LatenciaConocida } from './latencia-conocida';
 import type { AudioRecorder, Recording } from './recorder';
 import type { StreamSource } from './stream-source';
+import type { ConMedidor } from './medidor-de-entrada';
 import {
+  escucharElPicoDe,
   montarTonoEnElWorklet,
   type ConTonoEnElWorklet,
   type TonoEnElWorklet,
@@ -48,7 +50,8 @@ export class WebAudioInput
     StreamSource,
     LatenciaConocida,
     ConTonoEnElWorklet,
-    ConCanales
+    ConCanales,
+    ConMedidor
 {
   readonly frameSize: number;
   readonly spectrumSize: number;
@@ -107,6 +110,11 @@ export class WebAudioInput
   /** El tono en el worklet, si este navegador lo tiene (adr/0186). */
   get tonoEnElWorklet(): TonoEnElWorklet | null {
     return this.#tono;
+  }
+
+  /** El pico de lo que entra, del worklet; sin worklet, nada (adr/0187). */
+  escucharElPico(oyente: (pico: number) => void): () => void {
+    return escucharElPicoDe(this.#tono, oyente);
   }
 
   /**
@@ -182,8 +190,7 @@ export class WebAudioInput
 
       // `latency` lo da Chromium y no lo trae el tipo de TypeScript todavía.
       const ajustes = this.#stream.getAudioTracks()[0]?.getSettings() as
-        | (MediaTrackSettings & { readonly latency?: number })
-        | undefined;
+        (MediaTrackSettings & { readonly latency?: number }) | undefined;
       this.#canales = ajustes?.channelCount ?? null;
       this.#latenciaMs = latenciaQueDiceElNavegador(ajustes?.latency, context.baseLatency);
 
@@ -251,9 +258,7 @@ export class WebAudioInput
 
   /** El canal que se puede oír: el segundo de un aparato de uno es el primero. */
   #canalQueSuena(pedido: CanalDeEntrada): CanalDeEntrada {
-    return pedido === 'canal-2' && this.#canales !== null && this.#canales < 2
-      ? 'canal-1'
-      : pedido;
+    return pedido === 'canal-2' && this.#canales !== null && this.#canales < 2 ? 'canal-1' : pedido;
   }
 
   #conectarElCanal(): void {

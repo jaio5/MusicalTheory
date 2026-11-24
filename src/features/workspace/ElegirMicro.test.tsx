@@ -44,6 +44,9 @@ beforeEach(() => {
     cayo: false,
     pendiente: false,
     anuncio: '',
+    canal: 'mezcla',
+    canalesDelAparato: null,
+    canalElegible: true,
   });
   useClaqueta.getState().acciones.marcarToma(false);
   useSessionStore.getState().actions.reset();
@@ -133,7 +136,9 @@ describe('lo que dice', () => {
     render(<ElegirMicro />);
 
     expect(await within(panel()).findByText(/salen al darle permiso/)).toBeInTheDocument();
-    expect(within(panel()).getAllByRole('button', { hidden: true })).toHaveLength(1);
+    // En la lista de micros, solo el del sistema: los canales van aparte.
+    const micros = within(panel()).getAllByRole('list', { hidden: true })[0]!;
+    expect(within(micros).getAllByRole('button', { hidden: true })).toHaveLength(1);
   });
 
   it('el elegido que no está: en el nombre, en la lista y con una marca', async () => {
@@ -240,5 +245,48 @@ describe('la entrada del estudio', () => {
     expect(within(aparte).getAllByRole('listitem', { hidden: true })).toHaveLength(4);
     expect(within(aparte).queryByRole('button', { hidden: true })).not.toBeInTheDocument();
     await waitFor(() => expect(useMicrofono.getState().conNombres).toBe(true));
+  });
+});
+
+describe('el canal y el nivel (adr/0187)', () => {
+  const canal = (nombre: string) =>
+    within(panel()).getByRole('button', { name: nombre, hidden: true });
+
+  it('se elige el canal en la misma lista, y se guarda', async () => {
+    render(<ElegirMicro />);
+
+    expect(canal('Mezcla')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(canal('Canal 2'));
+
+    expect(useMicrofono.getState().canal).toBe('canal-2');
+    expect(canal('Canal 2')).toHaveAttribute('aria-pressed', 'true');
+    expect(JSON.parse(localStorage.getItem('caos-ordenado:workspace')!)).toMatchObject({
+      canalDeEntrada: 'canal-2',
+    });
+    expect(useMicrofono.getState().anuncio).toBe('Canal: Canal 2.');
+  });
+
+  it('si el aparato da un canal, se dice que el 2 es el 1', async () => {
+    useMicrofono.setState({ canal: 'canal-2', canalesDelAparato: 1, cargado: true });
+    render(<ElegirMicro />);
+
+    expect(within(panel()).getByText(/un solo canal/)).toBeInTheDocument();
+  });
+
+  it('en el escritorio no se ofrece: el programa mezcla al capturar', async () => {
+    useMicrofono.setState({ canalElegible: false });
+    render(<ElegirMicro />);
+
+    await waitFor(() => expect(enumerar).toHaveBeenCalled());
+    useMicrofono.setState({ canalElegible: false });
+    await waitFor(() =>
+      expect(within(panel()).queryByRole('group', { hidden: true })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('el medidor está en la lista, y sin escuchar dice cuándo sale', () => {
+    render(<ElegirMicro />);
+
+    expect(within(panel()).getByText('El nivel sale mientras se escucha.')).toBeInTheDocument();
   });
 });

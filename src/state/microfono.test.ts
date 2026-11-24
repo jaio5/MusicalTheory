@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  canalElegido,
   microfonoElegido,
   nombreDeLaEntrada,
   nombreDeLaEntradaEnUso,
@@ -41,6 +42,19 @@ describe('la elección del micrófono', () => {
     useMicrofono.setState({ elegido: null, cargado: false });
     expect(microfonoElegido()).toBe('portatil');
     expect(useMicrofono.getState().nombreElegido).toBe('Portátil');
+  });
+
+  it('el canal se guarda con lo elegido, y se vuelve a leer (adr/0187)', () => {
+    useMicrofono.getState().acciones.elegirCanal('canal-2');
+
+    expect(JSON.parse(localStorage.getItem('caos-ordenado:workspace')!).canalDeEntrada).toBe(
+      'canal-2',
+    );
+    useMicrofono.setState({ canal: 'mezcla', cargado: false });
+    expect(canalElegido()).toBe('canal-2');
+    // Leído una vez, no se vuelve a leer.
+    useMicrofono.setState({ canal: 'canal-1' });
+    expect(canalElegido()).toBe('canal-1');
   });
 
   it('el del sistema se guarda como nada', () => {

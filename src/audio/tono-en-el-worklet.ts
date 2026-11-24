@@ -17,6 +17,7 @@ import { Emisor } from '@core/estado-observable';
 
 import {
   CODIGO_DEL_PROCESADOR_DE_TONO,
+  MENSAJE,
   PROCESADOR_DE_TONO,
   type OpcionesDelProcesador,
   type OrdenAlProcesador,
@@ -50,6 +51,20 @@ export function tonoEnElWorkletDe(input: unknown): TonoEnElWorklet | null {
 }
 
 /**
+ * El pico de cada mensaje de `tono`, para el medidor (`medidor-de-entrada.ts`).
+ * Sin worklet no hay pico que dar, y no se da nada.
+ */
+export function escucharElPicoDe(
+  tono: TonoEnElWorklet | null,
+  oyente: (pico: number) => void,
+): () => void {
+  if (tono === null) {
+    return () => {};
+  }
+  return tono.escuchar((mensaje) => oyente(mensaje[MENSAJE.pico]!));
+}
+
+/**
  * Carga el procesador y lo cuelga de `filtrado` (para el tono) y de `crudo`
  * (para el pico del medidor). Nulo si no se puede.
  */
@@ -60,7 +75,9 @@ export async function montarTonoEnElWorklet(
   frameSize: number,
 ): Promise<TonoEnElWorklet | null> {
   if (typeof AudioWorkletNode === 'undefined' || context.audioWorklet === undefined) {
-    console.info('audio-worklet: este navegador no tiene AudioWorklet; el tono va en el hilo principal');
+    console.info(
+      'audio-worklet: este navegador no tiene AudioWorklet; el tono va en el hilo principal',
+    );
     return null;
   }
 

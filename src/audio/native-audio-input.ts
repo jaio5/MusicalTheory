@@ -50,7 +50,9 @@ import {
 import type { LatenciaConocida } from './latencia-conocida';
 import type { AudioRecorder, Recording } from './recorder';
 import type { StreamSource } from './stream-source';
+import type { ConMedidor } from './medidor-de-entrada';
 import {
+  escucharElPicoDe,
   montarTonoEnElWorklet,
   type ConTonoEnElWorklet,
   type TonoEnElWorklet,
@@ -353,7 +355,13 @@ export interface EstadoDeLaCola {
 const PESO_DE_LA_NUEVA = 0.05;
 
 export class NativeAudioInput
-  implements AudioInput, AudioRecorder, StreamSource, LatenciaConocida, ConTonoEnElWorklet
+  implements
+    AudioInput,
+    AudioRecorder,
+    StreamSource,
+    LatenciaConocida,
+    ConTonoEnElWorklet,
+    ConMedidor
 {
   readonly frameSize: number;
   readonly spectrumSize: number;
@@ -410,6 +418,11 @@ export class NativeAudioInput
    */
   get tonoEnElWorklet(): TonoEnElWorklet | null {
     return this.#tono;
+  }
+
+  /** El pico de lo que entra, del worklet; sin worklet, nada (adr/0187). */
+  escucharElPico(oyente: (pico: number) => void): () => void {
+    return escucharElPicoDe(this.#tono, oyente);
   }
 
   /** El nombre del aparato abierto, o nulo. */
@@ -510,7 +523,12 @@ export class NativeAudioInput
         frameSize: this.frameSize,
         spectrumSize: this.spectrumSize,
       });
-      this.#tono = await montarTonoEnElWorklet(context, this.#cadena.filtrado, nodo, this.frameSize);
+      this.#tono = await montarTonoEnElWorklet(
+        context,
+        this.#cadena.filtrado,
+        nodo,
+        this.frameSize,
+      );
       this.#destino = context.createMediaStreamDestination();
       nodo.connect(this.#destino);
 
