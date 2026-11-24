@@ -44,29 +44,31 @@ equipo de quien toca y las cuentas no han cambiado eso.
 
 ## Variables de entorno
 
-| Variable                                             | Hace falta                | Para qué                                                                                                                                                                                                                                            |
-| ---------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`                                  | Solo para la IA           | Las dos rutas. Sin ella contesta el modelo de casa si lo hay, y si tampoco, el dominio; en producción se contesta 503.                                                                                                                              |
-| `OPENAI_API_KEY` / `OPENAI_MODEL`                    | No                        | La API de OpenAI como alternativa; por defecto `gpt-6.1-sol`. **Gana Anthropic** si están las dos claves. Un modelo fuera de la tabla de `cost.ts` se cobra como el peor caso ([adr/0126](./adr/0126-la-ia-tambien-puede-contestar-con-openai.md)). |
-| `OPENAI_BASE_URL`                                    | No                        | Otra dirección que hable la API de OpenAI: un proxy, Azure o el Ollama de casa en `/v1`. Por defecto `https://api.openai.com/v1`, sin barra final.                                                                                                  |
-| `OLLAMA_URL` / `OLLAMA_MODEL`                        | No                        | Un modelo en tu equipo para probar sin clave y sin factura. **Cualquier clave le gana**: con ella puesta contesta la API.                                                                                                                           |
-| `ANTHROPIC_MODEL`                                    | No                        | Cambiar de modelo sin tocar código. Por defecto, `claude-sonnet-5-5`. **Cambia los cupos de todos los planes**: ver abajo.                                                                                                                          |
-| `DATABASE_URL`                                       | Solo para cuentas         | Postgres. Sin ella no hay cuentas ni planes, y todo lo demás funciona igual.                                                                                                                                                                        |
-| `AUTH_SECRET`                                        | Solo para cuentas         | Firmar la cookie de sesión. `openssl rand -base64 32`. **Con menos de 32 caracteres cuenta como ninguno**: sin cuentas y un aviso al arrancar (`server/secreto.ts`).                                                                                |
-| `APP_URL`                                            | Cobro y correo            | La dirección pública. De ella salen el enlace del correo de la contraseña y a dónde vuelve quien paga. Sin ella se supone `http://localhost:3000`, que en producción manda a la gente a su propio equipo.                                           |
-| `STRIPE_SECRET_KEY`                                  | Solo para cobrar          | La clave de la pasarela. **Va con el secreto del webhook**: sin ella cada pago contesta 500, porque el webhook pregunta a Stripe antes de dar un plan (adr/0077).                                                                                   |
-| `STRIPE_WEBHOOK_SECRET`                              | Solo para cobrar          | El secreto del endpoint, para comprobar la firma. **Sin él el webhook no acepta nada.**                                                                                                                                                             |
-| `STRIPE_PRICE_BASICO` / `_MEDIO`                     | Solo para cobrar          | Qué precio de Stripe es cada plan, al mes. Son distintos en la cuenta de pruebas y en la de verdad.                                                                                                                                                 |
-| `STRIPE_PRICE_BASICO_ANUAL` / `_MEDIO_ANUAL`         | Solo para cobrar          | Los mismos planes, al año (adr/0106). **Hacen falta también**: la pantalla ofrece el anual siempre.                                                                                                                                                 |
-| `TRUSTED_PROXY_HOPS`                                 | En producción             | Cuántos proxies de confianza hay delante. **Sin ella no se cree `X-Forwarded-For`**, todo el mundo comparte los topes y el arranque lo avisa en grande; `0` es «sin proxy, a sabiendas»: abajo.                                                     |
-| `MAIL_API_KEY` / `MAIL_FROM`                         | **Para la beta**          | El proveedor de correo (Resend) y el remitente. Sin las dos, `/olvidada` dice que esta copia no manda correo **y la IA no se sirve**: confirmar el correo la abre (adr/0137).                                                                       |
-| `TITULAR_NOMBRE` / `_NIF` / `_DOMICILIO` / `_CORREO` | **Para abrir al público** | Quién publica, para el aviso legal y la política de privacidad (LSSI art. 10). Sin ellas, las dos páginas dicen que faltan ([adr/0111](./adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)).                                                |
-| `TITULAR_ALOJAMIENTO`                                | **Para abrir al público** | Quién aloja el servidor y dónde, en una frase. La política de privacidad lo nombra: guarda registros de acceso aunque la aplicación no guarde ninguno.                                                                                              |
-| `BETA`                                               | No                        | El rótulo de «versión de prueba». **Encendido salvo `BETA=0`** (o `no`, `false`): olvidarla no presenta como terminado lo que no lo está (adr/0140).                                                                                                |
-| `DOMINIO`                                            | Solo con Caddy            | El nombre para el que Caddy pide el certificado (`compose.produccion.yml`). Sin él, compose no levanta.                                                                                                                                             |
-| `METRICAS_CLAVE`                                     | **Para la beta**          | La clave para leer la analítica en `GET /api/metricas`. Sin ella esa ruta no existe; contar se cuenta igual ([adr/0110](./adr/0110-contar-sin-seguir.md)).                                                                                          |
-| `IA_TOPE_DIARIO_USD` / `IA_TOPE_MENSUAL_USD`         | **Para la beta**          | El techo de gasto en el modelo **entre todos**, en dólares. De serie 10 y 150. Al tocarlo, la IA se cierra para todos con un 503 hasta mañana o el día uno (adr/0114). Con clientes, súbelo: abajo.                                                 |
-| `IA_TOPE_GRATIS_DIARIO_USD` / `_MENSUAL_USD`         | **Para la beta**          | El mismo techo **solo para el plan gratis**, más bajo y aparte: 2 y 30 de serie. Un ataque con cuentas gratis cierra lo gratis y no lo que se paga.                                                                                                 |
+| Variable                                             | Hace falta                | Para qué                                                                                                                                                                                                                                              |
+| ---------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                                  | Solo para la IA           | Las dos rutas. Sin ella contesta el modelo de casa si lo hay, y si tampoco, el dominio; en producción se contesta 503.                                                                                                                                |
+| `OPENAI_API_KEY` / `OPENAI_MODEL`                    | No                        | La API de OpenAI como alternativa; por defecto `gpt-6.1-sol`. **Gana Anthropic** si están las dos claves. Un modelo fuera de la tabla de `cost.ts` se cobra como el peor caso ([adr/0126](./adr/0126-la-ia-tambien-puede-contestar-con-openai.md)).   |
+| `OPENAI_BASE_URL`                                    | No                        | Otra dirección que hable la API de OpenAI: un proxy, Azure o el Ollama de casa en `/v1`. Por defecto `https://api.openai.com/v1`, sin barra final.                                                                                                    |
+| `OLLAMA_URL` / `OLLAMA_MODEL`                        | No                        | Un modelo en tu equipo para probar sin clave y sin factura. **Cualquier clave le gana**: con ella puesta contesta la API.                                                                                                                             |
+| `ANTHROPIC_MODEL`                                    | No                        | Cambiar de modelo sin tocar código. Por defecto, `claude-sonnet-5-5`. **Cambia los cupos de todos los planes**: ver abajo.                                                                                                                            |
+| `DATABASE_URL`                                       | Solo para cuentas         | Postgres. Sin ella no hay cuentas ni planes, y todo lo demás funciona igual.                                                                                                                                                                          |
+| `AUTH_SECRET`                                        | Solo para cuentas         | Firmar la cookie de sesión. `openssl rand -base64 32`. **Con menos de 32 caracteres cuenta como ninguno**: sin cuentas y un aviso al arrancar (`server/secreto.ts`).                                                                                  |
+| `APP_URL`                                            | Cobro y correo            | La dirección pública. De ella salen el enlace del correo de la contraseña y a dónde vuelve quien paga. Sin ella se supone `http://localhost:3000`, que en producción manda a la gente a su propio equipo.                                             |
+| `STRIPE_SECRET_KEY`                                  | Solo para cobrar          | La clave de la pasarela. **Va con el secreto del webhook**: sin ella cada pago contesta 500, porque el webhook pregunta a Stripe antes de dar un plan (adr/0077).                                                                                     |
+| `STRIPE_WEBHOOK_SECRET`                              | Solo para cobrar          | El secreto del endpoint, para comprobar la firma. **Sin él el webhook no acepta nada.**                                                                                                                                                               |
+| `STRIPE_PRICE_BASICO` / `_MEDIO`                     | Solo para cobrar          | Qué precio de Stripe es cada plan, al mes. Son distintos en la cuenta de pruebas y en la de verdad.                                                                                                                                                   |
+| `STRIPE_PRICE_BASICO_ANUAL` / `_MEDIO_ANUAL`         | Solo para cobrar          | Los mismos planes, al año (adr/0106). **Hacen falta también**: la pantalla ofrece el anual siempre.                                                                                                                                                   |
+| `TRUSTED_PROXY_HOPS`                                 | En producción             | Cuántos proxies de confianza hay delante. **Sin ella no se cree `X-Forwarded-For`**, todo el mundo comparte los topes y el arranque lo avisa en grande; `0` es «sin proxy, a sabiendas»: abajo.                                                       |
+| `MAIL_API_KEY` / `MAIL_FROM`                         | **Para la beta**          | El proveedor de correo (Resend) y el remitente. Sin las dos, `/olvidada` dice que esta copia no manda correo **y la IA no se sirve**: confirmar el correo la abre (adr/0137).                                                                         |
+| `TITULAR_NOMBRE` / `_NIF` / `_DOMICILIO` / `_CORREO` | **Para abrir al público** | Quién publica, para el aviso legal y la política de privacidad (LSSI art. 10). Sin ellas, las dos páginas dicen que faltan ([adr/0111](./adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)).                                                  |
+| `TITULAR_ALOJAMIENTO`                                | **Para abrir al público** | Quién aloja el servidor y dónde, en una frase. La política de privacidad lo nombra: guarda registros de acceso aunque la aplicación no guarde ninguno.                                                                                                |
+| `BETA`                                               | No                        | El rótulo de «versión de prueba». **Encendido salvo `BETA=0`** (o `no`, `false`): olvidarla no presenta como terminado lo que no lo está (adr/0140).                                                                                                  |
+| `DOMINIO`                                            | Solo con Caddy            | El nombre para el que Caddy pide el certificado (`compose.produccion.yml`). Sin él, compose no levanta.                                                                                                                                               |
+| `METRICAS_CLAVE`                                     | **Para la beta**          | La clave para leer la analítica en `GET /api/metricas`. Sin ella esa ruta no existe; contar se cuenta igual ([adr/0110](./adr/0110-contar-sin-seguir.md)).                                                                                            |
+| `IA_TOPE_DIARIO_USD` / `IA_TOPE_MENSUAL_USD`         | **Para la beta**          | El techo de gasto en el modelo **entre todos**, en dólares. De serie 10 y 150. Al tocarlo, la IA se cierra para todos con un 503 hasta mañana o el día uno (adr/0114). Con clientes, súbelo: abajo.                                                   |
+| `IA_TOPE_GRATIS_DIARIO_USD` / `_MENSUAL_USD`         | **Para la beta**          | El mismo techo **solo para el plan gratis**, más bajo y aparte: 2 y 30 de serie. Un ataque con cuentas gratis cierra lo gratis y no lo que se paga.                                                                                                   |
+| `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN`              | No, y `pnpm listo` avisa  | Los fallos del servidor y del navegador, a Sentry en la UE ([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)). **Sin ellas no se carga nada.** El del navegador se escribe al construir. Abajo, «Los fallos, a Sentry». |
+| `SENTRY_TRAZAS` / `NEXT_PUBLIC_SENTRY_TRAZAS`        | No                        | La fracción de trazas que se manda, entre 0 y 1. **Sin ponerlas, ninguna.**                                                                                                                                                                           |
 
 `DATABASE_URL` y `AUTH_SECRET` van **juntas**: hacen falta las dos, y con una sola la
 aplicación se comporta como si no hubiera ninguna. Es a propósito: media configuración
@@ -84,9 +86,11 @@ regalaba el plan de arriba a quien pulsara el botón en cualquier copia publicad
 le faltara una variable. Para probar los planes en el Docker de casa están las
 cuentas de `pnpm usuarios:prueba`, una por plan.
 
-Ninguna lleva el prefijo `NEXT_PUBLIC_`, así que Next no las mete en el bundle
-del navegador. Si alguna vez añades una que sí lo lleve, ten claro que eso es
-publicarla. **Las del titular tampoco lo llevan aunque sean públicas**: las
+**Solo una lleva el prefijo `NEXT_PUBLIC_`: `NEXT_PUBLIC_SENTRY_DSN`** (y su
+`_TRAZAS`), y es a propósito: el DSN de Sentry es público por diseño, va en el
+JavaScript para que el navegador pueda mandar sus fallos, y lo único que permite es
+mandar eventos a ese proyecto. Las demás no lo llevan, así que Next no las mete en el
+bundle del navegador. Si alguna vez añades otra, ten claro que eso es publicarla. **Las del titular tampoco lo llevan aunque sean públicas**: las
 `NEXT_PUBLIC_` se escriben al construir, y el camino del contenedor construye sin
 variables; leídas en el servidor valen las del arranque.
 
@@ -143,7 +147,10 @@ así no pide pasarela.
 7. **El correo**: alta en Resend, verificar el dominio (sus registros SPF y DKIM en
    el DNS) y `MAIL_FROM` con una dirección de ese dominio. Probar `/olvidada` de
    punta a punta. _Nunca probado contra un proveedor de verdad._
-8. **Comprobar, ya publicada**. Primero `pnpm humo https://tu-dominio [--correo=…]
+8. **Los fallos, a Sentry**, si se quieren avisos: los pasos, abajo en «Los
+   fallos, a Sentry». Sin el DSN la aplicación funciona igual y `pnpm listo` solo
+   avisa. _Nunca probado contra Sentry._
+9. **Comprobar, ya publicada**. Primero `pnpm humo https://tu-dominio [--correo=…]
 [--sin-registro]`: páginas, cabeceras, la subida a https, que el 3000 no conteste
    desde fuera y un registro de punta a punta que borra su cuenta. _Pasado contra el
    ensayo general en casa; contra un servidor de verdad, todavía no._ Después, a mano:
@@ -156,13 +163,13 @@ así no pide pasarela.
      contesta, y al día siguiente hay visitas sumadas.
    - Ocho registros seguidos desde una misma dirección: a partir del sexto, 429. Si
      no, `TRUSTED_PROXY_HOPS` está mal.
-9. **Lo legal que no es código**: que alguien que sepa lea los tres textos
-   —privacidad, aviso legal y condiciones—; aceptar el acuerdo de tratamiento de
-   datos del proveedor de IA, del alojamiento, de la base y del correo; y completar
-   el registro de tratamientos ([REGISTRO-DE-TRATAMIENTOS.md](./REGISTRO-DE-TRATAMIENTOS.md)).
-   Ni Anthropic ni OpenAI están en el Marco de Privacidad de Datos: la política lo
-   ampara en cláusulas tipo. Está en
-   [PARA-PUBLICAR.md](./PARA-PUBLICAR.md#para-abrir-al-público-sin-cobrar).
+10. **Lo legal que no es código**: que alguien que sepa lea los tres textos
+    —privacidad, aviso legal y condiciones—; aceptar el acuerdo de tratamiento de
+    datos del proveedor de IA, del alojamiento, de la base, del correo y de Sentry si hay DSN; y completar
+    el registro de tratamientos ([REGISTRO-DE-TRATAMIENTOS.md](./REGISTRO-DE-TRATAMIENTOS.md)).
+    Ni Anthropic ni OpenAI están en el Marco de Privacidad de Datos: la política lo
+    ampara en cláusulas tipo. Está en
+    [PARA-PUBLICAR.md](./PARA-PUBLICAR.md#para-abrir-al-público-sin-cobrar).
 
 ### El ensayo general, en casa
 
@@ -561,6 +568,99 @@ las copia a `.next/static/media/` con huella —`fondo.2xah….png`— y caché 
 tocar ni el proxy ni `next.config.ts`. **Lo que se añada a la página va por ahí**, y
 no a una carpeta pública: si vuelve a hacer falta una, hay que devolver su `COPY` al
 `Dockerfile`, que hoy no la copia porque no existe.
+
+## Los fallos, a Sentry
+
+Lo que falla en producción le llega por correo al titular, con su pila, **sin datos
+de nadie** ([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)).
+**Escrito y probado con el SDK de verdad y un transporte de mentira; nunca contra
+Sentry.** Lo que falta comprobar está en [PARA-PUBLICAR.md](./PARA-PUBLICAR.md).
+
+**Qué se manda.** Lo que Next atrapa al servir una página o una ruta
+(`onRequestError` en `src/instrumentation.ts`), lo que se rompe en el navegador
+(`src/instrumentation-client.ts` y las tres fronteras `error.tsx`) y seis avisos con
+nombre, con identificadores y nada más, además de su `console.warn`:
+
+| Aviso                        | Cuándo                                                              | Se agrupa por  |
+| ---------------------------- | ------------------------------------------------------------------- | -------------- |
+| `cobro-webhook`              | El webhook contesta 5xx: Stripe lo repetirá                         | Tipo de aviso  |
+| `cobro-cortar-y-devolver`    | Cortar y devolver acaba en error o sin saber si se cortó            | La clave       |
+| `cobro-sin-cortar`           | Una devolución apuntada no se hace: Stripe no dice que esté cortada | La clave       |
+| `cobro-devolucion-pendiente` | Cortada y la devolución no ha salido                                | Suscripción    |
+| `cobro-deuda`                | Una deuda pasa a `devoluciones_debidas` (adr/0183)                  | Suscripción    |
+| `ia-tope-cerca`              | El gasto de la IA pasa del 80 % de un `IA_TOPE_*_USD`               | Tope y periodo |
+
+«Se agrupa por» es la huella: cada valor distinto abre **una incidencia nueva**, y
+con la alerta de abajo, un correo. El del techo avisa una vez por proceso y periodo;
+con varias instancias, Sentry junta sus eventos en la misma incidencia.
+
+**Qué no se manda**: ni usuario, ni correo, ni cookies, ni cabeceras, ni cuerpos, ni
+consultas, ni el texto de Ideas o del profesor, ni sonido; sin Session Replay, sin
+migas de la consola ni de los clics y sin trazas. Lo cuentan los comentarios de
+`src/core/errores-sin-datos.ts` y lo vigilan sus tests. **En la versión 11 del SDK
+`sendDefaultPii` ya no existe**: la opción es `dataCollection`, que de serie lo
+recoge todo, y aquí va con todo apagado.
+
+**El peso**: sin `NEXT_PUBLIC_SENTRY_DSN` al construir, el SDK no entra en el
+paquete del navegador; con él, va en un trozo aparte que se pide después de pintar.
+Medido con `pnpm build` y `next start` el 24 de noviembre de 2026, en gzip, lo que
+pide cada página al abrir:
+
+| Ruta          | Antes    | Sin DSN  | Con DSN  |
+| ------------- | -------- | -------- | -------- |
+| `/`           | 227,5 KB | 228,5 KB | 228,5 KB |
+| `/componer`   | 289,7 KB | 291,0 KB | 291,1 KB |
+| `/aprender`   | 273,4 KB | 274,7 KB | 274,8 KB |
+| `/privacidad` | 230,6 KB | 231,8 KB | 231,9 KB |
+| `/profesor`   | 242,0 KB | 243,3 KB | 243,4 KB |
+| `/planes`     | 234,3 KB | 235,5 KB | 235,6 KB |
+
+Lo que sube sin DSN, algo más de un kilobyte, es el código de las fronteras de errores
+y un cargador de 232 bytes del trozo del SDK: **el trozo se construye igual**, porque
+Turbopack no tira el `import()` de la rama muerta, pero sin DSN nadie lo pide —en un
+navegador de verdad, cero peticiones a Sentry—. Con DSN, el trozo son **unos 80 KB más**
+(78 + 2), que se piden después de pintar y no cuentan en la tabla. En ese mismo
+navegador, con el DSN de un proyecto inventado y las peticiones a `sentry.io`
+interceptadas, un fallo provocado salió en **un sobre** a `ingest.de.sentry.io`, sin
+quejas de la CSP y sin el correo, la cookie, la consulta, el usuario ni las cabeceras
+que llevaba la página.
+
+**El alta, paso a paso.** Nada de esto se ha hecho:
+
+1. **Una organización en la región de la UE.** En sentry.io, al crearla, «Data
+   Storage Location: European Union (Frankfurt)». **No se cambia después**: si se crea
+   en EE. UU., hay que crear otra. Guarda en Fráncfort los eventos, las incidencias y
+   sus copias; la cuenta, los ajustes y las claves DSN, en EE. UU.
+   (<https://docs.sentry.io/organization/data-storage-location/>, leída el 24 de
+   noviembre de 2026).
+2. **Aceptar el acuerdo de tratamiento** (<https://sentry.io/legal/dpa/>) desde los
+   ajustes legales de la organización.
+3. **Un proyecto de Next.js** y su DSN, en _Settings → Projects → Client Keys (DSN)_.
+   Tiene que acabar en `.ingest.de.sentry.io`; si no, `pnpm listo` dice que falta y
+   el arranque lo avisa con `sentry-region:`.
+4. **No guardar la IP**: _Settings → Security & Privacy → Prevent Storing of IP
+   Addresses_. La aplicación no la manda, pero la conexión del navegador la lleva, y
+   la política de privacidad dice que no se guarda.
+5. **Las variables en Vercel**, en «Production»: `SENTRY_DSN` y
+   `NEXT_PUBLIC_SENTRY_DSN`, el mismo valor. **Antes del despliegue**: la del navegador
+   se escribe al construir, y añadirla después no la pone hasta el siguiente.
+   `pnpm listo` las comprueba.
+6. **Las alertas por correo**: _Alerts → Create Alert → Issues_, «A new issue is
+   created» y «The issue changes state from resolved to unresolved», con acción
+   «Send a notification to» el titular. Con la huella de cada aviso, una incidencia
+   nueva es un correo.
+7. **El límite de la cuota**. En el plan gratuito, _Developer_, son **5.000 errores
+   al mes y un usuario**, con treinta días de retención (página de precios leída el 24
+   de noviembre de 2026; lo que pasa al gastarla, no lo dice). Para que un bucle de
+   fallos no la gaste en una hora: _Settings → Projects → Client Keys → Rate Limits_,
+   por ejemplo 100 eventos por hora, y la protección contra picos encendida. **Qué
+   ofrece exactamente el plan gratuito, sin comprobar.**
+8. **Probarlo**: con las variables puestas, un fallo a propósito —un webhook con
+   firma buena y una base caída, en una copia de prueba— tiene que llegar a Sentry sin
+   correo, sin cookie y sin IP. Es lo que está sin hacer.
+
+**Con Docker**, el del navegador no se escribe: el `Dockerfile` construye sin
+variables. El del servidor funciona igual, que se lee al arrancar.
 
 ## Cobrar de verdad
 

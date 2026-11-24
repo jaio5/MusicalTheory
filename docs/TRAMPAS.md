@@ -481,6 +481,12 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   ([adr/0139](adr/0139-descargar-mis-datos.md)). Y **el lienzo se guarda por quien
   mira**: nada nuevo del navegador que sea de una cuenta va con la clave de sin cuenta
   ([adr/0138](adr/0138-el-lienzo-es-de-quien-mira.md)).
+- **En `@sentry/nextjs` 11, `sendDefaultPii` no existe**: lo sustituye `dataCollection`,
+  que **de serie lo recoge todo** —IP, cookies, cabeceras, cuerpos, variables de la
+  pila—, y se apaga con `RECOGER_NADA`. **`beforeSendTransaction` no se llama**: las
+  trazas van por `beforeSendSpan`. Y **un `import()` en una rama muerta se construye
+  igual**: sin DSN el trozo del SDK está en `.next/static`, y nadie lo pide
+  ([adr/0184](adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)).
 - **Caddy comprime y Next no** (el `Caddyfile` quita `Accept-Encoding` de lo que le
   pasa), y `BETA` está encendida si no se pone `BETA=0`
   ([adr/0140](adr/0140-preparar-la-beta.md)).

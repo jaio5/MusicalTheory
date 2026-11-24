@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { origenDelDsn } from '@core/errores-sin-datos';
+
 /**
  * Las cabeceras de seguridad, y el número de un solo uso que hace que la CSP
  * sirva de algo.
@@ -20,6 +22,10 @@ import { NextResponse, type NextRequest } from 'next/server';
  * Next reparte el número solo: al ver uno en la cabecera se lo pone a sus
  * guiones. Al nuestro se lo ponemos en `layout.tsx`, leyendo esta cabecera.
  *
+ * **La única excepción es Sentry, y solo si hay DSN** (adr/0184): el navegador
+ * le manda los fallos directamente, así que su origen —uno, el del DSN— entra en
+ * `connect-src`. Sin `NEXT_PUBLIC_SENTRY_DSN`, `'self'` y nada más.
+ *
  * `style-src` sí lleva `'unsafe-inline'`, y no es pereza: Tailwind y React
  * escriben estilos en el atributo `style` de los elementos —el ancho de un
  * bloque, el avance de una barra— y no hay número que valga para eso. Un estilo
@@ -37,6 +43,7 @@ function politica(numero: string, porHttps: boolean): string {
     En lo que se sirve de verdad no entra: ahí no hay `eval` que valga.
   */
   const enDesarrollo = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '';
+  const sentry = origenDelDsn(process.env.NEXT_PUBLIC_SENTRY_DSN);
 
   return [
     "default-src 'self'",
@@ -46,7 +53,7 @@ function politica(numero: string, porHttps: boolean): string {
     // El audio grabado se reproduce desde un `blob:` del propio equipo.
     "media-src 'self' blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${sentry === null ? '' : ` ${sentry}`}`,
     // Nada de `<object>`, `<embed>` ni applets, que no se usan.
     "object-src 'none'",
     // Ni formularios que salgan fuera, ni esta página metida en el marco de

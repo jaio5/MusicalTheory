@@ -34,6 +34,7 @@ import { sql, eq } from 'drizzle-orm';
 import { db } from './db/client';
 import { aiGasto } from './db/schema';
 import { serverDay, serverMonth } from './ai-usage';
+import { avisarASentry } from './errores';
 
 /** Los cuatro topes, en micro-dólares. */
 export interface TopesDeGasto {
@@ -155,6 +156,96 @@ export function topeQueCierra(
 }
 
 /**
+ * A partir de qué parte de un tope se avisa: el 80 %. Lo bastante pronto para
+ * subirlo o mirar qué pasa antes de que se cierre la IA, y lo bastante tarde
+ * para que un mes normal no avise (adr/0184).
+ */
+export const AVISO_AL = 0.8;
+
+/** Los contadores de la fila del mes, como quedan tras reservar. */
+export interface Contadores {
+  readonly micros: number;
+  readonly diaMicros: number;
+  readonly gratisMicros: number;
+  readonly gratisDiaMicros: number;
+}
+
+/**
+ * Los topes que **esta** reserva ha hecho cruzar el `AVISO_AL`: antes estaban por
+ * debajo y ahora no. Cruzar y no «estar por encima», para que avise la petición
+ * que llega y no todas las de después. Un tope a cero no avisa: está cerrado a
+ * sabiendas. Los de lo gratis, solo si la petición es gratis, que es cuando suben.
+ */
+export function topesQueSeAcercan(
+  despues: Contadores,
+  micros: number,
+  gratis: boolean,
+  topes: TopesDeGasto,
+): TopeCerca[] {
+  const pares: ReadonlyArray<readonly [TopeCerca, number]> = [
+    [{ quien: 'todos', cuando: 'mes', tope: 'mensual' }, despues.micros],
+    [{ quien: 'todos', cuando: 'dia', tope: 'diario' }, despues.diaMicros],
+    ...(gratis
+      ? ([
+          [{ quien: 'gratis', cuando: 'mes', tope: 'gratisMensual' }, despues.gratisMicros],
+          [{ quien: 'gratis', cuando: 'dia', tope: 'gratisDiario' }, despues.gratisDiaMicros],
+        ] as const)
+      : []),
+  ];
+  return pares
+    .filter(([{ tope }, ahora]) => {
+      const umbral = topes[tope] * AVISO_AL;
+      return topes[tope] > 0 && ahora >= umbral && ahora - micros < umbral;
+    })
+    .map(([cual]) => cual);
+}
+
+/** Un tope que se acerca: de quién, de cuándo y cuál de los cuatro. */
+export interface TopeCerca extends TopeAlcanzado {
+  readonly tope: keyof TopesDeGasto;
+}
+
+/**
+ * Lo ya avisado en este proceso, por tope y periodo. Asentar devuelve lo que se
+ * reservó de más, así que el contador puede bajar del umbral y volver a cruzarlo:
+ * esto hace que avise una vez. Entre instancias lo junta Sentry, que agrupa por la
+ * misma huella y abre **una incidencia por periodo** (`server/errores.ts`).
+ */
+const yaAvisados = new Set<string>();
+
+/** Para los tests: olvida lo avisado. */
+export function olvidarLoAvisado(): void {
+  yaAvisados.clear();
+}
+
+function avisarSiSeAcerca(
+  cerca: readonly TopeCerca[],
+  periodo: { readonly mes: string; readonly dia: string },
+  topes: TopesDeGasto,
+): void {
+  for (const { quien, cuando, tope: cual } of cerca) {
+    const cuandoEs = cuando === 'mes' ? periodo.mes : periodo.dia;
+    const clave = `${quien}-${cuando}-${cuandoEs}`;
+    if (yaAvisados.has(clave)) {
+      continue;
+    }
+    yaAvisados.add(clave);
+    const nombre = VARIABLES_DE_LOS_TOPES[cual];
+    const tope = topes[cual] / 1_000_000;
+    console.warn(
+      `[ia] el gasto ha pasado del ${AVISO_AL * 100} % de ${nombre} (${tope} $) en ${cuandoEs}: al llegar, la IA se cierra (adr/0114).`,
+    );
+    avisarASentry({
+      clave: 'ia-tope-cerca',
+      mensaje: `ia: el gasto ha pasado del ${AVISO_AL * 100} % de ${nombre}`,
+      ids: { tope: nombre, dolares: tope, periodo: cuandoEs },
+      nivel: 'warning',
+      huella: ['ia-tope-cerca', nombre, cuandoEs],
+    });
+  }
+}
+
+/**
  * Reserva el peor caso de una petición, si cabe en los topes que le tocan.
  *
  * **Una sola sentencia**, como `spendAiRequest`: sube los contadores y comprueba
@@ -211,9 +302,16 @@ export async function reservarGasto(
         },
         setWhere: sql.join(condiciones, sql` and `),
       })
-      .returning({ mes: aiGasto.mes });
+      .returning({
+        micros: aiGasto.micros,
+        diaMicros: aiGasto.diaMicros,
+        gratisMicros: aiGasto.gratisMicros,
+        gratisDiaMicros: aiGasto.gratisDiaMicros,
+      });
 
-    if (filas.length > 0) {
+    const [despues] = filas;
+    if (despues !== undefined) {
+      avisarSiSeAcerca(topesQueSeAcercan(despues, micros, gratis, topes), { mes, dia }, topes);
       return { kind: 'ok', reserva: { mes, dia, micros, gratis } };
     }
 

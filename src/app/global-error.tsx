@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
+
 import { Averia } from './Averia';
+import { avisarDeLaAveria } from './avisar-de-la-averia';
 import { CLASES_DE_FUENTES } from './fuentes';
 import './globals.css';
 
@@ -16,7 +19,15 @@ import './globals.css';
  * El título va con `<title>` y no con `metadata`, que en una frontera de errores
  * no se puede exportar.
  */
-export default function ErrorGlobal({ retry }: { readonly retry: () => void }) {
+export default function ErrorGlobal({
+  error,
+  retry,
+}: {
+  readonly error: Error & { readonly digest?: string };
+  readonly retry: () => void;
+}) {
+  // A Sentry, si esta copia lo tiene (adr/0184).
+  useEffect(() => avisarDeLaAveria(error), [error]);
   return (
     <html lang="es" className={CLASES_DE_FUENTES}>
       <body className="antialiased">

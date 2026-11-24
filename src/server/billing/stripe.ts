@@ -29,6 +29,7 @@ import {
 } from '@core/billing';
 
 import { appUrl } from '../app-url';
+import { avisarASentry } from '../errores';
 import {
   contratoParaDesistir,
   reclamarDesistimiento,
@@ -533,6 +534,14 @@ async function cortarYSaldar(
     console.warn(
       `[cobro] la cuenta ${userId} tiene apuntada ${debida.suscripcion} y Stripe no dice que esté cortada: no se devuelve nada y queda apuntada.`,
     );
+    // A Sentry, con la suscripción y nada de la cuenta: con ella se encuentra
+    // todo en Stripe y en la base (adr/0184).
+    avisarASentry({
+      clave: 'cobro-sin-cortar',
+      mensaje:
+        'cobro: una devolución apuntada no se hace porque Stripe no dice que la suscripción esté cortada',
+      ids: { suscripcion: debida.suscripcion, corte: corte.kind },
+    });
     return { kind: 'sin-cortar' };
   }
   const cortadaEl = corte.terminoEl ?? debida.al;
@@ -547,6 +556,12 @@ async function cortarYSaldar(
       console.warn(
         `[cobro] la cuenta ${userId} ya tiene devuelto lo de ${debida.suscripcion} y no se ha podido borrar lo apuntado: el reintento no vuelve a devolver, solo vuelve a consultar.`,
       );
+      avisarASentry({
+        clave: 'cobro-apunte-sin-borrar',
+        mensaje: 'cobro: devuelto y sin poder borrar lo apuntado',
+        ids: { suscripcion: debida.suscripcion },
+        nivel: 'warning',
+      });
     }
     return { kind: 'hecho', devuelto: devuelto.devuelto, aMano: null };
   }
@@ -554,6 +569,12 @@ async function cortarYSaldar(
   console.warn(
     `[cobro] la cuenta ${userId} tiene ${debida.suscripcion} cortada y la devolución no ha salido (intento ${intentos ?? 'sin contar'}): queda apuntada para reintentarla (docs/PARA-PUBLICAR.md).`,
   );
+  avisarASentry({
+    clave: 'cobro-devolucion-pendiente',
+    mensaje: 'cobro: la suscripción está cortada y la devolución no ha salido',
+    ids: { suscripcion: debida.suscripcion, intento: intentos, motivo: porQue },
+    huella: ['cobro-devolucion-pendiente', debida.suscripcion],
+  });
   if (aMano === null || intentos === null || intentos < INTENTOS_ANTES_DE_DEBERLA) {
     return { kind: 'pendiente' };
   }
@@ -593,13 +614,29 @@ function hecho(devuelto: number, aMano: AMano | null): Corte {
  * `aMano` lo pasa solo borrar la cuenta: es el único camino que, tras
  * `INTENTOS_ANTES_DE_DEBERLA`, deja de esperar a la devolución (adr/0183).
  */
-async function cortarYDevolver(input: {
+async function cortarYDevolver(input: EntradaDelCorte): Promise<Corte> {
+  const corte = await cortarYDevolverSinAvisar(input);
+  // `pendiente` ya lo ha dicho `cortarYSaldar`, y `en-curso` es otra petición
+  // haciendo lo mismo. Lo que queda es que no se sabe o no se ha podido (adr/0184).
+  if (corte.kind === 'error' || corte.kind === 'sin-saber') {
+    avisarASentry({
+      clave: 'cobro-cortar-y-devolver',
+      mensaje: 'cobro: cortar y devolver no ha terminado',
+      ids: { suscripcion: input.suscripcion, motivo: input.motivo, resultado: corte.kind },
+    });
+  }
+  return corte;
+}
+
+interface EntradaDelCorte {
   readonly userId: string;
   readonly suscripcion: string | null;
   readonly ahora: Date;
   readonly motivo: Motivo;
   readonly aMano?: { readonly cliente: string | null };
-}): Promise<Corte> {
+}
+
+async function cortarYDevolverSinAvisar(input: EntradaDelCorte): Promise<Corte> {
   const { userId, ahora, motivo } = input;
   const aMano = input.aMano ?? null;
   const candado = await reclamarReembolso(userId, ahora);

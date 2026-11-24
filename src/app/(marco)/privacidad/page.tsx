@@ -5,6 +5,7 @@ import { ContarVueltas } from '@features/account/ContarVueltas';
 import { modelProvider, openAiBaseUrl } from '@server/ai-model';
 import { authAvailable } from '@server/auth';
 import { billing } from '@server/billing';
+import { mandaFallosASentry } from '@server/errores';
 import { mailConfigured } from '@server/mail';
 import { loQueFalta, titular } from '@server/titular';
 import { Aviso } from '@ui/Aviso';
@@ -70,6 +71,8 @@ export default function Privacidad() {
   // Con pasarela, la política nombra a quien cobra y lo que se guarda del contrato;
   // sin ella, dice que no hay ninguna, que es verdad (adr/0181).
   const cobra = billing().charges;
+  // Sentry solo se nombra si esta copia le manda fallos (adr/0184).
+  const sentry = mandaFallosASentry();
 
   return (
     <Screen
@@ -302,6 +305,19 @@ export default function Privacidad() {
               Inc. (Estados Unidos), que recibe tu dirección y el enlace, y nada más. La
               transferencia se ampara en el Marco de Privacidad de Datos UE-EE. UU., en cuya lista
               oficial está.
+            </li>
+          )}
+          {sentry && (
+            <li>
+              Para enterarse de que algo se ha roto, Sentry (Functional Software, Inc., Estados
+              Unidos), con los avisos guardados en su región de la Unión Europea, en Fráncfort.
+              Recibe qué ha fallado y dónde del código, la página sin lo que va detrás del «?» y, de
+              los cobros, identificadores de la pasarela; ni tu correo, ni tu nombre, ni tus
+              cookies, ni lo que escribes, ni ningún sonido. La conexión lleva tu dirección IP, como
+              cualquier petición, y está configurado para no guardarla. Es interés legítimo en que
+              la aplicación funcione (RGPD art. 6.1.f), y lo borra cuando vence su plazo, de treinta
+              días en su plan gratuito. Lo que pase a Estados Unidos se ampara en el Marco de
+              Privacidad de Datos UE-EE. UU. y, si no bastara, en cláusulas contractuales tipo.
             </li>
           )}
           <li>

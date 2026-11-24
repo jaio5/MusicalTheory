@@ -95,6 +95,7 @@ import {
 } from '@server/billing/stripe';
 import { verifyStripeSignature } from '@server/billing/stripe-signature';
 import { darDeAlta } from '@server/contratos';
+import { avisarASentry } from '@server/errores';
 import { textoAcotado } from '@server/request-body';
 import {
   cuentasDeStripe,
@@ -580,10 +581,34 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   avisarDeLaVersion(event);
   const type = get(event, 'type');
-  const object = get(event, 'data', 'object');
   // El `id` del aviso, que Stripe repite igual en cada reintento: es lo que hace
   // que un aviso que llega dos veces escriba un correo y no dos.
   const eventId = texto(get(event, 'id'));
+
+  const respuesta = await atender(event, type, eventId);
+  if (respuesta.status >= 500) {
+    // Stripe lo repetirá durante tres días, y si nunca sale, el plan de alguien
+    // se queda mal sin que nadie lo vea en el registro. A Sentry, con el tipo y
+    // el `id` del aviso, que es como se busca en el panel de Stripe (adr/0184).
+    // Solo los tipos que se atienden llegan a un 500: el resto contesta 200.
+    const tipo = String(type);
+    avisarASentry({
+      clave: 'cobro-webhook',
+      mensaje: 'cobro: el webhook no ha podido atender un aviso y Stripe lo repetirá',
+      ids: { tipo, aviso: eventId, estado: respuesta.status },
+      huella: ['cobro-webhook', tipo],
+    });
+  }
+  return respuesta;
+}
+
+/** Cada aviso por su camino. Lo que no interesa se acepta y se ignora. */
+async function atender(
+  event: unknown,
+  type: unknown,
+  eventId: string | null,
+): Promise<NextResponse> {
+  const object = get(event, 'data', 'object');
 
   switch (type) {
     case PAGADO:

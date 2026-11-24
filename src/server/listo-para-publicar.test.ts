@@ -50,6 +50,8 @@ const BUENO: Entorno = {
   MAIL_API_KEY: 're_algo',
   MAIL_FROM: 'Caos ordenado <hola@example.es>',
   METRICAS_CLAVE: 'f'.repeat(16) + 'e'.repeat(16),
+  SENTRY_DSN: 'https://clavepublica1@o12.ingest.de.sentry.io/34',
+  NEXT_PUBLIC_SENTRY_DSN: 'https://clavepublica1@o12.ingest.de.sentry.io/34',
 };
 
 const DOCKER: Entorno = {
@@ -96,6 +98,7 @@ describe('un entorno completo', () => {
       DOCKER['POSTGRES_PASSWORD']!,
       '12345678Z',
       'Calle 1',
+      'clavepublica1',
     ];
     const texto = [
       informe(comprobarEntorno(BUENO), 'vercel'),
@@ -388,6 +391,49 @@ describe('Stripe', () => {
 
     const todasPuestas = Object.fromEntries(VARIABLES_DE_STRIPE.map((v) => [v, 'x']));
     expect(de(con(todasPuestas), 'STRIPE_*').estado).toBe('aviso');
+  });
+});
+
+/**
+ * Sentry no se exige (adr/0184): sin él se avisa, no falta. Lo que falta es uno
+ * que no sea un DSN o que no sea de la UE, que es lo que promete la política.
+ */
+describe('Sentry', () => {
+  const sin = { SENTRY_DSN: undefined, NEXT_PUBLIC_SENTRY_DSN: undefined };
+
+  it('sin ninguno avisa, y deja abrir', () => {
+    const hechas = con(sin);
+    expect(de(hechas, 'SENTRY_DSN').estado).toBe('aviso');
+    expect(listoParaAbrir(hechas)).toBe(true);
+  });
+
+  it('con uno solo, avisa del otro', () => {
+    expect(
+      de(con({ ...sin, SENTRY_DSN: BUENO['SENTRY_DSN'] }), 'NEXT_PUBLIC_SENTRY_DSN'),
+    ).toMatchObject({
+      estado: 'aviso',
+      nota: expect.stringContaining('del navegador'),
+    });
+  });
+
+  it('uno que no es DSN, o que no es de la UE, falta', () => {
+    expect(de(con({ SENTRY_DSN: 'https://o12.ingest.de.sentry.io/34' }), 'SENTRY_DSN').estado).toBe(
+      'falta',
+    );
+    const eeuu = 'https://k@o12.ingest.us.sentry.io/34';
+    expect(de(con({ SENTRY_DSN: eeuu, NEXT_PUBLIC_SENTRY_DSN: eeuu }), 'SENTRY_DSN')).toMatchObject(
+      {
+        estado: 'falta',
+        nota: expect.stringContaining('región de la UE'),
+      },
+    );
+  });
+
+  it('dos distintos avisan, y las trazas encendidas también', () => {
+    const otro = con({ NEXT_PUBLIC_SENTRY_DSN: 'https://k@o12.ingest.de.sentry.io/99' });
+    expect(todas(otro, 'NEXT_PUBLIC_SENTRY_DSN').map((c) => c.estado)).toEqual(['bien', 'aviso']);
+    expect(de(con({ SENTRY_TRAZAS: '0.1' }), 'SENTRY_TRAZAS').estado).toBe('aviso');
+    expect(todas(con({ NEXT_PUBLIC_SENTRY_TRAZAS: '0' }), 'NEXT_PUBLIC_SENTRY_TRAZAS')).toEqual([]);
   });
 });
 

@@ -28,6 +28,7 @@
  */
 
 import { DEFAULT_AI_MODEL, MODEL_PRICES, PAID_PLANS, PERIODOS } from '@core/billing';
+import { dsnDeLaUE, fraccionDeTrazas, origenDelDsn } from '@core/errores-sin-datos';
 
 import { TOPES_DE_SERIE_USD, VARIABLES_DE_LOS_TOPES } from './ai-gasto';
 import { betaEncendida } from './beta';
@@ -485,6 +486,51 @@ function comprobarPuertos(env: Entorno): Comprobacion[] {
   });
 }
 
+/**
+ * Sentry, que **no se exige**: sin él la aplicación funciona igual y los fallos
+ * se quedan en el registro de la plataforma. Por eso lo que falta es aviso y no
+ * falta (adr/0184). Lo que sí se mira es que, si está, sea de la región de la UE,
+ * que es lo que dice la política de privacidad, y que estén los dos: el del
+ * servidor y el del navegador.
+ */
+function comprobarSentry(env: Entorno): Comprobacion[] {
+  const servidor = valor(env, 'SENTRY_DSN');
+  const navegador = valor(env, 'NEXT_PUBLIC_SENTRY_DSN');
+  if (servidor === undefined && navegador === undefined) {
+    return [
+      aviso(
+        'SENTRY_DSN',
+        'sin él nadie avisa de un fallo: ni del webhook de cobro ni de una devolución que no sale. Solo queda el registro.',
+      ),
+    ];
+  }
+  const hechas = (
+    [
+      ['SENTRY_DSN', servidor, 'del servidor'],
+      ['NEXT_PUBLIC_SENTRY_DSN', navegador, 'del navegador'],
+    ] as const
+  ).map(([nombre, dsn, cuales]) => {
+    if (dsn === undefined) {
+      return aviso(nombre, `no está y el otro sí: los fallos ${cuales} no se mandan.`);
+    }
+    if (origenDelDsn(dsn) === null) {
+      return falta(nombre, 'no es un DSN: https://clave@o….ingest.de.sentry.io/proyecto.');
+    }
+    return dsnDeLaUE(dsn)
+      ? bien(nombre, `a ${new URL(origenDelDsn(dsn)!).hostname}, en la UE.`)
+      : falta(nombre, 'no es de la región de la UE (*.de.sentry.io), y la política dice que sí.');
+  });
+  if (servidor !== undefined && navegador !== undefined && servidor !== navegador) {
+    hechas.push(aviso('NEXT_PUBLIC_SENTRY_DSN', 'no es el mismo que SENTRY_DSN: ¿dos proyectos?'));
+  }
+  for (const nombre of ['SENTRY_TRAZAS', 'NEXT_PUBLIC_SENTRY_TRAZAS']) {
+    if (fraccionDeTrazas(valor(env, nombre)) > 0) {
+      hechas.push(aviso(nombre, 'manda trazas: rutas y tiempos de quien navega, y gastan cuota.'));
+    }
+  }
+  return hechas;
+}
+
 function comprobarBeta(env: Entorno): Comprobacion {
   return betaEncendida(valor(env, 'BETA'))
     ? bien('BETA', 'el aviso de versión de prueba se ve.')
@@ -504,6 +550,7 @@ export function comprobarEntorno(env: Entorno, camino: Camino = caminoDe(env)): 
     ...comprobarCorreo(env),
     comprobarMetricas(env),
     comprobarStripe(env),
+    ...comprobarSentry(env),
     ...(camino === 'docker' ? comprobarPuertos(env) : []),
     comprobarBeta(env),
   ];

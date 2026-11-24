@@ -79,6 +79,12 @@ vi.mock('@server/reembolsos', () => ({
   pasarADeuda: async () => true,
 }));
 
+// Lo que no se atiende va a Sentry (adr/0184); aquí, que se pida y con qué.
+const avisarASentry = vi.fn<(aviso: unknown) => void>();
+vi.mock('@server/errores', () => ({
+  avisarASentry: (aviso: unknown) => avisarASentry(aviso),
+}));
+
 const { POST } = await import('./route');
 const { DIAS_DE_GRACIA } = await import('@core/billing');
 const { VERSION_DE_STRIPE } = await import('@server/billing/stripe');
@@ -387,9 +393,24 @@ describe('antes de vincular, cómo está la suscripción ahora', () => {
 
   it('si Stripe no contesta, no se decide a ciegas: que lo reintente', async () => {
     enStripe['sub_1'] = { status: 500, body: { error: { type: 'api_error' } } };
+    avisarASentry.mockClear();
 
     expect((await POST(aviso(PAGADO))).status).toBe(500);
     expect(vincularSuscripcion).not.toHaveBeenCalled();
+    // Y lo sabe Sentry, con el tipo y el aviso y nada de quien paga.
+    expect(avisarASentry).toHaveBeenCalledWith({
+      clave: 'cobro-webhook',
+      mensaje: 'cobro: el webhook no ha podido atender un aviso y Stripe lo repetirá',
+      ids: { tipo: PAGADO.type, aviso: PAGADO.id, estado: 500 },
+      huella: ['cobro-webhook', PAGADO.type],
+    });
+    expect(JSON.stringify(avisarASentry.mock.calls)).not.toContain('a@b.c');
+  });
+
+  it('un aviso atendido no va a Sentry', async () => {
+    avisarASentry.mockClear();
+    await POST(aviso(evento('algo.que.no.interesa', {})));
+    expect(avisarASentry).not.toHaveBeenCalled();
   });
 
   it('el plan es el del precio que cobra hoy, no el de los metadatos de entonces', async () => {

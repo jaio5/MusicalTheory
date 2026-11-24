@@ -351,6 +351,11 @@ Ahora hay cuatro topes en dinero, en una fila por mes (`ai_gasto`):
 - **Solo cuenta la API.** El modelo de casa y el dominio no cuestan.
 - **Sin base de datos no se sirve**: sin cuentas no hay IA, y un contador que no
   contesta cierra igual que el cupo.
+- **Avisa antes de cerrar**: la petición que hace pasar un tope del 80 %
+  (`AVISO_AL`) lo escribe en el registro con `[ia] ` y, si hay Sentry, le manda
+  `ia-tope-cerca`, una vez por tope y periodo en cada proceso; Sentry abre una
+  incidencia por tope y periodo, que es un correo
+  ([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)).
 - **Los de serie son los de una copia que acaba de abrir.** Con clientes, el mensual
   tiene que cubrir lo que pueden gastar sus cuentas de pago más el de lo gratis
   (`docs/DESPLIEGUE.md`). Y no sustituye al **límite de gasto de la consola de

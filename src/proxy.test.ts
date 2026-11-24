@@ -89,6 +89,37 @@ describe('Las cabeceras de seguridad', () => {
   });
 });
 
+/**
+ * Sentry es lo único de fuera, y solo con DSN (adr/0184): el navegador le manda
+ * los fallos, y sin su origen en `connect-src` la política los tiraría.
+ */
+describe('con Sentry', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const conectar = () =>
+    (respuestaDe().get('Content-Security-Policy') ?? '')
+      .split(';')
+      .map((d) => d.trim())
+      .find((d) => d.startsWith('connect-src'));
+
+  it('sin DSN, a ningún sitio más que a sí misma', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
+    expect(conectar()).toBe("connect-src 'self'");
+  });
+
+  it('con DSN, a su origen y solo a ese: sin la clave ni el proyecto', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'https://clavepublica@o12.ingest.de.sentry.io/345');
+    expect(conectar()).toBe("connect-src 'self' https://o12.ingest.de.sentry.io");
+  });
+
+  it('un DSN que no vale no abre nada', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'http://clave@o12.ingest.de.sentry.io/345');
+    expect(conectar()).toBe("connect-src 'self'");
+  });
+});
+
 describe('en desarrollo', () => {
   /**
    * `next dev` compila con `eval`, así que sin este hueco la consola se llena de

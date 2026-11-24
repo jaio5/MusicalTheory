@@ -194,14 +194,48 @@ Escrito el 17 de noviembre de 2026, **provisional** y sin revisar
   demostrar que se contestaron.
 - **Destinatarios**: el proveedor del buzón del titular **[completar]**.
 
+### 8. Avisos de fallos
+
+Escrito el 24 de noviembre de 2026, **sin ejecutar contra Sentry**
+([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md);
+`docs/LEGAL-PARA-REVISAR.md`, pregunta 20). Solo si hay `SENTRY_DSN` o
+`NEXT_PUBLIC_SENTRY_DSN`.
+
+- **Para qué**: enterarse de que algo se ha roto y arreglarlo —una página que falla, el
+  webhook de cobro que no atiende, una devolución que no sale, el gasto de la IA cerca
+  del techo—.
+- **Base**: interés legítimo (art. 6.1.f) en que el servicio funcione.
+  **[completar: la ponderación por escrito]**.
+- **Interesados**: quien usa la aplicación cuando algo falla; quien paga, en los avisos
+  de cobro, solo por los identificadores de Stripe.
+- **Datos**: el mensaje del fallo y la pila, en qué página (sin consulta), el
+  navegador o el servidor donde pasó; en los avisos de cobro, identificadores de Stripe
+  (suscripción, cliente, pago, aviso), importe y motivo. **Ni usuario, ni correo, ni
+  nombre, ni cookies, ni cabeceras, ni cuerpos, ni el texto libre, ni audio**: el SDK no
+  los recoge (`RECOGER_NADA`) y las cribas los quitan si llegan
+  (`src/core/errores-sin-datos.ts`). **La IP del navegador llega en la conexión**, como
+  a cualquier servidor, y el proyecto se configura para no guardarla
+  (`docs/DESPLIEGUE.md`).
+- **Plazo**: la retención del plan de Sentry; treinta días en el gratuito según su
+  página de precios, leída el 24 de noviembre de 2026.
+- **Destinatarios y transferencias**: **Functional Software, Inc.** (Sentry), como
+  encargado. Los eventos se guardan en su región de la UE (Fráncfort); la cuenta, los
+  ajustes de la organización y las claves DSN, en EE. UU. Su acuerdo de tratamiento
+  ampara la transferencia en el Marco de Privacidad de Datos y, si no bastara, en
+  **cláusulas contractuales tipo** (Decisión 2021/914, módulos dos y tres). **No está
+  comprobado en el registro oficial del Marco**: el 24 de noviembre de 2026 la página
+  no cargó. <https://sentry.io/legal/dpa/> ·
+  <https://docs.sentry.io/organization/data-storage-location/>
+
 ## Encargados, y su acuerdo
 
-| Quién                 | Para qué                        | Dónde              | Garantía de transferencia    | Acuerdo aceptado |
-| --------------------- | ------------------------------- | ------------------ | ---------------------------- | ---------------- |
-| `TITULAR_ALOJAMIENTO` | Servidor y registros de acceso  | **[completar]**    | **[completar]**              | **[completar]**  |
-| Base de datos         | Postgres                        | **[completar]**    | **[completar]**              | **[completar]**  |
-| Resend, Inc.          | Correo de confirmar y recuperar | EE. UU.            | Marco de Privacidad (activo) | **[completar]**  |
-| Anthropic u OpenAI    | La IA, el que esté configurado  | Irlanda, y EE. UU. | Cláusulas contractuales tipo | **[completar]**  |
+| Quién                              | Para qué                        | Dónde                                    | Garantía de transferencia                                           | Acuerdo aceptado |
+| ---------------------------------- | ------------------------------- | ---------------------------------------- | ------------------------------------------------------------------- | ---------------- |
+| `TITULAR_ALOJAMIENTO`              | Servidor y registros de acceso  | **[completar]**                          | **[completar]**                                                     | **[completar]**  |
+| Base de datos                      | Postgres                        | **[completar]**                          | **[completar]**                                                     | **[completar]**  |
+| Resend, Inc.                       | Correo de confirmar y recuperar | EE. UU.                                  | Marco de Privacidad (activo)                                        | **[completar]**  |
+| Anthropic u OpenAI                 | La IA, el que esté configurado  | Irlanda, y EE. UU.                       | Cláusulas contractuales tipo                                        | **[completar]**  |
+| Functional Software, Inc. (Sentry) | Avisos de fallos, si hay DSN    | Eventos en Fráncfort; la cuenta, EE. UU. | Marco de Privacidad (sin comprobar en el registro) y cláusulas tipo | **[completar]**  |
 
 Sobre los de la tabla, del registro oficial del Marco el 15 de octubre de 2026:
 **Vercel Inc.** está activo; **Neon Inc.** aparece **inactivo** («Inactive – Lapse»),

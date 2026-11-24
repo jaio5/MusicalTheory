@@ -52,6 +52,28 @@ el correo que confirma el contrato
 está probado con avisos de la forma que ella describe, **nunca contra Stripe**
 ([DESPLIEGUE.md](./DESPLIEGUE.md#cobrar-de-verdad)).
 
+**Los avisos de fallos a Sentry**
+([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md),
+[DESPLIEGUE.md](./DESPLIEGUE.md#los-fallos-a-sentry)) están escritos y probados con
+`@sentry/nextjs` de verdad y un transporte que guarda los sobres, **nunca contra
+Sentry**. Sin cuenta ni DSN, lo que no se sabe:
+
+- Que un evento llegue a un proyecto de la región de la UE y se vea **sin correo, sin
+  cookie y sin IP**, con «Prevent Storing of IP Addresses» encendido.
+- Que en Vercel el envío salga después de contestar (`after`) y no se pierda al
+  congelarse la función.
+- Que el trozo del SDK del navegador llegue con la CSP (`connect-src` con el origen
+  del DSN) y que un fallo de una pantalla aparezca.
+- Que las alertas por correo y el límite de la cuota del plan gratuito hagan lo que
+  dicen los pasos; **qué da exactamente el plan gratuito, sin comprobar**.
+- Que **Functional Software, Inc. siga en el Marco de Privacidad de Datos**: lo dice su
+  acuerdo de tratamiento, y el registro oficial no cargó el 24 de noviembre de 2026.
+- **El túnel** —que el navegador mande a una ruta propia y la IP no llegue a Sentry ni
+  en la conexión— queda como alternativa sin decidir (adr/0184, pregunta 20 de
+  `LEGAL-PARA-REVISAR.md`).
+- **El camino de Docker** no lleva el del navegador: el `Dockerfile` construye sin
+  variables, y haría falta un `ARG` para `NEXT_PUBLIC_SENTRY_DSN`.
+
 **Lo que falta probar contra Stripe**, con una clave de pruebas y la CLI
 (`stripe listen`), y hasta entonces no se sabe
 ([adr/0077](./adr/0077-la-suscripcion-se-guarda-en-la-cuenta.md)):
@@ -385,9 +407,10 @@ de ahí no es técnico y **es requisito para abrir**:
   el titular sea una persona, porque tratar las cuentas no es ocasional. Hay un
   borrador en [REGISTRO-DE-TRATAMIENTOS.md](./REGISTRO-DE-TRATAMIENTOS.md) que tiene
   que completar y firmar el titular.
-- **Los acuerdos de tratamiento del alojamiento, la base y el correo.** Los tres
-  tratan datos por cuenta de quien publica (RGPD art. 28); con Vercel, Neon o Resend
-  es aceptar el suyo.
+- **Los acuerdos de tratamiento del alojamiento, la base y el correo**, y el de
+  Sentry si hay DSN. Tratan datos por cuenta de quien publica (RGPD art. 28); con
+  Vercel, Neon, Resend o Sentry es aceptar el suyo. Sentry no tiene entidad en la UE:
+  los eventos se guardan en Fráncfort y la cuenta en EE. UU. (adr/0184).
 - **La analítica sin cuenta solo cuenta a quien dice que sí**, y no se le pregunta
   con ninguna ventana: se decide en `/privacidad`. Así que la retención que sale es
   casi entera la de quien tiene cuenta. Si hace falta la de todos, lo que hay que

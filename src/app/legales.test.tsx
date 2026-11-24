@@ -284,6 +284,28 @@ describe('la política de privacidad', () => {
     expect(screen.getByText(/Resend,/)).toHaveTextContent('confirmar el correo');
   });
 
+  /**
+   * Sentry sale solo si esta copia le manda fallos, como la pasarela, y dice lo
+   * que el código cumple: la UE, nada de quien lee, la IP sin guardar (adr/0184).
+   */
+  it('Sentry sale solo si hay DSN, y dice que no lleva datos de nadie', () => {
+    vi.stubEnv('SENTRY_DSN', '');
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
+    const { unmount } = render(<Privacidad />);
+    expect(screen.queryByText(/Sentry/)).not.toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'https://k@o1.ingest.de.sentry.io/2');
+    render(<Privacidad />);
+    const sentry = screen.getByText(/Sentry \(Functional Software/);
+    expect(sentry).toHaveTextContent('región de la Unión Europea');
+    expect(sentry).toHaveTextContent('ni tu correo');
+    expect(sentry).toHaveTextContent('ni lo que escribes');
+    expect(sentry).toHaveTextContent('ningún sonido');
+    expect(sentry).toHaveTextContent('no guardarla');
+    expect(sentry).toHaveTextContent('6.1.f');
+  });
+
   it('sin cuentas dice que hoy no se guarda nada de eso', () => {
     authAvailable.mockReturnValue(false);
     render(<Privacidad />);

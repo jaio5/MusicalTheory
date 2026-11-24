@@ -1,7 +1,11 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { levantarBaseDePrueba, type BaseDePrueba } from './db/para-tests';
 import type * as Gasto from './ai-gasto';
+
+// El aviso del 80 % va a Sentry (adr/0184); aquí se mira que se pida, no que salga.
+const errores = vi.hoisted(() => ({ avisarASentry: vi.fn() }));
+vi.mock('./errores', () => errores);
 
 /**
  * El techo de gasto de todos, contra Postgres de verdad (adr/0114).
@@ -35,6 +39,9 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await base.limpiar();
+  gasto.olvidarLoAvisado();
+  errores.avisarASentry.mockClear();
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 afterEach(() => {
   for (const v of VARIABLES) {
@@ -300,5 +307,69 @@ describe('quién cierra', () => {
       quien: 'gratis',
       cuando: 'dia',
     });
+  });
+});
+
+/**
+ * **El aviso antes de que se cierre** (adr/0184): al pasar del 80 % de un tope,
+ * una vez por tope y periodo, al registro y a Sentry. Cruzar y no «estar por
+ * encima»: si no, avisaría cada petición del resto del mes.
+ */
+describe('cerca del techo', () => {
+  const t = { diario: 10, mensual: 100, gratisDiario: 5, gratisMensual: 50 };
+  const vacia = { micros: 0, diaMicros: 0, gratisMicros: 0, gratisDiaMicros: 0 };
+
+  it('avisa la petición que cruza el 80 %, no la de antes ni la de después', () => {
+    expect(gasto.topesQueSeAcercan({ ...vacia, micros: 79 }, 5, false, t)).toEqual([]);
+    expect(gasto.topesQueSeAcercan({ ...vacia, micros: 80 }, 5, false, t)).toEqual([
+      { quien: 'todos', cuando: 'mes', tope: 'mensual' },
+    ]);
+    expect(gasto.topesQueSeAcercan({ ...vacia, micros: 90 }, 5, false, t)).toEqual([]);
+  });
+
+  it('lo gratis solo cuando la petición es gratis, y un tope a cero no avisa', () => {
+    const llena = { micros: 0, diaMicros: 8, gratisMicros: 40, gratisDiaMicros: 4 };
+    expect(gasto.topesQueSeAcercan(llena, 1, false, t)).toEqual([
+      { quien: 'todos', cuando: 'dia', tope: 'diario' },
+    ]);
+    expect(gasto.topesQueSeAcercan(llena, 1, true, t)).toEqual([
+      { quien: 'todos', cuando: 'dia', tope: 'diario' },
+      { quien: 'gratis', cuando: 'mes', tope: 'gratisMensual' },
+      { quien: 'gratis', cuando: 'dia', tope: 'gratisDiario' },
+    ]);
+    expect(gasto.topesQueSeAcercan(llena, 1, false, { ...t, diario: 0 })).toEqual([]);
+  });
+
+  it('contra la base: una vez por periodo, aunque asentar lo baje y se vuelva a cruzar', async () => {
+    topes(1, 100, 1, 100);
+    const primera = await gasto.reservarGasto(800_000, false, HOY);
+    expect(primera.kind).toBe('ok');
+    expect(errores.avisarASentry).toHaveBeenCalledOnce();
+    expect(errores.avisarASentry).toHaveBeenCalledWith({
+      clave: 'ia-tope-cerca',
+      mensaje: 'ia: el gasto ha pasado del 80 % de IA_TOPE_DIARIO_USD',
+      ids: { tope: 'IA_TOPE_DIARIO_USD', dolares: 1, periodo: '2026-10-07' },
+      nivel: 'warning',
+      huella: ['ia-tope-cerca', 'IA_TOPE_DIARIO_USD', '2026-10-07'],
+    });
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/^\[ia\] el gasto ha pasado del 80 %/),
+    );
+
+    // Lo real fue menos: baja del umbral, y la siguiente lo vuelve a cruzar.
+    if (primera.kind === 'ok') {
+      await gasto.asentarGasto(primera.reserva, 700_000);
+    }
+    await gasto.reservarGasto(150_000, false, HOY);
+    expect(errores.avisarASentry).toHaveBeenCalledOnce();
+
+    // Mañana es otro periodo del diario, y vuelve a avisar.
+    await gasto.reservarGasto(850_000, true, MAÑANA);
+    expect(errores.avisarASentry).toHaveBeenCalledTimes(3);
+    expect(errores.avisarASentry.mock.calls.map(([a]) => a.ids.tope)).toEqual([
+      'IA_TOPE_DIARIO_USD',
+      'IA_TOPE_DIARIO_USD',
+      'IA_TOPE_GRATIS_DIARIO_USD',
+    ]);
   });
 });
