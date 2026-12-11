@@ -127,3 +127,35 @@ describe('La tab de un sistema', () => {
     expect(gruesas(false)).toBe(0);
   });
 });
+
+/** Lo que la teoría propone cambiar va en verde, y lo elegido manda (adr/0194). */
+describe('Lo propuesto en la tab', () => {
+  const ACORDE = { id: 'a', x: 100, trastes: [null, 3, 2, 0, 1, 0], dudoso: true };
+
+  it('la columna y el número van en verde, aunque el acorde sea dudoso', () => {
+    const { container } = pintar({
+      acordes: [ACORDE],
+      notas: [NOTA],
+      conPropuesta: new Set(['a', 'n1']),
+    });
+
+    expect(container.querySelector('[data-tab-acorde="a"] text')!.getAttribute('class')).toContain(
+      'fill-tube-bright',
+    );
+    expect(container.querySelector('[data-tab-nota="n1"] text')!.getAttribute('class')).toContain(
+      'fill-tube-bright',
+    );
+  });
+
+  it('lo elegido sigue en latón', () => {
+    const { container } = pintar({
+      acordes: [ACORDE],
+      acordeElegido: 'a',
+      conPropuesta: new Set(['a']),
+    });
+
+    expect(container.querySelector('[data-tab-acorde="a"] text')!.getAttribute('class')).toContain(
+      'fill-brass-bright',
+    );
+  });
+});

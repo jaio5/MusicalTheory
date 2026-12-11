@@ -6,6 +6,7 @@ import { useArrangementStore } from './arrangement-store';
 import {
   cancionConPunteo,
   descargarLaCancion,
+  descargarLaPartitura,
   descargarLaTab,
   descargarLaTabDe,
   hayPunteo,
@@ -17,6 +18,7 @@ import { useSessionStore } from './session-store';
 const descargarBytes = vi.hoisted(() => vi.fn());
 vi.mock('@media/descargar', () => ({
   TIPO_MIDI: 'audio/midi',
+  TIPO_MUSICXML: 'application/vnd.recordare.musicxml+xml',
   TIPO_TEXTO: 'text/plain;charset=utf-8',
   descargarBytes,
 }));
@@ -81,6 +83,30 @@ describe('descargar la canción en MIDI', () => {
     useSessionStore.setState({ pinnedKey: null, keyCandidates: [] });
     expect(descargarLaCancion()).toBe(false);
 
+    expect(descargarBytes).not.toHaveBeenCalled();
+  });
+});
+
+describe('descargar la partitura en MusicXML', () => {
+  it('baja el MusicXML con el nombre de la canción, y con lo que se ve', () => {
+    useArrangementStore.setState({ arrangement: { parts: [parte('b', 'Estribillo', true)] } });
+
+    expect(descargarLaPartitura()).toBe(true);
+
+    const [bytes, nombre, tipo] = descargarBytes.mock.calls[0]!;
+    expect(nombre).toBe('estribillo.musicxml');
+    expect(tipo).toBe('application/vnd.recordare.musicxml+xml');
+    const xml = new TextDecoder().decode(bytes as Uint8Array);
+    expect(xml).toContain('<work-title>Estribillo</work-title>');
+    expect(xml).toContain('<per-minute>100</per-minute>');
+    expect(xml).toContain('<root-step>C</root-step>');
+  });
+
+  it('sin tonalidad o sin partes no baja nada', () => {
+    expect(descargarLaPartitura()).toBe(false);
+    useArrangementStore.setState({ arrangement: { parts: [parte('a', 'Intro', true)] } });
+    useSessionStore.setState({ pinnedKey: null, keyCandidates: [] });
+    expect(descargarLaPartitura()).toBe(false);
     expect(descargarBytes).not.toHaveBeenCalled();
   });
 });

@@ -22,6 +22,15 @@
  * sería oír cada nota dos veces.
  */
 
+import type { BloqueDigitado } from '@core/instrument';
+import { isDoubtful, type Block } from '@core/music';
+
+/** Sin nada que proponer: un conjunto vacío que no cambia, para no romper el `memo`. */
+export const SIN_PROPUESTAS: ReadonlySet<string> = new Set();
+
+/** Lo que se añade a la etiqueta de lo que la teoría propone cambiar (adr/0194). */
+export const CON_PROPUESTA = ', la teoría propone cambiarlo';
+
 /** Lo que hay entre dos cuerdas: el de `ui/Tablatura`. */
 export const ENTRE_CUERDAS = 15;
 
@@ -62,6 +71,63 @@ export interface NotaDibujadaEnLaTab {
   readonly ancho: number;
 }
 
+/**
+ * Un acorde en la tab: **una columna de trastes** en el pulso donde empieza, como
+ * en cualquier tablatura de rítmica (adr/0193).
+ */
+export interface AcordeDibujadoEnLaTab {
+  /** El bloque del que sale: pulsarlo elige ese bloque. */
+  readonly id: string;
+  readonly x: number;
+  /**
+   * Traste por cuerda, **de la sexta a la primera**, con nulo en las que no suenan.
+   * Nulo entero si el acorde no tiene forma con este capo: con el capo muy arriba
+   * no queda mástil para algunos (va con un hueco y un «?», como lo que no cabe).
+   */
+  readonly trastes: readonly (number | null)[] | null;
+  /** Si el motor no lo oyó claro: se lee igual, pero con su marca. */
+  readonly dudoso: boolean;
+}
+
+/**
+ * Los acordes digitados, puestos en su sistema y su `x`: lo mismo en «Partitura +
+ * tab» que en «Tab», para que una forma caiga igual en las dos vistas.
+ * `digitados` sale de `digitarLosBloques(blocks)`, así que van en el mismo orden.
+ */
+export function acordesEnSuSitio(
+  digitados: readonly BloqueDigitado[],
+  blocks: readonly Block[],
+  lugar: (pulso: number) => { readonly s: number; readonly x: number },
+): (AcordeDibujadoEnLaTab & { readonly s: number })[] {
+  return digitados.map((acorde, indice) => {
+    const sitio = lugar(acorde.inicio);
+    return {
+      id: acorde.blockId,
+      s: sitio.s,
+      x: sitio.x + 6,
+      trastes: acorde.trastes,
+      dudoso: isDoubtful(blocks[indice]!),
+    };
+  });
+}
+
+/**
+ * Los acordes que no tienen forma con este capo, dichos con palabras: en la tab
+ * van con un hueco y un «?», y esto dice qué hacer. Solo pasa con el capo muy
+ * arriba, donde no queda mástil para formarlos.
+ */
+export function loQueNoTieneForma(cifrados: readonly string[], capo: number): string {
+  const lista = new Intl.ListFormat('es', { type: 'conjunction' }).format(cifrados);
+  return cifrados.length === 1
+    ? `Con el capo en el ${capo}, ${lista} no tiene forma en la guitarra: va con ? en la tab. Baja el capo.`
+    : `Con el capo en el ${capo}, ${lista} no tienen forma en la guitarra: van con ? en la tab. Baja el capo.`;
+}
+
+/** La cuerda de un traste de la lista de un acorde, que va de la sexta a la primera. */
+function cuerdaDelIndice(indice: number): number {
+  return 6 - indice;
+}
+
 export interface NotaFueraDeLaTab {
   readonly id: string;
   readonly x: number;
@@ -85,11 +151,18 @@ export interface BandaDeTabProps {
   readonly notas: readonly NotaDibujadaEnLaTab[];
   readonly fuera: readonly NotaFueraDeLaTab[];
   readonly elegida: string | null;
-  readonly onElegir: (noteId: string) => void;
+  /** Sin él, los números no se pulsan: la tab de la toma solo se mira. */
+  readonly onElegir?: (noteId: string) => void;
+  /** Los acordes, si la tab enseña la rítmica. */
+  readonly acordes?: readonly AcordeDibujadoEnLaTab[];
+  readonly acordeElegido?: string | null;
+  readonly onElegirAcorde?: (blockId: string) => void;
+  /** Lo que la teoría propone cambiar, notas o acordes: va en verde (adr/0194). */
+  readonly conPropuesta?: ReadonlySet<string>;
 }
 
 /** La `y` de una cuerda, con la primera —la aguda— arriba. */
-function yDeCuerda(y: number, cuerda: number): number {
+export function yDeCuerda(y: number, cuerda: number): number {
   return y + ARRIBA + (cuerda - 1) * ENTRE_CUERDAS;
 }
 
@@ -104,6 +177,10 @@ export function BandaDeTab({
   fuera,
   elegida,
   onElegir,
+  acordes = [],
+  acordeElegido = null,
+  onElegirAcorde,
+  conPropuesta = SIN_PROPUESTAS,
 }: BandaDeTabProps) {
   const arriba = yDeCuerda(y, 1);
   const abajo = yDeCuerda(y, 6);
@@ -139,6 +216,17 @@ export function BandaDeTab({
               return [nota.x - media, nota.x + media] as const;
             }),
           ...fuera.map((nota) => [nota.x - ANCHO_FUERA / 2, nota.x + ANCHO_FUERA / 2] as const),
+          ...acordes.flatMap((acorde) =>
+            acorde.trastes === null
+              ? [[acorde.x - ANCHO_FUERA / 2, acorde.x + ANCHO_FUERA / 2] as const]
+              : acorde.trastes.flatMap((traste, indice) => {
+                  if (traste === null || cuerdaDelIndice(indice) !== cuerda) {
+                    return [];
+                  }
+                  const media = anchoDeLaMarca(String(traste)) / 2;
+                  return [[acorde.x - media, acorde.x + media] as const];
+                }),
+          ),
         ].sort((a, b) => a[0] - b[0]);
         const tramos: (readonly [number, number])[] = [];
         let tramo = desde;
@@ -194,27 +282,106 @@ export function BandaDeTab({
             fontSize={CUERPO_TRASTE}
             fontWeight={elegida === nota.id ? 700 : 500}
             textAnchor="middle"
-            className={`font-mono ${elegida === nota.id ? 'fill-brass-bright' : 'fill-text'}`}
+            className={`font-mono ${
+              elegida === nota.id
+                ? 'fill-brass-bright'
+                : conPropuesta.has(nota.id)
+                  ? 'fill-tube-bright'
+                  : 'fill-text'
+            }`}
           >
             {nota.traste}
           </text>
           {/* Pulsar el número elige la nota, igual que pulsar su cabeza: quien
               lee la tab mira aquí y no arriba. Con el teclado se llega por la
               nota del pentagrama, que dice lo mismo. */}
-          <rect
-            x={nota.x - Math.max(AGARRE_MINIMO, nota.ancho) / 2}
-            y={arriba - ENTRE_CUERDAS / 2}
-            width={Math.max(AGARRE_MINIMO, nota.ancho)}
-            height={abajo - arriba + ENTRE_CUERDAS}
-            fill="transparent"
-            className="cursor-pointer"
-            onClick={(event) => {
-              event.stopPropagation();
-              onElegir(nota.id);
-            }}
-          />
+          {onElegir !== undefined && (
+            <rect
+              x={nota.x - Math.max(AGARRE_MINIMO, nota.ancho) / 2}
+              y={arriba - ENTRE_CUERDAS / 2}
+              width={Math.max(AGARRE_MINIMO, nota.ancho)}
+              height={abajo - arriba + ENTRE_CUERDAS}
+              fill="transparent"
+              className="cursor-pointer"
+              onClick={(event) => {
+                event.stopPropagation();
+                onElegir(nota.id);
+              }}
+            />
+          )}
         </g>
       ))}
+
+      {/* Los acordes, cada uno su columna. El dudoso va en latón, el color que
+          ya marca la duda en el resto del lienzo, para que se vea dónde mirar. */}
+      {acordes.map((acorde) => {
+        const elegido = acordeElegido === acorde.id;
+        return (
+          <g key={acorde.id} data-tab-acorde={acorde.id}>
+            {acorde.trastes === null && (
+              <g data-tab-sin-forma className={elegido ? 'text-brass-bright' : 'text-text-muted'}>
+                <rect
+                  x={acorde.x - ANCHO_FUERA / 2}
+                  y={arriba - 4}
+                  width={ANCHO_FUERA}
+                  height={abajo - arriba + 8}
+                  rx={3}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeDasharray="3 3"
+                />
+                <text
+                  x={acorde.x}
+                  y={(arriba + abajo) / 2 + 5}
+                  fontSize={14}
+                  fontWeight={700}
+                  textAnchor="middle"
+                  fill="currentColor"
+                >
+                  ?
+                </text>
+              </g>
+            )}
+            {acorde.trastes?.map((traste, indice) =>
+              traste === null ? null : (
+                <text
+                  key={indice}
+                  x={acorde.x}
+                  y={yDeCuerda(y, cuerdaDelIndice(indice)) + 4.5}
+                  fontSize={CUERPO_TRASTE}
+                  fontWeight={elegido ? 700 : 500}
+                  textAnchor="middle"
+                  className={`font-mono ${
+                    elegido
+                      ? 'fill-brass-bright'
+                      : conPropuesta.has(acorde.id)
+                        ? 'fill-tube-bright'
+                        : acorde.dudoso
+                          ? 'fill-brass'
+                          : 'fill-text'
+                  }`}
+                >
+                  {traste}
+                </text>
+              ),
+            )}
+            {onElegirAcorde !== undefined && (
+              <rect
+                x={acorde.x - AGARRE_MINIMO / 2}
+                y={arriba - ENTRE_CUERDAS / 2}
+                width={AGARRE_MINIMO}
+                height={abajo - arriba + ENTRE_CUERDAS}
+                fill="transparent"
+                className="cursor-pointer"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onElegirAcorde(acorde.id);
+                }}
+              />
+            )}
+          </g>
+        );
+      })}
 
       {/*
         Lo que no cabe en la guitarra: **un hueco con borde de trazos y una
@@ -249,18 +416,20 @@ export function BandaDeTab({
           >
             {nota.grave ? '↓' : '↑'}
           </text>
-          <rect
-            x={nota.x - AGARRE_MINIMO / 2}
-            y={arriba - ENTRE_CUERDAS / 2}
-            width={AGARRE_MINIMO}
-            height={abajo - arriba + ENTRE_CUERDAS}
-            fill="transparent"
-            className="cursor-pointer"
-            onClick={(event) => {
-              event.stopPropagation();
-              onElegir(nota.id);
-            }}
-          />
+          {onElegir !== undefined && (
+            <rect
+              x={nota.x - AGARRE_MINIMO / 2}
+              y={arriba - ENTRE_CUERDAS / 2}
+              width={AGARRE_MINIMO}
+              height={abajo - arriba + ENTRE_CUERDAS}
+              fill="transparent"
+              className="cursor-pointer"
+              onClick={(event) => {
+                event.stopPropagation();
+                onElegir(nota.id);
+              }}
+            />
+          )}
         </g>
       ))}
     </g>

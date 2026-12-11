@@ -669,6 +669,11 @@ de una lista de números ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-cap
   la partitura llega al Re6.
 - **La descarga** (`tabEnTexto`) es un `.txt` con título, tonalidad, tempo y capo;
   el ritmo se lee solo por el espaciado, sin figuras.
+- **Sin punteo, la tab lleva los acordes** (`digitarLosBloques`): una columna de
+  trastes por acorde, con la forma que elige `digitarAcordes`, que prefiere formas
+  cercanas entre sí. Es la forma más probable, no la que se tocó: el motor oye las
+  notas, no los dedos ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)).
+  Con el capo en el 9 algunos acordes no tienen forma: van con un «?» y se dice.
 
 **Lo que acierta**, medido a ciegas con un segundo corpus de 45 fragmentos y 578
 notas que no se usó para ajustar: **el 83,2 %** de las notas, 100 % en primera
@@ -845,6 +850,25 @@ solo se fija si la toma ha escrito algo. Un músico puede discutirla: con
 C, G, Am y F en bucle que empieza y acaba en Am salió **A menor**, que es la
 lectura de la relativa y es defendible. Por eso se dice y se puede cambiar. De
 cómo la lee el motor, [AUDIO-PITCH.md](./AUDIO-PITCH.md).
+
+## Lo que la teoría propone cambiar (`propuestas-de-teoria.ts`)
+
+Sobre **lo oído**, nunca sobre lo escrito a mano, dos reglas cerradas
+([adr/0194](./adr/0194-la-teoria-propone-en-verde.md)):
+
+- **Una nota que roza el acorde**: no es de la tonalidad ni del acorde, dura un
+  pulso o más y está a un semitono de una nota del acorde. Se propone esa. No sobre
+  un acorde de fuera de la tonalidad, ni si la siguiente la resuelve justo después.
+  Se escribe por a dónde va: la que sube con sostenido, la que baja con bemol.
+- **Un acorde de fuera que el motor casi leyó como uno de dentro**: no es dudoso y
+  entre sus alternativas hay uno de la tonalidad. No si el de al lado lo explica:
+  la dominante secundaria antes de su destino, el napolitano antes del V, el iv del
+  mayor junto al IV o al I.
+
+«De la tonalidad» es la escala mayor, o la menor natural con su sensible. Las
+frases dicen qué puede ser lo oído si se buscaba —una nota de blues, una
+apoyatura, una dominante secundaria, el napolitano, un prestado del menor— porque
+«Dejarlo» vale tanto como cambiarlo.
 
 ## Lo que este dominio todavía no hace
 

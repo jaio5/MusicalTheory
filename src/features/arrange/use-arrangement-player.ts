@@ -5,15 +5,18 @@ import { useProgressionPlayer } from '@state/use-progression-player';
 import { useSessionStore } from '@state/session-store';
 
 import {
+  clampBpm,
   loQueSuena,
+  msPerBeat,
   scheduleEvents,
+  tramosDe,
   type Arrangement,
   type KeyMode,
   type PitchClass,
 } from '@core/music';
 import type { ProgressionPlayer } from '@audio/progression-player';
 
-import { crearCabezal, type Cabezal } from './cabezal';
+import { crearCabezal, crearReloj, type Cabezal, type Reloj } from './cabezal';
 
 /**
  * Oír el montaje, y saber por qué bloque va.
@@ -46,6 +49,8 @@ export interface ArrangementPlayback {
    * repinte a quien solo quiere saber si suena (`cabezal.ts`).
    */
   readonly cabezal: Cabezal;
+  /** Por qué pulso va, para la raya que recorre la hoja (`cabezal.ts`, adr/0193). */
+  readonly reloj: Reloj;
   /** Suena eso; si ya sonaba lo mismo, se calla. */
   toggle(partId: string | null): void;
   stop(): void;
@@ -63,6 +68,7 @@ export function useArrangementPlayer(
   const [playing, setPlaying] = useState(false);
   const [playingPartId, setPlayingPartId] = useState<string | null>(null);
   const [cabezal] = useState(crearCabezal);
+  const [reloj] = useState(crearReloj);
 
   const { pedir, parar } = useProgressionPlayer(createPlayer);
   const banda = useSessionStore((state) => state.banda);
@@ -74,9 +80,10 @@ export function useArrangementPlayer(
     setPlaying(false);
     setPlayingPartId(null);
     cabezal.cambiarA(null);
+    reloj.cambiarA(null);
     // `pedir` y `parar` no cambian entre renders: los memoriza
     // `useProgressionPlayer`. Van en la lista para que ESLint pueda comprobarlo.
-  }, [cabezal, parar]);
+  }, [cabezal, parar, reloj]);
 
   const toggle = useCallback(
     (partId: string | null) => {
@@ -108,17 +115,36 @@ export function useArrangementPlayer(
       setPlayingPartId(partId);
       cabezal.cambiarA(owners.find((dueño) => dueño !== null) ?? null);
 
-      void player.play(scheduleEvents(events, bpm), (step) => {
+      const pasos = scheduleEvents(events, bpm);
+      const msPorPulso = msPerBeat(clampBpm(bpm));
+      const tramos = tramosDe(arrangement, tonic, mode, partId).map((tramo) => ({
+        partId: tramo.part.id,
+        desde: tramo.startBeat,
+        pulsos: tramo.beats,
+      }));
+
+      void player.play(pasos, (step) => {
         if (step === null) {
           setPlaying(false);
           setPlayingPartId(null);
           cabezal.cambiarA(null);
+          reloj.cambiarA(null);
           return;
         }
         const dueño = owners[step];
         if (dueño !== null && dueño !== undefined) {
           cabezal.cambiarA(dueño);
         }
+        const paso = pasos[step];
+        if (paso === undefined) {
+          return;
+        }
+        reloj.cambiarA({
+          pulso: paso.startMs / msPorPulso,
+          cuando: performance.now(),
+          msPorPulso,
+          tramos,
+        });
       });
     },
     [
@@ -132,11 +158,12 @@ export function useArrangementPlayer(
       pedir,
       playing,
       playingPartId,
+      reloj,
       stop,
       tonic,
       withMelody,
     ],
   );
 
-  return { playing, playingPartId, cabezal, toggle, stop };
+  return { playing, playingPartId, cabezal, reloj, toggle, stop };
 }

@@ -10,5 +10,10 @@ export function dondeEsta(sitio: { part: Part; index: number }, beatsPerBar: num
   const inicio = sitio.part.blocks
     .slice(0, sitio.index)
     .reduce((suma, block) => suma + block.beats, 0);
-  return `${sitio.part.name}, compás ${Math.floor(inicio / beatsPerBar) + 1}`;
+  return dondeEstaElPulso(sitio.part, inicio, beatsPerBar);
+}
+
+/** Dónde está lo que empieza en un pulso de una parte: una nota, por ejemplo. */
+export function dondeEstaElPulso(part: Part, pulso: number, beatsPerBar: number): string {
+  return `${part.name}, compás ${Math.floor(pulso / beatsPerBar) + 1}`;
 }

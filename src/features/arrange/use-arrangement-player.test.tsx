@@ -205,22 +205,58 @@ describe('Escuchar el montaje', () => {
     expect(vista.result.current.cabezal.valor).toBe(antes);
   });
 
+  /**
+   * El reloj de la raya (adr/0193): cada paso lo vuelve a anclar con su pulso, y
+   * sabe dónde empieza cada parte para que la raya vaya a la que suena.
+   */
+  it('cada paso ancla el reloj en su pulso, con las partes que suenan', () => {
+    const { player, vista } = montar();
+    act(() => vista.result.current.toggle(null));
+    expect(vista.result.current.reloj.valor).toBeNull();
+
+    act(() => player.avisar?.(2));
+
+    const paso = vista.result.current.reloj.valor!;
+    expect(paso.pulso).toBe(8);
+    expect(paso.msPorPulso).toBe(600);
+    expect(paso.tramos).toEqual([
+      { partId: 'estrofa', desde: 0, pulsos: 8 },
+      { partId: 'estribillo', desde: 8, pulsos: 8 },
+    ]);
+  });
+
+  it('un paso fuera de la lista no mueve el reloj', () => {
+    const { player, vista } = montar();
+    act(() => vista.result.current.toggle(null));
+    act(() => player.avisar?.(1));
+    const antes = vista.result.current.reloj.valor;
+
+    act(() => player.avisar?.(999));
+
+    expect(vista.result.current.reloj.valor).toBe(antes);
+  });
+
   it('al terminar se apaga todo', () => {
     const { player, vista } = montar();
     act(() => vista.result.current.toggle(null));
+    act(() => player.avisar?.(0));
 
     act(() => player.avisar?.(null));
 
     expect(vista.result.current.playing).toBe(false);
     expect(vista.result.current.playingPartId).toBeNull();
     expect(vista.result.current.cabezal.valor).toBeNull();
+    expect(vista.result.current.reloj.valor).toBeNull();
   });
 
   it('y se puede cortar desde fuera', () => {
     const { player, vista } = montar();
     act(() => vista.result.current.toggle(null));
+    act(() => player.avisar?.(0));
 
     act(() => vista.result.current.stop());
+
+    expect(vista.result.current.reloj.valor).toBeNull();
 
     expect(vista.result.current.playing).toBe(false);
     expect(player.parado).toBeGreaterThan(0);

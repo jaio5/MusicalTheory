@@ -1,4 +1,4 @@
-import { notasDelPunteo, tabDelPunteo, tabEnTexto } from '@core/instrument';
+import { notasDelPunteo, partituraEnMusicXml, tabDelPunteo, tabEnTexto } from '@core/instrument';
 import {
   arrangementFromSong,
   capoDe,
@@ -13,7 +13,7 @@ import {
   type PitchClass,
   type Song,
 } from '@core/music';
-import { descargarBytes, TIPO_MIDI, TIPO_TEXTO } from '@media/descargar';
+import { descargarBytes, TIPO_MIDI, TIPO_MUSICXML, TIPO_TEXTO } from '@media/descargar';
 
 import { useArrangementStore } from './arrangement-store';
 import { selectActiveKey, useSessionStore } from './session-store';
@@ -65,6 +65,31 @@ export function descargarLaCancion(): boolean {
     nombreDeFichero(titulo),
     TIPO_MIDI,
   );
+  return true;
+}
+
+/**
+ * La partitura del lienzo en MusicXML: los cifrados, el punteo y, en cada nota,
+ * su cuerda y su traste, para abrirla en MuseScore o Guitar Pro (adr/0197).
+ * Devuelve si había algo que bajar, como el MIDI, y con su mismo nombre.
+ */
+export function descargarLaPartitura(): boolean {
+  const { arrangement } = useArrangementStore.getState();
+  const sesion = useSessionStore.getState();
+  const tonalidad = selectActiveKey(sesion);
+  const titulo = tituloDeLaCancion(arrangement);
+  if (tonalidad === null || titulo === null) {
+    return false;
+  }
+  // Siempre hay partitura si hay título: el título sale de una parte.
+  const xml = partituraEnMusicXml(arrangement, {
+    titulo,
+    tonic: tonalidad.tonic,
+    mode: tonalidad.mode,
+    bpm: sesion.bpm,
+    beatsPerBar: sesion.beatsPerBar,
+  })!;
+  descargarBytes(new TextEncoder().encode(xml), nombreDeFichero(titulo, 'musicxml'), TIPO_MUSICXML);
   return true;
 }
 

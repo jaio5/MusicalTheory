@@ -465,6 +465,171 @@ cada centro: contrato del art. 28.3 RGPD con cada uno, sus tratamientos en
 evaluación de impacto probablemente (menores, art. 35; sin decidir). Si el centro
 pagara, sería un contrato entre empresas y no de consumo: otras condiciones.
 
+### 1.11. Las frases de músicos de Ideas: cita, traducción y nombres de personas reales
+
+> **PENDIENTE DE REVISIÓN PROFESIONAL.** Añadido el 11 de diciembre de 2026. El
+> código se comprobó ese día y las normas se leyeron ese día en el BOE; lo que no se
+> pudo leer dice «sin comprobar». No bloquea cobrar por sí mismo, pero **bloquea
+> publicar**: [adr/0196](./adr/0196-consejos-de-musicos-con-su-fuente.md) dice que no
+> se publica sin esta revisión.
+
+**Qué hace el código hoy:**
+
+- `src/core/music/citas.ts` trae **catorce frases de diez músicos**, escritas a mano:
+  el texto en español, el original en inglés cuando no se dijo en español, el autor,
+  la obra (`fuente`), si esa obra es de otro que la recoge (`citada`) y la página de Wikiquote donde se comprobó que esa obra la recoge
+  (`comprobada`). **La obra misma no se ha consultado** (adr/0196, «Consecuencias»).
+  La IA no escribe ni elige ninguna.
+- `src/features/salidas/ConsejoDeMusico.tsx` las pinta con el rótulo **«Un consejo de
+  músico»** (`:27`), la traducción entre comillas, el original en cursiva con su
+  `lang`, y al pie «Autor, en Obra» o, si es de segunda mano, «Autor, citado en Obra»,
+  con «La traducción es nuestra» cuando la hay. El
+  enlace a Wikiquote **no se enseña**.
+- **Dónde sale**: en Ideas, dos veces (`src/features/salidas/Ideas.tsx`). Mientras se
+  piden ideas (`:590`), que es del plan Medio (`:191`). Y **al pie de la pantalla de
+  pedir, para todo el que abre Ideas, con cuenta o sin ella y pague o no** (`:924`),
+  en la misma pantalla que «Pedir ideas es del plan Medio» y el enlace a los planes
+  (`:688-691`). No es contenido solo de pago: es contenido **dentro de un producto que
+  se vende**, y a veces junto a la llamada a comprar.
+- Las catorce viajan en el JavaScript a todos los navegadores: `@core/music` hace
+  `export * from './citas'` (`src/core/music/index.ts:49`).
+- **Autores fallecidos** (fechas de quien escribe esto, sin comprobar en fuente
+  primaria): Charlie Parker (1955), Ígor Stravinski
+  (1971), Duke Ellington (1974), Pete Seeger y Paco de Lucía (2014). **Vivos**, según
+  lo que sabe quien escribe y **sin comprobar a esta fecha**: Paul McCartney, Bob
+  Dylan, Dolly Parton, Willie Nelson y Keith Richards.
+- **Letras de canciones**: el ADR y el comentario de `citas.ts` las excluyen, y las
+  catorce vienen, según su `fuente`, de libros, entrevistas y artículos. Que
+  ninguna coincida con un verso de alguna canción **no se ha comprobado** contra una
+  base de letras.
+- **Ni el aviso legal ni las condiciones dicen nada** de contenido de terceros, de
+  propiedad intelectual ni de que esos músicos no tengan relación con la aplicación
+  (búsqueda en `src/app/(marco)/aviso-legal/page.tsx` y
+  `src/app/(marco)/condiciones/page.tsx` sin resultados). `src/app/legales.test.tsx`
+  no vigila nada de esto.
+
+**Lo que no cuadraba, y ya se corrigió en el código (11-12-2026):**
+
+- **El «original» de Chaikovski no era el original.** La carta a Nadezhda von Meck es
+  de 1878, en ruso, y lo que se enseñaba como original con `lang="en"` era una
+  traducción inglesa sin traductor conocido. **La frase se quitó**, y la lista admite
+  solo frases dichas en inglés o en español (comentario de `citas.ts`, adr/0196).
+- **«Autor, en Obra» se leía como que el autor lo dijo en esa obra**, y varias son de
+  segunda mano: Parker en un libro de 1977 y en un diccionario de citas de 1990,
+  Ellington en un artículo de The New Yorker, Dolly Parton en una entrevista de Roger
+  Ebert, Willie Nelson en una de The Guardian, Richards en un manual de guitarra, Seeger
+  en una biografía y Paco de Lucía en la noticia de su muerte. Ahora esas llevan
+  `citada: true` y el pie dice **«citado en»**. Si eso basta como indicación de «la
+  fuente» del art. 32 sigue siendo pregunta (la 26).
+
+**Lo que tiene que revisar el abogado:**
+
+1. **Si cabe en el derecho de cita, TRLPI art. 32.1**
+   (<https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930>, texto consolidado,
+   última actualización 30-03-2022). Permite incluir «en una obra propia» fragmentos
+   de obras ajenas ya divulgadas, **«a título de cita o para su análisis, comentario o
+   juicio crítico»**, y solo **«con fines docentes o de investigación»**, en la medida
+   justificada e **indicando la fuente y el nombre del autor**. Los puntos dudosos:
+   - **El fin**: la aplicación enseña música, pero la frase es un consejo de pantalla
+     de carga, sin análisis ni comentario. Si eso es «a título de cita» con fin
+     docente, sin comprobar.
+   - **El «diálogo» con la obra**: el TJUE, en la sentencia Pelham (C-476/17), según
+     quien escribe esto, exige que quien cita entre en diálogo con lo citado (ilustrar
+     una afirmación, defender una opinión, comparar). **Sin comprobar**: la página de
+     EUR-Lex no devolvió el texto el 11-12-2026. La norma europea que interpreta es la
+     Directiva 2001/29/CE, art. 5.3.d, **sin releer**.
+   - **«Obra propia»**: si la aplicación, o la pantalla de Ideas, es la obra propia en
+     la que se incluye el fragmento, sin comprobar.
+   - **El límite del art. 40 bis**: los límites no pueden aplicarse de forma que
+     perjudiquen injustificadamente los intereses legítimos del autor o vayan en
+     detrimento de la explotación normal de la obra. Un uso dentro de un producto de
+     pago, y al lado de la llamada a comprar, es lo que se pesaría aquí.
+   - **Si una frase de diez palabras es obra protegida**: el art. 10.1 pide «creaciones
+     originales», y la sentencia Infopaq (C-5/08) dice, según quien escribe esto, que
+     un extracto de once palabras puede serlo si refleja la creación intelectual del
+     autor. **Sin comprobar.** Si alguna no fuera obra, no necesitaría el art. 32, pero
+     seguiría el punto 3.
+2. **Las traducciones como obra derivada.** El art. 11.1 trata las traducciones como
+   obra derivada, y el art. 14.4 da al autor el derecho a la integridad de la suya. Las
+   catorce traducciones son nuestras («La traducción es nuestra»). Si el art. 32
+   ampara citar **traduciendo**, o hace falta permiso para la traducción, sin
+   comprobar. La frase de Chaikovski se quitó de la lista porque se traducía de una
+   traducción inglesa de traductor sin identificar (ver «Lo que no cuadraba»).
+3. **El nombre de personas reales en un producto comercial.** La LO 1/1982
+   (<https://www.boe.es/buscar/act.php?id=BOE-A-1982-11196>, última actualización
+   23-06-2010), art. 7.6, considera intromisión ilegítima «la utilización del nombre,
+   de la voz o de la imagen de una persona para fines publicitarios, comerciales o de
+   naturaleza análoga», salvo que lo autorice la ley o haya «consentimiento expreso»
+   (art. 2.2). El art. 8.1 excluye los casos en que predomina un interés histórico,
+   científico o cultural relevante. Lo que hay que valorar:
+   - Si **nombrar al autor de una cita**, que el art. 32 exige, es «utilizar el nombre
+     para fines comerciales», o es justamente lo que la ley autoriza (art. 2.2).
+   - Si el **rótulo «Un consejo de músico»** (`ConsejoDeMusico.tsx:27`) y elegir la
+     frase por el estilo de quien compone presentan al músico como si aconsejara al
+     usuario de esta aplicación, más allá de citarle.
+   - **Los fallecidos**: las acciones las ejercen quien designó en testamento, o el
+     cónyuge, descendientes, ascendientes y hermanos, y a falta de todos el Ministerio
+     Fiscal hasta ochenta años después de la muerte (art. 4). Las cinco personas
+     fallecidas de la lista están dentro de ese plazo.
+   - **Ley aplicable**: los diez no son, salvo Paco de Lucía, españoles. Qué ley rige
+     el derecho al nombre de un músico estadounidense, británico o ruso usado en una
+     aplicación española, sin comprobar (el Reglamento Roma II excluye de su ámbito la
+     intimidad y los derechos de la personalidad, art. 1.2.g, **sin releer**).
+   - **Marcas**: si alguno de esos nombres está registrado como marca y el uso choca
+     con la Ley 17/2001, de Marcas, sin comprobar.
+4. **Que sugiera respaldo: publicidad engañosa.** La Ley 3/1991, de Competencia
+   Desleal (<https://www.boe.es/buscar/act.php?id=BOE-A-1991-628>, última
+   actualización 27-12-2025), art. 5.1.d, considera engañosa «cualquier afirmación o
+   símbolo que indique que el empresario o profesional o el bien o servicio son objeto
+   de un patrocinio o una aprobación directa o indirecta», también con información
+   veraz si su presentación puede inducir a error. Si poner la frase al pie de la
+   pantalla que vende el plan Medio (`Ideas.tsx:688-691`, `:924`) puede leerse así, y
+   si lo arregla un aviso, sin comprobar.
+5. **Plazos de protección.** El general es la vida del autor y setenta años (TRLPI
+   art. 26); para autores fallecidos antes del 7 de diciembre de 1987 rige la duración
+   de la Ley de 10 de enero de 1879 (disposición transitoria cuarta, leída). **Cuál es
+   ese plazo y cómo se aplica a autores extranjeros, sin comprobar.** Ninguno de
+   la lista parece de dominio público por cualquier cómputo, y
+   las obras donde están las frases (libros de Reisner, Denyer, Dunaway; entrevistas de
+   Zollo, Ebert, The Guardian, El País) tienen sus propios autores, cuyo papel en una
+   cita literal del músico sin comprobar.
+
+**[DECIDIR] Si la respuesta es que no basta.** No se elige aquí; cada opción cambia el
+código y el ADR 0196:
+
+- **A. Mantener la lista y reforzar el carácter de cita**: añadir a cada frase un
+  comentario propio que la relacione con lo que se está componiendo o con una unidad
+  (el «diálogo» con la obra), quitar el rótulo «Un consejo de músico» por uno que diga
+  que es una cita, y un aviso visible del tipo del borrador de abajo. Lo que pide:
+  escribir quince comentarios, cambiar `ConsejoDeMusico.tsx`, y que el abogado diga
+  si con eso cabe en el art. 32.
+- **B. Licencia o autorización**: pedirla a los titulares (los músicos vivos o sus
+  representantes, los herederos, y quizá las editoriales de los libros). Lo que pide:
+  identificar a cada titular, coste y plazos sin estimar; probablemente no compense
+  para catorce frases decorativas.
+- **C. Solo autores de dominio público**: Chaikovski (quitado de la lista actual),
+  traducido **del ruso** o de una
+  traducción de dominio público identificada, y otros músicos fallecidos hace más del
+  plazo que diga el punto 5, con frases sobre componer o practicar (cuáles, sin buscar).
+  Lo que pide: rehacer la lista; el jazz, el rock, el pop, el country, el folk y el
+  flamenco **se quedan sin frase propia**, que es lo que el ADR quería.
+- **D. Quitar los nombres**: **no resuelve el derecho de autor**. El art. 32 exige
+  nombrar al autor y el art. 14.3 le da derecho a que se le reconozca; publicar su
+  frase sin nombre sería peor. Solo vale si deja de ser una cita: consejos **escritos
+  por nosotros** que recojan la idea (las ideas no se protegen; si una paráfrasis
+  cercana es transformación, sin comprobar), sin atribuirlos a nadie.
+- **E. Quitar la función** hasta tener respuesta. Lo que pide: retirar las dos
+  llamadas de `Ideas.tsx` (`:590`, `:924`); el resto de Ideas no depende de ella.
+
+**Borrador de aviso, pendiente de revisión profesional** y **no puesto en la
+aplicación** (iría en el aviso legal, y quizá en una línea junto a la frase):
+
+> Las frases de músicos que salen en Ideas son citas, con su autor y la obra donde se
+> recogen; las traducciones son nuestras. Ninguna de esas personas, ni sus herederos
+> ni sus representantes, tiene relación con Caos ordenado ni respalda la aplicación.
+> Si eres titular de los derechos de alguna y quieres que la quitemos, escríbenos a
+> [COMPROBAR: correo del titular, `TITULAR_*`].
+
 ## 2. Lo que dicen hoy los textos, y lo que no cuadra con el código
 
 Las tres páginas son de servidor y leen el entorno al pintarse
@@ -871,6 +1036,40 @@ Concretas, y en el orden en que bloquean.
     si un día se restaura (art. 17)? GitHub ejecuta el volcado y lo ve en claro
     unos minutos: ¿es encargado, y qué acuerdo hace falta con una cuenta personal?
 
+**Frases de músicos** (punto 1.11; pendiente de revisión profesional)
+
+22. Catorce frases de músicos, de cinco a veintiuna palabras, salen en Ideas como «Un
+    consejo de músico», con autor y obra, sin análisis ni comentario, en una
+    aplicación que se vende y a veces en la misma pantalla que la llamada a comprar
+    el plan Medio. **¿Cabe en el art. 32.1 TRLPI** («a título de cita», «con fines
+    docentes») y en el art. 5.3.d de la Directiva 2001/29/CE tal como la interpreta
+    el TJUE? Si no, ¿qué base haría falta, o basta con la opción A del punto 1.11
+    (comentario propio y aviso)? ¿Alguna de esas frases es tan corta que no llega a
+    ser obra (art. 10.1)?
+23. Las traducciones al español son nuestras, con el original en inglés al lado.
+    **¿Ampara el art. 32 citar traduciendo**, o la traducción es una transformación
+    (art. 11; el 21, sin releer) que necesita permiso? Si se recuperase la frase de
+    Chaikovski, que se quitó por traducirse de una traducción inglesa de autor sin
+    identificar de una carta rusa de 1878: ¿qué habría que comprobar de esa traducción?
+24. **¿Nombrar al autor de una cita en un producto de pago es «utilizar su nombre con
+    fines comerciales»** (LO 1/1982, art. 7.6), o lo cubre la ley que obliga a
+    nombrarle (art. 2.2)? ¿Cambia la respuesta entre los vivos y los fallecidos (art.
+    4), y para músicos extranjeros, qué ley se aplica?
+25. ¿El rótulo «Un consejo de músico», elegir la frase por el estilo de quien
+    compone y ponerla junto a «Pedir ideas es del plan Medio» **pueden leerse como
+    patrocinio o aprobación** (Ley 3/1991, art. 5.1.d)? ¿Lo arregla el borrador de
+    aviso del punto 1.11, y dónde tiene que ir: junto a la frase, en el aviso legal o
+    en los dos?
+26. Varias frases son de segunda mano (un libro sobre el músico, un diccionario de
+    citas, la noticia de su muerte) y el pie dice «Autor, citado en Obra». **¿Indica
+    bien «la fuente»** que pide el art. 32, o hace falta más (la edición, la página,
+    el enlace)? ¿Hay que
+    consultar la obra original antes de publicar, como pide el ADR 0196?
+27. Si nada de lo anterior basta, ¿cuál de las opciones B a E del punto 1.11 es
+    viable, y quedarse **solo con autores de dominio público** exige comprobar también
+    el plazo de la Ley de 1879 (disposición transitoria cuarta TRLPI) para autores
+    extranjeros fallecidos antes de 1987?
+
 ## Fuentes, y cuándo se leyeron
 
 Leídas el 17 de noviembre de 2026:
@@ -924,3 +1123,30 @@ Buscadas el 24 de noviembre de 2026, **sin leer el texto entero** (adr/0185):
   el Marco de Privacidad): <https://www.backblaze.com/company/policy/gdpr>
 - Backblaze, la región de una cuenta se elige al crearla y no se cambia:
   <https://www.backblaze.com/docs/cloud-storage-data-regions>
+
+Leídas el 11 de diciembre de 2026, para el punto 1.11 (adr/0196):
+
+- Real Decreto Legislativo 1/1996, texto refundido de la Ley de Propiedad Intelectual
+  (texto consolidado, última actualización publicada el 30-03-2022), arts. 10.1, 11,
+  14, 26, 32.1, 40 bis y disposición transitoria cuarta:
+  <https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930>
+- Ley Orgánica 1/1982, de protección civil del derecho al honor, a la intimidad
+  personal y familiar y a la propia imagen (última actualización 23-06-2010), arts.
+  2, 4 a 8: <https://www.boe.es/buscar/act.php?id=BOE-A-1982-11196>
+- Ley 3/1991, de Competencia Desleal (última actualización 27-12-2025), arts. 5.1,
+  7, 18 y 21: <https://www.boe.es/buscar/act.php?id=BOE-A-1991-628>
+- Wikiquote, la página de Chaikovski (la fuente de la frase de la carta, sin
+  traductor ni edición; la frase ya no está en la lista): <https://en.wikiquote.org/wiki/Pyotr_Ilyich_Tchaikovsky>
+
+Citadas el 11 de diciembre de 2026 y **sin leer** (lo que se dice de ellas es de
+quien escribe esto, sin comprobar):
+
+- Directiva 2001/29/CE, art. 5.3.d (cita): <https://eur-lex.europa.eu/eli/dir/2001/29/oj>
+- TJUE, sentencia Pelham, C-476/17 (la página no devolvió el texto):
+  <https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:62017CJ0476>
+- TJUE, sentencia Infopaq, C-5/08:
+  <https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:62008CJ0005>
+- Reglamento (CE) 864/2007 (Roma II), art. 1.2.g:
+  <https://eur-lex.europa.eu/eli/reg/2007/864/oj>
+- Ley 17/2001, de Marcas: <https://www.boe.es/buscar/act.php?id=BOE-A-2001-23093>
+- Ley de 10 de enero de 1879, de Propiedad Intelectual: sin dirección comprobada.

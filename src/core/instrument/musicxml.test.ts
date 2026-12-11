@@ -1,0 +1,245 @@
+import { describe, expect, it } from 'vitest';
+
+import { pitchClassFromName, writtenBlock, type Arrangement, type Part } from '@core/music';
+
+import { figurasDe, partituraEnMusicXml } from './musicxml';
+
+/**
+ * La canción en MusicXML (adr/0197). Sin navegador ni analizador: se mira el
+ * texto, que es lo que abre el programa de partituras. Lo que más se rompe en
+ * un MusicXML es que un compás no sume lo que mide, y eso se comprueba en todos.
+ */
+const C = pitchClassFromName('C');
+const F = pitchClassFromName('F');
+
+function parte(extra: Partial<Part> = {}): Part {
+  return { id: 'p', name: 'Estrofa', bars: 2, blocks: [], notes: [], ...extra };
+}
+
+function cabecera(extra = {}) {
+  return {
+    titulo: 'Mi canción',
+    tonic: C,
+    mode: 'major' as const,
+    bpm: 90,
+    beatsPerBar: 4,
+    ...extra,
+  };
+}
+
+function compases(xml: string): string[] {
+  return [...xml.matchAll(/<measure number="\d+">(.*?)<\/measure>/g)].map((m) => m[1]!);
+}
+
+function suma(compas: string): number {
+  return [...compas.matchAll(/<duration>(\d+)<\/duration>/g)].reduce((t, m) => t + Number(m[1]), 0);
+}
+
+describe('las figuras', () => {
+  it('parte una duración en figuras que se escriben, de mayor a menor', () => {
+    expect(figurasDe(16).map((f) => f.tipo)).toEqual(['whole']);
+    expect(figurasDe(5).map((f) => [f.tipo, f.puntillo])).toEqual([
+      ['quarter', false],
+      ['16th', false],
+    ]);
+    expect(figurasDe(7).map((f) => [f.tipo, f.puntillo])).toEqual([
+      ['quarter', true],
+      ['16th', false],
+    ]);
+    expect(figurasDe(0)).toEqual([]);
+  });
+});
+
+describe('la partitura en MusicXML', () => {
+  it('sin partes no hay partitura', () => {
+    expect(partituraEnMusicXml({ parts: [] }, cabecera())).toBeNull();
+  });
+
+  const conPunteo: Arrangement = {
+    parts: [
+      parte({
+        blocks: [writtenBlock('a', 'I', 4), writtenBlock('b', 'V', 4, 'dominant7')],
+        notes: [
+          { id: 'n1', offset: 0, start: 0, length: 1 },
+          { id: 'n2', offset: 4, start: 1, length: 2.5 },
+          // Cruza la barra: se escribe en dos compases, ligada.
+          { id: 'n3', offset: 7, start: 3.5, length: 1 },
+        ],
+      }),
+    ],
+  };
+
+  it('es un MusicXML de una guitarra, con título, armadura, compás, clave y tempo', () => {
+    const xml = partituraEnMusicXml(conPunteo, cabecera({ titulo: 'Rock & <roll>' }))!;
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain('<score-partwise version="4.0">');
+    expect(xml).toContain('<work-title>Rock &amp; &lt;roll&gt;</work-title>');
+    expect(xml).toContain('<part-name>Guitarra</part-name>');
+    expect(xml).toContain('<key><fifths>0</fifths><mode>major</mode></key>');
+    expect(xml).toContain('<time><beats>4</beats><beat-type>4</beat-type></time>');
+    expect(xml).toContain('<clef-octave-change>-1</clef-octave-change>');
+    expect(xml).toContain('<per-minute>90</per-minute>');
+    expect(xml).toContain('<rehearsal>Estrofa</rehearsal>');
+    expect(xml).not.toContain('Capo');
+    expect(xml).not.toContain('<capo>');
+  });
+
+  it('cada compás suma lo que mide, y la nota que cruza la barra va ligada', () => {
+    const [uno, dos] = compases(partituraEnMusicXml(conPunteo, cabecera())!);
+    expect(suma(uno!)).toBe(16);
+    expect(suma(dos!)).toBe(16);
+    expect(uno).toContain('<tie type="start"/>');
+    expect(dos).toContain('<tie type="stop"/>');
+    // La E dura dos pulsos y medio: blanca ligada a corchea.
+    expect(uno).toMatch(
+      /<step>E<\/step><octave>4<\/octave><\/pitch><duration>8<\/duration><tie type="start"\/>/,
+    );
+  });
+
+  it('los cifrados van encima, con su fundamental y su especie', () => {
+    const [uno, dos] = compases(partituraEnMusicXml(conPunteo, cabecera())!);
+    expect(uno).toContain('<root-step>C</root-step></root><kind text="">major</kind>');
+    expect(dos).toContain('<root-step>G</root-step></root><kind text="7">dominant</kind>');
+  });
+
+  it('la especie del cifrado es la del bloque, no la de la tríada del grado', () => {
+    const [uno, dos] = compases(
+      partituraEnMusicXml(
+        {
+          parts: [
+            parte({
+              blocks: [
+                writtenBlock('a', 'I', 2, 'menor'),
+                writtenBlock('b', 'I', 2, 'quinta'),
+                writtenBlock('c', 'IV', 2, 'sus4'),
+                writtenBlock('d', 'I', 2, 'augmentedMajor7'),
+              ],
+            }),
+          ],
+        },
+        cabecera(),
+      )!,
+    );
+    expect(uno).toContain('<kind text="m">minor</kind>');
+    expect(uno).toContain('<kind text="5">power</kind>');
+    expect(dos).toContain('<kind text="sus4">suspended-fourth</kind>');
+    expect(dos).toContain(
+      '<kind text="maj7#5">major-seventh</kind><degree><degree-value>5</degree-value>' +
+        '<degree-alter>1</degree-alter><degree-type>alter</degree-type></degree>',
+    );
+  });
+
+  it('cada nota lleva la cuerda y el traste de la tab', () => {
+    const xml = partituraEnMusicXml(conPunteo, cabecera())!;
+    expect(xml).toMatch(/<technical><string>\d<\/string><fret>\d+<\/fret><\/technical>/);
+  });
+
+  it('en bemoles se escribe con bemoles, y en menor dice menor', () => {
+    const xml = partituraEnMusicXml(
+      {
+        parts: [
+          parte({
+            bars: 1,
+            blocks: [writtenBlock('a', 'IV', 4)],
+            notes: [{ id: 'n', offset: 5, start: 0, length: 4 }],
+          }),
+        ],
+      },
+      cabecera({ tonic: F }),
+    )!;
+    expect(xml).toContain('<key><fifths>-1</fifths><mode>major</mode></key>');
+    expect(xml).toContain('<step>B</step><alter>-1</alter>');
+    expect(xml).toContain('<root-step>B</root-step><root-alter>-1</root-alter>');
+    expect(xml).toContain('<type>whole</type>');
+
+    const menor = partituraEnMusicXml(
+      { parts: [parte({ bars: 1, blocks: [writtenBlock('a', 'i', 4)] })] },
+      cabecera({ mode: 'minor', tonic: pitchClassFromName('E') }),
+    )!;
+    expect(menor).toContain('<key><fifths>1</fifths><mode>minor</mode></key>');
+    expect(menor).toContain('<kind text="m">minor</kind>');
+    // Sin punteo, el compás es un silencio.
+    expect(menor).toContain('<note><rest/><duration>16</duration><type>whole</type></note>');
+  });
+
+  it('las vueltas se escriben enteras, con el nombre en cada pasada', () => {
+    const xml = partituraEnMusicXml(
+      { parts: [parte({ bars: 1, repeats: 2 }), { ...parte({ bars: 1 }), id: 'q', name: 'Coro' }] },
+      cabecera(),
+    )!;
+    expect(compases(xml)).toHaveLength(3);
+    expect(xml.match(/<rehearsal>Estrofa<\/rehearsal>/g)).toHaveLength(2);
+    expect(xml).toContain('<rehearsal>Coro</rehearsal>');
+  });
+
+  it('lo que pasa de su parte la alarga hasta el compás entero', () => {
+    const xml = partituraEnMusicXml(
+      { parts: [parte({ bars: 1, blocks: [writtenBlock('a', 'I', 6)] })] },
+      cabecera(),
+    )!;
+    const todos = compases(xml);
+    expect(todos).toHaveLength(2);
+    expect(todos.map(suma)).toEqual([16, 16]);
+  });
+
+  it('dos notas que se pisan: la primera se corta, y una que queda en nada no se escribe', () => {
+    const xml = partituraEnMusicXml(
+      {
+        parts: [
+          parte({
+            bars: 1,
+            notes: [
+              { id: 'a', offset: 0, start: 0, length: 3 },
+              { id: 'b', offset: 2, start: 1, length: 1 },
+              { id: 'c', offset: 4, start: 1, length: 1 },
+            ],
+          }),
+        ],
+      },
+      cabecera(),
+    )!;
+    const [uno] = compases(xml);
+    expect(suma(uno!)).toBe(16);
+    // La C dura un pulso; la D se corta a nada; la E suena.
+    expect(uno).toMatch(/<step>C<\/step><octave>4<\/octave><\/pitch><duration>4<\/duration>/);
+    expect(uno).not.toContain('<step>D</step>');
+    expect(uno).toContain('<step>E</step>');
+  });
+
+  it('con capo lo dice, y lo que no cabe en la guitarra va sin cuerda ni traste', () => {
+    const xml = partituraEnMusicXml(
+      {
+        capo: 3,
+        parts: [parte({ bars: 1, notes: [{ id: 'grave', offset: -30, start: 0, length: 4 }] })],
+      },
+      cabecera(),
+    )!;
+    expect(xml).toContain('<words>Capo 3</words>');
+    expect(xml).toContain('<staff-details><capo>3</capo></staff-details></attributes>');
+    expect(xml).not.toContain('<technical>');
+    expect(xml).not.toContain('<notations>');
+  });
+
+  it('en sostenidos, dos acordes en un compás y una negra con puntillo', () => {
+    const [uno] = compases(
+      partituraEnMusicXml(
+        {
+          parts: [
+            parte({
+              bars: 1,
+              blocks: [writtenBlock('a', 'iii', 2), writtenBlock('b', 'vi', 2)],
+              notes: [{ id: 'n', offset: 4, start: 0, length: 1.5 }],
+            }),
+          ],
+        },
+        cabecera({ tonic: pitchClassFromName('D') }),
+      )!,
+    );
+    expect(suma(uno!)).toBe(16);
+    expect(uno).toContain('<root-step>F</root-step><root-alter>1</root-alter>');
+    expect(uno!.match(/<harmony>/g)).toHaveLength(2);
+    expect(uno).toMatch(
+      /<step>F<\/step><alter>1<\/alter><octave>\d<\/octave><\/pitch><duration>6<\/duration><type>quarter<\/type><dot\/>/,
+    );
+  });
+});

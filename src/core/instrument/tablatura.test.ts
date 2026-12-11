@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { blockChord } from '../music/arrangement';
 import type { EspecieDeBloque } from '../music/chords';
 import type { KeyMode } from '../music/keys';
-import { midiToPitchClass, type PitchClass } from '../music/notes';
+import { midiToPitchClass, pitchClassFromName, type PitchClass } from '../music/notes';
 import { degreesFor } from '../music/progressions';
 import { STANDARD_TUNING, type GuitarString } from './guitar';
 import {
@@ -12,6 +12,7 @@ import {
   compasDe,
   describirTablatura,
   digitarAcordes,
+  digitarLosBloques,
   elegirFormas,
   posicionDeLaMano,
   trastesEnTexto,
@@ -275,5 +276,51 @@ describe('la tablatura con palabras', () => {
     expect(describirTablatura(digitarAcordes(fila('Em')))).toBe(
       'Tablatura de 1 compás. Compás 1: Em, 022000.',
     );
+  });
+});
+
+/**
+ * Los bloques de una parte, digitados para la hoja (adr/0193): la misma forma
+ * que la tablatura de los acordes, con el bloque del que sale para poder elegirlo
+ * al pulsarla.
+ */
+describe('digitar los bloques de una parte', () => {
+  it('cada forma lleva el bloque del que sale, y su sitio en el tiempo', () => {
+    const digitados = digitarLosBloques(
+      [
+        { id: 'a', degree: 'vi', beats: 4 },
+        { id: 'b', degree: 'IV', beats: 2 },
+        { id: 'c', degree: 'I', beats: 2 },
+      ],
+      pitchClassFromName('C'),
+      'major',
+    );
+
+    expect(digitados.map((acorde) => acorde.blockId)).toEqual(['a', 'b', 'c']);
+    expect(digitados.map((acorde) => acorde.cifrado)).toEqual(['Am', 'F', 'C']);
+    expect(digitados.map((acorde) => acorde.inicio)).toEqual([0, 4, 6]);
+    expect(trastesEnTexto(digitados[0]!.trastes)).toBe('x02210');
+  });
+
+  it('con capo, las formas se cuentan desde el capo', () => {
+    const [sinCapo] = digitarLosBloques(
+      [{ id: 'a', degree: 'I', beats: 4 }],
+      pitchClassFromName('D'),
+      'major',
+    );
+    const [conCapo] = digitarLosBloques(
+      [{ id: 'a', degree: 'I', beats: 4 }],
+      pitchClassFromName('D'),
+      'major',
+      {
+        capo: 2,
+      },
+    );
+
+    expect(conCapo!.trastes).not.toEqual(sinCapo!.trastes);
+  });
+
+  it('sin bloques, nada', () => {
+    expect(digitarLosBloques([], pitchClassFromName('C'), 'major')).toEqual([]);
   });
 });

@@ -1139,6 +1139,32 @@ export function moveNote(
 }
 
 /**
+ * Da por buena una nota oída: le quita la claridad con la que se oyó, como si se
+ * hubiera escrito a mano. Es el «Dejarlo» de una propuesta de teoría (adr/0194),
+ * hermano de `confirmBlock`: lo que se deja a propósito no se vuelve a proponer.
+ */
+export function confirmNote(arrangement: Arrangement, noteId: string): Arrangement {
+  return mapParts(arrangement, (part) => {
+    const note = part.notes.find((candidata) => candidata.id === noteId);
+    if (note?.clarity === undefined) {
+      return part;
+    }
+    return {
+      ...part,
+      notes: part.notes.map((candidata) => {
+        if (candidata.id !== noteId) {
+          return candidata;
+        }
+        // Como `sinCuerda`: la nota sin el campo, no con el campo vacío.
+        const escrita: { -readonly [K in keyof LeadNote]: LeadNote[K] } = { ...candidata };
+        delete escrita.clarity;
+        return escrita;
+      }),
+    };
+  });
+}
+
+/**
  * La nota en su sitio nuevo. **Si cambia de altura pierde la cuerda**: se eligió
  * para esa nota, y en otra puede no llegar —la sexta no da el Mi de arriba— o
  * dejar de ser lo que se quería. Moverla solo en el tiempo la conserva.

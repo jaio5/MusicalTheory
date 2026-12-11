@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { retosGuardados } from '@state/retos';
 import { useSessionStore } from '@state/session-store';
 
-import { CuerdasDeLaAfinacion, TuningPicker } from './TuningPicker';
+import { AFINADA_SEGUIDA_MS, CuerdasDeLaAfinacion, TuningPicker } from './TuningPicker';
 
 /** Las dos piezas, como las monta la pantalla de afinar. */
 function Afinacion() {
@@ -116,11 +117,13 @@ describe('Elegir afinación', () => {
    * última vez, medido contra ella y no contra la nota más cercana.
    */
   it('cada cuerda recuerda si quedó afinada, alta o baja', () => {
+    vi.useFakeTimers();
     render(<Afinacion />);
     const cuerdas = screen.getByRole('list', { name: /cuerdas de la afinación/i });
     const [sexta, quinta, cuarta] = within(cuerdas).getAllByRole('listitem');
 
     suena(45, 2);
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
     // Un semitono por encima de la sexta, y uno por debajo de la cuarta con
     // los cents a cero: «afinada» como nota, y baja como cuerda.
     suena(41, 0);
@@ -131,11 +134,14 @@ describe('Elegir afinación', () => {
     expect(sexta).toHaveTextContent(/alta/);
     expect(cuarta).toHaveTextContent(/baja/);
     expect(cuerdas.querySelectorAll('.piloto')).toHaveLength(0);
+    vi.useRealTimers();
   });
 
   it('otra afinación empieza sin marcas', () => {
+    vi.useFakeTimers();
     render(<Afinacion />);
     suena(45, 0);
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
     const cuerdas = screen.getByRole('list', { name: /cuerdas de la afinación/i });
     expect(cuerdas).toHaveTextContent(/afinada/);
     act(() => useSessionStore.setState({ hasSignal: false }));
@@ -143,5 +149,90 @@ describe('Elegir afinación', () => {
     act(() => useSessionStore.getState().actions.setTuning('dropD'));
 
     expect(cuerdas).not.toHaveTextContent(/afinada/);
+    vi.useRealTimers();
+  });
+});
+
+/** Las seis de la estándar, de la sexta a la primera, al aire. */
+const AL_AIRE = [40, 45, 50, 55, 59, 64];
+
+describe('Afinar guiado', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function guia(): HTMLElement {
+    return screen.getByText(/empieza por|ahora la|afinadas\. ya puedes/i);
+  }
+
+  it('empieza por la sexta y la señala', () => {
+    render(<Afinacion />);
+    expect(guia()).toHaveTextContent('Empieza por la 6.ª (E grave)');
+    const cuerdas = screen.getByRole('list', { name: /cuerdas de la afinación/i });
+    const [sexta] = within(cuerdas).getAllByRole('listitem');
+    expect(sexta).toHaveAttribute('data-toca');
+    expect(cuerdas.querySelectorAll('[data-toca]')).toHaveLength(1);
+  });
+
+  it('pasar por el cero no cuenta: hay que quedarse afinada un rato', () => {
+    render(<Afinacion />);
+    suena(40, 1);
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS - 100));
+    suena(40, 20);
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
+    expect(guia()).toHaveTextContent('Empieza por la 6.ª');
+
+    suena(40, 2);
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
+    expect(guia()).toHaveTextContent('Ahora la 5.ª (A). Van 1 de 6.');
+    expect(screen.getByText(', ya está')).toBeInTheDocument();
+  });
+
+  it('en el cero sin llegar dice que la deje sonar, y apagada antes no la marca', () => {
+    render(<Afinacion />);
+    const cuerdas = screen.getByRole('list', { name: /cuerdas de la afinación/i });
+    const [sexta] = within(cuerdas).getAllByRole('listitem');
+    suena(40, 0);
+    expect(sexta).toHaveTextContent('déjala sonar');
+    expect(sexta).not.toHaveTextContent(/afinada/);
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS / 2));
+    act(() => useSessionStore.setState({ hasSignal: false }));
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
+    expect(sexta).not.toHaveTextContent(/afinada|déjala/);
+    expect(guia()).toHaveTextContent('Empieza por la 6.ª');
+  });
+
+  it('con las seis buenas lo dice y apunta el logro de afinar', () => {
+    render(<Afinacion />);
+    expect(retosGuardados().logros.has('afinado')).toBe(false);
+    for (const midi of AL_AIRE) {
+      suena(midi, 0);
+      act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
+    }
+    expect(guia()).toHaveTextContent('Las 6 cuerdas, afinadas. Ya puedes tocar.');
+    expect(retosGuardados().logros.has('afinado')).toBe(true);
+    const cuerdas = screen.getByRole('list', { name: /cuerdas de la afinación/i });
+    expect(cuerdas.querySelectorAll('[data-toca]')).toHaveLength(0);
+  });
+
+  it('otra afinación vuelve a empezar', () => {
+    render(<Afinacion />);
+    suena(40, 0);
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
+    expect(guia()).toHaveTextContent('Van 1 de 6');
+
+    act(() => useSessionStore.getState().actions.setTuning('dropD'));
+    expect(guia()).toHaveTextContent(/Empieza por la 6\.ª/);
+    // Una cuerda buena de antes no cuenta en la nueva, aunque el temporizador
+    // de la vieja acabe después.
+    suena(38, 0);
+    act(() => useSessionStore.getState().actions.setTuning('standard'));
+    act(() => vi.advanceTimersByTime(AFINADA_SEGUIDA_MS));
+    expect(guia()).toHaveTextContent(/Empieza por la 6\.ª/);
   });
 });

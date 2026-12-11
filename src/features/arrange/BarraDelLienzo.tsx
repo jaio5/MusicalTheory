@@ -9,7 +9,12 @@ import {
 } from '@core/music';
 import { apuntarLoTocado } from '@state/apuntar-lo-tocado';
 import { selectCanUndo, useArrangementStore } from '@state/arrangement-store';
-import { descargarLaCancion, descargarLaTab, hayPunteo } from '@state/descargar-la-cancion';
+import {
+  descargarLaCancion,
+  descargarLaPartitura,
+  descargarLaTab,
+  hayPunteo,
+} from '@state/descargar-la-cancion';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
@@ -82,7 +87,8 @@ export function BarraDelLienzo({
 }: BarraDelLienzoProps) {
   const pulsos = useArrangementStore((state) => arrangementBeats(state.arrangement));
   const hayAlgo = useArrangementStore((state) => state.arrangement.parts.length > 0);
-  /** Si hay punteo: sin él no hay tablatura que bajar, y «Tab» no tendría qué (adr/0145). */
+  const conFiguras = punteo !== 'oculto' && punteo !== 'tab' && hayAlgo;
+  /** Si hay punteo: sin él no hay tablatura que bajar, y «Tab en texto» no tendría qué (adr/0145). */
   const conPunteo = useArrangementStore((state) => hayPunteo(state.arrangement));
   const puedeDeshacer = useArrangementStore(selectCanUndo);
   const deshacer = useArrangementStore((state) => state.actions.undo);
@@ -199,10 +205,25 @@ export function BarraDelLienzo({
             MIDI
           </Button>
 
+          {/* **La partitura y la tab, para otro programa** (adr/0197): lo que se
+              ve en la hoja, en MusicXML, que abren MuseScore y Guitar Pro. El
+              MIDI lleva lo que suena; esto, lo que se lee. Con solo acordes
+              también: sale con sus cifrados. */}
+          <Button
+            variant="quiet"
+            onClick={() => descargarLaPartitura()}
+            title="Guardar la partitura y la tab como MusicXML, para MuseScore o Guitar Pro"
+            className="px-3 py-1.5 text-sm"
+          >
+            MusicXML
+          </Button>
+
           {/* **La tablatura, al lado del MIDI**: las dos se llevan la canción a
               otro sitio, una al secuenciador y otra al atril. En texto, la de
               toda la vida, para pegarla donde sea. Solo con punteo, que es lo
-              único que lleva tab. */}
+              único que lleva tab. Se llama «Tab en texto» y no «Tab» porque
+              «Tab» es una de las vistas de la hoja, en esta misma barra
+              (adr/0193). */}
           {conPunteo && (
             <Button
               variant="quiet"
@@ -210,7 +231,7 @@ export function BarraDelLienzo({
               title="Guardar la tablatura del punteo como texto"
               className="px-3 py-1.5 text-sm"
             >
-              Tab
+              Tab en texto
             </Button>
           )}
 
@@ -288,9 +309,10 @@ export function BarraDelLienzo({
         )}
 
         {/* Las figuras que el modelo sabe escribir, que son siete, y no se
-            enseñan hasta que hay canción: sin partes no hay nota que medir. */}
-        {punteo !== 'oculto' && hayAlgo && <Separador />}
-        {punteo !== 'oculto' && hayAlgo && (
+            enseñan hasta que hay canción: sin partes no hay nota que medir. Ni
+            en la tab sola, donde no se escribe a mano (adr/0193). */}
+        {conFiguras && <Separador />}
+        {conFiguras && (
           <span
             role="group"
             aria-label="Duración de la nota"

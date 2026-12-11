@@ -47,6 +47,7 @@ import { Vacio } from '@ui/Vacio';
 
 import { aplicarSalida, type FuenteDeLasSalidas } from './aplicar-salida';
 import type { RespuestaDeSalidas, SalidaPropuesta, SalidasErrorCode } from './contract';
+import { ConsejoDeMusico } from './ConsejoDeMusico';
 import { Idea, type CompasTuyo } from './Idea';
 import { pasosDeLaParte, pasosDeLoGrabado } from './lo-que-se-manda';
 import type { SalidasRequest } from './peticion';
@@ -583,15 +584,20 @@ export function Ideas({
         </h2>
 
         {pidiendo || llegado === null ? (
-          <ul aria-hidden="true" className="flex flex-col gap-4">
-            {[0, 1, 2].map((hueco) => (
-              <li key={hueco} className="superficie flex flex-col gap-3 p-4">
-                <span className="bg-surface-raised h-6 w-2/3 rounded-md motion-safe:animate-pulse" />
-                <span className="bg-surface-raised h-4 w-full rounded-md motion-safe:animate-pulse" />
-                <span className="bg-surface-raised h-10 w-1/2 rounded-md motion-safe:animate-pulse" />
-              </li>
-            ))}
-          </ul>
+          <>
+            {/* Mientras llega, un consejo de músico del estilo: lo de las
+                pantallas de carga de los juegos (adr/0196). */}
+            <ConsejoDeMusico estilo={estilo} />
+            <ul aria-hidden="true" className="flex flex-col gap-4">
+              {[0, 1, 2].map((hueco) => (
+                <li key={hueco} className="superficie flex flex-col gap-3 p-4">
+                  <span className="bg-surface-raised h-6 w-2/3 rounded-md motion-safe:animate-pulse" />
+                  <span className="bg-surface-raised h-4 w-full rounded-md motion-safe:animate-pulse" />
+                  <span className="bg-surface-raised h-10 w-1/2 rounded-md motion-safe:animate-pulse" />
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <>
             {llegado.datos.motivo !== undefined && (
@@ -914,6 +920,8 @@ export function Ideas({
           </ul>
         </section>
       )}
+
+      <ConsejoDeMusico estilo={estiloDeLaBarra} />
 
       <Disclosure summary="¿Qué se manda?">
         <p className="text-text-muted pt-2">Los acordes y lo que escribas aquí. Nunca el sonido.</p>

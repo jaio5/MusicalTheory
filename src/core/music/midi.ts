@@ -40,19 +40,23 @@ const VELOCIDAD = 80;
  * **La batería va al diez** (el 9 aquí), que es donde la percusión general MIDI
  * la espera: en cualquier otro, un secuenciador la abre como un piano tocando
  * Dos y Rebemoles graves. El bajo, en el suyo, para poder ponerle su sonido.
- * Los acordes y el punteo siguen juntos en el primero, como antes de la banda:
- * el formato sigue siendo una sola pista, y los canales bastan para que un
+ * **El punteo, en el tercero** (adr/0197): es lo que se tocó nota a nota, y
+ * junto a los acordes no se podía llevar a otro instrumento ni editarlo aparte.
+ * El formato sigue siendo una sola pista, y los canales bastan para que un
  * secuenciador la separe en instrumentos al abrirla (adr/0170).
  */
 const CANAL: Readonly<Record<Instrumento, number>> = {
   acordes: 0,
-  punteo: 0,
+  punteo: 2,
   bajo: 1,
   bateria: 9,
 };
 
 /** El sonido del bajo en el general MIDI: el bajo eléctrico tocado con dedos. */
 const PROGRAMA_DEL_BAJO = 33;
+
+/** El del punteo: la guitarra acústica de acero, que es con lo que se toca aquí. */
+const PROGRAMA_DEL_PUNTEO = 25;
 
 /** La fuerza del dominio, de 0 a 1, en la velocidad del MIDI, de 1 a 127. */
 function velocidad(fuerza: number | undefined): number {
@@ -177,6 +181,9 @@ export function ficheroMidi(
   // programa en un canal vacío no hace nada, pero ensucia el fichero.
   if (eventos.some((evento) => evento.instrumento === 'bajo')) {
     pista.push(...variable(0), 0xc0 | CANAL.bajo, PROGRAMA_DEL_BAJO);
+  }
+  if (eventos.some((evento) => evento.instrumento === 'punteo')) {
+    pista.push(...variable(0), 0xc0 | CANAL.punteo, PROGRAMA_DEL_PUNTEO);
   }
 
   let anterior = 0;

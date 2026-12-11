@@ -386,7 +386,7 @@ export function SongsPanel({ request = defaultRequest }: SongsPanelProps = {}) {
     actions.setCurrentDegree(song.sections.flatMap((section) => section.degrees).at(-1) ?? null);
 
     const montaje = arrangementFromSong(song, beatsPerBar);
-    accionesMontaje.replace(montaje);
+    accionesMontaje.replace(montaje, true);
     // Con el primer acorde elegido: es de lo que habla la columna de al lado, y
     // abrir una canción y no tener nada elegido deja esa columna pidiendo que
     // elijas un acorde con la canción entera delante.

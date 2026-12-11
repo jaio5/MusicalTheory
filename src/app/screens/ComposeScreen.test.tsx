@@ -5,10 +5,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, writtenBlock } from '@core/music';
+import { pitchClassFromName, RETOS, writtenBlock } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { selectReparto, useBancoStore } from '@state/banco';
 import { useClaqueta } from '@state/claqueta';
+import { CLAVE_RETOS, olvidarElRecien } from '@state/retos';
 import { useSessionStore } from '@state/session-store';
 import {
   DEFAULT_BANCO,
@@ -68,8 +69,18 @@ const REPARTOS_ANTERIORES = {
   escribir: { ...REPARTOS_DE_FABRICA.escribir, plegadas: ['izquierda', 'camino'] as const },
 };
 
+/** Los ocho retos, para quitar de en medio la franja del reto (adr/0195). */
+const LOS_OCHO_RETOS = JSON.stringify({
+  conseguidos: RETOS.map((reto) => reto.id),
+  logros: ['afinado', 'ensayado'],
+});
+
 beforeEach(() => {
   localStorage.clear();
+  // La franja del reto tiene su prueba (`RetoDeAhora.test.tsx`); aquí, con los
+  // ocho conseguidos, no pinta nada que se cruce con lo que se mira.
+  localStorage.setItem(CLAVE_RETOS, LOS_OCHO_RETOS);
+  olvidarElRecien();
   useSessionStore.getState().actions.reset();
   // Y el reparto, que vive fuera de `localStorage` una vez cargado: sin esto
   // una prueba abre un editor y la siguiente se lo encuentra abierto.
@@ -1938,5 +1949,15 @@ describe('Lo que llega de otra pestaña', () => {
 
     expect(screen.queryByText(aviso)).not.toBeInTheDocument();
     useClaqueta.getState().acciones.marcarToma(false);
+  });
+});
+
+describe('El reto de ahora', () => {
+  it('sale encima de la canción mientras quedan retos', () => {
+    localStorage.removeItem(CLAVE_RETOS);
+    render(<ComposeScreen />);
+    expect(screen.getByRole('region', { name: 'El reto de ahora' })).toHaveTextContent(
+      'Reto 1 de 8: Afina la guitarra',
+    );
   });
 });

@@ -35,6 +35,7 @@ import {
   translateToMode,
   leerMontaje,
   moveBlock,
+  confirmNote,
   moveNote,
   movePart,
   removeBlock,
@@ -118,6 +119,8 @@ export interface ArrangementActions {
   /** Otro momento, otra altura, o las dos: arrastrando es un solo gesto. */
   moveNote(noteId: string, start: number, offset: number): void;
   resizeNote(noteId: string, length: number): void;
+  /** Da por buena una nota oída, y deja de proponer cambiarla (adr/0194). */
+  confirmNote(noteId: string): void;
   /**
    * Fija la cuerda en la que se toca una nota (1 la aguda, 6 la grave), o la
    * suelta con `null` para que la elija la tablatura.
@@ -138,8 +141,13 @@ export interface ArrangementActions {
    */
   addRecorded(steps: readonly CapturedStep[], name: string, notes?: readonly LeadNote[]): string;
 
-  /** Abre un montaje entero: al cargar una canción, o al deshacerlo todo. */
-  replace(arrangement: Arrangement): void;
+  /**
+   * Abre un montaje entero: al cargar una canción, o al deshacerlo todo.
+   *
+   * `deFuera` si es una canción que ya estaba hecha —abrir una de la lista—, y no
+   * algo que se acaba de hacer, como usar una idea: queda como `llegada`.
+   */
+  replace(arrangement: Arrangement, deFuera?: boolean): void;
   /**
    * Abre una copia `.caos.json`: su tonalidad, su tempo y su montaje.
    *
@@ -280,6 +288,15 @@ export interface ArrangementState {
    * toque aquí, sin una frase es un fallo (adr/0118).
    */
   readonly llegoDeOtraPestana: boolean;
+  /**
+   * La última canción que llegó **entera y ya hecha**: la guardada al cargar el
+   * lienzo, una abierta de la lista, una copia, la de otra pestaña. Mientras lo
+   * que se ve sea esa misma, no se ha hecho nada aquí todavía.
+   *
+   * Lo lee la franja de los retos (adr/0195) para no felicitar por lo que la
+   * canción ya traía; en cuanto se cambia algo, la referencia deja de ser esta.
+   */
+  readonly llegada: Arrangement | null;
   readonly actions: ArrangementActions;
 }
 
@@ -378,6 +395,7 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
     selectedBlockId: null,
     selectedNoteId: null,
     llegoDeOtraPestana: false,
+    llegada: null,
     actions: {
       elegirBloque(blockId) {
         set(
@@ -463,6 +481,9 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
       resizeNote(noteId, length) {
         cambiar((actual) => resizeNote(actual, noteId, length));
       },
+      confirmNote(noteId) {
+        cambiar((actual) => confirmNote(actual, noteId));
+      },
       setNoteString(noteId, cuerda) {
         cambiar((actual) => setNoteString(actual, noteId, cuerda));
       },
@@ -499,8 +520,11 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         return partId;
       },
 
-      replace(arrangement) {
+      replace(arrangement, deFuera = false) {
         cambiar(() => arrangement);
+        if (deFuera) {
+          set({ llegada: arrangement });
+        }
       },
       abrirCopia(copia) {
         const { pinnedKey, bpm, beatsPerBar, actions: sesion } = useSessionStore.getState();
@@ -515,6 +539,7 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         sesion.setTempo(copia.bpm, copia.beatsPerBar);
         set({
           arrangement: copia.arrangement,
+          llegada: copia.arrangement,
           past: [antes, ...past].slice(0, MAX_UNDO),
           // Lo que el cambio de modo quitó era de la canción de antes, que vuelve
           // entera al deshacer; y lo elegido allí no existe aquí.
@@ -566,6 +591,7 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         // acorde enseñaría algo que ya no está en la canción.
         set({
           llegoDeOtraPestana: true,
+          llegada: arrangement,
           ...(selectedBlockId !== null && findBlock(arrangement, selectedBlockId) === null
             ? { selectedBlockId: null }
             : {}),
@@ -803,7 +829,7 @@ export function guardarElLienzo(
         return;
       }
       if (guardado !== null && guardado.parts.length > 0) {
-        montaje.setState({ arrangement: guardado, past: [] });
+        montaje.setState({ arrangement: guardado, past: [], llegada: guardado });
       }
     });
 
@@ -887,6 +913,7 @@ const SIN_NADA_DE_NADIE = {
   selectedBlockId: null,
   selectedNoteId: null,
   llegoDeOtraPestana: false,
+  llegada: null,
 } as const satisfies Partial<ArrangementState>;
 
 /** Lo que devuelve `guardarElLienzoDeQuienMira`. */
@@ -952,7 +979,7 @@ export function guardarElLienzoDeQuienMira(
         .leer()
         .catch(() => null);
       if (suyo !== null && suyo.parts.length > 0) {
-        montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo });
+        montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo, llegada: suyo });
       } else if (montaje.getState().arrangement.parts.length > 0) {
         // Se va con la cuenta: `guardarElLienzo` lo encuentra escrito y lo guarda en ella.
         await lienzos.borrar(CLAVE_SIN_CUENTA).catch(() => {});

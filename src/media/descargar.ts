@@ -38,6 +38,12 @@ export function descargarBytes(bytes: Uint8Array, nombre: string, tipo: string):
 export const TIPO_MIDI = 'audio/midi';
 
 /**
+ * Lo que dice un fichero MusicXML que es, sin comprimir (el `.musicxml`; el
+ * comprimido es `.mxl`). Es el tipo que registra el propio formato.
+ */
+export const TIPO_MUSICXML = 'application/vnd.recordare.musicxml+xml';
+
+/**
  * Lo que dice un fichero de texto que es: la tablatura. **Con el juego de
  * caracteres dicho**, porque el nombre de una parte puede llevar tildes y un
  * editor que lo adivine como Latin-1 escribe «EstribillÃ³».

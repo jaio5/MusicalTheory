@@ -11,6 +11,8 @@ import {
   findNote,
   isDoubtful,
   opcionesParaCorregir,
+  propuestasDeTeoria,
+  type PropuestaDeTeoria as Propuesta,
   type Block,
   type DegreeSymbol,
   type EspecieDeBloque,
@@ -20,6 +22,7 @@ import {
 import { useArrangementStore } from '@state/arrangement-store';
 import { useBancoStore } from '@state/banco';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
+import { elegirVistaDeLaHoja, useVistaDeLaHoja } from '@state/vista-de-la-hoja';
 import { Chip } from '@ui/Chip';
 import { EmpezarPorTonalidad } from '@ui/EmpezarPorTonalidad';
 import { IconoCanciones } from '@ui/icons';
@@ -29,11 +32,12 @@ import { Vacio } from '@ui/Vacio';
 import { BarraDelLienzo } from './BarraDelLienzo';
 import { ChordEntry } from './ChordEntry';
 import { CorregirAcorde } from '@ui/CorregirAcorde';
-import { dondeEsta } from './donde-esta';
+import { dondeEsta, dondeEstaElPulso } from './donde-esta';
+import { PropuestaDeTeoria } from './PropuestaDeTeoria';
 import { FantasmaDeBloque, FantasmaDeSugerencia } from './Fantasmas';
 import { LoElegido } from './LoElegido';
 import { NotaSiguiente } from './NotaSiguiente';
-import { PartRow, type Punteo } from './PartRow';
+import { esHoja, PartRow, type Punteo } from './PartRow';
 import { Sugerencias } from './Sugerencias';
 import { useArrangementPlayer } from './use-arrangement-player';
 import { useArrastreDeBloques } from './use-arrastre-de-bloques';
@@ -163,7 +167,9 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
    * lee un guitarrista que no lee el pentagrama. Quien no lea ninguna de las
    * dos tiene los bloques a un toque.
    */
-  const [punteo, setPunteo] = useState<Punteo>('partitura-tab');
+  // Elegida una vez, se recuerda: es de quien lee, no de la canción (adr/0193).
+  const punteo: Punteo = useVistaDeLaHoja();
+  const setPunteo = elegirVistaDeLaHoja;
   /** Lo que hay que contar de la última grabación traída, o de un botón sin nada. */
   const [aviso, setAviso] = useState<string | null>(null);
   // Encendida se dibujan solo las notas de la escala, y no hay manera de escribir
@@ -302,6 +308,41 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
       : (cola[0] ?? null);
   const sitioEnDuda = enDuda === null ? null : findBlock(arrangement, enDuda.id);
 
+  /**
+   * Lo que la teoría propone cambiar (adr/0194): de lo elegido si tiene, y si no,
+   * la primera, como la cola de «No lo oí claro». Se calcula aquí con la canción
+   * entera porque la tarjeta es una; cada fila calcula lo suyo para pintarlo.
+   */
+  const propuestas = propuestasDeTeoria(arrangement, tonic, mode);
+  const propuesta =
+    propuestas.find((una) => una.id === selectedBlockId || una.id === selectedNoteId) ??
+    propuestas[0] ??
+    null;
+  const dondeLaPropuesta = (() => {
+    if (propuesta === null) {
+      return '';
+    }
+    if (propuesta.tipo === 'acorde') {
+      return dondeEsta(findBlock(arrangement, propuesta.id)!, beatsPerBar);
+    }
+    const sitio = findNote(arrangement, propuesta.id)!;
+    return dondeEstaElPulso(sitio.part, sitio.note.start, beatsPerBar);
+  })();
+  const cambiarLaPropuesta = (una: Propuesta) => {
+    if (una.tipo === 'acorde') {
+      acciones.fixBlock(una.id, una.degree);
+    } else {
+      acciones.moveNote(una.id, findNote(arrangement, una.id)!.note.start, una.offset);
+    }
+  };
+  const dejarLaPropuesta = (una: Propuesta) => {
+    if (una.tipo === 'acorde') {
+      acciones.confirmBlock(una.id);
+    } else {
+      acciones.confirmNote(una.id);
+    }
+  };
+
   /*
     Lo elegido, lo que se corrige y lo que se arrastra, **solo a la fila donde
     está**. Pasar el mismo identificador a todas las filas hacía que elegir un
@@ -415,6 +456,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
                 porPulso={porPulso}
                 playing={player.playing && player.playingPartId === part.id}
                 cabezal={player.cabezal}
+                reloj={player.reloj}
                 selectedBlockId={parteElegida === part.id ? selectedBlockId : null}
                 corrigiendoBlockId={sitioEnDuda?.part.id === part.id ? sitioEnDuda.block.id : null}
                 draggingBlockId={arrastrado?.part.id === part.id ? arrastrado.block.id : null}
@@ -508,7 +550,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
             mode={mode}
             beatsPerBar={beatsPerBar}
             selectedNoteId={selectedNoteId}
-            conTab={punteo === 'partitura-tab'}
+            conTab={punteo === 'partitura-tab' || punteo === 'tab'}
             onSoltar={soltarTodo}
             onLlevado={setActivePartId}
           />
@@ -531,6 +573,15 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
             mode={mode}
             onCorregir={acciones.fixBlock}
             onConfirmar={acciones.confirmBlock}
+          />
+
+          <PropuestaDeTeoria
+            propuesta={propuesta}
+            cuantas={propuestas.length}
+            donde={dondeLaPropuesta}
+            onCambiar={cambiarLaPropuesta}
+            onDejar={dejarLaPropuesta}
+            enVerde={esHoja(punteo)}
           />
 
           {/* Escribir va antes que elegir: quien sabe cómo se llama el acorde no

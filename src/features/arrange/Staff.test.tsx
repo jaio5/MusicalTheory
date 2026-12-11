@@ -7,7 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { offsetMasGrave, pitchClassFromName, writtenBlock, type LeadNote } from '@core/music';
 import { elegirNumeracion } from '@state/numeracion';
 
+import { crearReloj } from './cabezal';
 import { CIFRAS_DEL_COMPAS, loQueNoCabe, repartoEnSistemas, Staff } from './Staff';
+import { loQueNoTieneForma } from './TabDelPunteo';
 
 /**
  * La partitura: los gestos que se hacen encima de ella.
@@ -1173,6 +1175,132 @@ describe('La tablatura debajo', () => {
     fireEvent.click(container.querySelector('[data-tab-nota="do"] rect')!);
 
     expect(onSelect).toHaveBeenCalledWith('do');
+  });
+});
+
+/**
+ * Sin punteo, la tab enseña la rítmica: cada acorde con su forma más probable
+ * (adr/0193). Con punteo manda el punteo, que es lo que se toca nota a nota.
+ */
+describe('Los acordes en la tablatura', () => {
+  it('sin punteo, cada acorde es una columna de trastes en su pulso', () => {
+    const { container } = pintar({ conTab: true });
+
+    const do_ = container.querySelector('[data-tab-acorde="a"]')!;
+    expect([...do_.querySelectorAll('text')].map((t) => t.textContent).join('')).toBe('32010');
+    expect(container.querySelector('[data-tab-acorde="b"]')).not.toBeNull();
+  });
+
+  it('sin pedir la tab no hay columnas', () => {
+    expect(pintar().container.querySelector('[data-tab-acorde]')).toBeNull();
+  });
+
+  it('con punteo manda el punteo y no se pintan los acordes', () => {
+    const { container } = pintar({
+      conTab: true,
+      notes: [{ id: 'n', start: 0, length: 1, offset: 0 }],
+    });
+
+    expect(container.querySelector('[data-tab-acorde]')).toBeNull();
+    expect(container.querySelector('[data-tab-nota="n"]')).not.toBeNull();
+  });
+
+  it('el elegido se enciende, el dudoso va en latón, y pulsarlo lo elige', () => {
+    const dudoso = { ...writtenBlock('b', 'IV', 4), source: 'heard' as const, confidence: 0.01 };
+    const { container, onSelectBlock } = pintar({
+      conTab: true,
+      blocks: [writtenBlock('a', 'I', 4), dudoso],
+      selectedBlockId: 'a',
+    });
+
+    const clases = (id: string) =>
+      container.querySelector(`[data-tab-acorde="${id}"] text`)!.getAttribute('class');
+    expect(clases('a')).toContain('fill-brass-bright');
+    expect(clases('b')).toContain('fill-brass');
+    expect(clases('b')).not.toContain('fill-brass-bright');
+
+    fireEvent.click(container.querySelector('[data-tab-acorde="b"] rect')!);
+    expect(onSelectBlock).toHaveBeenCalledWith('b');
+  });
+
+  it('con el capo en el 9, lo que no tiene forma va con su «?» y se dice', () => {
+    const { container } = pintar({ conTab: true, capo: 9 });
+
+    const huecos = container.querySelectorAll('[data-tab-sin-forma]');
+    expect(huecos.length).toBeGreaterThan(0);
+    expect(container.querySelector('[data-sin-forma]')!.textContent).toMatch(
+      /^Con el capo en el 9, .* va con \? en la tab\. Baja el capo\.$|^Con el capo en el 9, .* van con \? en la tab\. Baja el capo\.$/,
+    );
+  });
+
+  it('el acorde sin forma elegido se enciende', () => {
+    const { container } = pintar({ conTab: true, capo: 9, selectedBlockId: 'b' });
+
+    expect(
+      container.querySelector('[data-tab-acorde="b"] [data-tab-sin-forma]')!.getAttribute('class'),
+    ).toContain('text-brass-bright');
+  });
+
+  it('con capo, la forma se cuenta desde el capo y el grupo lo dice', () => {
+    const { svg, container } = pintar({ conTab: true, capo: 2 });
+
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Partitura y tablatura de Estrofa: 0 notas, capo 2',
+    );
+    expect(container.textContent).toContain('Capo 2');
+  });
+});
+
+/** Un fotograma de la raya, dado a mano: se guarda el que pide y se corre uno. */
+function conFotogramas() {
+  const pedidos: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (fotograma: FrameRequestCallback) => {
+    pedidos.push(fotograma);
+    return pedidos.length;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  return () => pedidos.splice(0).forEach((fotograma) => fotograma(0));
+}
+
+describe('La raya que sigue a lo que suena', () => {
+  it('cruza la partitura en el pulso que suena, y baja hasta la tab si la hay', () => {
+    const correr = conFotogramas();
+    const reloj = crearReloj();
+    const sinTab = pintar({ reloj });
+    const conTab = pintar({ reloj, conTab: true });
+
+    act(() =>
+      reloj.cambiarA({
+        pulso: 4,
+        cuando: performance.now(),
+        msPorPulso: 1e9,
+        tramos: [{ partId: 'estrofa', desde: 0, pulsos: 8 }],
+      }),
+    );
+    correr();
+    vi.unstubAllGlobals();
+
+    const raya = (container: HTMLElement) => container.querySelector('[data-raya-que-suena]')!;
+    expect(raya(sinTab.container)).toHaveAttribute('visibility', 'visible');
+    expect(Number(raya(conTab.container).getAttribute('y2'))).toBeGreaterThan(
+      Number(raya(sinTab.container).getAttribute('y2')),
+    );
+    expect(Number(raya(sinTab.container).getAttribute('x1'))).toBeGreaterThan(0);
+  });
+
+  it('sin reloj no hay raya', () => {
+    expect(pintar().container.querySelector('[data-raya-que-suena]')).toBeNull();
+  });
+});
+
+describe('Lo que no tiene forma con el capo, dicho', () => {
+  it('uno, y varios con su lista', () => {
+    expect(loQueNoTieneForma(['F'], 9)).toBe(
+      'Con el capo en el 9, F no tiene forma en la guitarra: va con ? en la tab. Baja el capo.',
+    );
+    expect(loQueNoTieneForma(['F', 'G', 'Am'], 9)).toBe(
+      'Con el capo en el 9, F, G y Am no tienen forma en la guitarra: van con ? en la tab. Baja el capo.',
+    );
   });
 });
 

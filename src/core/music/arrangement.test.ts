@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBlock,
+  confirmNote,
   addNote,
   addPart,
   arrangementBeats,
@@ -1682,5 +1683,37 @@ describe('lo que llega de fuera no rompe el lienzo', () => {
 
     const sinLaPrimera = removePart(leido, 'p');
     expect(sinLaPrimera.parts.map((part) => part.name)).toEqual(['Dos', 'Tres']);
+  });
+});
+
+/** «Dejarlo» en una propuesta de teoría: la nota oída pasa a escrita (adr/0194). */
+describe('dar por buena una nota oída', () => {
+  const montaje = {
+    parts: [
+      {
+        id: 'p',
+        name: 'Parte',
+        blocks: [],
+        notes: [
+          { id: 'oida', offset: 6, start: 0, length: 1, clarity: 0.5 },
+          { id: 'escrita', offset: 4, start: 1, length: 1 },
+        ],
+        bars: 1,
+      },
+      { id: 'q', name: 'Otra', blocks: [], notes: [], bars: 1 },
+    ],
+  };
+
+  it('le quita la claridad, y no toca las demás', () => {
+    const despues = confirmNote(montaje, 'oida');
+
+    expect(despues.parts[0]!.notes[0]).toEqual({ id: 'oida', offset: 6, start: 0, length: 1 });
+    expect(despues.parts[0]!.notes[1]).toBe(montaje.parts[0]!.notes[1]);
+    expect(despues.parts[1]).toBe(montaje.parts[1]);
+  });
+
+  it('una escrita, o una que no existe, deja el montaje como estaba', () => {
+    expect(confirmNote(montaje, 'escrita')).toBe(montaje);
+    expect(confirmNote(montaje, 'nadie')).toBe(montaje);
   });
 });

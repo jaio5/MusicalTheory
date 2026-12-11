@@ -12,6 +12,7 @@ import {
   MAX_BARS,
   MAX_PART_BLOCKS,
   pitchClassFromName,
+  writtenBlock,
   type CapturedChord,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
@@ -31,6 +32,9 @@ beforeEach(() => {
   document.elementFromPoint = () => null;
   useArrangementStore.setState({ arrangement: EMPTY_ARRANGEMENT, past: [] });
   useSessionStore.getState().actions.reset();
+  // La vista de la hoja se recuerda en el aparato (adr/0193): sin esto, el test que
+  // pasa a «Tab» deja a los siguientes sin pentagrama.
+  localStorage.clear();
 });
 
 /**
@@ -723,6 +727,25 @@ describe('el punteo', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /^Escribir / })[0]!);
 
     expect(screen.getAllByRole('button', { name: /en el pulso/ }).length).toBe(1);
+  });
+
+  /**
+   * La vista «Tab» (adr/0193): la hoja en tablatura, sin pentagrama ni tira de
+   * bloques. No se escribe a mano, así que las figuras para escribir se van, y
+   * la vista se recuerda al volver.
+   */
+  it('en «Tab» la hoja es la tablatura, sin figuras, y se recuerda', async () => {
+    await conAcordes();
+    await userEvent.click(screen.getByRole('button', { name: 'Tab' }));
+
+    expect(
+      screen.getByRole('group', { name: /^Tablatura de Estrofa: 1 acorde/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Partitura/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Acordes de Estrofa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Duración de la nota' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tab' })).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('caos-ordenado:vista-de-la-hoja')).toBe('tab');
   });
 });
 
@@ -2759,5 +2782,113 @@ describe('el papel de una parte', () => {
     const selector = screen.getByRole('combobox', { name: /^Sección de / });
     expect(selector.closest('label')!.parentElement!.textContent).toMatch(/^Sección/);
     expect(selector).not.toHaveClass('text-xs');
+  });
+});
+
+/**
+ * Lo que la teoría propone cambiar (adr/0194): una tarjeta con su porqué, lo
+ * propuesto en verde en la hoja, y las dos salidas, cambiarlo o dejarlo.
+ */
+describe('La teoría propone', () => {
+  function conLoOido() {
+    conTonalidad();
+    useArrangementStore.setState({
+      arrangement: {
+        parts: [
+          {
+            id: 'estrofa',
+            name: 'Estrofa',
+            blocks: [
+              writtenBlock('a', 'I', 4),
+              {
+                ...writtenBlock('b', 'bVII', 4),
+                source: 'heard',
+                confidence: 0.9,
+                alternatives: ['V'],
+              },
+            ],
+            notes: [{ id: 'n', offset: 6, start: 0, length: 1, clarity: 0.9 }],
+            bars: 2,
+          },
+        ],
+      },
+      past: [],
+      selectedBlockId: null,
+      selectedNoteId: null,
+    });
+    render(<ArrangeCanvas />);
+  }
+
+  it('dice qué, dónde y por qué, y lo propuesto va en verde en la hoja', () => {
+    conLoOido();
+    const tarjeta = screen.getByRole('region', { name: 'Lo que propone la teoría' });
+
+    expect(tarjeta).toHaveTextContent('El acorde Bb en Estrofa, compás 2, en verde: ¿G?');
+    expect(tarjeta).toHaveTextContent('quedan 2');
+    expect(
+      screen.getByRole('button', { name: /^Bb, grado bVII.*la teoría propone cambiarlo$/ }),
+    ).toHaveClass('text-tube-bright');
+    expect(
+      screen.getByRole('button', { name: /^F#.*la teoría propone cambiarlo$/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('cambiarlo pone el que propone, y pasa a la siguiente', async () => {
+    conLoOido();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar a G' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.blocks[1]!.degree).toBe('V');
+
+    const tarjeta = screen.getByRole('region', { name: 'Lo que propone la teoría' });
+    expect(tarjeta).toHaveTextContent('La nota F# en Estrofa, compás 1, en verde: ¿G?');
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar a G' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes[0]!.offset).toBe(7);
+    expect(
+      screen.queryByRole('region', { name: 'Lo que propone la teoría' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('dejarlo lo da por bueno y no se vuelve a proponer', async () => {
+    conLoOido();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarlo' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.blocks[1]!.degree).toBe('bVII');
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarlo' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes[0]!.clarity).toBeUndefined();
+    expect(
+      screen.queryByRole('region', { name: 'Lo que propone la teoría' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('con algo elegido que tiene propuesta, habla de eso', async () => {
+    conLoOido();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /^F#.*la teoría propone cambiarlo$/ }),
+    );
+    expect(screen.getByRole('region', { name: 'Lo que propone la teoría' })).toHaveTextContent(
+      'La nota F#',
+    );
+  });
+
+  it('en la vista «Tab» también va en verde', async () => {
+    conLoOido();
+    await userEvent.click(screen.getByRole('button', { name: 'Tab' }));
+
+    expect(
+      screen.getByRole('button', { name: /^Bb, grado bVII.*la teoría propone cambiarlo$/ }),
+    ).toHaveClass('text-tube-bright');
+    expect(document.querySelector('[data-tab-nota="n"] text')!.getAttribute('class')).toContain(
+      'fill-tube-bright',
+    );
+  });
+
+  // Los bloques no pintan lo propuesto: la tarjeta no manda a buscar un verde.
+  it('en la vista de bloques no dice «en verde»', async () => {
+    conLoOido();
+    await userEvent.click(screen.getByRole('button', { name: 'Bloques' }));
+
+    const tarjeta = screen.getByRole('region', { name: 'Lo que propone la teoría' });
+    expect(tarjeta).toHaveTextContent('El acorde Bb en Estrofa, compás 2: ¿G?');
   });
 });

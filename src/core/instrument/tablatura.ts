@@ -103,8 +103,9 @@ export interface AcordeDigitado {
   readonly notes: readonly PitchClass[];
   /**
    * Traste por cuerda, de la sexta a la primera, con `null` en las mudas. Nulo
-   * entero si el acorde no cabe en una mano con esta afinación, que con la
-   * estándar no pasa con ningún cifrado de los que se leen.
+   * entero si el acorde no cabe en una mano con esta afinación y este capo: con
+   * la estándar y sin capo no pasa con ningún cifrado de los que se leen, y con
+   * el capo en el 9 pasa con muchos (no queda mástil).
    */
   readonly trastes: readonly (number | null)[] | null;
   /** Dónde está la mano: cero en la primera posición, si no el traste del índice. */
@@ -318,6 +319,42 @@ export function digitarAcordes(
     compases: Math.max(1, Math.ceil(inicio / pulsosPorCompas)),
     acordes: digitados,
   };
+}
+
+/** Un bloque de la canción, con lo único que hace falta para digitarlo. */
+export interface BloqueADigitar {
+  readonly id: string;
+  readonly degree: DegreeSymbol;
+  readonly especie?: EspecieDeBloque | null;
+  readonly beats: number;
+}
+
+/** Un bloque digitado: el acorde colocado, con el bloque del que sale. */
+export interface BloqueDigitado extends AcordeDigitado {
+  readonly blockId: string;
+}
+
+/**
+ * **Los acordes de una parte en la tablatura** (adr/0193): cada bloque con la
+ * forma que lo coge, elegida con la parte entera para que la mano se mueva lo
+ * menos posible, como hace `digitarAcordes` con una salida.
+ *
+ * Es lo que hace un editor de tablaturas con una pista de rítmica: el acorde se
+ * escribe como su columna de trastes. **No es lo que tocaste**: el motor reconoce
+ * el acorde, no la forma con que lo cogiste, así que la forma es la más probable,
+ * y se puede cambiar.
+ */
+export function digitarLosBloques(
+  bloques: readonly BloqueADigitar[],
+  tonic: PitchClass,
+  mode: KeyMode,
+  opciones: OpcionesDeTablatura = {},
+): BloqueDigitado[] {
+  const tablatura = digitarAcordes(
+    bloques.map((bloque) => acordeDeGrado(tonic, mode, bloque)),
+    opciones,
+  );
+  return tablatura.acordes.map((acorde, indice) => ({ ...acorde, blockId: bloques[indice]!.id }));
 }
 
 /** La digitación en texto, x32010, o «sin forma» si no cabe en una mano. */

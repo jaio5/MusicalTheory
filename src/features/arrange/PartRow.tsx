@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
 import {
@@ -17,6 +17,7 @@ import {
   type PitchClass,
   type ScaleId,
   type SectionRole,
+  propuestasDeTeoria,
 } from '@core/music';
 import { Chip } from '@ui/Chip';
 import { Field } from '@ui/Field';
@@ -24,8 +25,11 @@ import { TextField } from '@ui/TextField';
 import { useTraerALaVista } from '@ui/use-traer-a-la-vista';
 
 import { BlockButton, anchoDeBloque } from './BlockButton';
-import { useBloqueQueSuena, type Cabezal } from './cabezal';
+import type { VistaDeLaHoja } from '@state/vista-de-la-hoja';
+
+import { useBloqueQueSuena, type Cabezal, type Reloj } from './cabezal';
 import { MelodyLane } from './MelodyLane';
+import { HojaDeTab } from './HojaDeTab';
 import { Staff } from './Staff';
 
 /**
@@ -48,7 +52,7 @@ import { Staff } from './Staff';
  * sentido con él. Una casilla «con tab» al lado del selector valdría también
  * en bloques, donde no hay pentagrama al que alinearla.
  */
-export type Punteo = 'bloques' | 'partitura' | 'partitura-tab' | 'oculto';
+export type Punteo = VistaDeLaHoja;
 
 /**
  * Las vistas del punteo con su nombre, en el orden en que se ofrecen: primero
@@ -56,11 +60,19 @@ export type Punteo = 'bloques' | 'partitura' | 'partitura-tab' | 'oculto';
  * barra no tenga que repetirlas.
  */
 export const PUNTEOS: ReadonlyArray<{ readonly id: Punteo; readonly name: string }> = [
+  // **Tab sola, la primera**: es la que lee quien toca la guitarra sin saber
+  // solfeo, y en un editor de tablaturas es la vista de siempre (adr/0193).
+  { id: 'tab', name: 'Tab' },
   { id: 'partitura-tab', name: 'Partitura + tab' },
   { id: 'partitura', name: 'Partitura' },
   { id: 'bloques', name: 'Bloques' },
   { id: 'oculto', name: 'Solo acordes' },
 ];
+
+/** Si la vista es una hoja —tab, partitura o las dos— y no la tira de bloques. */
+export function esHoja(punteo: Punteo): boolean {
+  return punteo === 'tab' || conPentagrama(punteo);
+}
 
 /** Si la vista lleva pentagrama: con tab o sin ella. */
 export function conPentagrama(punteo: Punteo): boolean {
@@ -82,6 +94,8 @@ export interface PartRowProps {
    * repinta la que tiene el bloque (`cabezal.ts`).
    */
   readonly cabezal: Cabezal;
+  /** Por qué pulso va, para la raya que recorre la hoja (`cabezal.ts`). */
+  readonly reloj: Reloj;
   readonly selectedBlockId: string | null;
   /** El acorde que «No lo oí claro» está preguntando, si es de esta parte. */
   readonly corrigiendoBlockId: string | null;
@@ -146,6 +160,7 @@ export const PartRow = memo(function PartRow({
   porPulso,
   playing,
   cabezal,
+  reloj,
   selectedBlockId,
   corrigiendoBlockId,
   draggingBlockId,
@@ -176,6 +191,16 @@ export const PartRow = memo(function PartRow({
 }: PartRowProps) {
   const [editando, setEditando] = useState(false);
   const playingBlockId = useBloqueQueSuena(cabezal, part);
+  /**
+   * Lo que la teoría propone cambiar en esta parte, para pintarlo en verde
+   * (adr/0194). Lo calcula la fila con su parte, y no el lienzo para todas: así
+   * solo cambia cuando cambia esta parte, y las demás filas no se repintan.
+   */
+  const conPropuesta = useMemo(
+    () =>
+      new Set(propuestasDeTeoria({ parts: [part] }, tonic, mode).map((propuesta) => propuesta.id)),
+    [mode, part, tonic],
+  );
   /**
    * Las tres tiras de la fila se desplazan de lado en un teléfono, y lo que
    * recibe el foco se trae entero: el navegador solo lo hace asomar.
@@ -411,7 +436,7 @@ export const PartRow = memo(function PartRow({
         decirlo dos veces y ocupar el doble. Quien lee una partitura ya sabe
         dónde mirar; a quien no, esta vista no le habla.
       */}
-      {!conPentagrama(punteo) && (
+      {!esHoja(punteo) && (
         <ul
           aria-label={`Acordes de ${part.name}`}
           data-parte-vacia={part.blocks.length === 0 ? part.id : undefined}
@@ -486,6 +511,26 @@ export const PartRow = memo(function PartRow({
           onGestureEnd={onGestureEnd}
         />
       )}
+      {punteo === 'tab' && (
+        <HojaDeTab
+          notes={part.notes}
+          blocks={part.blocks}
+          bars={compases}
+          beatsPerBar={beatsPerBar}
+          tonic={tonic}
+          mode={mode}
+          capo={capo}
+          partName={part.name}
+          partId={part.id}
+          reloj={reloj}
+          conPropuesta={conPropuesta}
+          selectedNoteId={selectedNoteId}
+          selectedBlockId={selectedBlockId}
+          onSelectBlock={elegirBloque}
+          onBlockKeyDown={onBlockKeyDown}
+          onSelect={onSelectNote}
+        />
+      )}
       {conPentagrama(punteo) && (
         <Staff
           notes={part.notes}
@@ -501,6 +546,8 @@ export const PartRow = memo(function PartRow({
           partId={part.id}
           conTab={punteo === 'partitura-tab'}
           capo={capo}
+          reloj={reloj}
+          conPropuesta={conPropuesta}
           dropAt={dropAt}
           onSelectBlock={elegirBloque}
           onBlockKeyDown={onBlockKeyDown}

@@ -3,7 +3,8 @@
 Fecha: 2026-11-10 · Estado: aceptada · Amplía
 [ADR 0041](./0041-la-cancion-sale-en-midi.md) (el MIDI lleva canales) y
 [ADR 0065](./0065-lo-que-se-abre-desde-una-fila-que-se-desplaza-es-un-popover.md)
-(un quinto `popover`, en la barra del lienzo)
+(un quinto `popover`, en la barra del lienzo). Ampliado por
+[ADR 0197](./0197-la-partitura-sale-en-musicxml.md): el punteo pasa al tercer canal
 
 ## Contexto
 
@@ -45,7 +46,7 @@ programa todo contra el reloj del audio.
   sonido.
 - **El MIDI sigue siendo de formato 0, pero con canales**: la batería en el diez,
   con los números de la percusión general MIDI, y el bajo en el dos, con su sonido
-  delante. Los acordes y el punteo siguen en el primero.
+  delante. Los acordes siguen en el primero, y el punteo va al tercero desde el ADR 0197.
 - **El mando es un `popover`** en la barra del lienzo, al lado de «Escuchar la
   canción», porque esa barra se desplaza de lado en un teléfono. Lo que se cambia
   se oye al volver a escuchar: la canción se programa entera al pulsar.

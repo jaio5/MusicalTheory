@@ -233,8 +233,15 @@ con la canción en blanco Ideas y Ensayar esperan
   pide [VALIDAR.md](./VALIDAR.md), que ya incluye a quien empieza de cero.
 - **En el portátil hay 16 mandos a la vista** en la primera carga, y bajar de ahí es
   lo siguiente (ADR 0191).
-- **Afinar guiado y aprender jugando**: pedidos por quien la usa el 11 de diciembre
-  para quien no sabe música, y **dejados para después**. No tienen ADR ni diseño.
+- **Los consejos de músicos y el MusicXML están hechos** (adr/0196, adr/0197): catorce
+  frases curadas con su fuente en Ideas, y la partitura con la tab sale para MuseScore
+  o Guitar Pro. **Falta** la revisión legal de las frases, consultar la obra
+  original de cada una y abrir un MusicXML real en MuseScore y en Guitar Pro.
+- **Afinar guiado y los retos de componer están hechos**
+  ([adr/0195](./adr/0195-los-retos-de-componer.md)): ocho retos en orden que se
+  superan haciéndolos, y el afinador va cuerda a cuerda. **Aprender jugando** —un
+  mapa, retos en las unidades— sigue sin diseño, y los ocho retos no están medidos
+  con personas.
 - **La tarjeta habla solo de cómo acaba la canción** y de lo que tiene dentro; no
   cuenta cadencias por compás ni la forma, que es lo que hace Escribir (ADR 0192).
 
@@ -252,8 +259,10 @@ Lo que queda, en el orden en que se hace:
   volumen por pista** en el reproductor. Ese volumen es también lo que deja mezclar
   en caliente: hoy encender o apagar una pista de la banda no se oye hasta volver a
   escuchar, porque la canción se programa entera al pulsar.
-- **La tablatura de lo que se toca.** Escribir en tablatura lo que suena —el punteo
-  y, con las capas, las tomas—, no solo el cifrado y la partitura.
+- **La tablatura de las capas.** La hoja ya se lee en tablatura —el punteo, y los
+  acordes con su forma más probable— y se rellena durante la toma
+  ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)); falta que lo
+  hagan las tomas de las capas. Y la forma de un acorde no se cambia desde la hoja.
 
 - **Fundir `path` con el arreglo, lo que le queda.** Ya no se ven dos listas de
   lo mismo —«a dónde ir» viene plegada y, abierta, **escribe en la canción**: lo

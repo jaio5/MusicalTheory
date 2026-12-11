@@ -49,3 +49,53 @@ export function useBloqueQueSuena(cabezal: Cabezal, part: Part): string | null {
     NADA_SUENA,
   );
 }
+
+/**
+ * **Por qué pulso va la reproducción**, para la raya que recorre la hoja como en
+ * los editores de tablatura (adr/0193).
+ *
+ * El cabezal dice qué bloque suena y basta para encender una caja; una raya que
+ * avanza nota a nota necesita el pulso, y el pulso cambia sesenta veces por
+ * segundo. Ponerlo en un estado que avise cada fotograma volvería a despertar a
+ * React en cada uno. Por eso esto **solo cambia en cada paso** que suena —el
+ * reproductor avisa de cada uno— y guarda con qué reloj se cuenta: la raya calcula
+ * el pulso de ahora a partir del último paso, en su propio fotograma, y mueve el
+ * dibujo sin pasar por React.
+ *
+ * Se vuelve a anclar en cada paso: el aviso del reproductor va con temporizador
+ * y no con el reloj del audio, así que una raya que contara sola desde el
+ * principio se iría quedando atrás si el hilo va cargado.
+ */
+export interface PasoDelReloj {
+  /** El pulso del paso que acaba de sonar, desde que empezó lo que suena. */
+  readonly pulso: number;
+  /** Cuándo sonó, con el reloj de `performance.now()`. */
+  readonly cuando: number;
+  readonly msPorPulso: number;
+  /** Dónde empieza cada parte en lo que suena: una parte que va dos veces sale dos veces. */
+  readonly tramos: readonly TramoDelReloj[];
+}
+
+export interface TramoDelReloj {
+  readonly partId: string;
+  readonly desde: number;
+  readonly pulsos: number;
+}
+
+export type Reloj = Pick<EstadoObservable<PasoDelReloj | null>, 'valor' | 'suscribir'>;
+
+export function crearReloj(): EstadoObservable<PasoDelReloj | null> {
+  return new EstadoObservable<PasoDelReloj | null>(null);
+}
+
+/**
+ * El pulso de esta parte por el que va la reproducción a la hora `ahora`, o nulo
+ * si lo que suena ahora es otra parte.
+ */
+export function pulsoEnLaParte(paso: PasoDelReloj, partId: string, ahora: number): number | null {
+  const pulso = paso.pulso + Math.max(0, ahora - paso.cuando) / paso.msPorPulso;
+  const tramo = paso.tramos.find(
+    (uno) => uno.partId === partId && pulso >= uno.desde && pulso < uno.desde + uno.pulsos,
+  );
+  return tramo === undefined ? null : pulso - tramo.desde;
+}

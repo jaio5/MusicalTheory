@@ -4,7 +4,7 @@ import { cifraCorta, enPulsos } from '@core/cifras';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
-import { conElCapo, notasDelPunteo, tabDelPunteo } from '@core/instrument';
+import { conElCapo, digitarLosBloques, notasDelPunteo, tabDelPunteo } from '@core/instrument';
 import {
   clampOffset,
   figuraDe,
@@ -41,10 +41,17 @@ import {
 import { useAncho } from '@ui/use-medida';
 
 import { useArrastre } from './arrastrar';
+import type { Reloj } from './cabezal';
+import { RayaQueSuena } from './RayaQueSuena';
 import { offsetMasAgudo } from './techo-del-punteo';
 import {
   ALTO_DE_LA_TAB,
+  acordesEnSuSitio,
   BandaDeTab,
+  CON_PROPUESTA,
+  SIN_PROPUESTAS,
+  loQueNoTieneForma,
+  yDeCuerda,
   type NotaDibujadaEnLaTab,
   type NotaFueraDeLaTab,
 } from './TabDelPunteo';
@@ -392,6 +399,10 @@ export interface StaffProps {
   readonly conTab?: boolean;
   /** El traste del capo, que cambia los números de la tab y no lo que suena. */
   readonly capo?: number;
+  /** Por qué pulso va la reproducción, para la raya que la sigue (adr/0193). */
+  readonly reloj?: Reloj;
+  /** Lo que la teoría propone cambiar: va en verde (adr/0194). */
+  readonly conPropuesta?: ReadonlySet<string>;
   readonly onSelectBlock: (blockId: string) => void;
   /**
    * Las teclas sobre un cifrado —flechas, `Shift` y flechas, `Supr`—, que son
@@ -435,6 +446,8 @@ export const Staff = memo(function Staff({
   dropAt,
   conTab = false,
   capo = 0,
+  reloj,
+  conPropuesta = SIN_PROPUESTAS,
   onSelectBlock,
   onBlockKeyDown,
   onResizeBlock,
@@ -621,6 +634,22 @@ export const Staff = memo(function Staff({
     const sitio = lugar(nota.start);
     return { ...nota, s: sitio.s, x: sitio.x + 6, ancho: nota.length * porPulso };
   });
+  /**
+   * **Sin punteo, la tab enseña los acordes** (adr/0193): una parte de rítmica se
+   * escribe en tablatura como sus formas, una columna por acorde. Con punteo, la
+   * tab es la del punteo, como la pista de la melodía en un editor de tablaturas.
+   */
+  const acordesDeLaTab = useMemo(
+    () =>
+      conTab && notes.length === 0 && blocks.length > 0
+        ? digitarLosBloques(blocks, tonic, mode, { capo, pulsosPorCompas: beatsPerBar })
+        : [],
+    [beatsPerBar, blocks, capo, conTab, mode, notes.length, tonic],
+  );
+  const acordesEnLaTab = acordesEnSuSitio(acordesDeLaTab, blocks, lugar);
+  const sinForma = acordesDeLaTab
+    .filter((acorde) => acorde.trastes === null)
+    .map((acorde) => acorde.cifrado);
   /** El capo que de verdad dibuja la tab: `tabDelPunteo` lo lleva a su rango. */
   const capoDeLaTab = tab?.capo ?? 0;
   const fueraDeLaTab: (NotaFueraDeLaTab & { s: number })[] =
@@ -1018,6 +1047,10 @@ export const Staff = memo(function Staff({
                     fuera={fueraDeLaTab.filter((nota) => nota.s === s)}
                     elegida={selectedNoteId}
                     onElegir={onSelect}
+                    acordes={acordesEnLaTab.filter((acorde) => acorde.s === s)}
+                    acordeElegido={selectedBlockId}
+                    onElegirAcorde={onSelectBlock}
+                    conPropuesta={conPropuesta}
                   />
                 )}
               </g>
@@ -1073,7 +1106,7 @@ export const Staff = memo(function Staff({
                       data-bloque={block.id}
                       aria-label={`${chord.symbol}, grado ${block.degree}, ${enPulsos(block.beats)}${
                         dudoso ? ', dudoso' : ''
-                      }`}
+                      }${conPropuesta.has(block.id) ? CON_PROPUESTA : ''}`}
                       aria-pressed={elegido}
                       // `pan-y` y no `none`: el cifrado se mueve de lado —por
                       // compases— y eso lo deja hacer; un barrido de arriba abajo
@@ -1083,7 +1116,11 @@ export const Staff = memo(function Staff({
                       // gesto se suelta.
                       style={{ touchAction: 'pan-y' }}
                       className={`focus-visible:outline-brass-bright cursor-grab select-none focus-visible:outline-2 ${
-                        elegido ? 'text-brass-bright' : ''
+                        elegido
+                          ? 'text-brass-bright'
+                          : conPropuesta.has(block.id)
+                            ? 'text-tube-bright'
+                            : ''
                       }`}
                       onPointerDown={(event) => moverAcorde(event, block.id)}
                       onClick={(event) => {
@@ -1315,7 +1352,7 @@ export const Staff = memo(function Staff({
                 role="button"
                 tabIndex={0}
                 data-nota={note.id}
-                aria-label={`${conOctava(`${suena.letter}${suena.accidental}`, suena.octave, numeracion)}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}`}
+                aria-label={`${conOctava(`${suena.letter}${suena.accidental}`, suena.octave, numeracion)}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}${conPropuesta.has(note.id) ? CON_PROPUESTA : ''}`}
                 className="focus-visible:outline-brass-bright cursor-grab rounded-sm focus-visible:outline-2"
                 // Aquí sí `none`: una nota se mueve en las dos direcciones
                 // —de pulso y de altura— y no hay eje que cederle al
@@ -1387,7 +1424,13 @@ export const Staff = memo(function Staff({
                   fill={hueca ? 'none' : 'currentColor'}
                   stroke="currentColor"
                   strokeWidth={hueca ? 1.6 : 1}
-                  className={seleccionada ? 'text-brass-bright' : ''}
+                  className={
+                    seleccionada
+                      ? 'text-brass-bright'
+                      : conPropuesta.has(note.id)
+                        ? 'text-tube-bright'
+                        : ''
+                  }
                 />
                 {/* El puntillo va detrás de la cabeza y **siempre en un espacio**:
                   puesto sobre una línea se confunde con ella. Si la nota está en
@@ -1472,6 +1515,22 @@ export const Staff = memo(function Staff({
               </g>
             );
           })}
+
+          {reloj !== undefined && (
+            <RayaQueSuena
+              reloj={reloj}
+              partId={partId}
+              colocar={(pulso) => {
+                const sitio = lugar(pulso);
+                const arriba = sitio.s * altoSistema;
+                return {
+                  x: sitio.x + 6,
+                  y1: arriba + BASE - 8 * PASO - 6,
+                  y2: arriba + (tab === null ? BASE : yDeCuerda(fondo, 6)) + 6,
+                };
+              }}
+            />
+          )}
         </svg>
       </div>
       {/* Lo que la tab no puede escribir, dicho con palabras: la flecha del
@@ -1479,6 +1538,11 @@ export const Staff = memo(function Staff({
       {fueraDeLaTab.length > 0 && (
         <p data-fuera-de-la-tab className="text-text-muted mt-1">
           {loQueNoCabe(fueraDeLaTab, capoDeLaTab)}
+        </p>
+      )}
+      {sinForma.length > 0 && (
+        <p data-sin-forma className="text-text-muted mt-1">
+          {loQueNoTieneForma(sinForma, capoDeLaTab)}
         </p>
       )}
     </div>

@@ -20,6 +20,7 @@ import { TocarParaEscribir } from '@features/arrange/TocarParaEscribir';
 // con él viajaba el temario a una pantalla que no enseña ninguna unidad
 // (adr/0058).
 import { GananciaAlComponer } from '@features/learn/GananciaAlComponer';
+import { RetoDeAhora } from '@features/learn/RetoDeAhora';
 import { useGananciaAlComponer } from '@features/learn/use-ganancia-al-componer';
 import { Metronome } from '@features/metronome';
 import { CurrentChord, HeardChord, NextChords, Voicings } from '@features/path';
@@ -952,6 +953,8 @@ export function ComposeScreen() {
       <ResumeLast />
       <LoQueSeQuito />
       <LoDeOtraPestana />
+      {/* El reto de ahora: qué hacer, para quien no sabe por dónde empezar (adr/0195). */}
+      <RetoDeAhora />
 
       {/* En estrecho la tonalidad se pliega a una línea: la rueda ocupa media
           pantalla de teléfono y es justo lo que se toca una vez al empezar. En

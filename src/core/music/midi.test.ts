@@ -136,13 +136,23 @@ describe('La banda en el fichero', () => {
     expect(fichero.includes(0xc1)).toBe(false);
   });
 
-  it('el punteo sigue en el canal de los acordes', () => {
+  // Lo tocado nota a nota se lleva a otro instrumento en el secuenciador (adr/0197).
+  it('el punteo va a su canal, el tercero, con sonido de guitarra delante', () => {
     const fichero = ficheroMidi(
       [{ startBeat: 0, beats: 1, midis: [72], instrumento: 'punteo' }],
       OPCIONES,
     );
 
-    expect(fichero.includes(0x90)).toBe(true);
+    const cambio = fichero.indexOf(0xc2);
+    expect(fichero[cambio + 1]).toBe(25);
+    expect(cambio).toBeLessThan(fichero.indexOf(0x92));
+    expect(fichero.includes(0x90)).toBe(false);
+  });
+
+  it('sin punteo no hay cambio de sonido de guitarra', () => {
+    const fichero = ficheroMidi([{ startBeat: 0, beats: 1, midis: [60] }], OPCIONES);
+
+    expect(fichero.includes(0xc2)).toBe(false);
   });
 
   it('la fuerza del golpe es la velocidad de la nota', () => {

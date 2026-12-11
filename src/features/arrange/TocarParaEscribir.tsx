@@ -49,6 +49,7 @@ import {
 
 import { dondeEsta } from './donde-esta';
 import { LoQueHasHecho } from './LoQueHasHecho';
+import { TabEnVivo } from './TabEnVivo';
 
 /**
  * Componer tocando: una pulsación, y lo que suena se escribe.
@@ -737,6 +738,9 @@ export function TocarParaEscribir({
                 {papel === 'ritmica' ? (acordeOido ?? '—') : (notaOida ?? '—')}
               </p>
             )}
+            {/* Y lo que ya ha entrado, en tab: se ve que te escribe antes de parar
+                (adr/0193). */}
+            {!soloGrabar && <TabEnVivo papel={papel} />}
             <p className="text-text-muted tabular-nums">
               {soloGrabar
                 ? 'grabando el sonido'

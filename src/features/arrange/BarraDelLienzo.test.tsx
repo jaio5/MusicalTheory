@@ -10,19 +10,22 @@ import type * as Descargas from '@state/descargar-la-cancion';
 import { useSessionStore } from '@state/session-store';
 
 import { BarraDelLienzo } from './BarraDelLienzo';
-import { crearCabezal } from './cabezal';
+import { crearCabezal, crearReloj } from './cabezal';
 import { PUNTEOS } from './PartRow';
 
 const descargarLaTab = vi.hoisted(() => vi.fn(() => true));
+const descargarLaPartitura = vi.hoisted(() => vi.fn(() => true));
 vi.mock('@state/descargar-la-cancion', async (original) => ({
   ...(await original<typeof Descargas>()),
   descargarLaTab,
+  descargarLaPartitura,
 }));
 
 const PLAYER = {
   playingPartId: null,
   playing: false,
   cabezal: crearCabezal(),
+  reloj: crearReloj(),
   toggle: vi.fn(),
   stop: vi.fn(),
 };
@@ -80,20 +83,23 @@ describe('la tab en la barra del lienzo', () => {
    * El capo, siempre que haya canción: cuenta también las formas de los
    * acordes, así que quien solo escribe acordes tiene que poder ponerlo.
    */
-  it('sin punteo no hay «Tab», pero el capo sí', () => {
+  it('sin punteo no hay «Tab en texto», pero el capo sí', () => {
     useArrangementStore.setState({ arrangement: cancion(false, 4) });
     pintar();
 
     expect(screen.getByRole('button', { name: 'MIDI' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Tab' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tab en texto' })).not.toBeInTheDocument();
+    // La partitura sí: con solo acordes sale con sus cifrados (adr/0197).
+    fireEvent.click(screen.getByRole('button', { name: 'MusicXML' }));
+    expect(descargarLaPartitura).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'Capo 4' })).toBeInTheDocument();
   });
 
-  it('con punteo, «Tab» la baja y el capo dice que no hay', () => {
+  it('con punteo, «Tab en texto» la baja y el capo dice que no hay', () => {
     useArrangementStore.setState({ arrangement: cancion(true) });
     pintar();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tab' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tab en texto' }));
     expect(descargarLaTab).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'Sin capo' })).toBeInTheDocument();
   });
