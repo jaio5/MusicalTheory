@@ -90,9 +90,11 @@ const MEDIDAS = { izquierda: 22, derecha: 23, alto: 16 } as const;
  * la primera vez que entras.
  */
 export const REPARTOS_DE_FABRICA: Readonly<Record<EspacioDeTrabajo, RepartoDeAreas>> = {
-  // Tocando solo hace falta saber en qué tonalidad estás y darle al botón. El
-  // acorde y a dónde ir son para cuando ya hay algo escrito.
-  tocando: { ...MEDIDAS, abajo: null, plegadas: ['derecha', 'camino'] },
+  // Tocando solo hace falta darle al botón: la tonalidad sale de lo que toques
+  // (adr/0190), así que la rueda también viene plegada y se abre desde el raíl o
+  // desde «Cambiar» al acabar la toma. El acorde y a dónde ir son para cuando ya
+  // hay algo escrito.
+  tocando: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
   // Escribiendo manda la canción **y nada más abierto**: el lienzo ya trae lo
   // imprescindible para los primeros acordes —«La canción está en blanco» y la
   // lista de «Para empezar»—. La rueda ya cumplió —el tono se elige una vez—;
@@ -114,14 +116,13 @@ export const REPARTOS_DE_FABRICA: Readonly<Record<EspacioDeTrabajo, RepartoDeAre
 };
 
 export const DEFAULT_BANCO: BancoLayout = {
-  // **Se entra por escribir.** Se entraba por tocar, que era la manera que este
-  // proyecto tenía construida y escondida detrás de dos pasos; pero tocando, lo
-  // que se apunta lo decide el reconocedor de acordes, y con una guitarra de
-  // verdad duda —el La menor abierto sale como otro—. La primera canción de
-  // alguien no puede empezar por un acorde que no tocó. Escribiendo, lo que entra
-  // es lo que pulsas, y tocar sigue a un clic
-  // ([adr/0109](../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)).
-  espacio: 'escribir',
+  // **Se entra tocando**, sin elegir nada antes
+  // ([adr/0190](../../docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)).
+  // Se entraba por escribir porque el reconocedor duda con una guitarra de verdad
+  // (adr/0109), pero escribir pide saber qué es una tonalidad y un grado, y quien
+  // no sabe música se quedaba en la puerta. Lo que el reconocedor no pille se
+  // corrige con un toque al acabar: es menos caro que no poder empezar.
+  espacio: 'tocando',
   repartos: REPARTOS_DE_FABRICA,
 };
 

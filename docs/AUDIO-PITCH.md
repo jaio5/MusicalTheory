@@ -615,3 +615,16 @@ Lo que sí oye un rasgueo es el **motor de croma**, que responde a otra pregunta
 —qué acorde suena ahora— y corre a la vez que el de tono sin que se hablen.
 Hubo una pantalla que le sacaba la tonalidad a los acordes oídos; se quitó
 ([adr/0095](./adr/0095-se-quita-componer-sencillo.md)) y esa detección ya no existe.
+
+Lo que sí hace hoy la toma de Tocando es **deducir la tonalidad de los acordes que
+escribe**, no del histograma: `laTonalidadDeLaToma` usa `tonalidadDeLoOido` —las
+tonalidades donde caben, y entre ellas la que explica el primero, el último y lo que
+suena—, y solo un punteo recurre al histograma de notas: una rítmica cuyos acordes
+no deciden se queda sin tonalidad, porque lo que haya en el histograma es del motor
+de una voz o de probar el sonido. La deducida se fija, solo si la toma ha escrito
+algo, y se dice («Parece que tocas en A menor», con
+«Cambiar»), porque con una guitarra que duda puede salir una lectura distinta de la
+que quería quien toca
+([adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)). **No
+está medida con una guitarra de verdad**: con el WAV de C, G, Am y F en bucle dedujo
+A menor.

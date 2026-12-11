@@ -520,10 +520,11 @@ que viaja por el cable—. Cada página importa su pantalla **del módulo**, y
 `package.json` declara `sideEffects: ["*.css"]` para que un índice de `core/` no
 arrastre lo que nadie usa ([adr/0045](adr/0045-un-barril-por-pantalla-no.md)).
 Lo mide `peso-de-las-rutas.mjs` del skill `arrancar`. **`/componer` descarga por
-partes**: se entra por Escribir, así que **el lienzo va en el paquete de entrada y
-Tocando y el ensayo van en diferido** (`app/screens/componer/diferidos.tsx`); lo que va
+partes**: se entra por Tocando, así que **la toma va en el paquete de entrada y el
+lienzo y el ensayo van en diferido** (`app/screens/componer/diferidos.tsx`); lo que va
 con `lazy` se importa de su módulo y no del índice, que lo traería de golpe
-([adr/0058](adr/0058-componer-se-descarga-por-partes.md), con su nota del 8 de octubre).
+([adr/0058](adr/0058-componer-se-descarga-por-partes.md), con sus notas, y
+[adr/0190](adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)).
 
 Tres más de capas, de la misma familia: **`@core/music` hace `export *` de
 `salidas`**, cuyo índice nombra cada export a mano, así que un nombre nuevo que deba
@@ -570,10 +571,15 @@ nombres viejos de los planes**.
   propias, sin dirección IP, y lo que se guarda en el aparato pide permiso
   ([adr/0110](adr/0110-contar-sin-seguir.md)).
 - **No manda correos sin configurarlo**, y la pantalla lo dice.
-- **No detecta la tonalidad rasgueando**: el motor de tono es monofónico, así que la
-  interfaz pide «unas notas sueltas» (`docs/AUDIO-PITCH.md`). Hubo una pantalla
-  sencilla que la sacaba de los acordes y se quitó
-  ([adr/0095](adr/0095-se-quita-componer-sencillo.md)).
+- **No detecta la tonalidad en vivo rasgueando**: el motor de tono es monofónico, así
+  que lo que se toca sin toma pide «unas notas sueltas» (`docs/AUDIO-PITCH.md`).
+  **Al parar una toma de Tocando sí la saca de los acordes leídos**
+  (`tonalidadDeLoOido`), sin caer al histograma si los acordes no deciden, y solo la
+  fija si la toma ha escrito algo
+  ([adr/0190](adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)). Es lo
+  que hacía la pantalla sencilla que se quitó
+  ([adr/0095](adr/0095-se-quita-componer-sencillo.md)), ahora en el banco de todos y
+  sin medir con guitarras reales.
 - **No acierta siempre con los acordes**, y con una guitarra delante falla más de lo
   que decía: el croma olvida la octava —duda con las inversiones— y **una nota sola
   sale como su quinta (`C5`)**, así que un punteo se lee como acordes. Lo que sí

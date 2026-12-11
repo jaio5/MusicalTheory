@@ -90,13 +90,14 @@ export const PASOS: readonly Paso[] = [
   {
     id: 'componer-empezar',
     tramo: 'componer',
-    titulo: 'Tu canción, acorde a acorde',
+    titulo: 'Toca, y se escribe solo',
     texto:
-      'Elige tonalidad —si no sabes cuál, C mayor— y pulsa acordes de «Para empezar»: entran en la canción y suenan. Los de arriba son los que mejor siguen a lo que llevas.',
-    // La lista cuando ya hay tonalidad; sin ella, en un teléfono la barra que
-    // flota con las cuatro de salida, y en el banco el estado vacío que las trae.
+      'Pulsa «Tocar» y toca con la guitarra: al parar, lo que suena entra en la canción, y si no has elegido tonalidad la saco de lo que tocaste. Lo que dude sale marcado para corregirlo con un toque.',
+    // Se entra tocando (adr/0190): el botón de la toma. Escribiendo, la lista de
+    // «Qué poner ahora»; sin tonalidad, en un teléfono la barra que flota con las
+    // cuatro de salida, y en el banco el estado vacío que las trae.
     objetivo:
-      '[data-tour="componer-que-poner"], [data-tour="componer-tonalidad"], [data-tour="componer-empezar"]',
+      '[data-tour="componer-que-poner"], [data-tour="componer-tocar"], [data-tour="componer-tonalidad"], [data-tour="componer-empezar"]',
     nombre: 'por dónde empezar la canción',
     conLoQueFlota: true,
   },
@@ -105,7 +106,7 @@ export const PASOS: readonly Paso[] = [
     tramo: 'componer',
     titulo: 'Cuatro maneras de llevarla',
     texto:
-      'Escribir es por donde se empieza; Tocando apunta lo que suena por el micro, que ayuda pero duda con los acordes. Ideas te propone por dónde seguir, y Ensayar te la hace tocar contra el metrónomo.',
+      'Tocando es por donde se empieza, y a veces duda con los acordes; en Escribir la ves y la cambias acorde a acorde. En cuanto la canción tiene algo salen Ideas, que te propone por dónde seguir, y Ensayar, que te la hace tocar contra el metrónomo.',
     objetivo: '[data-tour="componer-espacios"]',
     nombre: 'los espacios de trabajo',
   },
@@ -116,8 +117,10 @@ export const PASOS: readonly Paso[] = [
     tramo: 'componer',
     titulo: 'Si te atascas, pide ideas',
     texto:
-      'Le cuentas qué tenías pensado y cómo quieres que suene, y te propone dos o tres maneras de seguir con sus acordes y su tablatura. Las escuchas y te quedas con la que te guste.',
-    objetivo: '[data-tour="componer-ideas"]',
+      'Ideas sale en cuanto la canción tiene algo: le cuentas qué tenías pensado y cómo quieres que suene, y te propone dos o tres maneras de seguir con sus acordes y su tablatura. Las escuchas y te quedas con la que te guste.',
+    // Con la canción en blanco la pestaña guarda su sitio pero no se ve
+    // (adr/0191), y `checkVisibility` no lo sabe: se señala entonces la fila.
+    objetivo: '[data-tour="componer-ideas"]:not([data-escondido]), [data-tour="componer-espacios"]',
     nombre: 'el espacio de ideas',
   },
   {

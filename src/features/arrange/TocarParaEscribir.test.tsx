@@ -10,7 +10,7 @@ import type { StreamSource } from '@audio/stream-source';
 import type { ChordEngine } from '@audio/chord-engine';
 import type { Metronome, MetronomeOptions } from '@audio/metronome';
 import type { PitchEngine, PitchFrame } from '@audio/pitch-engine';
-import { pitchClassFromName } from '@core/music';
+import { pitchClassFromName, writtenBlock, type Block } from '@core/music';
 import type { MicInput, MicState } from '@media/mic-input';
 import type { Recording, RecorderState, SessionRecorder } from '@media/session-recorder';
 import { useArrangementStore } from '@state/arrangement-store';
@@ -243,6 +243,7 @@ async function golpes(cuantos: number): Promise<void> {
 }
 
 const C = pitchClassFromName('C');
+const EN_RE = { tonic: pitchClassFromName('D'), mode: 'major' as const, name: 'D mayor', score: 1 };
 
 /**
  * El reloj avanza a saltos.
@@ -407,6 +408,13 @@ describe('la claqueta antes de apuntar', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  // Quitado antes de tocar, el resumen de las opciones plegadas lo dice.
+  it('sin clic, el resumen de las opciones lo dice', async () => {
+    render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clic durante la toma' }));
+    expect(screen.getByText(/^Opciones de la toma/)).toHaveTextContent(/Rítmica, sin clic$/);
   });
 
   it('el volumen se mueve con el deslizador', async () => {
@@ -637,6 +645,15 @@ describe('solo grabar', () => {
     await userEvent.click(screen.getByRole('button', { name: /Parar la grabación/ }));
   }
 
+  // Sin clic que decir: no hay rejilla, y el resumen no lo promete.
+  it('el resumen de las opciones no habla del clic', async () => {
+    render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Solo grabar' }));
+    expect(screen.getByText(/^Opciones de la toma/)).toHaveTextContent(
+      /^Opciones de la toma: Solo grabar$/,
+    );
+  });
+
   /**
    * **No cuenta los dos compases.** No se escribe nada, así que no hay rejilla que
    * cuadrar y contar sería esperar por esperar.
@@ -682,16 +699,16 @@ describe('solo grabar', () => {
    * grabador suelto hacía y esto no: los otros dos papeles escriben grados sobre
    * una tonalidad, y este no escribe nada.
    *
-   * Aquí se prueba la pantalla sola. En `/componer` hay otra puerta antes —la
-   * pantalla entera pide la tonalidad—, y eso está dicho en
-   * [adr/0056](../../../docs/adr/0056-grabar-es-un-papel-de-la-toma.md).
+   * En `/componer` tampoco hay puerta antes: Tocando no pide tonalidad y los
+   * otros dos papeles la sacan de lo tocado
+   * ([adr/0190](../../../docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)).
+   * Solo grabar no la busca, porque no escribe grados
+   * ([adr/0056](../../../docs/adr/0056-grabar-es-un-papel-de-la-toma.md)).
    */
-  it('sin tonalidad se puede grabar, y se llega desde el aviso', async () => {
+  it('sin tonalidad se puede grabar, y no la fija', async () => {
     useSessionStore.getState().actions.reset();
     render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
 
-    // Sin tonalidad lo que sale es el aviso, con la salida a mano.
-    expect(screen.getByText(/Elige una tonalidad y toca/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Solo grabar' }));
 
     await userEvent.click(screen.getByRole('button', { name: /^Grabar$/ }));
@@ -702,6 +719,8 @@ describe('solo grabar', () => {
 
     expect(await screen.findByLabelText('La toma que acabas de grabar')).toBeInTheDocument();
     expect(useArrangementStore.getState().arrangement.parts).toHaveLength(0);
+    // Solo grabar no escribe grados, así que no hay tonalidad que sacar.
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
   });
 
   /**
@@ -743,11 +762,81 @@ describe('solo grabar', () => {
 });
 
 describe('Tocar para escribir', () => {
-  it('sin tonalidad no se puede empezar, y se dice por que', () => {
-    render(<TocarParaEscribir deps={DEPS} />);
+  /**
+   * **Sin tonalidad se toca igual**, y al parar se saca de lo tocado y se dice
+   * (adr/0190). Pedirla antes era la puerta cerrada para quien no sabe qué es.
+   */
+  it('sin tonalidad se toca, y al parar la saca de los acordes y lo dice', async () => {
+    const cambiar = vi.fn();
+    render(<TocarParaEscribir deps={DEPS} onCambiarTonalidad={cambiar} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    expect(screen.getByText(/te digo en qué tonalidad tocas/)).toBeInTheDocument();
+    suenaUnAcorde();
 
-    expect(screen.getByText(/Elige una tonalidad y toca/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Tocar$/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(useSessionStore.getState().pinnedKey).toEqual({ tonic: C, mode: 'major' });
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(/Parece que tocas en C mayor/);
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
+    expect(cambiar).toHaveBeenCalledOnce();
+  });
+
+  it('sin tonalidad y sin nada oído, lo dice y no fija ninguna', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(0);
+    expect(
+      screen.getByText('No he podido leer ni un acorde de lo que has tocado.'),
+    ).toBeInTheDocument();
+  });
+
+  it('sin tonalidad, un punteo sin notas también lo dice en sus términos', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Punteo' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    // Con histograma, pero sin una nota que escribir: no se fija la tonalidad
+    // que saldría de él, porque no ha entrado nada que la diga.
+    useSessionStore.setState({ keyCandidates: [EN_RE] });
+
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(
+      screen.getByText('No he podido leer ni una nota de lo que has tocado.'),
+    ).toBeInTheDocument();
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
+    expect(screen.queryByText(/Parece que tocas en/)).not.toBeInTheDocument();
+  });
+
+  it('sin tonalidad ni histograma, un punteo sin notas lo dice igual', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Punteo' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+    expect(
+      screen.getByText('No he podido leer ni una nota de lo que has tocado.'),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * **Rasgueando sin un acorde leído, el histograma no cuenta**: lo llena el
+   * motor de una voz, o lo que sonó al probar el sonido (adr/0190).
+   */
+  it('sin acordes leidos, la ritmica no saca la tonalidad del histograma', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    useSessionStore.setState({ keyCandidates: [EN_RE] });
+
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
+    expect(
+      screen.getByText('No he podido leer ni un acorde de lo que has tocado.'),
+    ).toBeInTheDocument();
   });
 
   it('una sola pulsacion abre el micro y empieza a apuntar', async () => {
@@ -875,6 +964,8 @@ describe('Tocar para escribir', () => {
 
     expect(useArrangementStore.getState().arrangement.parts).toHaveLength(1);
     expect(screen.getByRole('status')).toHaveTextContent(/Ya está en la canción/);
+    // Elegida a mano, no se dice que la ha sacado la aplicación.
+    expect(screen.queryByText(/Parece que tocas/)).not.toBeInTheDocument();
   });
 
   it('y el micro se cierra al parar', async () => {
@@ -920,6 +1011,50 @@ describe('Tocar para escribir', () => {
     await userEvent.click(screen.getByRole('button', { name: /Verlo en la partitura/ }));
 
     expect(ido).toEqual(['escribir']);
+  });
+
+  // Y a pedir ideas para seguir, sin buscar la pestaña (adr/0191).
+  it('y a pedir ideas para seguir', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    const ideas = vi.fn();
+    render(<TocarParaEscribir deps={DEPS} onIdeas={ideas} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    suenaUnAcorde();
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    await userEvent.click(screen.getByRole('button', { name: /Ideas para seguir/ }));
+
+    expect(ideas).toHaveBeenCalledOnce();
+  });
+
+  /**
+   * **Probar el sonido antes de tocar**, y solo antes: mientras suena lo que se
+   * mira es la toma (adr/0191). La pieza la pone la pantalla; aquí, el hueco.
+   */
+  it('el hueco para probar el sonido sale en reposo y no mientras se toca', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    render(<TocarParaEscribir deps={DEPS} probarElSonido={<p>la prueba</p>} />);
+    expect(screen.getByText('la prueba')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+
+    expect(screen.queryByText('la prueba')).not.toBeInTheDocument();
+  });
+
+  /**
+   * **Las opciones de la toma, plegadas**, y el resumen dice lo que hay puesto:
+   * quien no sabe qué es «Rítmica» toca sin tener que decidirlo (adr/0191).
+   */
+  it('las opciones van plegadas y su resumen dice lo elegido', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    const { container } = render(<TocarParaEscribir deps={DEPS} />);
+
+    const opciones = within(container)
+      .getByText(/^Opciones de la toma/)
+      .closest('details')!;
+    expect(opciones).not.toHaveAttribute('open');
+    expect(opciones).toContainElement(screen.getByRole('group', { name: 'Qué vas a tocar' }));
+    expect(within(opciones).getByText(/^Opciones de la toma/)).toHaveTextContent(/Rítmica/);
   });
 });
 
@@ -1343,5 +1478,161 @@ describe('la entrada del estudio', () => {
     expect(await screen.findByRole('button', { name: /Dejarlo/ })).toBeInTheDocument();
     expect(recomendacion()).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Dejarlo/ }));
+  });
+});
+
+/**
+ * **Lo que no se pilló se corrige aquí, con un toque** (adr/0191): cada acorde de
+ * la canción es un botón, lo dudoso va con «?», y se elige el bueno por su
+ * nombre entre lo que dudó el motor y los de la tonalidad.
+ */
+describe('corregir desde la toma', () => {
+  /** Am oído con poca confianza, que pudo ser F; y un G escrito a mano. */
+  const dudoso: Block = {
+    ...writtenBlock('duda', 'vi', 4),
+    source: 'heard',
+    confidence: 0.01,
+    alternatives: ['IV'],
+  };
+
+  beforeEach(() => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    useArrangementStore.setState({
+      arrangement: {
+        parts: [
+          {
+            id: 'p',
+            name: 'Lo que has tocado',
+            blocks: [dudoso, writtenBlock('seguro', 'V', 4)],
+            notes: [],
+            bars: 2,
+          },
+        ],
+      },
+      past: [],
+    });
+  });
+
+  /**
+   * **Lo que has hecho, con lo que llevas, y cambia al corregir** (adr/0192):
+   * Am G acaba en la dominante; corregido a Am C, acaba en casa.
+   */
+  it('lo que has hecho se dice, y cambia al corregir', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    const tarjeta = () => screen.getByRole('region', { name: 'Lo que has hecho' });
+    expect(tarjeta()).toHaveTextContent(/Acabas en G, que pide volver a C/);
+
+    await userEvent.click(screen.getByRole('button', { name: 'G. Cambiarlo' }));
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'Corregir el acorde' })).getByRole('button', {
+        name: /^C/,
+      }),
+    );
+
+    expect(tarjeta()).toHaveTextContent(/Acabas en C, la casa de C mayor/);
+  });
+
+  it('mientras se toca no se ve', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    expect(screen.queryByRole('region', { name: 'Lo que has hecho' })).not.toBeInTheDocument();
+  });
+
+  it('lo dudoso sale marcado, y al tocarlo se elige el bueno por su nombre', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    const lista = screen.getByRole('list', { name: 'Lo que ya llevas' });
+
+    await userEvent.click(within(lista).getByRole('button', { name: 'Am, dudoso. Cambiarlo' }));
+
+    const corregir = screen.getByRole('region', { name: 'Corregir el acorde' });
+    expect(corregir).toHaveTextContent('No lo oí claro. ¿Era esto?');
+    expect(corregir).toHaveTextContent('Lo que has tocado, compás 1');
+    // Primero lo que dudó el motor, y detrás los de la tonalidad, sin el puesto.
+    const opciones = within(corregir)
+      .getAllByRole('button')
+      .map((boton) => boton.textContent);
+    expect(opciones.slice(0, 4)).toEqual(['FIV', 'CI', 'GV', 'Dmii']);
+    expect(opciones).not.toContain('Amvi');
+
+    await userEvent.click(within(corregir).getByRole('button', { name: /^F/ }));
+
+    const bloque = useArrangementStore.getState().arrangement.parts[0]!.blocks[0]!;
+    expect(bloque.degree).toBe('IV');
+    expect(bloque.source).toBe('fixed');
+    expect(screen.queryByRole('region', { name: 'Corregir el acorde' })).not.toBeInTheDocument();
+    // El foco vuelve al acorde corregido, no al cuerpo de la página.
+    expect(screen.getByRole('button', { name: 'F. Cambiarlo' })).toHaveFocus();
+  });
+
+  it('lo que no dudó también se cambia, pero no hay nada que dar por bueno', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'G. Cambiarlo' }));
+
+    const corregir = screen.getByRole('region', { name: 'Corregir el acorde' });
+    expect(corregir).toHaveTextContent('¿Qué acorde era?');
+    // No dudaba, y pudo escribirlo la persona: no se dice «Apunté».
+    expect(corregir).toHaveTextContent('Está G en Lo que has tocado, compás 2');
+    expect(within(corregir).queryByRole('button', { name: 'Estaba bien' })).not.toBeInTheDocument();
+
+    // Volver a tocarlo lo cierra, y «Dejarlo así» también.
+    await userEvent.click(screen.getByRole('button', { name: 'G. Cambiarlo' }));
+    expect(screen.queryByRole('region', { name: 'Corregir el acorde' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'G. Cambiarlo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarlo así' }));
+    expect(screen.queryByRole('region', { name: 'Corregir el acorde' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'G. Cambiarlo' })).toHaveFocus();
+  });
+
+  it('dar por bueno lo dudoso deja de marcarlo', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Am, dudoso. Cambiarlo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Estaba bien' }));
+
+    expect(screen.getByRole('button', { name: 'Am. Cambiarlo' })).toHaveFocus();
+  });
+
+  it('se puede quitar, y deshacer lo corregido sin ir al lienzo', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'G. Cambiarlo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quitarlo' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.blocks).toHaveLength(1);
+    // Lo quitado ya no está: el foco, a deshacerlo.
+    expect(screen.getByRole('button', { name: 'Deshacer el cambio' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer el cambio' }));
+
+    expect(useArrangementStore.getState().arrangement.parts[0]!.blocks).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Deshacer el cambio' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Am, dudoso. Cambiarlo' })).toHaveFocus();
+  });
+
+  // Quitado el único acorde no queda lista, pero sí «Deshacer el cambio».
+  it('quitado el unico acorde, el foco va a deshacer y vuelve al acorde', async () => {
+    useArrangementStore.setState({
+      arrangement: {
+        parts: [{ id: 'p', name: 'Lo que has tocado', blocks: [dudoso], notes: [], bars: 1 }],
+      },
+      past: [],
+    });
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Am, dudoso. Cambiarlo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quitarlo' }));
+    expect(screen.queryByRole('list', { name: 'Lo que ya llevas' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Deshacer el cambio' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer el cambio' }));
+    expect(screen.getByRole('button', { name: 'Am, dudoso. Cambiarlo' })).toHaveFocus();
+  });
+
+  it('una toma nueva cierra lo que se estaba corrigiendo', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: 'G. Cambiarlo' }));
+
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(screen.queryByRole('region', { name: 'Corregir el acorde' })).not.toBeInTheDocument();
   });
 });

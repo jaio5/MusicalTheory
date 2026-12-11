@@ -61,7 +61,16 @@ const pulsar = async (page, nombre, log) => {
   return false;
 };
 
-const ponerTonalidad = (page, log) => pulsar(page, 'C mayor', log);
+/**
+ * **La tonalidad se pone desde Escribir.** Se entra tocando y la rueda viene
+ * plegada, porque la tonalidad sale de lo tocado (adr/0190): buscando «C mayor»
+ * al abrir, los treinta casos montados salían rotos. Escribir, sin tonalidad,
+ * sigue ofreciendo por dónde empezar.
+ */
+const ponerTonalidad = async (page, log) => {
+  await pulsar(page, 'Escribir', log);
+  return pulsar(page, 'C mayor', log);
+};
 
 /**
  * Abre un área **como se abre en ese ancho**.
@@ -156,6 +165,7 @@ const ESCENARIOS = [
     cuenta: 'Con la tonalidad puesta, en el espacio de tocar',
     montar: async (page, log) => {
       await ponerTonalidad(page, log);
+      await pulsar(page, 'Tocando', log);
     },
   },
   {

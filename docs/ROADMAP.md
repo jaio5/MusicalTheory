@@ -56,7 +56,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   pie —tras el descuento de armónicos, una nota sola y su acorde mayor tienen casi
   la misma forma— pero cambia el objetivo: no hay que acertar siempre, hay que
   transcribir solo **y dejar corregir**. Tres pasos, en este orden: que corregir
-  cueste un gesto —cambiar un acorde por una nota y al revés, en la partitura—;
+  cueste un gesto —**hecho para el acorde: un toque en la toma, con las opciones del
+  motor y los acordes de la tonalidad y «Deshacer»**
+  ([adr/0191](./adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md)); queda
+  cambiar un acorde por una nota y al revés, en la partitura—;
   después contar cuántas notas suenan a la vez, que es lo único que separa un
   punteo de un rasgueo y pide las grabaciones de calibración de abajo; y el
   selector se cae solo cuando eso acierte. **Quitarlo antes devuelve los acordes
@@ -214,6 +217,27 @@ El porqué está en
 [adr/0034](./adr/0034-tres-maneras-de-escribir-la-misma-cancion.md) y
 [adr/0153](./adr/0153-ideas-es-un-espacio-de-componer.md).
 
+**Se entra tocando y se explica lo tocado: hecho el 11 de diciembre de 2026.**
+`/componer` se abre en Tocando sin pedir tonalidad —se deduce de lo tocado y se
+fija, con «Cambiar»—
+([adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)); lo
+dudoso se corrige en la toma con un toque, las opciones de la toma van plegadas y
+con la canción en blanco Ideas y Ensayar esperan
+([adr/0191](./adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md)); y la tarjeta
+«Lo que has hecho» dice qué se tocó y por qué suena así, y tocar da «De oído»
+([adr/0192](./adr/0192-la-toma-te-dice-que-hiciste.md)). **Lo que queda de esto:**
+
+- **Nada de esto está medido con una guitarra de verdad ni con personas.** Solo con
+  un WAV como micro: no se sabe si la tonalidad deducida acierta con una guitarra,
+  si quien empieza entiende la tarjeta ni si da ganas de seguir. Es lo primero que
+  pide [VALIDAR.md](./VALIDAR.md), que ya incluye a quien empieza de cero.
+- **En el portátil hay 16 mandos a la vista** en la primera carga, y bajar de ahí es
+  lo siguiente (ADR 0191).
+- **Afinar guiado y aprender jugando**: pedidos por quien la usa el 11 de diciembre
+  para quien no sabe música, y **dejados para después**. No tienen ADR ni diseño.
+- **La tarjeta habla solo de cómo acaba la canción** y de lo que tiene dentro; no
+  cuenta cadencias por compás ni la forma, que es lo que hace Escribir (ADR 0192).
+
 **La banda está hecha**
 ([adr/0170](./adr/0170-una-banda-toca-debajo-de-la-cancion.md)): al escuchar la
 canción puede sonar una batería, un bajo y un acompañamiento con el ritmo del
@@ -248,9 +272,11 @@ Lo que queda, en el orden en que se hace:
 
 - **El primer fotograma en un teléfono** (el del banco se arregló,
   [adr/0083](./adr/0083-componer-pinta-lo-de-escritorio-y-las-clases-lo-esconden.md)): el servidor no puede saber la tonalidad
-  —vive en el navegador—, y que el primer fotograma diga «sin elegir» y enseñe la
-  rueda abierta hasta cargar el estado **no se ha vuelto a medir** después de este
-  cambio. Si sigue ahí, lo que lo resolvería es pintar el marco y esperar al estado,
+  —vive en el navegador—, y que el primer fotograma diga «sin elegir» hasta cargar el
+  estado **no se ha vuelto a medir** después de este cambio. Desde el
+  [adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) se
+  entra por Tocando con la rueda plegada, así que ya no hay rueda abierta que
+  saltar, pero el salto de quien la tenía guardada abierta no se ha medido. Si sigue ahí, lo que lo resolvería es pintar el marco y esperar al estado,
   y eso es una decisión con alternativas: va con su ADR.
 
 ## 5. Que aprender y componer sean lo mismo

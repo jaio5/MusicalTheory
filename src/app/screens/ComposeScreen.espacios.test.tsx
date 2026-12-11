@@ -53,7 +53,7 @@ const { selectReparto } = await import('@state/banco');
 beforeEach(() => {
   localStorage.clear();
   useSessionStore.getState().actions.reset();
-  // Desde tocando, guardado: se entra por escribir, y aquí se viene a tocar.
+  // Desde tocando, que es por donde se entra (adr/0190).
   const banco = { espacio: 'tocando' as const, repartos: DEFAULT_BANCO.repartos };
   savePreferences({ ...loadPreferences(), banco });
   useBancoStore.setState(banco);
@@ -65,7 +65,6 @@ describe('De tocando a escribir', () => {
     render(<ComposeScreen />);
     expect(useBancoStore.getState().espacio).toBe('tocando');
 
-    // Tocando llega en diferido: se entra por escribir (adr/0058, adr/0109).
     await userEvent.click(
       await screen.findByRole('button', { name: 'Verlo en la partitura' }, LO_DIFERIDO),
     );

@@ -8,11 +8,15 @@ import {
   pitchClassFromName,
   type FotogramaDeTono,
   type Capture,
+  type CapturedChord,
+  type KeyCandidate,
+  type PitchClass,
   type MelodyCapture,
 } from '@core/music';
 
-import { apuntarLoTocado, avisoDeLaCaptura } from './apuntar-lo-tocado';
+import { apuntarLoTocado, avisoDeLaCaptura, laTonalidadDeLaToma } from './apuntar-lo-tocado';
 import { useArrangementStore } from './arrangement-store';
+import { hechosDeComponer } from './hechos-de-componer';
 import { useSessionStore } from './session-store';
 
 /**
@@ -199,6 +203,21 @@ describe('el papel de la toma', () => {
 
     expect(laParte(partId)?.notes.length).toBeGreaterThan(0);
     expect(laParte(partId)?.blocks).toEqual([]);
+  });
+
+  /**
+   * **La medalla «De oído»**: meter en la canción acordes que te oyó el micro
+   * (adr/0192). El punteo no la da: habla de acordes.
+   */
+  it('la ritmica escrita cuenta como de oido, y el punteo no', () => {
+    const hechos: string[] = [];
+    const baja = hechosDeComponer.suscribir((hecho) => hechos.push(hecho));
+    conLasDosCosas();
+    apuntarLoTocado({ ...EN_DO, papel: 'punteo' });
+    expect(hechos).toEqual([]);
+    apuntarLoTocado({ ...EN_DO, papel: 'ritmica' });
+    expect(hechos).toEqual(['oido']);
+    baja();
   });
 
   // Y lo que se dice al no leer nada va en los términos del papel: «ni un acorde
@@ -439,5 +458,70 @@ describe('lo que trae la toma', () => {
       lectura: { fotogramas: [], empiezaEn: 1000, acabaEn: 81_000 },
     });
     expect(partes().map((parte) => parte.blocks.length)).toEqual([32, 8]);
+  });
+});
+
+/**
+ * **La tonalidad de una toma sin elegirla** (adr/0190): manda la fijada; si no
+ * hay, los acordes; un punteo, el histograma. La deducida se fija, para que la
+ * toma siguiente no se escriba en otra.
+ */
+describe('la tonalidad de la toma', () => {
+  const G = pitchClassFromName('G');
+  const D = pitchClassFromName('D');
+  const acorde = (notes: readonly PitchClass[], at: number): CapturedChord => ({
+    root: notes[0]!,
+    notes,
+    at,
+  });
+  const enRe: KeyCandidate = { tonic: D, mode: 'major', name: 'D mayor', score: 1 };
+
+  beforeEach(() => {
+    useSessionStore.getState().actions.reset();
+  });
+
+  it('la fijada manda, y no se dice que se ha deducido', () => {
+    useSessionStore.getState().actions.pinKey({ tonic: D, mode: 'minor' });
+    expect(laTonalidadDeLaToma('ritmica')).toEqual({
+      clave: { tonic: D, mode: 'minor' },
+      deducida: false,
+    });
+  });
+
+  it('con acordes y sin fijar, la saca de los acordes, y no la fija aqui', () => {
+    useSessionStore.setState({
+      captured: [
+        acorde([7, 11, 2], 0),
+        acorde([0, 4, 7], 1000),
+        acorde([2, 6, 9], 2000),
+        acorde([7, 11, 2], 3000),
+      ],
+      captureEndedAt: 4000,
+    });
+    expect(laTonalidadDeLaToma('ritmica')).toEqual({
+      clave: { tonic: G, mode: 'major' },
+      deducida: true,
+    });
+    // La fija quien escribe, y solo si ha escrito algo.
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
+  });
+
+  it('un punteo la saca del histograma', () => {
+    useSessionStore.setState({ keyCandidates: [enRe] });
+    expect(laTonalidadDeLaToma('punteo')).toEqual({
+      clave: { tonic: D, mode: 'major' },
+      deducida: true,
+    });
+  });
+
+  it('sin nada oído, o grabando sin escribir, no hay tonalidad y no se fija', () => {
+    expect(laTonalidadDeLaToma('ritmica')).toBeNull();
+    expect(laTonalidadDeLaToma('punteo')).toBeNull();
+    useSessionStore.setState({ keyCandidates: [enRe] });
+    expect(laTonalidadDeLaToma('solo-grabar')).toBeNull();
+    // Una rítmica sin acordes no cae al histograma: un rasgueo no lo llena, y lo
+    // que haya es de otra cosa —de probar el sonido, por ejemplo—.
+    expect(laTonalidadDeLaToma('ritmica')).toBeNull();
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
   });
 });

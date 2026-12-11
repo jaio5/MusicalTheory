@@ -42,6 +42,8 @@ export * from './arrangement';
 export * from './ensayo';
 export * from './capture';
 export * from './tonalidad-de-lo-oido';
+export * from './corregir-un-acorde';
+export * from './lo-que-hiciste';
 export * from './playback';
 export * from './banda';
 export * from './midi';

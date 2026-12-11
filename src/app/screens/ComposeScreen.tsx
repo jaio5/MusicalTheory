@@ -12,10 +12,10 @@ import {
 } from 'react';
 
 import { keyName, type DegreeSymbol, type EspecieDeBloque } from '@core/music';
-// Del módulo y no del índice: `@features/arrange` reexporta también tocando y el
-// ensayo, que van en diferido, y un índice es la manera más corta de volver a
+// Del módulo y no del índice: `@features/arrange` reexporta también el lienzo y
+// el ensayo, que van en diferido, y un índice es la manera más corta de volver a
 // traérselos al paquete de entrada sin que nadie lo note (adr/0045, adr/0058).
-import { ArrangeCanvas } from '@features/arrange/ArrangeCanvas';
+import { TocarParaEscribir } from '@features/arrange/TocarParaEscribir';
 // Del módulo y no del índice: el índice de `learn` reexporta el camino entero, y
 // con él viajaba el temario a una pantalla que no enseña ninguna unidad
 // (adr/0058).
@@ -51,19 +51,20 @@ import { useHayBanco } from '@ui/use-hay-banco';
 import { useTraerALaVista } from '@ui/use-traer-a-la-vista';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 
+import { ProbarElSonido } from './componer/ProbarElSonido';
 import { LoDeOtraPestana, LoQueSeQuito } from './componer/avisos';
 import {
   Abriendo,
   Ensayo,
   FretboardPanel,
   GrabarlaAhora,
+  ArrangeCanvas,
   Ideas,
   precargar,
   RotulosDelMastil,
   SessionsPanel,
   SongsPanel,
   SubirUnAudio,
-  TocarParaEscribir,
   usePrecargarEnReposo,
 } from './componer/diferidos';
 import { useArrastreDelBanco, variablesDelBanco } from './componer/use-arrastre-del-banco';
@@ -410,6 +411,18 @@ export function ComposeScreen() {
   const hayCancion = useArrangementStore((state) =>
     state.arrangement.parts.some((parte) => parte.blocks.length > 0),
   );
+  /**
+   * **La canción en blanco**: ni un acorde ni una nota del punteo (adr/0191).
+   *
+   * Con ella así, Ideas y Ensayar no tienen sobre qué trabajar, y el mástil, las
+   * canciones y las sesiones no sirven a quien acaba de llegar a tocar. Se
+   * esconden con `invisible` y no se quitan: guardan su sitio, y cuando llega la
+   * canción guardada al montar no se mueve nada. El metrónomo se queda: es el
+   * único sitio donde se cambia el tempo antes de tocar.
+   */
+  const cancionEnBlanco = useArrangementStore((state) =>
+    state.arrangement.parts.every((parte) => parte.blocks.length === 0 && parte.notes.length === 0),
+  );
   /** Y si hay un acorde que enseñar aunque la canción esté vacía: uno probado. */
   const hayAcordeProbado = useSessionStore((state) => state.path.length > 0);
 
@@ -477,6 +490,19 @@ export function ComposeScreen() {
 
   /** Los dos paneles que se abren desde «Más» y la tonalidad del teléfono. */
   const idTonalidad = useId();
+  /**
+   * Enseñar la tonalidad para cambiarla, desde la toma que la dedujo.
+   *
+   * En el banco se despliega su área; en un teléfono se abre el panel que abre
+   * «Más», que ya existe porque la toma acaba de fijar una.
+   */
+  const cambiarLaTonalidad = () => {
+    if (!hayBanco) {
+      abrirPanel(idTonalidad);
+    } else if (plegadaIzquierda) {
+      accionesDelBanco.plegar('izquierda');
+    }
+  };
   const idMas = useId();
 
   /**
@@ -568,7 +594,7 @@ export function ComposeScreen() {
       )}
       <span aria-hidden="true" className="bg-border mx-2 my-1 h-px shrink-0" />
       <div
-        className="flex flex-col gap-1"
+        className={`flex flex-col gap-1 ${cancionEnBlanco && espacio === 'tocando' ? 'invisible' : ''}`}
         onPointerOver={precargarLaBandeja}
         onFocus={precargarLaBandeja}
       >
@@ -779,10 +805,16 @@ export function ComposeScreen() {
                   role="group"
                   aria-label="Espacio de trabajo"
                   data-tour="componer-espacios"
-                  onPointerOver={() => precargar('tocando', 'ensayo', 'ideas')}
-                  onFocus={() => precargar('tocando', 'ensayo', 'ideas')}
+                  onPointerOver={() => precargar('lienzo', 'ensayo', 'ideas')}
+                  onFocus={() => precargar('lienzo', 'ensayo', 'ideas')}
                 >
                   {ESPACIOS.map((candidato) => {
+                    // Ideas y Ensayar, con la canción en blanco, esperan a que haya
+                    // algo; la que está abierta no se esconde nunca (adr/0191).
+                    const sinNada =
+                      cancionEnBlanco &&
+                      espacio !== candidato.id &&
+                      (candidato.id === 'ideas' || candidato.id === 'ensayar');
                     const pestana = (
                       <Chip
                         key={candidato.id}
@@ -792,7 +824,7 @@ export function ComposeScreen() {
                         tamano="compacto"
                         ariaLabel={candidato.name}
                         atajo={candidato.atajo}
-                        className="max-sm:px-2"
+                        className={`max-sm:px-2 ${sinNada ? 'invisible' : ''}`}
                       >
                         {/*
                         **En un teléfono, el nombre y no el icono.** Iban solo los
@@ -810,7 +842,12 @@ export function ComposeScreen() {
                     // Ideas lleva su marca para el recorrido, que la señala aparte:
                     // es la que no se encuentra sin que nadie la enseñe (adr/0153).
                     return candidato.id === 'ideas' ? (
-                      <span key={candidato.id} className="flex" data-tour="componer-ideas">
+                      <span
+                        key={candidato.id}
+                        className="flex"
+                        data-tour="componer-ideas"
+                        data-escondido={sinNada || undefined}
+                      >
                         {pestana}
                       </span>
                     ) : (
@@ -928,7 +965,7 @@ export function ComposeScreen() {
           className="border-border bg-surface shrink-0 border-b px-3 lg:hidden"
           data-tour="componer-tonalidad"
         >
-          <BarraDeTonalidad onAbrirse={setTonalidadAbierta}>
+          <BarraDeTonalidad onAbrirse={setTonalidadAbierta} seDeduce={espacio === 'tocando'}>
             {/*
               Las cuatro de salida, dentro del panel.
 
@@ -1106,7 +1143,10 @@ export function ComposeScreen() {
                     areaMovil === 'arreglo' ? '' : 'max-lg:hidden'
                   }`}
                 >
-                  {activeKey === null ? (
+                  {/* **Tocando no la pide**: se saca de lo que toques
+                      (adr/0190). Los demás espacios escriben sobre ella, y sin
+                      tonalidad siguen ofreciendo por dónde empezar. */}
+                  {activeKey === null && espacio !== 'tocando' ? (
                     // `my-auto` en el hijo y no `justify-center` aquí, que es la regla
                     // de la casa: centrar en la caja que se desplaza saca lo que no
                     // cabe por los dos lados y deja la mitad de arriba fuera de
@@ -1136,23 +1176,22 @@ export function ComposeScreen() {
                           : 'contents'
                       }
                     >
-                      {espacio === 'escribir' ? (
-                        // El lienzo va en el paquete de entrada: es por donde se entra
-                        // (adr/0109). Los otros dos llegan después (adr/0058).
-                        <ArrangeCanvas />
+                      {espacio === 'tocando' ? (
+                        // La toma va en el paquete de entrada: es por donde se entra
+                        // (adr/0190). Los otros dos llegan después (adr/0058).
+                        <TocarParaEscribir
+                          onEscrito={() => accionesDelBanco.espacio('escribir')}
+                          onCambiarTonalidad={cambiarLaTonalidad}
+                          onIdeas={() => accionesDelBanco.espacio('ideas')}
+                          probarElSonido={<ProbarElSonido />}
+                        />
                       ) : (
                         <Suspense
                           fallback={
-                            <Abriendo que={espacio === 'ensayar' ? 'el ensayo' : 'tocando'} />
+                            <Abriendo que={espacio === 'ensayar' ? 'el ensayo' : 'el lienzo'} />
                           }
                         >
-                          {espacio === 'ensayar' ? (
-                            <Ensayo />
-                          ) : (
-                            <TocarParaEscribir
-                              onEscrito={() => accionesDelBanco.espacio('escribir')}
-                            />
-                          )}
+                          {espacio === 'ensayar' ? <Ensayo /> : <ArrangeCanvas />}
                         </Suspense>
                       )}
                     </div>

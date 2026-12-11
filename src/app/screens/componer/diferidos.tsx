@@ -7,19 +7,20 @@ import type { OrigenDeLaCancion } from '@features/salidas/Ideas';
 /**
  * **Lo que no se ve al entrar llega después** ([adr/0058](../../../../docs/adr/0058-componer-se-descarga-por-partes.md)).
  *
- * Se entra por `Escribir` con el área de abajo cerrada
- * ([adr/0109](../../../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)),
- * así que el lienzo va en el paquete de entrada y lo que llega después es lo
- * demás: tocando, ideas, el ensayo, el mástil y los dos paneles de abajo. Estuvo al
- * revés —el ADR 0058 se escribió cuando se entraba por `Tocando`— y quien volvía
- * veía tres pantallas seguidas: la vacía, «Abriendo el lienzo…» y el lienzo.
+ * Se entra por `Tocando`
+ * ([adr/0190](../../../../docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)),
+ * así que la toma va en el paquete de entrada y lo que llega después es lo demás:
+ * el lienzo, ideas, el ensayo, el mástil y los paneles de abajo. Ha ido de un lado
+ * a otro con la puerta de entrada (adr/0058, adr/0109), y la regla es la misma:
+ * **lo que se ve al llegar no espera**; si esperase, quien entra vería tres
+ * pantallas seguidas —la vacía, «Abriendo…» y la buena—.
  *
  * Cada uno es aquí una promesa de su módulo —del módulo y no del índice, por lo
  * mismo que las pantallas (adr/0045)— y pedir la misma dos veces no descarga
  * nada: el empaquetador guarda lo que ya trajo.
  */
 const CARGAS = {
-  tocando: () => import('@features/arrange/TocarParaEscribir'),
+  lienzo: () => import('@features/arrange/ArrangeCanvas'),
   ensayo: () => import('@features/arrange/Ensayo'),
   mastil: () => import('@features/fretboard/FretboardPanel'),
   ideas: () => import('@features/salidas/Ideas'),
@@ -54,7 +55,7 @@ function diferido<K extends string, M extends Record<K, ComponentType>>(
   return lazy(() => cargar().then((modulo) => ({ default: modulo[nombre] })));
 }
 
-export const TocarParaEscribir = diferido(CARGAS.tocando, 'TocarParaEscribir');
+export const ArrangeCanvas = diferido(CARGAS.lienzo, 'ArrangeCanvas');
 export const Ensayo = diferido(CARGAS.ensayo, 'Ensayo');
 export const FretboardPanel = diferido(CARGAS.mastil, 'FretboardPanel');
 export const RotulosDelMastil = diferido(CARGAS.mastil, 'RotulosDelMastil');
@@ -79,7 +80,7 @@ export const SessionsPanel = diferido(CARGAS.sesiones, 'SessionsPanel');
 /**
  * Lo que ocupa el sitio mientras llega el código.
  *
- * Casi nunca se ve: tocando y el ensayo se piden en cuanto la pantalla se queda
+ * Casi nunca se ve: el lienzo y el ensayo se piden en cuanto la pantalla se queda
  * quieta, y los de abajo al pasar por su pastilla. Pero cuando se ve —una red
  * lenta, un atajo de teclado nada más entrar— dice qué viene, en vez de un hueco
  * que parece un fallo.
@@ -93,15 +94,16 @@ export function Abriendo({ que }: { readonly que: string }) {
 }
 
 /**
- * Pide tocando y el ensayo **en cuanto la pantalla se queda quieta**.
+ * Pide el lienzo y el ensayo **en cuanto la pantalla se queda quieta**.
  *
- * Son los dos espacios a los que se pasa desde el lienzo: pedirlos al pulsar
+ * Son los dos espacios a los que se pasa desde la toma —«Verlo en la partitura»
+ * lleva al lienzo—: pedirlos al pulsar
  * dejaría un «Abriendo…» justo cuando se va a tocar. En reposo no compiten con
  * la hidratación, que es lo que la división viene a aligerar.
  */
 export function usePrecargarEnReposo(): void {
   useEffect(() => {
-    const traer = () => precargar('tocando', 'ensayo');
+    const traer = () => precargar('lienzo', 'ensayo');
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(traer);
       return () => window.cancelIdleCallback(id);

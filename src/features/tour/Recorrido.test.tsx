@@ -266,11 +266,13 @@ describe('moverse por él', () => {
     pieza('<div data-tour="componer-empezar"></div>', 10, 300);
     pieza('<div data-tour="componer-espacios"></div>', 200, 0);
     pieza('<div data-tour="componer-ideas"></div>', 260, 0);
-    await abrir('Tu canción, acorde a acorde');
+    await abrir('Toca, y se escribe solo');
     expect(screen.getByText('1 de 3')).toBeInTheDocument();
     // El primero también se anuncia: sin modal, nadie lee la tarjeta al abrirse.
     await waitFor(() =>
-      expect(screen.getByText(/^Recorrido, paso 1 de 3\. Tu canción/)).toBeInTheDocument(),
+      expect(
+        screen.getByText(/^Recorrido, paso 1 de 3\. Toca, y se escribe solo/),
+      ).toBeInTheDocument(),
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
@@ -288,7 +290,7 @@ describe('moverse por él', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Anterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Anterior' }));
-    await screen.findByRole('heading', { name: 'Tu canción, acorde a acorde' });
+    await screen.findByRole('heading', { name: 'Toca, y se escribe solo' });
   });
 
   /** Recargar a mitad sigue donde se iba. */
@@ -380,7 +382,7 @@ describe('señalar la pieza', () => {
     navegacion.poner('/componer');
     pieza('<div data-tour="componer-empezar"></div>', 10, 300);
     pieza('<div data-tour="componer-espacios"></div>', 200, 0);
-    const dialogo = await abrir('Tu canción, acorde a acorde');
+    const dialogo = await abrir('Toca, y se escribe solo');
     await waitFor(() => expect(aro()).not.toBeNull());
     expect(dialogo.className).not.toMatch(/transition/);
     expect(aro()!.className).not.toMatch(/transition/);
@@ -429,7 +431,7 @@ describe('señalar la pieza', () => {
     conLaBienvenidaVista();
     navegacion.poner('/componer');
     const vieja = pieza('<div data-tour="componer-empezar"></div>', 10, 10);
-    await abrir('Tu canción, acorde a acorde');
+    await abrir('Toca, y se escribe solo');
     await waitFor(() => expect(aro()!.style.transform).toBe('translate(4px, 4px)'));
 
     vieja.remove();

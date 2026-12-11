@@ -19,7 +19,7 @@ import {
 
 import { ComposeScreen } from './ComposeScreen';
 
-// Tocando, el ensayo y los paneles de abajo llegan en diferido (adr/0058): el
+// El lienzo, el ensayo y los paneles de abajo llegan en diferido (adr/0058): el
 // primer test del fichero que pide uno paga transformarlo, y con la suite entera
 // al lado eso pasa del segundo que `findBy` espera de serie. Es carga, no reloj:
 // «Abrir «A dónde ir»» —el panel de Salidas— se cayó así en dos de cuatro pasadas
@@ -63,6 +63,8 @@ vi.mock('next/navigation', () => ({
 /** El reparto de fábrica de antes de adr/0109: escribiendo, el acorde abierto. */
 const REPARTOS_ANTERIORES = {
   ...REPARTOS_DE_FABRICA,
+  // Y tocando con la rueda abierta, como venía antes de adr/0190.
+  tocando: { ...REPARTOS_DE_FABRICA.tocando, plegadas: ['derecha', 'camino'] as const },
   escribir: { ...REPARTOS_DE_FABRICA.escribir, plegadas: ['izquierda', 'camino'] as const },
 };
 
@@ -121,7 +123,6 @@ describe('Componer en una pantalla estrecha', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
 
-    // Tocando llega en diferido: se entra por escribir (adr/0058, adr/0109).
     expect(
       await screen.findByRole('button', { name: 'Solo grabar' }, LO_DIFERIDO),
     ).toBeInTheDocument();
@@ -191,6 +192,7 @@ describe('Las areas del banco', () => {
   // otro se apaga mientras el panel lo tapa —más abajo se comprueba—, así que no
   // hay dos juegos vivos a la vez.
   it('sin tonalidad, la barra de estrecho ofrece cuatro con las que empezar', () => {
+    useBancoStore.getState().actions.espacio('escribir');
     render(<ComposeScreen />);
 
     expect(screen.getAllByRole('group', { name: 'Tonalidades para empezar' })).toHaveLength(2);
@@ -207,23 +209,86 @@ describe('Las areas del banco', () => {
   });
 
   /**
-   * **Por donde se entra, sin nada guardado: escribiendo, con solo la canción.**
-   * Se entraba por tocando, y lo que se apuntaba lo decidía el reconocedor de
-   * acordes, que con una guitarra de verdad duda: la primera canción de alguien
-   * no puede empezar por un acorde que no tocó (adr/0109). Lo primero que se lee
-   * es qué hacer: la canción está en blanco y se pulsa un acorde.
+   * **Por donde se entra, sin nada guardado: tocando, sin elegir nada.**
+   * Se entraba escribiendo (adr/0109), y escribir pide saber qué es una
+   * tonalidad: quien no sabe música se quedaba en la puerta. Ahora lo primero es
+   * el botón de tocar, y la tonalidad sale de lo tocado (adr/0190).
    */
-  it('se entra por escribir, con solo la cancion abierta', () => {
+  it('se entra tocando, sin tonalidad y sin rueda', () => {
     localStorage.clear();
     useBancoStore.setState({ espacio: DEFAULT_BANCO.espacio, repartos: DEFAULT_BANCO.repartos });
-    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
 
     render(<ComposeScreen />);
 
-    expect(screen.getByLabelText('Arreglo')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Tocando' })).not.toBeInTheDocument();
-    // El acorde, plegado a su tira: se abre con un clic.
-    expect(selectReparto(useBancoStore.getState()).plegadas).toContain('derecha');
+    const tocando = screen.getByRole('region', { name: 'Tocando' });
+    expect(within(tocando).getByRole('button', { name: /^Tocar$/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Empieza eligiendo la tonalidad/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Arreglo' })).not.toBeInTheDocument();
+    expect(selectReparto(useBancoStore.getState()).plegadas).toEqual([
+      'izquierda',
+      'derecha',
+      'camino',
+    ]);
+  });
+
+  /**
+   * **Con la canción en blanco, lo que aún no sirve espera** (adr/0191): Ideas y
+   * Ensayar, y el mástil, las canciones y las sesiones del raíl. Escondidos y no
+   * quitados, para que al llegar la canción guardada no se mueva nada; y vuelven
+   * en cuanto hay un acorde. La prueba de sonido sale sobre «Tocar».
+   */
+  it('con la cancion en blanco, Ideas, Ensayar y los editores esperan', () => {
+    render(<ComposeScreen />);
+
+    const espacio = (nombre: string) =>
+      within(document.querySelector('[data-tour="componer-espacios"]') as HTMLElement).getByRole(
+        'button',
+        { name: nombre },
+      );
+    expect(espacio('Ideas')).toHaveClass('invisible');
+    expect(espacio('Ensayar')).toHaveClass('invisible');
+    // Y lo marca para el recorrido, que entonces señala la fila entera.
+    const marca = () => document.querySelector('[data-tour="componer-ideas"]')!;
+    expect(marca()).toHaveAttribute('data-escondido');
+    expect(espacio('Escribir')).not.toHaveClass('invisible');
+    const rail = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    expect(within(rail).getByRole('button', { name: 'Mástil' }).parentElement).toHaveClass(
+      'invisible',
+    );
+    expect(screen.getByRole('button', { name: 'Probar el sonido' })).toBeInTheDocument();
+
+    act(() => {
+      const acciones = useArrangementStore.getState().actions;
+      acciones.addBlock(acciones.addPart('Estrofa'), 'I', 4, null);
+    });
+
+    expect(espacio('Ideas')).not.toHaveClass('invisible');
+    expect(espacio('Ensayar')).not.toHaveClass('invisible');
+    expect(marca()).not.toHaveAttribute('data-escondido');
+    expect(within(rail).getByRole('button', { name: 'Mástil' }).parentElement).not.toHaveClass(
+      'invisible',
+    );
+  });
+
+  // Fuera de Tocando, los editores se ven: es donde se usan.
+  it('escribiendo, los editores se ven aunque la cancion este en blanco', () => {
+    useBancoStore.getState().actions.espacio('escribir');
+    render(<ComposeScreen />);
+
+    const rail = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    expect(within(rail).getByRole('button', { name: 'Mástil' }).parentElement).not.toHaveClass(
+      'invisible',
+    );
+  });
+
+  // Los demás espacios escriben sobre la tonalidad, y sin ella siguen diciendo
+  // por dónde empezar.
+  it('escribiendo sin tonalidad, sigue ofreciendo por donde empezar', () => {
+    useBancoStore.getState().actions.espacio('escribir');
+
+    render(<ComposeScreen />);
+
+    expect(screen.getAllByText(/Empieza eligiendo la tonalidad/).length).toBeGreaterThan(0);
   });
 
   // Tocar sigue a un clic, y con lo guardado se vuelve a donde se estaba.
@@ -635,6 +700,7 @@ describe('La fila de mandos de arriba', () => {
    */
   it('lo inerte detras de la rueda va atenuado con una clase que no cambia', () => {
     enEstrecho();
+    useBancoStore.getState().actions.espacio('escribir');
     const { container } = render(<ComposeScreen />);
 
     const inertes = container.querySelectorAll('[inert]');
@@ -702,10 +768,22 @@ describe('Mientras la rueda tapa la pantalla', () => {
 
   it('lo de debajo queda apagado', () => {
     enEstrecho();
+    useBancoStore.getState().actions.espacio('escribir');
 
     const { container } = render(<ComposeScreen />);
 
     expect(container.querySelectorAll('[inert]').length).toBeGreaterThan(0);
+  });
+
+  // Tocando, la barra no se abre sola: taparía el botón de tocar, que es lo que
+  // hay que hacer, y la tonalidad saldrá de lo tocado (adr/0190).
+  it('tocando sin tonalidad, la barra no tapa la toma', () => {
+    enEstrecho();
+
+    const { container } = render(<ComposeScreen />);
+
+    expect(container.querySelector('[inert]')).toBeNull();
+    expect(container.querySelector('.lg\\:hidden details')).not.toHaveAttribute('open');
   });
 
   it('y revive en cuanto hay tonalidad, que es cuando la barra se pliega', () => {
@@ -769,10 +847,20 @@ describe('Repartir el banco', () => {
 describe('La tonalidad que se está usando', () => {
   it('sin elegir se dice, y se dice qué hacer', () => {
     useSessionStore.getState().actions.reset();
+    useBancoStore.getState().actions.espacio('escribir');
 
     render(<ComposeScreen />);
 
     expect(screen.getByText('sin elegir')).toBeInTheDocument();
+    expect(screen.getAllByText(/Empieza eligiendo la tonalidad/).length).toBeGreaterThan(0);
+  });
+
+  it('tocando, se dice de dónde va a salir', () => {
+    useSessionStore.getState().actions.reset();
+
+    render(<ComposeScreen />);
+
+    expect(screen.getByText('la saco de lo que toques')).toBeInTheDocument();
     expect(screen.getByText(/Pulsa una tonalidad para empezar/)).toBeInTheDocument();
   });
 
@@ -788,6 +876,7 @@ describe('La tonalidad que se está usando', () => {
    */
   it('la tonalidad se abre sin elegir y se quita al elegir', () => {
     useSessionStore.getState().actions.reset();
+    useBancoStore.getState().actions.espacio('escribir');
     const { container, rerender } = render(<ComposeScreen />);
 
     expect(container.querySelector('details')).toHaveAttribute('open');
@@ -1067,28 +1156,25 @@ describe('Lo que llega en diferido', () => {
   }
 
   /**
-   * **El lienzo va en el paquete de entrada**, porque se entra por escribir
-   * (adr/0109): estuvo en diferido, y quien volvía veía la pantalla vacía,
-   * «Abriendo el lienzo…» y el lienzo, tres pantallas seguidas.
+   * **La toma va en el paquete de entrada**, porque se entra tocando
+   * (adr/0190): en diferido, quien llega vería la pantalla vacía, «Abriendo
+   * tocando…» y la toma, tres pantallas seguidas.
    */
-  it('el lienzo se pinta a la primera, sin esperar a nada', () => {
-    conTonalidad();
-    useBancoStore.getState().actions.espacio('escribir');
+  it('la toma se pinta a la primera, sin esperar a nada', () => {
     render(<ComposeScreen />);
 
-    expect(screen.getByRole('button', { name: 'Escuchar la canción' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Tocar$/ })).toBeInTheDocument();
     expect(screen.queryByText(/Abriendo/)).not.toBeInTheDocument();
   });
 
-  it('tocando llega al pasar a tocar', async () => {
+  it('el lienzo llega al pasar a escribir', async () => {
     conTonalidad();
-    useBancoStore.getState().actions.espacio('escribir');
     render(<ComposeScreen />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tocando' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Escribir' }));
 
     expect(
-      await screen.findByRole('button', { name: 'Solo grabar' }, LO_DIFERIDO),
+      await screen.findByRole('button', { name: 'Escuchar la canción' }, LO_DIFERIDO),
     ).toBeInTheDocument();
   });
 
@@ -1139,10 +1225,10 @@ describe('Lo que llega en diferido', () => {
   });
 
   /**
-   * Y en reposo se piden tocando y el ensayo, que son a donde se pasa desde el
-   * lienzo. Con `requestIdleCallback` donde lo hay, y con un plazo donde no.
+   * Y en reposo se piden el lienzo y el ensayo, que son a donde se pasa desde la
+   * toma. Con `requestIdleCallback` donde lo hay, y con un plazo donde no.
    */
-  it('en reposo se piden tocando y el ensayo', () => {
+  it('en reposo se piden el lienzo y el ensayo', () => {
     const pedir = vi.fn((traer: () => void) => {
       traer();
       return 7;
@@ -1314,6 +1400,9 @@ describe('Componer en un telefono', () => {
   it('con tonalidad, ni linea de tonalidad ni bandeja: «Más» en la fila', () => {
     enEstrecho();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    // En Escribir: la toma pliega sus opciones en un `<details>` propio, que no
+    // es del marco (adr/0191).
+    useBancoStore.getState().actions.espacio('escribir');
     const { container } = render(<ComposeScreen />);
 
     expect(container.querySelector('details')).toBeNull();
@@ -1436,6 +1525,7 @@ describe('Componer en un telefono', () => {
    */
   it('sin tonalidad, lo que se ve no se centra en vertical por debajo de lg', () => {
     enEstrecho();
+    useBancoStore.getState().actions.espacio('escribir');
     render(<ComposeScreen />);
 
     const vacio = screen
@@ -1672,6 +1762,7 @@ describe('El arreglo, solo', () => {
     localStorage.clear();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     useBancoStore.setState({ espacio: DEFAULT_BANCO.espacio, repartos: DEFAULT_BANCO.repartos });
+    useBancoStore.getState().actions.espacio('escribir');
   });
 
   it('sin otra área a la vista, su nombre es solo para quien navega por títulos', () => {

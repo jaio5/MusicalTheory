@@ -802,6 +802,50 @@ funk no se juzgue como un blues ni una andaluza como nada
 seguridad, y los corpus que lo medían se han usado para ajustar
 ([adr/0097](./adr/0097-las-salidas-se-juzgan-por-lo-que-encajan.md)).
 
+## Lo que te dice «Lo que has hecho» (`lo-que-hiciste.ts`)
+
+Al acabar una toma, la aplicación dice de cero a tres cosas sobre la canción, con
+palabras de quien no sabe música. No las inventa nadie en el momento: es una lista
+cerrada, y cada frase tiene una regla que la sostiene
+([adr/0192](./adr/0192-la-toma-te-dice-que-hiciste.md)). Lo que dice y por qué:
+
+- **Casa.** La casa es la tónica: el acorde del I (o del i en menor), donde la frase
+  suena terminada. Si acabas en ella, «suena terminado». Se dice «empiezas y acabas»
+  solo cuando también empiezas ahí.
+- **Queda abierto.** Acabar en V o en vii° es acabar en una **semicadencia**: la
+  dominante con **sensible** —la nota a un semitono de la tónica— empuja a volver a
+  casa, y quedarse ahí suena a pregunta. Solo se dice «pide volver» con sensible.
+- **En el aire.** El `v` y el `VII` de la menor natural, y el bVII, son dominantes
+  **sin sensible**: no terminan ni empujan. Se dice que no suena terminado pero
+  tampoco empuja, y no «pide volver».
+- **Casi en casa.** Acabar en vi (o iii) no es «fuera de casa»: comparten dos notas
+  con la tónica y hacen su papel. Es la **relativa como sustituto** de la tónica
+  (ver arriba, «Qué papel hace cada acorde»).
+- **De G a C.** V o vii° seguido de la casa es la **cadencia V–I**, y es lo único
+  de lo que se dice «el paso que más cierra».
+- **Tres papeles.** Si hay reposo (I o vi), algo que se aleja (subdominante) y
+  tensión (V o vii°), están los tres papeles de la armonía tonal. El reposo no es
+  el iii, y la tensión no es la subdominante.
+- **Vaivén y de la tonalidad.** Dos acordes que van y vienen ya son canción; y si
+  todos los acordes son de la tonalidad, «encajan entre sí».
+
+Cada frase enlaza a la unidad que la explica (las cadencias, las funciones, los
+grados), una vez y en otra pestaña. **Lo revisó el agente teórico**: la primera
+versión decía «pide volver» de acordes sin sensible y «fuera de casa» del vi, y
+salían falsas. **No está medido con personas** si se entiende.
+
+### Cómo se deduce la tonalidad de una toma
+
+Quien toca por primera vez no elige tonalidad: sale de lo tocado
+([adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)). Manda
+la fijada, si la hay; si no, con acordes, las tonalidades en las que caben todos y
+entre ellas la que explica el primero, el último y lo que más suena; con un punteo,
+el histograma de notas. Si los acordes no deciden, no hay tonalidad y se dice, y
+solo se fija si la toma ha escrito algo. Un músico puede discutirla: con
+C, G, Am y F en bucle que empieza y acaba en Am salió **A menor**, que es la
+lectura de la relativa y es defendible. Por eso se dice y se puede cambiar. De
+cómo la lee el motor, [AUDIO-PITCH.md](./AUDIO-PITCH.md).
+
 ## Lo que este dominio todavía no hace
 
 - Tensiones por encima de la séptima: novenas, oncenas, trecenas.

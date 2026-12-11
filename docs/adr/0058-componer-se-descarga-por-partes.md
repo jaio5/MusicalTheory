@@ -4,6 +4,8 @@
 
 > **Nota del 8 de octubre de 2026: el reparto se ha invertido.** Desde el [ADR 0109](./0109-lo-que-se-da-por-hecho-al-empezar.md) se entra por `Escribir`, no por `Tocando`, y lo que esta decisión dejaba en el paquete de entrada era justo lo que no se pinta al entrar: quien volvía veía la pantalla vacía, «Abriendo el lienzo…» y el lienzo. Ahora **`ArrangeCanvas` va en el paquete de entrada** y **`TocarParaEscribir` en diferido**, con el ensayo; en reposo y al pasar por los espacios se piden tocando y el ensayo (`app/screens/componer/diferidos.tsx`). Medido con `peso-de-las-rutas.mjs` contra producción: el lienzo está en los scripts del HTML de `/componer` y tocando no. El resto de esta decisión —por qué `lazy` y no `next/dynamic`, del módulo y no del índice, pedir antes de hacer falta— sigue igual.
 
+> **Nota del 11 de diciembre de 2026: vuelve a ser como se escribió.** Desde el [ADR 0190](./0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) se entra otra vez por `Tocando`: **`TocarParaEscribir` va en el paquete de entrada** y **`ArrangeCanvas` en diferido**, con el ensayo; en reposo y al pasar por los espacios se piden el lienzo y el ensayo.
+
 Fecha: 2026-09-30 · Estado: aceptada, con el reparto invertido (nota de arriba) · Revisa lo descartado en [ADR 0045](./0045-un-barril-por-pantalla-no.md)
 
 ## Contexto

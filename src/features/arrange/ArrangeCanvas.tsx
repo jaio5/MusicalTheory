@@ -10,11 +10,11 @@ import {
   findBlock,
   findNote,
   isDoubtful,
+  opcionesParaCorregir,
   type Block,
   type DegreeSymbol,
   type EspecieDeBloque,
   type KeyMode,
-  type Part,
   type PitchClass,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
@@ -29,6 +29,7 @@ import { Vacio } from '@ui/Vacio';
 import { BarraDelLienzo } from './BarraDelLienzo';
 import { ChordEntry } from './ChordEntry';
 import { CorregirAcorde } from '@ui/CorregirAcorde';
+import { dondeEsta } from './donde-esta';
 import { FantasmaDeBloque, FantasmaDeSugerencia } from './Fantasmas';
 import { LoElegido } from './LoElegido';
 import { NotaSiguiente } from './NotaSiguiente';
@@ -146,14 +147,6 @@ function traerLaCancionALaVista(caja: HTMLElement | null): void {
 
 /** Con cuántos compases escritos sale «¿Atascado? Pide ideas» (adr/0153). */
 const COMPASES_PARA_PEDIR_IDEAS = 4;
-
-/** Dónde está un acorde dicho como se busca: «Estrofa, compás 3». */
-function dondeEsta(sitio: { part: Part; index: number }, beatsPerBar: number): string {
-  const inicio = sitio.part.blocks
-    .slice(0, sitio.index)
-    .reduce((suma, block) => suma + block.beats, 0);
-  return `${sitio.part.name}, compás ${Math.floor(inicio / beatsPerBar) + 1}`;
-}
 
 function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: KeyMode }) {
   const bpm = useSessionStore((state) => state.bpm);
@@ -521,7 +514,17 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
           />
 
           <CorregirAcorde
-            enDuda={enDuda}
+            enDuda={
+              enDuda === null
+                ? null
+                : {
+                    id: enDuda.id,
+                    degree: enDuda.degree,
+                    // Lo del motor y, detrás, los de la tonalidad: el bueno puede
+                    // no estar entre lo que el motor consideró.
+                    alternatives: opcionesParaCorregir(mode, enDuda.degree, enDuda.alternatives),
+                  }
+            }
             cuantos={cola.length}
             donde={sitioEnDuda === null ? '' : dondeEsta(sitioEnDuda, beatsPerBar)}
             tonic={tonic}

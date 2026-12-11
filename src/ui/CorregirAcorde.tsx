@@ -39,8 +39,13 @@ export interface CorregirAcordeProps {
   readonly mode: KeyMode;
   /** Cambiarlo por otro de los que el motor consideró. */
   readonly onCorregir: (id: string, degree: DegreeSymbol) => void;
-  /** Darlo por bueno: deja de preguntar y pasa a valer como escrito. */
-  readonly onConfirmar: (id: string) => void;
+  /**
+   * Darlo por bueno: deja de preguntar y pasa a valer como escrito.
+   *
+   * Sin esto no se ofrece: un acorde que no estaba en duda se puede cambiar, pero
+   * no hay nada que confirmar.
+   */
+  readonly onConfirmar?: (id: string) => void;
   /**
    * La pregunta, si no es la de siempre. Revisando lo leído de un audio también
    * se corrige lo que se oyó claro, y ahí «no lo oí claro» sería mentira.
@@ -79,7 +84,11 @@ export function CorregirAcorde({
         )}
       </h3>
       <p className="text-text-muted mt-1">
-        Apunté {resolveDegree(tonic, mode, enDuda.degree).symbol} en {donde}, el recuadrado.
+        {/* «Apunté» solo de lo que se oyó y se dudó: lo que no dudaba puede haberlo
+            escrito la persona a mano, y la aplicación no lo apuntó (adr/0191). Lo
+            que no dudaba es justo lo que no trae «Estaba bien». */}
+        {onConfirmar === undefined ? 'Está' : 'Apunté'}{' '}
+        {resolveDegree(tonic, mode, enDuda.degree).symbol} en {donde}, el recuadrado.
       </p>
       <ul className="mt-2 flex flex-wrap gap-1">
         {enDuda.alternatives.map((otro) => (
@@ -94,17 +103,19 @@ export function CorregirAcorde({
             </button>
           </li>
         ))}
-        <li>
-          {/* Dar por bueno lo que se oyó también es corregir: deja de preguntar y
-              el acorde pasa a valer como escrito. */}
-          <button
-            type="button"
-            onClick={() => onConfirmar(enDuda.id)}
-            className="border-border text-text-muted hover:border-brass-dim hover:text-text min-h-tap inline-flex items-center rounded-md border px-3 text-sm"
-          >
-            Estaba bien
-          </button>
-        </li>
+        {onConfirmar !== undefined && (
+          <li>
+            {/* Dar por bueno lo que se oyó también es corregir: deja de preguntar y
+                el acorde pasa a valer como escrito. */}
+            <button
+              type="button"
+              onClick={() => onConfirmar(enDuda.id)}
+              className="border-border text-text-muted hover:border-brass-dim hover:text-text min-h-tap inline-flex items-center rounded-md border px-3 text-sm"
+            >
+              Estaba bien
+            </button>
+          </li>
+        )}
       </ul>
       {children}
     </section>

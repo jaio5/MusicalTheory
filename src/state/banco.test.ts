@@ -35,14 +35,14 @@ beforeEach(() => {
 });
 
 /**
- * **Se entra por escribir, con solo la canción abierta.** Se entraba por tocar,
- * y lo que se apuntaba lo decidía el reconocedor de acordes, que con una guitarra
- * de verdad duda: la primera canción de alguien no puede empezar por un acorde
- * que no tocó (adr/0109).
+ * **Se entra tocando, con solo la toma a la vista.** Se entraba por escribir
+ * (adr/0109), que pide saber qué es una tonalidad; quien no sabe música se
+ * quedaba en la puerta. Lo que el reconocedor no pille se corrige después
+ * (adr/0190).
  */
-it('se entra por escribir, con solo la canción abierta', () => {
-  expect(DEFAULT_BANCO.espacio).toBe('escribir');
-  expect(DEFAULT_BANCO.repartos.escribir.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
+it('se entra tocando, con solo la toma abierta', () => {
+  expect(DEFAULT_BANCO.espacio).toBe('tocando');
+  expect(DEFAULT_BANCO.repartos.tocando.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
 });
 
 describe('mover un area', () => {
@@ -200,12 +200,12 @@ describe('plegar un area', () => {
    * montó su reparto no quiere volver a montárselo mañana.
    */
   it('se recuerda, como los anchos', () => {
-    // La izquierda, que en `tocando` viene abierta: hace falta saber en qué
-    // tonalidad estás antes de darle al botón.
+    // La izquierda, que en `tocando` viene plegada: la tonalidad sale de lo que
+    // toques, y la rueda se abre a propósito.
     acciones().plegar('izquierda');
 
-    expect(reparto().plegadas).toContain('izquierda');
-    expect(guardado().plegadas).toContain('izquierda');
+    expect(reparto().plegadas).not.toContain('izquierda');
+    expect(guardado().plegadas).not.toContain('izquierda');
   });
 
   it('y volver a pulsar la despliega', () => {
@@ -221,12 +221,12 @@ describe('plegar un area', () => {
 
 /**
  * Cada espacio de trabajo trae **su** reparto, y por eso los tres no enseñan lo
- * mismo: tocando hace falta la rueda; escribiendo y ensayando, solo la canción. Con un reparto único, los tres enseñaban las cinco
+ * mismo. Hoy los cuatro vienen con todo plegado, pero cada uno se recuerda por separado. Con un reparto único, los tres enseñaban las cinco
  * áreas a la vez.
  */
 describe('un reparto por espacio', () => {
   it('cada espacio viene repartido de fabrica a su manera', () => {
-    expect(REPARTOS_DE_FABRICA.tocando.plegadas).toEqual(['derecha', 'camino']);
+    expect(REPARTOS_DE_FABRICA.tocando.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
     expect(REPARTOS_DE_FABRICA.escribir.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
     expect(REPARTOS_DE_FABRICA.ensayar.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
     // Ideas no pinta áreas; su reparto existe para que un atajo no toque el de otro.
