@@ -1132,6 +1132,15 @@ servidor, actualizaciones automáticas de seguridad del sistema
 subida de Node o de Postgres. Hoy `pnpm audit --prod` está limpio; el total deja
 uno de desarrollo sin arreglo publicado (`braces`, por ESLint).
 
+**Un aviso nuevo para todas las peticiones, también las de Dependabot.** El paso
+de la auditoría va el primero, así que cuando se publica un aviso alto contra algo
+que ya estaba instalado falla cualquier rama, aunque no lo toque, y las
+peticiones de Dependabot que lo arreglarían tampoco pasan si no son la del
+paquete avisado. Pasó del 9 al 12 de diciembre de 2026 con `next` 16.3.8,
+`zod` y el `vite` de Sentry. Se sale subiendo eso a mano en una rama propia; si el
+paquete llega por debajo, con un suelo en los `overrides` de
+`pnpm-workspace.yaml`, o en `package.json` si es un par opcional, que no los lee.
+
 **La imagen corre sin privilegios y no puede reescribirse**: el proceso es
 `nextjs`, los ficheros son de root y de solo lectura, y solo `.next/cache` se
 puede escribir. Tiene `HEALTHCHECK`, que pregunta por el icono.

@@ -27,8 +27,10 @@ Decidida por el titular el 24 de noviembre de 2026: **Sentry, en su región de l
   pide el SDK (`src/instrumentation-client.ts`); con él, va en un trozo aparte que se
   pide después de pintar. **El trozo se construye igual**: Turbopack no tira el
   `import()` de la rama muerta, y cada página lleva un cargador de 232 bytes.
-- **`@sentry/nextjs` 11.11.0, fijada**, publicada el 5 de noviembre de 2026, con
-  `next: ^16.0.0-0` en sus dependencias de pares. **Sin `withSentryConfig`**: no se
+- **`@sentry/nextjs` fijada a versión exacta**, con `next: ^16.0.0-0` en sus
+  dependencias de pares. Entró la 11.11.0, del 5 de noviembre de 2026; hoy es la
+  11.26.0, subida el 12 de diciembre porque la vieja arrastraba `vite` y
+  `minimatch` con avisos. **Sin `withSentryConfig`**: no se
   envuelve `next.config.ts` ni se suben mapas de fuente; se arranca en
   `src/instrumentation.ts` (`register` y `onRequestError`) y en
   `src/instrumentation-client.ts`, que son las convenciones de esta versión de Next.

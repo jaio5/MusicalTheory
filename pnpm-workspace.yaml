@@ -24,6 +24,12 @@ allowBuilds:
 # - `brace-expansion`, `js-yaml` y `esbuild` son solo de desarrollo —ESLint y
 #   drizzle-kit— y no llegan a la imagen. Se suben igual para que el aviso de
 #   CI (`pnpm audit --prod`) y el total no se acostumbren al ruido.
+# - `zod` llega por `@anthropic-ai/sdk`, que admite cualquier 4: el suelo evita
+#   el aviso alto sin el salto a la 1.x del SDK, que va aparte.
+# - `minimatch` llega por `@sentry/nextjs` y la 11.26 aún resuelve la vieja; el
+#   rango que pide ya admite la arreglada. `vite` no va aquí: es par opcional de
+#   `@sentry/cloudflare` y resuelve al de Vitest, así que se sube en
+#   `package.json`, donde los pares lo encuentran.
 #
 # `braces` no está: el aviso pide la 3.0.4 y no se ha publicado. Lo trae ESLint,
 # no viaja a producción, y queda contado en docs/adr/0117.
@@ -35,3 +41,5 @@ overrides:
   'brace-expansion@>=4 <6': '^5.0.12'
   'js-yaml@>=4 <5': '^4.3.2'
   'esbuild@<0.24.3': '^0.25.4'
+  'zod@>=4 <4.6.6': '^4.6.6'
+  'minimatch@>=11 <11.0.10': '^11.0.10'

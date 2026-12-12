@@ -201,7 +201,9 @@ describe('loQueHiciste', () => {
               comprobar(mode, [a, b, c, d]);
             }
     }
-  });
+    // Solo tarda unos dos segundos, pero con la tanda entera en paralelo rozaba los
+    // cinco de serie y fallaba según cómo estuviera el equipo.
+  }, 30_000);
 
   it('cada unidad existe y se llama como dice la tabla', () => {
     for (const unidad of [...Object.values(UNIDAD_DE_LO_QUE_HICISTE), LA_DEL_BVII]) {
