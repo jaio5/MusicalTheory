@@ -22,7 +22,13 @@ const sobres: unknown[] = [];
 
 beforeAll(() => {
   Sentry.init({
-    ...opcionesDelServidor('https://clave@o1.ingest.de.sentry.io/2', { NODE_ENV: 'test' }),
+    // Con versión, como en Vercel: es lo que abre la sesión del proceso, que
+    // lleva el usuario del ámbito sin pasar por las cribas. Sin ella este test
+    // pasaba aquí y fallaba en la integración, donde el SDK la saca de `GITHUB_SHA`.
+    ...opcionesDelServidor('https://clave@o1.ingest.de.sentry.io/2', {
+      NODE_ENV: 'test',
+      VERCEL_GIT_COMMIT_SHA: 'una-version',
+    }),
     transport: () => ({
       send: (sobre: unknown) => {
         sobres.push(sobre);

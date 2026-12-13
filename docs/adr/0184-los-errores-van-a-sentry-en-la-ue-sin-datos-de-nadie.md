@@ -41,8 +41,10 @@ Decidida por el titular el 24 de noviembre de 2026: **Sentry, en su región de l
      cabeceras, cuerpos, consultas, lo que entra y sale del modelo y las variables de la
      pila—. Se apaga categoría a categoría.
   2. **Integraciones fuera**: la consola (migas de lo que se escribe en el registro),
-     las variables locales, y en el navegador las sesiones (contar visitas es de la
-     analítica propia), el idioma y el huso, y las trazas.
+     las variables locales, la sesión del proceso en el servidor —lleva el usuario
+     del ámbito y no pasa por las cribas, que solo ven eventos—, y en el navegador
+     las sesiones (contar visitas es de la analítica propia), el idioma y el huso, y
+     las trazas.
   3. **Las cribas, nuestras** (`limpiarEvento`, `limpiarMiga`, `limpiarTramo`), en el
      `beforeSend`, `beforeBreadcrumb` y `beforeSendSpan` de los dos lados: fuera
      `user`; de la petición, solo método y dirección sin consulta; fuera toda clave

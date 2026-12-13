@@ -125,13 +125,14 @@ describe('las opciones', () => {
     ).toMatchObject({ name: 'GET /x' });
   });
 
-  it('quitan la consola y las variables locales de las de serie', () => {
+  it('quitan la consola, las variables locales y la sesión del proceso de las de serie', () => {
     const integraciones = opcionesDelServidor(DSN_UE, {}).integrations as (
       i: { name: string }[],
     ) => { name: string }[];
     const nombres = integraciones([
       { name: 'Console' },
       { name: 'LocalVariablesAsync' },
+      { name: 'ProcessSession' },
       { name: 'Http' },
     ]).map((i) => i.name);
 

@@ -47,6 +47,11 @@ export const INTEGRACIONES_FUERA: ReadonlySet<string> = new Set([
   // Las variables de cada marco de la pila, que se leen con el depurador de Node.
   'LocalVariables',
   'LocalVariablesAsync',
+  // La sesión del proceso, la «salud de la versión». Se abre en cuanto hay
+  // `release` —en Vercel siempre, y el SDK la saca solo de `GITHUB_SHA`— y lleva
+  // en sus atributos el usuario y la IP del ámbito **sin pasar por
+  // `limpiarEvento`**, que solo ve eventos. No se mira nunca, así que fuera.
+  'ProcessSession',
 ]);
 
 /** El DSN del servidor si vale, o nulo. Una variable vacía es una que no está. */
