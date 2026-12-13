@@ -7,7 +7,16 @@
  * cualquier acorde, incluidos los raros que no salen en ningún libro.
  */
 
-import { midiToPitchClass, normalizePitchClass, type PitchClass } from '../music/notes';
+import {
+  midiToPitchClass,
+  noteName,
+  normalizePitchClass,
+  type Accidental,
+  type PitchClass,
+} from '../music/notes';
+import { accidentalForKey } from '../music/circle-of-fifths';
+import type { KeyMode } from '../music/keys';
+import { capoEnSuSitio } from '../music/song';
 import { STANDARD_TUNING, type GuitarString } from './guitar';
 
 export interface Voicing {
@@ -36,6 +45,12 @@ export interface VoicingOptions {
   readonly maxSpan?: number;
   readonly tuning?: readonly GuitarString[];
   readonly limit?: number;
+  /**
+   * El traste del capo. Con él, **los trastes se cuentan desde el capo**: la D
+   * con el capo en el 2 sale `x32010`, la forma de C, que es para lo que se pone
+   * (`sobreElCapo`). Sin capo, cero.
+   */
+  readonly capo?: number;
 }
 
 const DEFAULTS = { maxFret: 12, maxSpan: 4, limit: 4 } as const;
@@ -46,11 +61,20 @@ const DEDOS = 4;
 /**
  * Hasta qué traste se sigue llamando «al aire» a una forma con cuerdas sueltas.
  *
- * Es la primera posición de la mano —un dedo por traste del 1 al 4—, que es donde
- * viven G 320003, C x32010 o Em 022000. Más arriba una cuerda al aire es un
- * adorno de una forma de mástil, no un acorde al aire.
+ * Es donde viven G 320003, C x32010, Em 022000, B7 x21202 o C7 x32310: ninguna
+ * forma al aire de manual pasa del tercer traste. Era el cuarto, la primera
+ * posición entera, y por ahí se colaban B x21402 o C#m x42120 como «al aire»
+ * —el meñique estirado al 4 con una cuerda suelta—, por delante de sus cejillas.
+ * Más arriba una cuerda al aire es un adorno de una forma de mástil.
+ *
+ * **Con una excepción: el cuarto traste con el bajo al aire y la mano en la
+ * segunda posición**, sin estirar —del 2 al 4—. Es Esus2 024400, la de cualquier
+ * libro: con el techo en el tercero dejaba de ser «al aire», pagaba sus tres
+ * cuerdas sueltas como adorno y salía primero 022x02, con una muda en medio. B
+ * x21402 y C#m x42120 siguen fuera porque estiran del 1 al 4, y Bsus4 x24400 o
+ * F#7 xx4320 porque el bajo se pisa: ahí lo de manual es la cejilla.
  */
-const TECHO_DEL_AIRE = 4;
+const TECHO_DEL_AIRE = 3;
 
 /**
  * Cuántas cuerdas tienen que sonar como mínimo. Una quinta se toca con dos o
@@ -65,19 +89,83 @@ function fretPitchClass(string: GuitarString, fret: number): PitchClass {
 }
 
 /**
+ * Los intervalos de un acorde respecto a su fundamental, de menor a mayor: lo
+ * que pide `chordVoicings`.
+ *
+ * Vivía dentro de `features/path/PathPanel.tsx`, y la tablatura de las ideas
+ * necesita lo mismo para digitar los acordes que propone: un feature no importa
+ * de otro, así que sube aquí, al lado de quien lo consume.
+ */
+export function relativeIntervals(chord: {
+  readonly root: PitchClass;
+  readonly notes: readonly PitchClass[];
+}): number[] {
+  return chord.notes.map((note) => (note - chord.root + 12) % 12).sort((a, b) => a - b);
+}
+
+/**
+ * La guitarra que queda con el capo puesto: **cada cuerda al aire suena `capo`
+ * semitonos más aguda**, y el cero es la cuerda que suena sobre el capo.
+ *
+ * Es lo que hace el capo de verdad, y por eso basta para que todo lo demás —el
+ * bajo, el barro en el grave, las cuerdas al aire— se cuente bien sin tocar las
+ * reglas: buscar la D en esta afinación da las formas de C, con los trastes
+ * contados desde el capo, y el barro se mide con lo que suena, que es más agudo.
+ */
+export function sobreElCapo(
+  tuning: readonly GuitarString[],
+  capo: number,
+): readonly GuitarString[] {
+  return capo === 0 ? tuning : tuning.map((cuerda) => ({ ...cuerda, midi: cuerda.midi + capo }));
+}
+
+/**
+ * El cifrado de la forma que coge la mano con el capo: la D con el capo en el 2
+ * se coge con la forma de C. Es el mismo cifrado con la fundamental `capo`
+ * semitonos más abajo; los cifrados de esta aplicación no llevan bajo aparte.
+ *
+ * La alteración la decide quien llama, que sabe la tonalidad: con capo se toca
+ * en la tonalidad que queda debajo —D mayor con capo en el 2 es C mayor—, y las
+ * formas se nombran como en ella. Sin decirla, la del propio cifrado, y si no
+ * lleva, sostenidos: F#m o C#m son como se llaman en cualquier cancionero.
+ */
+export function cifradoDesdeElCapo(cifrado: string, capo: number, alteracion?: Accidental): string {
+  return cifrado.replace(/^([A-G])([#b]?)/, (_, letra: string, signo: string) => {
+    const altura = normalizePitchClass(
+      LETRAS.indexOf(letra) + (signo === '#' ? 1 : signo === 'b' ? -1 : 0) - capo,
+    );
+    return noteName(altura, alteracion ?? (signo === 'b' ? 'flat' : 'sharp'));
+  });
+}
+
+/**
+ * La alteración con que se nombran las formas con capo: la de la tonalidad que
+ * queda debajo de él. D mayor con capo en el 2 se toca con las formas de C
+ * mayor; Eb mayor con capo en el 1, con las de D mayor, y su Ab es la forma de G.
+ */
+export function alteracionBajoElCapo(tonica: PitchClass, modo: KeyMode, capo: number): Accidental {
+  return accidentalForKey(normalizePitchClass(tonica - capo), modo);
+}
+
+/** Cada letra en el semitono que le toca, la C en el 0: de ahí sale la altura. */
+const LETRAS = ['C', '', 'D', '', 'E', 'F', '', 'G', '', 'A', '', 'B'];
+
+/**
  * Busca las formas de tocar un acorde.
  *
  * Reglas que se aplican, y que son las que separan una digitación real de una
  * combinación de notas cualquiera:
  *
- * - Todas las notas del acorde tienen que estar.
+ * - Todas las notas del acorde tienen que estar, menos la quinta justa en una
+ *   cuatríada (`AcordeABuscar`).
  * - La cuerda más grave que suena lleva la fundamental. Las inversiones son
  *   válidas en música, pero no es lo que se busca al aprender un acorde.
  * - La mano abarca cuatro trastes, contando solo lo que se pisa.
  * - Hay cuatro dedos. Si se pisan más cuerdas, el índice hace cejilla en el
  *   traste más bajo, y la cejilla no puede tener debajo una cuerda al aire ni una
  *   muda: la pisaría. Lo que no cabe en cuatro dedos así no se ofrece.
- * - Una cuerda muda en medio de dos que suenan penaliza: se puede, pero cuesta.
+ *
+ * Y de las que quedan, primero la de manual (`scoreVoicing`).
  */
 export function chordVoicings(
   root: PitchClass,
@@ -85,14 +173,19 @@ export function chordVoicings(
   options: VoicingOptions = {},
 ): Voicing[] {
   const {
-    maxFret = DEFAULTS.maxFret,
+    maxFret: techo = DEFAULTS.maxFret,
     maxSpan = DEFAULTS.maxSpan,
-    tuning = STANDARD_TUNING,
+    tuning: afinacion = STANDARD_TUNING,
     limit = DEFAULTS.limit,
   } = options;
+  // Con capo, la búsqueda es la misma sobre la guitarra que deja el capo: más
+  // aguda y con `capo` trastes menos hasta el tope (`sobreElCapo`).
+  const capo = capoEnSuSitio(options.capo);
+  const tuning = sobreElCapo(afinacion, capo);
+  const maxFret = Math.max(0, techo - capo);
 
-  const chordNotes = new Set(intervals.map((interval) => normalizePitchClass(root + interval)));
-  const needed = minimumSounding(chordNotes.size);
+  const acorde = acordeABuscar(root, intervals);
+  const chordNotes = acorde.notas;
   const found = new Map<string, Voicing>();
 
   for (let window = 0; window + maxSpan <= maxFret + 1; window += 1) {
@@ -131,62 +224,14 @@ export function chordVoicings(
   }
 
   function record(frets: readonly (number | null)[]): void {
-    const soundingFrets = frets.filter((fret): fret is number => fret !== null);
-    if (soundingFrets.length < needed) {
-      return;
-    }
-
-    const covered = new Set<PitchClass>();
-    frets.forEach((fret, index) => {
-      if (fret !== null) {
-        covered.add(fretPitchClass(tuning[index]!, fret));
-      }
-    });
-    if (covered.size !== chordNotes.size) {
-      return;
-    }
-
-    const pressed = soundingFrets.filter((fret) => fret > 0);
-    const position = pressed.length === 0 ? 0 : Math.min(...pressed);
-    const top = pressed.length === 0 ? 0 : Math.max(...pressed);
-    /* v8 ignore next 3 -- los trastes salen ya de una ventana de `maxSpan`, asi que nunca se pasan */
-    if (pressed.length > 0 && top - position >= maxSpan) {
-      return;
-    }
-
-    const barre = cejillaQueHaceFalta(frets, pressed, position);
-    if (barre === null) {
-      return;
-    }
-
-    const signature = frets.map((fret) => (fret === null ? 'x' : fret)).join('-');
+    const signature = frets.join();
     if (found.has(signature)) {
       return;
     }
-
-    const open = soundingFrets.filter((fret) => fret === 0).length;
-    const first = frets.findIndex((fret) => fret !== null);
-    const last = frets.length - 1 - [...frets].reverse().findIndex((fret) => fret !== null);
-    const innerMutes = frets.slice(first, last + 1).filter((fret) => fret === null).length;
-    const tumbada = manoTumbada(frets, position);
-
-    found.set(signature, {
-      frets,
-      position,
-      sounding: soundingFrets.length,
-      barre,
-      name: describeVoicing({ position, open, top, barre }),
-      score: scoreVoicing({
-        position,
-        open,
-        innerMutes,
-        tumbada,
-        barre,
-        sounding: soundingFrets.length,
-        span: pressed.length === 0 ? 0 : Math.max(...pressed) - position,
-        chordSize: chordNotes.size,
-      }),
-    });
+    const voicing = valorar(acorde, frets, tuning, maxSpan);
+    if (voicing !== null) {
+      found.set(signature, voicing);
+    }
   }
 
   // Una por nombre. Sin esto, las cuatro mejores son la misma forma con
@@ -205,6 +250,119 @@ export function chordVoicings(
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
+/** Lo que se mira de un acorde en cada forma que se prueba: se calcula una vez. */
+interface AcordeABuscar {
+  readonly root: PitchClass;
+  readonly notas: ReadonlySet<PitchClass>;
+  readonly minimo: number;
+  /**
+   * La quinta, si se puede quitar. En una cuatríada la quinta justa se quita
+   * como en cualquier libro —C7 x32310 no lleva el Sol—, porque no dice si el
+   * acorde es mayor o menor ni qué séptima lleva. Solo ella, y cuesta un poco.
+   */
+  readonly quintaQueSobra: PitchClass | null;
+}
+
+function acordeABuscar(root: PitchClass, intervals: readonly number[]): AcordeABuscar {
+  const notas = new Set(intervals.map((interval) => normalizePitchClass(root + interval)));
+  const quinta = normalizePitchClass(root + 7);
+  return {
+    root,
+    notas,
+    minimo: minimumSounding(notas.size),
+    quintaQueSobra: notas.size >= 4 && notas.has(quinta) ? quinta : null,
+  };
+}
+
+/**
+ * Lo que vale una forma concreta para un acorde, o nulo si no sirve: le faltan
+ * notas, pisa otras, el bajo no es la fundamental o no cabe en una mano.
+ *
+ * Es la cuenta que hace `chordVoicings` con cada combinación que prueba. Suelta
+ * sirve para comparar dos formas que la lista no enseña juntas, porque solo da
+ * una por nombre.
+ */
+export function valorarForma(
+  root: PitchClass,
+  intervals: readonly number[],
+  frets: readonly (number | null)[],
+  options: Pick<VoicingOptions, 'tuning' | 'maxSpan'> = {},
+): Voicing | null {
+  const { maxSpan = DEFAULTS.maxSpan, tuning = STANDARD_TUNING } = options;
+  return valorar(acordeABuscar(root, intervals), frets, tuning, maxSpan);
+}
+
+function valorar(
+  acorde: AcordeABuscar,
+  frets: readonly (number | null)[],
+  tuning: readonly GuitarString[],
+  maxSpan: number,
+): Voicing | null {
+  const soundingFrets = frets.filter((fret): fret is number => fret !== null);
+  if (soundingFrets.length < acorde.minimo) {
+    return null;
+  }
+
+  const notas = frets.flatMap((fret, cuerda) =>
+    fret === null ? [] : [fretPitchClass(tuning[cuerda]!, fret)],
+  );
+  const covered = new Set(notas);
+  if (notas[0] !== acorde.root || notas.some((nota) => !acorde.notas.has(nota))) {
+    return null;
+  }
+  const sinQuinta =
+    acorde.quintaQueSobra !== null &&
+    !covered.has(acorde.quintaQueSobra) &&
+    covered.size === acorde.notas.size - 1;
+  if (covered.size !== acorde.notas.size && !sinQuinta) {
+    return null;
+  }
+
+  const pressed = soundingFrets.filter((fret) => fret > 0);
+  const position = pressed.length === 0 ? 0 : Math.min(...pressed);
+  const top = pressed.length === 0 ? 0 : Math.max(...pressed);
+  if (top - position >= maxSpan) {
+    return null;
+  }
+
+  const barre = cejillaQueHaceFalta(frets, pressed, position);
+  if (barre === null) {
+    return null;
+  }
+
+  const open = soundingFrets.length - pressed.length;
+  const first = frets.findIndex((fret) => fret !== null);
+  const last = frets.length - 1 - [...frets].reverse().findIndex((fret) => fret !== null);
+  const innerMutes = frets.slice(first, last + 1).filter((fret) => fret === null).length;
+  // El cuarto traste, solo con el bajo al aire y la mano sin estirar (`TECHO_DEL_AIRE`).
+  const enSegunda = top === TECHO_DEL_AIRE + 1 && top - position <= 2 && frets[first] === 0;
+  const alAire = open > 0 && (top <= TECHO_DEL_AIRE || enSegunda);
+
+  return {
+    frets,
+    position,
+    sounding: soundingFrets.length,
+    barre,
+    name: describeVoicing({ position, open, top, barre }),
+    score: scoreVoicing({
+      subida: alAire ? 0 : Math.max(0, position - 1),
+      open,
+      alAire,
+      innerMutes,
+      agudasMudas: frets.length - 1 - last,
+      retorcidos: dedosRetorcidos(frets, barre ? position : null),
+      barre,
+      cejillaAMedias: barre && (frets[first] !== position || frets.at(-1) !== position),
+      sounding: soundingFrets.length,
+      span: top - position,
+      chordSize: acorde.notas.size,
+      sinQuinta,
+      barro: barroEnElGrave(frets, tuning),
+      dobladas: colorDoblado(frets, tuning, acorde.root),
+    }),
+  };
+}
+
 /**
  * Si la forma pide cejilla, si no la pide, o si no se puede tocar.
  *
@@ -220,6 +378,34 @@ export function chordVoicings(
  * bajo, no tiene debajo ninguna cuerda al aire ni muda. Con ella, el índice es un
  * dedo y cada cuerda más arriba es otro.
  */
+/** Las cuerdas, por su índice de la sexta a la primera, que se pisan en un traste. */
+function cuerdasEnElTraste(frets: readonly (number | null)[], traste: number): number[] {
+  return frets.flatMap((fret, cuerda) => (fret === traste ? [cuerda] : []));
+}
+
+/** Dónde va la cejilla: en qué traste y de qué cuerda a qué cuerda, contando desde la sexta. */
+export interface Cejilla {
+  readonly traste: number;
+  readonly desde: number;
+  readonly hasta: number;
+}
+
+/**
+ * La cejilla de una forma, para dibujarla, o nulo si no la lleva.
+ *
+ * El nombre decía «2.ª posición con cejilla» y el diagrama pintaba un punto por
+ * cuerda, como si cada una llevara su dedo: 022453 se veía con seis dedos para
+ * cuatro que hay. La barra va de la primera a la última cuerda que se pisan en el
+ * traste de la cejilla, que es lo que tapa el índice tumbado.
+ */
+export function cejillaDe(voicing: Pick<Voicing, 'frets' | 'position' | 'barre'>): Cejilla | null {
+  if (!voicing.barre) {
+    return null;
+  }
+  const enElTraste = cuerdasEnElTraste(voicing.frets, voicing.position);
+  return { traste: voicing.position, desde: enElTraste[0]!, hasta: enElTraste.at(-1)! };
+}
+
 function cejillaQueHaceFalta(
   frets: readonly (number | null)[],
   pressed: readonly number[],
@@ -229,7 +415,7 @@ function cejillaQueHaceFalta(
     return false;
   }
 
-  const enElTraste = frets.flatMap((fret, cuerda) => (fret === position ? [cuerda] : []));
+  const enElTraste = cuerdasEnElTraste(frets, position);
   if (enElTraste.length < 2) {
     return null;
   }
@@ -244,53 +430,152 @@ function cejillaQueHaceFalta(
 }
 
 /**
- * Cuánto hay que tumbar la mano para pisar dos cuerdas del traste más bajo por
- * encima de otras que tienen que sonar al aire.
+ * Cuántas cuerdas obligan a retorcer los dedos.
  *
- * El traste más bajo es el del índice, el de la cejilla. Dos yemas en él llegan a
- * dos cuerdas pegadas o con una en medio —A7 x02020, la tercera al aire entre
- * las dos—. Más separadas, el índice querría tumbarse como en una cejilla, y
- * entonces las del medio no suenan. Es lo que hacía que F saliera primero como
- * 10321x, «al aire», y Bm como x20402: se pueden escribir, y casi nadie las coge.
- * Solo en el traste más bajo: en G 320003 las dos del 3 están lejos, pero entre
- * ellas está el índice en el 2 y cada una lleva su dedo.
+ * Una cuerda pisada dos o más trastes por encima de una que tiene a cada lado
+ * hace pasar un dedo por encima de otro: Bm x20402, con el La en el 4 entre el
+ * Si y el Fa# del 2, o F 10321x, con el 3 entre dos del 1. Y al revés, una
+ * pisada dos trastes por debajo de las de ambos lados deja el índice en medio de
+ * una mano abierta: Cm x31013, Gm 310033. Con un traste de diferencia no cuesta
+ * —D xx0232, G 320003 se cogen así—, y lo que tapa la cejilla no cuenta: el
+ * índice tumbado no estorba a nadie.
  *
- * Cuenta las cuerdas de más entre cada par, pasadas las dos que caben.
+ * Sustituye a la regla que contaba dos yemas lejanas en el traste más bajo con
+ * cuerdas al aire en medio: acertaba con Bm y F, pero hundía Gmaj7 320002, que
+ * lleva el 2 en la quinta y en la primera y nada que retorcer.
  */
-function manoTumbada(frets: readonly (number | null)[], position: number): number {
-  const enElTraste = frets.flatMap((fret, cuerda) =>
-    position > 0 && fret === position ? [cuerda] : [],
+function dedosRetorcidos(frets: readonly (number | null)[], cejilla: number | null): number {
+  const pisadas = frets.filter(
+    (fret): fret is number => fret !== null && fret > 0 && fret !== cejilla,
   );
-
-  let exceso = 0;
-  for (let i = 1; i < enElTraste.length; i += 1) {
-    const desde = enElTraste[i - 1]!;
-    const hasta = enElTraste[i]!;
-    if (frets.slice(desde + 1, hasta).some((fret) => fret === 0)) {
-      exceso += Math.max(0, hasta - desde - 2);
+  let retorcidos = 0;
+  for (let medio = 1; medio < pisadas.length - 1; medio += 1) {
+    const aqui = pisadas[medio]!;
+    const antes = pisadas.slice(0, medio);
+    const despues = pisadas.slice(medio + 1);
+    const lejos = (lado: number[], signo: number) =>
+      lado.some((fret) => signo * (aqui - fret) >= 2);
+    if ((lejos(antes, 1) && lejos(despues, 1)) || (lejos(antes, -1) && lejos(despues, -1))) {
+      retorcidos += 1;
     }
   }
-  return exceso;
-}
-
-interface VoicingShape {
-  readonly position: number;
-  readonly open: number;
-  readonly innerMutes: number;
-  readonly tumbada: number;
-  readonly barre: boolean;
-  readonly sounding: number;
-  readonly span: number;
-  readonly chordSize: number;
+  return retorcidos;
 }
 
 /**
- * Lo que hace que una digitación sea la que uno toca de verdad.
+ * La nota más grave que admite cada intervalo sin sonar a barro, en MIDI.
  *
- * Manda la posición: un acorde en primera posición con cuerdas al aire es el
- * que se aprende y el que se usa, aunque más arriba del mástil existan diez
- * formas más. Después van las cuerdas al aire, y restan el estiramiento, las
- * mudas en medio, la mano tumbada sobre cuerdas al aire y la cejilla.
+ * Es la tabla de límites graves de cualquier tratado de arreglos: una tercera
+ * mayor por debajo del Si bemol 2 ya no se distingue, una segunda menor no baja
+ * del Mi 3. La quinta y la octava no tienen límite en una guitarra.
+ */
+const LIMITE_GRAVE: Readonly<Record<number, number>> = {
+  1: 52,
+  2: 51,
+  3: 48,
+  4: 46,
+  5: 46,
+  6: 47,
+  8: 43,
+  9: 41,
+  10: 41,
+  11: 41,
+};
+
+/**
+ * Cuántos semitones bajan las dos notas más graves por debajo de su límite.
+ *
+ * Por eso las formas de manual ponen encima del bajo la quinta o la octava: E
+ * 022100, A x02220, Esus4 022200. Esus4 002200 o Asus4 x00230 tienen las mismas
+ * notas con la cuarta pegada al bajo, y nadie las enseña. Cuenta cuánto se pasa y
+ * no solo si se pasa: G 320003 baja tres semitones y sigue siendo la G de
+ * todos; Fmaj7 102210, cinco, y deja paso a xx3210.
+ */
+function barroEnElGrave(
+  frets: readonly (number | null)[],
+  tuning: readonly GuitarString[],
+): number {
+  const [bajo, segunda] = frets.flatMap((fret, cuerda) =>
+    fret === null ? [] : [tuning[cuerda]!.midi + fret],
+  );
+  const limite = LIMITE_GRAVE[segunda! - bajo!];
+  return limite === undefined ? 0 : Math.max(0, limite - bajo!);
+}
+
+/**
+ * Cuántas notas de color están dobladas: todo lo que no es la fundamental ni la
+ * quinta.
+ *
+ * Doblar el color lo engorda y le quita voz a lo demás. Desempata dos formas en
+ * la misma cejilla: Bbsus4 x13341 dobla la fundamental y la quinta, x11341 la
+ * cuarta, y la de manual es la primera.
+ */
+function colorDoblado(
+  frets: readonly (number | null)[],
+  tuning: readonly GuitarString[],
+  root: PitchClass,
+): number {
+  const veces = new Map<PitchClass, number>();
+  frets.forEach((fret, cuerda) => {
+    if (fret !== null) {
+      const nota = fretPitchClass(tuning[cuerda]!, fret);
+      veces.set(nota, (veces.get(nota) ?? 0) + 1);
+    }
+  });
+  let dobladas = 0;
+  for (const [nota, cuantas] of veces) {
+    const intervalo = normalizePitchClass(nota - root);
+    if (intervalo !== 0 && intervalo !== 7) {
+      dobladas += cuantas - 1;
+    }
+  }
+  return dobladas;
+}
+
+interface VoicingShape {
+  /** Los trastes que la mano sube por encima de la primera posición; cero al aire. */
+  readonly subida: number;
+  readonly open: number;
+  /** Si es una forma al aire (`TECHO_DEL_AIRE`); si no, sus cuerdas sueltas estorban. */
+  readonly alAire: boolean;
+  readonly innerMutes: number;
+  /** Cuerdas mudas por encima de la última que suena. */
+  readonly agudasMudas: number;
+  readonly retorcidos: number;
+  readonly barre: boolean;
+  /** Una cejilla que no va del bajo a la primera cuerda. */
+  readonly cejillaAMedias: boolean;
+  readonly sounding: number;
+  readonly span: number;
+  readonly chordSize: number;
+  readonly sinQuinta: boolean;
+  readonly barro: number;
+  readonly dobladas: number;
+}
+
+/**
+ * Lo que hace que una digitación sea la que uno toca de verdad: la de manual.
+ *
+ * Un profesor enseña dos familias. Las **formas al aire** de la primera
+ * posición —C, A, G, E, D y sus variantes, B7 x21202, C7 x32310—, y donde no las
+ * hay, **las cejillas en forma de E y de A**: el índice tumbado del bajo a la
+ * primera, con la mano de E o de A encima (F 133211, Bm x24432, C#m x46654).
+ * Nada de eso está en una tabla: sale de premiar lo que tienen en común y de
+ * cobrar lo que tienen las formas raras.
+ *
+ * - **Al aire** la mano no se mueve de la primera posición, así que no paga el
+ *   traste en el que pisa: G 320003 no está «más arriba» que C x32010. Fuera de
+ *   ella, cada traste que sube cuesta poco: la cejilla en el 6 es tan de manual
+ *   como la del 1, y solo tiene que perder frente a la misma forma más abajo.
+ * - Una **cuerda al aire fuera de la primera posición** estorba: C7 x35350 o
+ *   C#7 x43404 mezclan una mano de mástil con una cuerda suelta.
+ * - **Las mudas** cuestan: en medio hay que apagarla con otro dedo, y arriba,
+ *   rasgueando, suena si no se apaga. Las formas de manual suenan del bajo a la
+ *   primera; por eso Bm es x24432 y no x2443x. En una quinta no: se toca con dos
+ *   o tres cuerdas.
+ * - **La cejilla a medias** cuesta: la de manual va del bajo a la primera.
+ * - Restan los dedos retorcidos, el estiramiento, la cejilla un poco, el barro en
+ *   el grave, el color doblado y la quinta quitada.
  *
  * Cuántas cuerdas suenan no es «cuantas más mejor»: una tríada abierta suena a
  * seis cuerdas, pero una quinta se toca con dos o tres. Por eso se compara con
@@ -298,16 +583,22 @@ interface VoicingShape {
  */
 function scoreVoicing(shape: VoicingShape): number {
   const ideal = shape.chordSize >= 3 ? 6 : 3;
+  const mudasArriba = shape.chordSize >= 3 ? shape.agudasMudas : 0;
 
   return (
     20 -
-    shape.position * 2.2 +
-    shape.open * 1.6 -
-    shape.innerMutes * 3 -
-    shape.tumbada * 2.5 -
+    shape.subida * 0.5 +
+    (shape.alAire ? shape.open * 0.6 : -shape.open * 2) -
+    shape.innerMutes * 4 -
+    mudasArriba * 3 -
+    shape.retorcidos * 3 -
     shape.span * 0.8 -
-    Math.abs(shape.sounding - ideal) * 0.7 -
-    (shape.barre ? 0.8 : 0)
+    Math.abs(shape.sounding - ideal) * 0.5 -
+    (shape.barre ? 0.5 : 0) -
+    (shape.cejillaAMedias ? 3 : 0) -
+    shape.barro * 0.7 -
+    shape.dobladas * 0.5 -
+    (shape.sinQuinta ? 1 : 0)
   );
 }
 
@@ -341,7 +632,7 @@ export function describeVoicing(forma: {
  * cualquier cancionero. **Con uno de dos cifras se separan**: «x8710108» no se
  * sabe si es 10-10-8 o 1-0-1-0-8, y es justo la que hay que leer bien.
  */
-export function voicingToText(voicing: Voicing): string {
+export function voicingToText(voicing: Pick<Voicing, 'frets'>): string {
   const marcas = voicing.frets.map((fret) => (fret === null ? 'x' : String(fret)));
   const separar = voicing.frets.some((fret) => fret !== null && fret >= 10);
   return marcas.join(separar ? '-' : '');

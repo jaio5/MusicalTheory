@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS } from '@core/billing';
 import { AccountProvider } from '@state/account';
+import { usePasoQueEscucha } from '@state/micro-de-la-unidad';
+import { useSessionStore } from '@state/session-store';
 
 import { AppShell } from './AppShell';
 
@@ -15,6 +18,26 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {} }),
   usePathname: () => ruta(),
 }));
+
+/**
+ * El `Link` de Next, con lo que se le pide de precarga a la vista: en jsdom no
+ * precarga nada, y lo que se prueba es cuándo se le pide.
+ */
+vi.mock('next/link', async () => {
+  const { forwardRef } = await import('react');
+  return {
+    default: forwardRef<HTMLAnchorElement, Record<string, unknown>>(function Enlace(
+      { href, prefetch, children, ...resto },
+      ref,
+    ) {
+      return (
+        <a ref={ref} href={String(href)} data-precarga={String(prefetch)} {...resto}>
+          {children as React.ReactNode}
+        </a>
+      );
+    }),
+  };
+});
 
 vi.mock('next-auth/react', () => ({
   signIn: vi.fn(),
@@ -40,19 +63,44 @@ vi.mock('next-auth/react', () => ({
  * espectro en el afinador sería gastar batería por gusto.
  */
 
-function pintar(pathname = '/aprender') {
+function pintar(pathname = '/aprender', contenido: ReactNode = <p>El contenido</p>) {
   ruta.mockReturnValue(pathname);
   return render(
     <AccountProvider account={ANONYMOUS} accounts={false}>
-      <AppShell>
-        <p>El contenido</p>
-      </AppShell>
+      <AppShell>{contenido}</AppShell>
     </AccountProvider>,
   );
 }
 
 beforeEach(() => {
   localStorage.clear();
+  useSessionStore.getState().actions.setListening('idle');
+});
+
+/**
+ * Las pantallas se generan en cada petición y Next no las precarga solas: cada
+ * clic en la barra esperaba al servidor. Se precargan al ir a pulsarlas, no al
+ * verse, que con la barra siempre a la vista era descargar las cuatro.
+ */
+describe('la precarga de las pantallas', () => {
+  it('no precarga al verse, sino al ir a pulsar: puntero, dedo o foco', () => {
+    pintar('/afinar');
+    const abajo = within(screen.getByRole('navigation', { name: 'Pantallas, abajo' }));
+    const enlaces = ['Aprender', 'Profesor', 'Componer'].map((nombre) =>
+      abajo.getByRole('link', { name: nombre }),
+    );
+    expect(enlaces.map((enlace) => enlace.dataset['precarga'])).toEqual([
+      'false',
+      'false',
+      'false',
+    ]);
+
+    fireEvent.pointerEnter(enlaces[0]!);
+    fireEvent.touchStart(enlaces[1]!);
+    fireEvent.focus(enlaces[2]!);
+
+    expect(enlaces.map((enlace) => enlace.dataset['precarga'])).toEqual(['true', 'true', 'true']);
+  });
 });
 
 describe('el marco', () => {
@@ -63,7 +111,7 @@ describe('el marco', () => {
   });
 
   it('tiene el boton de escuchar, el tema y la vuelta a la portada', () => {
-    pintar();
+    pintar('/componer');
 
     expect(screen.getByRole('button', { name: /Escuchar la guitarra/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cambiar al tema/ })).toBeInTheDocument();
@@ -79,7 +127,7 @@ describe('el marco', () => {
    * letra del navegador al doble—, la barra envuelve en vez de recortar.
    */
   it('a 390 deja sitio al boton de la cuenta, y si no cabe envuelve', () => {
-    pintar();
+    pintar('/componer');
 
     const nombre = screen.getByText('Caos ordenado');
     const marca = nombre.closest('a')!;
@@ -103,6 +151,81 @@ describe('el marco', () => {
  * la barra lleva la pastilla dentro**, y lo pregunta a la pastilla y no a un
  * estado copiado.
  */
+/**
+ * **El micro, solo donde se escucha** (adr/0147): componer, afinar y las
+ * unidades que se tocan. En el resto era un botón que encendía algo que nadie iba
+ * a usar.
+ */
+describe('el micro en la barra', () => {
+  const micro = () => screen.queryByRole('button', { name: /Escuchar la guitarra/ });
+
+  it.each(['/componer', '/afinar'])('sale en %s', (donde) => {
+    pintar(donde);
+    expect(micro()).toBeInTheDocument();
+  });
+
+  /** Lo que pinta un paso de tocar o de cantar en pantalla. */
+  function PasoQueEscucha() {
+    usePasoQueEscucha(true);
+    return <p>Toca estas cuatro notas</p>;
+  }
+
+  // La barra no sabe qué paso hay —sería traerse el temario—: lo dice el paso al
+  // pintarse (adr/0161).
+  it('en una lección, solo en el paso que escucha', () => {
+    const { unmount } = pintar('/aprender/e1-escala', <PasoQueEscucha />);
+    expect(micro()).toBeInTheDocument();
+    unmount();
+
+    pintar('/aprender/e1-escala', <p>Pon en orden las notas</p>);
+    expect(micro()).not.toBeInTheDocument();
+  });
+
+  it('un paso que se va no lo deja en otra pantalla', () => {
+    pintar('/aprender', <PasoQueEscucha />);
+    expect(micro()).not.toBeInTheDocument();
+  });
+
+  // Las de oído suenan, pero se contestan pulsando: no abren el micro.
+  it.each([
+    '/aprender',
+    '/aprender/e1-grados',
+    '/aprender/e1-oido-ritmo',
+    '/aprender/no-existe',
+    '/aprender/repaso',
+    '/aprender/practica',
+    '/aprender/simulacro',
+    '/profesor',
+    '/planes',
+    '/cuenta',
+    '/privacidad',
+  ])('no sale en %s', (donde) => {
+    pintar(donde);
+    expect(micro()).not.toBeInTheDocument();
+  });
+
+  /**
+   * El micro es uno y sobrevive a navegar (adr/0079): abierto en componer y
+   * con la vista en los planes, sigue escuchando, y tiene que poder cerrarse.
+   */
+  it.each(['listening', 'requesting'] as const)(
+    'mientras está %s, sale en cualquier pantalla',
+    (estado) => {
+      useSessionStore.getState().actions.setListening(estado);
+      pintar('/planes');
+      expect(
+        screen.getByRole('button', { name: /dejar de escuchar|escuchar la guitarra/i }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  // Que es una versión de prueba se dice en el pie de la portada y en la cuenta.
+  it('y la barra ya no dice que es una versión de prueba', () => {
+    pintar('/componer');
+    expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
+  });
+});
+
 describe('la barra con el micro abierto', () => {
   it('el nombre de la marca se calla mientras hay pastilla, y se sigue leyendo', () => {
     pintar('/componer');
@@ -113,6 +236,19 @@ describe('la barra con el micro abierto', () => {
     expect(nombre).toHaveClass('@max-[67rem]:group-has-data-lectura/barra:sr-only');
     // Callado a la vista: el enlace sigue llamándose así para quien no ve.
     expect(screen.getByRole('link', { name: 'Caos ordenado' })).toBeInTheDocument();
+  });
+
+  /**
+   * Con el nombre callado queda el muñeco, de 32 px, y el enlace medía eso: la
+   * auditoría de componer lo daba en 32 × 44 en cada estado del teléfono.
+   */
+  it('callado el nombre, el muñeco sigue siendo una diana de dedo', () => {
+    pintar('/componer');
+
+    expect(screen.getByRole('link', { name: 'Caos ordenado' })).toHaveClass(
+      'min-h-tap',
+      'min-w-tap',
+    );
   });
 });
 

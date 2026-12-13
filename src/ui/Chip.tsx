@@ -64,9 +64,13 @@ export type ChipSize = 'normal' | 'compacto' | 'grande';
 // la letra de leer y un relleno que la sube a 58 px, porque es lo único que hay
 // que pulsar en su pantalla y se pulsa desde un metro. Va aquí y no en un
 // `text-base` de `className`, que perdía contra el `text-sm` de la pieza.
+//
+// **Los 13 del compacto, en `rem`.** Iban en píxeles y eran la única letra de la
+// pieza que no crecía con la del navegador: al 200 %, la normal pasaba a 28 y la
+// compacta se quedaba en 13 (WCAG 1.4.4).
 const TAMANOS: Record<ChipSize, string> = {
   normal: 'px-3.5 text-sm',
-  compacto: 'px-3 text-[13px]',
+  compacto: 'px-3 text-[0.8125rem]',
   grande: 'px-3 py-4 text-base',
 };
 
@@ -81,6 +85,7 @@ export function Chip({
   className = '',
   ariaLabel,
   tamano = 'normal',
+  popoverTarget,
 }: {
   readonly children: ReactNode;
   readonly onClick: () => void;
@@ -111,6 +116,11 @@ export function Chip({
    * tenga que pasar `text-xs` ni `text-base` en `className`.
    */
   readonly tamano?: ChipSize;
+  /**
+   * El `popover` que abre, desde una fila que se desplaza (adr/0065). El
+   * navegador le pone al botón su estado de abierto, así que no lleva `pressed`.
+   */
+  readonly popoverTarget?: string;
 }) {
   // Cuando la respuesta ya está corregida manda el color de la corrección, no el
   // de estar marcada: una opción elegida y fallada es roja, no de latón. La marca
@@ -127,6 +137,7 @@ export function Chip({
       title={atajo === undefined ? title : `${title ?? ariaLabel ?? ''} · ${atajo}`.trim()}
       aria-keyshortcuts={atajo}
       aria-label={ariaLabel}
+      popoverTarget={popoverTarget}
       // **Lo corregido no se apaga.** Al contestar, las opciones se desactivan y
       // el `disabled:opacity-40` las dejaba todas al cuarenta por ciento: la
       // acertada en verde y la fallada en rojo son justo lo que hay que leer

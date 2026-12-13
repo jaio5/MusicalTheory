@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { aiError, type AiErrorCode } from '@core/ai-errors';
 
+import type * as RateLimitDb from './rate-limit-db';
+
 /**
  * Las puertas de la IA, probadas de verdad.
  *
@@ -24,10 +26,25 @@ const modelAvailable = vi.fn(() => true);
 
 vi.mock('./entitlements', () => ({ spendAi: (...args: unknown[]) => spendAi(...args) }));
 vi.mock('./ask-model', () => ({ modelAvailable: () => modelAvailable() }));
+const mandaCorreo = vi.fn(() => true);
+vi.mock('./mail', () => ({ mailer: () => ({ sends: mandaCorreo() }) }));
+// El de verdad, envuelto para ver con qué clave cuenta.
+vi.mock('./rate-limit-db', async (original) => {
+  const real = await original<typeof RateLimitDb>();
+  return { ...real, limitRequest: vi.fn(real.limitRequest) };
+});
 
-const { abrirPuertaDeIa, fraseDelTope, frenarPorCuenta, frenarPorDireccion, LIMITE_POR_DIRECCION } =
-  await import('./ai-gate');
-const { SlidingWindowRateLimiter } = await import('./rate-limit');
+const {
+  abrirPuertaDeIa,
+  exigirCorreoConfirmado,
+  exigirPlan,
+  fraseDelTope,
+  frenarPorCuenta,
+  frenarPorDireccion,
+  LIMITE_POR_DIRECCION,
+} = await import('./ai-gate');
+const { claveDeCuenta, SlidingWindowRateLimiter } = await import('./rate-limit');
+const { limitRequest } = await import('./rate-limit-db');
 
 const MENSAJES: Readonly<Record<AiErrorCode, string>> = {
   invalid_request: 'no vale',
@@ -35,6 +52,7 @@ const MENSAJES: Readonly<Record<AiErrorCode, string>> = {
   model_unavailable: 'no hay modelo',
   unparseable_response: 'no encaja',
   account_required: 'hace falta cuenta',
+  email_unverified: 'confirma el correo',
   plan_required: 'no entra en tu plan',
   quota_exhausted: 'se acabó',
 };
@@ -45,7 +63,7 @@ const CUENTA = { plan: 'gratis', aiModel: 'claude-opus-5' } as never;
 
 function puerta() {
   return {
-    feature: 'versiones',
+    feature: 'salidas',
     error,
     loQueEs: 'Las salidas de lo que tocas',
     plural: true,
@@ -65,6 +83,68 @@ beforeEach(() => {
   spendAi.mockReset();
   modelAvailable.mockReset();
   modelAvailable.mockReturnValue(true);
+  mandaCorreo.mockReturnValue(true);
+});
+
+/**
+ * **El correo confirmado**, antes de leer el cuerpo y antes de gastar nada: una
+ * dirección inventada eran quince llamadas al modelo pagadas.
+ */
+describe('la puerta del correo', () => {
+  it('confirmado, pasa', () => {
+    expect(exigirCorreoConfirmado(puerta(), { account: { correo: 'confirmado' } as never })).toBe(
+      null,
+    );
+  });
+
+  it('por confirmar, 403 con su código, para que la pantalla ofrezca mandarlo otra vez', async () => {
+    const res = exigirCorreoConfirmado(puerta(), { account: { correo: 'por-confirmar' } as never });
+    const { status, code, message } = await leer(res);
+
+    expect(status).toBe(403);
+    expect(code).toBe('email_unverified');
+    expect(message).toContain('las salidas de lo que tocas');
+    expect(message).toContain('pide otro');
+  });
+
+  it('sin decirlo, tampoco pasa: ausente no es confirmado', async () => {
+    const { status } = await leer(exigirCorreoConfirmado(puerta(), { account: {} as never }));
+
+    expect(status).toBe(403);
+  });
+
+  it('sin correo en esta copia, 503 que lo dice, y no un botón que no manda nada', async () => {
+    mandaCorreo.mockReturnValue(false);
+    const { status, code, message } = await leer(
+      exigirCorreoConfirmado(puerta(), { account: { correo: 'sin-envio' } as never }),
+    );
+
+    expect(status).toBe(503);
+    expect(code).toBe('model_unavailable');
+    expect(message).toContain('no manda correo');
+    expect(message).toContain('no están disponibles');
+  });
+
+  it('en singular, con su verbo', async () => {
+    mandaCorreo.mockReturnValue(false);
+    const { message } = await leer(
+      exigirCorreoConfirmado(
+        { ...puerta(), loQueEs: 'El profesor', plural: false },
+        { account: {} as never },
+      ),
+    );
+
+    expect(message).toContain('el profesor no está disponible');
+  });
+
+  it('y si la cuenta dice que no está confirmado, la puerta del cupo contesta lo mismo', async () => {
+    spendAi.mockResolvedValue({ kind: 'sin-verificar', account: CUENTA });
+
+    const { status, code } = await leer(await abrirPuertaDeIa(puerta()));
+
+    expect(status).toBe(403);
+    expect(code).toBe('email_unverified');
+  });
 });
 
 describe('la puerta del cupo', () => {
@@ -87,7 +167,7 @@ describe('la puerta del cupo', () => {
 
     await abrirPuertaDeIa(puerta(), sesion);
 
-    expect(spendAi).toHaveBeenCalledWith('versiones', sesion);
+    expect(spendAi).toHaveBeenCalledWith('salidas', sesion);
   });
 
   /**
@@ -256,6 +336,61 @@ describe('la puerta del cupo', () => {
  * las peticiones comparten dirección, y diez anónimas seguidas dejaban sin IA a
  * todas las cuentas a la vez.
  */
+/**
+ * **Una ruta que sabe contestar con el dominio solo** (adr/0151): sin cupo o con el
+ * techo de gasto, la puerta no contesta el error; lo devuelve con su motivo para
+ * que la ruta conteste con el dominio. Lo demás, igual.
+ */
+describe('la puerta, para quien sabe contestar con el dominio', () => {
+  const conDominio = { conDominio: true } as const;
+
+  it('sin cupo, la puerta cerrada al modelo con el 429 que habría dado', async () => {
+    spendAi.mockResolvedValue({ kind: 'cupo', account: CUENTA, scope: 'dia' });
+
+    const cerrada = (await abrirPuertaDeIa(puerta(), null, conDominio)) as {
+      sinModelo: string;
+      respuesta: Response;
+    };
+
+    expect(cerrada.sinModelo).toBe('sin-cupo');
+    expect(cerrada.respuesta.status).toBe(429);
+  });
+
+  it('con el techo de gasto, también, con su motivo', async () => {
+    spendAi.mockResolvedValue({
+      kind: 'tope-global',
+      account: CUENTA,
+      quien: 'todos',
+      cuando: 'dia',
+    });
+
+    const cerrada = (await abrirPuertaDeIa(puerta(), null, conDominio)) as { sinModelo: string };
+
+    expect(cerrada.sinModelo).toBe('tope');
+  });
+
+  it('sin plan, sin contador o con la puerta abierta, lo de siempre', async () => {
+    spendAi.mockResolvedValue({ kind: 'plan', account: CUENTA, needed: null });
+    expect((await leer(await abrirPuertaDeIa(puerta(), null, conDominio))).status).toBe(402);
+
+    spendAi.mockResolvedValue({ kind: 'sin-contador', account: CUENTA });
+    expect((await leer(await abrirPuertaDeIa(puerta(), null, conDominio))).status).toBe(503);
+
+    spendAi.mockResolvedValue({ kind: 'ok', account: CUENTA, leftMonth: 3, reserva: null });
+    expect(await abrirPuertaDeIa(puerta(), null, conDominio)).toEqual({ reserva: null });
+  });
+
+  it('el plan se comprueba sin gastar nada', async () => {
+    expect(exigirPlan(puerta(), { plan: 'medio', aiModel: 'claude-opus-5' } as never)).toBeNull();
+
+    const { status, code, message } = await leer(exigirPlan(puerta(), CUENTA));
+    expect(status).toBe(402);
+    expect(code).toBe('plan_required');
+    expect(message).toContain('Medio');
+    expect(spendAi).not.toHaveBeenCalled();
+  });
+});
+
 describe('la puerta de la frecuencia, por cuenta', () => {
   it('deja pasar las primeras y frena después, con cuánto esperar', async () => {
     const limiter = new SlidingWindowRateLimiter();
@@ -286,6 +421,14 @@ describe('la puerta de la frecuencia, por cuenta', () => {
     expect(await frenarPorCuenta('cuenta-a', limiter, error, 70_000)).toBeNull();
   });
 
+  it('cuenta con la clave de los topes por cuenta, la que busca «Descargar mis datos»', async () => {
+    await frenarPorCuenta('cuenta-c', new SlidingWindowRateLimiter(), error, 1000);
+
+    expect(vi.mocked(limitRequest)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key: claveDeCuenta('ia', 'cuenta-c') }),
+    );
+  });
+
   it('cada cuenta lleva la suya, aunque vengan de la misma dirección', async () => {
     const limiter = new SlidingWindowRateLimiter();
     for (let i = 0; i < 12; i += 1) {
@@ -298,7 +441,7 @@ describe('la puerta de la frecuencia, por cuenta', () => {
 
 describe('la capa barata de la dirección', () => {
   const desde = (ip: string) =>
-    new Request('http://x/api/versiones', { method: 'POST', headers: { 'x-forwarded-for': ip } });
+    new Request('http://x/api/salidas', { method: 'POST', headers: { 'x-forwarded-for': ip } });
 
   it('es más ancha que la de la cuenta, y frena pasado su tope', async () => {
     let frenadas = 0;

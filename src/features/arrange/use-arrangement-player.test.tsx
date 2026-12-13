@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { writtenBlock, type Arrangement, type ScheduledStep } from '@core/music';
 import type { ProgressionPlayer } from '@audio/progression-player';
+
+import { useSessionStore } from '@state/session-store';
 
 import { useArrangementPlayer } from './use-arrangement-player';
 
@@ -63,7 +65,7 @@ describe('Escuchar el montaje', () => {
     const { vista } = montar();
 
     expect(vista.result.current.playing).toBe(false);
-    expect(vista.result.current.currentBlockId).toBeNull();
+    expect(vista.result.current.cabezal.valor).toBeNull();
   });
 
   // Sin tonalidad no hay acordes que resolver, así que no hay nada que sonar.
@@ -91,7 +93,7 @@ describe('Escuchar el montaje', () => {
 
     expect(vista.result.current.playing).toBe(true);
     expect(vista.result.current.playingPartId).toBeNull();
-    expect(vista.result.current.currentBlockId).toBe('a');
+    expect(vista.result.current.cabezal.valor).toBe('a');
     expect(player.pasos.length).toBeGreaterThan(0);
   });
 
@@ -101,7 +103,7 @@ describe('Escuchar el montaje', () => {
     act(() => vista.result.current.toggle('estribillo'));
 
     expect(vista.result.current.playingPartId).toBe('estribillo');
-    expect(vista.result.current.currentBlockId).toBe('c');
+    expect(vista.result.current.cabezal.valor).toBe('c');
   });
 
   /**
@@ -153,7 +155,7 @@ describe('Escuchar el montaje', () => {
     act(() => vista.result.current.toggle(null));
 
     expect(vista.result.current.playing).toBe(true);
-    expect(vista.result.current.currentBlockId).toBeNull();
+    expect(vista.result.current.cabezal.valor).toBeNull();
   });
 
   it('el bloque encendido sigue a los pasos', () => {
@@ -162,7 +164,7 @@ describe('Escuchar el montaje', () => {
 
     act(() => player.avisar?.(1));
 
-    expect(vista.result.current.currentBlockId).toBe('b');
+    expect(vista.result.current.cabezal.valor).toBe('b');
   });
 
   /**
@@ -181,12 +183,12 @@ describe('Escuchar el montaje', () => {
     };
     const { player, vista } = montar(conPunteo);
     act(() => vista.result.current.toggle(null));
-    const antes = vista.result.current.currentBlockId;
+    const antes = vista.result.current.cabezal.valor;
 
     const paso = player.pasos.findIndex((_, i) => i > 0);
     act(() => player.avisar?.(paso));
 
-    expect(vista.result.current.currentBlockId).not.toBeNull();
+    expect(vista.result.current.cabezal.valor).not.toBeNull();
     expect(typeof antes).toBe('string');
   });
 
@@ -196,29 +198,65 @@ describe('Escuchar el montaje', () => {
   it('un paso fuera de la lista deja el bloque como estaba', () => {
     const { player, vista } = montar();
     act(() => vista.result.current.toggle('estrofa'));
-    const antes = vista.result.current.currentBlockId;
+    const antes = vista.result.current.cabezal.valor;
 
     act(() => player.avisar?.(999));
 
-    expect(vista.result.current.currentBlockId).toBe(antes);
+    expect(vista.result.current.cabezal.valor).toBe(antes);
+  });
+
+  /**
+   * El reloj de la raya (adr/0193): cada paso lo vuelve a anclar con su pulso, y
+   * sabe dónde empieza cada parte para que la raya vaya a la que suena.
+   */
+  it('cada paso ancla el reloj en su pulso, con las partes que suenan', () => {
+    const { player, vista } = montar();
+    act(() => vista.result.current.toggle(null));
+    expect(vista.result.current.reloj.valor).toBeNull();
+
+    act(() => player.avisar?.(2));
+
+    const paso = vista.result.current.reloj.valor!;
+    expect(paso.pulso).toBe(8);
+    expect(paso.msPorPulso).toBe(600);
+    expect(paso.tramos).toEqual([
+      { partId: 'estrofa', desde: 0, pulsos: 8 },
+      { partId: 'estribillo', desde: 8, pulsos: 8 },
+    ]);
+  });
+
+  it('un paso fuera de la lista no mueve el reloj', () => {
+    const { player, vista } = montar();
+    act(() => vista.result.current.toggle(null));
+    act(() => player.avisar?.(1));
+    const antes = vista.result.current.reloj.valor;
+
+    act(() => player.avisar?.(999));
+
+    expect(vista.result.current.reloj.valor).toBe(antes);
   });
 
   it('al terminar se apaga todo', () => {
     const { player, vista } = montar();
     act(() => vista.result.current.toggle(null));
+    act(() => player.avisar?.(0));
 
     act(() => player.avisar?.(null));
 
     expect(vista.result.current.playing).toBe(false);
     expect(vista.result.current.playingPartId).toBeNull();
-    expect(vista.result.current.currentBlockId).toBeNull();
+    expect(vista.result.current.cabezal.valor).toBeNull();
+    expect(vista.result.current.reloj.valor).toBeNull();
   });
 
   it('y se puede cortar desde fuera', () => {
     const { player, vista } = montar();
     act(() => vista.result.current.toggle(null));
+    act(() => player.avisar?.(0));
 
     act(() => vista.result.current.stop());
+
+    expect(vista.result.current.reloj.valor).toBeNull();
 
     expect(vista.result.current.playing).toBe(false);
     expect(player.parado).toBeGreaterThan(0);
@@ -234,5 +272,53 @@ describe('Escuchar el montaje', () => {
     act(() => vista.result.current.toggle(null));
 
     expect(vista.result.current.playing).toBe(true);
+  });
+});
+
+describe('con la banda', () => {
+  afterEach(() => {
+    useSessionStore.setState({
+      banda: { encendida: false, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+  });
+
+  it('apagada, suena lo de siempre: sin bateria ni bajo', () => {
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+
+    expect(player.pasos.some((paso) => paso.instrumento === 'bateria')).toBe(false);
+  });
+
+  it('encendida, toca debajo con el estilo de la cancion', () => {
+    useSessionStore.setState({
+      styleId: 'reggae',
+      beatsPerBar: 4,
+      banda: { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+
+    const instrumentos = new Set(player.pasos.map((paso) => paso.instrumento));
+    expect(instrumentos).toEqual(new Set(['bateria', 'bajo', 'acordes']));
+    // El reggae calla en el uno: el primer acorde entra en el contratiempo.
+    const primerAcorde = player.pasos.find((paso) => paso.instrumento === 'acordes')!;
+    expect(primerAcorde.startMs).toBeCloseTo(300, 5);
+  });
+
+  it('el cabezal sigue encendiendo el bloque que suena', () => {
+    useSessionStore.setState({
+      banda: { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+    const delSegundo = player.pasos.findIndex(
+      (paso) => paso.instrumento === 'acordes' && paso.startMs >= 2400,
+    );
+    act(() => player.avisar?.(delSegundo));
+
+    expect(vista.result.current.cabezal.valor).toBe('b');
   });
 });

@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { noteName, type PitchClass } from '@core/music';
 
-import { chordsOfRecording, confianzaDelTramo } from './offline-chords';
+import {
+  chordsOfRecording,
+  confianzaDelTramo,
+  costesDeCambiar,
+  elegirLaSecuencia,
+  ESPECIES_DEL_DIFERIDO,
+  estadosDe,
+  pegarSubconjuntos,
+} from './offline-chords';
 
 const SAMPLE_RATE = 48_000;
 
@@ -125,6 +133,17 @@ describe('analizar una grabación entera', () => {
   });
 });
 
+describe('lo que dura menos que el mínimo', () => {
+  it('no se escribe', () => {
+    const acordes = chordsOfRecording(rasguear(Am, 2.5), {
+      sampleRate: SAMPLE_RATE,
+      minFrames: 1000,
+    });
+
+    expect(acordes).toEqual([]);
+  });
+});
+
 describe('la tonalidad ayuda a decidir', () => {
   /**
    * Lo que el motor en vivo no puede hacer: elegir la secuencia entera sabiendo
@@ -235,5 +254,184 @@ describe('qué ventanas cuentan para la confianza de un tramo', () => {
       score: 0,
       margin: 0,
     });
+  });
+});
+
+/**
+ * El pegado de un acorde leído a ratos con una nota de más o de menos, con los
+ * acordes escritos a mano: con audio no se elige qué ventana pierde la tercera.
+ */
+describe('pegar un acorde que se lee a ratos con otra cifra', () => {
+  const acorde = (root: number, notes: readonly number[], at: number, score = 0.9) => ({
+    root: root as PitchClass,
+    notes: notes as PitchClass[],
+    at,
+    score,
+    margin: score / 10,
+  });
+  const cifras = (acordes: readonly { root: PitchClass; notes: readonly PitchClass[] }[]) =>
+    acordes.map((a) => `${noteName(a.root, 'sharp')}:${a.notes.join(',')}`);
+
+  it('C# y C#5 son el mismo acorde, y queda la cifra que más dura', () => {
+    // C# 4 s, C#5 1 s, C# 3 s: el C# suma 7 y gana.
+    const pegados = pegarSubconjuntos(
+      [
+        acorde(1, [1, 5, 8], 0, 0.9),
+        acorde(1, [1, 8], 4000, 0.8),
+        acorde(1, [1, 5, 8], 5000, 0.85),
+      ],
+      8000,
+    );
+
+    expect(cifras(pegados)).toEqual(['C#:1,5,8']);
+    // Empieza donde el primero y lleva la duda de la última vez que sonó el C#.
+    expect(pegados[0]).toMatchObject({ at: 0, score: 0.85 });
+    expect(pegados[0]!.margin).toBeCloseTo(0.085);
+  });
+
+  it('C y Cmaj7 también, y si el Cmaj7 dura más se escribe Cmaj7', () => {
+    const pegados = pegarSubconjuntos(
+      [acorde(0, [0, 4, 7], 0), acorde(0, [0, 4, 7, 11], 1000)],
+      6000,
+    );
+
+    expect(cifras(pegados)).toEqual(['C:0,4,7,11']);
+    expect(pegados[0]!.at).toBe(0);
+  });
+
+  it('C y Am no: comparten dos notas, pero es un cambio de acorde', () => {
+    const pegados = pegarSubconjuntos([acorde(0, [0, 4, 7], 0), acorde(9, [9, 0, 4], 2000)], 4000);
+
+    expect(cifras(pegados)).toEqual(['C:0,4,7', 'A:9,0,4']);
+  });
+
+  it('ni dos con la misma fundamental si ninguno cabe en el otro', () => {
+    // C y Csus4: el Mi de uno no está en el otro.
+    const pegados = pegarSubconjuntos([acorde(0, [0, 4, 7], 0), acorde(0, [0, 5, 7], 2000)], 4000);
+
+    expect(cifras(pegados)).toHaveLength(2);
+  });
+
+  it('en un empate de tiempo gana la cifra con más notas, que dice más', () => {
+    const pegados = pegarSubconjuntos([acorde(7, [7, 2], 0), acorde(7, [7, 11, 2], 2000)], 4000);
+
+    expect(cifras(pegados)).toEqual(['G:7,11,2']);
+  });
+
+  it('solo pega vecinos: lo de después de otro acorde empieza grupo nuevo', () => {
+    const pegados = pegarSubconjuntos(
+      [acorde(0, [0, 4, 7], 0), acorde(9, [9, 0, 4], 2000), acorde(0, [0, 7], 4000)],
+      6000,
+    );
+
+    expect(cifras(pegados)).toEqual(['C:0,4,7', 'A:9,0,4', 'C:0,7']);
+  });
+
+  it('sin acordes no hay nada que pegar', () => {
+    expect(pegarSubconjuntos([], 1000)).toEqual([]);
+  });
+});
+
+/**
+ * La secuencia se elige entre todos los acordes a la vez, con lo que se parece
+ * cada ventana a cada uno: el Viterbi de manual, probado con parecidos escritos a
+ * mano porque con audio no se elige qué ventana tiembla.
+ */
+describe('elegir la secuencia entre todos los acordes', () => {
+  // Tres estados y «ninguno», con el coste de cambiar de serie.
+  const estados = [
+    { root: 0 as PitchClass, notes: [0, 4, 7] as PitchClass[] },
+    { root: 9 as PitchClass, notes: [9, 0, 4] as PitchClass[] },
+    { root: 7 as PitchClass, notes: [7, 11, 2] as PitchClass[] },
+  ];
+  const costes = costesDeCambiar(estados, undefined);
+  const ventana = (...parecidos: number[]) => Float64Array.from(parecidos);
+
+  it('una ventana que tiembla no parte un acorde', () => {
+    // La tercera ventana se parece un pelo más a La menor: sigue siendo Do.
+    const elegidos = elegirLaSecuencia(
+      [
+        ventana(0.95, 0.8, 0.5, 0.7),
+        ventana(0.95, 0.8, 0.5, 0.7),
+        ventana(0.85, 0.88, 0.5, 0.7),
+        ventana(0.95, 0.8, 0.5, 0.7),
+      ],
+      costes,
+    );
+
+    expect(elegidos).toEqual([0, 0, 0, 0]);
+  });
+
+  it('un cambio que se sostiene sí entra', () => {
+    const elegidos = elegirLaSecuencia(
+      [
+        ventana(0.95, 0.8, 0.5, 0.7),
+        ventana(0.95, 0.8, 0.5, 0.7),
+        ventana(0.5, 0.6, 0.95, 0.7),
+        ventana(0.5, 0.6, 0.95, 0.7),
+        ventana(0.5, 0.6, 0.95, 0.7),
+      ],
+      costes,
+    );
+
+    expect(elegidos).toEqual([0, 0, 2, 2, 2]);
+  });
+
+  it('lo que no se parece a nada se queda sin acorde, y el silencio corta', () => {
+    const elegidos = elegirLaSecuencia(
+      [
+        ventana(0.95, 0.8, 0.5, 0.7),
+        null,
+        ventana(0.3, 0.2, 0.1, 0.7),
+        ventana(0.3, 0.2, 0.1, 0.7),
+      ],
+      costes,
+    );
+
+    expect(elegidos).toEqual([0, -1, -1, -1]);
+  });
+
+  it('cambiar cuesta lo mismo de cualquiera a cualquiera, y quedarse nada', () => {
+    const n = estados.length + 1;
+    for (let de = 0; de < n; de += 1) {
+      for (let a = 0; a < n; a += 1) {
+        expect(costes[de * n + a]).toBe(de === a ? 0 : 0.3);
+      }
+    }
+  });
+
+  /**
+   * Con la tonalidad, el grafo del dominio abarata los cambios que conoce y
+   * encarece los que no; lo que no es de la tonalidad, y «ninguno», ni una cosa
+   * ni la otra.
+   */
+  it('con tonalidad, el grafo del dominio pesa en lo que cuesta cambiar', () => {
+    const enDo = [
+      { root: 0 as PitchClass, notes: [0, 4, 7] as PitchClass[] }, // I
+      { root: 7 as PitchClass, notes: [7, 11, 2] as PitchClass[] }, // V
+      { root: 2 as PitchClass, notes: [2, 5, 9] as PitchClass[] }, // ii
+      { root: 4 as PitchClass, notes: [4, 7, 11] as PitchClass[] }, // iii
+      { root: 0 as PitchClass, notes: [0, 7] as PitchClass[] }, // sin tríada, sin grado
+    ];
+    const conTono = costesDeCambiar(enDo, { tonic: 0 as PitchClass, mode: 'major' });
+    const n = enDo.length + 1;
+    const coste = (de: number, a: number) => conTono[de * n + a]!;
+
+    // I → V, que el grafo conoce: menos de lo de serie.
+    expect(coste(0, 1)).toBeLessThan(0.3);
+    // ii → iii, que no conoce: más.
+    expect(coste(2, 3)).toBeGreaterThan(0.3);
+    // Hacia lo que no tiene grado —una quinta sola—, y desde «ninguno», lo de serie.
+    expect(coste(0, 4)).toBeCloseTo(0.3);
+    expect(coste(n - 1, 0)).toBeCloseTo(0.3);
+  });
+
+  it('los estados son las doce fundamentales por cada especie del diferido', () => {
+    const todos = estadosDe(ESPECIES_DEL_DIFERIDO);
+
+    expect(todos).toHaveLength(12 * ESPECIES_DEL_DIFERIDO.length);
+    expect(todos[0]).toEqual({ root: 0, notes: [0, 4, 7] });
+    // Sin la sexta: `C6` y `Am7` son las mismas notas, y el diferido no la busca.
+    expect(ESPECIES_DEL_DIFERIDO).not.toContain('6');
   });
 });

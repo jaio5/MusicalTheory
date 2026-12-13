@@ -89,6 +89,37 @@ describe('Las cabeceras de seguridad', () => {
   });
 });
 
+/**
+ * Sentry es lo único de fuera, y solo con DSN (adr/0184): el navegador le manda
+ * los fallos, y sin su origen en `connect-src` la política los tiraría.
+ */
+describe('con Sentry', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const conectar = () =>
+    (respuestaDe().get('Content-Security-Policy') ?? '')
+      .split(';')
+      .map((d) => d.trim())
+      .find((d) => d.startsWith('connect-src'));
+
+  it('sin DSN, a ningún sitio más que a sí misma', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
+    expect(conectar()).toBe("connect-src 'self'");
+  });
+
+  it('con DSN, a su origen y solo a ese: sin la clave ni el proyecto', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'https://clavepublica@o12.ingest.de.sentry.io/345');
+    expect(conectar()).toBe("connect-src 'self' https://o12.ingest.de.sentry.io");
+  });
+
+  it('un DSN que no vale no abre nada', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'http://clave@o12.ingest.de.sentry.io/345');
+    expect(conectar()).toBe("connect-src 'self'");
+  });
+});
+
 describe('en desarrollo', () => {
   /**
    * `next dev` compila con `eval`, así que sin este hueco la consola se llena de
@@ -165,5 +196,73 @@ describe('subir a https lo que se cuele en http', () => {
     vi.stubEnv('APP_URL', undefined);
 
     expect(llegaPorHttps(new NextRequest('http://app:3000/'))).toBe(false);
+  });
+});
+
+/**
+ * **Lo que mueve dinero o borra, solo desde aquí.** Pagar, cancelar, desistir y
+ * borrar la cuenta van por `POST`/`DELETE` con la cookie de sesión; el proxy
+ * rechaza las que vienen de otro sitio antes de que lleguen a la ruta.
+ */
+describe('Las peticiones de otro sitio', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function pedir(
+    metodo: string,
+    cabeceras: Record<string, string>,
+    ruta = '/api/suscripcion',
+  ): Response {
+    return proxy(
+      new NextRequest(`https://caos.test${ruta}`, { method: metodo, headers: cabeceras }),
+    );
+  }
+
+  it('una de otro sitio, o de otro subdominio, no pasa', async () => {
+    const fuera = pedir('POST', { 'sec-fetch-site': 'cross-site' });
+    expect(fuera.status).toBe(403);
+    expect(((await fuera.json()) as { error: { code: string } }).error.code).toBe('otro-sitio');
+    expect(pedir('DELETE', { 'sec-fetch-site': 'same-site' }, '/api/cuenta').status).toBe(403);
+  });
+
+  it('un Origin ajeno, o el nulo de un marco aislado, no pasa', () => {
+    expect(pedir('POST', { origin: 'https://malo.example' }, '/api/plan').status).toBe(403);
+    expect(pedir('POST', { origin: 'null' }).status).toBe(403);
+  });
+
+  it('desde aquí sí: por la petición, el Host, el proxy de delante o APP_URL', () => {
+    expect(
+      pedir('POST', { 'sec-fetch-site': 'same-origin', origin: 'https://caos.test' }).status,
+    ).not.toBe(403);
+    // Detrás de un nginx que no reenvía `Host`, la petición llega a otra parte.
+    expect(
+      pedir('POST', {
+        origin: 'https://caos.example.es',
+        'x-forwarded-host': 'caos.example.es, interno',
+      }).status,
+    ).not.toBe(403);
+    vi.stubEnv('APP_URL', 'https://publica.example.es');
+    expect(pedir('POST', { origin: 'https://publica.example.es' }).status).not.toBe(403);
+  });
+
+  it('sin Origin ni Sec-Fetch-Site pasa: es el webhook de Stripe, con su firma', () => {
+    expect(pedir('POST', {}, '/api/pago/webhook').status).not.toBe(403);
+  });
+
+  /**
+   * **La ruta, como la leería quien enruta.** Con `next start` una ruta codificada
+   * —`/%61pi/plan`— no llega a `/api/plan` (medido: 404), pero lo que haya delante
+   * en Vercel no se ha comprobado, y mirar la ruta decodificada cuesta una línea.
+   */
+  it('una ruta de la API escrita de otra forma tampoco pasa', () => {
+    for (const ruta of ['/%61pi/plan', '/api%2Fplan', '//api/plan', '/API/plan', '/api/%zz']) {
+      expect(pedir('POST', { 'sec-fetch-site': 'cross-site' }, ruta).status, ruta).toBe(403);
+    }
+  });
+
+  it('leer, o lo que no es de la API, no se mira', () => {
+    expect(pedir('GET', { 'sec-fetch-site': 'cross-site' }).status).not.toBe(403);
+    expect(pedir('POST', { 'sec-fetch-site': 'cross-site' }, '/cuenta').status).not.toBe(403);
   });
 });

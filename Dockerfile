@@ -22,7 +22,15 @@ RUN corepack enable
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # La clave no se copia ni se necesita para compilar: se lee en cada petición.
-RUN pnpm build
+#
+# La excepción es el DSN de Sentry del navegador: Next lo escribe en el JS al
+# construir, y en el servidor ya no sirve de nada (adr/0184). Se pasa con
+# `--build-arg NEXT_PUBLIC_SENTRY_DSN=…`; sin él queda vacío y el SDK del
+# navegador no se carga. Va solo en el entorno de `pnpm build`, no en un `ENV`:
+# así no se queda en las capas siguientes. No es un secreto —es público por
+# diseño, viaja en el JS—, y por eso puede ir como argumento.
+ARG NEXT_PUBLIC_SENTRY_DSN=""
+RUN NEXT_PUBLIC_SENTRY_DSN="$NEXT_PUBLIC_SENTRY_DSN" pnpm build
 # Next copia el `.env` que encuentre a `.next/standalone/`. Aquí no hay ninguno
 # —`.dockerignore` no lo deja entrar—, y esta línea es para que siga sin haberlo
 # aunque alguien toque ese fichero: la imagen se sube a un registro.

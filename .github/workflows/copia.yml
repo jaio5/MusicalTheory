@@ -1,0 +1,104 @@
+# La copia diaria de la base, cifrada y a un almacén donde no se puede borrar.
+#
+# Volca la base de producción con el rol que solo lee (`caos_copias`), la restaura
+# en un Postgres de este mismo trabajo para saber que se restaura, la cifra con age
+# para la clave pública del titular y la sube a Backblaze B2, en la UE, a un bucket
+# con Object Lock. Todo lo hace `scripts/copia.sh`, que es el mismo guion que se
+# ensaya en casa con `pnpm copia --sin-subir` (docs/adr/0185, y los pasos para
+# ponerlo en marcha en docs/DESPLIEGUE.md, «Copias de la base»).
+#
+# **La clave privada no pasa nunca por aquí.** Lo que se restaura de prueba es el
+# volcado en claro antes de cifrarlo, dentro de la máquina de este trabajo, que
+# GitHub tira al acabar. Descifrar una copia ya subida es la restauración de prueba
+# mensual, en el equipo del titular (`pnpm copia:restaurar`).
+#
+# **Si falla, GitHub avisa por correo** a quien tocó por última vez la línea del
+# `cron`. Y si nadie toca el repositorio en sesenta días, GitHub **apaga solo** los
+# flujos programados de un repositorio público, sin fallo y sin correo: por eso la
+# restauración mensual mira también la fecha de la última copia.
+name: Copia de la base
+
+on:
+  schedule:
+    # A las 03:17 UTC, las 4 o las 5 en Madrid: la hora de menos uso. El minuto 17
+    # y no el 0 porque en punto es cuando GitHub va más cargado y más retrasa.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+# Leer el código, y nada más: ni escribir en el repositorio, ni paquetes, ni
+# identidades. Las claves de la base y del almacén llegan como secretos del
+# entorno `copias`, no por permisos del token.
+permissions:
+  contents: read
+
+# Dos a la vez abrirían dos volcados contra la misma base y subirían dos copias:
+# la segunda espera a que acabe la primera, no la cancela.
+concurrency:
+  group: copia-de-la-base
+  cancel-in-progress: false
+
+jobs:
+  copia:
+    # La programada solo corre cuando hay base que copiar: hasta publicar, sin
+    # `COPIAS_ACTIVAS=si` fallaría cada noche por falta de secretos y se acabaría
+    # ignorando el correo, que es lo peor que le puede pasar a una alarma. A mano
+    # corre siempre, para probarla.
+    if: github.event_name == 'workflow_dispatch' || vars.COPIAS_ACTIVAS == 'si'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Los secretos viven en este entorno, que solo se abre desde `main`: un flujo
+    # lanzado desde otra rama no los ve (docs/DESPLIEGUE.md).
+    environment: copias
+
+    # Donde se restaura de prueba. La misma imagen que `compose.yml`, por su
+    # huella, y la misma que corre `pg_dump`: la versión del cliente es la de la
+    # base. Dependabot no mira las imágenes de un flujo; que no se separe de la de
+    # `compose.yml` lo vigila `src/app/copias.test.ts`.
+    services:
+      comprobacion:
+        image: postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+        env:
+          POSTGRES_PASSWORD: solo-para-comprobar-la-copia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+
+    env:
+      COPIAS_PG_IMAGEN: postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+      # age, por su versión y por la huella del fichero publicado. Dependabot
+      # tampoco lo sube: al cambiar de versión, las dos líneas a la vez, con la
+      # huella que da la página de la versión en GitHub.
+      AGE_VERSION: v1.3.2
+      AGE_SHA256: cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: age, por su versión y su huella
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/age.tar.gz" \
+            "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "${AGE_SHA256}  $RUNNER_TEMP/age.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP/bin" --strip-components=1 age/age
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Las claves entran como variables de entorno y el guion no las escribe en
+      # ningún sitio; lo que sale al registro son nombres de fichero y cuántas
+      # tablas, nunca filas ni cifras de una tabla, que el registro es público.
+      - name: Volcar, restaurar de prueba, cifrar y subir
+        env:
+          COPIAS_DATABASE_URL: ${{ secrets.COPIAS_DATABASE_URL }}
+          COPIAS_S3_CLAVE_ID: ${{ secrets.COPIAS_S3_CLAVE_ID }}
+          COPIAS_S3_CLAVE: ${{ secrets.COPIAS_S3_CLAVE }}
+          COPIAS_S3_ENDPOINT: ${{ vars.COPIAS_S3_ENDPOINT }}
+          COPIAS_S3_BUCKET: ${{ vars.COPIAS_S3_BUCKET }}
+          COPIAS_AGE_DESTINATARIOS: ${{ vars.COPIAS_AGE_DESTINATARIOS }}
+          COPIAS_COMPROBAR_URL: postgres://postgres:solo-para-comprobar-la-copia@localhost:5432/postgres
+        run: bash scripts/copia.sh

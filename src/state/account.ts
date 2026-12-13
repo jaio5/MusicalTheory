@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, createElement, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 
 import {
@@ -9,13 +17,16 @@ import {
   isSignedIn,
   planOf,
   type Account,
+  type EstadoDelCorreo,
   type Periodo,
   type PlanId,
+  VERSION_DE_LAS_CONDICIONES,
 } from '@core/billing';
 
 import { DEMASIADOS_INTENTOS } from '@core/auth-errors';
 
 import { apiErrorFrom, apiErrorOf } from './api-error';
+import { ponerElDuenoDelLienzo } from './dueno-del-lienzo';
 
 /**
  * La cuenta, para el navegador.
@@ -78,13 +89,20 @@ export function AccountProvider({
 
   // Si el servidor vuelve a pintar con otra cuenta —al entrar, al salir, al
   // cambiar de plan— gana la del servidor. Se compara durante el render, que es
-  // lo que React recomienda para esto, igual que hace LearnPanel al cambiar de
+  // lo que React recomienda para esto, igual que hacía el ejercicio de tocar al cambiar de
   // escala.
   const [tracked, setTracked] = useState(account);
   if (tracked !== account) {
     setTracked(account);
     setCurrent(account);
   }
+
+  // De quién es el lienzo de componer, que se guarda en este navegador y uno por
+  // quien mira: sin esto, quien sale de su cuenta deja su canción a la vista del
+  // siguiente. En un efecto y no al pintar porque cambia lo que hay en otro almacén.
+  useEffect(() => {
+    ponerElDuenoDelLienzo(current.email);
+  }, [current.email]);
 
   const refresh = useCallback(async () => {
     try {
@@ -149,7 +167,19 @@ function readAccount(raw: unknown): Account {
     aiModel: typeof model === 'string' && model !== '' ? model : DEFAULT_AI_MODEL,
     aiLeftToday: asCount(record['aiLeftToday']),
     aiLeftMonth: asCount(record['aiLeftMonth']),
+    ...asEstadoDelCorreo(record['correo']),
   };
+}
+
+const ESTADOS_DEL_CORREO: readonly EstadoDelCorreo[] = ['confirmado', 'por-confirmar', 'sin-envio'];
+
+/**
+ * El estado del correo, si llega uno que se conoce. Si no, ninguno: ausente es
+ * «no se sabe», y no se da por confirmado lo que no dice serlo.
+ */
+function asEstadoDelCorreo(value: unknown): { correo?: EstadoDelCorreo } {
+  const estado = ESTADOS_DEL_CORREO.find((conocido) => conocido === value);
+  return estado === undefined ? {} : { correo: estado };
 }
 
 /** Un contador que llega del servidor, o nulo si no viene o no es un número. */
@@ -296,13 +326,30 @@ export async function updateAccount(changes: {
 }
 
 /**
+ * Lo que se le debe a quien se acaba de borrar y se le devolverá a mano
+ * (adr/0183): `centimos` en euros si el servidor lo sabe entero, y nulo si no.
+ */
+export interface DevolucionAMano {
+  readonly centimos: number | null;
+}
+
+export type DeleteResult =
+  | { readonly ok: true; readonly devolucionAMano: DevolucionAMano | null }
+  | { readonly ok: false; readonly message: string };
+
+/**
  * Borra la cuenta. Pide la contraseña, y no tiene vuelta atrás.
  *
  * No cierra la sesión: eso lo hace quien llama, porque la cookie sigue firmada y
  * viva. Sin cerrarla, quien acaba de borrarse se queda con una sesión que apunta
  * a una fila que ya no existe y todo parece roto en vez de parecer cerrado.
+ *
+ * **Y dice si la devolución ha pasado a hacerse a mano**: la cuenta se ha borrado
+ * igualmente, y quien se va tiene que saber que se le debe y que nadie se ha
+ * olvidado. Una cifra que no sea un entero positivo no se cree: sin cifra se dice
+ * igual, y una mal leída diría que se le debe otra cosa.
  */
-export async function deleteAccount(password: string): Promise<ProfileResult> {
+export async function deleteAccount(password: string): Promise<DeleteResult> {
   try {
     const response = await pedir('/api/cuenta', 'DELETE', { password });
 
@@ -312,9 +359,71 @@ export async function deleteAccount(password: string): Promise<ProfileResult> {
         message: (await apiErrorFrom(response, 'No hemos podido borrar la cuenta.')).message,
       };
     }
-    return { ok: true };
+    return { ok: true, devolucionAMano: await laDevolucionAMano(response) };
   } catch {
     return { ok: false, message: 'No hemos podido borrar la cuenta. Vuelve a intentarlo.' };
+  }
+}
+
+/** Lo que dice de la devolución la respuesta de borrar, o nulo si no dice nada. */
+async function laDevolucionAMano(response: Response): Promise<DevolucionAMano | null> {
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+  if (body === null || body['devolucionAMano'] !== true) {
+    return null;
+  }
+  const centimos = body['centimosAMano'];
+  return {
+    centimos:
+      typeof centimos === 'number' && Number.isSafeInteger(centimos) && centimos > 0
+        ? centimos
+        : null,
+  };
+}
+
+/** Salga bien o mal, con la frase que hay que leer. */
+export interface ResultadoConFrase {
+  readonly ok: boolean;
+  readonly message: string;
+}
+
+/**
+ * Pide que manden otra vez el enlace para confirmar el correo.
+ *
+ * Devuelve la frase del servidor en los dos casos —mandado, o por qué no— porque
+ * quien pulsa necesita leer qué ha pasado, y el servidor es quien sabe si esta
+ * copia manda correo y cuántos lleva pedidos.
+ */
+export async function mandarOtraVezLaConfirmacion(): Promise<ResultadoConFrase> {
+  const fallo = 'No hemos podido pedir el enlace. Vuelve a intentarlo en un minuto.';
+  try {
+    const response = await fetch('/api/cuenta/verificar', { method: 'POST' });
+    if (!response.ok) {
+      return { ok: false, message: (await apiErrorFrom(response, fallo)).message };
+    }
+    const body = (await response.json()) as { message?: unknown };
+    return {
+      ok: true,
+      message: typeof body.message === 'string' ? body.message : 'Te hemos mandado otro enlace.',
+    };
+  } catch {
+    return { ok: false, message: fallo };
+  }
+}
+
+/**
+ * Gasta el vale del enlace y deja el correo confirmado. No hace falta haber
+ * entrado: el enlace se abre donde esté el buzón.
+ */
+export async function confirmarElCorreo(vale: string): Promise<ProfileResult> {
+  const fallo = 'No hemos podido confirmar el correo.';
+  try {
+    const response = await pedir('/api/cuenta/verificar', 'PUT', { vale });
+    if (!response.ok) {
+      return { ok: false, message: (await apiErrorFrom(response, fallo)).message };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: `${fallo} Comprueba la conexión.` };
   }
 }
 
@@ -350,13 +459,22 @@ export type ChangePlanResult =
  * escrita ahora cuesta cuatro líneas y evita tocar esta función entonces.
  *
  * El periodo elige el precio, al mes o al año (adr/0106); el plan es el mismo.
+ *
+ * Un plan de pago va con lo que se ha declarado en la ventana de pago —que empiece
+ * ya y la mayoría de edad— y la versión de las condiciones que se han enseñado,
+ * que es la de este paquete (adr/0181): si el servidor tiene otra, lo rechaza.
  */
 export async function changePlan(
   plan: PlanId,
   periodo: Periodo = 'mensual',
+  declarado?: { readonly empezarYa: boolean; readonly mayorDeEdad: boolean },
 ): Promise<ChangePlanResult> {
   try {
-    const response = await pedir('/api/plan', 'POST', { plan, periodo });
+    const response = await pedir('/api/plan', 'POST', {
+      plan,
+      periodo,
+      ...(declarado === undefined ? {} : { ...declarado, condiciones: VERSION_DE_LAS_CONDICIONES }),
+    });
     // Aquí se interpreta el cuerpo una sola vez porque el camino bueno también lo
     // necesita, así que el error se lee con `apiErrorOf` —el de un cuerpo ya
     // interpretado— y no con `apiErrorFrom`, que volvería a leer la respuesta.
@@ -374,5 +492,63 @@ export async function changePlan(
     return { kind: 'listo', plan: planOf(body?.['plan']).id };
   } catch {
     return { kind: 'error', message: 'No hemos podido cambiar el plan. Vuelve a intentarlo.' };
+  }
+}
+
+/** Cómo está tu suscripción, como lo cuenta `GET /api/suscripcion`. */
+export type MiSuscripcion =
+  | { readonly estado: 'sin-suscripcion' | 'no-se-sabe' }
+  | {
+      readonly estado: 'viva';
+      readonly seCancelaEl: string | null;
+      readonly renuevaEl: string | null;
+      readonly desistirHasta: string | null;
+    };
+
+function fechaOnulo(valor: unknown): string | null {
+  return typeof valor === 'string' && valor !== '' ? valor : null;
+}
+
+/**
+ * Cómo está tu suscripción: si se renueva, si se cancela y cuándo, y hasta cuándo
+ * puedes desistir. `no-se-sabe` si el servidor no contesta.
+ */
+export async function leerMiSuscripcion(): Promise<MiSuscripcion> {
+  try {
+    const response = await fetch('/api/suscripcion');
+    const body = (await response.json()) as Record<string, unknown>;
+    if (!response.ok || body['estado'] === 'no-se-sabe') {
+      return { estado: 'no-se-sabe' };
+    }
+    if (body['estado'] !== 'viva') {
+      return { estado: 'sin-suscripcion' };
+    }
+    return {
+      estado: 'viva',
+      seCancelaEl: fechaOnulo(body['seCancelaEl']),
+      renuevaEl: fechaOnulo(body['renuevaEl']),
+      desistirHasta: fechaOnulo(body['desistirHasta']),
+    };
+  } catch {
+    return { estado: 'no-se-sabe' };
+  }
+}
+
+/**
+ * Cancelar la suscripción al final de lo pagado, deshacerlo o desistir (adr/0178,
+ * adr/0179). Con la frase del servidor si no sale.
+ */
+export async function cambiarMiSuscripcion(
+  accion: 'cancelar' | 'seguir' | 'desistir',
+): Promise<ProfileResult> {
+  const fallo = 'No hemos podido hacerlo.';
+  try {
+    const response = await pedir('/api/suscripcion', 'POST', { accion });
+    if (!response.ok) {
+      return { ok: false, message: (await apiErrorFrom(response, fallo)).message };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: `${fallo} Comprueba la conexión.` };
   }
 }

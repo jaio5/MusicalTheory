@@ -17,7 +17,7 @@
  * recorrer el montaje otra vez por un camino distinto, que es la forma de que
  * un día dejen de coincidir.
  */
-import type { TimedEvent } from './playback';
+import type { Instrumento, TimedEvent } from './playback';
 
 /**
  * Pulsos de reloj por negra.
@@ -33,6 +33,38 @@ const TICKS = PULSOS_POR_NEGRA;
 
 /** Lo fuerte que entra cada nota. Ni susurro ni tope, que se edita fuera. */
 const VELOCIDAD = 80;
+
+/**
+ * El canal de cada instrumento, contando desde cero.
+ *
+ * **La batería va al diez** (el 9 aquí), que es donde la percusión general MIDI
+ * la espera: en cualquier otro, un secuenciador la abre como un piano tocando
+ * Dos y Rebemoles graves. El bajo, en el suyo, para poder ponerle su sonido.
+ * **El punteo, en el tercero** (adr/0197): es lo que se tocó nota a nota, y
+ * junto a los acordes no se podía llevar a otro instrumento ni editarlo aparte.
+ * El formato sigue siendo una sola pista, y los canales bastan para que un
+ * secuenciador la separe en instrumentos al abrirla (adr/0170).
+ */
+const CANAL: Readonly<Record<Instrumento, number>> = {
+  acordes: 0,
+  punteo: 2,
+  bajo: 1,
+  bateria: 9,
+};
+
+/** El sonido del bajo en el general MIDI: el bajo eléctrico tocado con dedos. */
+const PROGRAMA_DEL_BAJO = 33;
+
+/** El del punteo: la guitarra acústica de acero, que es con lo que se toca aquí. */
+const PROGRAMA_DEL_PUNTEO = 25;
+
+/** La fuerza del dominio, de 0 a 1, en la velocidad del MIDI, de 1 a 127. */
+function velocidad(fuerza: number | undefined): number {
+  if (fuerza === undefined) {
+    return VELOCIDAD;
+  }
+  return Math.min(127, Math.max(1, Math.round(127 * fuerza)));
+}
 
 export interface OpcionesMidi {
   /** Lo que va dentro del fichero como nombre de la pista. */
@@ -87,6 +119,8 @@ interface Toque {
   readonly tick: number;
   readonly midi: number;
   readonly enciende: boolean;
+  readonly canal: number;
+  readonly velocidad: number;
 }
 
 /**
@@ -104,9 +138,11 @@ function toques(eventos: readonly TimedEvent[]): Toque[] {
     // Al menos un tick de duración: una nota que empieza y acaba en el mismo
     // instante no la toca nadie, y redondeando puede pasar.
     const dura = Math.max(1, Math.round(evento.beats * TICKS));
+    const canal = CANAL[evento.instrumento ?? 'acordes'];
+    const fuerte = velocidad(evento.fuerza);
     for (const midi of evento.midis) {
-      lista.push({ tick: empieza, midi, enciende: true });
-      lista.push({ tick: empieza + dura, midi, enciende: false });
+      lista.push({ tick: empieza, midi, enciende: true, canal, velocidad: fuerte });
+      lista.push({ tick: empieza + dura, midi, enciende: false, canal, velocidad: 0 });
     }
   }
   return lista.sort((uno, otro) =>
@@ -141,10 +177,19 @@ export function ficheroMidi(
   // reloj por negra y las ocho fusas por negra que espera todo el mundo.
   meta(0x58, [beatsPerBar, 2, 24, 8]);
 
+  // El sonido del bajo, antes de su primera nota y solo si la hay: un cambio de
+  // programa en un canal vacío no hace nada, pero ensucia el fichero.
+  if (eventos.some((evento) => evento.instrumento === 'bajo')) {
+    pista.push(...variable(0), 0xc0 | CANAL.bajo, PROGRAMA_DEL_BAJO);
+  }
+  if (eventos.some((evento) => evento.instrumento === 'punteo')) {
+    pista.push(...variable(0), 0xc0 | CANAL.punteo, PROGRAMA_DEL_PUNTEO);
+  }
+
   let anterior = 0;
   for (const toque of toques(eventos)) {
     pista.push(...variable(toque.tick - anterior));
-    pista.push(toque.enciende ? 0x90 : 0x80, toque.midi & 0x7f, toque.enciende ? VELOCIDAD : 0);
+    pista.push((toque.enciende ? 0x90 : 0x80) | toque.canal, toque.midi & 0x7f, toque.velocidad);
     anterior = toque.tick;
   }
 
@@ -170,13 +215,16 @@ export function ficheroMidi(
  *
  * Sin acentos, sin espacios y sin lo que Windows no deja: la descarga acaba en
  * el disco de alguien, y un fichero que no se puede guardar no vale de nada.
+ *
+ * La extensión se pide porque la copia de la canción (`.caos.json`) sale del mismo
+ * título, y cambiarle la de MIDI con una expresión era depender de cómo acaba esta.
  */
-export function nombreDeFichero(titulo: string): string {
+export function nombreDeFichero(titulo: string, extension = 'mid'): string {
   const limpio = titulo
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase();
-  return `${limpio === '' ? 'cancion' : limpio}.mid`;
+  return `${limpio === '' ? 'cancion' : limpio}.${extension}`;
 }

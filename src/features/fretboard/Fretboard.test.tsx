@@ -124,3 +124,122 @@ describe('El mástil se estira a su caja', () => {
     expect(desconectar).toHaveBeenCalled();
   });
 });
+
+/**
+ * El mástil escribía la escala entera con una sola alteración, y la menor
+ * armónica mezcla: en La enseñaba Ab donde va la sensible, G#.
+ */
+describe('Las notas del mástil', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('llevan la letra de su grado: la sensible de La menor armónica es G#', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <Fretboard
+        tonic={pitchClassFromName('A')}
+        scaleId="harmonicMinor"
+        accidental="flat"
+        soundingMidi={null}
+      />,
+    );
+    const rotulos = [...container.querySelectorAll('text')].map((texto) => texto.textContent);
+    expect(rotulos).toContain('G#');
+    expect(rotulos).not.toContain('Ab');
+  });
+
+  /**
+   * La escala de tonos no tiene armadura propia: con el modo, parte de la tónica
+   * como la escribe la tonalidad, y el mástil dice lo mismo que la lección
+   * `cromatica` —en Re# menor, D# E# G A B C# y no Eb F G A B Db—.
+   */
+  it('la escala de tonos de Re# menor sale D# E# G A B C#, como la lección', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <Fretboard
+        tonic={pitchClassFromName('D#')}
+        scaleId="wholeTone"
+        mode="minor"
+        soundingMidi={null}
+      />,
+    );
+    const rotulos = new Set([...container.querySelectorAll('text')].map((t) => t.textContent));
+    for (const nota of ['D#', 'E#', 'G', 'A', 'B', 'C#']) {
+      expect(rotulos, nota).toContain(nota);
+    }
+    for (const nota of ['Eb', 'F', 'Db']) {
+      expect(rotulos, nota).not.toContain(nota);
+    }
+  });
+});
+
+/**
+ * El capo y la nota elegida del punteo: lo que enseña dónde se toca lo que
+ * escribe la tablatura.
+ */
+describe('el capo y la nota elegida', () => {
+  const DO = pitchClassFromName('C');
+
+  function pintar(props: Partial<Parameters<typeof Fretboard>[0]> = {}) {
+    return render(<Fretboard tonic={DO} scaleId="major" soundingMidi={null} {...props} />);
+  }
+
+  it('sin capo no hay barra, y con él lo de detrás se apaga', () => {
+    const sinCapo = pintar();
+    expect(sinCapo.container.querySelector('[data-capo]')).toBeNull();
+    sinCapo.unmount();
+
+    const { container, getByRole } = pintar({ capo: 3 });
+    expect(container.querySelector('[data-capo]')).not.toBeNull();
+    expect(getByRole('img').getAttribute('aria-label')).toContain('Con el capo en el traste 3.');
+    // El Do del primer traste de la segunda queda detrás del capo; el del quinto
+    // de la tercera, no.
+    const apagadas = container.querySelectorAll('g[opacity="0.3"]');
+    expect(apagadas.length).toBeGreaterThan(0);
+  });
+
+  it('la nota elegida se enmarca con su nombre, aunque no sea de la escala', () => {
+    // La 1.ª en el 2 es un F#, que en Do mayor no está.
+    const { container, getByRole } = pintar({ notaElegida: { cuerda: 1, traste: 2 } });
+
+    const marca = container.querySelector('[data-nota-elegida]');
+    expect(marca?.textContent).toBe('F#');
+    expect(getByRole('img').getAttribute('aria-label')).toContain(
+      'La nota elegida, F#, va en la cuerda 1, traste 2.',
+    );
+  });
+
+  it('al aire se dice al aire, y pasado lo dibujado se dice sin enmarcar', () => {
+    const alAire = pintar({ notaElegida: { cuerda: 6, traste: 0 } });
+    expect(alAire.getByRole('img').getAttribute('aria-label')).toContain(
+      'va en la cuerda 6 al aire.',
+    );
+    alAire.unmount();
+
+    const lejos = pintar({ notaElegida: { cuerda: 1, traste: 15 }, capo: 15 });
+    expect(lejos.container.querySelector('[data-nota-elegida]')).toBeNull();
+    // Un capo pasado de lo dibujado tampoco se pinta.
+    expect(lejos.container.querySelector('[data-capo]')).toBeNull();
+    expect(lejos.getByRole('img').getAttribute('aria-label')).toContain(
+      'traste 15, más allá de lo dibujado.',
+    );
+  });
+
+  it('una cuerda que la afinación no tiene no enciende nada', () => {
+    const { container } = pintar({ notaElegida: { cuerda: 7, traste: 1 } });
+    expect(container.querySelector('[data-nota-elegida]')).toBeNull();
+  });
+});

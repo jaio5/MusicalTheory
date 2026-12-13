@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { microfonoElegido, nombreDeLaEntrada, useMicrofono } from './microfono';
+import {
+  canalElegido,
+  microfonoElegido,
+  nombreDeLaEntrada,
+  nombreDeLaEntradaEnUso,
+  useMicrofono,
+} from './microfono';
 
 const LISTA = [
   { deviceId: 'default', label: 'Por defecto - Portátil', kind: 'audioinput' },
@@ -21,6 +27,7 @@ beforeEach(() => {
     cayo: false,
     pendiente: false,
     anuncio: '',
+    estudioOculto: false,
   });
 });
 
@@ -35,6 +42,19 @@ describe('la elección del micrófono', () => {
     useMicrofono.setState({ elegido: null, cargado: false });
     expect(microfonoElegido()).toBe('portatil');
     expect(useMicrofono.getState().nombreElegido).toBe('Portátil');
+  });
+
+  it('el canal se guarda con lo elegido, y se vuelve a leer (adr/0187)', () => {
+    useMicrofono.getState().acciones.elegirCanal('canal-2');
+
+    expect(JSON.parse(localStorage.getItem('caos-ordenado:workspace')!).canalDeEntrada).toBe(
+      'canal-2',
+    );
+    useMicrofono.setState({ canal: 'mezcla', cargado: false });
+    expect(canalElegido()).toBe('canal-2');
+    // Leído una vez, no se vuelve a leer.
+    useMicrofono.setState({ canal: 'canal-1' });
+    expect(canalElegido()).toBe('canal-1');
   });
 
   it('el del sistema se guarda como nada', () => {
@@ -121,5 +141,60 @@ describe('cómo se llama cada uno', () => {
     expect(nombreDeLaEntrada('ida', estado('ida', 'Scarlett'))).toBe('Scarlett');
     expect(nombreDeLaEntrada('ida', estado('ida'))).toBe('El que elegiste');
     expect(nombreDeLaEntrada('ida', estado('otra', 'Scarlett'))).toBe('El que elegiste');
+  });
+});
+
+describe('la entrada del estudio, oculta', () => {
+  it('se oculta una vez y se acuerda al volver', () => {
+    useMicrofono.getState().acciones.ocultarEstudio();
+    expect(useMicrofono.getState().estudioOculto).toBe(true);
+
+    useMicrofono.setState({ estudioOculto: false, cargado: false });
+    useMicrofono.getState().acciones.cargar();
+    expect(useMicrofono.getState().estudioOculto).toBe(true);
+  });
+
+  it('ocultarla no borra el micrófono elegido', () => {
+    const { acciones } = useMicrofono.getState();
+    acciones.ponerEntradas(LISTA);
+    acciones.elegir('portatil');
+    acciones.ocultarEstudio();
+
+    expect(guardado()).toEqual({ id: 'portatil', nombre: 'Portátil' });
+  });
+});
+
+describe('por cuál se oye ahora', () => {
+  const entradas = [
+    { id: 'portatil', nombre: 'Micrófono integrado' },
+    { id: 'rara', nombre: '' },
+  ];
+
+  it('la del sistema, si no se eligió otra o la elegida no está', () => {
+    const base = { entradas, delSistema: 'Realtek', cayo: false };
+    expect(nombreDeLaEntradaEnUso({ ...base, elegido: null })).toBe('Realtek');
+    expect(nombreDeLaEntradaEnUso({ ...base, elegido: 'portatil', cayo: true })).toBe('Realtek');
+  });
+
+  it('la elegida, por su nombre; sin nombre o sin estar, no se sabe', () => {
+    const base = { entradas, delSistema: null, cayo: false };
+    expect(nombreDeLaEntradaEnUso({ ...base, elegido: 'portatil' })).toBe('Micrófono integrado');
+    expect(nombreDeLaEntradaEnUso({ ...base, elegido: 'rara' })).toBeNull();
+    expect(nombreDeLaEntradaEnUso({ ...base, elegido: null })).toBeNull();
+  });
+
+  // Como decide quien abre el micro (`queAparatoPedir`): con la lista leída, la
+  // elegida que no está es que se oirá por la del sistema, aunque todavía no se
+  // haya abierto nada y `cayo` siga en falso.
+  it('la elegida desenchufada, con la lista leída, es la del sistema', () => {
+    expect(
+      nombreDeLaEntradaEnUso({ entradas, delSistema: 'Realtek', cayo: false, elegido: 'ida' }),
+    ).toBe('Realtek');
+  });
+
+  it('sin lista todavía, de la elegida no se sabe nada', () => {
+    expect(
+      nombreDeLaEntradaEnUso({ entradas: [], delSistema: null, cayo: false, elegido: 'ida' }),
+    ).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Profiler } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ProgressionPlayer } from '@audio/progression-player';
@@ -234,13 +235,57 @@ describe('Por dónde empezar', () => {
     expect(screen.getAllByText(/relativo menor/i).length).toBeGreaterThan(0);
   });
 
+  // Iba a 12 px en un `span`, por debajo de la regla del cuerpo.
+  it('el «Vale por…» y el porqué se leen al cuerpo, no a 12 px', () => {
+    startIn(0, 'major');
+    const { container } = render(<NextChords />);
+
+    const frases = [...container.querySelectorAll<HTMLElement>('.text-xs, .text-sm')]
+      .map((elemento) => elemento.textContent!.trim())
+      .filter((texto) => texto.split(/\s+/).length >= 6 || /\p{L}{2,}\.(?:\s|$)/u.test(texto));
+    expect(screen.getAllByText(/Vale por I\./).length).toBeGreaterThan(0);
+    expect(frases).toEqual([]);
+  });
+
   it('traduce las letras del papel ahí mismo', () => {
     startIn(0, 'major');
     render(<NextChords />);
 
     expect(screen.getByText('reposo')).toBeInTheDocument();
-    expect(screen.getByText('salida')).toBeInTheDocument();
+    // «Salida» chocaba con el panel Salidas, que es otra cosa.
+    expect(screen.getByText('se aleja')).toBeInTheDocument();
+    expect(screen.queryByText('salida')).not.toBeInTheDocument();
     expect(screen.getByText('tensión')).toBeInTheDocument();
+  });
+
+  it('sin buscador, solo la lista: donde ya hay otro campo a la vista', () => {
+    startIn(0, 'major');
+    render(<NextChords buscador={false} />);
+
+    expect(screen.queryByLabelText('Buscar un acorde')).not.toBeInTheDocument();
+    expect(screen.getByText('reposo')).toBeInTheDocument();
+  });
+
+  /**
+   * Una nota que ya había sonado no cambia nada de la lista, y no la repinta:
+   * se suscribe a qué clases han sonado, no al historial entero.
+   */
+  it('una nota repetida no la repinta', () => {
+    startIn(0, 'major');
+    let pintadas = 0;
+    render(
+      <Profiler id="lista" onRender={() => (pintadas += 1)}>
+        <NextChords />
+      </Profiler>,
+    );
+    const { actions } = useSessionStore.getState();
+    act(() => actions.setPitch(440, 0.99, 0));
+    const conLaNota = pintadas;
+
+    act(() => actions.setPitch(220, 0.99, 1000));
+
+    expect(useSessionStore.getState().noteHistory).toHaveLength(2);
+    expect(pintadas).toBe(conLaNota);
   });
 });
 
@@ -297,6 +342,39 @@ describe('Formas del acorde', () => {
 
     const shapes = screen.getByRole('list', { name: /formas de hacer am/i });
     expect(shapes.children.length).toBeGreaterThan(1);
+  });
+
+  it('con capo, las cuenta desde él y dice con qué forma se coge', () => {
+    // Am en La menor con capo en el 2: debajo queda Sol menor, y la Am se coge
+    // con la forma de Gm.
+    play(AM);
+    useArrangementStore.setState({ arrangement: { parts: [], capo: 2 } });
+    render(<Voicings />);
+
+    expect(
+      screen.getByText(
+        'Capo en el 2: Am se coge con la forma de Gm, y los trastes se cuentan desde el capo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('img')[0]).toHaveAccessibleName(
+      expect.stringContaining('Am, forma de Gm con capo en el 2'),
+    );
+  });
+
+  it('con capo y sin tonalidad, nombra la forma como el propio cifrado', () => {
+    useSessionStore.getState().actions.reset();
+    useSessionStore.getState().actions.pushChord(G);
+    useArrangementStore.setState({ arrangement: { parts: [], capo: 1 } });
+    render(<Voicings />);
+
+    expect(screen.getByText(/G se coge con la forma de F#/)).toBeInTheDocument();
+  });
+
+  it('sin capo no dice nada del capo', () => {
+    play(AM);
+    render(<Voicings />);
+
+    expect(screen.queryByText(/Capo en el/)).not.toBeInTheDocument();
   });
 
   /**

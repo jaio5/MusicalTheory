@@ -8,17 +8,26 @@ no lo puede hacer un agente. Lo que se mide con la guitarra está en
 
 ## El público de entrada
 
-**El adulto hispanohablante que ya toca y quiere entender y escribir sus
-canciones.** Sabe unos cuantos acordes abiertos, toca canciones de otros, se le
-ocurren cosas suyas y no sabe por qué funcionan ni cómo seguirlas.
+**El adulto hispanohablante que toca o quiere empezar, y quiere entender y escribir
+sus canciones.** Dos perfiles dentro del mismo público. **El que ya toca** sabe unos
+cuantos acordes abiertos, toca canciones de otros, se le ocurren cosas suyas y no
+sabe por qué funcionan ni cómo seguirlas. **El que empieza de cero** no sabe música:
+se le pide tocar lo que pueda, y que la aplicación lo escriba, lo explique y deje
+corregirlo. Entra desde el 11 de diciembre de 2026: el
+[ADR 0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) lo
+dejaba fuera hasta que lo sencillo estuviera entero, y desde los
+[ADR 0191](./adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md) y
+[0192](./adr/0192-la-toma-te-dice-que-hiciste.md) lo está. **Ninguno de los dos
+perfiles se ha probado con personas.**
 
-No es, de momento: el que empieza de cero, el niño, el profesional, el estudiante
-de conservatorio que ya tiene clase de armonía. Si las sesiones dicen que el que
-engancha es otro, se cambia de público; no se amplía.
+No es, de momento: el niño, el profesional, el estudiante de conservatorio que ya
+tiene clase de armonía. Si las sesiones dicen que el que engancha es otro, se cambia
+de público; no se amplía más. Y se mira por separado: que enganche el que ya toca no
+dice nada del que empieza, ni al revés.
 
 ## 10 sesiones observadas con guitarristas ajenos
 
-Gente del público de entrada que **no conozca el proyecto**: ni amigos que
+Gente del público de entrada —**al menos tres de las diez, de las que empiezan de cero**— que **no conozca el proyecto**: ni amigos que
 quieran agradar, ni músicos de la familia. Se busca en escuelas de música, foros,
 grupos de guitarra y locales de ensayo. 45 minutos, con su guitarra, en su
 ordenador o su móvil. Se graba la pantalla y la voz **solo con su permiso por
@@ -37,15 +46,15 @@ escrito**.
 
 ### Las tareas
 
-| #   | Tarea, como se le dice                                   | Hecha si…                                   |
-| --- | -------------------------------------------------------- | ------------------------------------------- |
-| 1   | «Entra y haz lo que te apetezca cinco minutos.»          | Sin tarea: se mira adónde va solo           |
-| 2   | «Afina la guitarra con esto.»                            | Afina las seis cuerdas                      |
-| 3   | «Toca algo tuyo y consigue que quede escrito.»           | Hay una parte con sus acordes en el lienzo  |
-| 4   | «Si algo está mal escrito, corrígelo.»                   | Corrige al menos un bloque                  |
-| 5   | «Pídele ideas para seguir tu canción y quédate con una.» | Aplica una salida                           |
-| 6   | «Busca por qué esa idea funciona.»                       | Llega al porqué, al profesor o a una unidad |
-| 7   | «Guarda la canción para seguir otro día.»                | Guardada (con o sin cuenta)                 |
+| #   | Tarea, como se le dice                                   | Hecha si…                                    |
+| --- | -------------------------------------------------------- | -------------------------------------------- |
+| 1   | «Entra y haz lo que te apetezca cinco minutos.»          | Sin tarea: se mira adónde va solo            |
+| 2   | «Afina la guitarra con esto.»                            | Afina las seis cuerdas                       |
+| 3   | «Toca algo tuyo y consigue que quede escrito.»           | Hay una parte con sus acordes en el lienzo   |
+| 4   | «Si algo está mal escrito, corrígelo.»                   | Corrige al menos un acorde, sin ir al lienzo |
+| 5   | «Pídele ideas para seguir tu canción y quédate con una.» | Aplica una salida                            |
+| 6   | «Busca por qué esa idea funciona.»                       | Llega al porqué, al profesor o a una unidad  |
+| 7   | «Guarda la canción para seguir otro día.»                | Guardada (con o sin cuenta)                  |
 
 ### Qué se observa, en la hoja de cada sesión
 
@@ -54,11 +63,17 @@ escrito**.
 - **Qué lee y qué no**: si lee los textos o los salta; qué palabra no entiende.
 - **El micro**: si escribió lo que tocó; cuántos «?» salieron y si los entendió;
   si se fió de algo que estaba mal.
+- **Quien empieza de cero**: si toca y consigue que se escriba **sin ayuda**, aunque
+  no sepa qué es una tonalidad; si ve «Parece que tocas en…» y entiende qué hacer con
+  «Cambiar» o lo ignora; si toca un acorde con «?» y **corrige uno** con las opciones
+  que salen; si lee la tarjeta «Lo que has hecho», si **entiende** sus frases («la
+  casa», «queda abierto») o salta las palabras, y si abre la unidad que enlaza.
+  Se apunta también si usa «Probar el sonido» o graba a ciegas.
 - **Las salidas**: si las escuchó, si entendió el porqué, si se quedó con alguna
   **porque le gustó** y no por acabar la tarea.
 - **Frases literales**, entre comillas, sobre todo las de sorpresa y las de
   enfado.
-- Tareas hechas sin ayuda, de 7.
+- Tareas hechas sin ayuda, de 7. Con quien empieza de cero, la 3 y la 4 se apuntan aparte: son las que cuentan el ADR 0190 y el 0191.
 
 **Lo que dice no cuenta tanto como lo que hace.** «Está muy bien» no es dato; «¿lo
 puedo usar con mi grupo?» sí.

@@ -24,6 +24,37 @@ hacerlo.
 `pnpm db:generate` escribe la migración y `pnpm db:migrate` la aplica; no se aplican
 solas al arrancar.
 
+## El escritorio: compilar en `C:`, no en `\\wsl`
+
+La envoltura de Tauri (`escritorio/`, [adr/0157](adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md))
+vive en este repositorio pero **se compila en una copia en el disco de Windows**:
+`cargo.exe` sobre `\\wsl.localhost\...` es lento y `cmd.exe` no acepta una ruta
+UNC como directorio de trabajo. `escritorio/sincronizar.sh` copia a
+`C:\Users\javie\caos-escritorio\escritorio\` con `rsync --delete`: **lo que cambie allí se
+pierde en la siguiente copia**, así que un `Cargo.lock` nuevo se trae de vuelta a
+mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, en
+`escritorio/LEEME.md`.
+
+- **`set X=1&& programa`, sin espacio antes de `&&`**, o la variable vale `1 ` y
+  no `1`. Y una URL con `&` no cabe en `cmd.exe /c` desde WSL: va en un `.bat`.
+- **La consola de la ventana apunta tres violaciones de `connect-src`** al abrir
+  el micro. Son los `fetch` a `ipc.localhost` que la CSP no deja y que Tauri
+  cambia por `postMessage`: esperadas, y por eso el canal da arrays de números y
+  no `ArrayBuffer` (`leerPaquete` lee los dos).
+- **Un comando nuevo del programa pide tres sitios**: `generate_handler!` en
+  `main.rs`, su nombre en el manifiesto de `build.rs` (que le da el permiso
+  `allow-…`) y el permiso en la capacidad que escribe el mismo `build.rs`. Sin el
+  último, la página no lo alcanza y no lo dice en ningún sitio visible.
+- **Un release sin `CAOS_URL` no compila, a propósito**: la dirección y el origen
+  de la capacidad se fijan al compilar, y sin ella el programa abriría
+  `localhost:3000` en el equipo de otro. `cargo build --release` y `tauri build`
+  la piden igual; en depuración no cuenta. La copia de `C:` lleva al lado el
+  `package.json` de la raíz porque la versión se lee de `../../package.json`: sin
+  él, `tauri.conf.json` no se entiende.
+- **Un aparato puede mentir sobre su frecuencia**: la M-Track dice 44,1 kHz y da 48. El programa la mide al abrir y manda lo medido (`frecuencia_de_verdad`).
+- **`@tauri-apps/api` solo se importa desde `src/audio/`**, y la versión va fijada
+  con la de `tauri` en `Cargo.toml`: si sube una, sube la otra.
+
 ## Lo que muerde en el código
 
 - **Después de tocar cualquier `.md`, `pnpm format`**, o `format:check` falla. Es
@@ -44,9 +75,12 @@ solas al arrancar.
   el `<main>` se desplaza y la barra se pliega a iconos. Si uno se mueve, los otros
   también: separados, la rueda se sale por abajo y nadie lo ve. **Y el tope del
   panel tiene además escalones en `sm` y `lg`**, porque la fila de mandos de
-  componer va en dos filas entre 640 y 1023: si esa fila cambia, el tope también
+  componer iba en dos filas entre 640 y 1023 —hoy es una, y con la sesión abierta
+  la insignia del cupo puede volver a partirla—: si esa fila cambia, el tope también
   ([adr/0102](adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)).
-  **Ningún test lo vigila**; lo caza la sonda del skill `arrancar` a los dos lados de 640 y de 768
+  **El corte de la barra lo vigila un test** —son las variantes `barra-arriba` y
+  `ventana-baja`, y `screens/coherencia.test.ts` prohíbe el literal
+  ([adr/0122](adr/0122-lo-que-se-lee-va-al-cuerpo.md))—; **los escalones de `sm` y `lg` no**, y los caza la sonda del skill `arrancar` a los dos lados de 640 y de 768
   ([adr/0084](adr/0084-lo-que-trabaja-no-se-apaga-y-el-foco-se-mueve-a-mano.md)).
 - **`docker compose up -d` no reconstruye la imagen**: arranca la que ya había, y
   enseña la aplicación de la última vez que se construyó. Pasó con la portada: la
@@ -86,6 +120,11 @@ solas al arrancar.
   motores se descargan al pulsar, no al cargar: quien importe `@audio/web-audio-input`
   o un motor desde un componente los devuelve a todas las pantallas
   ([adr/0079](adr/0079-el-marco-se-monta-una-vez-y-el-micro-sobrevive-a-navegar.md)).
+  **El botón de la barra solo está en `/componer`, `/afinar` y las unidades de
+  tocar, y en todas mientras el micro esté abierto**, para que haya con qué cerrarlo
+  ([adr/0147](adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
+  **Con el tema pasa lo contrario: sin elegir, manda el sistema**, así que una captura
+  sin guardar la clave sale en claro en Chromium.
 - **Grabar sin escribir es un papel de la toma, no otra pantalla.** Había una
   pastilla «Grabar» en la fila de abajo que hacía lo mismo menos transcribir, con
   **su propio micrófono** —dos `getUserMedia` sobre el mismo aparato son dos
@@ -112,7 +151,7 @@ solas al arrancar.
   ([adr/0094](adr/0094-el-recorrido-de-la-primera-visita.md)). Y los scripts
   de `arrancar` lo marcan como visto: tapa la pantalla.
 - **Un corpus que se usa para ajustar deja de medir.** El de las salidas subió de
-  68 % a 98,6 % y uno independiente dio 48 %; hoy **los cuatro se han usado**, y la
+  68 % a 98,6 % y uno independiente dio 48 %; hoy **los cinco se han usado**, y la
   próxima medida honesta necesita un corpus nuevo. Los arreglos van a la causa, no
   al caso
   ([adr/0097](adr/0097-las-salidas-se-juzgan-por-lo-que-encajan.md)).
@@ -135,9 +174,12 @@ solas al arrancar.
   bandeja 61 + cabecera del área 44 + tira 44 + suelo 224 (176 desde `xl`), y de ahí
   salen los topes `100dvh-31rem` y `28rem` del mástil
   ([adr/0102](adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)).
-  Lo mide `auditar-componer.mjs` del skill `arrancar`.
+  Desde que lo que se abre vive en el raíl, la bandeja y la tira ya no están
+  ([adr/0150](adr/0150-el-marco-de-componer-en-un-solo-sitio.md)): los topes dejan
+  esos 105 px de holgura hasta que se vuelvan a medir. Lo mide
+  `auditar-componer.mjs` del skill `arrancar`.
 - **El grabado se mide en espacios de pentagrama**, y las invariantes de la clave
-  las fija `arrange/clef.test.ts`
+  las fija `ui/clef.test.ts`
   ([adr/0029](adr/0029-la-partitura-se-dibuja-aqui.md)).
 - **Un bloque guarda un grado y una especie** —una séptima, o una de las seis
   simples: `quinta`, `sus2`, `sus4`, `dim`, `aug`, `menor`—, y quien lo traduce a
@@ -157,9 +199,10 @@ solas al arrancar.
 - **En el móvil hay tiras que no caben y se arrastran**, y sin pista parecen
   rotas: la última pastilla sale partida contra el borde. La clase `hay-mas-al-lado`
   de `globals.css`, hasta `lg`, lo dice **solo cuando de verdad queda algo**, sin medir nada —dos
-  capas de fondo que viajan con el contenido tapan a otras dos pegadas al marco—. La
-  bandeja de abajo de componer ya no es una de ellas: en un teléfono se pliega a
-  «Más».
+  capas de fondo que viajan con el contenido tapan a otras dos pegadas al marco—. Lo
+  que se abre en componer ya no va en ninguna: en un teléfono vive en «Más», y la
+  fila de arriba lleva solo los espacios, el metrónomo y el cupo
+  ([adr/0150](adr/0150-el-marco-de-componer-en-un-solo-sitio.md)).
 - **El muñeco del profesor flota encima de la columna que se desplaza**, y lo
   último de ella queda debajo: quien lo monte reserva `HUECO_DEL_TUTOR`
   (`learn/Tutor.tsx`) al pie de esa columna.
@@ -169,19 +212,40 @@ solas al arrancar.
   `scroll-margin-top`, sacado del alto de lo que tapa y no de un número a mano.
 - **La barra de tonalidad flota y se abre sola cuando no hay tonalidad**, así que
   **lo que pongas debajo no se ve**: un aviso que dijera «elígela en la rueda de
-  aquí arriba» quedaba detrás de la rueda que lo tapaba. Ha mordido en la unidad y
-  en componer estrecho. Lo que cabe ahí abajo es `ui/CuatroTonalidades`, y flotar
+  aquí arriba» quedaba detrás de la rueda que lo tapaba. Ha mordido en componer
+  estrecho; en la unidad ya no, porque aprender no pide tonalidad
+  ([adr/0109](adr/0109-lo-que-se-da-por-hecho-al-empezar.md)). Lo que cabe ahí abajo es
+  `ui/EmpezarPorTonalidad`, y flotar
   no se toca: está peleado dos veces y lo vigila `screens/coherencia`.
 - **Entrar tiene tope de intentos, y va antes de comprobar la contraseña**, con tres
   claves: comprobar primero gastaría el `scrypt` que el tope viene a proteger
-  ([adr/0054](adr/0054-entrar-tiene-tope-de-intentos.md), que sustituye en parte
-  el [0078](adr/0078-los-topes-se-cuentan-con-la-direccion-que-vio-nuestro-proxy.md)).
+  ([adr/0054](adr/0054-entrar-tiene-tope-de-intentos.md), que el
+  [0078](adr/0078-los-topes-se-cuentan-con-la-direccion-que-vio-nuestro-proxy.md)
+  sustituye en parte).
   **Y la dirección sale de `TRUSTED_PROXY_HOPS`**: sin ella no se cree ninguna
   cabecera y todos comparten un contador; detrás de un proxy hay que ponerla.
 - **Las burbujas de validación del navegador salen en su idioma**, no en el de la
   aplicación. Por eso `ui/Formulario` va con `noValidate` y lo que falta se dice
   con `ui/Aviso`. Un `<form>` escrito a mano vuelve a traerlas. `Aviso` monta su
   región viva **vacía y antes** del mensaje: nacer con el texto dentro no se lee.
+- **Las pestañas se avisan por `BroadcastChannel`**: lo que una guarda lo pone y lo dice
+  la otra, con deshacer, sin guardarlo ni contarlo otra vez; y lo que llega igual a lo
+  que hay se ignora, o dos pestañas se lo devolverían para siempre
+  ([adr/0118](adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)).
+- **Todo montaje que llega de fuera pasa por `leerMontaje`**: la copia `.caos.json`,
+  lo guardado en IndexedDB, lo que trae otra pestaña y la canción de la cuenta. Ahí se
+  descarta la nota que empieza en `MAX_PART_BEATS` (512 pulsos) o más —con un `start` de 1e12 el pentagrama pedía un billón de compases y la canción quedaba rota para
+  siempre—, se renombran los identificadores repetidos con `~2`, `~3`…, y se recortan
+  nombres (al de una sección, 30) e identificadores (64). Una entrada nueva que se
+  salte `leerMontaje` vuelve a abrir todo eso. Abrir una copia se deshace en un paso,
+  con la tonalidad y el tempo de antes (`abrirCopia`).
+- **Lo que mide reloj va en `*.reloj.test.ts`**, un proyecto de Vitest aparte que corre
+  después y un fichero cada vez, sin cobertura: un tope de tiempo metido en un test
+  normal falla según lo cargada que esté la máquina
+  ([adr/0121](adr/0121-la-base-de-los-tests-se-migra-una-vez-y-el-reloj-corre-aparte.md)).
+- **El texto corrido no lleva `text-sm`** ni un tamaño entre corchetes; los 14 px son de
+  los mandos y los pone su componente. Lo vigila `screens/coherencia.test.ts`
+  ([adr/0122](adr/0122-lo-que-se-lee-va-al-cuerpo.md)).
 - **La sonda de medidas no ve los solapes entre hermanos**, y **sin base de datos el
   botón de la cuenta no se pinta**, que es justo el que desborda la barra a 390:
   mide con cuentas y mira la barra a ojo ([adr/0090](adr/0090-los-cifrados-salen-de-una-tabla-por-especie.md)).
@@ -189,17 +253,41 @@ solas al arrancar.
   lectura cambia veinte veces por segundo y la tonalidad detectada dos: se
   selecciona el dato suelto (`s.reading?.midi`), y `selectActiveKey` devuelve una
   de 24 tonalidades fijas. Y en el lienzo, **una flecha nueva hacia `PartRow`
-  anula su `memo`** sin que falle nada: ningún test lo vigila
-  ([adr/0059](adr/0059-memo-a-mano-y-no-el-compilador.md)).
+  anula su `memo`**, y lo caza `ArrangeCanvas.pintados.test.tsx`, que cuenta con
+  `<Profiler>` los pintados de cada fila
+  ([adr/0059](adr/0059-memo-a-mano-y-no-el-compilador.md), [0119](adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)).
+- **Lo que viaja al AudioWorklet con `toString()` no puede nombrar nada de fuera**:
+  `crearDetectorDeTono` (`audio/autocorrelation.ts`), `crearSeguidorDeTono`
+  (`audio/seguidor-de-tono.ts`) y `crearAnalisisDelWorklet`
+  (`audio/procesador-de-tono.ts`) llegan al worklet como texto, sin sus
+  importaciones ni las constantes del módulo. Una constante de arriba, un `import` o
+  una función auxiliar de fuera pasan los tests de cada pieza y rompen el afinador en
+  el navegador. Lo que necesiten, dentro o por parámetro. Lo vigila
+  `audio/procesador-de-tono.test.ts`, que evalúa el texto solo
+  ([adr/0186](adr/0186-el-tono-se-calcula-en-el-worklet.md)).
 
 ## Modelos, planes y dinero
 
-- **Un modelo nuevo va a `MODEL_PRICES` antes de ponerlo en `ANTHROPIC_MODEL`**, con
+- **Un modelo nuevo va a `MODEL_PRICES` antes de ponerlo en `ANTHROPIC_MODEL` u `OPENAI_MODEL`**, con
   su `pensamiento` y su `esfuerzo` (`core/billing/cost.ts`, y `opcionesDelModelo` en
   `server/ask-model.ts`). Si no está, el cálculo supone el peor caso y los cupos
   salen más pequeños de lo que podrían, o la API contesta 400 porque el modelo no
   admite lo que se le manda: Opus 5.5 y Fable no dejan apagar el pensamiento y los
   demás sí ([adr/0103](adr/0103-los-modelos-vigentes-y-el-de-por-defecto.md)).
+- **Con las dos claves de IA gana Anthropic**, y un `OPENAI_MODEL` fuera de la tabla
+  se cobra como el peor caso. Para probar OpenAI se vacía `ANTHROPIC_API_KEY`. Un
+  precio con decimales (`gpt-6-luna`) vale: los costes se redondean hacia arriba a
+  micro-dólares enteros, porque la columna del gasto es `bigint`
+  ([adr/0126](adr/0126-la-ia-tambien-puede-contestar-con-openai.md)).
+- **La API de OpenAI no siempre dice en `param` qué rechaza.** A un modelo que no
+  razona le contesta «Unrecognized request argument supplied: reasoning_effort» con
+  `param: null`, y `gpt-3.5-turbo` no admite `json_schema` en ninguna forma:
+  `parametroRechazado` lee también el mensaje y el formato baja tres escalones
+  ([adr/0126](adr/0126-la-ia-tambien-puede-contestar-con-openai.md)).
+- **Probar la rama de OpenAI contra el Ollama de casa pide un alias con nombre de la
+  tabla.** Con `OPENAI_MODEL=qwen3:8b` (fuera de ella) se manda `reasoning_effort:
+'low'`, Ollama enciende el pensamiento y cada pregunta agota los 30 s: se copia a
+  `gpt-6-luna` con `POST /api/copy` y se borra al acabar ([MEDIR.md](MEDIR.md)).
 - **`planOf` traduce los nombres viejos**: `estudiante` a Básico y `conservatorio` y
   `pro` a Medio. Pro se fundió en Medio y quien lo tuviera no pierde nada
   ([adr/0104](adr/0104-el-plan-pro-se-replantea.md)); sin la traducción caería al
@@ -213,6 +301,11 @@ solas al arrancar.
   repartido en meses (`netoDeUnCobroMicros`,
   [adr/0106](adr/0106-el-margen-se-cuenta-sin-iva-y-con-pago-anual.md)): con el
   precio con IVA los cupos prometían el doble de lo que se podía pagar.
+- **Cancelar no borra el plan**: pone `cancel_at_period_end=true` y el plan sigue hasta
+  el final del periodo; desistir devuelve lo no usado
+  ([adr/0178](adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md),
+  [adr/0179](adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md)). Lo que
+  pasa al cobrar queda en el registro con el prefijo `[cobro] `: se busca ahí.
 
 ## Gasto, topes y lo que escribe quien no es de fiar
 
@@ -240,7 +333,8 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   `TRUSTED_PROXY_HOPS`. Sin ella no se cree ninguna cabecera y todos comparten una
   dirección: se queda como está, que es lo seguro, y lo dice un aviso al arrancar.
   **`TRUSTED_PROXY_HOPS=0` no es lo mismo que vacío**: dice «sin proxy, lo sé» y
-  calla el aviso. Es lo que lleva el Docker de casa.
+  calla el aviso. El Docker de casa **no lo trae puesto**: sin proxy delante, ponlo
+  tú en el `.env`.
 - **Si cambia `textoLibre`, `cost.test.ts` falla a propósito**: el peor caso del
   texto libre entra en la cuenta de cada petición, y hay que cuadrar
   `TOKENS_POR_CARACTER_LIBRE` (`core/billing/cost.ts`). Cambia los cupos y las tablas
@@ -281,6 +375,11 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
 
 ### Docker, la base y las imágenes
 
+- **En esta WSL, `docker` no existe**: Docker Desktop está en Windows con la
+  integración de WSL apagada. O se enciende en sus ajustes, o se llama al de Windows
+  por su ruta (`/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe`), que
+  entiende las rutas relativas del proyecto. Y Docker Desktop tiene que estar abierto.
+
 - **`pnpm docker:db` pasa por `scripts/docker-arriba.sh`**, y compose exige las
   contraseñas (`POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`): `docker compose up` a
   pelo sin `.env` se niega. El script las saca al azar y completa un `.env` de antes.
@@ -297,19 +396,75 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   TLS necesita `sslmode=disable`** dicho a propósito; solo lo local va sin TLS solo.
 - **Las imágenes van con digest y las acciones del CI con su commit**; las sube
   Dependabot. No pongas `:latest` ni una etiqueta móvil.
+- **Las de `copia.yml` no las sube Dependabot**: ni la imagen de Postgres —que tiene
+  que ser la de `compose.yml`, y lo vigila `src/app/copias.test.ts`— ni age, que va
+  por versión y huella y se sube a mano (adr/0185).
+- **La copia va por la cadena directa de Neon, no por el _pooler_**: los recuentos y
+  el `pg_dump` comparten una transacción, y el _pooler_ la reparte. El guion se niega.
+- **Restaurar un volcado de `-n public` choca con el `public` que ya trae toda base
+  nueva**, y con `--exit-on-error` para ahí. `copias_pg_restore` lo quita de la lista
+  de lo que se restaura (`scripts/copias-comun.sh`).
+- **GitHub apaga solo un flujo programado** tras sesenta días sin actividad en un
+  repositorio público, sin fallo y sin correo. La prueba mensual de las copias mira
+  la fecha de la última por eso (`docs/DESPLIEGUE.md`).
 
 ## Aprender y el recorrido
+
+- **Los cortes de la navegación se llaman `barra-arriba` y `ventana-baja`**: son
+  variantes de `globals.css`, no `md:` ni un `max-height` a mano, y
+  `screens/coherencia.test.ts` prohíbe el literal en los tres sitios que los usan
+  ([adr/0122](adr/0122-lo-que-se-lee-va-al-cuerpo.md)). Una variante propia se escribe
+  después de `lg`, así que donde convive con él va acotada (`barra-arriba:max-lg:`).
+- **Un `loading.tsx` en `(marco)` convierte los 404 en 200** con `noindex`: dentro de
+  su espera, el `notFound()` ya no sale como 404. Por eso no hay; la precarga de la
+  barra se hace con `prefetch` al ir a pulsar (`EnlaceDePantalla`,
+  [adr/0120](adr/0120-la-primera-visita-no-se-mueve-y-cada-pantalla-trae-lo-suyo.md)).
+- **La unidad se retoma por donde iba**, en `sessionStorage` y solo con números —la
+  lección, cuántos pasos se pasaron y las posiciones de lo que vuelve—
+  (`learn/sitio-en-la-unidad.ts`); se aplica una vez, al llegar, y retomar no mueve el
+  foco ([adr/0123](adr/0123-la-unidad-se-retoma-por-donde-iba.md),
+  [adr/0166](adr/0166-un-paso-se-pinta-de-una-sola-manera-y-el-micro-sale-en-el-paso.md)).
 
 - **Aprender no pide tonalidad**: parte de Do mayor (`selectTonalidadParaAprender`),
   y **la escala se lee con `selectEscala`, nunca con `scaleId` a pelo**, porque
   la de fábrica depende de la tonalidad y de la pantalla
   ([adr/0109](adr/0109-lo-que-se-da-por-hecho-al-empezar.md)). `/componer` entra por
   `Escribir` con solo la canción abierta.
-- **El recorrido son cinco pasos en cuatro tramos**, uno por pantalla
-  (`features/tour/tramos.ts`), y no bloquea. `tour/pasos.test.ts` exige que cada
+- **El recorrido son siete pasos en cuatro tramos**, uno por pantalla
+  (`features/tour/tramos.ts`), y no bloquea. La bienvenida trae lo único que se
+  pregunta al empezar, la numeración de las octavas, y saltarla deja la de
+  conservatorio ([adr/0177](adr/0177-la-octava-se-escribe-como-elija-quien-toca.md)). `tour/pasos.test.ts` exige que cada
   `data-tour` de la interfaz lo busque algún paso: quitar uno sin quitar su paso, o
   al revés, rompe el test
   ([adr/0108](adr/0108-el-recorrido-sale-por-pantallas.md)).
+
+- **El oído de ritmo y de escalas tiene cuentas que no se tocan sin medir**: la
+  negra dura 1,5 pulsos del reproductor (el tresillo se montaría con el mínimo de
+  `scheduleEvents`), antes suena un compás de pulso, y una opción nueva se
+  distingue de las demás por dónde caen los ataques, que lo exige un test
+  ([adr/0134](adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)). Las escalas de
+  otro modo que pedirían doble alteración se escriben con `escalaEscrita`.
+- **La octava de una nota con alteración se numera por la letra**: `octavaEscrita`
+  y no `midiToOctave`, que daba «B#3» para B#2.
+- **Una octava que se enseña pasa por `conOctava` u `octavasEn`**
+  (`core/music/numeracion.ts`): dentro todo va en la científica y cada uno elige
+  si lee La3 o La4 para el La de 440 Hz. En el texto de una lección se escribe con
+  la científica en subíndice (`C₄`) y se pinta con `comoSeLee`; con número normal
+  sale siempre en la científica, y un `C5` es además un acorde de quinta
+  ([adr/0177](adr/0177-la-octava-se-escribe-como-elija-quien-toca.md)).
+- **Un pentagrama dibujado va al final de su lección y su `aria-label` no dice la
+  nota**; si se coloca delante, se mueven las posiciones del repaso
+  ([adr/0135](adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).
+- **Una pregunta nueva va al final de su lista**: el repaso guarda el sitio y un
+  candado (`huellas-del-repaso.test.ts`) falla si se mueve, se borra o se cambia
+  una; corregir sin cambiar lo que pregunta es `pnpm repaso:huellas --rehacer`,
+  dicho en el commit. Pasar una octava a subíndice no cuenta como cambio: la huella
+  se saca en la científica (adr/0177)
+  ([adr/0173](adr/0173-el-repaso-guarda-el-sitio-de-la-pregunta-y-un-candado-impide-moverlo.md)).
+- **Una salida de la IA enlaza su unidad por movimiento, modo y grado**
+  (`la-unidad-que-lo-explica.ts`), no por una tabla fija: un V–I no es una
+  secundaria. Un test lee la frase en la lección real
+  ([adr/0136](adr/0136-las-salidas-enlazan-la-unidad-que-las-explica.md)).
 
 ## Medir, contar y publicar
 
@@ -317,9 +472,12 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   `Am7` y `C6` son las mismas cuatro notas y antes ganaba el que salía primero en
   el bucle. Una inversión sigue siendo su acorde (`C/E` se lee Do). **El margen se
   mide contra el primer candidato que se escribiría distinto**, no contra el
-  segundo de la lista: `C` contra `Cmaj7` no es una duda. Y **el acierto solo está
-  medido con guitarra sintética**
-  ([adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md), `docs/MEDIR.md`).
+  segundo de la lista: `C` contra `Cmaj7` no es una duda. Y **con guitarras reales
+  el acierto de la tríada es un 60–69 %** en diferido, no el 90–99 % de la sintética
+  ([adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md),
+  [adr/0152](adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md),
+  [adr/0156](adr/0156-el-diferido-elige-entre-todos-los-acordes.md),
+  `docs/MEDIR.md`).
 - **Los exámenes de la IA solo van a la API con `--api`**, e imprimen antes el
   techo de lo que pueden costar; sin el argumento se paran. Los scripts de `.ts`
   piden el **Node 24 de `nvm`**: con el de WSL, un 22, fallan con «Unknown file
@@ -330,10 +488,28 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   porque los seudónimos son un HMAC con él, y **borrar la cuenta llama a
   `olvidarCuenta`**: quien añada un dato por persona tiene que borrarlo ahí
   ([adr/0110](adr/0110-contar-sin-seguir.md)).
-- **Sin las cinco `TITULAR_*` no se abre al público**: `/privacidad` y `/aviso-legal`
+- **Sin las cinco `TITULAR_*` no se abre al público**: `/privacidad`, `/aviso-legal` y `/condiciones`
   lo dicen con el nombre de la variable. No llevan `NEXT_PUBLIC_`, que se hornea al
   construir ([adr/0111](adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)).
   Y `createUser` exige la declaración de ser mayor de 14 antes de mirar el correo.
+- **Sin el correo confirmado no hay IA**, y un vale de confirmar no sirve para la
+  contraseña porque `gastarVale` filtra por `para`; el enlace de `/verificar` se
+  confirma con un botón, no al cargar, o los previsualizadores gastarían el vale
+  ([adr/0137](adr/0137-el-correo-se-confirma-antes-de-la-ia.md)).
+- **Una tabla nueva en `db/schema.ts` rompe `mis-datos.test.ts`** hasta darle entrada en
+  `CADA_TABLA`: se exporta o se dice por qué no es de nadie
+  ([adr/0139](adr/0139-descargar-mis-datos.md)). Y **el lienzo se guarda por quien
+  mira**: nada nuevo del navegador que sea de una cuenta va con la clave de sin cuenta
+  ([adr/0138](adr/0138-el-lienzo-es-de-quien-mira.md)).
+- **En `@sentry/nextjs` 11, `sendDefaultPii` no existe**: lo sustituye `dataCollection`,
+  que **de serie lo recoge todo** —IP, cookies, cabeceras, cuerpos, variables de la
+  pila—, y se apaga con `RECOGER_NADA`. **`beforeSendTransaction` no se llama**: las
+  trazas van por `beforeSendSpan`. Y **un `import()` en una rama muerta se construye
+  igual**: sin DSN el trozo del SDK está en `.next/static`, y nadie lo pide
+  ([adr/0184](adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)).
+- **Caddy comprime y Next no** (el `Caddyfile` quita `Accept-Encoding` de lo que le
+  pasa), y `BETA` está encendida si no se pone `BETA=0`
+  ([adr/0140](adr/0140-preparar-la-beta.md)).
 
 ## Las capas, el peso y los ciclos
 
@@ -344,9 +520,19 @@ que viaja por el cable—. Cada página importa su pantalla **del módulo**, y
 `package.json` declara `sideEffects: ["*.css"]` para que un índice de `core/` no
 arrastre lo que nadie usa ([adr/0045](adr/0045-un-barril-por-pantalla-no.md)).
 Lo mide `peso-de-las-rutas.mjs` del skill `arrancar`. **`/componer` descarga por
-partes**: lo que no se ve al entrar llega con `lazy`, y por eso se importa de su
-módulo y no del índice, que lo traería de golpe
-([adr/0058](adr/0058-componer-se-descarga-por-partes.md)).
+partes**: se entra por Tocando, así que **la toma va en el paquete de entrada y el
+lienzo y el ensayo van en diferido** (`app/screens/componer/diferidos.tsx`); lo que va
+con `lazy` se importa de su módulo y no del índice, que lo traería de golpe
+([adr/0058](adr/0058-componer-se-descarga-por-partes.md), con sus notas, y
+[adr/0190](adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)).
+
+Tres más de capas, de la misma familia: **`@core/music` hace `export *` de
+`salidas`**, cuyo índice nombra cada export a mano, así que un nombre nuevo que deba
+verse desde arriba se añade ahí ([adr/0124](adr/0124-el-motor-de-salidas-se-parte-por-oficio.md));
+**`ui/` solo tiene tres piezas conectadas** (`EmpezarPorTonalidad`, `CupoDeIA`,
+`ThemeToggle`) y cualquier otra que importe un valor de `@state`, `@audio` o `@media` no
+pasa el lint; y **la cuenta la lee el layout de `(marco)`**, no el raíz, para que
+las precargas de la barra no consulten la base por enlace.
 
 Cuatro trampas, cada una explicada donde vive: **`song.ts` solo importa tipos de
 `arrangement.ts`** —el ciclo revienta en el navegador y ningún test lo ve—;
@@ -362,7 +548,7 @@ nombres viejos de los planes**.
   identificadores, números y fechas.
 - **No graba vídeo**: lo hizo y se quitó entero
   ([adr/0023](adr/0023-grabar-solo-el-sonido.md)).
-- **No cobra todavía**, a propósito y con su ADR, ni pide una tarjeta. Los planes de
+- **El cobro está escrito pero no ejecutado** contra Stripe real ni publicado: hoy nadie paga (`docs/PARA-PUBLICAR.md`). Los planes de
   pago son dos, Básico y Medio, con pago anual
   ([adr/0104](adr/0104-el-plan-pro-se-replantea.md)).
 - **No tiene vidas ni corazones**: fallar no bloquea, se explica y se sigue.
@@ -371,7 +557,11 @@ nombres viejos de los planes**.
   el camino y la IA, no el secreto de las preguntas
   ([adr/0116](adr/0116-el-avance-que-sube-se-comprueba.md)).
 - **No examina a nadie** para colocarle de nivel
-  ([adr/0007](adr/0007-elegir-por-donde-empezar.md)).
+  ([adr/0007](adr/0007-elegir-por-donde-empezar.md)). El simulacro de la prueba de
+  acceso da nota, pero no lee ni escribe el avance: es una práctica
+  ([adr/0167](adr/0167-un-simulacro-de-la-prueba-de-acceso-puntua-y-no-coloca.md)),
+  y la calcula como la prueba de Elche
+  ([adr/0175](adr/0175-el-simulacro-puntua-como-la-prueba-de-elche.md)).
 - **No exige cuentas.** Sin `DATABASE_URL` y `AUTH_SECRET` todo el mundo es anónimo,
   con plan gratis y el avance en su navegador.
 - **No crea cuentas a menores de 14**: se declara con un «sí» o un «no» y lo
@@ -381,10 +571,15 @@ nombres viejos de los planes**.
   propias, sin dirección IP, y lo que se guarda en el aparato pide permiso
   ([adr/0110](adr/0110-contar-sin-seguir.md)).
 - **No manda correos sin configurarlo**, y la pantalla lo dice.
-- **No detecta la tonalidad rasgueando**: el motor de tono es monofónico, así que la
-  interfaz pide «unas notas sueltas» (`docs/AUDIO-PITCH.md`). Hubo una pantalla
-  sencilla que la sacaba de los acordes y se quitó
-  ([adr/0095](adr/0095-se-quita-componer-sencillo.md)).
+- **No detecta la tonalidad en vivo rasgueando**: el motor de tono es monofónico, así
+  que lo que se toca sin toma pide «unas notas sueltas» (`docs/AUDIO-PITCH.md`).
+  **Al parar una toma de Tocando sí la saca de los acordes leídos**
+  (`tonalidadDeLoOido`), sin caer al histograma si los acordes no deciden, y solo la
+  fija si la toma ha escrito algo
+  ([adr/0190](adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)). Es lo
+  que hacía la pantalla sencilla que se quitó
+  ([adr/0095](adr/0095-se-quita-componer-sencillo.md)), ahora en el banco de todos y
+  sin medir con guitarras reales.
 - **No acierta siempre con los acordes**, y con una guitarra delante falla más de lo
   que decía: el croma olvida la octava —duda con las inversiones— y **una nota sola
   sale como su quinta (`C5`)**, así que un punteo se lee como acordes. Lo que sí
@@ -392,7 +587,7 @@ nombres viejos de los planes**.
   candidato que se escribiría distinto y lo poco que se parece
   ([adr/0020](adr/0020-lo-que-se-oyo-y-lo-que-se-supo.md),
   [adr/0043](adr/0043-dos-maneras-de-equivocarse.md),
-  [adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md)). **El acierto solo
-  está medido con guitarra sintética**; con una guitarra de verdad está sin medir
-  (`docs/MEDIR.md`). Lo medido tocando está en `docs/ROADMAP.md`; el porqué, en
+  [adr/0107](adr/0107-los-armonicos-se-miden-en-su-serie.md)). **Con guitarras de
+  verdad (GuitarSet) el diferido escribe bien la tríada un 60–69 % del tiempo**, y no busca la sexta ni los suspendidos, y de lo que
+  falla casi todo lleva «?» (`docs/MEDIR.md`). Lo medido tocando está en `docs/ROADMAP.md`; el porqué, en
   `docs/AUDIO-PITCH.md`.

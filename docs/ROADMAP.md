@@ -13,6 +13,17 @@ en [adr/](./adr/).
 Es lo primero porque todo lo demás cuelga de aquí: si lo que se oye está mal, las
 lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
 
+- **Medido con guitarras de verdad, y el techo está en un 60–69 %.** Con GuitarSet
+  (una acústica, seis guitarristas, dos micros) el diferido escribe bien la tríada
+  el 60 % del tiempo con el U-87 y el 69 % con la pastilla en el ajuste; de lo que
+  falla, el 97 % lleva «?». Con Guitar-TECHS (una eléctrica, acorde a acorde, sin
+  usar para ajustar) da 94–95 %. Lo subió elegir la secuencia con un Viterbi sobre
+  todas las plantillas y quitar la sexta y los suspendidos del diferido
+  ([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)); croma NNLS
+  y basic-pitch no ganaban lo que cuestan
+  ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+  **Subir de ahí pide otra manera de oír, no otro ajuste**, y el conjunto ciego de
+  GuitarSet ya se gastó: la próxima medida limpia es con tomas propias.
 - **Medir con cinco guitarras y tres micros: el script está, faltan las tomas.**
   `pnpm medir:tomas` pasa una carpeta de grabaciones por el motor en diferido y da
   acierto, dudas y «seguro y falso» por acorde, guitarra y micro; el protocolo y el
@@ -28,8 +39,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   sigue durante la toma y lo apuntado empieza donde cae el compás uno
   ([adr/0072](./adr/0072-la-claqueta-suena-toda-la-toma.md), que sustituye en parte
   al [0053](./adr/0053-la-claqueta-cuenta-y-se-calla.md)). **Lo que queda es
-  tocar con una guitarra de verdad**: el acierto de los acordes está medido solo
-  con guitarras sintéticas; los retrasos de 40 y 520 ms están calibrados con una guitarra sintética; la latencia
+  tocar con una guitarra de verdad**: el acierto de los acordes está medido con
+  grabaciones ajenas, no tocando con la claqueta; los retrasos de 40 y 520 ms están calibrados con una guitarra sintética; la latencia
   de entrada del micro no se descuenta; y no hay tresillos ni ligaduras
   (`LeadNote`, `Staff` y el reproductor no los tienen).
 - **«Traer punteo» del lienzo sigue leyendo el historial de 24 entradas**
@@ -37,18 +48,18 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   toma ya no depende de él, pero esa vía sí.
 - **`VersionsPanel` mezcla instantes relativos a la grabación con un `endedAt` de
   `performance.now`.**
-- **Preguntar lo dudoso sin tener que ir a buscarlo: hecho.** La corrección estaba
-  puesta y solo aparecía para el bloque que tuvieras elegido, así que había que dar
-  con los dudosos pulsándolos uno a uno. Ahora la pregunta sale sola, **una y con la
-  cuenta de las que quedan** —ni todas, que llenaría la columna, ni ninguna—. Es el
-  paso 1 de los tres que hacen falta para quitar el selector.
-- **Y hay que quitar el selector de rítmica o punteo: tiene que transcribirse
-  solo.** Decidido el 26 de septiembre de 2026 por quien la usa, y **revierte
-  [adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)**. La medida de aquel sigue en
+- **Quitar el selector de rítmica o punteo: tiene que transcribirse solo.** Decidido
+  el 26 de septiembre de 2026 por quien la usa, y **revertirá
+  [adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)**, que sigue en pie mientras tanto
+  (el selector existe: `PapelDeLaToma`). La pregunta de lo dudoso ya sale sola, una y
+  con la cuenta de las que quedan: es el paso 1 de los tres. La medida de aquel sigue en
   pie —tras el descuento de armónicos, una nota sola y su acorde mayor tienen casi
   la misma forma— pero cambia el objetivo: no hay que acertar siempre, hay que
   transcribir solo **y dejar corregir**. Tres pasos, en este orden: que corregir
-  cueste un gesto —cambiar un acorde por una nota y al revés, en la partitura—;
+  cueste un gesto —**hecho para el acorde: un toque en la toma, con las opciones del
+  motor y los acordes de la tonalidad y «Deshacer»**
+  ([adr/0191](./adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md)); queda
+  cambiar un acorde por una nota y al revés, en la partitura—;
   después contar cuántas notas suenan a la vez, que es lo único que separa un
   punteo de un rasgueo y pide las grabaciones de calibración de abajo; y el
   selector se cae solo cuando eso acierte. **Quitarlo antes devuelve los acordes
@@ -65,13 +76,13 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   maneras de equivocarse —el empate y el mal parecido— en vez de solo la primera, y
   lo analizado en diferido lleva por fin su duda en vez de llegar como certeza.
   Ahora un acorde mal tocado sale con «?» en vez de afirmarse.
-- **El modelo de armónicos está cambiado, y medido solo con guitarra sintética**
+- **El modelo de armónicos está cambiado**
   ([adr/0107](./adr/0107-los-armonicos-se-miden-en-su-serie.md)). Cada armónico se
   mide en su propia serie y no en una tabla, se mira hasta el duodécimo y el bajo
   desempata `Am7` contra `C6`: con dos guitarras de Karplus-Strong distintas y un
   conjunto ciego, la tríada pasa del 60–75 % al 90–99 %, y el La y el Si menor, de
-  casi nunca a casi siempre. **Lo que falta es medirlo con una guitarra de verdad**,
-  que tiene otros armónicos que ninguna de las dos. Y una nota sola sigue sin
+  casi nunca a casi siempre. Con guitarras de verdad da el 60–69 % de arriba: la
+  sintética tiene justo los armónicos que se le pusieron. Y una nota sola sigue sin
   separarse de un acorde: ahora sale como su quinta (`C5`), a veces sin «?».
 - **Los umbrales del motor de tono** se ajustaron tras una sola tarde de pruebas.
   Hay medidor para afinarlos con datos, y eso sigue sin hacerse.
@@ -95,18 +106,13 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
 
 El corazón de la aplicación, y lo único que no se puede comprobar con un test.
 
-- **Medir las salidas contra la API, no contra un modelo local.** El banco ya
-  está hecho —`pnpm banco:ia`, y deja su informe en `banco-de-ia.txt`—: usa el
-  mismo prompt, el mismo esquema y el mismo validador que la ruta, así que mide
-  lo que hay en producción y no una copia. **Falta pasarlo contra la API**: hoy
-  el `ANTHROPIC_API_KEY` del `.env` está vacío, así que contesta el Ollama de
-  casa.
-
-  La línea base medida con `qwen3:8b`, 22 de septiembre de 2026: **5 de 12
-  salidas pasan el contrato**, una de ellas devolviendo la canción tal cual.
-  Por camino: `seguir` 2, `contraste` 2, `estirar` 1, y **`rearmonizar` y
-  `otro-final` ni aparecen**. Con esto no se sabe si la función sirve o si el
-  modelo es pequeño, que es exactamente para lo que hace falta la API.
+- **Medir las salidas contra la API, no contra un modelo local.** El examen está hecho
+  —`pnpm examen:salidas`, con `--api` contra el modelo de pago (antes dice cuánto
+  puede costar, [MEDIR.md](./MEDIR.md))—: usa el mismo prompt, el mismo esquema y el
+  mismo validador que la ruta, así que mide lo que hay en producción y no una copia.
+  **Falta pasarlo contra la API**: hoy el `ANTHROPIC_API_KEY` del `.env` está vacío,
+  así que contesta el Ollama de casa. Con `qwen3:8b` contesta 72/72 y no se sabe si un
+  modelo grande aporta algo más que el menú.
 
 - **Pasar el examen del profesor contra la API.** `pnpm examen:profesor` son 88
   preguntas por el mismo camino que la ruta, y ya sabe llamar a la API con `--api`;
@@ -116,9 +122,9 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   nombrar ninguno. El validador solo mira las cadencias y la relativa, así que
   errores pequeños fuera de ellas —«la menor natural tiene la séptima justa»—
   siguen llegando a la pantalla.
-- **`pnpm docker:ia` está escrito y sin levantar.** El adaptador sí se probó
-  contra un Ollama de verdad; el camino de compose, nunca, porque en este equipo
-  Docker Desktop no tiene encendida la integración con WSL.
+- **El perfil `ia` de compose (`pnpm docker:ia`) no se ha levantado en este
+  equipo.** El adaptador sí se probó contra un Ollama de verdad; el camino de
+  compose, no, porque Docker Desktop no tiene encendida la integración con WSL.
 - **Retocar y continuar ya dan salidas válidas, y encajan con lo que llevas.** El
   dominio las construye y un juez las ordena
   ([adr/0089](./adr/0089-las-salidas-las-construye-el-dominio-y-el-modelo-elige.md),
@@ -126,9 +132,6 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   `qwen3:8b`: contesta 72/72, 216/216 porqués verdaderos, 508/513 sin directrices.
   Lo que falta saber, contra la API, es si un modelo grande aporta algo más que el
   menú. **Y lo que sigue fallando:**
-  - **`pnpm banco:ia` es redundante con `pnpm examen:salidas`**, que mide lo mismo
-    contra el modelo de verdad y con más casos. Cuando se pase contra la API,
-    conviene quedarse con uno.
   - **Un sexto corpus para volver a medir**, escrito a ciegas por un músico ajeno: el
     andamio vacío está en `docs/corpus-sexto/` y el procedimiento en
     [MEDIR.md](./MEDIR.md). Los cinco se han usado para arreglar
@@ -150,86 +153,116 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     las construye (`lasTresMejores`). Lo propone la auditoría de prompts; es decisión
     abierta, no hecha.
   - **Medir contra la API**, y no solo con `qwen3:8b`.
-- **`TOKEN_BUDGETS.versiones.output` está en 900 y bastan unos 300.** Bajarlo sube
+- **`TOKEN_BUDGETS.salidas.output` está en 900 y bastan unos 300.** Bajarlo sube
   los cupos de Medio: decisión de precio, no de código.
-- **El presupuesto del profesor está lleno: 696 de 700 tokens.** No cabe otra frase
+- **El presupuesto del profesor está lleno: 700 de 700 tokens.** No cabe otra frase
   en el prompt sin subirlo, y subirlo baja los cupos.
-- **Los bloques fantasma no tienen quien los llene.** `state/propuesta.ts` y su
-  tira siguen funcionando, pero quien proponía era el panel de ideas, retirado. Si
-  el copiloto en línea vuelve, tiene que volver con otra fuente: una salida
-  aceptada a fantasma, o una propuesta del dominio sin modelo.
+- **El copiloto en línea se retiró**
+  ([adr/0119](./adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)):
+  nadie llenaba los bloques fantasma desde que se fue el panel de ideas. Si
+  vuelve, tiene que volver con otra fuente —una salida aceptada, o una propuesta
+  del dominio sin modelo— y con la regla del
+  [adr/0033](./adr/0033-el-copiloto-propone-y-no-escribe.md): nada entra sin
+  aceptarlo.
 - **Cambiar de tonalidad sería el sexto camino.** `circle-of-fifths.ts` ya sabría
   comprobar que la vecina es vecina y que el pivote existe en las dos. Descartado
   por ahora, no para siempre.
+- **Lo que queda de Ideas**
+  ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
+  a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
+  - **Modular**, que es ese sexto camino: sin él, `que-suba` es la dominante de la
+    dominante o un color de tensión, no un cambio de tonalidad, y el `flamenco` en
+    mayor no se cumple nunca; la pantalla lo dice con el aviso.
+  - **Las especies 6 y add9**: hasta que existan, la `bossa` es un jazz con maj7 en
+    la tónica y un ii–V.
+  - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
+    sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.
+  - **Lo que el dominio no sabe construir**: con inspiración, 2 de 16 peticiones
+    del examen se quedan sin ninguna idea que cumpla —el flamenco en mayor y «más
+    alegre» sobre `i VI III VII`— ([MEDIR.md](./MEDIR.md), «4. Ideas»). Elegir ya no
+    lo hace un modelo
+    ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
+    lo que sube esa cifra es construir la salida que falta.
 
 ## 3. Que el lienzo llegue hasta donde se compone de verdad
 
 El montaje por bloques está —arrastrar, estirar, escuchar y traer lo grabado
-([adr/0018](./adr/0018-el-lienzo-de-montar.md))— y le faltan dos cosas para ser
-la manera normal de componer aquí.
+([adr/0018](./adr/0018-el-lienzo-de-montar.md))— y se guarda solo en el navegador
+([adr/0081](./adr/0081-el-lienzo-se-guarda-solo-en-el-navegador.md),
+[adr/0118](./adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)). Lo que no
+hace, y falta:
 
-- **El lienzo ya se guarda solo en el navegador: hecho.** Estaba anotado como lo
-  primero de esta sección desde el 26 de septiembre de 2026 —una canción se monta
-  en **muchas** sesiones, y sin plan un F5 la borraba entera—. Ahora el lienzo que
-  hay se guarda en la IndexedDB `caos-ordenado`, con su versión, al cabo de 300 ms
-  del último cambio y nunca a mitad de un arrastre, y vuelve al abrir
-  (`guardarElLienzo` en `state/arrangement-store.ts`). Es local y no sube nada.
-  **Lo que no hace**: no guarda el deshacer, que es de la sesión; no es una
-  canción con nombre —es un solo lienzo, el último—, así que tener varias sigue
-  pidiendo guardarlas desde Canciones; y lo de otro navegador u otro aparato no
-  lo ve, que para eso está la cuenta.
-- **Y reabrir ya no desagrupa los bloques: hecho.** Un grado sigue siendo un
-  compás, que es lo que leen la ruta de salidas y la de canciones, pero la
-  agrupación se guarda aparte en `compasesPorBloque`. Aquí ponía que arreglarlo
-  pedía tocar el esquema de la base de datos, y **era falso**: la canción vive en
-  una columna `jsonb`, así que un campo opcional más no pide ninguna migración,
-  igual que no la pidieron `sources` ni `especies`. Las canciones de antes no lo
-  traen y siguen abriendo un bloque por compás.
-
-- **Que la marca de «oído» sirva de algo medible.** Los compases que leyó el micro
-  y nadie confirmó viajan al modelo marcados, y el prompt le dice que no se fíe de
-  ellos. **No está medido**: no se sabe si cambia lo que devuelve, y no se sabrá
-  hasta que las salidas se midan contra la API, que es lo primero de esta lista.
-- **Las lecciones siguen sin leer la procedencia.** Un `vi` que leyó el micro y
-  otro escrito a mano valen lo mismo cuando el profesor o una unidad hablan de tu
-  canción.
-- **Dos notas iguales seguidas se transcriben como una sola larga.** El motor mide
-  altura y no ataques, así que no las distingue. Hace falta detección de onsets
-  para que la transcripción sea fiel.
-- **La partitura no tiene ligaduras ni silencios escritos.** Tampoco tresillos ni
-  dos voces. No es que falte dibujarlos: es que el modelo no los tiene, y una nota
-  que cruza la barra de compás se dibuja donde empieza y ya.
-- **Que la IA ordene las partes.** Sería el sexto camino de `paths.ts`,
-  `estructura`: el modelo recibe las partes que hay y devuelve un orden con
-  nombres, y el dominio comprueba que solo ha reordenado y repetido lo que había,
-  sin inventar acordes. El validador es más fácil que los cinco que ya hay.
-- **Exportar a MusicXML o a PDF.** El MIDI ya sale
-  ([adr/0041](./adr/0041-la-cancion-sale-en-midi.md)); lo otro, cuando la
-  partitura tenga silencios, ligaduras y tresillos, que es lo de arriba.
-- **En la partitura no se mueven acordes de una parte a otra.** Dentro de una
-  parte se reordenan arrastrando el cifrado; para llevárselo al estribillo hay que
-  pasar a la vista de bloques, que es donde se ven las dos partes a la vez.
-
-- **Una entrada para tocar, sin banco.** Hubo una pantalla sencilla y se quitó
-  ([adr/0095](./adr/0095-se-quita-componer-sencillo.md)): lo que abruma de
-  `/componer` lo atienden entrar por `Escribir` con solo la canción abierta y el
-  recorrido por pantallas
-  ([adr/0108](./adr/0108-el-recorrido-sale-por-pantallas.md),
-  [adr/0109](./adr/0109-lo-que-se-da-por-hecho-al-empezar.md)). Si vuelve, que sea
-  el espacio `Tocando` más claro y no una segunda pantalla.
+- **El deshacer no se guarda**: es de la sesión.
+- **La tablatura del punteo falla en lo previsible** (83,2 % a ciegas,
+  [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)): los arpegios no
+  evitan repetir cuerda dentro de un acorde, el Do4 se pone en el 5 de la tercera por
+  manía, un ancla arrastra a las vecinas aunque haya una posición más fácil, y no
+  desliza por una cuerda. Las **afinaciones alternativas** (Drop D…) piden bajar
+  del Mi2. Y una idea apuntada, no decidida: **entrar audio como MIDI**, por Web
+  MIDI desde el DAW con un plugin tipo Polygraph o MIDI Guitar —con MPE daría hasta
+  la cuerda— o con Basic Pitch en el navegador para la toma.
+- **Es un solo lienzo, el último**: tener varias canciones sigue pidiendo guardarlas
+  desde Canciones, con cuenta; y lo de otro navegador u otro aparato no se ve sin
+  ella.
 
 ## 4. Que componer sea un banco de trabajo, y no dos caras
 
 Hecho lo gordo. `/componer` es una pantalla de áreas que se pliegan y se
-arrastran, con tres espacios de trabajo que son **tres maneras de escribir la
-misma canción** —tocando, por bloques y partitura, y ensayando—, cada uno con su
-reparto de fábrica. El porqué está en
+arrastran, con cuatro espacios de trabajo sobre **la misma canción** —tocando,
+por bloques y partitura, Ideas y ensayando—, cada uno con su reparto de fábrica.
+El porqué está en
 [adr/0031](./adr/0031-componer-es-un-banco-de-trabajo.md),
 [adr/0032](./adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md),
 [adr/0033](./adr/0033-el-copiloto-propone-y-no-escribe.md) y
-[adr/0034](./adr/0034-tres-maneras-de-escribir-la-misma-cancion.md).
+[adr/0034](./adr/0034-tres-maneras-de-escribir-la-misma-cancion.md) y
+[adr/0153](./adr/0153-ideas-es-un-espacio-de-componer.md).
+
+**Se entra tocando y se explica lo tocado: hecho el 11 de diciembre de 2026.**
+`/componer` se abre en Tocando sin pedir tonalidad —se deduce de lo tocado y se
+fija, con «Cambiar»—
+([adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)); lo
+dudoso se corrige en la toma con un toque, las opciones de la toma van plegadas y
+con la canción en blanco Ideas y Ensayar esperan
+([adr/0191](./adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md)); y la tarjeta
+«Lo que has hecho» dice qué se tocó y por qué suena así, y tocar da «De oído»
+([adr/0192](./adr/0192-la-toma-te-dice-que-hiciste.md)). **Lo que queda de esto:**
+
+- **Nada de esto está medido con una guitarra de verdad ni con personas.** Solo con
+  un WAV como micro: no se sabe si la tonalidad deducida acierta con una guitarra,
+  si quien empieza entiende la tarjeta ni si da ganas de seguir. Es lo primero que
+  pide [VALIDAR.md](./VALIDAR.md), que ya incluye a quien empieza de cero.
+- **En el portátil hay 16 mandos a la vista** en la primera carga, y bajar de ahí es
+  lo siguiente (ADR 0191).
+- **Los consejos de músicos y el MusicXML están hechos** (adr/0196, adr/0197): catorce
+  frases curadas con su fuente en Ideas, y la partitura con la tab sale para MuseScore
+  o Guitar Pro. **Falta** la revisión legal de las frases, consultar la obra
+  original de cada una y abrir un MusicXML real en MuseScore y en Guitar Pro.
+- **Afinar guiado y los retos de componer están hechos**
+  ([adr/0195](./adr/0195-los-retos-de-componer.md)): ocho retos en orden que se
+  superan haciéndolos, y el afinador va cuerda a cuerda. **Aprender jugando** —un
+  mapa, retos en las unidades— sigue sin diseño, y los ocho retos no están medidos
+  con personas.
+- **La tarjeta habla solo de cómo acaba la canción** y de lo que tiene dentro; no
+  cuenta cadencias por compás ni la forma, que es lo que hace Escribir (ADR 0192).
+
+**La banda está hecha**
+([adr/0170](./adr/0170-una-banda-toca-debajo-de-la-cancion.md)): al escuchar la
+canción puede sonar una batería, un bajo y un acompañamiento con el ritmo del
+estilo de la canción, y la descarga MIDI los lleva en sus canales. Sale apagada de
+fábrica. **Los patrones no se han escuchado con oídos ajenos**: se comprueban golpe
+a golpe en `banda.test.ts`, y que un reggae suene a reggae lo tiene que decir un
+músico.
 
 Lo que queda, en el orden en que se hace:
+
+- **Las capas.** Grabar tomas encima del arreglo y oírlas con la banda, con **un
+  volumen por pista** en el reproductor. Ese volumen es también lo que deja mezclar
+  en caliente: hoy encender o apagar una pista de la banda no se oye hasta volver a
+  escuchar, porque la canción se programa entera al pulsar.
+- **La tablatura de las capas.** La hoja ya se lee en tablatura —el punteo, y los
+  acordes con su forma más probable— y se rellena durante la toma
+  ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)); falta que lo
+  hagan las tomas de las capas. Y la forma de un acorde no se cambia desde la hoja.
 
 - **Fundir `path` con el arreglo, lo que le queda.** Ya no se ven dos listas de
   lo mismo —«a dónde ir» viene plegada y, abierta, **escribe en la canción**: lo
@@ -246,49 +279,58 @@ Lo que queda, en el orden en que se hace:
   aparezca, el ADR 0035 se amplía con la medida delante
   ([adr/0032](./adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
 
-- **El parpadeo del primer fotograma en un teléfono: el del banco, hecho.**
-  El servidor sigue contestando que sí hay banco, pero su árbol lleva las clases que
-  esconden lo de escritorio en un teléfono, y el CLS de componer a 390 pasa de 0,116
-  a 0 ([adr/0083](./adr/0083-componer-pinta-lo-de-escritorio-y-las-clases-lo-esconden.md)).
-  **Lo que queda de lo que se anotó aquí**: el servidor no puede saber la tonalidad
-  —vive en el navegador—, y que el primer fotograma diga «sin elegir» y enseñe la
-  rueda abierta hasta cargar el estado **no se ha vuelto a medir** después de este
-  cambio. Si sigue ahí, lo que lo resolvería es pintar el marco y esperar al estado,
+- **El primer fotograma en un teléfono** (el del banco se arregló,
+  [adr/0083](./adr/0083-componer-pinta-lo-de-escritorio-y-las-clases-lo-esconden.md)): el servidor no puede saber la tonalidad
+  —vive en el navegador—, y que el primer fotograma diga «sin elegir» hasta cargar el
+  estado **no se ha vuelto a medir** después de este cambio. Desde el
+  [adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) se
+  entra por Tocando con la rueda plegada, así que ya no hay rueda abierta que
+  saltar, pero el salto de quien la tenía guardada abierta no se ha medido. Si sigue ahí, lo que lo resolvería es pintar el marco y esperar al estado,
   y eso es una decisión con alternativas: va con su ADR.
 
 ## 5. Que aprender y componer sean lo mismo
 
-- **Faltan unidades de tocar acordes y de oído sobre escalas, y están bloqueadas.**
-  El temario tiene 41 unidades —22 de teoría, 9 de tocar y 10 de oído— y sigue
-  ordenado como el conservatorio
-  ([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md)). Los cursos de
-  Armonía de 2º a 5º del Profesional no tienen unidad de tocar:
-  - Tocar acordes valida con el croma, y el croma falla hoy con una guitarra de
-    verdad. **Esto se desbloquea arreglando el motor**, que es lo primero de esta
-    misma lista.
-  - El oído sobre escalas pide hacer sonar una melodía, y un ejercicio de oído
-    sabe hacer sonar acordes y, desde el dictado de intervalos, dos notas. Una
-    escala entera es otra máquina.
-- **No hay nada de ritmo, de lectura ni de acordes en el mástil**, y la aplicación
-  los da por sabidos: componer ofrece siete figuras y un compás de 1 a 6, «Ensayar»
-  te **puntúa** contra el metrónomo, la vista por defecto del arreglo es una
-  partitura con clave y armadura, y el panel de acordes enseña seis posiciones con
-  su cejilla. Las nueve unidades de tocar son **escalas, todas**: se terminan los
-  diez cursos sin que nadie te haya pedido tocar un Do y pasar a un Sol a tiempo.
-  El ritmo y la lectura se explican con palabras y se preguntan con palabras.
-- **Las diez unidades de oído no se han probado con oídos ajenos**
-  ([adr/0022](./adr/0022-aprender-de-oido.md)). Los ejercicios suenan con
+- **Tocar un acorde entero sigue bloqueado.** El temario tiene 122 unidades —60 de
+  teoría, 19 de oído, 19 de tocar y 24 prácticas— y sigue ordenado como el conservatorio
+  ([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md),
+  [adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
+  Los cursos de acordes se tocan **arpegiados**
+  ([adr/0130](./adr/0130-tocar-arpegios-para-tocar-acordes-sin-croma.md)); el acorde
+  plaqueado lo valida el croma, y el croma falla hoy con una guitarra de verdad.
+  **Esto se desbloquea arreglando el motor**, que es lo primero de esta misma
+  lista.
+- **Las diecinueve unidades de oído no se han probado con oídos ajenos**
+  ([adr/0022](./adr/0022-aprender-de-oido.md)); las cuatro últimas, de ritmo y
+  escalas, solo pasaron la medida a ciegas (288 ritmos y 336 escalas y modos). Los ejercicios suenan con
   osciladores, no con una guitarra, y no se sabe si distinguir un `IVmaj7` de un
   `V7` con ese timbre es más fácil o más difícil que con el instrumento de verdad.
-  **Y una de ellas no se podía hacer**: la de cuatríadas sonaba dos veces la misma
-  tríada y preguntaba por una nota que nunca llegaba a oírse. Arreglado, con la
-  regla que lo habría cazado el primer día
-  ([adr/0044](./adr/0044-un-ejercicio-de-oido-se-contesta-de-oido.md)).
-- **El repaso de lo fallado enseña las preguntas de oído sin sonido**
-  ([adr/0022](./adr/0022-aprender-de-oido.md)), y con el dictado de intervalos
-  se nota más: la pregunta pide oír dos notas y en el repaso no suenan. Y leer
-  una nota en un pentagrama **dibujado dentro de la unidad** sería el siguiente
-  paso: hoy la lectura se pregunta con palabras.
+  Los arpegios pasaron una medida a ciegas (120 casos, sin fallos de teoría), pero
+  no una guitarra: el acorde plaqueado sigue bloqueado por el croma.
+- **Lo que ya no falta**: el ritmo y la lectura se explican en la teoría (figuras,
+  síncopa, compuesto, claves, expresión) y se preguntan también con un pentagrama
+  dibujado ([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)); el
+  ritmo y las escalas enteras se oyen
+  ([adr/0134](./adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)); el oído trae inversiones, especies de
+  séptima, secundarias, esquemas y dictado melódico; los acordes se tocan
+  arpegiados; cada curso de Lenguaje se lee, se canta y se escribe; y **el repaso
+  hace sonar lo fallado de oído**
+  ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
+- **Lo práctico no lee todo lo que la teoría explica**
+  ([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)).
+  Cada curso de Lenguaje tiene ya sus cuatro destrezas, con una unidad de leer un
+  ritmo, cantar, dictado y leer notas que sube de curso en curso; pero el ritmo que
+  se pulsa no tiene semicorcheas, grupos artificiales, amalgamas ni cambios de
+  compás, las melodías no llevan alteraciones accidentales (el menor es el
+  natural), el dictado es de alturas y en clave de sol, y las claves de do en 1.ª y
+  2.ª y la de fa en 3.ª se explican en 2.º del Profesional pero no se leen deprisa
+  ni se dibujan: `pentagrama.ts` solo sabe sol, fa en 4.ª y do en 3.ª y 4.ª. Las
+  prácticas tampoco vuelven en la cola del repaso ni en la práctica del día, y no se
+  han probado con voces ni con dedos ajenos.
+- **La escala menor mixta no está**, y Elda la pone en 3.º del Elemental con la
+  natural, la armónica, la melódica y la dórica
+  ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)).
+  La programación la nombra y no la define, y no hay todavía una definición
+  publicada que se pueda citar: se escribe cuando la haya, no antes.
 - **Una cola de repaso vieja guardada en el navegador, sin sesión, enseña
   posiciones muertas** de lecciones que cambiaron
   (`core/music/posiciones.ts`). El servidor las suelta al guardar, así que quien
@@ -297,11 +339,11 @@ Lo que queda, en el orden en que se hace:
   entrenamiento suelto se descartó para no duplicar la meta diaria y la racha; si
   se hace, lo que tiene que compartir con el camino es exactamente esa racha.
 
-Las dos mitades del corazón funcionan por separado y todavía no se hablan.
+Las dos mitades del corazón ya se hablan en un sentido: una salida de la IA enlaza
+la unidad que la explica
+([adr/0136](./adr/0136-las-salidas-enlazan-la-unidad-que-las-explica.md)). Lo que
+falta es lo que devuelve el modelo y lo que sabe una parte:
 
-- **Las lecciones no explican lo que propone la IA.** Cuando una salida declara
-  un préstamo modal, la unidad que lo enseña está a dos pantallas y hay que
-  buscarla. Enlazarlas es lo que convierte dos productos en uno.
 - **Componer ya cuenta, y lo que devuelve el modelo con el papel puesto no está
   medido.** Cuatro hechos suman a la meta del día y mantienen la racha
   ([adr/0028](./adr/0028-componer-tambien-cuenta.md)), y una parte dice ahora si
@@ -324,10 +366,10 @@ Las dos mitades del corazón funcionan por separado y todavía no se hablan.
 - **Trastes igual de anchos.** En una guitarra se estrechan hacia el puente. Se
   queda así a propósito: el diagrama se lee mejor.
 
-- **Las dianas de la rueda, fuera de la portada.** Valen 44 px o más en la
-  portada ([adr/0074](./adr/0074-la-diana-de-la-rueda-sale-de-una-cuenta.md)); en
-  el panel de componer del teléfono y en la columna de escritorio salen en 41 px, y
-  a 320 de ventana no se puede pasar de 38.
+- **Las dianas de la rueda, en un teléfono de 320.** Valen 44 px o más en todas
+  partes desde 390 de ancho
+  ([adr/0158](./adr/0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md));
+  a 320 de ventana no se puede pasar de 41.
 - **Sin plan, el repaso no apunta lo fallado**, y el texto ya lo dice. Falta que
   decida el usuario si debería apuntarse.
 - **`lectura` entre 768 y 1023** deja el `aside` en unos 200 px
@@ -337,13 +379,6 @@ Las dos mitades del corazón funcionan por separado y todavía no se hablan.
   en `md`, el tope del panel flotante de `ui/Disclosure` y el corte de 500 px de alto.
   Lo caza la sonda del skill `arrancar`, que no corre sola
   ([adr/0084](./adr/0084-lo-que-trabaja-no-se-apaga-y-el-foco-se-mueve-a-mano.md)).
-- **El lienzo guardado no está atado a la cuenta.** Es por navegador: quien comparta
-  uno ve la canción del otro. Está en
-  [PARA-PUBLICAR.md](./PARA-PUBLICAR.md) porque pesa al publicar, no antes
-  ([adr/0081](./adr/0081-el-lienzo-se-guarda-solo-en-el-navegador.md)).
-- **Medir la inyección del profesor contra la API.** Con `qwen3:8b` resisten dos de
-  ocho disfraces, y contra el modelo de pago no se ha pasado: son los mismos ocho
-  casos de [adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md), «Corrección».
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a
@@ -352,14 +387,23 @@ Las dos mitades del corazón funcionan por separado y todavía no se hablan.
     mástil tiene suelo de 14 rem para que sus notas no bajen de 12 px, y lo que
     cede es el Arreglo, que de todos modos solo enseñaba su barra. Hace falta una
     ventana de más de 700 px de alto para tener los dos holgados.
-  - **La columna de tonalidad bajo la bandeja a 1024×600** pide una pista vertical
-    de que se desplaza.
+  - **La columna de tonalidad a 1024×600** pide una pista vertical de que se
+    desplaza.
   - **Esconder «Componer» del `WorkHeader` por debajo de `sm`.**
   - **Safari/iOS sin probar el toque**: todo se sintetizó en Chromium. Y con cuenta
     y micro, sin medir.
 - **Regenerar la escena y la mascota con la paleta del
   [adr/0070](./adr/0070-la-sala-encendida.md)**: `arte/portada/build.py` y
   `arte/mascota/build.py`.
+- **Sin red, pulsar «Profesor» en la barra lleva a la página de error del navegador**
+  en vez de a una pantalla de la aplicación que lo diga. Por qué pasa no está
+  investigado (la precarga de las pantallas es de
+  [adr/0120](./adr/0120-la-primera-visita-no-se-mueve-y-cada-pantalla-trae-lo-suyo.md));
+  `state/use-en-linea.ts` ya sabe si hay red.
+- **Texto a 12 px que no es rótulo**: la regla ya lo vigila
+  ([adr/0142](./adr/0142-menos-chapa.md)), y la lista de excepciones de
+  `screens/coherencia.test.ts` está vacía: no hay ninguna y un fichero nuevo con
+  prosa pequeña falla. Sube al cuerpo o se quita.
 
 ## Lo que se decidió no hacer
 
@@ -370,8 +414,13 @@ No es deuda, son decisiones, y están aquí para no volver a proponerlas:
   analizar la grabación en local).
 - **No hay vidas ni corazones.** Fallar no bloquea: se explica y se sigue.
 - **No se examina a nadie** para colocarle de nivel
-  ([adr/0007](./adr/0007-elegir-por-donde-empezar.md)).
+  ([adr/0007](./adr/0007-elegir-por-donde-empezar.md)); el simulacro de acceso puntúa
+  como práctica y no coloca
+  ([adr/0167](./adr/0167-un-simulacro-de-la-prueba-de-acceso-puntua-y-no-coloca.md)).
 - **Un instrumento por ahora**, con el mapa del segundo escrito
   ([adr/0012](./adr/0012-un-instrumento-por-ahora.md)).
-- **Un solo canal de texto libre**, y el profesor solo contesta de música
-  ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md)).
+- **Más de dos canales de texto libre.** Hay dos, la pregunta al profesor y las
+  directrices de una salida
+  ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md), abierto por
+  [adr/0052](./adr/0052-el-segundo-canal-de-texto-libre.md)), y el profesor solo
+  contesta de música.

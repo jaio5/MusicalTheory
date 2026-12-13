@@ -71,13 +71,29 @@ export interface PlaybackStep {
   readonly beats: number;
 }
 
+/**
+ * Quién toca cada sonido.
+ *
+ * Hasta la banda todo sonaba con el mismo timbre, y no hacía falta decirlo. Con
+ * ella hay cuatro, y **el número MIDI no basta para saber cuál**: un 38 es un Re
+ * del acompañamiento o la caja de la batería, según quién lo toque. Sin decir nada
+ * es el acompañamiento, que es lo que era todo antes (adr/0170).
+ */
+export type Instrumento = 'acordes' | 'punteo' | 'bajo' | 'bateria';
+
 export interface ScheduledStep {
   readonly index: number;
   /** Milisegundos desde que empieza la progresión. */
   readonly startMs: number;
   readonly durationMs: number;
-  /** Las alturas que hay que hacer sonar. */
+  /**
+   * Las alturas que hay que hacer sonar. En la batería, el golpe con el número
+   * de la percusión general MIDI (`GOLPES`).
+   */
   readonly midis: readonly number[];
+  readonly instrumento?: Instrumento;
+  /** De 0 a 1. Sin decirlo, la de siempre. */
+  readonly fuerza?: number;
 }
 
 /**
@@ -125,6 +141,9 @@ export interface TimedEvent {
   readonly startBeat: number;
   readonly beats: number;
   readonly midis: readonly number[];
+  readonly instrumento?: Instrumento;
+  /** De 0 a 1: el acento de la batería y el golpe flojo del charles. */
+  readonly fuerza?: number;
 }
 
 /**
@@ -138,6 +157,10 @@ export interface TimedEvent {
  * Salen ordenados por su instante porque quien reproduce los programa de una vez
  * y quien enseña por dónde va necesita que el índice suba con el tiempo.
  */
+function minimoDe(instrumento: Instrumento | undefined): number {
+  return instrumento === undefined || instrumento === 'punteo' ? 0.5 : 0.25;
+}
+
 export function scheduleEvents(events: readonly TimedEvent[], bpm: number): ScheduledStep[] {
   const porPulso = msPerBeat(clampBpm(bpm));
 
@@ -146,10 +169,16 @@ export function scheduleEvents(events: readonly TimedEvent[], bpm: number): Sche
     .map((event, index) => ({
       index,
       startMs: Math.max(0, event.startBeat) * porPulso,
-      // Al menos un medio pulso: es la rejilla más fina que hay, y una duración
-      // de cero no se oye.
-      durationMs: Math.max(0.5, event.beats) * porPulso,
+      // Al menos un medio pulso, que es la rejilla del punteo, y una duración de
+      // cero no se oye. **La banda va a semicorcheas** —el charles del funk, el
+      // golpe seco de la guitarra— y con medio pulso cada una pisaba a la
+      // siguiente: lo que dice quién lo toca baja el suelo a un cuarto.
+      durationMs: Math.max(minimoDe(event.instrumento), event.beats) * porPulso,
       midis: event.midis,
+      // Solo si lo trae: un paso con `instrumento: undefined` no es igual a uno sin
+      // él para `toEqual`, y los de antes de la banda no lo traen.
+      ...(event.instrumento === undefined ? {} : { instrumento: event.instrumento }),
+      ...(event.fuerza === undefined ? {} : { fuerza: event.fuerza }),
     }));
 }
 

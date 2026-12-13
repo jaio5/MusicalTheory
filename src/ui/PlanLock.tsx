@@ -11,7 +11,7 @@ import { PlansLink } from './PlansLink';
  * cuesta y lleva al sitio donde se cambia, que son las tres cosas que se van a
  * preguntar a continuación.
  *
- * Lleva a `/planes`, donde están las tres tarjetas con lo que incluye cada una,
+ * Lleva a `/planes`, donde están las tarjetas con lo que incluye cada plan,
  * y no a `/cuenta`: quien se topa con un candado no viene a mirar quién es,
  * viene a ver qué tiene que pagar para abrirlo.
  *
@@ -30,7 +30,7 @@ export function PlanLock({
 }: {
   /** El plan más barato que lo incluye, o nulo si no lo incluye ninguno. */
   readonly needed: Plan | null;
-  /** El sujeto de la frase, escrito entero: «Las salidas de lo que tocas». */
+  /** El sujeto de la frase, escrito entero: «Las ideas para tu canción». */
   readonly what: string;
   readonly signedIn: boolean;
   /** Si ese sujeto es plural, para que el verbo concuerde. */
@@ -39,17 +39,17 @@ export function PlanLock({
 }) {
   return (
     <div className={`superficie-viva ${compact ? 'px-2 py-1.5' : 'p-4 md:p-5'}`} role="note">
-      <p className={`text-text ${compact ? 'text-xs' : 'text-sm'}`}>
-        {needsPlanMessage(needed, what, plural)}
-      </p>
+      <p className="text-text">{needsPlanMessage(needed, what, plural)}</p>
       {/* Compacto es una fila estrecha dentro de otra cosa; ahí el botón se come
           la fila y la palabra suelta hace el trabajo. En el resto, esto **es** la
           acción de la pantalla y se ve como tal. */}
       <PlansLink tono={compact ? 'enlace' : 'boton'} className="mt-2 inline-flex" />
       {/* Sin cuenta hace falta una, pero no se manda a otra pantalla a por ella:
-          se entra desde la misma ventana del plan, sin perder por dónde ibas. */}
-      {!signedIn && (
-        <p className="text-text-muted mt-1 text-xs">
+          se entra desde la misma ventana del plan, sin perder por dónde ibas.
+          A la letra del cuerpo, y no en la fila compacta, donde no cabe: a 12 px
+          era la línea que nadie leía (adr/0142). */}
+      {!signedIn && !compact && (
+        <p className="text-text-muted mt-2">
           El plan va con una cuenta, y se entra desde ahí mismo.
         </p>
       )}

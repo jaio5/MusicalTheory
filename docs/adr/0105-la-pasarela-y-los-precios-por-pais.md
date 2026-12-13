@@ -106,5 +106,12 @@ a un consumidor hay que enseñarle el precio final.
 - Los productos de Stripe llevan el código fiscal `txcd_10103000` (software como
   servicio, uso personal) y los precios, el IVA incluido. Está en
   [DESPLIEGUE.md](../DESPLIEGUE.md#cobrar-de-verdad).
+  **Nota del 17 de noviembre de 2026**: el código se escribió sin sacarlo de Stripe.
+  Está en su lista de códigos admitidos por Managed Payments, pero no es el único que
+  encaja —también la IA como servicio y la formación web—, y antes de ponerlo hay que
+  elegirlo y comprobarlo con la API de códigos fiscales
+  ([PARA-PUBLICAR.md](../PARA-PUBLICAR.md)). Y la sesión de Checkout sí pedía un
+  parámetro: `managed_payments[enabled]`
+  ([adr/0174](./0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
 - Si Stripe no aprueba la cuenta, esta decisión se reabre con Paddle, que es la
   segunda y está razonada aquí.

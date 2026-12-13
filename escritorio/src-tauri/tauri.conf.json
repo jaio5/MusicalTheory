@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Caos ordenado",
+  "version": "../../package.json",
+  "identifier": "es.caosordenado.escritorio",
+  "build": {
+    "frontendDist": "../respaldo",
+    "devUrl": "http://localhost:3000"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "principal",
+        "title": "Caos ordenado",
+        "create": false,
+        "width": 1280,
+        "height": 820
+      }
+    ],
+    "security": {
+      "capabilities": ["entrada-nativa"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "Caos ordenado",
+    "shortDescription": "Caos ordenado en el escritorio",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "certificateThumbprint": null,
+      "signCommand": null,
+      "nsis": {
+        "languages": ["Spanish"],
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

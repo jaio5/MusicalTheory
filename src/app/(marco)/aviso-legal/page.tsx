@@ -1,27 +1,35 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { billing } from '@server/billing';
 import { loQueFalta, titular } from '@server/titular';
 import { Aviso } from '@ui/Aviso';
 import { Screen, Section } from '@ui/Screen';
 
 export const metadata: Metadata = {
-  title: 'Aviso legal · Caos ordenado',
-  description: 'Quién publica Caos ordenado, cómo contactar y las condiciones de uso.',
+  title: 'Aviso legal',
+  description: 'Quién publica Caos ordenado y cómo escribirle.',
 };
 
 const TEXTO = 'text-text-muted max-w-prose';
 
 /**
  * El aviso legal que pide la LSSI-CE (art. 10): quién está detrás y cómo se le
- * escribe, más las condiciones de uso.
+ * escribe. Las condiciones de uso viven aparte, en `/condiciones`: allí se aceptan
+ * al crear la cuenta, y un aviso legal no es un contrato.
  *
  * Los datos del titular salen del entorno y **no se inventan**: si faltan, la
  * página lo dice con el nombre de la variable que hay que poner
  * ([adr/0111](../../../../docs/adr/0111-la-edad-se-declara-y-el-titular-se-configura.md)).
+ *
+ * **Lo que dice del cobro cuelga de la pasarela**, como la ventana de pago: sin
+ * ella dice que no se cobra nada, que es verdad; con ella, que hay planes de pago
+ * con el IVA incluido (LSSI-CE art. 10.1.f) y dónde están sus condiciones
+ * (adr/0181). El teléfono sale solo si está `TITULAR_TELEFONO`.
  */
 export default function AvisoLegal() {
   const datos = titular();
+  const cobra = billing().charges;
   const faltan = loQueFalta(datos).filter((v) => v !== 'TITULAR_ALOJAMIENTO');
 
   return (
@@ -46,15 +54,36 @@ export default function AvisoLegal() {
           <dt className="text-text font-medium">Domicilio</dt>
           <dd>{datos.domicilio ?? 'sin configurar'}</dd>
           <dt className="text-text font-medium">Correo</dt>
-          <dd className="font-mono">{datos.correo ?? 'sin configurar'}</dd>
+          {/* La mono es para el correo, que es un dato; «sin configurar» es una frase. */}
+          <dd className={datos.correo === null ? undefined : 'font-mono'}>
+            {datos.correo ?? 'sin configurar'}
+          </dd>
+          {datos.telefono !== null && (
+            <>
+              <dt className="text-text font-medium">Teléfono</dt>
+              <dd className="font-mono">{datos.telefono}</dd>
+            </>
+          )}
         </dl>
       </Section>
 
       <Section title="Qué es esto">
         <p className={TEXTO}>
           Caos ordenado es una aplicación para aprender música y componer: escucha lo que tocas por
-          el micrófono, enseña teoría por unidades y propone por dónde seguir. Hoy se usa gratis y
-          no se cobra nada. Qué se hace con tus datos está en la{' '}
+          el micrófono, enseña teoría por unidades y propone por dónde seguir.{' '}
+          {cobra ? (
+            <>
+              Se puede usar gratis, y tiene planes de pago cuyos precios llevan el IVA incluido; se
+              contratan con sus{' '}
+              <Link href="/contratacion" className="enlace">
+                condiciones de contratación
+              </Link>
+              .
+            </>
+          ) : (
+            'Hoy se usa gratis y no se cobra nada.'
+          )}{' '}
+          Qué se hace con tus datos está en la{' '}
           <Link href="/privacidad" className="enlace">
             política de privacidad
           </Link>
@@ -63,29 +92,15 @@ export default function AvisoLegal() {
       </Section>
 
       <Section title="Condiciones de uso">
-        <ul className="text-text-muted flex max-w-prose list-disc flex-col gap-1.5 pl-5">
-          <li>
-            Es para uso personal. No se permite usarla para atacar el servicio, saltarse sus topes
-            ni sacar en bloque lo que contesta la IA.
-          </li>
-          <li>
-            Lo que contesta el profesor y lo que proponen las salidas lo escribe una IA. Es una
-            ayuda para aprender, no una verdad: puede equivocarse.
-          </li>
-          <li>
-            Se hace lo posible por que funcione, pero se ofrece tal cual, sin garantía de que esté
-            siempre disponible ni de que reconozca bien todo lo que tocas.
-          </li>
-          <li>
-            Lo que compones es tuyo. El código, los textos y los dibujos de la aplicación son de su
-            titular.
-          </li>
-          <li>
-            Para crear una cuenta hay que tener 14 años o más. La aplicación sin cuenta la puede
-            usar cualquiera.
-          </li>
-          <li>Se rige por la ley española.</li>
-        </ul>
+        <p className={TEXTO}>
+          {cobra ? 'Es una beta, para uso personal.' : 'Es una beta gratuita, para uso personal.'}{' '}
+          Lo que se ofrece, lo que no se garantiza y lo que no se permite está en las{' '}
+          <Link href="/condiciones" className="enlace">
+            condiciones de uso
+          </Link>
+          . El código, los textos y los dibujos de la aplicación son de su titular, y lo que
+          compones es tuyo. Se rige por la ley española.
+        </p>
       </Section>
     </Screen>
   );

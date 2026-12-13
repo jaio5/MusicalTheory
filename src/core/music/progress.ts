@@ -209,7 +209,38 @@ export interface Progress {
    * haber elegido después.
    */
   readonly startCourseAt: string | null;
+  /**
+   * Cuántas lecciones lleva hechas de cada unidad, de 0 a `LECCIONES_POR_UNIDAD`.
+   *
+   * Cada unidad se parte en tres lecciones —Aprende, Practica, Úsalo—, que se
+   * hacen en orden (`core/music/ejercicios`). **La lección no tiene id propio que
+   * guardar**: es la unidad y su número, y la unidad sigue siendo la llave del
+   * avance. Una unidad de `done` tiene sus tres hechas aunque aquí no diga nada:
+   * lo guardado antes de que existieran las lecciones no pierde nada, y por eso
+   * esto solo apunta las unidades **a medias** (adr/0161).
+   */
+  readonly lecciones: Readonly<Record<string, number>>;
+  /** La meta de XP de cada día que eligió quien estudia: 20, 40 o 60. */
+  readonly metaDiaria: MetaDiaria;
+  /**
+   * Cuándo se eligió la meta, en ISO, para que al juntar dos aparatos gane la
+   * última que se dijo. Es una preferencia, como el punto de partida
+   * (`startCourseAt`), y no un acumulado.
+   */
+  readonly metaDiariaAt: string | null;
 }
+
+/** Las tres metas que se pueden elegir: Suave, Normal e Intensa. */
+export type MetaDiaria = 20 | 40 | 60;
+
+export const METAS_DIARIAS: readonly { readonly xp: MetaDiaria; readonly nombre: string }[] = [
+  { xp: 20, nombre: 'Suave' },
+  { xp: 40, nombre: 'Normal' },
+  { xp: 60, nombre: 'Intensa' },
+];
+
+/** Las tres lecciones de cada unidad: Aprende, Practica y Úsalo. */
+export const LECCIONES_POR_UNIDAD = 3;
 
 export const EMPTY_PROGRESS: Progress = {
   done: [],
@@ -223,16 +254,19 @@ export const EMPTY_PROGRESS: Progress = {
   review: EMPTY_REVIEW,
   startCourse: null,
   startCourseAt: null,
+  lecciones: {},
+  metaDiaria: 40,
+  metaDiariaAt: null,
 };
 
 /**
- * La meta de cada día, en XP.
+ * La meta de cada día, en XP, para quien no ha elegido otra.
  *
  * Cuarenta es una unidad de tocar y una de teoría, o dos de teoría: una sesión
  * de las que se hacen sin quitarse la guitarra. Una meta que no se alcanza en un
  * rato deja de ser una meta y pasa a ser un reproche.
  */
-export const DAILY_GOAL_XP = 40;
+export const DAILY_GOAL_XP: MetaDiaria = 40;
 
 /** Lo que se gana por terminar un repaso. No suma al total del temario. */
 export const REVIEW_XP = 10;
@@ -474,8 +508,22 @@ export function completeUnit(
   if (found === null || isUnitDone(progress, unitId)) {
     return progress;
   }
+  return cerrarUnidad(progress, found, day, flawless, found.unit.xp);
+}
 
-  const done = [...progress.done, unitId];
+/**
+ * Apunta la unidad como hecha. `xpDeHoy` es lo que suma a la meta del día: la
+ * unidad entera si se cierra de golpe, o solo su última lección si las otras dos
+ * ya sumaron lo suyo. El XP del temario suma la unidad entera en los dos casos.
+ */
+function cerrarUnidad(
+  progress: Progress,
+  found: { readonly course: Course; readonly unit: Unit },
+  day: string,
+  flawless: boolean,
+  xpDeHoy: number,
+): Progress {
+  const done = [...progress.done, found.unit.id];
   const streak = streakAfter(progress, day);
   const next: Progress = {
     ...progress,
@@ -484,10 +532,82 @@ export function completeUnit(
     streak,
     bestStreak: Math.max(progress.bestStreak, streak),
     lastDay: day,
-    xpToday: alTecho(xpEarnedOn(progress, day) + found.unit.xp),
+    xpToday: alTecho(xpEarnedOn(progress, day) + xpDeHoy),
+    // Hecha, sus lecciones ya no se apuntan aparte: una unidad hecha tiene las tres.
+    lecciones: sinLaUnidad(progress.lecciones, found.unit.id),
   };
 
   return { ...next, badges: awardBadges(next, found.course, found.unit.kind, flawless) };
+}
+
+function sinLaUnidad(
+  lecciones: Readonly<Record<string, number>>,
+  unitId: string,
+): Readonly<Record<string, number>> {
+  if (!(unitId in lecciones)) {
+    return lecciones;
+  }
+  return Object.fromEntries(Object.entries(lecciones).filter(([id]) => id !== unitId));
+}
+
+/** Cuántas lecciones lleva hechas de una unidad: las tres si la unidad está hecha. */
+export function leccionesHechas(progress: Progress, unitId: string): number {
+  if (isUnitDone(progress, unitId)) {
+    return LECCIONES_POR_UNIDAD;
+  }
+  return progress.lecciones[unitId] ?? 0;
+}
+
+/**
+ * Lo que suma a la meta del día cada lección de una unidad: un tercio para cada
+ * una, y lo que sobre de dividir, a la última. Las tres suman lo que vale la
+ * unidad, así que hacerla por lecciones o de golpe da lo mismo.
+ */
+export function xpDeLaLeccion(unit: Unit, leccion: number): number {
+  const tercio = Math.floor(unit.xp / LECCIONES_POR_UNIDAD);
+  return leccion === LECCIONES_POR_UNIDAD - 1
+    ? unit.xp - tercio * (LECCIONES_POR_UNIDAD - 1)
+    : tercio;
+}
+
+/**
+ * Apunta hecha una lección de una unidad (0 Aprende, 1 Practica, 2 Úsalo).
+ *
+ * **En orden y una vez**: la que no toca —repetir una ya hecha, saltarse una— deja
+ * el avance como estaba, igual que repetir una unidad hecha. Hacer una cuenta
+ * como practicar: alarga la racha y suma su parte a la meta del día, pero **no**
+ * al XP del temario, que sale de las unidades hechas y se recalcula al leer el
+ * avance; la unidad entera lo suma al cerrar la tercera.
+ */
+export function completarLeccion(
+  progress: Progress,
+  unitId: string,
+  leccion: number,
+  day: string,
+  { flawless = false }: CompleteOptions = {},
+): Progress {
+  const found = findUnit(unitId);
+  if (found === null || leccion !== leccionesHechas(progress, unitId)) {
+    return progress;
+  }
+  const xpDeHoy = xpDeLaLeccion(found.unit, leccion);
+  if (leccion === LECCIONES_POR_UNIDAD - 1) {
+    return cerrarUnidad(progress, found, day, flawless, xpDeHoy);
+  }
+
+  const streak = streakAfter(progress, day);
+  const xpToday = alTecho(xpEarnedOn(progress, day) + xpDeHoy);
+  const badges = new Set<BadgeId>(progress.badges);
+  medallasDelDia(badges, streak, xpToday, progress.metaDiaria);
+  return {
+    ...progress,
+    streak,
+    bestStreak: Math.max(progress.bestStreak, streak),
+    lastDay: day,
+    xpToday,
+    lecciones: { ...progress.lecciones, [unitId]: leccion + 1 },
+    badges: orderBadges(badges),
+  };
 }
 
 /**
@@ -527,7 +647,7 @@ function awardBadges(
   if (isGradeDone(progress, 'profesional')) {
     badges.add('profesional-superado');
   }
-  medallasDelDia(badges, progress.streak, progress.xpToday);
+  medallasDelDia(badges, progress.streak, progress.xpToday, progress.metaDiaria);
 
   return orderBadges(badges);
 }
@@ -541,11 +661,18 @@ function awardBadges(
  * el siete y olvidarse de uno, y una medalla que deja de saltar donde debería no
  * la echa de menos ningún test.
  */
-function medallasDelDia(badges: Set<BadgeId>, streak: number, xpToday: number): void {
+function medallasDelDia(
+  badges: Set<BadgeId>,
+  streak: number,
+  xpToday: number,
+  meta: MetaDiaria,
+): void {
   if (streak >= 7) {
     badges.add('racha-siete');
   }
-  if (xpToday >= DAILY_GOAL_XP) {
+  // La meta que eligió quien estudia, no la de partida: con la Suave se gana con
+  // veinte, y con la Intensa pide sesenta.
+  if (xpToday >= meta) {
     badges.add('meta-diaria');
   }
 }
@@ -588,11 +715,11 @@ export function xpEarnedOn(progress: Progress, day: string): number {
   return progress.lastDay === day ? progress.xpToday : 0;
 }
 
-/** Cuánto llevas de la meta de hoy, de 0 a 1. */
+/** Cuánto llevas de la meta de hoy, de 0 a 1. La meta, la elegida si no se dice otra. */
 export function goalCompletion(
   progress: Progress,
   day: string,
-  goal: number = DAILY_GOAL_XP,
+  goal: number = progress.metaDiaria,
 ): number {
   if (goal <= 0) {
     return 1;
@@ -600,8 +727,56 @@ export function goalCompletion(
   return Math.min(1, xpEarnedOn(progress, day) / goal);
 }
 
-export function isGoalMet(progress: Progress, day: string, goal: number = DAILY_GOAL_XP): boolean {
+export function isGoalMet(
+  progress: Progress,
+  day: string,
+  goal: number = progress.metaDiaria,
+): boolean {
   return xpEarnedOn(progress, day) >= goal;
+}
+
+/**
+ * Elige la meta del día. Lo que no es una de las tres deja el avance como estaba.
+ *
+ * El instante entra por parámetro, como en `startAt`: así se prueba sin reloj, y
+ * al juntar dos aparatos gana la meta que se eligió la última.
+ */
+export function elegirMetaDiaria(progress: Progress, meta: number, at: string): Progress {
+  const elegida = asMetaDiaria(meta);
+  if (elegida === null || elegida === progress.metaDiaria) {
+    return progress;
+  }
+  return { ...progress, metaDiaria: elegida, metaDiariaAt: at };
+}
+
+/** Cómo está la racha vista hoy, para decirla sin castigar. */
+export interface ComoVaLaRacha {
+  /** Los días seguidos que siguen vivos hoy. */
+  readonly dias: number;
+  /** La racha más larga que se ha tenido. Perder la de ahora no la toca. */
+  readonly record: number;
+  /**
+   * Si hoy se vuelve tras un hueco: se había practicado, y la última vez fue antes
+   * de ayer. La pantalla lo dice como «Has vuelto», no como una racha perdida.
+   */
+  readonly hasVuelto: boolean;
+}
+
+/**
+ * La racha de hoy, contada para que **perderla no se castigue**.
+ *
+ * Sin protector de racha y sin apuestas (adr/0162): lo que se dice al volver tras
+ * un hueco es que la racha empieza hoy otra vez y que el récord sigue siendo el
+ * mismo. Después de practicar hoy ya no es una vuelta: es el primer día de la
+ * racha nueva.
+ */
+export function comoVaLaRacha(progress: Progress, today: string): ComoVaLaRacha {
+  const gap = progress.lastDay === null ? Number.NaN : daysBetween(progress.lastDay, today);
+  return {
+    dias: currentStreak(progress, today),
+    record: progress.bestStreak,
+    hasVuelto: gap > 1,
+  };
 }
 
 /** Apunta que se ha fallado una pregunta, para que vuelva en el repaso. */
@@ -655,7 +830,7 @@ export function practiceReview(
   if (cleared) {
     badges.add('repaso-al-dia');
   }
-  medallasDelDia(badges, streak, xpToday);
+  medallasDelDia(badges, streak, xpToday, progress.metaDiaria);
 
   return {
     ...progress,
@@ -720,7 +895,7 @@ export function practiceCompose(progress: Progress, day: string, deed: ComposeDe
   if (deed === 'ensayo-limpio') {
     badges.add('ensayo-limpio');
   }
-  medallasDelDia(badges, streak, xpToday);
+  medallasDelDia(badges, streak, xpToday, progress.metaDiaria);
 
   return {
     ...progress,
@@ -772,7 +947,36 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     review: mergeReview(a.review, b.review),
     startCourse: mergeStartCourse(a, b),
     startCourseAt: mergeStartCourseAt(a, b),
+    lecciones: mergeLecciones(a.lecciones, b.lecciones, done),
+    ...mergeMeta(a, b),
   };
+}
+
+/**
+ * Las lecciones a medias de los dos, quedándose con la que más lleva de cada
+ * unidad. Lo hecho en uno y a medias en el otro está hecho: se suelta de aquí.
+ */
+function mergeLecciones(
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>,
+  done: readonly string[],
+): Readonly<Record<string, number>> {
+  const juntas: Record<string, number> = {};
+  for (const [unitId, hechas] of [...Object.entries(a), ...Object.entries(b)]) {
+    if (!done.includes(unitId)) {
+      juntas[unitId] = Math.max(juntas[unitId] ?? 0, hechas);
+    }
+  }
+  return juntas;
+}
+
+/**
+ * La meta que se eligió la última, con la misma regla que el punto de partida:
+ * es algo que se dice, no algo que se acumula. Sin instante en ninguno, la de `a`.
+ */
+function mergeMeta(a: Progress, b: Progress): Pick<Progress, 'metaDiaria' | 'metaDiariaAt'> {
+  const reciente = laMasReciente(a, b, (progress) => progress.metaDiariaAt) ?? a;
+  return { metaDiaria: reciente.metaDiaria, metaDiariaAt: reciente.metaDiariaAt };
 }
 
 /**
@@ -832,17 +1036,28 @@ function mergeStartCourseAt(a: Progress, b: Progress): string | null {
  * y se arregla volviendo a elegir.
  */
 function elMasReciente(a: Progress, b: Progress): Progress | null {
-  if (a.startCourseAt === null && b.startCourseAt === null) {
+  return laMasReciente(a, b, (progress) => progress.startCourseAt);
+}
+
+/** De dos avances, el que dijo más tarde lo que mide `instante`, o nulo si no se sabe. */
+function laMasReciente(
+  a: Progress,
+  b: Progress,
+  instante: (progress: Progress) => string | null,
+): Progress | null {
+  const ia = instante(a);
+  const ib = instante(b);
+  if (ia === null && ib === null) {
     return null;
   }
-  if (a.startCourseAt === null) {
+  if (ia === null) {
     return b;
   }
-  if (b.startCourseAt === null) {
+  if (ib === null) {
     return a;
   }
-  const ta = Date.parse(a.startCourseAt);
-  const tb = Date.parse(b.startCourseAt);
+  const ta = Date.parse(ia);
+  const tb = Date.parse(ib);
   return ta === tb ? null : ta > tb ? a : b;
 }
 
@@ -968,6 +1183,9 @@ export function parseProgress(raw: unknown, posiciones?: ContarPosiciones, hoy?:
     review: asReviewQueue(record['review'], posiciones, manana),
     startCourse: asCourseId(record['startCourse']),
     startCourseAt: asInstante(record['startCourseAt'], manana),
+    lecciones: asLecciones(record['lecciones'], done),
+    metaDiaria: asMetaDiaria(record['metaDiaria']) ?? DAILY_GOAL_XP,
+    metaDiariaAt: asInstante(record['metaDiariaAt'], manana),
   };
 
   return { ...base, badges: medallasCreibles(base, new Set(asStrings(record['badges']))) };
@@ -1077,6 +1295,35 @@ function asInstante(value: unknown, manana?: string): string | null {
   // Y no del futuro, por lo mismo que el último día: el punto de partida elegido
   // «más tarde» gana la fusión, y uno fechado en el año 9999 ganaría siempre.
   return manana !== undefined && instante > Date.parse(`${manana}T23:59:59.999Z`) ? null : value;
+}
+
+/**
+ * Las lecciones a medias que se pueden creer: de unidades del temario que no
+ * estén hechas, y entre una y dos. **Tres sin la unidad hecha no se cree**: la
+ * tercera es la que cierra la unidad, y quedarse con un tres suelto sería una
+ * unidad hecha sin su XP; se deja en dos y la tercera se vuelve a hacer.
+ *
+ * Lo guardado antes de que hubiera lecciones no trae el campo y sale vacío, que
+ * es lo cierto: las hechas siguen en `done` con sus tres, y las demás no tenían
+ * ninguna.
+ */
+function asLecciones(value: unknown, done: readonly string[]): Readonly<Record<string, number>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const lecciones: Record<string, number> = {};
+  for (const [unitId, hechas] of Object.entries(value as Record<string, unknown>)) {
+    const cuantas = Math.min(asCount(hechas), LECCIONES_POR_UNIDAD - 1);
+    if (cuantas > 0 && findUnit(unitId) !== null && !done.includes(unitId)) {
+      lecciones[unitId] = cuantas;
+    }
+  }
+  return lecciones;
+}
+
+/** Una de las tres metas, o nulo. */
+function asMetaDiaria(value: unknown): MetaDiaria | null {
+  return METAS_DIARIAS.find((meta) => meta.xp === value)?.xp ?? null;
 }
 
 /** Un curso del temario, o nulo. Un curso retirado se olvida. */

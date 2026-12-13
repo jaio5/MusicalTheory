@@ -15,6 +15,9 @@ import { Button } from '@ui/Button';
  *
  * No borra el avance de este navegador. Salir no es olvidar: el avance local
  * sigue ahí, y quien vuelva a entrar lo encontrará fusionado con el de su cuenta.
+ * La canción de componer tampoco se borra: se queda en el lienzo de la cuenta y
+ * deja de verse, que lo hace el `refresh` al cambiar la cuenta del proveedor
+ * (`state/dueno-del-lienzo.ts`).
  */
 export function SignOutButton() {
   const router = useRouter();

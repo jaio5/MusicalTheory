@@ -2,6 +2,16 @@
 
 Fecha: 2026-08-25 · Estado: aceptada
 
+> **Nota del 17-11-2026: la cifra de abajo ya no es la de hoy.** La medición de
+> aquí dice «seis» ficheros; hoy **veintidós ficheros de producción** (sin contar
+> tests ni la propia carpeta) importan de `core/instrument`: tres de `core/music`
+> (`acorde-escrito.ts`, `glossary.ts`, `lecciones/forma-y-guitarra.ts`), cuatro de
+> `state/`, cuatro de `ui/`, diez de `features/` y uno de `app/screens/`. Lo que se
+> decidió sigue en pie —no hay un descriptor `Instrument`—, pero «cambiar de
+> instrumento cuesta seis ficheros» ya no es verdad, y la afirmación de que
+> `core/music` no sabe de mástiles tampoco: ahora lee la afinación estándar y los
+> tipos de la tablatura. El cuadro de abajo es el de entonces.
+
 ## Contexto
 
 Que esto valga algún día para más instrumentos —que se aprendan a tocar y que

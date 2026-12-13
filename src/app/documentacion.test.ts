@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +33,7 @@ function leer(ruta: string): string {
   return readFileSync(resolve(RAIZ, ruta), 'utf8');
 }
 
-/** Los números hasta ciento doce, como los escribe esta casa: con letra. */
+/** Los números hasta ciento noventa, como los escribe esta casa: con letra. */
 const EN_LETRA: Readonly<Record<number, string>> = {
   13: 'trece',
   14: 'catorce',
@@ -129,6 +129,86 @@ const EN_LETRA: Readonly<Record<number, string>> = {
   115: 'ciento quince',
   116: 'ciento dieciséis',
   117: 'ciento diecisiete',
+  118: 'ciento dieciocho',
+  119: 'ciento diecinueve',
+  120: 'ciento veinte',
+  121: 'ciento veintiuno',
+  122: 'ciento veintidós',
+  123: 'ciento veintitrés',
+  124: 'ciento veinticuatro',
+  125: 'ciento veinticinco',
+  126: 'ciento veintiséis',
+  127: 'ciento veintisiete',
+  128: 'ciento veintiocho',
+  129: 'ciento veintinueve',
+  130: 'ciento treinta',
+  131: 'ciento treinta y uno',
+  132: 'ciento treinta y dos',
+  133: 'ciento treinta y tres',
+  134: 'ciento treinta y cuatro',
+  135: 'ciento treinta y cinco',
+  136: 'ciento treinta y seis',
+  137: 'ciento treinta y siete',
+  138: 'ciento treinta y ocho',
+  139: 'ciento treinta y nueve',
+  140: 'ciento cuarenta',
+  141: 'ciento cuarenta y uno',
+  142: 'ciento cuarenta y dos',
+  143: 'ciento cuarenta y tres',
+  144: 'ciento cuarenta y cuatro',
+  145: 'ciento cuarenta y cinco',
+  146: 'ciento cuarenta y seis',
+  147: 'ciento cuarenta y siete',
+  148: 'ciento cuarenta y ocho',
+  149: 'ciento cuarenta y nueve',
+  150: 'ciento cincuenta',
+  151: 'ciento cincuenta y uno',
+  152: 'ciento cincuenta y dos',
+  153: 'ciento cincuenta y tres',
+  154: 'ciento cincuenta y cuatro',
+  155: 'ciento cincuenta y cinco',
+  156: 'ciento cincuenta y seis',
+  157: 'ciento cincuenta y siete',
+  158: 'ciento cincuenta y ocho',
+  159: 'ciento cincuenta y nueve',
+  160: 'ciento sesenta',
+  161: 'ciento sesenta y uno',
+  162: 'ciento sesenta y dos',
+  163: 'ciento sesenta y tres',
+  164: 'ciento sesenta y cuatro',
+  165: 'ciento sesenta y cinco',
+  166: 'ciento sesenta y seis',
+  167: 'ciento sesenta y siete',
+  168: 'ciento sesenta y ocho',
+  169: 'ciento sesenta y nueve',
+  170: 'ciento setenta',
+  171: 'ciento setenta y uno',
+  172: 'ciento setenta y dos',
+  173: 'ciento setenta y tres',
+  174: 'ciento setenta y cuatro',
+  175: 'ciento setenta y cinco',
+  176: 'ciento setenta y seis',
+  177: 'ciento setenta y siete',
+  178: 'ciento setenta y ocho',
+  179: 'ciento setenta y nueve',
+  180: 'ciento ochenta',
+  181: 'ciento ochenta y uno',
+  182: 'ciento ochenta y dos',
+  183: 'ciento ochenta y tres',
+  184: 'ciento ochenta y cuatro',
+  185: 'ciento ochenta y cinco',
+  186: 'ciento ochenta y seis',
+  187: 'ciento ochenta y siete',
+  188: 'ciento ochenta y ocho',
+  189: 'ciento ochenta y nueve',
+  190: 'ciento noventa',
+  191: 'ciento noventa y uno',
+  192: 'ciento noventa y dos',
+  193: 'ciento noventa y tres',
+  194: 'ciento noventa y cuatro',
+  195: 'ciento noventa y cinco',
+  196: 'ciento noventa y seis',
+  197: 'ciento noventa y siete',
 };
 
 describe('lo que la documentación cuenta', () => {
@@ -183,10 +263,13 @@ describe('lo que la documentación cuenta', () => {
         `Preguntas al profesor al mes\\s*\\|\\s*15\\s*\\|\\s*${basico}\\s*\\|\\s*${medio}`,
       ),
     );
-    // Y lo que gasta una salida, que es la otra mitad del número (adr/0067).
-    const k = unidadesDe('versiones', modelo);
+    // Y lo que gastan las ideas, que es la otra mitad del número (adr/0067): solo
+    // cuando la IA lee lo que escribes (adr/0155).
+    const k = unidadesDe('salidas', modelo);
     expect(texto).toMatch(
-      new RegExp(`Preguntas que gasta una salida\\s*\\|\\s*—\\s*\\|\\s*—\\s*\\|\\s*${k}`),
+      new RegExp(
+        `Preguntas que gasta leer tu texto en Ideas\\s*\\|\\s*—\\s*\\|\\s*—\\s*\\|\\s*${k}`,
+      ),
     );
   });
 
@@ -198,6 +281,8 @@ describe('lo que la documentación cuenta', () => {
   it('la tabla de cupos por modelo del despliegue tambien', () => {
     const texto = leer('docs/DESPLIEGUE.md');
 
+    // La fila entera de cada modelo, con sus dos planes en su sitio: que «96/mes»
+    // salga en cualquier parte del documento no dice de quién es.
     for (const modelo of [
       'claude-sonnet-5-5',
       'claude-opus-5-5',
@@ -205,12 +290,44 @@ describe('lo que la documentación cuenta', () => {
       'claude-haiku-4-5',
       'claude-fable-5-1',
     ]) {
-      const fila = (['basico', 'medio'] as const).map(
-        (plan) => `${monthlyAiRequests(plan, modelo)}/mes`,
+      const [basico, medio] = (['basico', 'medio'] as const).map((plan) =>
+        monthlyAiRequests(plan, modelo),
       );
-      for (const celda of fila) {
-        expect(texto, `${modelo}: ${celda}`).toContain(celda);
-      }
+      const fila = texto
+        .split('\n')
+        .find((linea) => linea.startsWith(`| \`${modelo}\``) && linea.includes('/mes'));
+      expect(fila, `la fila de ${modelo}`).toBeDefined();
+      const celdas = (fila as string).split('|').map((celda) => celda.trim());
+      expect(celdas.slice(2, 4), `${modelo}: básico y medio`).toEqual([
+        `${basico}/mes`,
+        `${medio}/mes`,
+      ]);
+    }
+
+    // Y la tabla de CUENTAS-Y-PLANES, columna por columna: mes y día por modelo.
+    const cuentas = leer('docs/CUENTAS-Y-PLANES.md');
+    const modelos = [
+      DEFAULT_AI_MODEL,
+      'claude-haiku-4-5',
+      'claude-opus-5',
+      'claude-opus-5-5',
+      'claude-fable-5-1',
+    ];
+    for (const [etiqueta, plan] of [
+      ['Básico', 'basico'],
+      ['Medio', 'medio'],
+    ] as const) {
+      const fila = cuentas
+        .split('\n')
+        .find((l) => l.startsWith(`| ${etiqueta}`) && l.includes('/mes ·'));
+      expect(fila, `la fila de ${etiqueta}`).toBeDefined();
+      const esperado = modelos.map((modelo, i) => {
+        const mes = monthlyAiRequests(plan, modelo);
+        const dia = dailyAiRequests(plan, modelo);
+        return i === 0 ? `${mes}/mes · ${dia}/día` : `${mes} · ${dia}`;
+      });
+      const celdas = (fila as string).split('|').map((celda) => celda.trim());
+      expect(celdas.slice(2, 7), `${etiqueta} por modelo`).toEqual(esperado);
     }
   });
 
@@ -250,4 +367,150 @@ describe('lo que la documentación cuenta', () => {
   it('la superficie de texto libre que declara AI.md es la que hay', () => {
     expect(leer('docs/AI.md')).toContain(`${MAX_QUESTION_LENGTH} caracteres`);
   });
+
+  /**
+   * El mapa enruta, no explica: si pasa de unas 130 líneas con contenido, lo que
+   * crece es el porqué, y eso vive en `docs/`.
+   */
+  it('CLAUDE.md no pasa de 130 líneas con contenido', () => {
+    const conContenido = leer('CLAUDE.md')
+      .split('\n')
+      .filter((linea) => linea.trim() !== '');
+
+    expect(conContenido.length).toBeLessThanOrEqual(130);
+  });
+
+  /**
+   * **Un fichero que un documento nombra existe, y un símbolo de una fila está en
+   * el fichero de esa fila.** Los mapas (`CLAUDE.md` y la tabla «busco X») son lo
+   * que más se copia y menos se relee: tras partir `versions/` en `salidas/` la
+   * tabla siguió mandando a rutas que ya no estaban. Aquí se leen las comillas
+   * invertidas y se comprueban contra el árbol de verdad.
+   */
+  describe('los mapas nombran lo que existe', () => {
+    const ficheros = todosLosFicheros();
+
+    for (const doc of ['CLAUDE.md', 'docs/ENCONTRAR-UN-FICHERO.md']) {
+      it(`${doc}: cada ruta que nombra existe`, () => {
+        const rotas = [...leer(doc).matchAll(/`([^`\n]+)`/g)]
+          .map((m) => m[1] as string)
+          .filter(pareceUnaRuta)
+          .filter((ruta) => resolverRuta(ruta, ficheros).length === 0);
+
+        expect(rotas, 'rutas que no existen en el árbol').toEqual([]);
+      });
+
+      it(`${doc}: el símbolo de una fila está en el fichero de esa fila`, () => {
+        const sueltos: string[] = [];
+
+        for (const linea of leer(doc).split('\n')) {
+          if (!linea.startsWith('|')) continue;
+          const fichas = [...linea.matchAll(/`([^`\n]+)`/g)].map((m) => m[1] as string);
+          const rutas = fichas.filter(pareceUnaRuta).flatMap((r) => resolverRuta(r, ficheros));
+          if (rutas.length === 0) continue;
+          const texto = rutas.map((r) => leerSiEsCodigo(r)).join('\n');
+
+          for (const ficha of fichas.filter(pareceUnSimbolo)) {
+            if (!texto.includes(ficha)) sueltos.push(`${ficha}  ←  ${linea.slice(0, 60).trim()}`);
+          }
+        }
+
+        expect(sueltos, 'símbolos que no están en los ficheros de su fila').toEqual([]);
+      });
+    }
+  });
+
+  /**
+   * Y los enlaces entre documentos llevan a algún sitio: un `[x](./y.md)` roto
+   * se lee bien y falla al pulsarlo, que es cuando ya no hay quien lo arregle.
+   */
+  it('no hay enlaces relativos rotos en los documentos', () => {
+    const documentos = [
+      'README.md',
+      'CLAUDE.md',
+      ...todosLosFicheros().filter((f) => f.startsWith('docs/') && f.endsWith('.md')),
+    ];
+    const rotos: string[] = [];
+
+    for (const doc of documentos) {
+      const sinCodigo = leer(doc).replace(/```[\s\S]*?```/g, '');
+      for (const m of sinCodigo.matchAll(/\]\((?!https?:|mailto:|#)([^)\s]+)\)/g)) {
+        const destino = (m[1] as string).split('#')[0] as string;
+        if (destino === '') continue;
+        const absoluto = resolve(RAIZ, dirname(doc), destino);
+        if (!existsSync(absoluto)) rotos.push(`${doc} → ${m[1]}`);
+      }
+    }
+
+    expect(rotos).toEqual([]);
+  });
 });
+
+/**
+ * Las carpetas en las que no se entra: lo generado, lo instalado y lo de las
+ * herramientas. Se podan **al recorrer** y no filtrando al final: con
+ * `readdirSync({ recursive: true })` se leía todo y se tiraba después, y entre
+ * `.next` y los worktrees de `.claude` eran gigas y más de cinco segundos. Y
+ * `.claude` además traía copias enteras del proyecto de otras ramas, con las
+ * que una ruta que ya no existe aquí parecía existir.
+ */
+const CARPETAS_FUERA = new Set([
+  'node_modules',
+  '.next',
+  '.git',
+  '.claude',
+  'coverage',
+  '.vitest-reports',
+]);
+
+/** Todos los ficheros del proyecto, con ruta relativa, sin lo generado ni lo instalado. */
+function todosLosFicheros(): string[] {
+  const ficheros: string[] = [];
+  const pendientes = [''];
+  for (let carpeta = pendientes.pop(); carpeta !== undefined; carpeta = pendientes.pop()) {
+    for (const entrada of readdirSync(resolve(RAIZ, carpeta), { withFileTypes: true })) {
+      if (entrada.isDirectory() && CARPETAS_FUERA.has(entrada.name)) continue;
+      const ruta = carpeta === '' ? entrada.name : `${carpeta}/${entrada.name}`;
+      // Las carpetas también, como las daba `readdirSync` recursivo: un mapa
+      // puede nombrar una carpeta y no un fichero.
+      ficheros.push(ruta);
+      if (entrada.isDirectory()) pendientes.push(ruta);
+    }
+  }
+  return ficheros;
+}
+
+/** ¿Esto, entre comillas invertidas, está diciendo una ruta? */
+function pareceUnaRuta(ficha: string): boolean {
+  if (/[\s*{}<>:,;=@$]/.test(ficha) || ficha.startsWith('/') || ficha.startsWith('-')) return false;
+  // Lo instalado no es del proyecto: lo nombra `CLAUDE.md` para mandar a leerlo.
+  if (ficha.startsWith('node_modules/')) return false;
+  if (/^\d+$/.test(ficha) || ficha.startsWith('.')) return false;
+  const conExtension = /\.(tsx?|mjs|css|md|json|sql|py|svg|ya?ml)$/.test(ficha);
+  return (
+    conExtension || (ficha.includes('/') && /^[\w\-()[\].]+(\/[\w\-()[\].]+)*\/?$/.test(ficha))
+  );
+}
+
+/** Un nombre de código con mayúscula dentro (`selectEscala`, `MOVES`), no una palabra. */
+function pareceUnSimbolo(ficha: string): boolean {
+  return /^[A-Za-z_]\w*$/.test(ficha) && /[A-Z]/.test(ficha.slice(1)) && !ficha.endsWith('.');
+}
+
+/** Los ficheros del árbol a los que puede apuntar esa ruta: entera, por el final o como carpeta. */
+function resolverRuta(ruta: string, ficheros: readonly string[]): string[] {
+  const r = ruta.replace(/\/$/, '');
+  return ficheros.filter(
+    (f) =>
+      f === r ||
+      f.endsWith(`/${r}`) ||
+      f.startsWith(`${r}/`) ||
+      f.includes(`/${r}/`) ||
+      f.includes(`/${r}.`) ||
+      f.includes(`/${r}-`),
+  );
+}
+
+function leerSiEsCodigo(ruta: string): string {
+  return /\.(tsx?|mjs|css|py|sql|ya?ml|json|md)$/.test(ruta) ? leer(ruta) : '';
+}

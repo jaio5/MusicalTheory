@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 
 import {
   avatarInitial,
   can,
   cupoEnPalabras,
   displayName,
-  gastoDeUnaSalida,
+  gastoDeLasIdeas,
   monthlyAiRequests,
   planOf,
   priceLabel,
@@ -17,13 +18,17 @@ import { estiloBoton } from '@ui/Button';
 import {
   AccessForm,
   BillingPortalLink,
+  ConfirmaTuCorreo,
   DeleteAccountForm,
+  DescargarMisDatos,
+  LaDevolucionAMano,
+  MiSuscripcion,
   NameForm,
   PasswordForm,
   SignOutButton,
 } from '@features/account';
 import { useProgress } from '@features/learn';
-import { useAccount } from '@state/account';
+import { useAccount, type DevolucionAMano } from '@state/account';
 import { Screen, Section } from '@ui/Screen';
 
 import { QueTeDaLaCuenta } from './QueTeDaLaCuenta';
@@ -41,20 +46,59 @@ import { QueTeDaLaCuenta } from './QueTeDaLaCuenta';
  * soy?» y «¿qué compro?»— y quien entraba a cambiar la contraseña se encontraba una
  * lista de precios. Los planes viven en `/planes`, y aquí solo se dice cuál tienes y
  * se enlaza.
+ *
+ * **Y dice que esto es una versión de prueba**, en una línea al final: es uno de
+ * los dos sitios donde se dice, con el pie de la portada, desde que salió de la
+ * barra ([adr/0147](../../../docs/adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
+ * Lo apaga `BETA=0`, que lee la página en el servidor (`server/beta.ts`).
+ *
+ * **Y si borrarla deja una devolución a mano**, lo dice en su lugar (adr/0183):
+ * con quién hablar sale de `correoDelTitular`, que la página lee del entorno.
  */
-export function AccountScreen() {
+export function AccountScreen({
+  beta = false,
+  correoDelTitular = null,
+}: {
+  readonly beta?: boolean;
+  readonly correoDelTitular?: string | null;
+}) {
   const { account, accounts, signedIn } = useAccount();
   const { progress, day } = useProgress();
   const plan = planOf(account.plan);
   const precio = priceLabel(plan.id);
+  // Lo último hecho con la suscripción: vive aquí porque `MiSuscripcion` se va al
+  // bajar a gratis, y su aviso con ella.
+  const [hecho, setHecho] = useState<string | null>(null);
+  // Lo que se debe a quien acaba de borrarse. Vive aquí y no en el formulario:
+  // al cerrar la sesión la pantalla pasa a «Entrar» y el formulario se va.
+  const [borrada, setBorrada] = useState<DevolucionAMano | null>(null);
+
+  const aviso = beta ? (
+    <p className="text-text-muted max-w-prose">Versión de prueba: puede fallar y cambiar.</p>
+  ) : null;
+
+  // Va antes que «sin haber entrado»: tras borrarse ya no se ha entrado, y lo que
+  // toca oír es lo que se debe, no un formulario para entrar.
+  if (borrada !== null) {
+    return (
+      <Screen cabecera="compacta" title="Tu cuenta está borrada" ancho="lectura">
+        <LaDevolucionAMano devolucion={borrada} correoDelTitular={correoDelTitular} />
+      </Screen>
+    );
+  }
 
   // Sin haber entrado esto no son ajustes de nada: lo único que se puede hacer es
   // entrar, y se ofrece eso en vez de cuatro secciones vacías con candados.
   if (!signedIn) {
     return (
       <Screen
+        cabecera="compacta"
         title="Entrar"
-        lead="La cuenta sirve para dos cosas: llevarte el avance a otro aparato y tener un plan. Sin ella la aplicación funciona igual y el avance se queda en este navegador."
+        // Sin cuentas en esta copia, lo dice el formulario debajo —que no las hay y
+        // que el avance se queda en el navegador—, y la línea lo decía dos veces.
+        {...(accounts
+          ? { lead: 'Sin cuenta todo funciona; el avance se queda en este navegador.' }
+          : {})}
         ancho="lectura"
         aside={<QueTeDaLaCuenta accounts={accounts} />}
       >
@@ -62,12 +106,21 @@ export function AccountScreen() {
             sin ella—: era un formulario de 448 px y el resto de la pantalla en
             negro, el 23 % del ancho usado a 1920. */}
         <AccessForm marco={accounts} />
+        {aviso}
       </Screen>
     );
   }
 
   return (
-    <Screen title="Tu cuenta" lead="Quién eres, qué plan tienes y qué se guarda de ti.">
+    <Screen
+      cabecera="compacta"
+      title="Tu cuenta"
+      lead="Quién eres, qué plan tienes y qué se guarda de ti."
+    >
+      {/* **Lo primero, si falta confirmar el correo**: es lo que deja la IA
+        cerrada, y quien acaba de registrarse llega aquí. */}
+      <ConfirmaTuCorreo className="mb-8" />
+
       {/*
         **La pantalla se reparte en rejilla y no en una lista de apartados.**
 
@@ -92,7 +145,7 @@ export function AccountScreen() {
 
           <div className="min-w-0">
             <p className="text-text truncate text-xl">{displayName(account)}</p>
-            <p className="text-text-muted truncate font-mono text-xs">{account.email}</p>
+            <p className="text-text-muted truncate">{account.email}</p>
           </div>
 
           {/* El precio, **solo si dice algo que el nombre no diga ya**: el plan
@@ -100,8 +153,8 @@ export function AccountScreen() {
             ponía «Plan Gratis» y debajo «Gratis» otra vez. Repetir una palabra no
             es informar, y el hueco que ocupa lo pide algo que sí. */}
           <div className="border-brass-dim ml-auto rounded-md border px-3 py-1.5 text-center">
-            <p className="text-brass-bright text-sm font-medium">Plan {plan.name}</p>
-            {precio !== plan.name && <p className="text-text-muted font-mono text-xs">{precio}</p>}
+            <p className="text-brass-bright font-medium">Plan {plan.name}</p>
+            {precio !== plan.name && <p className="text-text-muted tabular-nums">{precio}</p>}
           </div>
         </div>
 
@@ -129,46 +182,59 @@ export function AccountScreen() {
 
       <div className="grid items-start gap-x-[clamp(2rem,4vw,5rem)] gap-y-10 md:gap-y-14 xl:grid-cols-2 min-[112rem]:grid-cols-3">
         <Section id="perfil" title="Tu perfil">
-          <p className="text-text-muted max-w-prose text-sm">
+          <p className="text-text-muted max-w-prose">
             De cómo te llames salen el saludo y la letra del círculo, aquí y en la barra de arriba.
           </p>
           <div className="mt-3">
             <NameForm />
           </div>
-          <p className="text-text-muted mt-3 max-w-prose text-xs">
-            El correo no se cambia desde aquí: identifica la cuenta, y cambiarlo pide confirmar
-            primero la dirección nueva y luego avisar a la vieja. Hacerlo a medias deja cuentas
-            apuntando a buzones que no existen, así que no se hace a medias.
-          </p>
+          {/* El porqué —cambiarlo pide confirmar la dirección nueva y avisar a la
+              vieja, y a medias deja cuentas apuntando a buzones que no existen—
+              se queda aquí: a quien lo busca le basta con saber que no se puede. */}
+          <p className="text-text-muted mt-3 max-w-prose">El correo no se cambia desde aquí.</p>
         </Section>
 
         <Section id="suscripcion" title="Tu suscripción">
           <div className="superficie flex flex-wrap items-baseline gap-x-4 gap-y-1 p-4">
             <p className="text-brass-bright text-xl">{plan.name}</p>
-            {precio !== plan.name && <p className="text-text-muted font-mono text-sm">{precio}</p>}
+            {precio !== plan.name && <p className="text-text-muted tabular-nums">{precio}</p>}
             {/* **«61 de 67» se lee como gastado, y 61 es lo que queda.** El mismo
               número sale en componer como «te quedan 61», así que la aplicación
               decía dos cosas opuestas con la misma cifra. Aquí se dice el verbo. */}
-            <p className="text-text-muted ml-auto font-mono text-xs">
+            <p className="text-text-muted ml-auto">
               {account.aiLeftMonth === null
                 ? cupoEnPalabras(plan.id, account.aiModel)
                 : `Te quedan ${account.aiLeftMonth} de ${monthlyAiRequests(plan.id, account.aiModel)} preguntas al profesor este mes${
-                    can(plan.id, 'versiones') ? `; ${gastoDeUnaSalida(account.aiModel)}` : ''
+                    can(plan.id, 'salidas') ? `; ${gastoDeLasIdeas(account.aiModel)}` : ''
                   }`}
             </p>
           </div>
 
-          <p className="text-text-muted mt-2 text-sm">{plan.claim}</p>
+          <p className="text-text-muted mt-2">{plan.claim}</p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link href="/planes" className={estiloBoton('quiet')}>
-              {plan.monthlyCents === 0 ? 'Ver los tres planes' : 'Cambiar de plan'}
+              {plan.monthlyCents === 0 ? 'Ver los planes' : 'Cambiar de plan'}
             </Link>
             {/* La tarjeta y las facturas se ven en la pasarela, que es quien las
               tiene. Aquí no pasa un número de tarjeta en ningún momento, y ese
               es justo el motivo de tener pasarela. */}
             <BillingPortalLink />
           </div>
+
+          {/* Cancelar, deshacerlo y desistir, donde se contrató (TRLGDCU art.
+              62.3; adr/0178 y adr/0179). Solo con un plan de pago: en el gratis no
+              hay nada que cancelar. */}
+          {plan.monthlyCents > 0 && (
+            <div className="mt-4">
+              <MiSuscripcion onDone={setHecho} />
+            </div>
+          )}
+          {/* Aquí y no dentro de `MiSuscripcion`: desistir baja a gratis y la
+              desmonta, y el aviso de lo hecho se iba con ella. */}
+          <p role="status" className="text-text-muted mt-3 empty:hidden">
+            {hecho}
+          </p>
         </Section>
 
         <Section id="contrasena" title="Contraseña">
@@ -176,7 +242,7 @@ export function AccountScreen() {
         </Section>
 
         <Section id="privacidad" title="Qué se guarda de ti">
-          <ul className="text-text-muted flex list-disc flex-col gap-1 pl-5 text-sm">
+          <ul className="text-text-muted flex list-disc flex-col gap-1 pl-5">
             <li>Tu correo, tu nombre si lo has puesto, y tu contraseña cifrada. Nunca en claro.</li>
             <li>
               Las unidades que has superado, el XP, la racha, las medallas, por dónde elegiste
@@ -193,7 +259,7 @@ export function AccountScreen() {
               equipo, y las cuentas no han cambiado eso.
             </li>
           </ul>
-          <p className="text-text-muted mt-3 max-w-prose text-sm">
+          <p className="text-text-muted mt-3 max-w-prose">
             El detalle, con a quién se manda lo que preguntas a la IA, en la{' '}
             <Link href="/privacidad" className="enlace">
               política de privacidad
@@ -204,22 +270,29 @@ export function AccountScreen() {
             </Link>
             .
           </p>
+          <div className="mt-4">
+            <DescargarMisDatos />
+          </div>
         </Section>
 
         <Section title="Borrar la cuenta">
-          <DeleteAccountForm />
+          <DeleteAccountForm onBorradaConDeuda={setBorrada} />
         </Section>
 
         <Section title="Salir">
-          <p className="text-text-muted mb-3 max-w-prose text-xs">
-            Al salir no se borra nada: el avance de este navegador se queda donde está, y la próxima
-            vez que entres se junta con el de tu cuenta quedándose lo mejor de cada uno.
+          {/* Lo que pasa por debajo: la próxima vez que entres, el avance de este
+              navegador se junta con el de la cuenta quedándose lo mejor de cada
+              uno, y la canción se queda guardada con tu cuenta y deja de verse
+              hasta que vuelvas. */}
+          <p className="text-text-muted mb-3 max-w-prose">
+            Al salir no se borra nada: el avance y tu canción te esperan al volver.
           </p>
           <div className="w-fit">
             <SignOutButton />
           </div>
         </Section>
       </div>
+      {aviso}
     </Screen>
   );
 }

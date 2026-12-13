@@ -15,9 +15,9 @@ import { PlansLink, seArreglaConPlan } from './PlansLink';
  * eres y no qué cuesta cada plan.
  */
 describe('El enlace a los planes', () => {
-  it('lleva a la pantalla de los tres planes', () => {
+  it('lleva a la pantalla de los planes', () => {
     render(<PlansLink />);
-    expect(screen.getByRole('link', { name: /ver los tres planes/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^ver los planes$/i })).toHaveAttribute(
       'href',
       '/planes',
     );
@@ -46,7 +46,7 @@ describe('El candado', () => {
     expect(screen.getByRole('note')).toHaveTextContent(
       /las salidas de lo que tocas entra en el plan medio/i,
     );
-    expect(screen.getByRole('link', { name: /ver los tres planes/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^ver los planes$/i })).toHaveAttribute(
       'href',
       '/planes',
     );
@@ -57,11 +57,20 @@ describe('El candado', () => {
   it('sin cuenta lleva al mismo sitio, y avisa de que el plan va con una', () => {
     render(<PlanLock needed={null} what="El repaso" signedIn={false} />);
 
-    expect(screen.getByRole('link', { name: /ver los tres planes/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^ver los planes$/i })).toHaveAttribute(
       'href',
       '/planes',
     );
     expect(screen.getByText(/el plan va con una cuenta/i)).toBeInTheDocument();
+  });
+
+  // En la fila compacta no cabe, y a 12 px no la leía nadie.
+  it('compacto, sin la línea de la cuenta y con la letra del cuerpo', () => {
+    render(<PlanLock needed={null} what="El repaso" signedIn={false} compact />);
+
+    expect(screen.queryByText(/el plan va con una cuenta/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/el repaso/i)).not.toHaveClass('text-xs');
+    expect(screen.getByRole('link', { name: /ver los planes/i })).not.toHaveClass('text-xs');
   });
 });
 

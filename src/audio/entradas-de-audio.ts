@@ -92,9 +92,12 @@ export function vigilarEntradas(alCambiar: () => void): () => void {
  * la pista terminada sin que el `AudioContext` se entere —sigue leyendo ceros—.
  * Una entrada sin flujo que prestar, como los dobles de los tests, no lo sabe.
  */
-export function pistaDe(
-  input: unknown,
-): { readonly dispositivo: string | null; readonly viva: boolean } | null {
+export function pistaDe(input: unknown): {
+  readonly dispositivo: string | null;
+  readonly viva: boolean;
+  /** El nombre del aparato que se abrió de verdad, o nulo si no lo da. */
+  readonly nombre: string | null;
+} | null {
   if (!canShareStream(input)) {
     return null;
   }
@@ -105,5 +108,8 @@ export function pistaDe(
   return {
     dispositivo: pista.getSettings().deviceId ?? null,
     viva: pista.readyState === 'live',
+    // La pista lleva el nombre del aparato que se abrió, no el del que se pidió:
+    // es lo que hace falta para saber si oírse va a acoplarse (adr/0189).
+    nombre: typeof pista.label === 'string' && pista.label !== '' ? pista.label : null,
   };
 }

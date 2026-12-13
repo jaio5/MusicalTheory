@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { REPARTOS_DE_FABRICA, TOPES_DEL_BANCO } from '@state/workspace';
+
 import {
   DIANA,
+  dianaEnPantalla,
   escalaDesdeElCentro,
   HOLGURA,
   INNER_RADIUS,
@@ -104,5 +107,39 @@ describe('las dianas de la rueda', () => {
 
   it('la de fuera cabe en el lienzo', () => {
     expect(RING_RADIUS + DIANA / 2).toBeLessThanOrEqual(130);
+  });
+});
+
+/**
+ * **Las columnas de escritorio dejan la rueda con dianas de 44** (adr/0158).
+ *
+ * jsdom no mide, así que se cuenta: el ancho de la columna menos lo que le quita
+ * su relleno. Si alguien estrecha una de estas columnas o le da más relleno, esto
+ * falla antes de que nadie mida con un navegador.
+ */
+describe('la rueda en las columnas de escritorio', () => {
+  const REM = 16;
+
+  it('a 318 px de rueda la diana mide 44, y a 295 no llegaba', () => {
+    expect(dianaEnPantalla(318)).toBeGreaterThanOrEqual(44);
+    expect(dianaEnPantalla(295)).toBeLessThan(44);
+  });
+
+  it('el área de la tonalidad de componer, de fábrica y en su tope más estrecho', () => {
+    // `p-3` a cada lado y el `border-r` del área (`ComposeScreen.tsx`).
+    const relleno = 2 * 12 + 1;
+    expect(dianaEnPantalla(TOPES_DEL_BANCO.izquierda.min * REM - relleno)).toBeGreaterThanOrEqual(
+      44,
+    );
+    for (const reparto of Object.values(REPARTOS_DE_FABRICA)) {
+      expect(dianaEnPantalla(reparto.izquierda * REM - relleno)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('la columna del profesor, en su ancho más estrecho', () => {
+    // `minmax(22.5rem,32%)` en `ui/Screen` y la tarjeta de la tonalidad, con
+    // `px-4` y su borde (`TeacherScreen.tsx`).
+    const relleno = 2 * 16 + 2;
+    expect(dianaEnPantalla(22.5 * REM - relleno)).toBeGreaterThanOrEqual(44);
   });
 });

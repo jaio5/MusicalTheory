@@ -9,7 +9,7 @@
  *
  * **Eran veintiún pasos seguidos, en un diálogo modal**, que navegaba solo de
  * pantalla en pantalla y tapaba la aplicación antes de que se hubiera visto
- * nada: «Bienvenida · 1 de 21». Ahora son cinco, repartidos donde hacen falta,
+ * nada: «Bienvenida · 1 de 21». Ahora son seis, repartidos donde hacen falta,
  * y ninguno bloquea
  * ([adr/0108](../../../docs/adr/0108-el-recorrido-sale-por-pantallas.md)).
  *
@@ -44,6 +44,11 @@ export interface Paso {
    * hay que señalarlo también.
    */
   readonly conLoQueFlota?: boolean;
+  /**
+   * Si el paso pregunta algo además de contarlo. Hoy solo hay una pregunta, la
+   * numeración de las octavas, que se hace al empezar (adr/0177).
+   */
+  readonly pregunta?: 'numeracion';
 }
 
 export const PASOS: readonly Paso[] = [
@@ -57,35 +62,66 @@ export const PASOS: readonly Paso[] = [
     nombre: 'la navegación entre pantallas',
   },
   {
+    // **Lo único que se pregunta al empezar** (adr/0177): sale escrito en el
+    // afinador, en las lecciones y en la partitura, y quien viene del
+    // conservatorio y lee «A4» donde estudió «La3» cree que la aplicación se
+    // equivoca de octava. Señala Aprender, que es donde se cambia luego.
+    id: 'bienvenida-octavas',
+    tramo: 'bienvenida',
+    titulo: '¿Cómo numeras las octavas?',
+    texto:
+      'El mismo La se escribe La3 o La4 según dónde lo aprendieras, y aquí sale como tú lo cuentes. Si dudas, deja la de conservatorio: se cambia cuando quieras en Aprender.',
+    objetivo:
+      'nav[aria-label="Pantallas"] a[href="/aprender"], nav[aria-label="Pantallas, abajo"] a[href="/aprender"]',
+    nombre: 'Aprender, donde se cambia luego',
+    pregunta: 'numeracion',
+  },
+  {
     id: 'aprender-hoy',
     tramo: 'aprender',
     titulo: 'Por dónde seguir',
     texto:
-      'El botón grande te lleva a la siguiente unidad, y la primera empieza por las notas. Si ya sabes teoría, con «Empiezo por» saltas al curso que quieras.',
-    objetivo: '[data-tour="aprender-hoy"]',
-    nombre: 'la meta de hoy y el botón de seguir',
+      'El nodo que brilla es por donde vas, y su botón te lleva a la lección siguiente. Arriba tienes tu día: la racha, la meta y «Empiezo por», si ya sabes teoría y quieres saltar.',
+    // El nodo de «aquí» con su botón; con el temario hecho no lo hay, y se señala
+    // la barra del día, que en ancho es la columna de la izquierda (adr/0165).
+    objetivo: '[data-tour="aprender-hoy"], [data-tour="aprender-dia"]',
+    nombre: 'el nodo de seguir y la barra del día',
   },
   {
     id: 'componer-empezar',
     tramo: 'componer',
-    titulo: 'Tu canción, acorde a acorde',
+    titulo: 'Toca, y se escribe solo',
     texto:
-      'Elige tonalidad —si no sabes cuál, C mayor— y pulsa acordes de «Para empezar»: entran en la canción y suenan. Los de arriba son los que mejor siguen a lo que llevas.',
-    // La lista cuando ya hay tonalidad; sin ella, en un teléfono la barra que
-    // flota con las cuatro de salida, y en el banco el estado vacío que las trae.
+      'Pulsa «Tocar» y toca con la guitarra: al parar, lo que suena entra en la canción, y si no has elegido tonalidad la saco de lo que tocaste. Lo que dude sale marcado para corregirlo con un toque.',
+    // Se entra tocando (adr/0190): el botón de la toma. Escribiendo, la lista de
+    // «Qué poner ahora»; sin tonalidad, en un teléfono la barra que flota con las
+    // cuatro de salida, y en el banco el estado vacío que las trae.
     objetivo:
-      '[data-tour="componer-que-poner"], [data-tour="componer-tonalidad"], [data-tour="componer-empezar"]',
+      '[data-tour="componer-que-poner"], [data-tour="componer-tocar"], [data-tour="componer-tonalidad"], [data-tour="componer-empezar"]',
     nombre: 'por dónde empezar la canción',
     conLoQueFlota: true,
   },
   {
     id: 'componer-espacios',
     tramo: 'componer',
-    titulo: 'Tres maneras de escribirla',
+    titulo: 'Cuatro maneras de llevarla',
     texto:
-      'Escribir es por donde se empieza; Tocando apunta lo que suena por el micro, que ayuda pero duda con los acordes. Ensayar te la hace tocar contra el metrónomo y te dice cómo ha ido.',
+      'Tocando es por donde se empieza, y a veces duda con los acordes; en Escribir la ves y la cambias acorde a acorde. En cuanto la canción tiene algo salen Ideas, que te propone por dónde seguir, y Ensayar, que te la hace tocar contra el metrónomo.',
     objetivo: '[data-tour="componer-espacios"]',
-    nombre: 'los tres espacios de trabajo',
+    nombre: 'los espacios de trabajo',
+  },
+  {
+    // Aparte de los espacios porque es el que no se encuentra solo: estaba en el
+    // raíl con el nombre «Salidas» y nadie sabía qué hacía (adr/0153).
+    id: 'componer-ideas',
+    tramo: 'componer',
+    titulo: 'Si te atascas, pide ideas',
+    texto:
+      'Ideas sale en cuanto la canción tiene algo: le cuentas qué tenías pensado y cómo quieres que suene, y te propone dos o tres maneras de seguir con sus acordes y su tablatura. Las escuchas y te quedas con la que te guste.',
+    // Con la canción en blanco la pestaña guarda su sitio pero no se ve
+    // (adr/0191), y `checkVisibility` no lo sabe: se señala entonces la fila.
+    objetivo: '[data-tour="componer-ideas"]:not([data-escondido]), [data-tour="componer-espacios"]',
+    nombre: 'el espacio de ideas',
   },
   {
     id: 'afinar-afinador',

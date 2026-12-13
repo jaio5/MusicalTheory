@@ -88,32 +88,96 @@ Las tres están pensadas para videollamadas y las tres estropean el análisis:
   señal con un umbral de RMS, un control de ganancia automático hace que ese
   umbral no signifique nada: el ruido de fondo acaba subiendo hasta cruzarlo.
 
+Con un canal elegido («Canal 1» o «Canal 2», en la lista del micro) se pide además
+`channelCount: { ideal: 2 }` y solo ese canal llega a la cadena; con «Mezcla», que es
+lo de siempre, no se pide nada más y el analizador mezcla lo que llegue
+([adr/0187](./adr/0187-el-canal-de-la-tarjeta-y-su-nivel.md)). El contexto se abre
+con `latencyHint: 'interactive'`.
+
+**El análisis no va a los altavoces, y oírse va aparte.** «Oírme», en la lista del
+micro, cuelga un `GainNode` propio del puente del canal hasta `destination`: antes
+de los dos pasos bajos —se oye la guitarra entera y no recortada a 3 kHz—, en mono
+y a ganancia cero mientras está apagado
+([adr/0189](./adr/0189-oirse-al-tocar-va-apagado-y-avisa-de-los-auriculares.md)).
+La cadena y los motores no cambian: el puente reparte la misma señal a las dos
+ramas, y lo prueba `web-audio-input.test.ts`. En la ventana de escritorio no se
+ofrece.
+
 Y con `deviceId: { exact }` cuando hay un micrófono elegido
 (`state/microfono.ts`). Exacto y no preferido a propósito: con `ideal`, un
 aparato que no está se sustituye en silencio por otro, y la aplicación no podría
 decir que está escuchando por uno que no es el que elegiste. Si falla, se pide el
 del sistema y se dice (`docs/RECORDING.md`, «Qué micrófono se usa»).
 
+### En la ventana de escritorio, el sonido lo captura el programa
+
+Dentro de la envoltura de Tauri (`escritorio/`, [adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md))
+no hay `getUserMedia`: el programa abre la entrada con `cpal` sobre WASAPI, la
+mezcla a mono y manda paquetes de 10 ms a la página por un canal de Tauri. La
+página (`audio/native-audio-input.ts`) los mete en un `AudioWorkletNode` y de
+ahí a **la misma cadena** que la web (`audio/cadena-de-analisis.ts`): los dos
+pasos bajos y los dos analizadores. Los motores no saben de dónde viene el
+sonido, y las medidas del adr/0152 siguen valiendo. Las tres opciones de arriba
+no existen allí: WASAPI en modo compartido no cancela ecos ni ajusta ganancias
+por su cuenta.
+
+- **El `AudioContext` va a la frecuencia del aparato**, y el programa la **mide
+  al abrir**: si lo que llega se aparta más de un 2 % de lo que el aparato dice,
+  manda lo medido. Una M-Track Solo dice 44 100 Hz y entrega 48 000; leída a lo
+  dicho, cada nota sonaría un semitono y medio alta.
+- **La deriva entre relojes la aguanta la cola del worklet**: 50 ms de objetivo, y
+  fuera de la franja tira o repite una muestra cada ocho bloques, 1,7 cents
+  mientras corrige.
+- **La latencia se sabe**: la de captura que da `cpal` (13 ms con el micro de
+  mesa, 5,6 con la M-Track) más lo que espera en la cola. Es la que descuenta la
+  toma con claqueta.
+- La entrada se elige en el mismo mando de la barra, con la lista del programa.
+
 ## Dónde vive el cálculo
 
-**Ahora mismo, en el hilo principal, fuera del ciclo de render.** El bucle es un
-`setInterval` dentro de `AutocorrelationPitchEngine`, no un
-`requestAnimationFrame`: así el análisis no depende de que React pinte, y
-seguir renderizando no cambia la cadencia.
+**En el hilo del audio, en un `AudioWorklet`**
+([adr/0186](./adr/0186-el-tono-se-calcula-en-el-worklet.md)). El procesador
+(`audio/procesador-de-tono.ts`) cuelga del segundo paso bajo de la cadena —oye lo
+mismo que el analizador— y junta las muestras en un anillo de 2048. Cada 2400
+muestras a 48 kHz (2205 a 44,1) copia las últimas 2048 en orden y las pasa por el
+detector: el mismo bloque que da `getFloatTimeDomainData`. Al hilo principal manda
+un mensaje por análisis, veinte por segundo, con la nota, la claridad, los dos
+niveles, el pico del medidor y el reloj, siempre en el mismo `Float64Array`. En
+`process()` no se crea ningún objeto.
 
-El coste real es menor de lo que parece. No son 2048 × 2048 comparaciones: la
-búsqueda está acotada al rango de la guitarra, así que los desplazamientos van
-de 34 a 686 muestras a 48 kHz. Eso son unos **1,2 millones de multiplicaciones
-por análisis** y unos 23 millones por segundo, que en JavaScript moderno se
-resuelven en un par de milisegundos de cada ventana de 50.
+**El código del worklet es el mismo que el del hilo principal.** Las tres funciones
+que deciden —el detector (`crearDetectorDeTono`), el seguidor con los umbrales y la
+histéresis (`seguidor-de-tono.ts`) y el anillo— van al worklet como texto, con
+`toString()`, en un `blob:` que la CSP admite. Por eso **no pueden nombrar nada de
+fuera de ellas**, y por eso dicen lo mismo que el motor de antes número a número:
+lo comprueba `tono-en-el-worklet.equivalencia.test.ts` con seis señales y, fuera de
+la suite, las 180 tomas de punteo de GuitarSet (109 596 análisis, ninguno
+distinto).
 
-La energía acumulada del bloque se calcula una sola vez y sirve para normalizar
-todos los desplazamientos, que es lo que evita recorrer el bloque otra vez por
-cada uno.
+**Sin `AudioWorklet`, el respaldo es el motor de siempre**: un `setInterval` en
+`AutocorrelationPitchEngine` que lee el analizador y decide con el mismo seguidor.
+La consola lo dice con `audio-worklet:`.
 
-Llevarlo a un `AudioWorklet` sigue siendo la salida si esto se queda corto
-cuando haya rueda de quintas y mástil animándose a la vez. Por qué no se ha
-hecho ya está en [adr/0003](./adr/0003-analisis-en-el-hilo-principal.md).
+El coste es menor de lo que parece. No son 2048 × 2048 comparaciones: la búsqueda
+está acotada al rango de la guitarra, así que los desplazamientos van de 34 a 686
+muestras a 48 kHz, unos **1,2 millones de multiplicaciones por análisis**. La
+energía acumulada del bloque se calcula una sola vez y sirve para normalizar todos
+los desplazamientos.
+
+| Medido el 24-11-2026 (adr/0186)                       | Con worklet | Sin worklet |
+| ----------------------------------------------------- | ----------- | ----------- |
+| JavaScript en el hilo principal, `/afinar` escuchando | 14,9 ms/s   | 30,7 ms/s   |
+| Todo el hilo principal                                | 75,7 ms/s   | 87,6 ms/s   |
+| Un análisis en el hilo del audio                      | 1,19 ms     | —           |
+
+Chromium sin ventana en un equipo de sobremesa, tres medidas de 20 s de cada. **Un
+análisis cae entero en un bloque de 128**, y a 44,1 kHz ese bloque tiene 2,9 ms:
+en este equipo sobra, y en un móvil lento está sin medir
+([PARA-PUBLICAR.md](./PARA-PUBLICAR.md)).
+
+Los acordes no se han movido: el analizador de 8192 calcula la FFT en el hilo del
+navegador y el croma la lee diez veces por segundo en el principal, que cuesta
+treinta veces menos que el tono ([adr/0003](./adr/0003-analisis-en-el-hilo-principal.md)).
 
 ## Dos pasadas: mientras suena y al parar
 
@@ -129,21 +193,40 @@ hacia atrás, y decide acorde a acorde.
 **Al parar de grabar** entra `audio/offline-chords.ts`, que tiene el trozo entero
 delante:
 
-|                 | En vivo                    | Al parar                           |
-| --------------- | -------------------------- | ---------------------------------- |
-| Ventana         | 2048 · 23,4 Hz por casilla | 16384 · **2,9 Hz por casilla**     |
-| Contexto        | Solo lo anterior           | Lo anterior y lo posterior         |
-| Umbral de ruido | Fijo, escrito aquí         | **Medido en la propia grabación**  |
-| Decisión        | Acorde a acorde            | **La secuencia entera de una vez** |
-| Techo           | 1000 Hz                    | 1000 Hz (miraba hasta 2200)        |
+|                 | En vivo                   | Al parar                           |
+| --------------- | ------------------------- | ---------------------------------- |
+| Ventana         | 8192 · 5,9 Hz por casilla | 16384 · **2,9 Hz por casilla**     |
+| Contexto        | Solo lo anterior          | Lo anterior y lo posterior         |
+| Umbral de ruido | Fijo, escrito aquí        | **Medido en la propia grabación**  |
+| Decisión        | Acorde a acorde           | **La secuencia entera de una vez** |
+| Especies        | Trece                     | Nueve: sin la sexta ni los sus     |
+| Techo           | 1000 Hz                   | 1000 Hz (miraba hasta 2200)        |
 
 Lo de la ventana es el punto entero: el Mi y el Fa graves están a 4,9 Hz, así que
-con 23,4 Hz por casilla caen en la misma y ahí abajo es donde una guitarra pasa
+con 5,9 Hz por casilla en vivo caen casi en la misma y ahí abajo es donde una guitarra pasa
 media canción.
 
-Y lo de la secuencia usa el grafo que ya estaba escrito, `nextDegrees` —de cada
-grado, adónde se suele ir y cuánto—, con programación dinámica. Un acorde suelto
-que no pega con sus vecinos se cae aunque el espectro lo apoye.
+Lo de la secuencia es **un Viterbi sobre todas las plantillas**
+(`elegirLaSecuencia`): cada ventana lleva lo que se parece a cada acorde —y a
+«ninguno», que vale el parecido mínimo—, cambiar de acorde cuesta 0,3 y quedarse
+nada. Un acorde que pierde una ventana por una centésima sigue sumando casi lo
+mismo, así que lo que decide es quién explica mejor el tramo entero. Con la
+tonalidad, el grafo que ya estaba escrito, `nextDegrees` —de cada grado, adónde se
+suele ir y cuánto—, abarata los cambios que conoce; medido, no mueve nada. Antes
+cada ventana votaba solo por su mejor candidato, y un `Am` largo se partía en cuanto
+una ventana se parecía un pelo más a `C6`
+([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)).
+
+**El diferido no busca la sexta ni los suspendidos** (`ESPECIES_DEL_DIFERIDO`):
+`C6` son las mismas notas que `Am7`, y un suspendido ganaba las ventanas en que la
+tercera se apaga antes. Un `Csus4` tocado sale `C` o `C5`; el en vivo sí los busca.
+
+Y al final, **dos acordes seguidos con la misma fundamental y las notas de uno
+dentro del otro se pegan** —`C#` y `C#5`, `C` y `Cmaj7`— y queda la cifra que más
+ha durado (`pegarSubconjuntos`). Con guitarras de verdad, un acorde largo se leía a
+ratos sin la tercera o con una nota de paso, y salía partido en cuatro. En vivo no
+se hace: hasta que un acorde acaba no se sabe cuánto ha durado
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
 
 El espectro lo calcula una FFT propia (`audio/fft.ts`): en vivo lo da el
 navegador, pero un `AnalyserNode` mira lo que entra ahora, no un trozo de memoria
@@ -156,6 +239,13 @@ razonamiento entero, con lo que se descartó, está en
 
 **El audio no sale del equipo.** Las muestras se quedan en memoria, se analizan
 ahí y lo que sale son símbolos.
+
+El mismo diferido lee lo que se graba o se sube para pedir ideas
+([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)), y por eso
+lo leído **se revisa antes de pedir**: con guitarras reales acierta entre un 60 y
+un 69 % por tiempo, y eso con una guitarra sola. Una canción con voz y batería se
+lee peor, y la pantalla lo dice. Si el audio está en otra tonalidad que la
+canción, `tonalidadDeLoOido` lo nota por lo que no cabe y lo propone.
 
 ## La toma: el clic suena, y se transcribe todo
 
@@ -217,8 +307,8 @@ para sola escribiendo lo tocado.
 
 ### Lo medido
 
-Con una guitarra sintética de Karplus-Strong (`audio/guitarra-sintetica.ts`, y el
-mismo algoritmo en Python para los WAV) a 90 pulsos, en Chromium con el sonido
+Con una guitarra sintética de Karplus-Strong (`audio/guitarra-sintetica.ts`, con
+la cuerda de `audio/cuerda-pulsada.ts`, y el mismo algoritmo en Python para los WAV) a 90 pulsos, en Chromium con el sonido
 metido como micrófono, el clic de la aplicación colándose en él a 0,6 de su
 nivel, y comparando lo escrito en la partitura con lo tocado:
 
@@ -243,8 +333,25 @@ uno de verdad —pero no se ha medido con uno de verdad—.
 
 **Lo que no aguanta:** no hay tresillos ni ligaduras en la partitura, así que un
 tresillo cae en la semicorchea más cercana y una nota de más de cuatro pulsos sale
-partida en dos iguales; y la latencia de entrada del
-micro no se descuenta, porque el navegador no la da de forma fiable.
+partida en dos iguales. **La latencia de la entrada se descuenta**: el compás uno
+se corre lo que tarda el sonido en llegar al análisis
+(`state/use-tocar-y-apuntar.ts`, `audio/latencia-conocida.ts`). La de escritorio la
+sabe por `cpal` y su cola (adr/0157); la del navegador dice la que da Chromium, la
+de la pista más `baseLatency` —21,6 ms con el micro falso—, sin contrastar con una
+guitarra (adr/0187). `outputLatency` no se suma: el metrónomo ya la cuenta al decir
+cuándo suena cada clic.
+
+## Los avisos de la lección callan con el micro abierto
+
+La lección suena al acertar (una tercera mayor), al acabar (V–I) y al cerrar la
+unidad (I–IV–V–I), con la misma cuerda pulsada (`audio/avisos-sonoros.ts`,
+[adr/0159](adr/0159-los-avisos-de-la-leccion-son-musica-y-callan-con-el-micro.md)).
+Son notas afinadas, y **por el altavoz entran en el micro y se leen como notas**:
+en un paso de tocar, el acierto de la pregunta anterior escribiría un Do y un Mi
+que nadie ha tocado. A diferencia del clic, no hay forma de distinguirlos de la
+guitarra, así que no se filtran: **no suenan mientras haya una entrada abierta**
+(`entradaActiva()` de `state/use-listening.ts`, la fuente única del micro,
+adr/0079). Se mira al pedirlo y otra vez justo antes de programarlo.
 
 ## Limitaciones que hay que asumir
 
@@ -262,6 +369,13 @@ lleno dos líneas más abajo— dice que te oye y no engancha, y que pruebes una
 cuerda sola. Es la misma regla de decir cuándo se duda que sigue el
 reconocimiento de acordes.
 
+**El afinador avisa de la señal sucia, pero no al primer vistazo.** Una nota limpia
+también baja su claridad un instante en el ataque y en la cola, así que el aviso solo
+sale si la claridad se queda por debajo de 0,93 durante 600 ms seguidos
+(`features/tuner/Tuner.tsx`, `SUCIA_SEGUIDA_MS`), y se retira cuando vuelve a pasar
+de 0,95: con un solo umbral, una nota que ronda el 0,95 lo abría y cerraba a cada
+lectura. Si el micro ni siquiera se abre, la frase la da `core/error-del-micro.ts`.
+
 **La distorsión la confunde.** Un previo saturado genera armónicos que pueden
 superar en energía a la fundamental. Cuando el segundo armónico domina, la
 autocorrelación encuentra un pico igual de bueno en la mitad del periodo y
@@ -276,7 +390,7 @@ nota lleva sonando limpia un rato, no en el primer análisis.
 
 **La frecuencia de muestreo la decide el navegador.** No se asume 44 100 ni
 48 000: se lee del contexto una vez arrancado y todos los cálculos parten de
-ahí.
+ahí. En el escritorio la decide el aparato, medida al abrir (arriba).
 
 **Por encima del rango detecta un subarmónico, no silencio.** Una señal a
 2000 Hz también es periódica a 1000 Hz, y ese pico sí cae dentro del rango
@@ -284,7 +398,7 @@ buscado. No afecta a la guitarra —el traste 24 de la primera cuerda está en
 1319 Hz— pero conviene saberlo, y hay un test que lo fija para que no se
 confunda con un fallo.
 
-**El hueco entre dos púas no apaga la nota.** El motor espera 250 ms sin señal
+**El hueco entre dos púas no apaga la nota.** El motor espera 600 ms sin señal
 antes de avisar de que ya no suena nada. Sin esa espera, la pantalla parpadearía
 en cada silencio de la mano derecha.
 
@@ -357,9 +471,32 @@ está en el [ROADMAP](./ROADMAP.md).
 
 ### Lo medido: qué acorde es
 
-**Todo esto es con guitarra sintética, y con una guitarra de verdad está sin
-medir.** Es lo primero que hay que hacer con una en la mano: el modelo de armónicos
-es justo lo que más cambia de una guitarra a otra.
+**Con guitarras de verdad, el diferido escribe bien la tríada un 60–69 % del tiempo
+con una acústica**, y casi todo lo que escribe lleva «?». Medido con GuitarSet —seis
+guitarristas, una acústica, un U-87 y la pastilla— y con Guitar-TECHS —una
+eléctrica, acorde a acorde—, por segundos de lo que sonaba
+([MEDIR.md](./MEDIR.md),
+[adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)):
+
+| Conjunto                  | Entrada  | Tríada | Exacto | Fallos con ? | Seguro y falso/min |
+| ------------------------- | -------- | ------ | ------ | ------------ | ------------------ |
+| GuitarSet, ajuste (00–03) | U-87     | 60 %   | 48 %   | 97 %         | 0,4                |
+| GuitarSet, ajuste         | Pastilla | 69 %   | 57 %   | 97 %         | 0,3                |
+| Guitar-TECHS, `P1_chords` | Micro    | 94 %   | 90 %   | 99 %         | 0,0                |
+| Guitar-TECHS              | Directo  | 95 %   | 92 %   | 92 %         | 0,2                |
+
+El ciego de GuitarSet (04–05) no tiene fila: se gastó con el motor de antes, que daba
+54 y 62 % ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)),
+y lo de ahora se ajustó sin mirarlo. Guitar-TECHS no se usó para ajustar, y da más
+porque cada acorde suena solo cuatro segundos: mide si se lee un acorde puesto
+delante, no si se sigue una canción. Con el motor de antes daba 82 y 84 %. Se
+probaron croma NNLS y basic-pitch en su lugar, y ninguno gana lo que cuesta; el
+peso del bajo, quitar los transitorios con una mediana (HPSS) y suavizar el croma,
+tampoco. El en vivo no se ha medido con estos conjuntos.
+
+**Con guitarra sintética**, el modelo de armónicos se ajustó así. Estas cifras dicen
+que el modelo es coherente consigo mismo, no que acierte: la sintética tiene justo
+los armónicos que se le pusieron.
 
 Dos guitarras de Karplus-Strong distintas: la del repositorio
 (`audio/guitarra-sintetica.ts`) para ajustar, y otra escrita aparte —retardo
@@ -478,3 +615,16 @@ Lo que sí oye un rasgueo es el **motor de croma**, que responde a otra pregunta
 —qué acorde suena ahora— y corre a la vez que el de tono sin que se hablen.
 Hubo una pantalla que le sacaba la tonalidad a los acordes oídos; se quitó
 ([adr/0095](./adr/0095-se-quita-componer-sencillo.md)) y esa detección ya no existe.
+
+Lo que sí hace hoy la toma de Tocando es **deducir la tonalidad de los acordes que
+escribe**, no del histograma: `laTonalidadDeLaToma` usa `tonalidadDeLoOido` —las
+tonalidades donde caben, y entre ellas la que explica el primero, el último y lo que
+suena—, y solo un punteo recurre al histograma de notas: una rítmica cuyos acordes
+no deciden se queda sin tonalidad, porque lo que haya en el histograma es del motor
+de una voz o de probar el sonido. La deducida se fija, solo si la toma ha escrito
+algo, y se dice («Parece que tocas en A menor», con
+«Cambiar»), porque con una guitarra que duda puede salir una lectura distinta de la
+que quería quien toca
+([adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)). **No
+está medida con una guitarra de verdad**: con el WAV de C, G, Am y F en bucle dedujo
+A menor.

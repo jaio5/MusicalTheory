@@ -1,0 +1,48 @@
+# Caddy delante de la aplicación, en un servidor con Docker.
+#
+# Lo levanta `compose.produccion.yml` junto a `compose.yml`:
+#
+#   docker compose -f compose.yml -f compose.produccion.yml up -d --build
+#
+# Tres cosas que no se configuran porque Caddy las hace solo:
+#
+# - **El certificado**: lo pide a Let's Encrypt para {$DOMINIO} y lo renueva. Hace
+#   falta que el DNS del dominio apunte ya a este servidor y que el 80 y el 443
+#   estén abiertos; sin certificado no hay micrófono.
+# - **http a https**: todo lo que llegue por el 80 se manda al 443.
+# - **X-Forwarded-For y X-Forwarded-Proto**: los escribe con la dirección de quien
+#   le habló y no se cree los que traiga el cliente. Por eso TRUSTED_PROXY_HOPS=1,
+#   y por eso nadie tiene que llegar a la aplicación sin pasar por aquí: el
+#   puerto 3000 no se publica (compose.produccion.yml).
+#
+# Las cabeceras de seguridad no van aquí: las pone la aplicación en cada respuesta
+# (src/proxy.ts), y así valen igual en Vercel.
+
+# Sin bloque global ni `email`: Let's Encrypt ya no manda avisos de caducidad
+# por correo, y Caddy renueva solo con tiempo de sobra.
+
+{$DOMINIO} {
+	# **Comprime Caddy, con zstd o gzip según pida el navegador.** Brotli no viene
+	# en el Caddy de serie: comprimir al vuelo con Brotli pide compilar Caddy con
+	# un módulo de terceros, y zstd le saca a un paquete de JavaScript lo mismo que
+	# Brotli con menos procesador. Los navegadores que no hablan zstd reciben gzip.
+	encode zstd gzip
+
+	# El cuerpo de una petición, como mucho 128 KB, con un 413 de verdad: el tope
+	# de Next (next.config.ts) recorta en vez de rechazar.
+	request_body {
+		max_size 128KB
+	}
+
+	reverse_proxy app:3000 {
+		# **Sin esto Next comprime primero con gzip** y Caddy, que no vuelve a
+		# comprimir lo comprimido, lo deja así: el `encode` de arriba no haría
+		# nada. Quitando la cabecera, Next manda sin comprimir y comprime Caddy.
+		header_up -Accept-Encoding
+	}
+
+	# Un registro de accesos por petición, en la salida del contenedor. Lleva la
+	# dirección de quien entra: la política de privacidad lo dice, en
+	# TITULAR_ALOJAMIENTO.
+	log
+}

@@ -52,6 +52,16 @@ diagramas grandes, y el significado de un color al lado del color.
   y `completo` para el resto, con `aside` si algo acompaña a la derecha. La caja
   es `max-w-pantalla` con `px-margen`, y llena el ancho
   ([adr/0073](./adr/0073-las-pantallas-llenan-el-ancho.md)).
+- **Dentro de la aplicación, la cabecera es la compacta**: `Screen` con
+  `cabecera="compacta"` pinta la misma franja que `WorkHeader`, con la vuelta, el
+  `h1`, una línea y la acción. **El titular de 48 px es para lo que se lee como un
+  documento** —las páginas legales— y para la portada, que no pasa por `Screen`.
+  El repaso cuelga del camino y abría con un titular de 48 px mientras el camino
+  decía «Aprender» a 18: dos pantallas del mismo nivel a tres tallas de distancia.
+  `coherencia.test.ts` sabe qué pantalla lleva cuál
+  ([adr/0142](./adr/0142-menos-chapa.md)).
+- **Un apartado es su título, sin raya.** `Section` llevaba una línea detrás de
+  cada `h2`, y lo que hacía ya lo hacen los dos ritmos de hueco de `Screen`.
 - **Los 44 px valen también para lo redondo.** Los tres controles de formulario los
   cumplían desde que existen, pero los botones sin texto no pasan por ellos y nadie
   los miraba: el conmutador de tema y los dos de la cuenta medían 36 px y el de
@@ -69,10 +79,13 @@ diagramas grandes, y el significado de un color al lado del color.
   36 unidades del lienzo de 260 en los dos anillos —el de dentro se agranda lo
   que su escala le quita—, que es lo máximo que cabe sin que se pisen, y lo que
   se ve es un disco más pequeño dentro. En pantalla, la diana mide `36 × ancho de
-la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfono
-  de 390 pasa en todas partes** (44 a 50 px) **y en uno de 320 no puede** (35 a
-  41): dos anillos de doce que comparten ángulo no caben en 288 px con dianas de 44. Tampoco en la columna de componer de escritorio (41), que con su relleno
-  deja la rueda en 295.
+la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas donde
+  vive se miden por ella**: el área de la tonalidad de componer mide 22 rem y no
+  baja de 21,5, y la de al lado del profesor no baja de 22,5. Medido: 45 px en el
+  banco de componer y en el profesor desde 1024, de 46 a 53 en el repaso, y de 44 a
+  50 en un teléfono de 390. **En uno de 320 no puede** (35 a 41): dos anillos de
+  doce que comparten ángulo no caben en 288 px con dianas de 44, y es la única
+  excepción ([adr/0158](./adr/0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md)).
 - **Con el dedo, lo que se arrastra se sujeta primero (300 ms);
   `touch-action: none` solo en lo que no tiene eje que ceder.** Siete `none` pensados
   para el ratón dejaban la tira de acordes sin desplazarse en un teléfono
@@ -117,6 +130,47 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
   Hyperlegible. Las tres letras se sirven desde el repositorio
   (`app/fuentes.ts`): antes eran las del sistema, y en un equipo sin Georgia los
   títulos salían en lo que hubiera ([adr/0070](adr/0070-la-sala-encendida.md)).
+- **Los cifrados de la partitura van en la letra de los títulos** (`font-display`, la
+  del ensayo y de «A dónde ir»), a 22 px en pantalla, no en la mono: encima de un
+  compás se leen, no se comparan dígito a dígito. El cuerpo es `CIFRADO_PX / escala`
+  para que una hoja ancha no los convierta en carteles
+  ([adr/0119](adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)).
+- **El muñeco del profesor tapa una esquina**, y lo que se lee se aparta de ella con
+  `HUECO_DEL_TUTOR` (`features/learn/Tutor.tsx`): hueco debajo y, por debajo de `lg`,
+  también **a la derecha**; desde `lg` la columna va centrada y él cabe al lado. Lo
+  lleva el camino; **en la lección no flota**: se sienta en la hoja de respuesta, y
+  «¿Te lo explico?» trae al profesor debajo del paso.
+- **Fallar dice cuál era la buena, entre comillas**: «La buena era «X».»
+  (`ui/HojaDeRespuesta`).
+  La buena puede ser una nota, un acorde o una frase entera, y pegada a «Era» salía
+  «Era La sube un semitono».
+- **Una lección se monta con las piezas de `ui/`, y ninguna corrige.** La barra
+  de arriba es `ui/BarraDeLeccion` (un `progressbar` que dice «Paso 3 de 7»); la
+  de abajo, `ui/HojaDeRespuesta`, que enseña la acción —`ui/Comprobar`— mientras
+  se contesta y, al comprobar, **sube tapando la barra y no la pregunta**: verde
+  con círculo al acertar, granate con rombo al fallar, el porqué al cuerpo,
+  «Continuar» siempre en el mismo sitio y con el foco, y la región viva montada y
+  vacía desde el principio. «Comprobar» no nace apagado: sin respuesta va en
+  contorno y dice qué falta. Cada tipo de ejercicio es una pieza de
+  `ui/ejercicios/` —`OpcionMultiple`, `VerdaderoOFalso`, `LeerPentagrama`,
+  `Ordenar`, `Emparejar`, `DictadoRitmico`— que lleva lo elegido por props y avisa
+  de cada cambio; **lo bueno lo decide el dominio** y llega en `corregida`. Lo que
+  se toca para construir es `ui/Ficha`, una tecla con el canto grueso, y **es un
+  botón siempre**: ordenar se toca para poner y quitar, y arrastrar es un extra
+  del ratón (WCAG 2.5.7); con el teclado, las flechas mueven la ficha, y en
+  emparejar cada columna es una parada del tabulador. La pareja se ve por un
+  número, no por un color. Las opciones se eligen también con 1-4, y la tecla
+  (`.tecla`) solo se pinta donde hay ratón (`pointer-fine`). **Un paso se pinta de
+  una sola manera**, `features/learn/pasos/PasoDeLeccion`, en la lección, el repaso
+  y la práctica; el mástil donde se marcan notas es la primera posición, del aire
+  al cuarto traste, con las casillas sin nombre: es la respuesta.
+- **La racha es una válvula que se calienta** (`ui/ValvulaDeRacha`, de píxel: fría,
+  tibia, naranja y blanca de calor), **la semana son siete pilotos**
+  (`ui/SemanaDePilotos`: encendido, aro para hoy sin hacer, apagado y un punto para
+  lo que falta por llegar, cuatro formas). La insignia es `ui/Insignia`, que trae
+  su canto y su versión sin ganar. El ritmo de un dictado se escribe
+  en una línea con `PentagramaDeRitmo` y cada ficha lleva su `FiguraRitmica`, los
+  dos de `ui/Pentagrama` y con las medidas de `ui/grabado`.
 - **La monoespaciada es para lo que se alinea en columna, no para la interfaz.**
   Notas, cifrados, cents, hercios, compases, XP, un correo: cosas que se comparan
   dígito a dígito o que crecen y encogen sin descolocar lo de al lado. Todo lo
@@ -143,15 +197,22 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
   «elige una tonalidad en la rueda» en mitad de setecientos píxeles de negro, con
   la rueda al lado sin parecer pulsable. Dos tamaños: el `normal` es el que ocupa
   una pantalla y el `discreto` el que va al final de una columna que ya tiene
-  contenido, donde el grande dejaba la acción por debajo del pliegue.
-- **La profundidad se usa, no solo se declara.** `globals.css` tenía
-  `.superficie`, `.superficie-alta` y `.superficie-viva` desde el principio —«lo
-  que da modernidad no es más color, es que se note qué está encima de qué»— y
-  las pantallas que más se miran no usaban ninguna: componer y el camino eran tres
-  columnas sobre el mismo negro separadas por una línea de un píxel, que de lejos
-  es una pared. Ahora **lo que se consulta va sobre `surface` y donde se trabaja
-  sobre el fondo**, y lo que se mira de cerca lleva su relieve: la partitura es
-  una hoja, cada forma de acorde una tarjeta, cada cuerda del afinador una pieza.
+  contenido, donde el grande dejaba la acción por debajo del pliegue. **El texto
+  no pasa de veinte palabras** y lo cuenta su test: dice qué falta y dónde se pone,
+  no cómo funciona la pantalla. «La canción está en blanco» llevaba cuarenta.
+- **El relieve, solo donde se mira** ([adr/0142](./adr/0142-menos-chapa.md)).
+  Llevan tarjeta **la hoja de la partitura, los diagramas de acorde, las cuerdas
+  del afinador y las tarjetas de plan**, que son lo que se compara: cosas que se
+  miran de cerca como piezas. **Una lista no es un montón de tarjetas** —«Para
+  empezar», «Cómo funciona», «Lo que funciona sin cuenta», los cursos del camino—,
+  ni la presentación de una unidad es una tarjeta alrededor de un texto: eso va
+  sobre el fondo, separado por el hueco. Componer y el camino llegaron a ser tres
+  columnas sobre el mismo negro, y la respuesta fue relieve en todo; el exceso
+  contrario es igual de plano, porque cuando todo es una pieza nada lo es.
+- **Nunca una tarjeta dentro de otra.** El `.hueco` dentro de una tarjeta sí, que
+  es su papel —el sitio donde se trabaja dentro de la pieza—; una `superficie`
+  dentro de otra no. Lo vigila `coherencia.test.ts` con el analizador de
+  TypeScript, dentro de cada fichero, y cuenta `ui/Panel` como tarjeta.
 - **Y un panel puede callarse el rótulo.** `ui/Panel` con `rotuloOculto` deja el
   título como nombre de la región y se ahorra la franja: el afinador vive en una
   pantalla que se llama «Afinar», y encima del aparato ponía otros cuarenta y
@@ -173,7 +234,9 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
   va a lo que lo sustituye: el aviso de la olvidada, el título de la unidad
   terminada, con `tabIndex={-1}` para no ser una parada más del tabulador.
 - **Un botón no nace apagado por lo que falta.** Gris, no dice qué le pasa: se
-  pulsa siempre y lo que falta se dice en el campo o con `ui/Aviso`.
+  pulsa siempre y lo que falta se dice en el campo o con `ui/Aviso`. **Y lo que
+  no tiene sobre qué actuar no se pinta**: «Escuchar la canción» y «MIDI» salen
+  con el primer acorde, no antes ([adr/0145](adr/0145-lo-que-no-se-puede-hacer-no-se-ve.md)).
 - **Lo que corrige no se apaga.** Al contestar una pregunta, las opciones se
   desactivan, y el `disabled:opacity-40` las dejaba todas al cuarenta por ciento:
   la acertada en verde y la fallada en roja son justo lo que hay que leer
@@ -186,8 +249,9 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
   antes.** Un lector anuncia lo que **entra** en una región que ya estaba; una que
   nace con el texto dentro no se lee en todos. Así que la caja con `aria-live` va
   siempre y vacía, y lo que cambia es el texto de dentro. Lo que lo destapó: el
-  copiloto sacaba sus acordes punteados en silencio, y un fantasma en pantalla
-  **cambia lo que hace `Tab`** —deja de mover el foco y acepta lo propuesto—, así
+  copiloto en línea (retirado, [adr/0119](adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md))
+  sacaba sus acordes punteados en silencio, y un fantasma en pantalla
+  **cambiaba lo que hace `Tab`** —deja de mover el foco y acepta lo propuesto—, así
   que quien no ve la pantalla pulsaba `Tab` para recorrerla y se encontraba cuatro
   acordes metidos en su canción. Si el aviso sale además a la vista, la región es
   la caja de fuera y no una copia escondida: dicho dos veces se oye dos veces.
@@ -203,8 +267,11 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **desde un teléfo
 
 ## Los dos temas
 
-**El oscuro es el de casa.** El claro se elige y se guarda; volver al oscuro borra
-la preferencia. No cuelga de `prefers-color-scheme` a propósito.
+**Sin elegir nada, manda el sistema** (`prefers-color-scheme`), también si cambia
+con la página abierta. Elegido a mano —en el desplegable de la cuenta, o en la
+esquina de la barra si no hay cuentas—, se guarda el claro o el oscuro y manda eso.
+El oscuro sigue siendo el de partida: el del servidor y el de sin JavaScript
+([adr/0147](adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
 
 **Los dos son la misma sala con la luz encendida y apagada**: la pared tinta, la
 bombilla y el latón de noche, el hielo teñido del mismo azul y el mismo latón de
@@ -236,7 +303,7 @@ color nuevo se comprueba en los dos fondos.
 —`background`, `surface` y `surface-alta`—, y lo comprueba `ui/tokens.test.ts` en
 los dos temas. La regla se escribió tarde: el tema claro se hizo con ella delante
 —el dorado bonito de las paletas se descartó por no llegar sobre blanco— y al
-oscuro, que es el que sale por defecto, no se le pasó la misma vara. Su rojo daba
+oscuro, el de partida (sin preferencia manda el sistema, adr/0147), no se le pasó la misma vara. Su rojo daba
 **2,26:1** y era el color de veinticuatro mensajes de error.
 
 De ahí sale la otra mitad, que el sistema ya seguía sin tenerla dicha: **los
@@ -315,6 +382,19 @@ lo caza `coherencia.test.ts`. Para un matiz, la opacidad de un token
   latón **relleno** es solo para la acción; si algo puesto se rellena de latón, se
   confunde con el botón de al lado. El piloto no sustituye a `aria-pressed` ni a
   `aria-current`: quien pone la clase pone el atributo.
+- **Y el latón relleno es `ui/Button`.** Un enlace con pinta de botón lo pide con
+  `estiloBoton`, nunca con `bg-brass` escrito a mano: así salieron tres botones
+  principales con estilos que ya divergían. `coherencia.test.ts` busca latón macizo
+  con la letra del fondo encima en cualquier cadena, y latón macizo en un
+  `<button>` o un `<Link>`; se libra solo el salto al contenido
+  ([adr/0142](./adr/0142-menos-chapa.md)).
+- **Un solo sistema de radios**: `rounded-md` (8 px) para todo mando —un botón, un
+  campo, una pastilla—, `rounded-lg` (14 px) para las tarjetas, y `rounded-full`
+  solo para lo que es un círculo: un botón de icono de `size-tap`, un piloto, el
+  avatar. `rounded-sm` es para lo que se dibuja pequeño dentro de otra cosa —una
+  tecla de atajo, una nota— y `rounded-xl` para la escena de la portada. **Una
+  pastilla redonda con texto no existe**: es un mando o un rótulo, y los dos van a
+  8 px. Lo vigila `coherencia.test.ts`.
 - **Cuatro profundidades y no más**: el fondo, `.superficie` para lo que se
   consulta, `.superficie-alta` para lo que se mira primero o flota, y `.hueco` para
   lo hundido dentro de una tarjeta —un dial, un pentagrama, la caja donde cae lo que
@@ -332,6 +412,21 @@ lo caza `coherencia.test.ts`. Para un matiz, la opacidad de un token
   el título de una pantalla, `text-fluid-subtitle` para su línea,
   `.titulo-apartado` para un apartado, el cuerpo a 16 px y `.rotulo` a 12 px para
   nombrar una caja —nunca un trozo de página, ni en mayúsculas—.
+- **Lo que se lee seguido va al cuerpo, ni a 14 px ni a 12.** `text-sm` llegó a
+  estar en ciento noventa sitios, y en `/planes` dieciocho de veintitrés párrafos
+  iban así: la letra más pequeña para lo que más se lee. Un párrafo, una lista, una
+  definición o una caja con `max-w-prose` no llevan `text-sm`, `text-xs` ni un
+  tamaño entre corchetes, y lo vigila `screens/coherencia.test.ts`. Los 14 px son
+  **de los mandos** —el botón y la pastilla compactos, el segmentado, la
+  navegación—, y los pone su componente
+  ([adr/0122](adr/0122-lo-que-se-lee-va-al-cuerpo.md)). `text-xs` entró después,
+  cuando en `/aprender` había 545 palabras a 12 px frente a 139 a 16
+  ([adr/0142](adr/0142-menos-chapa.md)): lo que es texto corrido sube al cuerpo **o
+  desaparece**. Los ficheros que aún lo tenían van en una lista del test que solo
+  puede encoger.
+- **Un precio va en la letra de los títulos con `tabular-nums`**, no en la mono: la
+  mono espaciaba «4,99 €» letra a letra. Y lo que no es un dato no va en la mono
+  aunque ocupe su sitio: «sin configurar» donde iría un correo es una frase.
 - **Lo que se mueve al llegar es la cabecera de la pantalla, y nada más**
   (`.entra-pantalla`, en `ui/Screen`). Una cascada de tarjetas entrando cada vez
   que se cambia de pantalla es esperar. Lo que responde a algo usa la curva de la
@@ -399,6 +494,32 @@ tamaño a un múltiplo entero, que en la portada elige una consulta de contenedo
 lleva `entra`, como el resto del encabezado: su desplazamiento de 0,75 rem la
 movía por fracciones de píxel.
 
+**El arte de aprender es la sala en pequeño, y sale de un script**
+(`arte/aprender/build.py`): una viñeta por curso (`ui/Vineta`, que exporta
+`Viñeta`), una insignia por medalla (`ui/Insignia`) y la celebración de un segundo
+(`ui/EscenaDeCelebracion`). Es **PNG con paleta y con los colores de `tokens.ts`,
+ni uno más** —`ui/arte.test.tsx` lee la paleta de cada imagen—, de noche en los dos
+temas como la portada, y se pinta como fondo a una `escala` entera con
+`.pixel-arte` (`ui/arte-de-pixel.css`), así que solo se descarga lo que se pinta.
+Cada viñeta es su imagen, de unos dos kilobytes; las quince insignias, una hoja.
+**La celebración es la sala en PNG y el profesor en SVG encima**, con los
+`--mascota-*` del oscuro: se mueve con `steps()` y a píxeles enteros, una vez, y
+lo quieto es el final —con movimiento reducido sale ya encendida—. Las caras de la
+lección son `gesto` en `ui/Mascota` (`contenta`, `pensando`, `celebrando`): un
+fotograma quieto cada una, sin parpadeo; si tiene que saltar, lo mueve quien la
+pone. Cambiar un dibujo es cambiar el script y ejecutarlo; con `--muestra` deja la
+hoja de contacto en los dos fondos.
+
+**En la lección se mueven cuatro cosas y nada más**, todas en `globals.css` y solo
+con movimiento aceptado: la barra crece deslizando su tira
+(`.barra-leccion-relleno`, la curva de la casa), la hoja de respuesta sube
+(`.hoja-sube`, 180 ms), la opción buena salta dos píxeles (`.salto-pixel`) y la
+elegida mala tiembla tres a cada lado dos veces (`.temblor`). Las dos últimas, y el
+filamento de la racha al encenderse (`.valvula-calienta`), son de píxel y van con
+`step-end` o `steps()` y a píxeles enteros; lo vigila `ui/tokens.test.ts`. Con
+menos movimiento, la hoja aparece ya arriba y la barra salta a su sitio. La
+celebración y el arte son aparte (`ui/arte-de-pixel.css`).
+
 **El encabezado de la portada es un escenario oscuro en los dos temas**
 ([adr/0071](adr/0071-la-sala-va-a-sangre-detras-del-titular.md)): la sala va a
 sangre y el titular se escribe en su pared. Lo que va dentro lleva
@@ -415,11 +536,17 @@ que no se arreglan con ninguna clase de Tailwind.
 - Vitest corre en **entorno `node` por defecto**. Un test que necesite DOM lleva
   `// @vitest-environment jsdom` en la primera línea.
 - `include` es `src/**/*.test.ts(x)`: los tests viven al lado del código.
-- `src/audio/main-thread-cost.test.ts` es un guardián de rendimiento con topes
-  holgados a propósito. Si falla, es una regresión algorítmica, no ruido.
-- **Nada toca Postgres.** Lo que se prueba de las cuentas es lo puro: planes,
-  permisos, fusión de avances, cola de repaso, cifrado. El camino con base de datos
-  se ha ejecutado a mano dos veces y las dos salieron fallos que ningún test veía.
+- **Lo que mide tiempo de reloj va en un `*.reloj.test.ts`**: que algo tarde menos
+  de tantos milisegundos, o que dos caminos tarden lo mismo. Corren en su propio
+  proyecto de Vitest, después del resto y un fichero cada vez, y sin la cobertura
+  ([adr/0121](adr/0121-la-base-de-los-tests-se-migra-una-vez-y-el-reloj-corre-aparte.md)).
+  Mezclados con los demás medían la carga de la máquina. `tarda`, en
+  `core/cronometro-para-tests.ts`. Si uno falla, es una regresión, no ruido.
+- **Las consultas se prueban contra Postgres**: PGlite, dentro del proceso
+  (`server/db/para-tests.ts`), con la base migrada una vez por pasada
+  (`vitest.base-de-prueba.ts`). La integración continua pasa además esos ficheros
+  contra un Postgres de verdad y con el rol de la aplicación, que PGlite no puede
+  probar.
 - **Los tests que leen ficheros son a propósito.** `coherencia.test.ts` y
   `prompts.test.ts` comprueban cosas que solo se ven en conjunto —que ninguna
   pantalla se escriba su propio ancho, que ninguna ruta gaste cupo por su cuenta—.
@@ -428,9 +555,9 @@ que no se arreglan con ninguna clase de Tailwind.
   `pnpm coverage`). No es una cifra para presumir: es lo que convierte «esto no
   puede pasar» en algo escrito. Bajar de ahí significa una de dos cosas —falta una
   prueba, o falta explicar por qué esa rama no puede darse—, y las dos se arreglan
-  antes de dar nada por terminado. La prueba del coste del hilo principal se salta
-  con la cobertura puesta —medir tiempos con el instrumentador encima no mide
-  nada—, así que `pnpm test` y `pnpm coverage` son dos comprobaciones distintas.
+  antes de dar nada por terminado. Las pruebas de reloj no corren con la cobertura
+  puesta —medir tiempos con el instrumentador encima no mide nada—, así que
+  `pnpm test` y `pnpm coverage` son dos comprobaciones distintas.
 - **Una rama que no puede darse se quita; si no se puede quitar, se marca.** Lo
   primero casi siempre se puede: preguntar por la longitud de una lista y luego por
   su primer elemento deja una rama muerta, y juntarlas en una la borra. Cuando lo

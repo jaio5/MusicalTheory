@@ -89,8 +89,7 @@ export function HeardChord({
             </Button>
           }
         >
-          Con el micro abierto reconozco el acorde que suena, te digo de cuántas maneras se hace y
-          lo puedes meter en tu progresión sin escribir nada.
+          Con el micro abierto reconozco el acorde que suena y lo metes en la canción.
         </Vacio>
       </section>
     );
@@ -108,9 +107,7 @@ export function HeardChord({
         <span className="rotulo">{sounding ? 'Suena' : 'Último'}</span>
 
         {chord === null ? (
-          <span className="text-text-muted text-sm">
-            Toca un acorde entero y sosténlo un momento.
-          </span>
+          <span className="text-text-muted">Toca un acorde entero y sosténlo un momento.</span>
         ) : (
           <>
             <span
@@ -149,7 +146,7 @@ export function HeardChord({
                 }}
                 // `min-h-tap`: se pulsa con la guitarra colgada y medía lo que
                 // su letra, veintidós píxeles.
-                className="border-brass-bright text-brass-bright hover:bg-brass-dim/20 min-h-tap ml-auto rounded-md border px-3 py-1 text-xs font-medium"
+                className="border-brass-bright text-brass-bright hover:bg-brass-dim/20 min-h-tap ml-auto rounded-md border px-3 py-1 text-sm font-medium"
               >
                 {bloque !== null && onPoner !== undefined ? 'Meterlo en la canción' : 'Probarlo'}
               </button>

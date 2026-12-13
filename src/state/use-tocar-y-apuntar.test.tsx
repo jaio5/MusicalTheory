@@ -35,11 +35,13 @@ class EntradaFalsa implements AudioInput {
   readonly sampleRate = 48_000;
   readonly frameSize = 2048;
   readonly spectrumSize = 8192;
-  error = null;
+  error: AudioInput['error'] = null;
+  /** En qué se queda al abrirla: las que fallan cambian solo esto. */
+  protected alAbrir: AudioInputState = 'running';
   #oyentes = new Set<(state: AudioInputState) => void>();
 
   async start(): Promise<void> {
-    this.#poner('running');
+    this.#poner(this.alAbrir);
   }
   async stop(): Promise<void> {
     this.#poner('idle');
@@ -113,6 +115,39 @@ afterEach(async () => {
   const { result, unmount } = renderHook(() => useListening({}));
   await act(() => result.current.stop());
   unmount();
+});
+
+/**
+ * Si el micro no se abre, el porqué lo dice la toma, al lado del botón que se
+ * pulsó; antes solo lo decía la barra, en su esquina.
+ */
+describe('cuando el micro no se abre', () => {
+  class EntradaDenegada extends EntradaFalsa {
+    override error = { state: 'denied', message: 'Permite el micrófono en el candado.' } as const;
+    protected override alAbrir: AudioInputState = 'denied';
+  }
+
+  it('el motivo llega a la toma, y la toma no empieza', async () => {
+    const toma = renderHook(() => useTocarYApuntar(dependencias(new EntradaDenegada())));
+
+    await act(() => toma.result.current.empezar());
+
+    expect(toma.result.current.mensaje).toBe('Permite el micrófono en el candado.');
+    expect(toma.result.current.fase).toBe('quieto');
+    toma.unmount();
+  });
+
+  it('y sin motivo dicho, uno de reserva', async () => {
+    class EntradaMuda extends EntradaFalsa {
+      protected override alAbrir: AudioInputState = 'error';
+    }
+    const toma = renderHook(() => useTocarYApuntar(dependencias(new EntradaMuda())));
+
+    await act(() => toma.result.current.empezar());
+
+    expect(toma.result.current.mensaje).toMatch(/Vuelve a pulsar/);
+    toma.unmount();
+  });
 });
 
 describe('irse a mitad de una toma', () => {
@@ -313,6 +348,48 @@ describe('el acorde rasgueado durante la cuenta', () => {
     expect(estado.captured).toHaveLength(1);
     expect(estado.captured[0]).toMatchObject({ root: 0, notes: [0, 4, 7] });
     expect(estado.captured[0]!.at - RETARDO_DEL_ACORDE_MS).toBe(estado.captureStartedAt);
+
+    await act(() => toma.result.current.parar());
+    toma.unmount();
+  });
+
+  /**
+   * La entrada de escritorio sabe lo que tarda el sonido en llegarle (adr/0157):
+   * el compás uno se corre eso, y lo tocado cae donde se tocó.
+   */
+  it('con una entrada que sabe su latencia, el compás uno se corre lo que tarda', async () => {
+    class EntradaQueSabe extends EntradaFalsa {
+      readonly latenciaDeEntradaMs = 30;
+    }
+    const claqueta = new ClaquetaAMano();
+    const toma = renderHook(() =>
+      useTocarYApuntar({
+        ...dependencias(new EntradaQueSabe()),
+        createMetronome: () => claqueta,
+      }),
+    );
+    const { bpm, beatsPerBar } = useSessionStore.getState();
+    const pulso = 60_000 / bpm;
+
+    let empezar: Promise<void> = Promise.resolve();
+    act(() => {
+      empezar = toma.result.current.empezar();
+    });
+    await act(async () => {
+      for (let vuelta = 0; vuelta < 20 && !claqueta.running; vuelta += 1) {
+        await Promise.resolve();
+      }
+    });
+    const total = 2 * beatsPerBar;
+    await act(async () => {
+      for (let clic = 0; clic < total; clic += 1) {
+        claqueta.pulso(1_000 + clic * pulso);
+      }
+      await empezar;
+    });
+
+    const ultimoClic = 1_000 + (total - 1) * pulso;
+    expect(useSessionStore.getState().captureStartedAt).toBe(ultimoClic + pulso + 30);
 
     await act(() => toma.result.current.parar());
     toma.unmount();

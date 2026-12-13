@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { COURSES, type TheoryUnit } from '../curriculum';
 import { keyName, type KeyMode } from '../keys';
-import type { Exercise } from '../lessons';
+import { lessonNotes, type Exercise } from '../lessons';
 import { pitchClassFromName, type PitchClass } from '../notes';
 import { presentacionDe } from '../presentaciones';
 import { LECCIONES_DE_LENGUAJE } from './lenguaje';
@@ -34,16 +34,23 @@ function malas(exercise: Exercise): string[] {
 }
 
 describe('Las lecciones de Lenguaje Musical', () => {
+  /*
+    Las de leer en el pentagrama dibujado van aparte del tope de seis, con el
+    suyo de dos: se leen de un vistazo y no alargan la unidad como una de
+    palabras (lo razona `lessons.test.ts`).
+  */
   it('en las veinticuatro tonalidades: teoría breve, seis preguntas de cuatro opciones y una sola buena', () => {
     for (const id of IDS) {
       for (const [tonic, mode] of tonalidades()) {
         const notes = leccion(id, tonic, mode);
         const donde = `${keyName(tonic, mode)} ${id}`;
+        const dePalabras = notes.exercises.filter((e) => e.pentagrama === undefined);
 
         expect(notes.points.length, donde).toBeGreaterThanOrEqual(3);
         expect(notes.points.length, donde).toBeLessThanOrEqual(5);
-        expect(notes.exercises.length, donde).toBeGreaterThanOrEqual(5);
-        expect(notes.exercises.length, donde).toBeLessThanOrEqual(6);
+        expect(dePalabras.length, donde).toBeGreaterThanOrEqual(5);
+        expect(dePalabras.length, donde).toBeLessThanOrEqual(6);
+        expect(notes.exercises.length - dePalabras.length, donde).toBeLessThanOrEqual(2);
 
         for (const exercise of notes.exercises) {
           const aqui = `${donde}: ${exercise.prompt}`;
@@ -173,6 +180,105 @@ describe('El pentagrama y las claves', () => {
   it('la guitarra suena una octava más grave de lo escrito', () => {
     expect(buena(leccion('claves', pc('C')).exercises[4]!)).toBe('Una octava más grave');
   });
+
+  /*
+    Lo dibujado se comprueba contra una cuenta hecha aquí, sin pasar por
+    `pentagrama.ts`: la primera línea es Mi en clave de sol y Sol en la de fa, y
+    cada paso es la letra siguiente. Si la lección y el dibujo se separan, la
+    buena deja de ser la nota que se ve.
+  */
+  const PRIMERA = { sol: 2, fa: 4 } as const;
+  const LETRAS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+
+  function laQueSeVe(exercise: Exercise): string {
+    const { notas } = exercise.pentagrama!;
+    // Las lecciones solo dibujan en sol y en fa; las de do las prueba `pentagrama.test.ts`.
+    const clave = exercise.pentagrama!.clave as 'sol' | 'fa';
+    const nota = notas[0]!;
+    const paso = nota.octave * 7 + LETRAS.indexOf(nota.letter) - (clave === 'sol' ? 30 : 18);
+    const letra = LETRAS[(((PRIMERA[clave] + paso) % 7) + 7) % 7]!;
+    return `${letra}${(nota.alter > 0 ? '#' : 'b').repeat(Math.abs(nota.alter))}`;
+  }
+
+  it('las dos de leer dibujado van al final, y la buena es la nota que se ve', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const ejercicios = leccion('claves', tonic, mode).exercises;
+      const [enSol, enFa] = ejercicios.slice(-2) as [Exercise, Exercise];
+      const donde = keyName(tonic, mode);
+
+      expect(
+        ejercicios.slice(0, -2).every((e) => e.pentagrama === undefined),
+        donde,
+      ).toBe(true);
+      expect(enSol.pentagrama!.clave, donde).toBe('sol');
+      expect(enFa.pentagrama!.clave, donde).toBe('fa');
+      expect(buena(enSol), donde).toContain(`(${laQueSeVe(enSol)})`);
+      expect(buena(enFa), donde).toContain(`(${laQueSeVe(enFa)})`);
+      // El enunciado no la nombra: es lo que se pregunta.
+      expect(enSol.prompt, donde).not.toContain(laQueSeVe(enSol));
+    }
+  });
+
+  it('la de clave de sol se sale del pentagrama: por arriba en mayor y por abajo en menor', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const nota = leccion('claves', tonic, mode).exercises.at(-2)!.pentagrama!.notas[0]!;
+      const paso = nota.octave * 7 + LETRAS.indexOf(nota.letter) - 30;
+      if (mode === 'major') {
+        expect(paso).toBeGreaterThan(8);
+      } else {
+        expect(paso).toBeLessThan(0);
+      }
+    }
+  });
+
+  it('en clave de fa, una mala es la misma nota leída en clave de sol', () => {
+    // Do mayor: la subdominante es Fa, en la cuarta línea de la clave de fa
+    // (F3), la que marca la clave; leída en clave de sol, esa línea es Re.
+    const enFa = leccion('claves', pc('C')).exercises.at(-1)!;
+
+    expect(buena(enFa)).toBe('Fa (F)');
+    expect(malas(enFa)).toContain('Re (D)');
+    expect(enFa.why).toContain('en la cuarta línea');
+  });
+
+  it('la alteración se dibuja y se dice: en La mayor la tercera es Do sostenido', () => {
+    const enSol = leccion('claves', pc('A')).exercises.at(-2)!;
+
+    expect(enSol.pentagrama!.notas[0]).toEqual({ letter: 'C', alter: 1, octave: 6 });
+    expect(buena(enSol)).toBe('Do sostenido (C#)');
+    expect(malas(enSol)).toContain('Si sostenido (B#)');
+    expect(enSol.why).toContain('en la segunda línea adicional por encima: Do sostenido (C#)');
+  });
+
+  /*
+    Elemental no pasa de dos líneas adicionales: fuera del pentagrama, eso deja
+    los pasos del 9 al 13 por arriba y del -5 al -1 por abajo. Y el porqué cuenta
+    sitio a sitio hasta la nota que se pregunta, ni uno menos.
+  */
+  it('la de clave de sol no pasa de dos adicionales, y el porqué cuenta hasta ella', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const enSol = leccion('claves', tonic, mode).exercises.at(-2)!;
+      const nota = enSol.pentagrama!.notas[0]!;
+      const paso = nota.octave * 7 + LETRAS.indexOf(nota.letter) - 30;
+      const donde = keyName(tonic, mode);
+
+      expect(paso, donde).toBeGreaterThanOrEqual(-5);
+      expect(paso, donde).toBeLessThanOrEqual(13);
+      // La cuenta acaba en la letra de la nota, justo antes de decir dónde va.
+      const cuenta = enSol.why.slice(0, enSol.why.indexOf('. Esta va'));
+      const ultima = cuenta.split(': ').at(-1)!.split(', ').at(-1)!;
+      expect(ultima.split(' ')[0], donde).toBe(buena(enSol).split(' ')[0]);
+      // Y la nota se nombra entera, con su alteración.
+      expect(enSol.why, donde).toContain(buena(enSol));
+    }
+  });
+
+  it('en Re mayor la tercera pediría tres adicionales, así que se lee la quinta', () => {
+    const enSol = leccion('claves', pc('D')).exercises.at(-2)!;
+
+    expect(enSol.pentagrama!.notas[0]).toEqual({ letter: 'A', alter: 0, octave: 5 });
+    expect(buena(enSol)).toBe('La (A)');
+  });
 });
 
 describe('Figuras y compás', () => {
@@ -198,8 +304,34 @@ describe('Figuras y compás', () => {
     expect(buena(blanca)).toBe('Tres negras');
   });
 
-  it('el 6/8 son dos partes de negra con puntillo', () => {
-    expect(buena(leccion('ritmo', pc('C')).exercises[4]!)).toBe('Dos partes de negra con puntillo');
+  it('en un compás simple caben el doble de corcheas que partes', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const ejercicio = leccion('ritmo', tonic, mode).exercises[4]!;
+      const [, partes] = /compás de (\d)\/4\?/.exec(ejercicio.prompt)!;
+      expect(Number(buena(ejercicio))).toBe(Number(partes) * 2);
+    }
+    expect(buena(leccion('ritmo', pc('C')).exercises[4]!)).toBe('8');
+  });
+
+  /**
+   * El compás compuesto es de 2.º, como en Elda (adr/0176): el compás de 1.º no lo
+   * pregunta, no lo explica y no lo pone ni entre las opciones malas.
+   */
+  it('ninguna teoría de 1.º nombra el compás compuesto, el 6/8 ni el tresillo', () => {
+    const dePrimero = COURSES.find((course) => course.id === 'elemental-1')!.units.filter(
+      (unit): unit is TheoryUnit => unit.kind === 'theory',
+    );
+    expect(dePrimero.map((unit) => unit.id)).toContain('e2-sincopa');
+    for (const [tonic, mode] of tonalidades()) {
+      for (const { lesson: id } of dePrimero) {
+        const notes = lessonNotes(id, tonic, mode);
+        const texto = [
+          ...notes.points,
+          ...notes.exercises.flatMap((e) => [e.prompt, e.why, ...e.choices.map((c) => c.text)]),
+        ].join(' ');
+        expect(texto, `${id} en ${tonic} ${mode}`).not.toMatch(/compuest|6\/8|tresillo/i);
+      }
+    }
   });
 
   it('el silencio de redonda cuelga de la cuarta línea; el de blanca se apoya en la tercera', () => {
@@ -295,6 +427,61 @@ describe('Los intervalos', () => {
       'D–E (segunda mayor)',
     );
   });
+
+  /*
+    El número del intervalo dibujado se cuenta en el dibujo —sitios del
+    pentagrama, los dos extremos incluidos— y tiene que ser el de la buena.
+  */
+  const NUMEROS = ['', '', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta', 'séptima'];
+  const LETRAS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+
+  it('el intervalo dibujado va al final, y su número es el que se cuenta en el pentagrama', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const ejercicios = leccion('intervalos', tonic, mode).exercises;
+      const dibujado = ejercicios.at(-1)!;
+      const [abajo, arriba] = [dibujado.pentagrama!.notas[0]!, dibujado.pentagrama!.notas[1]!];
+      const sitios =
+        arriba.octave * 7 +
+        LETRAS.indexOf(arriba.letter) -
+        (abajo.octave * 7 + LETRAS.indexOf(abajo.letter)) +
+        1;
+      const donde = keyName(tonic, mode);
+
+      expect(
+        ejercicios.slice(0, -1).every((e) => e.pentagrama === undefined),
+        donde,
+      ).toBe(true);
+      expect(dibujado.pentagrama!.clave, donde).toBe('sol');
+      expect(buena(dibujado).toLowerCase(), donde).toContain(NUMEROS[sitios]!);
+      // La de abajo es la tónica, dentro del pentagrama o en la adicional del Do.
+      expect(abajo.octave * 7 + LETRAS.indexOf(abajo.letter) - 30, donde).toBeGreaterThanOrEqual(
+        -2,
+      );
+    }
+  });
+
+  it('en Do mayor dibuja Do y Mi: una tercera mayor', () => {
+    const dibujado = leccion('intervalos', pc('C')).exercises.at(-1)!;
+
+    expect(dibujado.pentagrama!.notas).toEqual([
+      { letter: 'C', alter: 0, octave: 4 },
+      { letter: 'E', alter: 0, octave: 4 },
+    ]);
+    expect(buena(dibujado)).toBe('Tercera mayor');
+    expect(malas(dibujado)).toContain('Tercera menor');
+    expect(dibujado.prompt).not.toMatch(/[A-G]/);
+    expect(dibujado.why).toContain(
+      'La de abajo va en la primera línea adicional por debajo, y la de arriba, en la primera línea.',
+    );
+  });
+
+  // `lugarDelPaso` ya trae su preposición: «en», «debajo de», «encima de».
+  it('el porqué del intervalo dibujado no dobla la preposición del sitio', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const { why } = leccion('intervalos', tonic, mode).exercises.at(-1)!;
+      expect(why, keyName(tonic, mode)).not.toMatch(/\b(De|de|a) (en|debajo de|encima de) /);
+    }
+  });
 });
 
 describe('Las escalas menores', () => {
@@ -338,6 +525,41 @@ describe('Las escalas menores', () => {
     expect(buena(leccion('escalasMenores', pc('Bb'), 'minor').exercises[3]!)).toBe(
       'Bb · C · Db · Eb · F · G · A · Bb',
     );
+  });
+
+  it('la dórica va al final, dibujada: sube solo el VI y no tiene sensible', () => {
+    for (const [tonic, mode] of tonalidades()) {
+      const notes = leccion('escalasMenores', tonic, mode);
+      const dibujada = notes.exercises.at(-1)!;
+      const donde = keyName(tonic, mode);
+      // Las seis de antes siguen en su sitio: el repaso guarda posiciones.
+      expect(
+        notes.exercises.slice(0, -1).every((e) => e.pentagrama === undefined),
+        donde,
+      ).toBe(true);
+      expect(dibujada.pentagrama!.clave, donde).toBe('sol');
+      expect(dibujada.pentagrama!.notas, donde).toHaveLength(8);
+      expect(buena(dibujada), donde).toBe('La dórica: el VI subido y el VII sin subir');
+      // El enunciado no dice las notas: hay que leerlas.
+      expect(dibujada.prompt, donde).toMatch(/^¿Qué escala de [A-G][#b]* es esta\?$/);
+    }
+    // En A menor: A B C D E F# G A, de la adicional de abajo hacia arriba.
+    const enLa = leccion('escalasMenores', pc('A'), 'minor');
+    expect(enLa.exercises.at(-1)!.pentagrama!.notas).toEqual([
+      { letter: 'A', alter: 0, octave: 4 },
+      { letter: 'B', alter: 0, octave: 4 },
+      { letter: 'C', alter: 0, octave: 5 },
+      { letter: 'D', alter: 0, octave: 5 },
+      { letter: 'E', alter: 0, octave: 5 },
+      { letter: 'F', alter: 1, octave: 5 },
+      { letter: 'G', alter: 0, octave: 5 },
+      { letter: 'A', alter: 0, octave: 5 },
+    ]);
+    expect(enLa.exercises.at(-1)!.why).toContain('El VI es F#, subido respecto a la natural (F)');
+    expect(enLa.points.at(-1)).toContain('A · B · C · D · E · F# · G · A');
+    // En G# menor, la dórica escribe el VI con su letra: E#, no F.
+    const enSol = leccion('escalasMenores', pc('G#'), 'minor');
+    expect(enSol.exercises.at(-1)!.pentagrama!.notas[5]).toMatchObject({ letter: 'E', alter: 1 });
   });
 
   it('el modo lo decide la tercera', () => {

@@ -3,7 +3,13 @@
  * nota, hacia dónde hay que corregir y qué cuerda es la más cercana.
  */
 
-import { noteName, type Accidental, type PitchReading } from '@core/music';
+import {
+  conOctava,
+  noteName,
+  type Accidental,
+  type Numeracion,
+  type PitchReading,
+} from '@core/music';
 
 /**
  * Margen en cents dentro del cual se da la nota por buena. Cinco cents es
@@ -66,17 +72,18 @@ export function meterOffset(cents: number): number {
 /**
  * Texto para el lector de pantalla. Cambia solo cuando cambia la nota o el
  * estado, no con cada cent: una región viva que se actualiza veinte veces por
- * segundo es inservible.
+ * segundo es inservible. La octava, en la numeración elegida (adr/0177).
  */
 export function readingAnnouncement(
   reading: PitchReading | null,
+  numeracion: Numeracion,
   accidental: Accidental = 'sharp',
 ): string {
   if (reading === null) {
     return 'No se oye nada.';
   }
   const status = tuningStatus(reading.cents);
-  return `${noteName(reading.pitchClass, accidental)}${reading.octave}, ${tuningAdvice(
+  return `${conOctava(noteName(reading.pitchClass, accidental), reading.octave, numeracion)}, ${tuningAdvice(
     status,
   ).toLowerCase()}.`;
 }

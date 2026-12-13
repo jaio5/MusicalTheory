@@ -23,6 +23,7 @@ import {
 import { useClaqueta, volumenQueSuena } from './claqueta';
 import { contarAtras } from './cuenta-atras';
 import { apuntarHecho } from './hechos-de-componer';
+import { apuntarLogro } from './retos';
 import { useListening, type ListeningDeps } from './use-listening';
 import { useSessionStore } from './session-store';
 
@@ -60,7 +61,7 @@ import { useSessionStore } from './session-store';
  * pulso que marca el compás.
  */
 
-export type FaseDelEnsayo = 'quieto' | 'preparando' | 'ensayando' | 'terminado';
+type FaseDelEnsayo = 'quieto' | 'preparando' | 'ensayando' | 'terminado';
 
 export interface EnsayoEnMarcha {
   readonly fase: FaseDelEnsayo;
@@ -162,6 +163,8 @@ export function useEnsayo(
     if (ensayoTerminado(guardado, hechos)) {
       const limpio = puntuacion.total > 0 && puntuacion.acertados === puntuacion.total;
       apuntarHecho(limpio ? 'ensayo-limpio' : 'ensayo');
+      // Y es el reto «Tócala entera» (adr/0195), que no se ve en la canción.
+      apuntarLogro('ensayado');
     }
   }, [escucha]);
 

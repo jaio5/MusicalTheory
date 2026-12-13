@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_RECORDING_SECONDS } from './recorder';
-import { WebAudioInput } from './web-audio-input';
+import { latenciaQueDiceElNavegador, WebAudioInput } from './web-audio-input';
 
 /**
  * El contexto de audio, fingido lo justo.
@@ -32,9 +32,71 @@ class ContextoFalso extends EventTarget {
     } as unknown as AnalyserNode;
   }
 
+  /** Lo que se ha conectado a qué, para ver qué canal llega a la cadena. */
+  readonly conexiones: { de: string; a: unknown; salida?: number }[] = [];
+
   createMediaStreamSource() {
-    return { connect: (destino: unknown) => destino } as unknown as MediaStreamAudioSourceNode;
+    return {
+      connect: (destino: unknown) => {
+        this.conexiones.push({ de: 'fuente', a: destino });
+        return destino;
+      },
+      disconnect: () => {
+        this.conexiones.splice(0);
+      },
+    } as unknown as MediaStreamAudioSourceNode;
   }
+
+  /** La salida del contexto: lo que se conecta aquí suena por los altavoces. */
+  readonly destination = { nombre: 'altavoces' };
+  currentTime = 0;
+  outputLatency: number | undefined = 0.02;
+
+  /** Las ganancias que se piden, en orden: el puente y la de oírse. */
+  readonly ganancias: GananciaFalsa[] = [];
+
+  createGain() {
+    const ganancia: GananciaFalsa = {
+      nombre: this.ganancias.length === 0 ? 'puente' : 'oirse',
+      channelCount: 2,
+      channelCountMode: 'max',
+      channelInterpretation: 'speakers',
+      gain: {
+        value: 1,
+        objetivos: [],
+        cancelScheduledValues: vi.fn(),
+        setTargetAtTime(objetivo: number) {
+          ganancia.gain.objetivos.push(objetivo);
+        },
+      },
+      conectado: [],
+      connect(destino: unknown) {
+        ganancia.conectado.push(destino);
+        return destino;
+      },
+      disconnect: vi.fn((destino?: unknown) => {
+        ganancia.conectado =
+          destino === undefined ? [] : ganancia.conectado.filter((uno) => uno !== destino);
+      }),
+    };
+    this.ganancias.push(ganancia);
+    return ganancia as unknown as GainNode;
+  }
+
+  createChannelSplitter(canales: number) {
+    const separador = {
+      nombre: 'separador',
+      canales,
+      connect: (destino: unknown, salida?: number) => {
+        this.conexiones.push({ de: 'separador', a: destino, salida });
+        return destino;
+      },
+      disconnect: vi.fn(),
+    };
+    return separador as unknown as ChannelSplitterNode;
+  }
+
+  baseLatency: number | undefined = 0.01;
 
   /** Los filtros que se piden, para ver qué se le pone delante al análisis. */
   readonly filtros: { type: string; frequency: { value: number }; conectado: unknown[] }[] = [];
@@ -68,9 +130,34 @@ class ContextoFalso extends EventTarget {
   }
 }
 
+interface GananciaFalsa {
+  nombre: string;
+  channelCount: number;
+  channelCountMode: string;
+  channelInterpretation: string;
+  gain: {
+    value: number;
+    objetivos: number[];
+    cancelScheduledValues: ReturnType<typeof vi.fn>;
+    setTargetAtTime(objetivo: number): void;
+  };
+  conectado: unknown[];
+  connect(destino: unknown): unknown;
+  disconnect: ReturnType<typeof vi.fn>;
+}
+
 let contexto: ContextoFalso;
 
+/** Lo que dice la pista del aparato al abrirlo: canales y latencia, si los da. */
+let ajustesDeLaPista: { channelCount?: number; latency?: number } = {};
+
+function flujoFalso() {
+  const pista = { stop: vi.fn(), getSettings: () => ajustesDeLaPista };
+  return { getTracks: () => [pista], getAudioTracks: () => [pista] };
+}
+
 beforeEach(() => {
+  ajustesDeLaPista = {};
   contexto = new ContextoFalso();
   // `function` y no una flecha: `new AudioContext()` necesita un constructor, y
   // una flecha no lo es.
@@ -79,7 +166,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('navigator', {
     mediaDevices: {
-      getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })),
+      getUserMedia: vi.fn(async () => flujoFalso()),
     },
   });
 });
@@ -181,7 +268,7 @@ class GrabadoraFalsa {
   state: 'inactive' | 'recording' = 'inactive';
   readonly oyentes = new Map<string, ((e: unknown) => void)[]>();
 
-  constructor() {
+  constructor(readonly flujo?: unknown) {
     if (!GrabadoraFalsa.construible) {
       throw new Error('no se puede grabar de aquí');
     }
@@ -233,10 +320,10 @@ describe('cuando no se puede escuchar', () => {
     const casos = [
       ['NotAllowedError', 'denied', /barra de direcciones/],
       ['SecurityError', 'denied', /barra de direcciones/],
-      ['NotFoundError', 'error', /entrada de audio/],
-      ['OverconstrainedError', 'error', /entrada de audio/],
+      ['NotFoundError', 'error', /ningún micrófono/],
+      ['OverconstrainedError', 'error', /ningún micrófono/],
       ['NotReadableError', 'error', /Otra aplicación/],
-      ['CualquierOtro', 'error', /permisos del navegador/],
+      ['CualquierOtro', 'error', /recarga la página/],
     ] as const;
 
     for (const [nombre, estado, frase] of casos) {
@@ -548,5 +635,305 @@ describe('lo que faltaba por mirar de la entrada', () => {
     // Y pararla después no vuelve a pararla: ya estaba parada.
     await input.stopRecording();
     vi.useRealTimers();
+  });
+});
+
+describe('el canal, la latencia y el worklet (adr/0186, adr/0187)', () => {
+  it('con la mezcla se pide lo de siempre y la fuente va entera a la cadena', async () => {
+    const input = await escuchando();
+
+    const pedido = (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mock
+      .calls[0]![0] as { audio: Record<string, unknown> };
+    expect(pedido.audio).not.toHaveProperty('channelCount');
+    expect(input.canal).toBe('mezcla');
+    expect(contexto.conexiones).toEqual([
+      { de: 'fuente', a: expect.objectContaining({ nombre: 'puente' }) },
+    ]);
+  });
+
+  it('con un canal elegido se piden dos, y solo ese llega a la cadena', async () => {
+    ajustesDeLaPista = { channelCount: 2 };
+    const input = new WebAudioInput({ canal: 'canal-2' });
+    await input.start();
+
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audio: expect.objectContaining({ channelCount: { ideal: 2 } }),
+      }),
+    );
+    expect(input.canalesDelAparato).toBe(2);
+    expect(input.canal).toBe('canal-2');
+    expect(contexto.conexiones).toEqual([
+      { de: 'fuente', a: expect.objectContaining({ nombre: 'separador', canales: 2 }) },
+      { de: 'separador', a: expect.objectContaining({ nombre: 'puente' }), salida: 1 },
+    ]);
+  });
+
+  it('el canal se cambia en caliente, sin volver a pedir el aparato', async () => {
+    ajustesDeLaPista = { channelCount: 2 };
+    const input = new WebAudioInput({ canal: 'canal-2' });
+    await input.start();
+
+    input.elegirCanal('canal-1');
+    expect(contexto.conexiones.at(-1)).toMatchObject({ de: 'separador', salida: 0 });
+    input.elegirCanal('mezcla');
+
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1);
+    expect(contexto.conexiones).toEqual([
+      { de: 'fuente', a: expect.objectContaining({ nombre: 'puente' }) },
+    ]);
+  });
+
+  it('elegido antes de abrir, se guarda para cuando se abra', async () => {
+    const input = new WebAudioInput();
+    input.elegirCanal('canal-1');
+    await input.start();
+
+    expect(input.canal).toBe('canal-1');
+    expect(contexto.conexiones.at(-1)).toMatchObject({ de: 'separador', salida: 0 });
+  });
+
+  it('el segundo canal de un aparato de uno es el primero', async () => {
+    ajustesDeLaPista = { channelCount: 1 };
+    const input = new WebAudioInput({ canal: 'canal-2' });
+    await input.start();
+
+    expect(input.canal).toBe('canal-1');
+    expect(contexto.conexiones.at(-1)).toMatchObject({ de: 'separador', salida: 0 });
+  });
+
+  it('abierta con la mezcla y en mono, para oír un canal hay que abrirla otra vez', async () => {
+    // Con la mezcla no se piden dos canales, y la pista puede llegar en mono
+    // aunque la tarjeta tenga dos: reconectar el puente no los separaría.
+    ajustesDeLaPista = { channelCount: 1 };
+    const input = new WebAudioInput();
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+    await input.start();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(true);
+    expect(input.hayQueAbrirDeNuevoPara('canal-1')).toBe(true);
+    expect(input.hayQueAbrirDeNuevoPara('mezcla')).toBe(false);
+
+    await input.stop();
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+  });
+
+  it('si el navegador no dice sus canales, también se abre otra vez', async () => {
+    ajustesDeLaPista = {};
+    const input = await escuchando();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-1')).toBe(true);
+  });
+
+  it('abierta con la mezcla y en estéreo, el canal se cambia en caliente', async () => {
+    ajustesDeLaPista = { channelCount: 2 };
+    const input = await escuchando();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+  });
+
+  it('pedida con dos canales y llegada con uno, abrirla otra vez daría lo mismo', async () => {
+    ajustesDeLaPista = { channelCount: 1 };
+    const input = new WebAudioInput({ canal: 'canal-1' });
+    await input.start();
+
+    expect(input.hayQueAbrirDeNuevoPara('canal-2')).toBe(false);
+  });
+
+  it('lo grabado se vuelve a analizar por el canal que se oía', async () => {
+    vi.stubGlobal('MediaRecorder', GrabadoraFalsa);
+    const canales = [new Float32Array(8).fill(0.1), new Float32Array(8).fill(0.2)];
+    contexto.decodeAudioData = vi.fn(async () => ({
+      sampleRate: 48_000,
+      numberOfChannels: 2,
+      getChannelData: (canal: number) => canales[canal]!,
+    })) as unknown as ContextoFalso['decodeAudioData'];
+    ajustesDeLaPista = { channelCount: 2 };
+    const input = new WebAudioInput({ canal: 'canal-2' });
+    await input.start();
+    input.startRecording();
+    GrabadoraFalsa.ultima!.soltar(16);
+
+    const grabado = await input.stopRecording();
+
+    expect(grabado?.samples[0]).toBeCloseTo(0.2);
+  });
+
+  it('la latencia es la que dice el navegador: la de la pista y la del contexto', async () => {
+    ajustesDeLaPista = { latency: 0.012 };
+    contexto.baseLatency = 0.005;
+    const input = await escuchando();
+
+    expect(input.latenciaDeEntradaMs).toBeCloseTo(17);
+
+    await input.stop();
+    expect(input.latenciaDeEntradaMs).toBeNull();
+  });
+
+  it('se abre con el búfer más corto que aguante el aparato', async () => {
+    const opciones: unknown[] = [];
+    vi.stubGlobal('AudioContext', function AudioContextFalso(pedido: unknown) {
+      opciones.push(pedido);
+      return contexto;
+    });
+    await escuchando();
+
+    expect(opciones).toEqual([{ latencyHint: 'interactive' }]);
+  });
+
+  it('con AudioWorklet, el tono va en el worklet; al parar, se suelta', async () => {
+    const soltado = vi.fn();
+    const nodos: string[] = [];
+    vi.stubGlobal(
+      'AudioWorkletNode',
+      class {
+        readonly port = { onmessage: null, postMessage: vi.fn() };
+        disconnect = soltado;
+        constructor(_contexto: unknown, nombre: string) {
+          nodos.push(nombre);
+        }
+      },
+    );
+    URL.createObjectURL = vi.fn(() => 'blob:tono');
+    URL.revokeObjectURL = vi.fn();
+    Object.assign(contexto, { audioWorklet: { addModule: vi.fn(async () => {}) } });
+    const filtro = contexto.createBiquadFilter.bind(contexto);
+    contexto.createBiquadFilter = () =>
+      Object.assign(filtro(), { disconnect: vi.fn() }) as unknown as BiquadFilterNode;
+    const input = await escuchando();
+    expect(input.tonoEnElWorklet).not.toBeNull();
+    expect(nodos).toEqual(['tono-de-caos-ordenado']);
+    // El medidor se apunta al mismo worklet.
+    expect(typeof input.escucharElPico(() => {})).toBe('function');
+
+    await input.stop();
+    expect(input.tonoEnElWorklet).toBeNull();
+    expect(soltado).toHaveBeenCalled();
+  });
+
+  it('sin AudioWorklet, nulo: el motor analiza en el hilo principal', async () => {
+    const input = await escuchando();
+
+    expect(input.tonoEnElWorklet).toBeNull();
+    // Y el medidor no tiene nada que decir.
+    input.escucharElPico(() => {})();
+  });
+});
+
+describe('oírse al tocar (adr/0189)', () => {
+  const oirse = () => contexto.ganancias.find((uno) => uno.nombre === 'oirse')!;
+  const puente = () => contexto.ganancias.find((uno) => uno.nombre === 'puente')!;
+  /** Lo que el monitor ha dejado en el registro, sin lo del worklet. */
+  const delMonitor = () =>
+    vi
+      .mocked(console.info)
+      .mock.calls.map(([linea]) => String(linea))
+      .filter((linea) => linea.startsWith('monitor-'));
+
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+
+  it('cuelga del puente, antes de los pasos bajos, en mono y apagado', async () => {
+    await escuchando();
+
+    // Del puente salen la cadena (el primer paso bajo) y oírse; oírse va a los
+    // altavoces y a nada más.
+    expect(puente().conectado).toEqual([contexto.filtros[0], oirse()]);
+    expect(oirse().conectado).toEqual([contexto.destination]);
+    expect(oirse()).toMatchObject({ channelCount: 1, channelCountMode: 'explicit' });
+    expect(oirse().gain.value).toBe(0);
+    expect(oirse().gain.objetivos).toEqual([0]);
+    // La cadena de análisis es la de siempre: nada de ella llega a los altavoces.
+    expect(contexto.filtros[1]!.conectado).toHaveLength(2);
+    for (const filtro of contexto.filtros) {
+      expect(filtro.conectado).not.toContain(contexto.destination);
+      expect(filtro.conectado).not.toContain(oirse());
+    }
+  });
+
+  it('se enciende con su volumen, con rampa, y lo cuenta una vez en el registro', async () => {
+    const input = await escuchando();
+
+    input.oirse(true, 0.5);
+    input.oirse(true, 0.8);
+    input.oirse(false, 0.8);
+
+    expect(oirse().gain.objetivos).toEqual([0, 0.5, 0.8, 0]);
+    expect(oirse().gain.cancelScheduledValues).toHaveBeenCalledTimes(4);
+    expect(delMonitor()).toEqual([
+      'monitor-oirse: encendido; ida y vuelta 30.0 ms',
+      'monitor-oirse: apagado; ida y vuelta 30.0 ms',
+    ]);
+  });
+
+  it('pedido antes de abrir, suena al abrir', async () => {
+    const input = new WebAudioInput();
+    input.oirse(true, 0.6);
+    await input.start();
+
+    expect(oirse().gain.objetivos).toEqual([0.6]);
+  });
+
+  it('cambiar de canal no lo descuelga', async () => {
+    ajustesDeLaPista = { channelCount: 2 };
+    const input = new WebAudioInput({ canal: 'canal-1' });
+    await input.start();
+
+    input.elegirCanal('canal-2');
+    input.elegirCanal('mezcla');
+
+    expect(puente().conectado).toContain(oirse());
+  });
+
+  it('no entra en lo que se graba: la toma graba la pista del aparato', async () => {
+    GrabadoraFalsa.construible = true;
+    vi.stubGlobal('MediaRecorder', GrabadoraFalsa);
+    const input = await escuchando();
+    const flujo = input.stream;
+
+    input.oirse(true, 1);
+    expect(input.startRecording()).toBe(true);
+
+    expect(GrabadoraFalsa.ultima!.flujo).toBe(flujo);
+    expect(input.stream).toBe(flujo);
+  });
+
+  it('al parar se descuelga, y lo pedido se queda para la próxima', async () => {
+    const input = await escuchando();
+    input.oirse(true, 0.5);
+    const rama = oirse();
+
+    await input.stop();
+    expect(rama.disconnect).toHaveBeenCalled();
+    expect(puente().disconnect).toHaveBeenCalledWith(rama);
+    // Parado, encenderlo no toca nada ni lo cuenta.
+    vi.mocked(console.info).mockClear();
+    input.oirse(false, 0.5);
+    expect(delMonitor()).toEqual([]);
+  });
+
+  it('la ida y vuelta: la entrada más la salida, y sin una de las dos no se sabe', async () => {
+    ajustesDeLaPista = { latency: 0.01 };
+    contexto.outputLatency = 0.03;
+    const input = await escuchando();
+
+    expect(input.latenciaDeIdaYVueltaMs).toBeCloseTo(50);
+    contexto.outputLatency = undefined;
+    expect(input.latenciaDeIdaYVueltaMs).toBeNull();
+    input.oirse(true, 0.5);
+    expect(delMonitor()).toEqual(['monitor-oirse: encendido; ida y vuelta sin saber']);
+
+    await input.stop();
+    expect(input.latenciaDeIdaYVueltaMs).toBeNull();
+  });
+});
+
+describe('la latencia que dice el navegador', () => {
+  it('suma lo que dé y en milisegundos; sin nada, nulo', () => {
+    expect(latenciaQueDiceElNavegador(0.01, 0.005)).toBeCloseTo(15);
+    expect(latenciaQueDiceElNavegador(undefined, 0.005)).toBeCloseTo(5);
+    expect(latenciaQueDiceElNavegador(0, Number.NaN)).toBeNull();
+    expect(latenciaQueDiceElNavegador(undefined, undefined)).toBeNull();
   });
 });

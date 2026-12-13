@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 
+import type { CanalDeEntrada } from '@audio/audio-input';
 import { conocerEntradas, type EntradaDeAudio } from '@audio/entradas-de-audio';
 
 import { loadPreferences, savePreferences, type MicrofonoGuardado } from './workspace';
@@ -57,6 +58,24 @@ export interface EstadoDelMicrofono {
   readonly pendiente: boolean;
   /** La última frase para la región viva del mando. */
   readonly anuncio: string;
+  /**
+   * Si se ha ocultado la recomendación de la entrada del estudio en la toma. Va
+   * aquí y no en la toma porque es de la entrada, y se guarda con lo elegido.
+   */
+  readonly estudioOculto: boolean;
+  /** Qué canal del aparato se escucha (adr/0187). Se guarda con lo elegido. */
+  readonly canal: CanalDeEntrada;
+  /**
+   * Los canales que da el aparato abierto, o nulo si no se sabe —sin abrir, o
+   * porque el navegador no lo dice—. Con uno, el segundo canal no existe.
+   */
+  readonly canalesDelAparato: number | null;
+  /**
+   * Si la entrada que abre esta ventana deja elegir canal. **La del escritorio
+   * no**: el programa mezcla a uno al capturar (adr/0157), y ofrecerlo ahí sería
+   * un mando que no hace nada.
+   */
+  readonly canalElegible: boolean;
   readonly acciones: {
     /** Trae lo guardado. Una vez por carga, como el resto del espacio de trabajo. */
     cargar(): void;
@@ -67,6 +86,12 @@ export interface EstadoDelMicrofono {
     marcarCaida(cayo: boolean): void;
     marcarPendiente(pendiente: boolean): void;
     anunciar(frase: string): void;
+    /** No volver a sugerir la entrada del estudio en la toma. */
+    ocultarEstudio(): void;
+    /** Guarda el canal. Cambiarlo en la entrada abierta es de `use-listening.ts`. */
+    elegirCanal(canal: CanalDeEntrada): void;
+    /** Lo que dice del aparato la entrada que se ha abierto. */
+    ponerCanales(canales: number | null, elegible: boolean): void;
   };
 }
 
@@ -80,10 +105,20 @@ export const useMicrofono = create<EstadoDelMicrofono>()((set, get) => ({
   cayo: false,
   pendiente: false,
   anuncio: '',
+  estudioOculto: false,
+  canal: 'mezcla',
+  canalesDelAparato: null,
+  canalElegible: true,
   acciones: {
     cargar: () => {
-      const guardado = loadPreferences().microfono;
-      set({ elegido: guardado?.id ?? null, nombreElegido: guardado?.nombre ?? '', cargado: true });
+      const { microfono: guardado, entradaDelEstudioOculta, canalDeEntrada } = loadPreferences();
+      set({
+        elegido: guardado?.id ?? null,
+        nombreElegido: guardado?.nombre ?? '',
+        estudioOculto: entradaDelEstudioOculta,
+        canal: canalDeEntrada,
+        cargado: true,
+      });
     },
     elegir: (id) => {
       const nombre = get().entradas.find((entrada) => entrada.id === id)?.nombre ?? '';
@@ -118,12 +153,39 @@ export const useMicrofono = create<EstadoDelMicrofono>()((set, get) => ({
     anunciar: (anuncio) => {
       set({ anuncio });
     },
+    ocultarEstudio: () => {
+      set({ estudioOculto: true });
+      savePreferences({ ...loadPreferences(), entradaDelEstudioOculta: true });
+    },
+    elegirCanal: (canal) => {
+      set({ canal });
+      savePreferences({ ...loadPreferences(), canalDeEntrada: canal });
+    },
+    ponerCanales: (canalesDelAparato, canalElegible) => {
+      set({ canalesDelAparato, canalElegible });
+    },
   },
 }));
 
 function guardar(microfono: MicrofonoGuardado | null): void {
   savePreferences({ ...loadPreferences(), microfono });
 }
+
+/** El canal elegido, leyendo lo guardado si nadie lo había leído todavía. */
+export function canalElegido(): CanalDeEntrada {
+  const estado = useMicrofono.getState();
+  if (!estado.cargado) {
+    estado.acciones.cargar();
+  }
+  return useMicrofono.getState().canal;
+}
+
+/** Cómo se dice un canal, en el mando y al cambiarlo. */
+export const NOMBRE_DEL_CANAL: Readonly<Record<CanalDeEntrada, string>> = {
+  mezcla: 'Mezcla',
+  'canal-1': 'Canal 1',
+  'canal-2': 'Canal 2',
+};
 
 /** El elegido, leyendo lo guardado si nadie lo había leído todavía. */
 export function microfonoElegido(): string | null {
@@ -156,4 +218,28 @@ export function nombreDeLaEntrada(
   }
   const nombre = estado.entradas[posicion]!.nombre;
   return nombre === '' ? `Entrada sin nombre ${posicion + 1}` : nombre;
+}
+
+/**
+ * El nombre de la entrada **por la que se oye ahora**, si el navegador lo dice.
+ *
+ * Es la elegida, salvo que sea la del sistema o que no esté conectada: entonces
+ * se oye por la del sistema. **No conectada es lo mismo que decide quien abre el
+ * micro** (`queAparatoPedir`, en `use-listening.ts`): con la lista ya leída, la
+ * elegida no está en ella. Esperar a `cayo` no basta, porque solo se marca al
+ * abrir, y con la tarjeta desenchufada antes de pulsar «Tocar» esto decía «no se
+ * sabe» de lo que sí se sabe. Sin permiso no hay nombres y sale nulo: no se
+ * sabe, y quien lo lee no debe suponer.
+ */
+export function nombreDeLaEntradaEnUso(
+  estado: Pick<EstadoDelMicrofono, 'entradas' | 'elegido' | 'delSistema' | 'cayo'>,
+): string | null {
+  const elegida = estado.entradas.find((entrada) => entrada.id === estado.elegido);
+  const porLaDelSistema =
+    estado.elegido === null || estado.cayo || (elegida === undefined && estado.entradas.length > 0);
+  if (porLaDelSistema) {
+    return estado.delSistema;
+  }
+  const nombre = elegida?.nombre ?? '';
+  return nombre === '' ? null : nombre;
 }

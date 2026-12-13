@@ -113,4 +113,43 @@ export const CAPAS_MASCOTA = {
     { color: 'laton-sombra', d: 'M14 15h4v1h-4zM13 16h1v1h-1zM18 16h1v1h-1zM14 17h4v1h-4z' },
     { color: 'tinta', d: 'M14 16h4v1h-4z' },
   ],
+  ojosContentos: [
+    {
+      color: 'tinta',
+      d: 'M11 10h1v1h-1zM20 10h1v1h-1zM10 11h1v2h-1zM12 11h1v2h-1zM19 11h1v2h-1zM21 11h1v2h-1z',
+    },
+  ],
+  bocaContenta: [
+    {
+      color: 'laton-sombra',
+      d: 'M13 15h1v1h-1zM18 15h1v1h-1zM14 16h1v1h-1zM17 16h1v1h-1zM15 17h2v1h-2z',
+    },
+    { color: 'mejilla', d: 'M15 16h2v1h-2z' },
+    { color: 'tinta', d: 'M14 15h4v1h-4z' },
+  ],
+  ojosPensando: [
+    { color: 'cristal-luz', d: 'M11 9h1v1h-1zM20 9h1v1h-1z' },
+    { color: 'tinta', d: 'M12 9h1v1h-1zM21 9h1v1h-1zM11 10h2v2h-2zM20 10h2v2h-2z' },
+  ],
+  cejasPensando: [
+    {
+      color: 'tinta',
+      d: 'M20 5h2v1h-2zM10 6h2v1h-2zM19 6h1v1h-1zM22 6h1v1h-1zM9 7h1v1h-1zM12 7h1v1h-1z',
+    },
+  ],
+  bocaPensando: [{ color: 'laton-sombra', d: 'M18 15h1v1h-1zM15 16h3v1h-3z' }],
+  puntosPensando: [
+    { color: 'metal', d: 'M30 1h1v1h-1zM29 2h3v1h-3zM30 3h1v1h-1zM27 6h2v2h-2zM26 9h1v1h-1z' },
+  ],
+  chispas: [
+    {
+      color: 'laton',
+      d: 'M28 3h1v1h-1zM3 4h1v1h-1zM27 4h1v1h-1zM29 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM28 5h1v1h-1zM3 6h1v1h-1zM29 12h1v1h-1zM28 13h1v1h-1zM30 13h1v1h-1zM2 14h1v1h-1zM29 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM2 16h1v1h-1z',
+    },
+    { color: 'laton-luz', d: 'M28 4h1v1h-1zM3 5h1v1h-1zM29 13h1v1h-1zM2 15h1v1h-1z' },
+    {
+      color: 'laton-sombra',
+      d: 'M28 2h1v1h-1zM3 3h1v1h-1zM26 4h1v1h-1zM30 4h1v1h-1zM1 5h1v1h-1zM5 5h1v1h-1zM28 6h1v1h-1zM3 7h1v1h-1z',
+    },
+  ],
 } as const satisfies Record<string, readonly Trazo[]>;

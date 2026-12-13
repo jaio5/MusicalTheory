@@ -9,6 +9,7 @@ import { microfonoElegido, useMicrofono } from './microfono';
 import type { Recording, SessionRecorder } from '@media/session-recorder';
 import { StreamRecorder } from '@media/stream-recorder';
 
+import { latenciaDeEntrada } from '@audio/latencia-conocida';
 import { canShareStream } from '@audio/stream-source';
 import { WebAudioMetronome, type Metronome } from '@audio/metronome';
 import { frequencyToMidi, type FotogramaDeTono } from '@core/music';
@@ -286,7 +287,12 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
       // sonido no se puede grabar se sigue sin él, pero sin motor no hay nada que
       // apuntar y entonces no se empieza.
       await escucha.start();
-      if (useSessionStore.getState().listening !== 'listening') {
+      const { listening, message } = useSessionStore.getState();
+      if (listening !== 'listening') {
+        // **El porqué, aquí y no solo en la barra.** La barra lo enseñaba en
+        // rojo pequeño en su esquina —en un teléfono, ni eso— y quien había
+        // pulsado «Tocar» veía que el botón volvía a su sitio sin más.
+        setMensaje(message ?? 'No se ha podido abrir el micrófono. Vuelve a pulsar.');
         setFase('quieto');
         return;
       }
@@ -315,7 +321,13 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
         setFase('quieto');
         return;
       }
-      const { empiezaEn } = cuentaAtras;
+      // **Lo que tarda el sonido en llegar, descontado** (adr/0072 lo dejaba
+      // fuera, adr/0157 lo trae): lo tocado en el compás uno llega al análisis
+      // esos milisegundos después, así que la rejilla se corre lo mismo. La de
+      // escritorio lo sabe por `cpal`; la del navegador dice lo que da el
+      // navegador (adr/0187), y si no da nada es cero. Lo de los altavoces no va
+      // aquí: `empiezaEn` ya es cuando se oye el clic (`metronome.ts`).
+      const empiezaEn = cuentaAtras.empiezaEn + latenciaDeEntrada(entradaActiva());
 
       // El micro de análisis ya está abierto: se le pide prestado el flujo en vez
       // de abrir otro. Solo si no tiene —una entrada de mentira en un test, o un

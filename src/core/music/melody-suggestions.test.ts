@@ -29,6 +29,15 @@ describe('nearestOffset', () => {
     expect(arriba).toBeLessThanOrEqual(24);
     expect(nearestOffset(C, C, -90)).toBeGreaterThanOrEqual(-12);
   });
+
+  // El suelo es el Mi2 de la guitarra, no unos semitonos fijos: en Mi la tónica
+  // grave es la sexta al aire, dos octavas abajo; en Do, el Do más grave que hay
+  // por encima del Mi2 es el de la quinta cuerda.
+  it('baja hasta la sexta al aire, y no más', () => {
+    const E = pitchClassFromName('E');
+    expect(nearestOffset(E, E, -90)).toBe(-24);
+    expect(nearestOffset(C, C, -90)).toBe(-12);
+  });
 });
 
 describe('nextNotes', () => {

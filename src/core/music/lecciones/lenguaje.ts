@@ -18,6 +18,7 @@ import { keySignature, relativeMajor, relativeMinor } from '../circle-of-fifths'
 import { keyName, type KeyMode } from '../keys';
 import type { LessonNotes } from '../lessons';
 import type { PitchClass } from '../notes';
+import { lugarDelPaso, notaEnElTramo, notaEscritaArriba, pasoEnElPentagrama } from '../pentagrama';
 import { SCALES } from '../scales';
 import {
   intervalBetween,
@@ -53,6 +54,12 @@ const SOLFEO: Readonly<Record<Letter, string>> = {
 /** «Sol (G)»: el nombre del conservatorio con la letra que usa la aplicación al lado. */
 function conSolfeo(letter: Letter): string {
   return `${SOLFEO[letter]} (${letter})`;
+}
+
+/** «Fa sostenido (F#)»: como `conSolfeo`, pero con la alteración dicha. */
+function conSolfeoYAlteracion(nota: SpelledNote): string {
+  const alteracion = nota.alter === 0 ? '' : nota.alter > 0 ? ' sostenido' : ' bemol';
+  return `${SOLFEO[nota.letter]}${alteracion} (${spelledName(nota)})`;
 }
 
 const nombre = spelledName;
@@ -218,6 +225,27 @@ function lugar(letter: Letter, primeraLinea: Letter): number {
   return (LETTERS.indexOf(letter) - LETTERS.indexOf(primeraLinea) + 7) % 7;
 }
 
+/** Las letras que caben fuera del pentagrama de sol sin pasar de dos adicionales. */
+const CABEN_FUERA: readonly Letter[] = ['G', 'A', 'B', 'C', 'D'];
+
+/** De la quinta línea hacia arriba, sitio a sitio, hasta encima de la segunda adicional. */
+const CUENTA_POR_ENCIMA = [
+  'Sol encima',
+  'La en la primera adicional',
+  'Si encima de ella',
+  'Do en la segunda',
+  'Re encima de ella',
+] as const;
+
+/** De la primera línea hacia abajo, sitio a sitio, hasta debajo de la segunda adicional. */
+const CUENTA_POR_DEBAJO = [
+  'Re debajo',
+  'Do en la primera adicional',
+  'Si debajo de ella',
+  'La en la segunda',
+  'Sol debajo de ella',
+] as const;
+
 function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const clave = keyName(tonic, mode);
   const tonica = keyTonic(tonic, mode);
@@ -234,31 +262,94 @@ function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const doCentral =
     mode === 'major'
       ? {
-          prompt: '¿Dónde se escribe el Do central (C4) en clave de sol?',
+          prompt: '¿Dónde se escribe el Do central (C₄) en clave de sol?',
           choices: choices('En la primera línea adicional por debajo', [
             'En el tercer espacio',
             'En la primera línea adicional por encima',
             'Debajo de la primera línea',
           ]),
-          why: 'El Do central queda justo entre las dos claves: una línea adicional por debajo de la de sol y una por encima de la de fa. El del tercer espacio es el Do de una octava más arriba (C5).',
+          why: 'El Do central queda justo entre las dos claves: una línea adicional por debajo de la de sol y una por encima de la de fa. El del tercer espacio es el Do de una octava más arriba (C₅).',
         }
       : {
-          prompt: '¿Dónde se escribe el Do central (C4) en clave de fa?',
+          prompt: '¿Dónde se escribe el Do central (C₄) en clave de fa?',
           choices: choices('En la primera línea adicional por encima', [
             'En el segundo espacio',
             'En la primera línea adicional por debajo',
             'Encima de la quinta línea',
           ]),
-          why: 'El Do central queda justo entre las dos claves: una línea adicional por encima de la de fa y una por debajo de la de sol. El del segundo espacio es el Do de una octava más abajo (C3).',
+          why: 'El Do central queda justo entre las dos claves: una línea adicional por encima de la de fa y una por debajo de la de sol. El del segundo espacio es el Do de una octava más abajo (C₃).',
         };
+
+  /*
+    **Leer en el pentagrama dibujado**, que es para lo que sirve todo lo demás.
+
+    En clave de sol, una nota de la escala **fuera del pentagrama**: por encima en
+    mayor y por debajo en menor, así que las líneas adicionales salen en las dos
+    direcciones según el modo. Se dibuja con su alteración, porque leer es también
+    ver el sostenido delante; y las malas son las letras de al lado, que es lo que
+    sale al contar mal una adicional.
+
+    **Dos adicionales como mucho**, que esto es Elemental: fuera del pentagrama y
+    sin pasar de la segunda solo caben Sol, La, Si, Do y Re, por arriba y por
+    abajo. Así que es la tercera de la tonalidad, salvo cuando su letra es Mi o Fa
+    —en las de Do y Re—, que pediría tres; entonces, la quinta, que cae en Sol o
+    en La.
+
+    En clave de fa, la subdominante dentro del pentagrama, y entre las malas la
+    que saldría leyéndola en clave de sol: el error de siempre.
+  */
+  const escala = keyScale(tonic, mode);
+  const leida = CABEN_FUERA.includes(escala[2]!.letter) ? escala[2]! : escala[4]!;
+  const arriba = mode === 'major';
+  const enSolDibujada = notaEnElTramo(leida, 'sol', arriba ? 9 : -5);
+  const pasoEnSol = pasoEnElPentagrama(enSolDibujada, 'sol');
+  // Se cuenta desde el pentagrama hasta la nota que se pregunta, y no más allá.
+  const cuenta = (arriba ? CUENTA_POR_ENCIMA : CUENTA_POR_DEBAJO)
+    .slice(0, arriba ? pasoEnSol - 8 : -pasoEnSol)
+    .join(', ');
+  const leerEnSol = {
+    prompt: '¿Qué nota es?',
+    pentagrama: { clave: 'sol', notas: [enSolDibujada] },
+    choices: choices(conSolfeoYAlteracion(leida), [
+      conSolfeoYAlteracion(alterar(spelledNote(letterAt(leida.letter, -1)), leida.alter)),
+      conSolfeoYAlteracion(alterar(spelledNote(letterAt(leida.letter, 1)), leida.alter)),
+      conSolfeoYAlteracion(alterar(spelledNote(letterAt(leida.letter, 2)), leida.alter)),
+    ]),
+    why: `${
+      arriba
+        ? 'La quinta línea en clave de sol es Fa, y cada línea o espacio más arriba es la letra siguiente'
+        : 'La primera línea en clave de sol es Mi, y cada línea o espacio más abajo es la letra anterior'
+    }: ${cuenta}. Esta va ${lugarDelPaso(pasoEnSol)}: ${conSolfeoYAlteracion(leida)}${
+      leida.alter === 0 ? '' : ', con la alteración delante, que no la mueve de sitio'
+    }.`,
+  } as const;
+
+  const subdominante = keyScale(tonic, mode)[3]!;
+  const enFaDibujada = notaEnElTramo(subdominante, 'fa', 1);
+  const pasoEnFa = pasoEnElPentagrama(enFaDibujada, 'fa');
+  const comoEnSol = alterar(spelledNote(letterAt(subdominante.letter, -2)), subdominante.alter);
+  const leerEnFa = {
+    prompt: 'En clave de fa, ¿qué nota es?',
+    pentagrama: { clave: 'fa', notas: [enFaDibujada] },
+    choices: choices(conSolfeoYAlteracion(subdominante), [
+      conSolfeoYAlteracion(comoEnSol),
+      conSolfeoYAlteracion(
+        alterar(spelledNote(letterAt(subdominante.letter, 1)), subdominante.alter),
+      ),
+      conSolfeoYAlteracion(
+        alterar(spelledNote(letterAt(subdominante.letter, -1)), subdominante.alter),
+      ),
+    ]),
+    why: `La clave de fa hace de la cuarta línea un Fa y de la primera un Sol. Esta va ${lugarDelPaso(pasoEnFa)}: ${SOLFEO[subdominante.letter]}. Leída en clave de sol saldría ${SOLFEO[comoEnSol.letter]}, dos letras por debajo.`,
+  } as const;
 
   return {
     points: [
       'El pentagrama son cinco líneas y cuatro espacios, contados de abajo arriba. Cuanto más arriba, más aguda la nota; lo que no cabe se escribe en líneas adicionales, por encima o por debajo.',
-      `La clave de sol en segunda línea dice que esa línea es Sol (G4). Desde ahí, las líneas son Mi, Sol, Si, Re y Fa, y los espacios, Fa, La, Do y Mi. La tónica de ${clave}, ${nombre(tonica)}, va en ${LUGARES[enSol]}.`,
-      'La clave de fa en cuarta línea dice que esa línea es Fa (F3), por debajo del Do central. Sus líneas son Sol, Si, Re, Fa y La, y sus espacios, La, Do, Mi y Sol: el mismo sitio no es la misma nota en las dos claves.',
-      'El Do central (C4) queda entre las dos: en la primera línea adicional por debajo en clave de sol, y en la primera por encima en clave de fa.',
-      'La guitarra se escribe en clave de sol, pero suena una octava más grave de lo escrito. Su sexta cuerda al aire es E2, y escrita donde suena pediría la clave de fa o un puñado de líneas adicionales. A veces la clave lleva un 8 pequeño debajo que lo recuerda.',
+      `La clave de sol en segunda línea dice que esa línea es Sol (G₄). Desde ahí, las líneas son Mi, Sol, Si, Re y Fa, y los espacios, Fa, La, Do y Mi. La tónica de ${clave}, ${nombre(tonica)}, va en ${LUGARES[enSol]}.`,
+      'La clave de fa en cuarta línea dice que esa línea es Fa (F₃), por debajo del Do central. Sus líneas son Sol, Si, Re, Fa y La, y sus espacios, La, Do, Mi y Sol: el mismo sitio no es la misma nota en las dos claves.',
+      'El Do central (C₄) queda entre las dos: en la primera línea adicional por debajo en clave de sol, y en la primera por encima en clave de fa.',
+      'La guitarra se escribe en clave de sol, pero suena una octava más grave de lo escrito. Su sexta cuerda al aire es E₂, y escrita donde suena pediría la clave de fa o un puñado de líneas adicionales. A veces la clave lleva un 8 pequeño debajo que lo recuerda.',
     ],
     exercises: [
       {
@@ -296,17 +387,20 @@ function clavesLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
           'Una octava más aguda',
           'Una quinta más grave',
         ]),
-        why: 'Se escribe una octava más alta para que quepa en la clave de sol sin un bosque de líneas adicionales. Lo que se lee como E4 en la primera línea suena E3.',
+        why: 'Se escribe una octava más alta para que quepa en la clave de sol sin un bosque de líneas adicionales. Lo que se lee como E₄ en la primera línea suena E₃.',
       },
       {
-        prompt: 'La sexta cuerda al aire suena E2. ¿Dónde se escribe en una partitura de guitarra?',
+        prompt: 'La sexta cuerda al aire suena E₂. ¿Dónde se escribe en una partitura de guitarra?',
         choices: choices('Debajo de la tercera línea adicional inferior', [
           'En la primera línea',
           'En la tercera línea adicional inferior',
           'En el cuarto espacio',
         ]),
-        why: 'Se escribe una octava más alta, E3, y en clave de sol eso queda debajo de la tercera línea adicional: primera adicional Do, segunda La, tercera Fa, y debajo Mi.',
+        why: 'Se escribe una octava más alta, E₃, y en clave de sol eso queda debajo de la tercera línea adicional: primera adicional Do, segunda La, tercera Fa, y debajo Mi.',
       },
+      // Las dos de leer dibujado van al final: el repaso guarda posiciones.
+      leerEnSol,
+      leerEnFa,
     ],
   };
 }
@@ -332,9 +426,9 @@ const LIGADURAS = [
 ] as const;
 
 const COMPASES_SIMPLES = [
-  { cifra: '2/4', partes: 'Dos', especie: 'binario' },
-  { cifra: '3/4', partes: 'Tres', especie: 'ternario' },
-  { cifra: '4/4', partes: 'Cuatro', especie: 'cuaternario' },
+  { cifra: '2/4', partes: 'Dos', numero: 2, especie: 'binario' },
+  { cifra: '3/4', partes: 'Tres', numero: 3, especie: 'ternario' },
+  { cifra: '4/4', partes: 'Cuatro', numero: 4, especie: 'cuaternario' },
 ] as const;
 
 // El ritmo no depende de la tonalidad, pero el ejemplo sí cambia con ella: si
@@ -350,6 +444,11 @@ function ritmoLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const mitad = FIGURAS[conPuntillo + 1]!;
   const ligadura = LIGADURAS[vuelta % 3]!;
   const compas = COMPASES_SIMPLES[(vuelta + 1) % 3]!;
+  // La especie que no es la suya, para la opción mala de la última pregunta.
+  const otraEspecie = COMPASES_SIMPLES[(vuelta + 2) % 3]!.especie;
+  // El de contar corcheas es otro que el de la última, para no dar la respuesta.
+  const deCorcheas = COMPASES_SIMPLES[(vuelta + 2) % 3]!;
+  const corcheas = deCorcheas.numero * 2;
   const silencio =
     mode === 'major'
       ? {
@@ -366,8 +465,7 @@ function ritmoLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
       'Las figuras se dividen siempre por la mitad: la redonda vale cuatro negras; la blanca, dos; la negra, una; la corchea, media, y la semicorchea, un cuarto. Una redonda son dieciséis semicorcheas.',
       'Cada figura tiene su silencio, que dura lo mismo que ella. Los de redonda y blanca son el mismo rectángulo: el de redonda cuelga de la cuarta línea y el de blanca se apoya sobre la tercera.',
       'El puntillo suma a la figura la mitad de lo que vale: una negra con puntillo es una negra y una corchea. La ligadura une dos notas de la misma altura en un solo sonido, y es la manera de que una nota pase la barra de compás.',
-      'En un compás simple cada parte se divide en dos. El número de arriba dice cuántas partes hay y el de abajo qué figura vale una, y el 4 es la negra: 2/4, 3/4 y 4/4 son dos, tres y cuatro partes de negra.',
-      'En un compás compuesto cada parte se divide en tres, así que vale una figura con puntillo. El 6/8 son dos partes de negra con puntillo, de tres corcheas cada una: las mismas seis corcheas que el 3/4, agrupadas de otra manera.',
+      'En un compás simple cada parte se divide en dos. El número de arriba dice cuántas partes hay y el de abajo qué figura vale una, y el 4 es la negra: 2/4, 3/4 y 4/4 son dos, tres y cuatro partes de negra. Como cada negra son dos corcheas, en el compás caben el doble de corcheas que partes.',
     ],
     exercises: [
       {
@@ -402,20 +500,22 @@ function ritmoLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
         why: `La ligadura une dos notas de la misma altura: se ataca la primera y se sostiene ${ligadura.total}. Si las notas fueran distintas, la curva sería una ligadura de expresión, que pide tocarlas sin cortar.`,
       },
       {
-        prompt: 'En un compás de 6/8, ¿cuántas partes hay y qué figura vale cada una?',
-        choices: choices('Dos partes de negra con puntillo', [
-          'Seis partes de corchea',
-          'Tres partes de negra',
-          'Dos partes de negra',
+        // Era el 6/8, que es de 2.º como en Elda (adr/0176): contar corcheas en
+        // un simple es lo que 1.º sí ha visto.
+        prompt: `¿Cuántas corcheas caben en un compás de ${deCorcheas.cifra}?`,
+        choices: choices(String(corcheas), [
+          String(deCorcheas.numero),
+          String(deCorcheas.numero * 4),
+          String(deCorcheas.numero * 3),
         ]),
-        why: 'El 6/8 es compuesto: las seis corcheas se agrupan de tres en tres, así que son dos partes y cada una vale una negra con puntillo. Tres partes de negra sería el 3/4.',
+        why: `El ${deCorcheas.cifra} tiene ${deCorcheas.partes.toLowerCase()} partes de negra, y cada parte de un compás simple se divide en dos corcheas: ${corcheas}. ${deCorcheas.numero * 4} serían las semicorcheas, y ${deCorcheas.numero * 3} saldría si cada parte se partiera en tres, que no es un compás simple.`,
       },
       {
         prompt: `¿Qué dice un compás de ${compas.cifra}?`,
         choices: choices(`${compas.partes} partes de negra: es simple ${compas.especie}`, [
           `${compas.partes} partes de corchea: es simple ${compas.especie}`,
           `${compas.partes} partes de blanca: es simple ${compas.especie}`,
-          `${compas.partes} partes de negra con puntillo: es compuesto`,
+          `${compas.partes} partes de negra: es simple ${otraEspecie}`,
         ]),
         why: `El número de arriba cuenta las partes y el de abajo dice qué figura vale una: el 4 es la negra, la redonda dividida en cuatro. Cada parte se divide en dos corcheas, y por eso es simple.`,
       },
@@ -705,6 +805,20 @@ function intervalosLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
     .filter((texto, i, todas) => texto !== nombre(buena) && todas.indexOf(texto) === i)
     .slice(0, 3);
 
+  /*
+    El intervalo **dibujado**: la tónica en clave de sol, dentro del pentagrama o
+    en la adicional de abajo, y otro grado encima. Sin nombres en el enunciado,
+    así que el número se cuenta en líneas y espacios y la especie se saca de las
+    alteraciones que se ven delante. Va sin armadura a propósito: con ella, la
+    alteración de la nota de arriba no se vería, y lo que se lee es el intervalo
+    de las dos notas, no la tonalidad.
+  */
+  const dibujado = ([3, 6, 4, 7, 2, 5] as const)[(tonic + (mode === 'minor' ? 3 : 0)) % 6]!;
+  const notaDibujada = escala[dibujado - 1]!;
+  const deDibujado = desdeTonica[dibujado - 1]!;
+  const tonicaDibujada = notaEnElTramo(tonica, 'sol', -2);
+  const arribaDibujada = notaEscritaArriba(tonicaDibujada, notaDibujada, dibujado - 1);
+
   const tercera = escala[2]!;
   const deTercera = desdeTonica[2]!;
   const invertida = invertInterval(deTercera);
@@ -775,12 +889,19 @@ function intervalosLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
         choices: choices(consonancia.buena, consonancia.malas),
         why: `${consonancia.buena} es ${consonancia.clase}. Las justas son consonancias perfectas; terceras y sextas, imperfectas, y segundas y séptimas, disonancias.`,
       },
+      // Al final, porque el repaso guarda posiciones.
+      {
+        prompt: '¿Qué intervalo hay entre estas dos notas?',
+        pentagrama: { clave: 'sol', notas: [tonicaDibujada, arribaDibujada] },
+        choices: choices(
+          mayuscula(intervalName(deDibujado)),
+          confusiones(deDibujado).map((intervalo) => mayuscula(intervalName(intervalo))),
+        ),
+        why: `La de abajo va ${lugarDelPaso(pasoEnElPentagrama(tonicaDibujada, 'sol'))}, y la de arriba, ${lugarDelPaso(pasoEnElPentagrama(arribaDibujada, 'sol'))}. De una a otra hay ${dibujado} sitios —líneas y espacios, con los dos extremos—: una ${intervalNumberName(dibujado)}. Las alteraciones de delante dan los semitonos, ${(notaDibujada.pitch - tonica.pitch + 12) % 12}, y con ellos la especie: ${serie([tonica, notaDibujada])} es una ${intervalName(deDibujado)}.`,
+      },
     ],
   };
 }
-
-/** La menor melódica al subir: la natural con el VI y el VII subidos. */
-const MENOR_MELODICA: readonly number[] = [0, 2, 3, 5, 7, 9, 11];
 
 function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   // En una tonalidad mayor se estudian sobre su relativa: así son las mismas
@@ -792,19 +913,30 @@ function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
   const t = keyTonic(tonicaMenor, 'minor');
   const natural = spellScale(t, SCALES.naturalMinor.intervals);
   const armonica = spellScale(t, SCALES.harmonicMinor.intervals);
-  const melodica = spellScale(t, MENOR_MELODICA);
+  // La ascendente, la que se toca en su unidad: la natural con el VI y el VII subidos.
+  const melodica = spellScale(t, SCALES.melodicMinor.intervals);
   const dorica = spellScale(t, SCALES.dorian.intervals);
   const sexto = natural[5]!;
   const septimo = natural[6]!;
   const sensible = armonica[6]!;
   const laHomonima = homonima(tonicaMenor, 'minor');
+  /*
+    La dórica, dibujada para leerla: la tónica en clave de sol, dentro del
+    pentagrama o en la adicional de abajo, y la escala subiendo hasta su octava,
+    sin armadura para que se vean las alteraciones del VI y del VII.
+  */
+  const tonicaDibujada = notaEnElTramo(t, 'sol', -2);
+  const doricaDibujada = [...dorica, t].map((nota, paso) =>
+    notaEscritaArriba(tonicaDibujada, nota, paso),
+  );
 
   return {
     points: [
-      `La menor natural es la de la armadura: ${clave} tiene las mismas notas que su relativa mayor, ${claveRelativa}, empezando una tercera menor más abajo: ${serie(natural)}. Su fórmula es T-S-T-T-S-T-T, y su VII está a un tono de la tónica: es subtónica, no sensible.`,
+      `La escala menor natural es la de la armadura: ${clave} tiene las mismas notas que su relativa mayor, ${claveRelativa}, empezando una tercera menor más abajo: ${serie(natural)}. Su fórmula es T-S-T-T-S-T-T, y su VII está a un tono de la tónica: es subtónica, no sensible.`,
       `La armónica sube el VII un semitono para tener sensible: ${serie(armonica)}. Entre el VI y el VII queda una segunda aumentada, ${nombre(sexto)}–${nombre(sensible)}, de tres semitonos: el salto que le da su color.`,
       `La melódica sube también el VI, para no tener que dar ese salto: ${subiendo(melodica)}. Al bajar, en el uso tradicional, los dos vuelven a su sitio y queda la natural: ${bajando(natural)}.`,
       `Lo que hace mayor o menor una escala es la tercera sobre la tónica. En ${clave}, de ${nombre(t)} a ${nombre(natural[2]!)} hay tres semitonos, una tercera menor, y las tres menores la comparten: lo que cambian entre ellas es el VI y el VII.`,
+      `La dórica sube solo el VI y deja el VII a un tono: ${subiendo(dorica)}. Algunos manuales la cuentan como cuarta escala menor, pero sin sensible no hace tonalidad: es un modo, el dórico —las teclas blancas de D a D— sobre ${nombre(t)}. Los modos se estudian en 1.º del Profesional.`,
     ],
     exercises: [
       {
@@ -861,6 +993,17 @@ function escalasMenoresLesson(tonic: PitchClass, mode: KeyMode): LessonNotes {
           ],
         ),
         why: `Lo que decide el modo es la tercera: menor, tres semitonos; mayor, cuatro. El VI y el VII no lo deciden —la melódica los sube y sigue siendo menor—, y la armadura de ${clave} es la misma que la de ${claveRelativa}.`,
+      },
+      // Al final, porque el repaso guarda posiciones (adr/0176).
+      {
+        prompt: `¿Qué escala de ${nombre(t)} es esta?`,
+        pentagrama: { clave: 'sol', notas: doricaDibujada },
+        choices: choices('La dórica: el VI subido y el VII sin subir', [
+          'La melódica: el VI y el VII subidos',
+          'La armónica: el VII subido y el VI sin subir',
+          'La natural: ni el VI ni el VII subidos',
+        ]),
+        why: `El VI es ${nombre(dorica[5]!)}, subido respecto a la natural (${nombre(sexto)}), y el VII es ${nombre(septimo)}, sin subir, a un tono de la tónica: no hay sensible. Subir solo el VI es la dórica; los dos, la melódica, y solo el VII, la armónica.`,
       },
     ],
   };

@@ -16,6 +16,9 @@
  * devuelven uno nuevo, así que guardar el anterior es gratis y no puede
  * descuadrarse; escribir la inversa de cada gesto sí, y el gesto que peor se
  * deshace —arrastrar entre partes— es justo el más frecuente.
+ *
+ * Un paso puede llevar algo más que el montaje: abrir una copia cambia también
+ * la tonalidad y el tempo, y deshacerla los devuelve (`PasoAtras`).
  */
 
 import { create, type StoreApi } from 'zustand';
@@ -27,9 +30,12 @@ import {
   addPart,
   EMPTY_ARRANGEMENT,
   findBlock,
+  findNote,
   fixBlock,
   translateToMode,
+  leerMontaje,
   moveBlock,
+  confirmNote,
   moveNote,
   movePart,
   removeBlock,
@@ -41,19 +47,36 @@ import {
   resizeBlock,
   resizeNote,
   setBars,
+  setCapo,
+  setNoteString,
   type Arrangement,
   type Block,
   type CapturedStep,
+  type CopiaDeLaCancion,
   type DegreeSymbol,
   type EspecieDeBloque,
   type LeadNote,
   type KeyMode,
+  type PitchClass,
   type SectionRole,
 } from '@core/music';
 
 import { apuntarHecho } from './hechos-de-componer';
 import { vigilarElModoDelMontaje } from './montaje-en-su-modo';
-import { createAlmacenDelLienzo, type AlmacenDelLienzo } from './session-storage';
+import { selectActiveKey, useSessionStore, type SessionState } from './session-store';
+import {
+  alCambiarElDuenoDelLienzo,
+  alOlvidarUnaCuenta,
+  duenoDelLienzo,
+  type DuenoDelLienzo,
+} from './dueno-del-lienzo';
+import {
+  claveDelLienzo,
+  CLAVE_SIN_CUENTA,
+  createLosLienzos,
+  type AlmacenDelLienzo,
+  type LosLienzos,
+} from './session-storage';
 
 /**
  * Cuántos pasos atrás se guardan.
@@ -96,6 +119,19 @@ export interface ArrangementActions {
   /** Otro momento, otra altura, o las dos: arrastrando es un solo gesto. */
   moveNote(noteId: string, start: number, offset: number): void;
   resizeNote(noteId: string, length: number): void;
+  /** Da por buena una nota oída, y deja de proponer cambiarla (adr/0194). */
+  confirmNote(noteId: string): void;
+  /**
+   * Fija la cuerda en la que se toca una nota (1 la aguda, 6 la grave), o la
+   * suelta con `null` para que la elija la tablatura.
+   *
+   * Por el identificador de la nota y sin la parte, como el resto de las de
+   * notas: los identificadores no se repiten en todo el montaje (`leerMontaje`
+   * lo asegura), y pedir la parte obligaría a la interfaz a buscarla para nada.
+   */
+  setNoteString(noteId: string, cuerda: number | null): void;
+  /** Pone el capo de la canción en un traste, de 0 (sin capo) a `MAX_CAPO`. */
+  setCapo(capo: number): void;
 
   /**
    * Mete de una vez lo que se acaba de grabar: los acordes y el punteo.
@@ -105,8 +141,35 @@ export interface ArrangementActions {
    */
   addRecorded(steps: readonly CapturedStep[], name: string, notes?: readonly LeadNote[]): string;
 
-  /** Abre un montaje entero: al cargar una canción, o al deshacerlo todo. */
-  replace(arrangement: Arrangement): void;
+  /**
+   * Abre un montaje entero: al cargar una canción, o al deshacerlo todo.
+   *
+   * `deFuera` si es una canción que ya estaba hecha —abrir una de la lista—, y no
+   * algo que se acaba de hacer, como usar una idea: queda como `llegada`.
+   */
+  replace(arrangement: Arrangement, deFuera?: boolean): void;
+  /**
+   * Abre una copia `.caos.json`: su tonalidad, su tempo y su montaje.
+   *
+   * **Se deshace entera, en un paso.** La tonalidad y el tempo viven en
+   * `session-store` y no en la pila, así que deshacer solo el montaje dejaba la
+   * canción de antes sonando en la tonalidad y el tempo de la copia; y si la
+   * copia era de otro modo, poner su tonalidad traducía antes la canción de
+   * antes, y lo que se apilaba ya venía con los bloques que el modo tira.
+   */
+  abrirCopia(copia: CopiaDeLaCancion): void;
+  /**
+   * Pone la canción entera en otra tonalidad, **con deshacer detrás**.
+   *
+   * La tonalidad vive en `session-store` y un montaje son grados, así que
+   * cambiarla cambia también todo lo ya escrito: cada bloque suena en la nueva.
+   * Hecho desde la rueda es un gesto que se ve y se deshace volviéndola a pulsar;
+   * hecho desde un botón de otra pantalla —«Poner la canción en Mi mayor», al
+   * revisar un audio (adr/0154)— no, y sin un paso en la pila no había vuelta.
+   * Se apila como abrir una copia: el montaje de antes con los ajustes al lado,
+   * y antes de poner la tonalidad, que la vigilancia del modo traduciría.
+   */
+  cambiarTonalidad(tonalidad: { readonly tonic: PitchClass; readonly mode: KeyMode }): void;
   /**
    * Pasa el montaje al modo pedido, traduciendo cada grado por su función.
    *
@@ -127,6 +190,17 @@ export interface ArrangementActions {
   keepMode(mode: KeyMode): void;
   /** Deja de avisar de lo que se quedó fuera al cambiar de modo. */
   olvidarQuitados(): void;
+
+  /**
+   * Pone la canción que se acaba de escribir en otra pestaña.
+   *
+   * **Con deshacer detrás**, al contrario que lo leído al abrir: lo de aquí era
+   * trabajo de quien está mirando esta pestaña, y si no quería lo de la otra,
+   * deshacer se lo devuelve.
+   */
+  traerDeOtraPestana(arrangement: Arrangement): void;
+  /** Deja de avisar de que la canción llegó de otra pestaña. */
+  olvidarOtraPestana(): void;
 
   /**
    * Un arrastre entero cuenta como un paso atrás.
@@ -151,6 +225,16 @@ export interface ArrangementActions {
    * ([adr/0032](../../docs/adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
    */
   elegirBloque(blockId: string | null): void;
+  /**
+   * Qué nota del punteo está elegida, o nulo. Elegir una suelta el bloque, y
+   * elegir un bloque la suelta a ella: lo elegido es uno solo.
+   *
+   * Vive aquí por lo mismo que el bloque: **el mástil enseña dónde se toca**, en
+   * qué cuerda y en qué traste, y el mástil no es del lienzo. En el estado del
+   * lienzo no había manera de que se enterara sin que un `feature` importara de
+   * otro.
+   */
+  elegirNota(noteId: string | null): void;
 }
 
 /**
@@ -168,14 +252,51 @@ export interface QuitadosAlCambiarDeModo {
   readonly bloques: readonly Block[];
 }
 
+/** Lo de `session-store` que una copia cambia y deshacerla devuelve. */
+type AjustesDeLaSesion = Pick<SessionState, 'pinnedKey' | 'bpm' | 'beatsPerBar'>;
+
+/**
+ * Un paso del deshacer: el montaje de antes y, si el paso fue abrir una copia,
+ * los ajustes de la sesión que había antes de abrirla.
+ *
+ * **Es el montaje mismo, con los ajustes al lado**, y no una caja que lo
+ * envuelva: así lo apilado por un cambio cualquiera es el montaje de antes, el
+ * mismo objeto, y quien compara la pila con un montaje que guardó —Salidas, para
+ * saber si lo último fue probar una propuesta— sigue pudiendo hacerlo. Solo el
+ * paso de una copia es un objeto propio, y deshacerlo pone el montaje sin los
+ * ajustes.
+ */
+export type PasoAtras = Arrangement & { readonly ajustesDeAntes?: AjustesDeLaSesion };
+
 export interface ArrangementState {
   readonly arrangement: Arrangement;
-  /** Montajes anteriores, el último primero. */
-  readonly past: readonly Arrangement[];
+  /** Lo que se deshace, el último primero. */
+  readonly past: readonly PasoAtras[];
   /** Lo que el último cambio de modo dejó fuera, o nulo si no dejó nada. */
   readonly quitadosAlCambiarDeModo: QuitadosAlCambiarDeModo | null;
   /** El bloque elegido, o nulo. Lo miran el lienzo y la columna del acorde. */
   readonly selectedBlockId: string | null;
+  /**
+   * La nota elegida, o nulo. Puede quedarse apuntando a una que ya no está —se
+   * borró, se deshizo—: quien la lee la busca en la canción y, si no la encuentra,
+   * hace como si no hubiera ninguna (`state/nota-elegida.ts`).
+   */
+  readonly selectedNoteId: string | null;
+  /**
+   * Si la canción que se ve llegó de otra pestaña y todavía no se ha dicho que
+   * vale. Es para poder decirlo: que la canción cambie sola, sin que nadie la
+   * toque aquí, sin una frase es un fallo (adr/0118).
+   */
+  readonly llegoDeOtraPestana: boolean;
+  /**
+   * La última canción que llegó **entera y ya hecha**: la guardada al cargar el
+   * lienzo, una abierta de la lista, una copia, la de otra pestaña. Mientras lo
+   * que se ve sea esa misma, no se ha hecho nada aquí todavía.
+   *
+   * Lo lee la franja de los retos (adr/0195) para no felicitar por lo que la
+   * canción ya traía; en cuanto se cambia algo, la referencia deja de ser esta.
+   */
+  readonly llegada: Arrangement | null;
   readonly actions: ArrangementActions;
 }
 
@@ -207,6 +328,34 @@ export function nuevoId(prefijo: string): string {
  */
 let enGesto = false;
 let yaApilado = false;
+/**
+ * El montaje al abrir el gesto, nulo sin gesto. Lo mira `moveNote` para saber
+ * cómo estaba la nota antes de arrastrarla, que `past` no lo dice seguro: hasta
+ * el primer cambio del gesto no se apila nada.
+ */
+let montajeAlAbrirElGesto: Arrangement | null = null;
+
+/**
+ * Quien quiere enterarse de que se ha soltado un arrastre: el guardado, que con
+ * el gesto abierto no programa nada y espera a esto en vez de mirar cada poco.
+ */
+const alCerrarElGesto = new Set<() => void>();
+
+/** Avisa al soltar cada arrastre. Devuelve con qué dejar de avisar. */
+export function avisarAlCerrarElGesto(aviso: () => void): () => void {
+  alCerrarElGesto.add(aviso);
+  return () => alCerrarElGesto.delete(aviso);
+}
+
+function devolverAjustes({ pinnedKey, bpm, beatsPerBar }: AjustesDeLaSesion): void {
+  const sesion = useSessionStore.getState().actions;
+  if (pinnedKey === null) {
+    sesion.followDetection();
+  } else {
+    sesion.pinKey(pinnedKey);
+  }
+  sesion.setTempo(bpm, beatsPerBar);
+}
 
 /** Si hay un arrastre a medias. Mientras lo haya, el lienzo no se guarda. */
 export function gestoAbierto(): boolean {
@@ -244,9 +393,23 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
     past: [],
     quitadosAlCambiarDeModo: null,
     selectedBlockId: null,
+    selectedNoteId: null,
+    llegoDeOtraPestana: false,
+    llegada: null,
     actions: {
       elegirBloque(blockId) {
-        set({ selectedBlockId: blockId });
+        set(
+          blockId === null
+            ? { selectedBlockId: null }
+            : { selectedBlockId: blockId, selectedNoteId: null },
+        );
+      },
+      elegirNota(noteId) {
+        set(
+          noteId === null
+            ? { selectedNoteId: null }
+            : { selectedNoteId: noteId, selectedBlockId: null },
+        );
       },
       addPart(name) {
         const id = nuevoId('parte');
@@ -307,10 +470,28 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         cambiar((actual) => removeNote(actual, noteId));
       },
       moveNote(noteId, start, offset) {
-        cambiar((actual) => moveNote(actual, noteId, start, offset));
+        // La nota como estaba al abrir el gesto: así la cuerda se decide por la
+        // altura final del arrastre y no por cada paso (`moveNote` en
+        // `arrangement.ts`). Sin gesto —una tecla— cada pulsación es un cambio
+        // entero y se mira contra lo que hay.
+        const antes = montajeAlAbrirElGesto ?? get().arrangement;
+        const dePartida = findNote(antes, noteId)?.note;
+        cambiar((actual) => moveNote(actual, noteId, start, offset, dePartida));
       },
       resizeNote(noteId, length) {
         cambiar((actual) => resizeNote(actual, noteId, length));
+      },
+      confirmNote(noteId) {
+        cambiar((actual) => confirmNote(actual, noteId));
+      },
+      setNoteString(noteId, cuerda) {
+        cambiar((actual) => setNoteString(actual, noteId, cuerda));
+      },
+      setCapo(capo) {
+        // Con deshacer, como cualquier cambio de la canción: mover el capo cambia
+        // todos los números de la tablatura de golpe, y volver atrás tiene que ser
+        // una pulsación.
+        cambiar((actual) => setCapo(actual, capo));
       },
 
       addRecorded(steps, name, notes = []) {
@@ -339,8 +520,44 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         return partId;
       },
 
-      replace(arrangement) {
+      replace(arrangement, deFuera = false) {
         cambiar(() => arrangement);
+        if (deFuera) {
+          set({ llegada: arrangement });
+        }
+      },
+      abrirCopia(copia) {
+        const { pinnedKey, bpm, beatsPerBar, actions: sesion } = useSessionStore.getState();
+        const { arrangement, past } = get();
+        // Se apila antes de poner la tonalidad, que tradujera lo de antes al modo
+        // de la copia, y con los ajustes que deshacerla devuelve.
+        const antes: PasoAtras = {
+          ...arrangement,
+          ajustesDeAntes: { pinnedKey, bpm, beatsPerBar },
+        };
+        sesion.pinKey({ tonic: copia.tonic, mode: copia.mode });
+        sesion.setTempo(copia.bpm, copia.beatsPerBar);
+        set({
+          arrangement: copia.arrangement,
+          llegada: copia.arrangement,
+          past: [antes, ...past].slice(0, MAX_UNDO),
+          // Lo que el cambio de modo quitó era de la canción de antes, que vuelve
+          // entera al deshacer; y lo elegido allí no existe aquí.
+          quitadosAlCambiarDeModo: null,
+          selectedBlockId: null,
+          selectedNoteId: null,
+          llegoDeOtraPestana: false,
+        });
+      },
+      cambiarTonalidad(tonalidad) {
+        const { pinnedKey, bpm, beatsPerBar, actions: sesion } = useSessionStore.getState();
+        const { arrangement, past } = get();
+        const antes: PasoAtras = {
+          ...arrangement,
+          ajustesDeAntes: { pinnedKey, bpm, beatsPerBar },
+        };
+        set({ past: [antes, ...past].slice(0, MAX_UNDO) });
+        sesion.pinKey(tonalidad);
       },
       keepMode(mode) {
         const { arrangement, selectedBlockId } = get();
@@ -367,14 +584,35 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
       olvidarQuitados() {
         set({ quitadosAlCambiarDeModo: null });
       },
+      traerDeOtraPestana(arrangement) {
+        cambiar(() => arrangement);
+        const { selectedBlockId } = get();
+        // El bloque elegido aquí puede no existir en lo que llega: la columna del
+        // acorde enseñaría algo que ya no está en la canción.
+        set({
+          llegoDeOtraPestana: true,
+          llegada: arrangement,
+          ...(selectedBlockId !== null && findBlock(arrangement, selectedBlockId) === null
+            ? { selectedBlockId: null }
+            : {}),
+        });
+      },
+      olvidarOtraPestana() {
+        set({ llegoDeOtraPestana: false });
+      },
 
       beginGesture() {
         enGesto = true;
         yaApilado = false;
+        montajeAlAbrirElGesto = get().arrangement;
       },
       endGesture() {
         enGesto = false;
         yaApilado = false;
+        montajeAlAbrirElGesto = null;
+        for (const aviso of alCerrarElGesto) {
+          aviso();
+        }
       },
 
       undo() {
@@ -383,13 +621,29 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         if (anterior === undefined) {
           return;
         }
-        set({ arrangement: anterior, past: resto });
+        const { ajustesDeAntes, ...montaje } = anterior;
+        if (ajustesDeAntes === undefined) {
+          // El mismo objeto que se apiló, no una copia: es el montaje de antes.
+          set({ arrangement: anterior, past: resto });
+          return;
+        }
+        // La tonalidad antes que el montaje: al revés, la vigilancia del modo
+        // traduciría la canción de antes al de la copia y la volvería a recortar.
+        devolverAjustes(ajustesDeAntes);
+        set({
+          arrangement: montaje,
+          past: resto,
+          quitadosAlCambiarDeModo: null,
+          selectedBlockId: null,
+          selectedNoteId: null,
+        });
       },
       clear() {
         cambiar(() => EMPTY_ARRANGEMENT);
         // Sin esto quedaba elegido un bloque que ya no existe, y la columna del
         // acorde seguía enseñando las formas de algo que no está en la canción.
-        set({ selectedBlockId: null });
+        // La nota, igual: el mástil seguiría encendiendo su traste.
+        set({ selectedBlockId: null, selectedNoteId: null });
       },
     },
   };
@@ -427,6 +681,23 @@ export const RETRASO_DEL_GUARDADO = 300;
 type AlmacenQueSeGuarda = Pick<StoreApi<ArrangementState>, 'getState' | 'setState' | 'subscribe'>;
 
 /**
+ * Lo que hace falta de un canal entre pestañas: mandar y oír. Es lo que tiene
+ * `BroadcastChannel`, y en los tests, un doble.
+ */
+export type CanalEntrePestanas = Pick<
+  BroadcastChannel,
+  'postMessage' | 'addEventListener' | 'removeEventListener'
+>;
+
+/** El nombre del canal: el mismo en todas las pestañas del mismo sitio. */
+const CANAL_DEL_LIENZO = 'caos-ordenado:lienzo';
+
+/** Si dos montajes dicen lo mismo, aunque sean objetos distintos. */
+function iguales(uno: Arrangement, otro: Arrangement): boolean {
+  return JSON.stringify(uno) === JSON.stringify(otro);
+}
+
+/**
  * Que el lienzo sobreviva a recargar: lo lee al empezar y lo guarda al cambiar.
  *
  * **Primero se lee y después se guarda.** Al revés, el lienzo vacío con el que
@@ -442,7 +713,8 @@ type AlmacenQueSeGuarda = Pick<StoreApi<ArrangementState>, 'getState' | 'setStat
  * **No se guarda en cada movimiento.** Cada cambio reinicia la espera, y a mitad
  * de un arrastre no se escribe: arrastrar un bloque cambia el montaje en cada
  * hueco por el que pasa, y serían decenas de escrituras para quedarse con la
- * última. Si la espera se cumple con el gesto abierto, se vuelve a esperar. Las
+ * última. Con el gesto abierto no se programa nada: queda pendiente, y al soltar
+ * (`avisarAlCerrarElGesto`) empieza la espera. Las
  * escrituras van en fila y cada una lee el montaje del momento, así que una lenta
  * no puede dejar en la base uno más viejo que el siguiente.
  *
@@ -451,44 +723,104 @@ type AlmacenQueSeGuarda = Pick<StoreApi<ArrangementState>, 'getState' | 'setStat
  * guarda: es de la sesión, y volver mañana a una pila de pasos de ayer no
  * devuelve a nadie a donde estaba.
  *
+ * **Y lo escrito se cuenta a las otras pestañas** (`canal`). El lienzo guardado
+ * es uno, y con dos pestañas abiertas cada una guardaba el suyo encima del de la
+ * otra sin que ninguna lo supiera: lo último que se tocaba en una borraba lo
+ * hecho en la otra. `storage` no sirve, porque solo avisa de `localStorage` y
+ * esto vive en IndexedDB; un `BroadcastChannel` avisa de lo que se le diga.
+ * Lo que llega entra con su deshacer y con un aviso, en el modo de la tonalidad
+ * de esta pestaña, y **no se vuelve a contar**: si cada pestaña repitiera lo que
+ * oye, dos pestañas se lo devolverían para siempre. A mitad de un arrastre no
+ * entra: lo de esta pestaña, al soltar, se guarda y se cuenta, y manda
+ * ([adr/0118](../../docs/adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)).
+ *
+ * **Lo que se cuenta lleva la clave de quien lo guardó** (`clave`), y lo que
+ * llega con otra se ignora: una pestaña con una cuenta abierta y otra sin ella
+ * son dos lienzos, y pasarse la canción entre ellas sería enseñar la de una
+ * cuenta a quien no ha entrado.
+ *
  * Solo en el navegador: escucha a la ventana, y en el servidor no hay ni ventana
  * ni de quién guardar nada.
  */
 export function guardarElLienzo(
   montaje: AlmacenQueSeGuarda,
   lienzo: AlmacenDelLienzo,
+  canal: CanalEntrePestanas | null = null,
   retraso: number = RETRASO_DEL_GUARDADO,
-): () => void {
+  clave: string = CLAVE_SIN_CUENTA,
+): DejarDeGuardar {
+  /**
+   * Si sigue guardando. Lo mira la lectura, que es asíncrona: si llega después
+   * de cambiar de dueño, lo leído es del de antes y no puede entrar.
+   */
+  let vivo = true;
   let leido = false;
   let temporizador: ReturnType<typeof setTimeout> | null = null;
   let fila: Promise<void> = Promise.resolve();
+  /** Lo último que llegó de otra pestaña: eso no se guarda ni se cuenta otra vez. */
+  let deFuera: Arrangement | null = null;
+  /** Si algo cambió con el gesto abierto y espera a que se suelte para guardarse. */
+  let alSoltar = false;
 
   const escribir = (): void => {
     temporizador = null;
     fila = fila
-      .then(() => lienzo.guardar(montaje.getState().arrangement))
+      .then(async () => {
+        const { arrangement } = montaje.getState();
+        await lienzo.guardar(arrangement);
+        canal?.postMessage({ arrangement, clave });
+      })
       // Si el navegador no deja guardar —modo privado, cuota llena—, se pierde
       // el guardado y no la sesión: el lienzo sigue en memoria y se puede seguir.
       .catch(() => {});
   };
 
-  const esperar = (): void => {
+  const pararLaEspera = (): void => {
     if (temporizador !== null) {
       clearTimeout(temporizador);
+      temporizador = null;
+    }
+  };
+
+  /**
+   * Empieza la espera, o la deja para cuando se suelte el gesto.
+   *
+   * **Con el gesto abierto no se programa nada.** Se volvía a esperar cada
+   * `retraso`, y un arrastre largo era un temporizador cada 300 ms para
+   * comprobar que seguía abierto.
+   */
+  const esperar = (): void => {
+    pararLaEspera();
+    if (gestoAbierto()) {
+      alSoltar = true;
+      return;
     }
     temporizador = setTimeout(() => {
+      // Una espera que empezó antes del gesto y se cumple dentro también lo deja
+      // para el final: a mitad de un arrastre no se escribe.
       if (gestoAbierto()) {
-        esperar();
+        temporizador = null;
+        alSoltar = true;
         return;
       }
       escribir();
     }, retraso);
   };
 
+  const dejarDeOirElGesto = avisarAlCerrarElGesto(() => {
+    if (alSoltar) {
+      alSoltar = false;
+      esperar();
+    }
+  });
+
   void lienzo
     .leer()
     .catch(() => null)
     .then((guardado) => {
+      if (!vivo) {
+        return;
+      }
       leido = true;
       const { arrangement } = montaje.getState();
       if (arrangement.parts.length > 0) {
@@ -497,30 +829,183 @@ export function guardarElLienzo(
         return;
       }
       if (guardado !== null && guardado.parts.length > 0) {
-        montaje.setState({ arrangement: guardado, past: [] });
+        montaje.setState({ arrangement: guardado, past: [], llegada: guardado });
       }
     });
 
   const dejarDeMirar = montaje.subscribe((estado, anterior) => {
-    if (leido && estado.arrangement !== anterior.arrangement) {
+    if (leido && estado.arrangement !== anterior.arrangement && estado.arrangement !== deFuera) {
       esperar();
     }
   });
 
+  const alLlegar = (evento: MessageEvent): void => {
+    const datos = evento.data as { arrangement?: unknown; clave?: unknown } | null;
+    if ((datos?.clave ?? CLAVE_SIN_CUENTA) !== clave) {
+      return;
+    }
+    const llegado = leerMontaje(datos?.arrangement);
+    if (llegado === null || gestoAbierto()) {
+      return;
+    }
+    // En el modo de esta pestaña, que puede tener otra tonalidad puesta: sin
+    // traducirlo aquí lo traduciría la vigilancia del modo, y eso sería un
+    // cambio de esta pestaña que se guardaría y se contaría de vuelta.
+    const modo = selectActiveKey(useSessionStore.getState())?.mode;
+    const traducido = modo === undefined ? llegado : translateToMode(llegado, modo);
+    if (iguales(traducido, montaje.getState().arrangement)) {
+      return;
+    }
+    deFuera = traducido;
+    montaje.getState().actions.traerDeOtraPestana(traducido);
+  };
+  canal?.addEventListener('message', alLlegar);
+
   const alIrse = (): void => {
-    if (temporizador !== null) {
-      clearTimeout(temporizador);
+    // Lo que esperaba al final del gesto también: quien se va a mitad de un
+    // arrastre no lo va a soltar aquí.
+    if (temporizador !== null || alSoltar) {
+      pararLaEspera();
+      alSoltar = false;
       escribir();
     }
   };
   window.addEventListener('pagehide', alIrse);
 
-  return () => {
+  const dejar = (): void => {
+    vivo = false;
     dejarDeMirar();
+    dejarDeOirElGesto();
+    canal?.removeEventListener('message', alLlegar);
     window.removeEventListener('pagehide', alIrse);
-    if (temporizador !== null) {
-      clearTimeout(temporizador);
+    pararLaEspera();
+  };
+
+  return Object.assign(dejar, {
+    async terminar(escribirLoPendiente: boolean): Promise<void> {
+      if (escribirLoPendiente) {
+        alIrse();
+      }
+      dejar();
+      await fila;
+    },
+  });
+}
+
+/**
+ * Lo que devuelve `guardarElLienzo`: llamarlo deja de guardar sin más, y
+ * `terminar` además espera a que acabe lo que estaba escribiéndose.
+ *
+ * Las dos hacen falta. Una recarga en caliente solo necesita soltar los oyentes;
+ * cambiar de dueño necesita que lo pendiente del de antes acabe **en lo suyo** —o
+ * que no se escriba, si se está borrando su cuenta— antes de tocar nada del
+ * siguiente.
+ */
+export type DejarDeGuardar = (() => void) & {
+  readonly terminar: (escribirLoPendiente: boolean) => Promise<void>;
+};
+
+/** Lo que había en el almacén al crearse: sin canción, sin deshacer y sin nada elegido. */
+const SIN_NADA_DE_NADIE = {
+  arrangement: EMPTY_ARRANGEMENT,
+  past: [],
+  quitadosAlCambiarDeModo: null,
+  selectedBlockId: null,
+  selectedNoteId: null,
+  llegoDeOtraPestana: false,
+  llegada: null,
+} as const satisfies Partial<ArrangementState>;
+
+/** Lo que devuelve `guardarElLienzoDeQuienMira`. */
+export interface ElLienzoDeQuienMira {
+  /** Cambia de quién es el lienzo. Va en fila con lo demás: dos cambios seguidos no se cruzan. */
+  readonly cambiarDeDueno: (dueno: DuenoDelLienzo) => Promise<void>;
+  /** Deja de guardar lo de esa cuenta y lo quita de la vista, sin escribir lo pendiente. */
+  readonly olvidar: (correo: string) => Promise<void>;
+  readonly dejar: () => void;
+}
+
+/**
+ * Un lienzo por quien mira: el de quien no ha entrado y uno por cada cuenta.
+ *
+ * **Existe porque el lienzo era uno por navegador**, y en un navegador
+ * compartido quien salía de su cuenta dejaba su canción a la vista del
+ * siguiente, con su deshacer detrás. Ahora cada uno guarda en lo suyo
+ * (`LosLienzos`, con la huella del correo como clave), y al cambiar quién mira:
+ *
+ * - **De una cuenta a cualquier otro**, lo pendiente se escribe en la cuenta y
+ *   el lienzo se vacía —también el deshacer y lo elegido—; luego se lee el del
+ *   siguiente. Nada de una cuenta se queda a la vista de quien venga después.
+ * - **De sin cuenta a una cuenta**, si la cuenta ya tenía lienzo se pone el suyo,
+ *   y lo de sin cuenta se queda guardado donde estaba. Si no tenía, **lo que se
+ *   estaba escribiendo se va con ella**: quien se registra a mitad de una canción
+ *   lo hace para no perderla, y se borra de sin cuenta para que no la vea el
+ *   siguiente que entre sin cuenta.
+ *
+ * Hasta que la cuenta dice quién mira no se lee ni se guarda nada: leer antes
+ * sería leer el de sin cuenta y enseñárselo a quien sí ha entrado.
+ */
+export function guardarElLienzoDeQuienMira(
+  montaje: AlmacenQueSeGuarda,
+  lienzos: LosLienzos,
+  canal: CanalEntrePestanas | null = null,
+  retraso: number = RETRASO_DEL_GUARDADO,
+): ElLienzoDeQuienMira {
+  /** Indefinido hasta que se sepa, o después de olvidarlo. */
+  let dueno: DuenoDelLienzo | undefined;
+  let guardando: DejarDeGuardar | null = null;
+  let fila: Promise<void> = Promise.resolve();
+
+  const enFila = (paso: () => Promise<void>): Promise<void> => {
+    fila = fila.then(paso).catch(() => {});
+    return fila;
+  };
+
+  const cambiar = async (nuevo: DuenoDelLienzo): Promise<void> => {
+    if (nuevo === dueno) {
+      return;
     }
+    const anterior = dueno;
+    dueno = nuevo;
+    await guardando?.terminar(true);
+    guardando = null;
+
+    const clave = await claveDelLienzo(nuevo);
+    if (anterior !== undefined && anterior !== null) {
+      montaje.setState(SIN_NADA_DE_NADIE);
+    } else if (anterior === null && clave !== null) {
+      const suyo = await lienzos
+        .de(clave)
+        .leer()
+        .catch(() => null);
+      if (suyo !== null && suyo.parts.length > 0) {
+        montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo, llegada: suyo });
+      } else if (montaje.getState().arrangement.parts.length > 0) {
+        // Se va con la cuenta: `guardarElLienzo` lo encuentra escrito y lo guarda en ella.
+        await lienzos.borrar(CLAVE_SIN_CUENTA).catch(() => {});
+      }
+    }
+    if (clave !== null) {
+      guardando = guardarElLienzo(montaje, lienzos.de(clave), canal, retraso, clave);
+    }
+  };
+
+  return {
+    cambiarDeDueno: (nuevo) => enFila(() => cambiar(nuevo)),
+    olvidar: (correo) =>
+      enFila(async () => {
+        if (dueno !== correo) {
+          return;
+        }
+        dueno = undefined;
+        await guardando?.terminar(false);
+        guardando = null;
+        montaje.setState(SIN_NADA_DE_NADIE);
+      }),
+    dejar: () => {
+      guardando?.();
+      guardando = null;
+    },
   };
 }
 
@@ -531,7 +1016,37 @@ export function guardarElLienzo(
  * dónde guardar ni de quién.
  */
 if (typeof window !== 'undefined') {
-  guardarElLienzo(useArrangementStore, createAlmacenDelLienzo());
+  /**
+   * El guardado de la vez anterior que se evaluó este módulo, para quitarlo.
+   *
+   * En el navegador de verdad se evalúa una vez; **en desarrollo, una por cada
+   * recarga en caliente**, y cada una dejaba otro canal abierto y otros oyentes
+   * guardando un almacén que ya nadie pinta. Colgado de `globalThis`, como la
+   * conexión de `server/db/client.ts`, porque es lo único que sobrevive a la
+   * recarga.
+   */
+  const anterior = globalThis as { __caosGuardadoDelLienzo?: () => void };
+  anterior.__caosGuardadoDelLienzo?.();
+  // Sin comprobar si existe: lo traen todos los navegadores desde 2022, y esta
+  // aplicación ya pide `popover`, que es de 2024.
+  const canal = new BroadcastChannel(CANAL_DEL_LIENZO);
+  const lienzo = guardarElLienzoDeQuienMira(useArrangementStore, createLosLienzos(), canal);
+  const dejarDeOirAlDueno = alCambiarElDuenoDelLienzo((dueno) => {
+    void lienzo.cambiarDeDueno(dueno);
+  });
+  const dejarDeOirAlOlvido = alOlvidarUnaCuenta(lienzo.olvidar);
+  // La cuenta puede haberlo dicho antes de que se cargara esto —componer se baja
+  // al entrar en él, y la cuenta va desde la primera pantalla—.
+  const yaSeSabe = duenoDelLienzo();
+  if (yaSeSabe !== undefined) {
+    void lienzo.cambiarDeDueno(yaSeSabe);
+  }
+  anterior.__caosGuardadoDelLienzo = () => {
+    dejarDeOirAlDueno();
+    dejarDeOirAlOlvido();
+    lienzo.dejar();
+    canal.close();
+  };
 }
 
 /** Si hay algo que deshacer, para no dejar el botón encendido sin nada detrás. */

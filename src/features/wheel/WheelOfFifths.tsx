@@ -47,6 +47,15 @@ export const HOLGURA = 2;
 export const INNER_RADIUS = Math.ceil((DIANA + HOLGURA) / (2 * Math.sin(Math.PI / 12)));
 /** Y el de fuera, una diana y una holgura más allá; su diana acaba en el borde. */
 export const RING_RADIUS = INNER_RADIUS + DIANA + HOLGURA;
+
+/**
+ * Lo que mide en pantalla una diana con la rueda a ese ancho, en píxeles. Lo usan
+ * las pruebas de las columnas donde vive la rueda, que tienen que dejarla en 44
+ * (`docs/ESTILO.md`, adr/0158).
+ */
+export function dianaEnPantalla(anchoDeLaRueda: number): number {
+  return (anchoDeLaRueda * DIANA) / SIZE;
+}
 const INNER_SCALE = INNER_RADIUS / RING_RADIUS;
 
 /**
@@ -549,9 +558,12 @@ function KeyLabel({
               // acompaña a la rueda.
               transition: `background-color 150ms, border-color 150ms, color 150ms, width ${CURVA}, height ${CURVA}`,
             }}
+            // **La elegida, con borde y no rellena** (adr/0142): rellena de
+            // latón se leía como un botón principal y en Tocando competía con
+            // «Tocar». Lo que está puesto se marca; lo que se pulsa se rellena.
             className={`flex shrink-0 items-center justify-center rounded-full border ${
               active
-                ? 'border-brass bg-brass text-background font-bold'
+                ? 'border-brass bg-brass/15 text-brass-bright font-bold'
                 : 'group-hover/casilla:border-brass-dim group-hover/casilla:bg-surface-raised group-hover/casilla:text-brass-bright border-transparent'
             }`}
           >

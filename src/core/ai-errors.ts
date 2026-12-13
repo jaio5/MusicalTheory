@@ -1,7 +1,7 @@
 /**
  * Cómo dicen que no las rutas de IA.
  *
- * Los siete códigos estuvieron declarados **tres veces, idénticos**, en los
+ * Los códigos —eran siete— estuvieron declarados **tres veces, idénticos**, en los
  * contratos de ideas —función ya retirada (adr/0066)—, profesor y versiones. El
  * tercero se escribió copiando el primero, que es exactamente cómo se separan: el
  * día que haga falta un código nuevo hay que acordarse de añadirlo en todos, y el
@@ -28,6 +28,11 @@ export const AI_ERROR_CODES = [
   'unparseable_response',
   /** Sin cuenta no hay a quién contarle el gasto de la IA. */
   'account_required',
+  /**
+   * Con cuenta, pero con el correo sin confirmar: una dirección inventada no gasta
+   * modelo. Se arregla pidiendo el enlace otra vez, y la pantalla ofrece eso.
+   */
+  'email_unverified',
   /** El plan no lo incluye. La ruta añade con cuál sí. */
   'plan_required',
   /** El plan lo incluye, pero ya se gastó el cupo de llamadas al modelo. */

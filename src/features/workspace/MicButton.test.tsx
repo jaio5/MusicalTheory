@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { AudioInput, AudioInputState } from '@audio/audio-input';
 import type { PitchEngine } from '@audio/pitch-engine';
 import { useClaqueta } from '@state/claqueta';
+import { elegirNumeracion } from '@state/numeracion';
 import { useSessionStore } from '@state/session-store';
 
 import { MicButton } from './MicButton';
@@ -28,11 +29,13 @@ class EntradaFalsa implements AudioInput {
   readonly sampleRate = 48_000;
   readonly frameSize = 2048;
   readonly spectrumSize = 8192;
-  error = null;
+  error: AudioInput['error'] = null;
+  /** En qué se queda al abrirla: las que fallan cambian solo esto. */
+  protected alAbrir: AudioInputState = 'running';
   readonly #oyentes = new Set<(estado: AudioInputState) => void>();
 
   async start(): Promise<void> {
-    this.#pasar('running');
+    this.#pasar(this.alAbrir);
   }
   async stop(): Promise<void> {
     this.#pasar('idle');
@@ -155,8 +158,22 @@ describe('el boton de escuchar', () => {
     pintar();
     await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
 
-    expect(await screen.findByText('A2')).toBeInTheDocument();
-    expect(screen.getByText('-7¢')).toBeInTheDocument();
+    expect(await screen.findByText('A1')).toBeInTheDocument();
+    expect(screen.getByText('\u22127¢')).toBeInTheDocument();
+  });
+
+  it('la octava sale en la numeración elegida: A1 en la de conservatorio y A2 en la científica', async () => {
+    useSessionStore.setState({
+      reading: { name: 'A', pitchClass: 9, octave: 2, cents: 0, frequency: 110, midi: 45 },
+      hasSignal: true,
+    });
+    pintar();
+    await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
+    expect(await screen.findByText('A1')).toBeInTheDocument();
+
+    act(() => elegirNumeracion('cientifica'));
+    expect(screen.getByText('A2')).toBeInTheDocument();
+    act(() => elegirNumeracion('conservatorio'));
   });
 
   it('una desviacion hacia arriba lleva su signo', async () => {
@@ -213,18 +230,37 @@ describe('el boton de escuchar', () => {
     pintar();
     await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
 
-    expect(await screen.findByText('G3')).toBeInTheDocument();
+    expect(await screen.findByText('G2')).toBeInTheDocument();
     expect(screen.getByText('+3¢')).toBeInTheDocument();
   });
 
-  it('un problema con el micro se anuncia, no se traga', () => {
-    // Va con `role="alert"`: quien esté mirando el mástil y no el botón tiene que
-    // enterarse de que no se le está oyendo.
-    useSessionStore.setState({ message: 'Has denegado el acceso al micrófono.' });
+  /**
+   * El porqué de un fallo **junto al botón que lo provocó**: en el panel del
+   * micro, que se abre solo debajo de él. Era una línea de doce píxeles al lado,
+   * escondida en un teléfono.
+   */
+  it('si el micro no se abre al pulsarlo, lo dice en su panel', async () => {
+    class EntradaDenegada extends EntradaFalsa {
+      override error = { state: 'denied', message: 'Permite el micrófono en el candado.' } as const;
+      protected override alAbrir: AudioInputState = 'denied';
+    }
+    const entrada = new EntradaDenegada();
+    render(<MicButton createInput={() => entrada} createEngine={() => new MotorCallado()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
+
+    const panel = screen.getByLabelText('Elegir micrófono', { selector: '[popover]' });
+    await waitFor(() => expect(panel.querySelector('[role="alert"]')).toHaveTextContent(/candado/));
+  });
+
+  // Si lo provocó otro —«Tocar» en componer, el afinador—, lo dice ese, y aquí
+  // no sale: el mismo fallo en dos sitios se leería dos veces.
+  it('un fallo que no pidió este botón no sale aquí', () => {
+    useSessionStore.setState({ listening: 'denied', message: 'Permite el micrófono.' });
 
     pintar();
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/denegado/);
+    expect(screen.queryByText('Permite el micrófono.')).not.toBeInTheDocument();
   });
 });
 
@@ -252,7 +288,7 @@ describe('la pastilla en una barra estrecha', () => {
     await userEvent.click(screen.getByRole('button', { name: /escuchar la guitarra/i }));
 
     const rotulo = await screen.findByText('esperando');
-    expect(rotulo).toHaveClass('md:max-lg:sr-only', '@max-[26rem]:sr-only');
+    expect(rotulo).toHaveClass('barra-arriba:max-lg:sr-only', '@max-[26rem]:sr-only');
     // Dentro de la región viva: callado a la vista, no al oído.
     expect(rotulo.closest('[aria-live]')).not.toBeNull();
     // Solo «pidiendo permiso» se calla antes, que es el largo.
@@ -339,7 +375,7 @@ describe('mientras se pide el micro', () => {
  */
 describe('lo que anuncia el boton', () => {
   function region(): HTMLElement {
-    return screen.getByText('A2').closest('[aria-live]') as HTMLElement;
+    return screen.getByText('A1').closest('[aria-live]') as HTMLElement;
   }
 
   beforeEach(() => {
@@ -363,7 +399,7 @@ describe('lo que anuncia el boton', () => {
 
     expect(region()).toHaveAttribute('aria-live', 'off');
     // Se sigue viendo: lo que se calla es el anuncio, no la pastilla.
-    expect(screen.getByText('A2')).toBeVisible();
+    expect(screen.getByText('A1')).toBeVisible();
 
     act(() => useClaqueta.setState({ enLaToma: false }));
     expect(region()).toHaveAttribute('aria-live', 'polite');
@@ -397,7 +433,7 @@ describe('lo que repinta el boton', () => {
     const { actions } = useSessionStore.getState();
     act(() => actions.setPitch(440.05, 0.95, 0));
     const conLaNota = pintadas;
-    expect(screen.getByText('A4')).toBeInTheDocument();
+    expect(screen.getByText('A3')).toBeInTheDocument();
 
     // Dentro del mismo cent: 440,05 Hz y 440,1 Hz se escriben los dos «+0¢».
     for (let at = 50; at <= 500; at += 50) {

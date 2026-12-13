@@ -11,8 +11,9 @@
  * tanto el único que puede leer la clave. Antes eran tres. Si esto se importara
  * desde un componente, el bundler se llevaría la clave al navegador.
  *
- * Y es donde se reparte entre los tres que pueden contestar —la API, el modelo de
- * casa y el dominio— porque las rutas no tienen por qué saber cuál hay puesto:
+ * Y es donde se reparte entre los cuatro que pueden contestar —la API de
+ * Anthropic, la de OpenAI (`openai-model.ts`, sin SDK), el modelo de casa y el
+ * dominio— porque las rutas no tienen por qué saber cuál hay puesto:
  * les entra la misma pregunta y les vuelve la misma forma, y la validación contra
  * el dominio que hacen después es la misma para los tres. Quién es quién lo decide
  * `ai-model.ts`.
@@ -25,8 +26,9 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { modeloDe, reservaParaPensar, type UsoDelModelo } from '@core/billing';
 
-import { configuredModel, localModelUrl, modelProvider } from './ai-model';
+import { configuredModel, localModelUrl, modelProvider, openAiKey } from './ai-model';
 import { askLocalModel } from './local-model';
+import { askOpenAI } from './openai-model';
 import { RespuestaTruncada } from './respuesta-truncada';
 
 export { RespuestaTruncada };
@@ -116,7 +118,7 @@ export interface AskModelInput {
    * dice su `usage`, o nulo si no ha vuelto respuesta —un tiempo agotado, una
    * conexión cortada—, que quien cuenta cobra como el peor caso.
    *
-   * Solo lo llama la rama de la API: el modelo de casa y el dominio no cuestan.
+   * Solo lo llaman las ramas de las APIs: el modelo de casa y el dominio no cuestan.
    */
   readonly alUsar?: (uso: UsoDelModelo | null) => void;
 }
@@ -274,6 +276,15 @@ export async function askModel({
       },
       /* v8 ignore next -- la URL esta, porque es lo que hace que el proveedor sea «local» */
       localModelUrl() ?? '',
+    );
+  }
+
+  if (proveedor === 'openai') {
+    return askOpenAI(
+      { prompt, system, schema, maxTokens, model: configuredModel() },
+      /* v8 ignore next -- la clave esta, porque es lo que hace que el proveedor sea «openai» */
+      openAiKey() ?? '',
+      alUsar,
     );
   }
 

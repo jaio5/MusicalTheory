@@ -35,7 +35,7 @@ export function puertaDelExamen(
   const proveedor = modelProvider();
   if (proveedor === 'ninguno') {
     console.error(
-      'No hay modelo que examinar: pon OLLAMA_URL (modelo de casa) o ANTHROPIC_API_KEY (con --api) en el .env.',
+      'No hay modelo que examinar: pon OLLAMA_URL (modelo de casa), o ANTHROPIC_API_KEY u OPENAI_API_KEY (con --api) en el .env.',
     );
     process.exit(1);
   }
@@ -48,7 +48,7 @@ export function puertaDelExamen(
   const cifra = `${peticiones} peticiones a ${modelo}: como mucho ${dolares(techo)}`;
   if (!argumentos.includes('--api')) {
     console.error(
-      `Con ANTHROPIC_API_KEY contesta la API de pago (${cifra}). Si es lo que quieres, añade --api; si no, deja la clave vacía y pon OLLAMA_URL.`,
+      `Con ${proveedor === 'openai' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'} contesta la API de pago (${cifra}). Si es lo que quieres, añade --api; si no, deja la clave vacía y pon OLLAMA_URL.`,
     );
     process.exit(1);
   }

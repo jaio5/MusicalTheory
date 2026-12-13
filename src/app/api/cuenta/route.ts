@@ -24,7 +24,7 @@
  * apuntando a buzones que no existen.
  */
 
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 
 import { ANONYMOUS, MIN_PASSWORD_LENGTH } from '@core/billing';
 import { configuredModel } from '@server/ai-model';
@@ -39,6 +39,8 @@ import { esperaPorFrecuencia } from '@server/rate-limit-db';
 import { SlidingWindowRateLimiter } from '@server/rate-limit';
 import { olvidarCuenta } from '@server/metricas';
 import { changePassword, createUser, deleteAccount, setName } from '@server/users';
+import { mailer } from '@server/mail';
+import { mandarConfirmacion } from '@server/verificar-correo';
 
 export const runtime = 'nodejs';
 
@@ -126,6 +128,15 @@ export async function POST(request: Request): Promise<NextResponse> {
       { error: { code: result.kind, message: MENSAJES[result.kind] } },
       { status: ESTADOS[result.kind] },
     );
+  }
+
+  // **El enlace para confirmar el correo**, después de contestar: sin confirmarlo
+  // la IA no se abre, y todo lo demás sí. Sin proveedor no se manda nada, y la
+  // pantalla de la cuenta dice que aquí no se puede confirmar.
+  const correo = mailer();
+  if (correo.sends) {
+    const userId = result.user.id;
+    after(() => mandarConfirmacion(userId, correo));
   }
 
   // No se entra sola: la pantalla llama a `signIn` después, con las mismas
@@ -235,6 +246,8 @@ const MENSAJES_DELETE = {
   error: 'No hemos podido borrar la cuenta. Vuelve a intentarlo en un minuto.',
   'sin-cancelar':
     'No hemos podido cancelar tu suscripción, así que no hemos borrado nada: borrada la cuenta, te seguiría cobrando. Vuelve a intentarlo en un minuto.',
+  'devolucion-pendiente':
+    'Tu suscripción ya está cancelada y no se te volverá a cobrar, pero la devolución de lo que no has usado no ha salido todavía. No hemos borrado la cuenta para no perderla: la reintentamos sola, y puedes volver a borrarla dentro de un rato. Si tras unos intentos sigue sin salir, la borraremos igualmente y te la devolveremos a mano.',
 } as const;
 
 const ESTADOS_DELETE = {
@@ -243,6 +256,7 @@ const ESTADOS_DELETE = {
   error: 500,
   // El que ha fallado es la pasarela, no nosotros.
   'sin-cancelar': 502,
+  'devolucion-pendiente': 502,
 } as const;
 
 /**
@@ -251,19 +265,33 @@ const ESTADOS_DELETE = {
  * 1. **Guardar lo gastado del mes por la huella del correo.** Sin esto, borrarse
  *    y volver con el mismo correo devolvía el cupo entero. Va primero porque no
  *    tiene vuelta atrás que deshacer: si luego no se borra, no ha cambiado nada.
- * 2. **Cancelar la suscripción en la pasarela**, como el botón de cancelar
- *    (adr/0077): primero se para el cobro. Borrar sin cancelar dejaba a Stripe
+ * 2. **Cortar la suscripción en la pasarela y devolver lo no usado** (adr/0077,
+ *    adr/0178): primero se para el cobro. Borrar sin cancelar dejaba a Stripe
  *    cobrando cada mes a una cuenta que ya no existe, y sus avisos contestaban
- *    «esa cuenta ya no está». Si no sale, no se borra.
+ *    «esa cuenta ya no está». No es el botón de cancelar de «Cuenta», que deja el
+ *    plan hasta el final de lo pagado: una cuenta borrada no puede seguir con él,
+ *    así que se corta ya y se devuelve la parte de los días que faltan. Si no
+ *    sale, no se borra; **tras unos intentos fallidos, sí**, y lo debido pasa a
+ *    devolverse a mano (adr/0183): retener el borrado para siempre choca con el
+ *    RGPD art. 17. `aMano` lo anota para la respuesta, con cuánto en céntimos
+ *    de euro si la pasarela lo sabe entero.
  */
-function antesDeBorrar(session: Sesion): () => Promise<'ok' | 'sin-cancelar' | 'error'> {
+function antesDeBorrar(
+  session: Sesion,
+  aMano: { devolucion: boolean; centimos: number | null },
+): () => Promise<'ok' | 'sin-cancelar' | 'devolucion-pendiente' | 'error'> {
   return async () => {
     const email = session.account.email;
     if (email !== null && !(await guardarGastoDelCorreo(session.userId, email))) {
       return 'error';
     }
-    const { ok } = await billing().cancel({ userId: session.userId });
-    return ok ? 'ok' : 'sin-cancelar';
+    const baja = await billing().cancel({ userId: session.userId });
+    if (baja.devolucionPendiente === true) {
+      return 'devolucion-pendiente';
+    }
+    aMano.devolucion = baja.devolucionAMano === true;
+    aMano.centimos = baja.centimosAMano ?? null;
+    return baja.ok ? 'ok' : 'sin-cancelar';
   };
 }
 
@@ -288,7 +316,15 @@ export async function DELETE(request: Request): Promise<NextResponse> {
 
   const record = await readJsonBody(request);
 
-  const result = await deleteAccount(session.userId, record['password'], antesDeBorrar(session));
+  const aMano: { devolucion: boolean; centimos: number | null } = {
+    devolucion: false,
+    centimos: null,
+  };
+  const result = await deleteAccount(
+    session.userId,
+    record['password'],
+    antesDeBorrar(session, aMano),
+  );
   if (result !== 'ok') {
     return NextResponse.json(
       { error: { code: result, message: MENSAJES_DELETE[result] } },
@@ -304,5 +340,16 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   // después. Si no, quien acaba de borrarse se queda con una sesión que apunta a
   // una fila que ya no existe: `currentSession` devuelve nulo y todo parece roto
   // en vez de parecer cerrado.
-  return NextResponse.json({ borrada: true });
+  // **Borrada aunque la devolución no haya salido** (adr/0183): tras unos intentos,
+  // lo debido ha pasado a devolverse a mano y la pantalla lo dice, con la cifra si
+  // se sabe. Solo el número: ni de qué pago ni de quién, que eso ya no es de nadie
+  // que haya entrado.
+  if (!aMano.devolucion) {
+    return NextResponse.json({ borrada: true });
+  }
+  return NextResponse.json(
+    aMano.centimos === null
+      ? { borrada: true, devolucionAMano: true }
+      : { borrada: true, devolucionAMano: true, centimosAMano: aMano.centimos },
+  );
 }

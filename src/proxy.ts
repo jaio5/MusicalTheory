@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { origenDelDsn } from '@core/errores-sin-datos';
+
 /**
  * Las cabeceras de seguridad, y el número de un solo uso que hace que la CSP
  * sirva de algo.
@@ -20,6 +22,10 @@ import { NextResponse, type NextRequest } from 'next/server';
  * Next reparte el número solo: al ver uno en la cabecera se lo pone a sus
  * guiones. Al nuestro se lo ponemos en `layout.tsx`, leyendo esta cabecera.
  *
+ * **La única excepción es Sentry, y solo si hay DSN** (adr/0184): el navegador
+ * le manda los fallos directamente, así que su origen —uno, el del DSN— entra en
+ * `connect-src`. Sin `NEXT_PUBLIC_SENTRY_DSN`, `'self'` y nada más.
+ *
  * `style-src` sí lleva `'unsafe-inline'`, y no es pereza: Tailwind y React
  * escriben estilos en el atributo `style` de los elementos —el ancho de un
  * bloque, el avance de una barra— y no hay número que valga para eso. Un estilo
@@ -37,6 +43,7 @@ function politica(numero: string, porHttps: boolean): string {
     En lo que se sirve de verdad no entra: ahí no hay `eval` que valga.
   */
   const enDesarrollo = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '';
+  const sentry = origenDelDsn(process.env.NEXT_PUBLIC_SENTRY_DSN);
 
   return [
     "default-src 'self'",
@@ -46,7 +53,7 @@ function politica(numero: string, porHttps: boolean): string {
     // El audio grabado se reproduce desde un `blob:` del propio equipo.
     "media-src 'self' blob:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${sentry === null ? '' : ` ${sentry}`}`,
     // Nada de `<object>`, `<embed>` ni applets, que no se usan.
     "object-src 'none'",
     // Ni formularios que salgan fuera, ni esta página metida en el marco de
@@ -85,6 +92,99 @@ export function llegaPorHttps(request: NextRequest): boolean {
   return /^\s*https:/i.test(process.env['APP_URL'] ?? '');
 }
 
+/** Los métodos que no cambian nada: a estos no se les mira de dónde vienen. */
+const SIN_EFECTOS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** El `host` —nombre y puerto— de una dirección, o nulo si no es una dirección. */
+function hostDe(direccion: string): string | null {
+  try {
+    return new URL(direccion).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Los nombres con los que esta aplicación se conoce a sí misma: el de la petición,
+ * la cabecera `Host`, la `X-Forwarded-Host` del proxy que hace el TLS —con un
+ * nginx que no reenvía `Host`, la petición llega a `127.0.0.1:3000`— y `APP_URL`,
+ * que es la dirección pública.
+ *
+ * Que alguien escriba esas cabeceras a mano no abre nada: un navegador no deja a
+ * una página ajena poner `X-Forwarded-Host` sin preguntar antes por CORS, y aquí
+ * no se contesta a CORS.
+ */
+function hostsPropios(request: NextRequest): Set<string> {
+  const reenviado = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  return new Set(
+    [
+      request.nextUrl.host,
+      request.headers.get('host'),
+      reenviado,
+      hostDe(process.env['APP_URL'] ?? ''),
+    ]
+      .filter((h): h is string => typeof h === 'string' && h !== '')
+      .map((h) => h.toLowerCase()),
+  );
+}
+
+/**
+ * Si una ruta es de la API, **leída como la leería quien enruta**: decodificada,
+ * sin barras repetidas y sin distinguir mayúsculas.
+ *
+ * Con `next start`, `/%61pi/plan`, `/api%2Fplan` y `/API/plan` dan 404 y `//api/plan`
+ * redirige a `/api/plan` —medido—, así que comparar la ruta tal cual llega no deja
+ * pasar nada hoy. Pero lo que haya delante en Vercel, o en otra versión de Next,
+ * puede normalizar antes de enrutar, y entonces el filtro miraría una ruta y se
+ * atendería otra. Mirar de más no cuesta nada: una ruta así, si no es de la API, da
+ * 404 igualmente. Una secuencia `%` rota no se decodifica y se mira tal cual.
+ */
+function esDeLaApi(pathname: string): boolean {
+  let ruta = pathname;
+  try {
+    ruta = decodeURIComponent(pathname);
+  } catch {
+    // Tal cual: `%zz` no es nada que un enrutador vaya a leer de otra forma.
+  }
+  return ruta
+    .replace(/\/{2,}/g, '/')
+    .toLowerCase()
+    .startsWith('/api/');
+}
+
+/**
+ * **Si una petición que cambia algo en `/api/` la manda otro sitio.**
+ *
+ * La cookie de sesión de Auth.js va con `SameSite=Lax` por defecto, y eso ya
+ * impide que un `fetch` o un formulario de otro sitio la lleve en un `POST`; esto
+ * es el cinturón encima de los tirantes para lo que mueve dinero o borra —pagar, cancelar, desistir,
+ * borrar la cuenta—, y se pone en todas las rutas que cambian algo porque es más
+ * sencillo y más difícil de olvidar que ruta a ruta. Lo que hace:
+ *
+ * - **`Sec-Fetch-Site` de otro sitio** —`cross-site`, o `same-site`, que es otro
+ *   subdominio del mismo dominio— se rechaza. Todos los navegadores de hoy la
+ *   mandan, y no la puede escribir una página.
+ * - **Un `Origin` que no es el nuestro** se rechaza, también `null`, que es el de
+ *   un marco aislado.
+ * - **Sin ninguna de las dos** pasa: es el webhook de Stripe, o un `curl`, que no
+ *   llevan la cookie de nadie y tienen su propia puerta —la firma, la sesión—.
+ */
+export function deOtroSitio(request: NextRequest): boolean {
+  if (SIN_EFECTOS.has(request.method) || !esDeLaApi(request.nextUrl.pathname)) {
+    return false;
+  }
+  const sitio = request.headers.get('sec-fetch-site');
+  if (sitio === 'cross-site' || sitio === 'same-site') {
+    return true;
+  }
+  const origen = request.headers.get('origin');
+  if (origen === null) {
+    return false;
+  }
+  const host = hostDe(origen);
+  return host === null || !hostsPropios(request).has(host);
+}
+
 /**
  * Se llama `proxy` y no `middleware` desde Next 16, que dejó el nombre viejo en
  * desuso: hace lo mismo y lo único que cambian son el fichero y la función
@@ -95,6 +195,18 @@ export function llegaPorHttps(request: NextRequest): boolean {
  * este fichero es un error.
  */
 export function proxy(request: NextRequest) {
+  if (deOtroSitio(request)) {
+    return NextResponse.json(
+      {
+        error: {
+          code: 'otro-sitio',
+          message: 'Esta petición no sale de esta aplicación, así que no se atiende.',
+        },
+      },
+      { status: 403 },
+    );
+  }
+
   const numero = crypto.randomUUID().replaceAll('-', '');
 
   const entrada = new Headers(request.headers);

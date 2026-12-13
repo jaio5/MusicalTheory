@@ -2,19 +2,21 @@
 
 import { DEFAULT_PITCH_ENGINE_OPTIONS } from '@audio/pitch-engine';
 import { nearestString, semitonesFromString, TUNINGS, type TuningId } from '@core/instrument';
-import { noteName, type PitchReading } from '@core/music';
+import { cifra, cifraConSigno } from '@core/cifras';
+import { noteName, octavaEn, type PitchReading } from '@core/music';
 import { Button } from '@ui/Button';
 import { IconoMicro } from '@ui/icons';
 import { Vacio } from '@ui/Vacio';
 import { Panel } from '@ui/Panel';
 import { useSessionStore, type ListeningState } from '@state/session-store';
 import { useListening, type ListeningDeps } from '@state/use-listening';
+import { useNumeracion } from '@state/numeracion';
 
 import { useEffect, useRef } from 'react';
 
 import { LevelMeter } from './LevelMeter';
 import { TuningMeter } from './TuningMeter';
-import { useEstable } from './use-estable';
+import { PERMANENCIA_MS, useEstable } from './use-estable';
 import {
   isSignalClean,
   isSignalDirty,
@@ -23,9 +25,30 @@ import {
   tuningStatus,
 } from './tuning';
 
-export type TunerProps = ListeningDeps;
+export type TunerProps = ListeningDeps & {
+  /**
+   * Sin tarjeta y sin vacío: solo el botón y, escuchando, la nota.
+   *
+   * Es para la pantalla de afinar, que pone el aparato alrededor —las seis
+   * cuerdas y la afinación— y lo apila en una columna
+   * ([adr/0144](../../../docs/adr/0144-afinador-profesor-y-legales.md)). Allí el
+   * vacío era una tarjeta con un dibujo de micro, un título y treinta palabras
+   * al lado de las cuerdas, que ya decían qué se iba a hacer. En la portada el
+   * afinador va solo en su franja, y ahí la tarjeta sí es la pieza.
+   */
+  readonly suelto?: boolean;
+};
 
-export function Tuner(deps: TunerProps = {}) {
+/**
+ * Cuánto tiene que durar la señal sucia para decirlo.
+ *
+ * Más que el ataque de la púa y menos que lo que se tarda en girar una clavija:
+ * con una nota limpia la claridad cae en el golpe y en la cola, nunca seis
+ * décimas seguidas; con distorsión o dos cuerdas, cae y se queda.
+ */
+const SUCIA_SEGUIDA_MS = 600;
+
+export function Tuner({ suelto = false, ...deps }: TunerProps = {}) {
   /*
     **Aquí solo lo que cambia cuando se pulsa algo.** La lectura, la claridad y
     el nivel llegan veinte veces por segundo, y leídas aquí repintaban el panel
@@ -83,13 +106,17 @@ export function Tuner(deps: TunerProps = {}) {
    * Los controles no desaparecen: bajan. Se tocan una vez al empezar, como el
    * selector de afinación, y desde ahí solo estorban.
    */
-  return (
-    <Panel id="afinador" title="Afinador" rotuloOculto>
+  const contenido = (
+    <>
       {listening === 'listening' ? (
         <>
           <Listening />
 
-          <div className="border-border mt-8 flex flex-wrap items-end gap-4 border-t pt-4">
+          <div
+            className={`mt-6 flex flex-wrap items-end gap-4 ${
+              suelto ? 'justify-center' : 'border-border border-t pt-4'
+            }`}
+          >
             <Button
               variant="quiet"
               data-mando-del-afinador
@@ -106,6 +133,7 @@ export function Tuner(deps: TunerProps = {}) {
         <Stopped
           listening={listening}
           message={message}
+          suelto={suelto}
           onStart={() => {
             devolverElFoco.current = true;
             void start();
@@ -114,6 +142,16 @@ export function Tuner(deps: TunerProps = {}) {
       )}
 
       <AvisoEnVivo />
+    </>
+  );
+
+  // Suelto, la región se nombra igual, pero sin `id`: el de la portada ya lo
+  // lleva su `Panel`, y dos `#afinador` en un documento es HTML inválido.
+  return suelto ? (
+    <section aria-label="Afinador">{contenido}</section>
+  ) : (
+    <Panel id="afinador" title="Afinador" rotuloOculto>
+      {contenido}
     </Panel>
   );
 }
@@ -127,8 +165,9 @@ export function Tuner(deps: TunerProps = {}) {
  * `MicButton`. Leyendo la lectura se repintaba con cada cent.
  */
 function AvisoEnVivo() {
+  const numeracion = useNumeracion();
   const aviso = useSessionStore((state) =>
-    state.listening === 'listening' ? readingAnnouncement(state.reading) : '',
+    state.listening === 'listening' ? readingAnnouncement(state.reading, numeracion) : '',
   );
   return (
     <p aria-live="polite" className="sr-only">
@@ -140,44 +179,51 @@ function AvisoEnVivo() {
 function Stopped({
   listening,
   message,
+  suelto,
   onStart,
 }: {
   readonly listening: ListeningState;
   readonly message: string | null;
+  readonly suelto: boolean;
   readonly onStart: () => void;
 }) {
   const blocked = listening === 'unsupported';
 
+  // Pidiendo permiso **trabaja y no se apaga**: apagado soltaba el foco justo
+  // después de pulsarlo. Sin micrófono que pedir sí se apaga, que ahí nadie lo
+  // ha pulsado.
+  const escuchar = (
+    <Button
+      onClick={onStart}
+      disabled={blocked}
+      cargando={listening === 'requesting'}
+      data-mando-del-afinador
+    >
+      <IconoMicro />
+      {listening === 'requesting' ? 'Pidiendo permiso…' : 'Escuchar la guitarra'}
+    </Button>
+  );
+
   return (
-    // **El hueco del instrumento**, y no el de un aviso: en un escritorio el
-    // afinador ocupa todo el alto que deje la ventana —con suelo y techo—, y
-    // apagado se centra dentro. Era una tarjeta de 360 px en medio de 800 de
-    // negro. En un teléfono no tiene alto propio: ahí manda la pantalla.
-    <div className="flex flex-col justify-center md:min-h-[min(44rem,calc(100dvh-14rem))]">
-      <Vacio
-        icono={<IconoMicro />}
-        titulo="Necesitamos oírte para afinarte"
-        accion={
-          // Pidiendo permiso **trabaja y no se apaga**: apagado soltaba el foco
-          // justo después de pulsarlo. Sin micrófono que pedir sí se apaga, que
-          // ahí nadie lo ha pulsado.
-          <Button
-            onClick={onStart}
-            disabled={blocked}
-            cargando={listening === 'requesting'}
-            data-mando-del-afinador
-          >
-            <IconoMicro />
-            {listening === 'requesting' ? 'Pidiendo permiso…' : 'Escuchar la guitarra'}
-          </Button>
-        }
-      >
-        Abrimos el micrófono, te decimos qué nota suena y cuánto le falta. El audio no sale de tu
-        equipo: se analiza aquí y no se guarda.
-      </Vacio>
+    // **Apagado mide lo que dice.** Llegó a ocupar todo el alto de la ventana
+    // para que no fuera una tarjeta suelta en medio del negro, y a 1920 acabó en
+    // 1300 × 740 para tres líneas. Lo que evita el hueco es que la pantalla lo
+    // centre, no que crezca.
+    <div className={`flex flex-col justify-center ${suelto ? 'items-center' : ''}`}>
+      {/* Suelto, el botón y nada más: lo que se va a hacer ya lo dicen las
+          cuerdas de encima. Que el sonido no sale del equipo **no lo dice
+          ninguno de los dos**: en la portada ya lo cuentan la entradilla y la
+          pregunta frecuente, y una tercera vez era ruido. */}
+      {suelto ? (
+        escuchar
+      ) : (
+        <Vacio icono={<IconoMicro />} titulo="Necesitamos oírte para afinarte" accion={escuchar}>
+          Te digo qué nota suena y cuánto le falta.
+        </Vacio>
+      )}
 
       {message !== null && (
-        <p role="alert" className="text-oxblood-bright mt-2 text-center text-sm">
+        <p role="alert" className="text-oxblood-bright mt-2 text-center">
           {message}
         </p>
       )}
@@ -204,7 +250,14 @@ function Listening() {
     level >= DEFAULT_PITCH_ENGINE_OPTIONS.rmsThreshold,
     level < DEFAULT_PITCH_ENGINE_OPTIONS.releaseRmsThreshold,
   );
-  const sucia = useEstable(hasSignal && isSignalDirty(clarity), isSignalClean(clarity));
+  // Sucia **seguida**, no un instante: el ataque y la cola de una nota limpia
+  // bajan la claridad un momento, y el aviso salía al lado de «Está afinada».
+  const sucia = useEstable(
+    hasSignal && isSignalDirty(clarity),
+    isSignalClean(clarity),
+    PERMANENCIA_MS,
+    SUCIA_SEGUIDA_MS,
+  );
   // Solo después de la primera nota: antes de ella no hay señal que se haya ido, y
   // «sin señal» se quedaría puesto segundo y medio sobre la primera que llegue.
   const sinSenal = useEstable(nota && !hasSignal, hasSignal);
@@ -216,7 +269,7 @@ function Listening() {
     // a mano —que se queda corto en un teléfono y largo en un monitor— se pinta
     // **la misma nota con huecos** debajo de la espera, invisible y fuera del
     // árbol de accesibilidad: mide lo que va a medir porque es lo mismo.
-    <div className="mt-6 grid md:min-h-[min(40rem,calc(100dvh-20rem))]">
+    <div className="mt-4 grid md:min-h-[min(40rem,calc(100dvh-30rem))]">
       <NotaYAguja
         reading={reading}
         tuningId={tuningId}
@@ -267,7 +320,7 @@ function Esperando({ oyendo, level }: { readonly oyendo: boolean; readonly level
         <p className="text-text-muted min-h-14 text-lg sm:min-h-7">
           {oyendo ? 'Te oigo, pero no engancho la nota…' : 'Esperando a que suene algo…'}
         </p>
-        <p className="text-text-muted mt-2 min-h-20 text-sm sm:min-h-10">
+        <p className="text-text-muted mt-2 min-h-24 sm:min-h-12">
           {oyendo
             ? 'Voy cuerda a cuerda y solo sé leer una nota cada vez: si estás rasgueando, toca una sola al aire y déjala sonar.'
             : 'Toca una cuerda al aire y deja que suene un momento. Si el medidor no se mueve, sube el volumen de la guitarra o la ganancia de entrada.'}
@@ -297,6 +350,8 @@ function NotaYAguja({
   /** Un solo aviso, el de más prioridad: sin señal, luego suciedad, luego poca señal. */
   readonly aviso: { readonly texto: string; readonly tono: 'alerta' | 'apagado' } | null;
 }) {
+  // La octava, como la cuente cada uno: La3 o La4 para el mismo La (adr/0177).
+  const numeracion = useNumeracion();
   const vacia = reading === null;
   const status = vacia ? 'afinada' : tuningStatus(reading.cents);
   const string = vacia ? null : nearestString(reading.midi, TUNINGS[tuningId].strings);
@@ -314,10 +369,17 @@ function NotaYAguja({
         <span
           // Ocho o nueve veces el cuerpo del texto. Es lo primero que se busca
           // al mirar la pantalla desde donde se está tocando.
-          className={`font-display text-8xl sm:text-9xl xl:text-[10rem] min-[112rem]:text-[13rem] ${status === 'afinada' ? 'text-tube-bright' : 'text-brass-bright'}`}
+          // `leading-none` porque un tamaño entre corchetes no trae su
+          // interlineado: heredaba el 1,5 del cuerpo, y a 160 px la nota se
+          // llevaba 240 de alto —ochenta de aire—. Y en ancho crece **con el
+          // alto también** (`dvh`): un 1440 × 900 es ancho y bajo, y con la nota
+          // a 160 «Dejar de escuchar» quedaba bajo el borde.
+          className={`font-display text-8xl leading-none sm:text-9xl xl:text-[min(10rem,14dvh)] min-[112rem]:text-[min(13rem,19dvh)] ${status === 'afinada' ? 'text-tube-bright' : 'text-brass-bright'}`}
         >
           {vacia ? '—' : noteName(reading.pitchClass)}
-          <span className="text-text-muted text-4xl">{vacia ? '' : reading.octave}</span>
+          <span className="text-text-muted text-4xl">
+            {vacia ? '' : octavaEn(reading.octave, numeracion)}
+          </span>
         </span>
       </p>
 
@@ -344,26 +406,27 @@ function NotaYAguja({
         <TuningMeter cents={vacia ? 0 : reading.cents} status={status} />
       </div>
 
-      <p className="text-text-muted mt-4 font-mono text-sm">
+      <p className="text-text-muted mt-4 font-mono">
         {vacia || !hasSignal
           ? NBSP
-          : `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(1)} cents · ${reading.frequency.toFixed(1)} Hz`}
+          : `${cifraConSigno(reading.cents, 1)} cents · ${cifra(reading.frequency, 1)} Hz`}
       </p>
 
-      {/* Dos líneas en estrecho por lo mismo que el aviso: «A 2 semitonos por
-          encima de la 6.ª» parte en dos en un teléfono y «Cuerda 6.ª al aire»
+      {/* Dos líneas en estrecho por lo mismo que el aviso: «2 semitonos por
+          encima de la cuerda 6.ª» parte en dos en un teléfono y «Cuerda 6.ª al aire»
           no, y al cambiar de cuerda saltaba todo lo de debajo. */}
-      <p className="text-text-muted mt-1 min-h-10 text-sm sm:min-h-5">
+      <p className="text-text-muted mt-1 min-h-12 sm:min-h-6">
         {string === null
           ? NBSP
           : distance === 0
             ? `Cuerda ${string.number}.ª al aire (${string.label})`
-            : `A ${Math.abs(distance)} ${Math.abs(distance) === 1 ? 'semitono' : 'semitonos'} ${
+            : // Sin «A» delante: «A 3 semitonos…» se leía como la nota La.
+              `${Math.abs(distance)} ${Math.abs(distance) === 1 ? 'semitono' : 'semitonos'} ${
                 distance > 0 ? 'por encima' : 'por debajo'
-              } de la ${string.number}.ª (${string.label})`}
+              } de la cuerda ${string.number}.ª (${string.label})`}
       </p>
 
-      <div className="mt-6 w-full max-w-md">
+      <div className="mt-4 w-full max-w-md">
         <LevelMeter rms={level} />
       </div>
 
@@ -374,7 +437,7 @@ function NotaYAguja({
           diciendo cosas distintas de la misma señal. Dos líneas en estrecho, que
           es lo que ocupa el aviso largo en un teléfono, y una a partir de `md`. */}
       <p
-        className={`mt-4 min-h-10 text-sm md:min-h-5 ${aviso?.tono === 'alerta' ? 'text-brass' : 'text-text-muted'}`}
+        className={`mt-3 min-h-12 md:min-h-6 ${aviso?.tono === 'alerta' ? 'text-brass' : 'text-text-muted'}`}
       >
         {vacia ? '' : (aviso?.texto ?? '')}
       </p>

@@ -8,7 +8,7 @@
  * son dos frases distintas.
  */
 
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 
 import { MAX_NAME_LENGTH, MIN_PASSWORD_LENGTH, planEnVigor, type PlanId } from '@core/billing';
 
@@ -23,6 +23,8 @@ export interface User {
   readonly plan: PlanId;
   /** Sube al cambiar la contraseña. Es lo que echa a las demás sesiones. */
   readonly sessionVersion: number;
+  /** Si ha demostrado que el buzón es suyo. Sin esto no se abre la IA. */
+  readonly correoVerificado: boolean;
 }
 
 /**
@@ -80,6 +82,7 @@ function toUser(row: {
   plan: string;
   sessionVersion: number;
   impagadaDesde?: Date | null;
+  correoVerificadoEn?: Date | null;
 }): User {
   return {
     id: row.id,
@@ -89,6 +92,7 @@ function toUser(row: {
     // `DIAS_DE_GRACIA`, gratis (adr/0114). Todo lo que lee el plan pasa por aquí.
     plan: planEnVigor(row.plan, row.impagadaDesde ?? null),
     sessionVersion: row.sessionVersion,
+    correoVerificado: row.correoVerificadoEn instanceof Date,
   };
 }
 
@@ -325,7 +329,13 @@ export type DeleteAccountResult =
   | 'sin-base-de-datos'
   | 'error'
   /** Lo de antes de borrar —cancelar el cobro— no ha salido: no se borra. */
-  | 'sin-cancelar';
+  | 'sin-cancelar'
+  /**
+   * La suscripción está cortada y la devolución de lo no usado no ha salido:
+   * queda apuntada, y no se borra en este intento. Al tercero fallido, el cobrador
+   * contesta que sí y lo debido pasa a devolverse a mano (adr/0183).
+   */
+  | 'devolucion-pendiente';
 
 /**
  * Borra la cuenta y todo lo que cuelga de ella.
@@ -353,7 +363,7 @@ export async function deleteAccount(
    * dice `ok`, no se borra: una cuenta borrada con la suscripción viva sigue
    * cobrando, y sus avisos ya no encuentran a nadie.
    */
-  antesDeBorrar?: () => Promise<'ok' | 'sin-cancelar' | 'error'>,
+  antesDeBorrar?: () => Promise<'ok' | 'sin-cancelar' | 'devolucion-pendiente' | 'error'>,
 ): Promise<DeleteAccountResult> {
   const database = db();
   if (database === null) {
@@ -567,6 +577,77 @@ export async function marcarImpago(subscriptionId: string, desde: Date): Promise
   return escribirCuenta(eq(users.stripeSubscriptionId, subscriptionId), {
     impagadaDesde: sql`coalesce(${users.impagadaDesde}, ${desde.toISOString()}::timestamptz)`,
   });
+}
+
+/** A quién avisar de un cobro fallido, y desde cuándo falla. */
+export interface QuienPaga {
+  readonly userId: string;
+  readonly email: string;
+  readonly impagadaDesde: Date | null;
+}
+
+/**
+ * La cuenta que tiene guardada esa suscripción, para escribirle.
+ *
+ * Por la suscripción guardada y no por el correo del cliente de Stripe ni por los
+ * metadatos del aviso, por lo mismo que `planDeSuscripcion`: lo que está guardado
+ * es lo único que dice de quién es. Distingue «nadie la tiene» de «no se ha
+ * podido leer», con los nombres de `setPlan`.
+ */
+export async function quienPagaLaSuscripcion(
+  subscriptionId: string,
+): Promise<QuienPaga | 'no-existe' | 'error'> {
+  const database = db();
+  if (database === null) {
+    return 'error';
+  }
+  try {
+    const [row] = await database
+      .select({ userId: users.id, email: users.email, impagadaDesde: users.impagadaDesde })
+      .from(users)
+      .where(eq(users.stripeSubscriptionId, subscriptionId))
+      .limit(1);
+    return row ?? 'no-existe';
+  } catch {
+    return 'error';
+  }
+}
+
+/**
+ * Las cuentas que tienen guardada alguna de esas suscripciones o alguno de esos
+ * clientes de Stripe.
+ *
+ * Es para los avisos de riesgo —reembolso, disputa, aviso de fraude—, que llegan
+ * con un cargo y no con una suscripción: el camino hasta ella lo recorre
+ * `suscripcionesDeUnPago`. **El cliente también**, porque la suscripción se suelta
+ * al darse de baja y el cliente se queda: una disputa de un cobro de hace dos
+ * meses, de alguien que ya canceló, solo se encuentra por el cliente.
+ */
+export async function cuentasDeStripe(
+  suscripciones: readonly string[],
+  clientes: readonly string[],
+): Promise<readonly string[] | 'error'> {
+  if (suscripciones.length === 0 && clientes.length === 0) {
+    return [];
+  }
+  const database = db();
+  if (database === null) {
+    return 'error';
+  }
+  try {
+    const rows = await database
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        or(
+          inArray(users.stripeSubscriptionId, [...suscripciones]),
+          inArray(users.stripeCustomerId, [...clientes]),
+        ),
+      );
+    return rows.map((r) => r.id);
+  } catch {
+    return 'error';
+  }
 }
 
 /** Gratis y sin suscripción: lo que queda después de cancelarla en Stripe. */

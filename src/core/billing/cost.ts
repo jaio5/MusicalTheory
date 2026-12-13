@@ -20,12 +20,18 @@
 import { PLANS, planOf, type Plan, type PlanId } from './plans';
 
 /**
- * Lo que cobra Anthropic, en **micro-dólares por token** —millonésimas de dólar—.
+ * Lo que cobra el proveedor, en **micro-dólares por token** —millonésimas de dólar—.
  *
  * En micro-dólares por token y no en dólares por millón porque el número sale el
- * mismo (5 $/millón son 5 µ$/token) y así todo son enteros: los precios en coma
- * flotante multiplicados por miles de peticiones acumulan céntimos de error justo
- * en la cuenta que no puede tenerlos.
+ * mismo (5 $/millón son 5 µ$/token) y así casi todo son enteros: los precios en
+ * coma flotante multiplicados por miles de peticiones acumulan céntimos de error
+ * justo en la cuenta que no puede tenerlos.
+ *
+ * **Casi**: los modelos baratos de OpenAI cuestan décimas de micro-dólar por token
+ * (`gpt-6-luna`, 0,1 y 0,5). Por eso lo que sale de multiplicar —el coste de una
+ * petición, el de una llamada— se redondea **hacia arriba** a micro-dólares
+ * enteros (`aMicros`): el error es de menos de una millonésima por llamada, va
+ * siempre del lado caro, y la columna del gasto, que es `bigint`, recibe enteros.
  */
 export interface ModelPrice {
   readonly inputPerToken: number;
@@ -48,12 +54,16 @@ export interface ModelPrice {
  *   la paga.
  * - `no-piensa`: sin `thinking` no piensa (Haiku 4.5).
  *
+ * En los de OpenAI se traduce igual (`server/openai-model.ts`): `se-apaga` es
+ * `reasoning_effort: 'none'`, `siempre` es `'low'` con la reserva, y `no-piensa`
+ * no lleva el campo, que los modelos sin razonamiento rechazan.
+ *
  * Comprobado contra la documentación de la API el 7 de octubre de 2026
  * (`platform.claude.com/docs`: «Effort», «Steering thinking», «Structured
  * outputs»; adr/0103). Lo que decide qué se manda es `server/ask-model.ts`, que
  * lee esto: el coste y la petición no pueden separarse.
  */
-export type Pensamiento = 'se-apaga' | 'entre-herramientas' | 'siempre' | 'no-piensa';
+type Pensamiento = 'se-apaga' | 'entre-herramientas' | 'siempre' | 'no-piensa';
 
 export interface Modelo extends ModelPrice {
   readonly pensamiento: Pensamiento;
@@ -113,6 +123,25 @@ export const MODEL_PRICES: Readonly<Record<string, Modelo>> = {
   'claude-sonnet-5': {
     inputPerToken: 2,
     outputPerToken: 10,
+    pensamiento: 'se-apaga',
+    esfuerzo: true,
+  },
+  // El de OpenAI, para cuando la clave puesta es la suya (adr/0126). Precio y
+  // esfuerzos comprobados en `developers.openai.com/api/docs` el 14 de octubre de
+  // 2026. Cuesta lo que Sonnet 5.5 y no deja bajar el razonamiento de `low`: piensa
+  // siempre, y lleva la reserva.
+  'gpt-6.1-sol': {
+    inputPerToken: 2,
+    outputPerToken: 10,
+    pensamiento: 'siempre',
+    esfuerzo: true,
+  },
+  // El barato de OpenAI: acepta `reasoning_effort: 'none'`, que es apagarlo, y
+  // cuesta décimas de micro-dólar por token (`aMicros`). Comprobado el 14 de
+  // octubre de 2026, como el de arriba.
+  'gpt-6-luna': {
+    inputPerToken: 0.1,
+    outputPerToken: 0.5,
     pensamiento: 'se-apaga',
     esfuerzo: true,
   },
@@ -176,9 +205,6 @@ export const MODELO_DESCONOCIDO: Modelo = {
   esfuerzo: true,
 };
 
-/** El precio de respaldo, con el nombre que tuvo. Es `MODELO_DESCONOCIDO`. */
-export const FALLBACK_PRICE: Modelo = MODELO_DESCONOCIDO;
-
 export function modeloDe(modelId: string | undefined): Modelo {
   return (modelId === undefined ? undefined : MODEL_PRICES[modelId]) ?? MODELO_DESCONOCIDO;
 }
@@ -209,8 +235,15 @@ export function reservaParaPensar(modelId: string | undefined): number {
   return modeloDe(modelId).pensamiento === 'siempre' ? RESERVA_PARA_PENSAR : 0;
 }
 
-/** Las dos cosas que llaman al modelo. Cada una cuesta distinto. */
-export type AiFeature = 'profesor' | 'versiones';
+/**
+ * Las dos cosas que pueden llamar al modelo. Cada una cuesta distinto.
+ *
+ * `salidas` es la capacidad de pedir ideas, y **solo llama al modelo para leer tus
+ * directrices** cuando el diccionario no las entiende (adr/0155): una petición de
+ * ideas sin texto libre, o con uno que el diccionario lee, no cuesta nada ni gasta
+ * cupo.
+ */
+export type AiFeature = 'profesor' | 'salidas';
 
 /**
  * El peor caso de tokens de cada petición.
@@ -233,10 +266,14 @@ export interface TokenBudget {
 
 export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
   profesor: { input: 700, output: 400 },
-  // La más cara de las dos, y con motivo: la entrada lleva la progresión entera
-  // —hasta treinta y dos grados— más el catálogo de movimientos, y la salida son
-  // tres progresiones completas en vez de cuatro frases.
-  versiones: { input: 1400, output: 900 },
+  // **Leer tus directrices como una etiqueta** del catálogo de inspiraciones,
+  // cuando el diccionario no casa (`app/api/salidas/inspiracion.ts`): es la única
+  // llamada al modelo que queda en las salidas, porque las ideas las elige el
+  // dominio (adr/0155). La salida es una etiqueta de un enumerado y dieciséis
+  // tokens sobran; la entrada la mide un test con las directrices enteras en el
+  // peor alfabeto, y `presupuestoDe` le suma además el texto libre a la cuenta del
+  // gasto, que es contarlo dos veces a favor del gasto.
+  salidas: { input: 400, output: 16 },
 };
 
 /**
@@ -301,9 +338,9 @@ export const MAX_DIRECTRICES_LENGTH = 240;
 export const TOKENS_POR_CARACTER_LIBRE = 2;
 
 /** Cuánto texto libre deja pasar cada petición, en caracteres. */
-export const TEXTO_LIBRE: Readonly<Record<'profesor' | 'versiones', number>> = {
+export const TEXTO_LIBRE: Readonly<Record<'profesor' | 'salidas', number>> = {
   profesor: MAX_QUESTION_LENGTH,
-  versiones: MAX_DIRECTRICES_LENGTH,
+  salidas: MAX_DIRECTRICES_LENGTH,
 };
 
 /**
@@ -314,7 +351,7 @@ export const TEXTO_LIBRE: Readonly<Record<'profesor' | 'versiones', number>> = {
  * del castellano es error a favor del gasto, y restarlos ataría este número a la
  * medida de un test.
  */
-export function peorTextoLibreEnTokens(feature: 'profesor' | 'versiones'): number {
+export function peorTextoLibreEnTokens(feature: 'profesor' | 'salidas'): number {
   return TEXTO_LIBRE[feature] * TOKENS_POR_CARACTER_LIBRE;
 }
 
@@ -326,10 +363,10 @@ export function peorTextoLibreEnTokens(feature: 'profesor' | 'versiones'): numbe
  * comparar de un vistazo con la guitarra en las manos; con cinco hay que
  * desplazarse, y desplazarse es soltar las cuerdas.
  */
-export const MAX_VERSIONS = 3;
+export const MAX_SALIDAS = 3;
 
 /** Lo más larga que puede ser la progresión que se manda a rearmonizar. */
-export const MAX_VERSION_DEGREES = 32;
+export const MAX_SALIDAS_DEGREES = 32;
 
 /**
  * Cuántas veces se le puede preguntar al modelo por **una** petición del cupo.
@@ -352,17 +389,46 @@ export const MAX_VERSION_DEGREES = 32;
 export const MAX_MODEL_ATTEMPTS = 2;
 
 /**
+ * Cuántas llamadas al modelo puede llegar a hacer una petición de esa clase.
+ *
+ * **El profesor, las dos de `MAX_MODEL_ATTEMPTS`**: valida lo que contesta el
+ * modelo y, si no vale, lo vuelve a preguntar. **Las salidas, una**: la traducción
+ * de las directrices no se reintenta —si no sale, se leen como `ninguna` y
+ * contesta el dominio igual— y las ideas no se le preguntan a nadie (adr/0155).
+ */
+export const LLAMADAS_POR_PETICION: Readonly<Record<AiFeature, number>> = {
+  profesor: MAX_MODEL_ATTEMPTS,
+  salidas: 1,
+};
+
+/**
+ * Un coste en micro-dólares enteros, redondeado hacia arriba.
+ *
+ * El `toFixed` va antes porque `0.1 * 3` es `0.30000000000000004`, y redondear
+ * eso hacia arriba sumaría un micro-dólar que nadie ha gastado.
+ */
+function aMicros(coste: number): number {
+  return Math.ceil(Number(coste.toFixed(6)));
+}
+
+/**
  * Lo que cuesta, como máximo, una petición de esa clase con ese modelo.
  *
- * **Incluye el reintento.** Lo que se cobra del cupo es una petición; lo que se
- * puede llegar a pagar son dos llamadas. Y la reserva para pensar de los modelos
- * que no lo apagan (`presupuestoDe`).
+ * **Incluye el reintento** donde lo hay (`LLAMADAS_POR_PETICION`): lo que se cobra
+ * del cupo es una petición; lo que se puede llegar a pagar son sus llamadas. Y la
+ * reserva para pensar de los modelos que no lo apagan (`presupuestoDe`).
  */
 export function requestCostMicros(feature: AiFeature, modelId: string | undefined): number {
+  // Se redondea cada llamada y no el total: lo que se asienta también va llamada
+  // a llamada (`costeDeUso`).
+  return unaLlamadaMicros(feature, modelId) * LLAMADAS_POR_PETICION[feature];
+}
+
+/** El peor caso de **una** llamada de esa clase, con su reserva para pensar. */
+function unaLlamadaMicros(feature: AiFeature, modelId: string | undefined): number {
   const price = modeloDe(modelId);
   const budget = presupuestoDe(feature, modelId);
-  const unaLlamada = budget.input * price.inputPerToken + budget.output * price.outputPerToken;
-  return unaLlamada * MAX_MODEL_ATTEMPTS;
+  return aMicros(budget.input * price.inputPerToken + budget.output * price.outputPerToken);
 }
 
 /**
@@ -379,7 +445,7 @@ export interface UsoDelModelo {
 
 export function costeDeUso(uso: UsoDelModelo, modelId: string | undefined): number {
   const precio = modeloDe(modelId);
-  return uso.entrada * precio.inputPerToken + uso.salida * precio.outputPerToken;
+  return aMicros(uso.entrada * precio.inputPerToken + uso.salida * precio.outputPerToken);
 }
 
 /**
@@ -388,7 +454,7 @@ export function costeDeUso(uso: UsoDelModelo, modelId: string | undefined): numb
  * sin que lo sepamos. El peor caso de una llamada, que es lo que se reservó.
  */
 export function peorLlamadaMicros(feature: AiFeature, modelId: string | undefined): number {
-  return requestCostMicros(feature, modelId) / MAX_MODEL_ATTEMPTS;
+  return unaLlamadaMicros(feature, modelId);
 }
 
 /**
@@ -532,17 +598,18 @@ export const FREE_MONTHLY_ALLOWANCE = 15;
  * con el dinero y engañoso para quien lo leía. Contando en preguntas, el número
  * sube con el precio y el dinero sigue acotado, porque cada petición paga lo suyo.
  */
-export const UNIDAD_DEL_CUPO: AiFeature = 'profesor';
+const UNIDAD_DEL_CUPO: AiFeature = 'profesor';
 
 /**
  * Cuántas preguntas del cupo gasta una petición de esa clase con ese modelo.
  *
- * **Hacia arriba, siempre.** Con el redondeo hacia abajo, gastarse el cupo entero
- * en salidas pagaría más que el presupuesto; hacia arriba, nunca llega. Una
- * salida con un modelo que apaga el pensamiento cuesta algo más de dos preguntas, así que
- * gasta tres: el redondeo regala algo de margen, y es margen nuestro, no del
- * cliente. Con uno que piensa siempre gasta dos, porque la reserva para pensar
- * pesa lo mismo en las dos peticiones y acerca su coste.
+ * **Hacia arriba, siempre.** Con el redondeo hacia abajo, lo que cuesta más que una
+ * pregunta pagaría más que el presupuesto; hacia arriba, nunca llega. Hoy las dos
+ * clases gastan una: leer tus directrices para unas ideas es una llamada corta y
+ * sin reintento, que cuesta menos que una pregunta con cualquier modelo de la
+ * tabla, y **el redondeo la sube a una entera** (adr/0155). Es margen nuestro, no
+ * del cliente, y es lo que frena a quien la pida en bucle. Las tandas de salidas
+ * que elegía el modelo gastaban tres.
  */
 export function unidadesDe(feature: AiFeature, modelId: string | undefined): number {
   return Math.ceil(
@@ -595,7 +662,7 @@ export function dailyAiRequests(planId: PlanId, modelId: string | undefined): nu
 
 /** Las clases de petición que un plan puede hacer: las que su plan abre. */
 function featuresOf(plan: Plan): readonly AiFeature[] {
-  return (['profesor', 'versiones'] as const).filter((feature) =>
+  return (['profesor', 'salidas'] as const).filter((feature) =>
     plan.capabilities.includes(feature),
   );
 }

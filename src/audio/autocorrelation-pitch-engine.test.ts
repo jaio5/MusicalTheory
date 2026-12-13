@@ -187,6 +187,21 @@ describe('AutocorrelationPitchEngine', () => {
     expect(samples.filter((sample) => sample === null)).toHaveLength(1);
   });
 
+  it('si la entrada deja de dar datos con una nota sonando, la apaga pasado el margen', async () => {
+    // El contexto dormido: no hay bloque, y la nota no puede quedarse en pantalla.
+    input.frequency = midiToFrequency(45);
+    await engine.start(input);
+    advance(150);
+    samples = [];
+
+    input.available = false;
+    advance(300);
+    expect(samples).toHaveLength(0);
+    advance(400);
+
+    expect(samples).toEqual([null]);
+  });
+
   it('no emite nada si la entrada todavía no tiene datos', async () => {
     input.available = false;
     await engine.start(input);

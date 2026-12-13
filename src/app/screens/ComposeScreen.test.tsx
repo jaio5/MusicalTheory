@@ -5,10 +5,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, writtenBlock } from '@core/music';
+import { pitchClassFromName, RETOS, writtenBlock } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { selectReparto, useBancoStore } from '@state/banco';
 import { useClaqueta } from '@state/claqueta';
+import { CLAVE_RETOS, olvidarElRecien } from '@state/retos';
 import { useSessionStore } from '@state/session-store';
 import {
   DEFAULT_BANCO,
@@ -18,6 +19,14 @@ import {
 } from '@state/workspace';
 
 import { ComposeScreen } from './ComposeScreen';
+
+// El lienzo, el ensayo y los paneles de abajo llegan en diferido (adr/0058): el
+// primer test del fichero que pide uno paga transformarlo, y con la suite entera
+// al lado eso pasa del segundo que `findBy` espera de serie. Es carga, no reloj:
+// «Abrir «A dónde ir»» —el panel de Salidas— se cayó así en dos de cuatro pasadas
+// con el orden barajado, que es cuando cualquiera puede ser el primero. Lo que
+// espera un trozo diferido lleva esto; el resto, el segundo de serie.
+const LO_DIFERIDO = { timeout: 5_000 };
 
 // **El lienzo de verdad solo lo carga su propio test.** Vitest reutiliza cada
 // proceso para varios ficheros, y si en uno caían dos que cargaban
@@ -30,6 +39,14 @@ vi.mock('@features/arrange/ArrangeCanvas', async () => {
     ArrangeCanvas: () => createElement('button', { type: 'button' }, 'Escuchar la canción'),
   };
 });
+
+// Ideas también, por lo mismo: la pantalla de verdad la prueba `Ideas.test.tsx`, y
+// aquí lo que se mira es dónde se monta y qué se quita al entrar (adr/0153).
+vi.mock('./componer/diferidos', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  Ideas: ({ origenes = [] }: { origenes?: readonly { nombre: string }[] }) =>
+    `Aquí van las ideas${origenes.map((origen) => `, ${origen.nombre}`).join('')}`,
+}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {}, push: () => {} }),
@@ -47,11 +64,23 @@ vi.mock('next/navigation', () => ({
 /** El reparto de fábrica de antes de adr/0109: escribiendo, el acorde abierto. */
 const REPARTOS_ANTERIORES = {
   ...REPARTOS_DE_FABRICA,
+  // Y tocando con la rueda abierta, como venía antes de adr/0190.
+  tocando: { ...REPARTOS_DE_FABRICA.tocando, plegadas: ['derecha', 'camino'] as const },
   escribir: { ...REPARTOS_DE_FABRICA.escribir, plegadas: ['izquierda', 'camino'] as const },
 };
 
+/** Los ocho retos, para quitar de en medio la franja del reto (adr/0195). */
+const LOS_OCHO_RETOS = JSON.stringify({
+  conseguidos: RETOS.map((reto) => reto.id),
+  logros: ['afinado', 'ensayado'],
+});
+
 beforeEach(() => {
   localStorage.clear();
+  // La franja del reto tiene su prueba (`RetoDeAhora.test.tsx`); aquí, con los
+  // ocho conseguidos, no pinta nada que se cruce con lo que se mira.
+  localStorage.setItem(CLAVE_RETOS, LOS_OCHO_RETOS);
+  olvidarElRecien();
   useSessionStore.getState().actions.reset();
   // Y el reparto, que vive fuera de `localStorage` una vez cargado: sin esto
   // una prueba abre un editor y la siguiente se lo encuentra abierto.
@@ -82,13 +111,14 @@ describe('Componer en una pantalla estrecha', () => {
    * ido donde vive lo demás: al papel de la toma
    * ([adr/0056](../../../docs/adr/0056-grabar-es-un-papel-de-la-toma.md)).
    *
-   * Lo que se prueba aquí es que **ya no está en la fila de abajo**, que es lo que
-   * libera una pastilla de una barra que no cabe en ningún móvil.
+   * Lo que se prueba aquí es que **ya no está con lo que se abre abajo** —hoy el
+   * raíl (adr/0150)—, que es lo que libera un sitio de una lista que en un móvil
+   * no cabía.
    */
   it('grabar ya no es una pastilla de la fila de abajo', () => {
     render(<ComposeScreen />);
 
-    const abajo = screen.getByRole('region', { name: 'Qué se ve abajo' });
+    const abajo = screen.getByRole('region', { name: 'Qué se ve' });
     expect(within(abajo).queryByRole('button', { name: 'Grabar' })).not.toBeInTheDocument();
   });
 
@@ -100,11 +130,13 @@ describe('Componer en una pantalla estrecha', () => {
    * ha podido conservar, y está dicho en
    * [adr/0056](../../../docs/adr/0056-grabar-es-un-papel-de-la-toma.md).
    */
-  it('grabar sin escribir es un papel de la toma', () => {
+  it('grabar sin escribir es un papel de la toma', async () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
 
-    expect(screen.getByRole('button', { name: 'Solo grabar' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Solo grabar' }, LO_DIFERIDO),
+    ).toBeInTheDocument();
   });
 
   /**
@@ -171,6 +203,7 @@ describe('Las areas del banco', () => {
   // otro se apaga mientras el panel lo tapa —más abajo se comprueba—, así que no
   // hay dos juegos vivos a la vez.
   it('sin tonalidad, la barra de estrecho ofrece cuatro con las que empezar', () => {
+    useBancoStore.getState().actions.espacio('escribir');
     render(<ComposeScreen />);
 
     expect(screen.getAllByRole('group', { name: 'Tonalidades para empezar' })).toHaveLength(2);
@@ -187,23 +220,86 @@ describe('Las areas del banco', () => {
   });
 
   /**
-   * **Por donde se entra, sin nada guardado: escribiendo, con solo la canción.**
-   * Se entraba por tocando, y lo que se apuntaba lo decidía el reconocedor de
-   * acordes, que con una guitarra de verdad duda: la primera canción de alguien
-   * no puede empezar por un acorde que no tocó (adr/0109). Lo primero que se lee
-   * es qué hacer: la canción está en blanco y se pulsa un acorde.
+   * **Por donde se entra, sin nada guardado: tocando, sin elegir nada.**
+   * Se entraba escribiendo (adr/0109), y escribir pide saber qué es una
+   * tonalidad: quien no sabe música se quedaba en la puerta. Ahora lo primero es
+   * el botón de tocar, y la tonalidad sale de lo tocado (adr/0190).
    */
-  it('se entra por escribir, con solo la cancion abierta', () => {
+  it('se entra tocando, sin tonalidad y sin rueda', () => {
     localStorage.clear();
     useBancoStore.setState({ espacio: DEFAULT_BANCO.espacio, repartos: DEFAULT_BANCO.repartos });
-    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
 
     render(<ComposeScreen />);
 
-    expect(screen.getByLabelText('Arreglo')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Tocando' })).not.toBeInTheDocument();
-    // El acorde, plegado a su tira: se abre con un clic.
-    expect(selectReparto(useBancoStore.getState()).plegadas).toContain('derecha');
+    const tocando = screen.getByRole('region', { name: 'Tocando' });
+    expect(within(tocando).getByRole('button', { name: /^Tocar$/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Empieza eligiendo la tonalidad/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Arreglo' })).not.toBeInTheDocument();
+    expect(selectReparto(useBancoStore.getState()).plegadas).toEqual([
+      'izquierda',
+      'derecha',
+      'camino',
+    ]);
+  });
+
+  /**
+   * **Con la canción en blanco, lo que aún no sirve espera** (adr/0191): Ideas y
+   * Ensayar, y el mástil, las canciones y las sesiones del raíl. Escondidos y no
+   * quitados, para que al llegar la canción guardada no se mueva nada; y vuelven
+   * en cuanto hay un acorde. La prueba de sonido sale sobre «Tocar».
+   */
+  it('con la cancion en blanco, Ideas, Ensayar y los editores esperan', () => {
+    render(<ComposeScreen />);
+
+    const espacio = (nombre: string) =>
+      within(document.querySelector('[data-tour="componer-espacios"]') as HTMLElement).getByRole(
+        'button',
+        { name: nombre },
+      );
+    expect(espacio('Ideas')).toHaveClass('invisible');
+    expect(espacio('Ensayar')).toHaveClass('invisible');
+    // Y lo marca para el recorrido, que entonces señala la fila entera.
+    const marca = () => document.querySelector('[data-tour="componer-ideas"]')!;
+    expect(marca()).toHaveAttribute('data-escondido');
+    expect(espacio('Escribir')).not.toHaveClass('invisible');
+    const rail = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    expect(within(rail).getByRole('button', { name: 'Mástil' }).parentElement).toHaveClass(
+      'invisible',
+    );
+    expect(screen.getByRole('button', { name: 'Probar el sonido' })).toBeInTheDocument();
+
+    act(() => {
+      const acciones = useArrangementStore.getState().actions;
+      acciones.addBlock(acciones.addPart('Estrofa'), 'I', 4, null);
+    });
+
+    expect(espacio('Ideas')).not.toHaveClass('invisible');
+    expect(espacio('Ensayar')).not.toHaveClass('invisible');
+    expect(marca()).not.toHaveAttribute('data-escondido');
+    expect(within(rail).getByRole('button', { name: 'Mástil' }).parentElement).not.toHaveClass(
+      'invisible',
+    );
+  });
+
+  // Fuera de Tocando, los editores se ven: es donde se usan.
+  it('escribiendo, los editores se ven aunque la cancion este en blanco', () => {
+    useBancoStore.getState().actions.espacio('escribir');
+    render(<ComposeScreen />);
+
+    const rail = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    expect(within(rail).getByRole('button', { name: 'Mástil' }).parentElement).not.toHaveClass(
+      'invisible',
+    );
+  });
+
+  // Los demás espacios escriben sobre la tonalidad, y sin ella siguen diciendo
+  // por dónde empezar.
+  it('escribiendo sin tonalidad, sigue ofreciendo por donde empezar', () => {
+    useBancoStore.getState().actions.espacio('escribir');
+
+    render(<ComposeScreen />);
+
+    expect(screen.getAllByText(/Empieza eligiendo la tonalidad/).length).toBeGreaterThan(0);
   });
 
   // Tocar sigue a un clic, y con lo guardado se vuelve a donde se estaba.
@@ -235,8 +331,11 @@ describe('Las areas del banco', () => {
     expect(screen.getByLabelText('Arreglo')).toBeInTheDocument();
     expect(screen.getByLabelText('Acorde')).toBeInTheDocument();
     // La tonalidad viene plegada en este espacio: el tono se elige una vez, y
-    // su tira sigue ahí para volver a abrirla de un clic.
-    expect(screen.getByRole('button', { name: 'Desplegar Tonalidad' })).toBeInTheDocument();
+    // se vuelve a abrir de un clic desde el raíl, que dice cuál es (adr/0150).
+    expect(screen.getByRole('button', { name: 'Tonalidad, C mayor' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   /**
@@ -245,13 +344,14 @@ describe('Las areas del banco', () => {
    * dónde empezar» son la misma lista dos veces en la misma pantalla
    * ([adr/0032](../../../docs/adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
    */
-  it('a donde ir viene plegada, y su tira la devuelve', async () => {
+  it('a donde ir viene plegada, y el raíl la devuelve', async () => {
     conTonalidad();
 
     render(<ComposeScreen />);
 
-    expect(screen.queryByLabelText('A dónde ir')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Desplegar A dónde ir' }));
+    // Plegada no deja tira: ni región ni nada con su nombre fuera del raíl.
+    expect(screen.queryByRole('region', { name: 'A dónde ir' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'A dónde ir' }));
 
     expect(screen.getByLabelText('A dónde ir')).toBeInTheDocument();
   });
@@ -276,13 +376,15 @@ describe('Las areas del banco', () => {
     conTonalidad();
 
     render(<ComposeScreen />);
-    // «A dónde ir» viene plegada en este espacio, y una plegada solo enseña su
-    // tira: hay que abrirla para mirarle la cabecera.
-    await userEvent.click(screen.getByRole('button', { name: 'Desplegar A dónde ir' }));
+    // «A dónde ir» viene plegada en este espacio: hay que abrirla para mirarle
+    // la cabecera.
+    await userEvent.click(screen.getByRole('button', { name: 'A dónde ir' }));
 
     for (const nombre of ['Arreglo', 'Acorde', 'A dónde ir']) {
       expect(
-        within(screen.getByLabelText(nombre)).getByRole('heading', { name: nombre }),
+        within(screen.getByRole('region', { name: nombre })).getByRole('heading', {
+          name: nombre,
+        }),
       ).toBeInTheDocument();
     }
   });
@@ -345,12 +447,21 @@ describe('Las pestañas de una pantalla estrecha', () => {
     vi.unstubAllGlobals();
   });
 
-  it('la de «a donde ir» ensena lo suyo, y no una pantalla vacia', async () => {
+  /** Las áreas que no son la canción se eligen en «Más» (adr/0150). */
+  const elegirEnMas = (nombre: string) =>
+    fireEvent.click(
+      within(screen.getByRole('region', { hidden: true, name: 'Qué se ve' })).getByRole('button', {
+        hidden: true,
+        name: nombre,
+      }),
+    );
+
+  it('la de «a donde ir» ensena lo suyo, y no una pantalla vacia', () => {
     enEstrecho();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
 
     render(<ComposeScreen />);
-    await userEvent.click(screen.getByRole('button', { name: 'A dónde ir' }));
+    elegirEnMas('A dónde ir');
 
     const area = screen.getByLabelText('A dónde ir');
 
@@ -371,7 +482,7 @@ describe('Las pestañas de una pantalla estrecha', () => {
     useBancoStore.getState().actions.espacio('escribir');
 
     render(<ComposeScreen />);
-    await userEvent.click(screen.getByRole('button', { name: 'A dónde ir' }));
+    elegirEnMas('A dónde ir');
     // El espacio es también la pestaña de su área: no hay una «Arreglo» aparte
     // que repita lo que ya dice «Escribir».
     await userEvent.click(screen.getByRole('button', { name: 'Escribir' }));
@@ -417,7 +528,7 @@ describe('El mástil en una pantalla estrecha', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
 
-    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve abajo' });
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
     fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Mástil' }));
 
     expect(document.querySelector('[data-hoja-del-mastil]')).not.toBeNull();
@@ -437,16 +548,20 @@ describe('El mástil en una pantalla estrecha', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
 
-    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve abajo' });
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
     fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Mástil' }));
 
     const hoja = document.querySelector<HTMLElement>('[data-hoja-del-mastil]')!;
     expect(hoja).toHaveAttribute('popover', 'auto');
     expect(abrir).toHaveBeenCalled();
-    const area = await within(hoja).findByRole('region', { hidden: true, name: 'Mástil' });
+    const area = await within(hoja).findByRole(
+      'region',
+      { hidden: true, name: 'Mástil' },
+      LO_DIFERIDO,
+    );
     // Los rótulos llegan en diferido con el panel (adr/0058).
     expect(
-      await within(area).findByRole('combobox', { hidden: true, name: 'Escala' }),
+      await within(area).findByRole('combobox', { hidden: true, name: 'Escala' }, LO_DIFERIDO),
     ).toBeInTheDocument();
     expect(
       within(area).getByRole('button', { hidden: true, name: 'Cerrar Mástil' }),
@@ -469,7 +584,7 @@ describe('El mástil en una pantalla estrecha', () => {
     enEstrecho();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
-    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve abajo' });
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
     fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Mástil' }));
     const hoja = document.querySelector<HTMLElement>('[data-hoja-del-mastil]')!;
 
@@ -488,6 +603,8 @@ describe('El mástil en una pantalla estrecha', () => {
       within(hoja2).getByRole('button', { hidden: true, name: 'Cerrar Mástil' }),
     );
     expect(document.querySelector('[data-hoja-del-mastil]')).toBeNull();
+    // En un teléfono no hay raíl: el foco vuelve a «Más», que es de donde se abre.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Más' })).toHaveFocus());
   });
 
   // Lo demás de la bandeja es texto, y el texto se lee en una franja de abajo.
@@ -495,7 +612,7 @@ describe('El mástil en una pantalla estrecha', () => {
     enEstrecho();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
-    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve abajo' });
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
 
     fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Sesiones' }));
 
@@ -531,39 +648,59 @@ describe('La fila de mandos de arriba', () => {
     render(<ComposeScreen />);
     const grupo = screen.getByRole('group', { name: 'Espacio de trabajo' });
 
-    for (const nombre of ['Tocando', 'Escribir', 'Ensayar']) {
+    for (const nombre of ['Tocando', 'Escribir', 'Ideas', 'Ensayar']) {
       const boton = within(grupo).getByRole('button', { name: nombre });
       const texto = [...boton.childNodes].find((nodo) => nodo.nodeType === Node.TEXT_NODE);
       expect(texto?.textContent).toBe(nombre);
-      expect(boton.querySelector('svg')!.closest('.max-sm\\:hidden')).not.toBeNull();
+      expect(boton.querySelector('svg')!.closest('.max-md\\:hidden')).not.toBeNull();
       expect(boton).toHaveClass('max-sm:px-2');
     }
   });
 
   /**
-   * **Entre `sm` y `lg`, dos filas y nada que arrastrar**: los espacios y las
-   * pestañas arriba; el metrónomo, la tonalidad y «Más» abajo. Desplazándose, la
-   * fila se cortaba contra el título sin pista —«Componer ▌nsayar»—.
+   * **Entre `sm` y `lg`, una fila y nada que arrastrar.** Iban dos, con un salto
+   * forzado: a 700 la cabecera medía 119 px y el metrónomo quedaba solo debajo
+   * de las pestañas. Sin los iconos de los espacios por debajo de `md` cabe en
+   * una desde 640; lo mide la sonda de `arrancar`, aquí que el salto no vuelva.
    */
-  it('entre sm y lg la fila se parte en dos, y en un telefono se desplaza', () => {
+  it('entre sm y lg va en una fila, y en un telefono se desplaza', () => {
     enEstrecho();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     const { container } = render(<ComposeScreen />);
-    const fila = screen
-      .getByRole('button', { name: 'Más' })
-      .closest<HTMLElement>('.hay-mas-al-lado')!;
+    const fila = container.querySelector<HTMLElement>('.hay-mas-al-lado')!;
 
     expect(fila).toHaveClass('max-sm:overflow-x-auto', 'sm:max-lg:flex-wrap');
     expect(fila).not.toHaveClass('max-lg:overflow-x-auto');
-    const salto = container.querySelector('[data-salto]')!;
-    expect(salto).toHaveClass('hidden', 'basis-full', 'sm:max-lg:block');
-    // El salto va entre las pestañas y el metrónomo, y la raya de en medio
-    // sobra donde ya separa la fila.
-    expect(salto.previousElementSibling).toBe(
-      screen.getByRole('group', { name: 'Espacio de trabajo' }),
-    );
-    expect(salto.nextElementSibling).toHaveAttribute('data-separador');
-    expect(salto.nextElementSibling).toHaveClass('sm:max-lg:hidden');
+    expect(container.querySelector('[data-salto]')).toBeNull();
+    // La raya entre los espacios y el metrónomo, en todos los anchos.
+    const espacios = screen.getByRole('group', { name: 'Espacio de trabajo' });
+    expect(espacios.nextElementSibling).toHaveAttribute('data-separador');
+    expect(espacios.nextElementSibling!.className).not.toMatch(/hidden/);
+  });
+
+  /**
+   * **«Más», quieto y a la vista, y la tonalidad dentro.** Iban los dos fuera
+   * de la tira que se desplaza, y la pastilla de la tonalidad se comía el sitio
+   * de las pestañas: a 390 «Escribir» salía cortada (adr/0150). Lo que mide
+   * cuánto se ve es la sonda de `arrancar`; aquí, que «Más» no vuelva a la tira
+   * y que la tonalidad no vuelva a la fila.
+   */
+  it('en un telefono, «Más» va fuera de la tira, y la tonalidad dentro de «Más»', () => {
+    enEstrecho();
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    const { container } = render(<ComposeScreen />);
+    const tira = container.querySelector<HTMLElement>('.hay-mas-al-lado')!;
+    const mas = screen.getByRole('button', { name: 'Más' });
+    const panel = document.getElementById(mas.getAttribute('popovertarget')!)!;
+
+    expect(tira).not.toContainElement(mas);
+    expect(mas.parentElement).toHaveClass('shrink-0');
+    expect(within(tira).queryByRole('button', { name: /C mayor/ })).not.toBeInTheDocument();
+    expect(
+      within(panel).getByRole('button', { hidden: true, name: 'Tonalidad: C mayor' }),
+    ).toBeInTheDocument();
+    // Y deja sitio a la sombra del borde al traer una pestaña a la vista.
+    expect(tira).toHaveClass('max-sm:scroll-px-8');
   });
 
   /**
@@ -574,6 +711,7 @@ describe('La fila de mandos de arriba', () => {
    */
   it('lo inerte detras de la rueda va atenuado con una clase que no cambia', () => {
     enEstrecho();
+    useBancoStore.getState().actions.espacio('escribir');
     const { container } = render(<ComposeScreen />);
 
     const inertes = container.querySelectorAll('[inert]');
@@ -641,10 +779,22 @@ describe('Mientras la rueda tapa la pantalla', () => {
 
   it('lo de debajo queda apagado', () => {
     enEstrecho();
+    useBancoStore.getState().actions.espacio('escribir');
 
     const { container } = render(<ComposeScreen />);
 
     expect(container.querySelectorAll('[inert]').length).toBeGreaterThan(0);
+  });
+
+  // Tocando, la barra no se abre sola: taparía el botón de tocar, que es lo que
+  // hay que hacer, y la tonalidad saldrá de lo tocado (adr/0190).
+  it('tocando sin tonalidad, la barra no tapa la toma', () => {
+    enEstrecho();
+
+    const { container } = render(<ComposeScreen />);
+
+    expect(container.querySelector('[inert]')).toBeNull();
+    expect(container.querySelector('.lg\\:hidden details')).not.toHaveAttribute('open');
   });
 
   it('y revive en cuanto hay tonalidad, que es cuando la barra se pliega', () => {
@@ -708,10 +858,20 @@ describe('Repartir el banco', () => {
 describe('La tonalidad que se está usando', () => {
   it('sin elegir se dice, y se dice qué hacer', () => {
     useSessionStore.getState().actions.reset();
+    useBancoStore.getState().actions.espacio('escribir');
 
     render(<ComposeScreen />);
 
     expect(screen.getByText('sin elegir')).toBeInTheDocument();
+    expect(screen.getAllByText(/Empieza eligiendo la tonalidad/).length).toBeGreaterThan(0);
+  });
+
+  it('tocando, se dice de dónde va a salir', () => {
+    useSessionStore.getState().actions.reset();
+
+    render(<ComposeScreen />);
+
+    expect(screen.getByText('la saco de lo que toques')).toBeInTheDocument();
     expect(screen.getByText(/Pulsa una tonalidad para empezar/)).toBeInTheDocument();
   });
 
@@ -727,6 +887,7 @@ describe('La tonalidad que se está usando', () => {
    */
   it('la tonalidad se abre sin elegir y se quita al elegir', () => {
     useSessionStore.getState().actions.reset();
+    useBancoStore.getState().actions.espacio('escribir');
     const { container, rerender } = render(<ComposeScreen />);
 
     expect(container.querySelector('details')).toHaveAttribute('open');
@@ -734,8 +895,8 @@ describe('La tonalidad que se está usando', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     rerender(<ComposeScreen />);
 
-    // Elegida, la barra de estrecho se va: su sitio es una pastilla de la fila
-    // de arriba, y la columna de la rueda en el banco.
+    // Elegida, la barra de estrecho se va: se cambia desde «Más» en un
+    // teléfono, y desde la columna de la rueda en el banco.
     expect(container.querySelector('details')).toBeNull();
   });
 
@@ -774,6 +935,9 @@ describe('El area de abajo', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar Sesiones' }));
 
     expect(screen.queryByLabelText('Sesiones')).not.toBeInTheDocument();
+    // El botón pulsado se ha ido con el área: el foco vuelve a donde se reabre,
+    // y no al principio de la página.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sesiones' })).toHaveFocus());
   });
 
   // Qué editor había abierto es reparto, y el reparto se recuerda.
@@ -806,13 +970,12 @@ describe('el aviso de lo ganado', () => {
     render(<ComposeScreen />);
 
     const editor = screen.getByRole('region', { name: 'Mástil' });
-    const barra = screen.getByRole('region', { name: 'Qué se ve abajo' });
     // El ancla es la caja `relative` desde la que sale el aviso: tiene que
-    // contener a los dos, o volverá a caer dentro del editor.
-    const ancla = barra.closest('.relative');
+    // contener al editor y quedar por encima de él, o volverá a caer dentro.
+    const ancla = editor.parentElement!;
 
-    expect(ancla).not.toBeNull();
-    expect(ancla!.contains(editor)).toBe(true);
+    expect(ancla).toHaveClass('relative');
+    expect(ancla.firstElementChild).not.toBe(editor);
   });
 });
 
@@ -884,25 +1047,33 @@ describe('Los otros dos divisores, y devolverlo todo', () => {
     divisor.focus();
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
 
-    // «Restablecer paneles» y no «Reordenar»: no ordena nada, devuelve el de
-    // fábrica, y el nombre tiene que decir lo que se pierde.
-    await userEvent.click(screen.getByRole('button', { name: 'Restablecer paneles' }));
+    // «Áreas como venían» y no «Reordenar»: no ordena nada, devuelve el de
+    // fábrica, y el nombre tiene que decir lo que se pierde. Vive en «Más»: es
+    // una salida de emergencia y no un mando de cada día (adr/0150).
+    const mas = screen.getByRole('button', { name: 'Más' });
+    const panel = document.getElementById(mas.getAttribute('popovertarget')!)!;
+    await userEvent.click(
+      within(panel).getByRole('button', { hidden: true, name: 'Áreas como venían' }),
+    );
 
     expect(selectReparto(useBancoStore.getState()).derecha).toBe(
       REPARTOS_DE_FABRICA.escribir.derecha,
     );
   });
 
-  // La tira de un área plegada la devuelve, y la cabecera la vuelve a plegar.
-  it('la tonalidad se pliega y se despliega desde su tira', async () => {
+  // El raíl la devuelve, y la cabecera la vuelve a plegar.
+  it('la tonalidad se despliega desde el raíl y se pliega desde su cabecera', async () => {
     enEscribir();
     render(<ComposeScreen />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Desplegar Tonalidad' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tonalidad, C mayor' }));
     expect(selectReparto(useBancoStore.getState()).plegadas).not.toContain('izquierda');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Plegar Tonalidad' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar Tonalidad' }));
     expect(selectReparto(useBancoStore.getState()).plegadas).toContain('izquierda');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Tonalidad, C mayor' })).toHaveFocus(),
+    );
   });
 
   // Y el acorde igual, que es la otra que se pliega desde su cabecera.
@@ -910,9 +1081,10 @@ describe('Los otros dos divisores, y devolverlo todo', () => {
     enEscribir();
     render(<ComposeScreen />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Plegar Acorde' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar Acorde' }));
 
     expect(selectReparto(useBancoStore.getState()).plegadas).toContain('derecha');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Acorde' })).toHaveFocus());
   });
 });
 
@@ -928,9 +1100,9 @@ describe('Poner un acorde en la cancion desde fuera del lienzo', () => {
     useBancoStore.getState().actions.espacio('escribir');
     useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
     render(<ComposeScreen />);
-    await userEvent.click(screen.getByRole('button', { name: 'Desplegar A dónde ir' }));
+    await userEvent.click(screen.getByRole('button', { name: 'A dónde ir' }));
 
-    const panel = within(screen.getByLabelText('A dónde ir'));
+    const panel = within(screen.getByRole('region', { name: 'A dónde ir' }));
     await userEvent.click(panel.getByRole('button', { name: /^C, I\./ }));
 
     const partes = useArrangementStore.getState().arrangement.parts;
@@ -949,7 +1121,9 @@ describe('El espacio de ensayar', () => {
     // El área central se llama como el espacio: es lo único que dice en qué
     // estás, y las tres son la misma canción vista de otra manera.
     expect(screen.getByLabelText('Ensayo')).toBeInTheDocument();
-    expect(screen.getByText(/Tócala contra el metrónomo/)).toBeInTheDocument();
+    // Y sin línea que lo repita al lado del título: lo dice la pestaña marcada
+    // (adr/0150).
+    expect(screen.queryByText(/Tócala contra el metrónomo/)).not.toBeInTheDocument();
   });
 
   // Y en estrecho, su pestaña también se llama así.
@@ -963,11 +1137,17 @@ describe('El espacio de ensayar', () => {
     useBancoStore.getState().actions.espacio('ensayar');
 
     render(<ComposeScreen />);
-    await userEvent.click(screen.getByRole('button', { name: 'Acorde' }));
+    // Las áreas que no son la canción se eligen en «Más» (adr/0150).
+    fireEvent.click(
+      within(screen.getByRole('region', { hidden: true, name: 'Qué se ve' })).getByRole('button', {
+        hidden: true,
+        name: 'Acorde',
+      }),
+    );
 
     // Sin banco, el área del acorde va sin cabecera: en un teléfono la pestaña
     // ya dice cuál es, y una cabecera más es un renglón menos de contenido.
-    expect(screen.queryByRole('button', { name: 'Plegar Acorde' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cerrar Acorde' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Acorde')).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -986,13 +1166,27 @@ describe('Lo que llega en diferido', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
   }
 
-  it('el lienzo llega al pasar a escribir, y mientras tanto lo dice', async () => {
+  /**
+   * **La toma va en el paquete de entrada**, porque se entra tocando
+   * (adr/0190): en diferido, quien llega vería la pantalla vacía, «Abriendo
+   * tocando…» y la toma, tres pantallas seguidas.
+   */
+  it('la toma se pinta a la primera, sin esperar a nada', () => {
+    render(<ComposeScreen />);
+
+    expect(screen.getByRole('button', { name: /^Tocar$/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Abriendo/)).not.toBeInTheDocument();
+  });
+
+  it('el lienzo llega al pasar a escribir', async () => {
     conTonalidad();
     render(<ComposeScreen />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Escribir' }));
 
-    expect(await screen.findByRole('button', { name: 'Escuchar la canción' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Escuchar la canción' }, LO_DIFERIDO),
+    ).toBeInTheDocument();
   });
 
   it('el ensayo tambien', async () => {
@@ -1001,21 +1195,26 @@ describe('Lo que llega en diferido', () => {
     useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
     render(<ComposeScreen />);
 
-    expect(await screen.findByText('Todavía no hay nada que ensayar')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Todavía no hay nada que ensayar', undefined, LO_DIFERIDO),
+    ).toBeInTheDocument();
   });
 
   it('y cada panel de abajo, con sus rotulos si los tiene', async () => {
     conTonalidad();
     render(<ComposeScreen />);
 
-    for (const nombre of ['Mástil', 'Salidas', 'Canciones', 'Sesiones']) {
+    for (const nombre of ['Mástil', 'Canciones', 'Sesiones']) {
       await userEvent.click(
-        within(screen.getByRole('region', { name: 'Qué se ve abajo' })).getByRole('button', {
+        within(screen.getByRole('region', { name: 'Qué se ve' })).getByRole('button', {
           name: nombre,
         }),
       );
       const area = screen.getByRole('region', { name: nombre });
-      await waitFor(() => expect(within(area).queryByRole('status')).not.toBeInTheDocument());
+      await waitFor(
+        () => expect(within(area).queryByRole('status')).not.toBeInTheDocument(),
+        LO_DIFERIDO,
+      );
     }
   });
 
@@ -1026,7 +1225,7 @@ describe('Lo que llega en diferido', () => {
     conTonalidad();
     render(<ComposeScreen />);
     const espacios = screen.getByRole('group', { name: 'Espacio de trabajo' });
-    const abajo = screen.getByRole('region', { name: 'Qué se ve abajo' }).firstElementChild!;
+    const abajo = screen.getByRole('region', { name: 'Qué se ve' }).lastElementChild!;
 
     fireEvent.pointerOver(espacios);
     fireEvent.focus(espacios);
@@ -1037,8 +1236,8 @@ describe('Lo que llega en diferido', () => {
   });
 
   /**
-   * Y en reposo se piden el lienzo y el ensayo, que son a donde se pasa desde
-   * aquí. Con `requestIdleCallback` donde lo hay, y con un plazo donde no.
+   * Y en reposo se piden el lienzo y el ensayo, que son a donde se pasa desde la
+   * toma. Con `requestIdleCallback` donde lo hay, y con un plazo donde no.
    */
   it('en reposo se piden el lienzo y el ensayo', () => {
     const pedir = vi.fn((traer: () => void) => {
@@ -1095,7 +1294,7 @@ describe('Repartir sin arrastrar', () => {
   it('en su tope, el boton se apaga', async () => {
     enEscribir();
     render(<ComposeScreen />);
-    await userEvent.click(screen.getByRole('button', { name: 'Desplegar Tonalidad' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tonalidad, C mayor' }));
     act(() => useBancoStore.getState().actions.mover('izquierda', 0));
 
     expect(screen.getByRole('button', { name: 'Estrechar Tonalidad' })).toBeDisabled();
@@ -1116,32 +1315,53 @@ describe('Repartir sin arrastrar', () => {
   });
 
   /**
-   * Arrastrando, el reparto se mueve en memoria y se guarda al soltar: guardar
-   * en cada movimiento era leer y escribir las preferencias sesenta veces por
-   * segundo.
+   * **Arrastrando no se repinta componer.** Cada movimiento iba al almacén, y
+   * la pantalla entera lee el reparto: sesenta repintados por segundo para mover
+   * una raya. Ahora se mueve la variable CSS de la caja, y el almacén —y lo
+   * guardado— se enteran al soltar.
    */
-  it('arrastrando un divisor se guarda al soltar, no en cada movimiento', () => {
+  it('arrastrando un divisor se mueve su variable, y el reparto cambia al soltar', () => {
     enEscribir();
     act(() => useBancoStore.getState().actions.abrirAbajo('sesiones'));
     act(() => useBancoStore.getState().actions.plegar('izquierda'));
-    render(<ComposeScreen />);
+    const { container } = render(<ComposeScreen />);
+    const caja = container.firstElementChild as HTMLElement;
 
-    for (const nombre of ['Ancho de la tonalidad', 'Ancho del acorde', 'Alto de Sesiones']) {
+    for (const [nombre, variable] of [
+      ['Ancho de la tonalidad', '--banco-izquierda'],
+      ['Ancho del acorde', '--banco-derecha'],
+      ['Alto de Sesiones', '--banco-alto'],
+    ] as const) {
       const divisor = screen.getByRole('separator', { name: nombre });
       Object.assign(divisor, { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn() });
+      const repartoAntes = selectReparto(useBancoStore.getState());
       const guardadoAntes = JSON.stringify(loadPreferences().banco);
+      const medidaAntes = caja.style.getPropertyValue(variable);
 
       fireEvent.pointerDown(divisor, { clientX: 100, clientY: 100, pointerId: 1 });
       fireEvent.pointerMove(divisor, { clientX: 132, clientY: 132, pointerId: 1 });
+      expect(selectReparto(useBancoStore.getState())).toBe(repartoAntes);
       expect(JSON.stringify(loadPreferences().banco)).toBe(guardadoAntes);
+      const arrastrada = caja.style.getPropertyValue(variable);
+      expect(arrastrada).not.toBe(medidaAntes);
 
       fireEvent.pointerUp(divisor, { clientX: 132, clientY: 132, pointerId: 1 });
       expect(JSON.stringify(loadPreferences().banco)).not.toBe(guardadoAntes);
+      // Lo que queda escrito es lo mismo que se veía al soltar.
+      expect(caja.style.getPropertyValue(variable)).toBe(arrastrada);
     }
   });
 });
 
 describe('Componer en un telefono', () => {
+  /**
+   * El panel de la rueda del teléfono. Por su atributo y no por su papel: es un
+   * `popover` cerrado, y un elemento escondido se queda sin nombre accesible
+   * —así lo dice la especificación—, así que buscarlo por nombre no lo encuentra.
+   */
+  const laRuedaDelTelefono = () =>
+    document.querySelector<HTMLElement>('[role="region"][aria-label="Cambiar la tonalidad"]');
+
   function enEstrecho() {
     vi.stubGlobal(
       'matchMedia',
@@ -1156,16 +1376,19 @@ describe('Componer en un telefono', () => {
   /**
    * Los espacios son también las pestañas: la fila aparte repetía el espacio
    * elegido con otro nombre, y costaba unos cincuenta píxeles antes de la
-   * canción.
+   * canción. Y las otras dos áreas no van en la fila, sino en «Más»: ahí
+   * tapaban la pestaña marcada (adr/0150).
    */
   it('no hay fila de pestanas aparte: los espacios la hacen', async () => {
     enEstrecho();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
 
-    expect(screen.queryByRole('group', { name: 'Qué se ve' })).not.toBeInTheDocument();
     const espacios = within(screen.getByRole('group', { name: 'Espacio de trabajo' }));
-    await userEvent.click(espacios.getByRole('button', { name: 'Acorde' }));
+    expect(espacios.queryByRole('button', { name: 'Acorde' })).not.toBeInTheDocument();
+    expect(espacios.queryByRole('button', { name: 'A dónde ir' })).not.toBeInTheDocument();
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Acorde' }));
 
     // Con otra pestaña delante, el espacio no sale marcado: no es lo que se ve.
     expect(espacios.getByRole('button', { name: 'Tocando' })).toHaveAttribute(
@@ -1182,31 +1405,66 @@ describe('Componer en un telefono', () => {
   /**
    * **El marco, en una fila.** Eran la cabecera de dos filas, la línea de la
    * tonalidad y la bandeja de abajo: 365 píxeles de 844 antes de la canción.
-   * Ahora la tonalidad elegida y la bandeja son dos pastillas de la fila de
-   * arriba, y lo que abren flota en un `popover` que la fila no recorta.
+   * Ahora es una sola pastilla de la fila de arriba, «Más», y lo que abre flota
+   * en un `popover` que la fila no recorta (adr/0150).
    */
-  it('con tonalidad, ni linea de tonalidad ni bandeja: dos pastillas en la fila', () => {
+  it('con tonalidad, ni linea de tonalidad ni bandeja: «Más» en la fila', () => {
     enEstrecho();
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    // En Escribir: la toma pliega sus opciones en un `<details>` propio, que no
+    // es del marco (adr/0191).
+    useBancoStore.getState().actions.espacio('escribir');
     const { container } = render(<ComposeScreen />);
 
     expect(container.querySelector('details')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Qué se ve abajo' })).not.toBeInTheDocument();
 
     const fila = container.querySelector('h1')!.parentElement!;
-    const tonalidad = within(fila).getByRole('button', { name: /Do mayor|C mayor/ });
+    expect(within(fila).queryByRole('button', { name: /C mayor/ })).not.toBeInTheDocument();
     const mas = within(fila).getByRole('button', { name: 'Más' });
-    expect(document.getElementById(tonalidad.getAttribute('popovertarget')!)).toHaveAttribute(
-      'popover',
-    );
     expect(document.getElementById(mas.getAttribute('popovertarget')!)).toContainElement(
-      screen.getByRole('region', { hidden: true, name: 'Qué se ve abajo' }),
+      screen.getByRole('region', { hidden: true, name: 'Qué se ve' }),
     );
-    // Sin la línea, que en un teléfono eran cuatro letras y unos puntos: la
-    // esconde la clase, que es lo que el servidor sabe pintar sin saber el ancho.
-    expect(fila.querySelector(':scope > p')).toHaveClass('max-lg:hidden');
-    // Y sin «Restablecer paneles», que es del banco.
-    expect(screen.queryByRole('button', { name: 'Restablecer paneles' })).not.toBeInTheDocument();
+    expect(laRuedaDelTelefono()).toHaveAttribute('popover', 'auto');
+    // Sin la línea, que repetía lo que dice la pestaña marcada.
+    expect(fila.querySelector(':scope > p')).toBeNull();
+    // Y sin «Áreas como venían», que es del banco.
+    expect(screen.queryByRole('button', { name: 'Áreas como venían' })).not.toBeInTheDocument();
+  });
+
+  // La tonalidad se cambia desde «Más»: cierra la lista y abre la rueda.
+  it('la tonalidad de «Más» cierra la lista y abre la rueda', () => {
+    enEstrecho();
+    const abrir = vi.fn();
+    const cerrar = vi.fn();
+    HTMLElement.prototype.showPopover = abrir;
+    HTMLElement.prototype.hidePopover = cerrar;
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    render(<ComposeScreen />);
+
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    fireEvent.click(
+      within(lista).getByRole('button', { hidden: true, name: 'Tonalidad: C mayor' }),
+    );
+
+    expect(cerrar).toHaveBeenCalled();
+    expect(abrir.mock.contexts).toContain(laRuedaDelTelefono());
+    delete (HTMLElement.prototype as Partial<HTMLElement>).showPopover;
+    delete (HTMLElement.prototype as Partial<HTMLElement>).hidePopover;
+  });
+
+  // Y sin la API, no revienta: la rueda se queda sin abrir, que es lo que haría
+  // un navegador de antes de 2024.
+  it('y sin la API de popover, la tonalidad de «Más» no revienta', () => {
+    enEstrecho();
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    render(<ComposeScreen />);
+
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    fireEvent.click(
+      within(lista).getByRole('button', { hidden: true, name: 'Tonalidad: C mayor' }),
+    );
+
+    expect(laRuedaDelTelefono()).toBeInTheDocument();
   });
 
   it('elegir en «Mas» abre lo elegido abajo y cierra el panel', async () => {
@@ -1216,8 +1474,8 @@ describe('Componer en un telefono', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
 
-    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve abajo' });
-    fireEvent.pointerOver(lista.firstElementChild!);
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    fireEvent.pointerOver(lista.lastElementChild!);
     fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Sesiones' }));
 
     expect(screen.getByRole('region', { name: 'Sesiones' })).toBeInTheDocument();
@@ -1237,9 +1495,11 @@ describe('Componer en un telefono', () => {
     const fila = container.querySelector('h1')!.parentElement!;
     const fuera = within(fila).getByRole('button', { name: 'Tocando' });
 
-    for (const nombre of ['Más', /Do mayor|C mayor/] as const) {
-      const boton = within(fila).getByRole('button', { name: nombre });
-      const panel = document.getElementById(boton.getAttribute('popovertarget')!)!;
+    const mas = within(fila).getByRole('button', { name: 'Más' });
+    for (const panel of [
+      document.getElementById(mas.getAttribute('popovertarget')!)!,
+      laRuedaDelTelefono()!,
+    ]) {
       const cerrar = vi.fn();
       Object.assign(panel, { hidePopover: cerrar });
 
@@ -1259,12 +1519,12 @@ describe('Componer en un telefono', () => {
     Element.prototype.scrollIntoView = traido;
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
-    const mas = screen.getByRole('button', { name: 'Más' });
-    const tira = mas.closest<HTMLElement>('.hay-mas-al-lado')!;
+    const ensayar = screen.getByRole('button', { name: 'Ensayar' });
+    const tira = ensayar.closest<HTMLElement>('.hay-mas-al-lado')!;
     Object.defineProperty(tira, 'scrollWidth', { value: 900, configurable: true });
     Object.defineProperty(tira, 'clientWidth', { value: 390, configurable: true });
 
-    fireEvent.focus(mas);
+    fireEvent.focus(ensayar);
 
     expect(traido).toHaveBeenCalledWith({ inline: 'nearest', block: 'nearest' });
   });
@@ -1276,6 +1536,7 @@ describe('Componer en un telefono', () => {
    */
   it('sin tonalidad, lo que se ve no se centra en vertical por debajo de lg', () => {
     enEstrecho();
+    useBancoStore.getState().actions.espacio('escribir');
     render(<ComposeScreen />);
 
     const vacio = screen
@@ -1292,7 +1553,7 @@ describe('Componer en un telefono', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     render(<ComposeScreen />);
 
-    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve abajo' });
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
     fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Canciones' }));
 
     expect(screen.getByRole('region', { name: 'Canciones' })).toBeInTheDocument();
@@ -1304,8 +1565,29 @@ describe('Componer en un telefono', () => {
     useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
     const { container } = render(<ComposeScreen />);
 
-    // Una delante de las pestañas, y otra entre los espacios y el metrónomo.
-    expect(container.querySelectorAll('[data-separador]')).toHaveLength(2);
+    // Una sola: la que separaba las pestañas de «A dónde ir» y «Acorde» se fue
+    // con ellas a «Más».
+    expect(container.querySelectorAll('[data-separador]')).toHaveLength(1);
+  });
+
+  /**
+   * **El espacio elegido se trae a la vista al cambiar**, cuando la tira se
+   * desplaza: con «Ensayar» puesto la pestaña marcada salía a medias contra el
+   * borde. Sin desplazamiento no se toca nada, que movería la página.
+   */
+  it('el espacio elegido se trae a la vista si la tira se desplaza', async () => {
+    enEstrecho();
+    const traido = vi.fn();
+    Element.prototype.scrollIntoView = traido;
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    render(<ComposeScreen />);
+    expect(traido).not.toHaveBeenCalled();
+
+    const ancho = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+    await userEvent.click(screen.getByRole('button', { name: 'Ensayar' }));
+
+    expect(traido.mock.contexts).toContain(screen.getByRole('button', { name: 'Ensayar' }));
+    ancho.mockRestore();
   });
 
   /**
@@ -1415,5 +1697,267 @@ describe('Lo que se quita al cambiar de modo', () => {
 
     expect(screen.queryByText(/se ha quitado/)).not.toBeInTheDocument();
     expect(container.querySelector('p[aria-live="polite"]:empty')).not.toBeNull();
+  });
+});
+
+/**
+ * La tonalidad elegida, **también en el banco cuando su columna está plegada**,
+ * que es como viene Escribir: no había ningún sitio donde leerla. La dice el
+ * raíl, en el botón que abre su columna (adr/0150).
+ */
+describe('La tonalidad en el raíl del banco', () => {
+  beforeEach(() => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('A'), mode: 'minor' });
+    useBancoStore.getState().actions.espacio('escribir');
+  });
+
+  it('se lee en el botón que abre su columna, que lleva su atajo', () => {
+    render(<ComposeScreen />);
+
+    const boton = within(screen.getByRole('region', { name: 'Qué se ve' })).getByRole('button', {
+      name: 'Tonalidad, A menor',
+    });
+    expect(boton).toHaveTextContent('A menor');
+    expect(boton).toHaveAttribute('title', 'Tonalidad, A menor · [');
+  });
+
+  it('sin tonalidad, el botón se llama como el área', () => {
+    useSessionStore.getState().actions.reset();
+    render(<ComposeScreen />);
+
+    const rail = within(screen.getByRole('region', { name: 'Qué se ve' }));
+    expect(rail.getByRole('button', { name: 'Tonalidad' })).toBeInTheDocument();
+    // Y sin tonalidad no hay acorde ni camino que abrir.
+    expect(rail.queryByRole('button', { name: 'Acorde' })).not.toBeInTheDocument();
+  });
+
+  // Lo que el raíl abre se cierra desde el raíl o desde su cabecera, y el
+  // botón dice si está abierto.
+  it('el acorde y «a dónde ir» se abren y se cierran desde el raíl o su cabecera', async () => {
+    render(<ComposeScreen />);
+    const rail = within(screen.getByRole('region', { name: 'Qué se ve' }));
+
+    // Guardado como lo dejaba la versión de antes: el acorde, abierto.
+    expect(rail.getByRole('button', { name: 'Acorde' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(rail.getByRole('button', { name: 'Acorde' }));
+    expect(screen.queryByRole('region', { name: 'Acorde' })).not.toBeInTheDocument();
+    await userEvent.click(rail.getByRole('button', { name: 'Acorde' }));
+    expect(screen.getByRole('region', { name: 'Acorde' })).toBeInTheDocument();
+
+    await userEvent.click(rail.getByRole('button', { name: 'A dónde ir' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar A dónde ir' }));
+    expect(screen.queryByRole('region', { name: 'A dónde ir' })).not.toBeInTheDocument();
+    expect(rail.getByRole('button', { name: 'A dónde ir' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  // En el banco no hay pastilla de la tonalidad en la cabecera: era el mismo
+  // dato en dos sitios.
+  it('y no hay pastilla en la cabecera', () => {
+    const { container } = render(<ComposeScreen />);
+
+    const fila = container.querySelector('h1')!.parentElement!;
+    expect(within(fila).queryByRole('button', { name: /A menor/ })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * **El arreglo solo no se nombra** (adr/0142): su franja decía «Arreglo»
+ * debajo de la pestaña «Escribir», y es como se entra. En cuanto otra área se
+ * abre, vuelve su cabecera, que es la que alinea las de al lado.
+ */
+describe('El arreglo, solo', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    useBancoStore.setState({ espacio: DEFAULT_BANCO.espacio, repartos: DEFAULT_BANCO.repartos });
+    useBancoStore.getState().actions.espacio('escribir');
+  });
+
+  it('sin otra área a la vista, su nombre es solo para quien navega por títulos', () => {
+    render(<ComposeScreen />);
+
+    const arreglo = screen.getByRole('region', { name: 'Arreglo' });
+    expect(within(arreglo).getByRole('heading', { name: 'Arreglo' })).toHaveClass('sr-only');
+  });
+
+  it('con otra abierta, vuelve su cabecera', async () => {
+    render(<ComposeScreen />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sesiones' }));
+
+    const arreglo = screen.getByRole('region', { name: 'Arreglo' });
+    expect(within(arreglo).getByRole('heading', { name: 'Arreglo' })).not.toHaveClass('sr-only');
+  });
+});
+
+/**
+ * Un solo campo para escribir un acorde por su nombre a la vista: escribiendo,
+ * el del lienzo; «A dónde ir» lleva el suyo solo donde no hay lienzo.
+ */
+describe('Un solo buscador de acordes', () => {
+  beforeEach(() => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+  });
+
+  it('escribiendo, «a donde ir» no trae el suyo', () => {
+    useBancoStore.getState().actions.espacio('escribir');
+    act(() => useBancoStore.getState().actions.plegar('camino'));
+    render(<ComposeScreen />);
+
+    const camino = screen.getByRole('region', { name: 'A dónde ir' });
+    expect(within(camino).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('tocando, donde no hay lienzo, sí', () => {
+    act(() => useBancoStore.getState().actions.plegar('camino'));
+    render(<ComposeScreen />);
+
+    const camino = screen.getByRole('region', { name: 'A dónde ir' });
+    expect(within(camino).getByLabelText('Buscar un acorde')).toBeInTheDocument();
+  });
+});
+
+/**
+ * **Ideas es el cuarto espacio** (adr/0153): una columna de lectura, sin raíl ni
+ * áreas, y «Salidas» ya no está entre lo que se abre abajo.
+ */
+describe('El espacio de ideas', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('va entre escribir y ensayar, con su atajo, y lleva su marca para el recorrido', () => {
+    render(<ComposeScreen />);
+    const grupo = screen.getByRole('group', { name: 'Espacio de trabajo' });
+
+    const nombres = within(grupo)
+      .getAllByRole('button')
+      .map((boton) => boton.getAttribute('aria-label'));
+    expect(nombres).toEqual(['Tocando', 'Escribir', 'Ideas', 'Ensayar']);
+    const ideas = within(grupo).getByRole('button', { name: 'Ideas' });
+    expect(ideas).toHaveAttribute('aria-keyshortcuts', '3');
+    expect(ideas.closest('[data-tour="componer-ideas"]')).not.toBeNull();
+  });
+
+  it('se abre sin raíl ni áreas, y salidas ya no está entre lo de abajo', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    render(<ComposeScreen />);
+    expect(
+      within(screen.getByRole('region', { name: 'Qué se ve' })).queryByRole('button', {
+        name: 'Salidas',
+      }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ideas' }));
+
+    // Con lo escrito, lo que se graba y lo que se sube (adr/0154).
+    expect(screen.getByText('Aquí van las ideas, Grabarla, Subir un audio')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Qué se ve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Escuchar la canción' })).not.toBeInTheDocument();
+  });
+
+  /**
+   * En un teléfono «Más» abre áreas, y Ideas no las pinta: lo que se pide desde
+   * ahí se ve en Escribir. Sin esto el toque cambiaba un estado invisible.
+   */
+  it('en un telefono, lo que se abre desde «Más» lleva a escribir', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })),
+    );
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    act(() => useBancoStore.getState().actions.espacio('ideas'));
+    render(<ComposeScreen />);
+
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Acorde' }));
+    expect(useBancoStore.getState().espacio).toBe('escribir');
+    expect(useBancoStore.getState().areaEnElMovil).toBe('acorde');
+
+    act(() => useBancoStore.getState().actions.espacio('ideas'));
+    fireEvent.click(within(lista).getByRole('button', { hidden: true, name: 'Canciones' }));
+    expect(useBancoStore.getState().espacio).toBe('escribir');
+    expect(selectReparto(useBancoStore.getState()).abajo).toBe('canciones');
+  });
+});
+
+/**
+ * **La canción cambiada en otra pestaña se dice.** Llega con su deshacer, y el
+ * aviso ofrece volver a la de esta pestaña.
+ */
+describe('Lo que llega de otra pestaña', () => {
+  const aviso = /se ha cambiado en otra pestaña/;
+
+  beforeEach(() => {
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    useArrangementStore.setState({
+      arrangement: { parts: [] },
+      past: [],
+      llegoDeOtraPestana: false,
+    });
+  });
+
+  // Y se deja como estaba al salir, como hace «Lo que se quita al cambiar de
+  // modo»: «durante una toma se calla» termina con el aviso puesto, y con el
+  // orden barajado el test que venía detrás encontraba dos «Vale» en pantalla.
+  afterEach(() => {
+    useArrangementStore.setState({ llegoDeOtraPestana: false });
+    useClaqueta.setState({ enLaToma: false });
+  });
+
+  it('se dice, y «Vale» lo cierra', async () => {
+    render(<ComposeScreen />);
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
+
+    act(() =>
+      useArrangementStore.getState().actions.traerDeOtraPestana({
+        parts: [
+          { id: 'p', name: 'Otra', blocks: [writtenBlock('b', 'IV', 4)], notes: [], bars: 1 },
+        ],
+      }),
+    );
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Vale' }));
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(1);
+  });
+
+  it('«Volver a la de aquí» deshace lo que llegó', async () => {
+    render(<ComposeScreen />);
+    act(() =>
+      useArrangementStore.getState().actions.traerDeOtraPestana({
+        parts: [
+          { id: 'p', name: 'Otra', blocks: [writtenBlock('b', 'IV', 4)], notes: [], bars: 1 },
+        ],
+      }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a la de aquí' }));
+
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(0);
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
+  });
+
+  it('durante una toma se calla', () => {
+    useClaqueta.getState().acciones.marcarToma(true);
+    useArrangementStore.setState({ llegoDeOtraPestana: true });
+    render(<ComposeScreen />);
+
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
+    useClaqueta.getState().acciones.marcarToma(false);
+  });
+});
+
+describe('El reto de ahora', () => {
+  it('sale encima de la canción mientras quedan retos', () => {
+    localStorage.removeItem(CLAVE_RETOS);
+    render(<ComposeScreen />);
+    expect(screen.getByRole('region', { name: 'El reto de ahora' })).toHaveTextContent(
+      'Reto 1 de 8: Afina la guitarra',
+    );
   });
 });

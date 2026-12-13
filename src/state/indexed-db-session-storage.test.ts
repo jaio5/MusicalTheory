@@ -5,10 +5,14 @@ import { IDBFactory } from 'fake-indexeddb';
 import { pitchClassFromName, writtenBlock, type Arrangement } from '@core/music';
 
 import {
-  createAlmacenDelLienzo,
+  claveDelLienzo,
+  CLAVE_SIN_CUENTA,
+  createLosLienzos,
   createSessionStorage,
   IndexedDbLienzo,
   IndexedDbSessionStorage,
+  LienzosEnIndexedDb,
+  LienzosEnMemoria,
   MemoriaDelLienzo,
   VERSION_DEL_LIENZO,
   MAX_STORED_SESSIONS,
@@ -307,9 +311,64 @@ describe('el lienzo guardado', () => {
   });
 
   it('con IndexedDB, el de verdad; sin ella, el de memoria', () => {
-    expect(createAlmacenDelLienzo()).toBeInstanceOf(IndexedDbLienzo);
+    expect(createLosLienzos()).toBeInstanceOf(LienzosEnIndexedDb);
+    expect(createLosLienzos().de('x')).toBeInstanceOf(IndexedDbLienzo);
 
     delete (globalThis as { indexedDB?: unknown }).indexedDB;
-    expect(createAlmacenDelLienzo()).toBeInstanceOf(MemoriaDelLienzo);
+    expect(createLosLienzos()).toBeInstanceOf(LienzosEnMemoria);
+    expect(createLosLienzos().de('x')).toBeInstanceOf(MemoriaDelLienzo);
+  });
+});
+
+/**
+ * Un lienzo por quien mira, para que un navegador compartido no enseñe la
+ * canción de otro. Aquí, que las claves no se pisan y que borrar una se lleva
+ * solo la suya.
+ */
+describe('los lienzos de cada cual', () => {
+  it.each([
+    ['en IndexedDB', () => new LienzosEnIndexedDb()],
+    ['en memoria', () => new LienzosEnMemoria()],
+  ])('%s: cada clave tiene el suyo, y borrar uno deja los demás', async (_, crear) => {
+    const lienzos = crear();
+    const otra: Arrangement = { parts: [{ ...CANCION.parts[0]!, id: 'otra' }] };
+    await lienzos.de('cuenta:ana').guardar(CANCION);
+    await lienzos.de(CLAVE_SIN_CUENTA).guardar(otra);
+
+    expect(await lienzos.de('cuenta:ana').leer()).toEqual(CANCION);
+    expect(await lienzos.de('cuenta:bea').leer()).toBeNull();
+
+    await lienzos.borrar('cuenta:ana');
+
+    expect(await lienzos.de('cuenta:ana').leer()).toBeNull();
+    expect(await lienzos.de(CLAVE_SIN_CUENTA).leer()).toEqual(otra);
+  });
+
+  it('sin cuenta es la clave de siempre: lo de antes de separarlos sigue ahí', async () => {
+    await escribirEnElLienzo({ version: VERSION_DEL_LIENZO, arrangement: CANCION });
+
+    expect(await claveDelLienzo(null)).toBe('actual');
+    expect(await new LienzosEnIndexedDb().de(CLAVE_SIN_CUENTA).leer()).toEqual(CANCION);
+  });
+
+  it('la de una cuenta es una huella del correo, el mismo escrito como se escriba', async () => {
+    const clave = await claveDelLienzo('Ana@Example.com ');
+
+    expect(clave).toMatch(/^cuenta:[0-9a-f]{32}$/);
+    expect(clave).not.toContain('ana');
+    expect(await claveDelLienzo('ana@example.com')).toBe(clave);
+    expect(await claveDelLienzo('bea@example.com')).not.toBe(clave);
+  });
+
+  // Fuera de https no hay `crypto.subtle`: antes que el correo en claro, nada.
+  it('sin `crypto.subtle` una cuenta no tiene clave, y sin cuenta sí', async () => {
+    const original = globalThis.crypto;
+    Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+    try {
+      expect(await claveDelLienzo('ana@example.com')).toBeNull();
+      expect(await claveDelLienzo(null)).toBe(CLAVE_SIN_CUENTA);
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', { value: original, configurable: true });
+    }
   });
 });

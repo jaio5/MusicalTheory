@@ -4,16 +4,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { can } from '@core/billing';
 import {
+  completarLeccion as completarLaLeccion,
   completeUnit,
   DAILY_GOAL_XP,
   EMPTY_PROGRESS,
+  elegirMetaDiaria,
   findUnit,
   hitQuestion,
   isGoalMet,
+  LECCIONES_POR_UNIDAD,
   missQuestion,
   practiceReview,
   startAt,
   streakAfter,
+  xpDeLaLeccion,
   type BadgeId,
   type Progress,
 } from '@core/music';
@@ -72,6 +76,20 @@ export interface Celebration {
   /** Si la meta del día se ha cerrado justo ahora. */
   readonly goalJustMet: boolean;
   readonly flawless: boolean;
+}
+
+/**
+ * Lo que cambió al terminar una lección: lo que cuenta «Lección hecha», y
+ * «Unidad cerrada» si era la tercera.
+ */
+export interface LeccionCelebrada extends Pick<
+  Celebration,
+  'streak' | 'newBadges' | 'goalJustMet'
+> {
+  /** Lo que sumó a la meta del día: su parte del XP de la unidad. */
+  readonly xp: number;
+  /** Si con ella se ha cerrado la unidad. */
+  readonly unidadCerrada: boolean;
 }
 
 /**
@@ -180,6 +198,32 @@ export function useProgress() {
     [cambiar, push],
   );
 
+  /**
+   * Apunta hecha una lección (0 Aprende, 1 Practica, 2 Úsalo) y dice lo que
+   * cambió. **Nulo si no cuenta**: repetir una ya hecha, o una que no toca, deja
+   * el avance como estaba (`completarLeccion` del dominio), y la pantalla lo dice
+   * sin cifras en vez de celebrar lo que no se ha ganado.
+   */
+  const completarLeccion = useCallback(
+    (unitId: string, leccion: number, flawless: boolean): LeccionCelebrada | null => {
+      const hoy = todayOf();
+      const current = actual.current;
+      const next = completarLaLeccion(current, unitId, leccion, hoy, { flawless });
+      if (next === current) {
+        return null;
+      }
+      cambiar(next);
+      push(next);
+      return {
+        // Si el avance cambió, la unidad existe: el dominio no apunta otra.
+        xp: xpDeLaLeccion(findUnit(unitId)!.unit, leccion),
+        unidadCerrada: leccion === LECCIONES_POR_UNIDAD - 1,
+        ...loQueCambio(current, next, hoy),
+      };
+    },
+    [cambiar, push],
+  );
+
   /** Apunta un fallo para que la pregunta vuelva en el repaso. */
   const miss = useCallback(
     (unitId: string, index: number) => {
@@ -239,6 +283,23 @@ export function useProgress() {
     [cambiar, push],
   );
 
+  /**
+   * Elige la meta de cada día: Suave, Normal o Intensa (adr/0162). Con el instante
+   * de ahora, para que al juntar dos aparatos gane la última que se dijo.
+   */
+  const chooseGoal = useCallback(
+    (meta: number) => {
+      const current = actual.current;
+      const next = elegirMetaDiaria(current, meta, new Date().toISOString());
+      if (next === current) {
+        return;
+      }
+      cambiar(next);
+      push(next);
+    },
+    [cambiar, push],
+  );
+
   const reset = useCallback(() => {
     clearProgress();
     cambiar(EMPTY_PROGRESS);
@@ -255,10 +316,12 @@ export function useProgress() {
     celebration,
     dismissCelebration: useCallback(() => setCelebration(null), []),
     complete,
+    completarLeccion,
     miss,
     hit,
     finishReview,
     chooseStart,
+    chooseGoal,
     reset,
     syncing: sincroniza,
   };

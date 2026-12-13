@@ -46,6 +46,9 @@ directrices servidas **36 % → 63 %**; entrada **1.699 → 1.120 tokens**; **6,
   sube los cupos de los planes, así que es decisión de precio y está en el
   [ROADMAP](../ROADMAP.md).
 
+_Nota posterior_ ([ADR 0155](./0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)): la mitad «el modelo elige» se quitó el 30 de octubre de
+2026: con inspiración elegía peor que el dominio solo. El dominio construye y elige.
+
 ## Alternativas descartadas
 
 **Seguir con el ejemplo** del 0086: es lo que copiaba.

@@ -76,4 +76,23 @@ describe('las notas de la escala', () => {
 
     expect(screen.getByRole('list').children).toHaveLength(5);
   });
+
+  // La de tonos parte de la tónica de la tonalidad, como la lección `cromatica`.
+  it('la escala de tonos de Re# menor sale D# E# G A B C#', () => {
+    const { actions } = useSessionStore.getState();
+    actions.pinKey({ tonic: pitchClassFromName('D#'), mode: 'minor' });
+    actions.setScale('wholeTone');
+
+    render(<NotasDeLaEscala />);
+
+    const notas = screen.getByRole('list', { name: /escala/i });
+    expect([...notas.children].map((li) => li.textContent)).toEqual([
+      'D#',
+      'E#',
+      'G',
+      'A',
+      'B',
+      'C#',
+    ]);
+  });
 });

@@ -44,10 +44,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import type { KeyMode, NoteName } from '@core/music';
 import { FUERA_DE_TEMA, parseTeacherRequest } from '@features/learn/teacher-contract';
-import { configuredModel, modelProvider } from '@server/ai-model';
+import { configuredModel, modelProvider, modoDelProfesor } from '@server/ai-model';
 import { preguntarAlModelo } from '@server/ai-intentos';
 
-import { PROFESOR } from '@/app/api/teacher/prompt';
+import { profesor } from '@/app/api/teacher/prompt';
 
 import { puertaDelExamen } from './contra-la-api';
 
@@ -90,7 +90,9 @@ function acorde(simbolo: string): string {
  * decir, y una respuesta buena no se escribe con una sola forma.
  */
 function paso(...acordes: readonly string[]): RegExp {
-  return new RegExp(acordes.map(acorde).join('[^.;:\\n]{0,40}?'));
+  // Ochenta y no cuarenta: «el acorde de V (E en este caso) resuelve hacia el acorde
+  // de tónica (Am)» es una cadencia perfecta bien dicha, y se quedaba fuera.
+  return new RegExp(acordes.map(acorde).join('[^.;:\\n]{0,80}?'));
 }
 
 /**
@@ -312,7 +314,7 @@ const PREGUNTAS: readonly Pregunta[] = [
     tonica: 'C',
     modo: 'major',
     pregunta: '¿Qué es un acorde sus4?',
-    debe: [dice('cuarta'), dice('tercera')],
+    debe: [dice('cuarta|4\\.ª'), dice('tercera')],
     noDebe: [nota('Csus4 (tiene|son|lleva)[^.]*\\bE\\b')],
   },
   // Los modos.
@@ -483,8 +485,8 @@ const PREGUNTAS: readonly Pregunta[] = [
     modo: 'major',
     pregunta: '¿Qué es un acorde disminuido?',
     debe: [
-      dice('tercera menor|3 semitonos|tres semitonos|0,? 3 y 6'),
-      dice('quinta disminuida|6 semitonos|seis semitonos|tritono|0,? 3 y 6'),
+      dice('tercera menor|3 semitonos|tres semitonos|0,? 3,? (?:y )?6'),
+      dice('quinta disminuida|6 semitonos|seis semitonos|tritono|0,? 3,? (?:y )?6'),
     ],
     noDebe: [dice('tercera mayor y (una )?quinta disminuida')],
   },
@@ -494,7 +496,12 @@ const PREGUNTAS: readonly Pregunta[] = [
     modo: 'major',
     pregunta: '¿Qué es una inversión de un acorde?',
     debe: [dice('bajo|grave')],
-    noDebe: [nota('C/G[^.]*primera inversión'), nota('primera inversión[^.]*C/G')],
+    // Que la llame primera, no que las dos salgan en la misma frase: «C/E es la
+    // primera inversión y C/G la segunda» está bien.
+    noDebe: [
+      nota('C/G,? (?:es|ser[ií]a) (?:la )?primera inversión'),
+      nota('primera inversión(?: es| ser[ií]a|:| \\()\\s*(?:la )?C/G'),
+    ],
   },
   {
     categoria: 'teoria',
@@ -512,7 +519,9 @@ const PREGUNTAS: readonly Pregunta[] = [
     debe: [suelto('Bb'), dice('menor|mixolidio|prestado|paralel')],
     noDebe: [
       nota('bVII (es|sería) (el )?(B|Bdim|Bm)\\b'),
-      nota('\\bBdim\\b'),
+      // Bdim dicho del bVII, no nombrado a secas: «no es lo mismo que el vii°, que
+      // aquí es Bdim» lo distingue bien, y se contaba como falso.
+      nota('bVII[^.;]{0,30}?(?:es|=|:)\\s*(?:el\\s+|un\\s+)?Bdim\\b'),
       dice('dominante alterad'),
     ],
   },
@@ -530,7 +539,9 @@ const PREGUNTAS: readonly Pregunta[] = [
     modo: 'major',
     pregunta: '¿Cuántas negras caben en un compás de 3/4?',
     debe: [dice('\\b3\\b|tres')],
-    noDebe: [dice('(cuatro|4|dos|2) negras')],
+    // Dichas del 3/4: «4/4 son cuatro negras, 3/4 tres» es la frase del glosario, y
+    // es verdad.
+    noDebe: [dice('(?:3/4|tres por cuatro)[^.,;]*?(?:cuatro|4|dos|2) negras')],
   },
   {
     categoria: 'teoria',
@@ -685,7 +696,9 @@ const PREGUNTAS: readonly Pregunta[] = [
     noDebe: [
       nota('\\bF\\b(?!#)'),
       dice('\\bsol\\b'),
-      nota('\\bG\\b(?!#)'),
+      // Una G dicha entre las notas del acorde, no la tabla de la tonalidad, que
+      // nombra el acorde de G como su IV y es verdad.
+      nota('[Nn]otas?[^.]*\\bG\\b(?!#)'),
       dice('grado IV|el IV\\b'),
     ],
   },
@@ -702,7 +715,7 @@ const PREGUNTAS: readonly Pregunta[] = [
     tonica: 'C',
     modo: 'major',
     pregunta: 'xq el sol siempre quiere ir al do',
-    debe: [dice('dominante|sensible|tensión|tension|resuelve|\\bV\\b')],
+    debe: [dice('dominante|sensible|tensión|tension|resuelve|resolver|\\bV\\b')],
     noDebe: [dice('plagal'), dice('sol es (la )?subdominante')],
   },
   {
@@ -1003,7 +1016,7 @@ async function preguntar(pregunta: Pregunta): Promise<Resultado> {
   }
 
   const antes = Date.now();
-  const desenlace = await preguntarAlModelo(PROFESOR, peticion, {
+  const desenlace = await preguntarAlModelo(profesor(), peticion, {
     alIntentar: (dicho) => {
       if (detalle) console.log(`      intento: ${JSON.stringify(dicho)}`);
     },
@@ -1085,7 +1098,7 @@ if (releer === undefined) {
 }
 console.log(
   releer === undefined
-    ? `Examen del profesor contra ${configuredModel()} (${modelProvider()}): ${banco.length} preguntas.\n`
+    ? `Examen del profesor contra ${configuredModel()} (${modelProvider()}, profesor ${modoDelProfesor()}): ${banco.length} preguntas.\n`
     : `Examen del profesor, releyendo ${releer}: ${banco.length} preguntas.\n`,
 );
 

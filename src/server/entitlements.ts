@@ -14,6 +14,10 @@
  * cliente: sin cuenta no hay cliente al que limitar, solo una dirección IP que se
  * cambia con el móvil en la mano. Lo que había antes —un contador por dirección y
  * en memoria— no era un límite, era un rótulo.
+ *
+ * **Y pide el correo confirmado.** Sin eso, la cuenta no era una barrera: una
+ * dirección inventada eran quince llamadas al modelo pagadas, y el registro admite
+ * cinco por minuto. Lo demás de la aplicación no lo pide.
  */
 
 import {
@@ -29,6 +33,7 @@ import {
   type Account,
   type AiFeature,
   type Capability,
+  type EstadoDelCorreo,
   type Plan,
 } from '@core/billing';
 
@@ -36,6 +41,7 @@ import { devolverGasto, reservarGasto, type Reserva, type TopeAlcanzado } from '
 import { aiUsageOf, huellaDelCorreo, spendAiRequest } from './ai-usage';
 import { configuredModel, modelProvider } from './ai-model';
 import { authAvailable, currentCookie } from './auth';
+import { mailer } from './mail';
 import { findUserById } from './users';
 
 /** Los cupos que da un plan con el modelo que hay puesto ahora mismo. */
@@ -95,8 +101,23 @@ export async function currentSession(): Promise<{ userId: string; account: Accou
       aiModel: configuredModel(),
       aiLeftToday: remaining(limits.daily, usage.today),
       aiLeftMonth: remaining(limits.monthly, usage.month),
+      correo: estadoDelCorreo(user.correoVerificado),
     },
   };
+}
+
+/**
+ * Confirmado, por confirmar o sin forma de confirmarlo aquí.
+ *
+ * El proveedor de correo se mira ahora y no al guardar, por lo mismo que en
+ * `mail/index.ts`: si mañana se configura, las cuentas que estaban «sin envío»
+ * pasan solas a «por confirmar» y pueden pedir su enlace.
+ */
+function estadoDelCorreo(verificado: boolean): EstadoDelCorreo {
+  if (verificado) {
+    return 'confirmado';
+  }
+  return mailer().sends ? 'por-confirmar' : 'sin-envio';
 }
 
 export type AiVerdict =
@@ -115,6 +136,11 @@ export type AiVerdict =
   | ({ readonly kind: 'tope-global'; readonly account: Account } & TopeAlcanzado)
   /** Sin cuenta no hay a quién contarle el gasto, así que no se sirve. */
   | { readonly kind: 'sin-cuenta' }
+  /**
+   * Con cuenta, pero sin haber confirmado el correo: una dirección inventada no
+   * gasta modelo. Con o sin forma de confirmarlo aquí lo dice `account.correo`.
+   */
+  | { readonly kind: 'sin-verificar'; readonly account: Account }
   /** El plan no incluye esto; con este otro sí. */
   | { readonly kind: 'plan'; readonly account: Account; readonly needed: Plan | null }
   /** El plan lo incluye, pero se ha gastado el cupo del mes o del día. */
@@ -148,6 +174,14 @@ export async function spendAi(
     return { kind: 'sin-cuenta' };
   }
   const { account, userId } = quien;
+
+  // **Antes del plan y de todo lo que escribe.** Que no esté confirmado no
+  // reserva gasto ni toca el cupo: no es una petición de nadie todavía. Se
+  // compara con «confirmado» y no con lo contrario, para que una cuenta que no
+  // lo dice —ausente— se quede fuera y no dentro.
+  if (account.correo !== 'confirmado') {
+    return { kind: 'sin-verificar', account };
+  }
 
   if (!can(account.plan, capability)) {
     return { kind: 'plan', account, needed: cheapestPlanWith(capability) };

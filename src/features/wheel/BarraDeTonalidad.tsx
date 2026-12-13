@@ -34,6 +34,7 @@ export function BarraDeTonalidad({
   className,
   onAbrirse,
   dePartida,
+  seDeduce = false,
   children,
 }: {
   /** El marco: quien no viva ya dentro de una caja con borde pone el suyo. */
@@ -48,6 +49,14 @@ export function BarraDeTonalidad({
   readonly onAbrirse?: (abierto: boolean) => void;
   /** La que se usa si no hay ninguna elegida: con ella, la barra no la pide. */
   readonly dePartida?: SessionKey;
+  /**
+   * Que no haga falta: se sacará de lo que se toque (adr/0190).
+   *
+   * Entonces la barra no se abre sola —taparía el botón de tocar, que es justo lo
+   * que hay que hacer— y dice de dónde va a salir. Sigue ahí para quien sí sabe
+   * cuál quiere.
+   */
+  readonly seDeduce?: boolean;
   /** Lo que acompaña a la rueda: los ajustes, o una frase que explique. */
   readonly children?: ReactNode;
 }) {
@@ -55,7 +64,7 @@ export function BarraDeTonalidad({
 
   return (
     <Disclosure
-      abierto={activeKey === null && dePartida === undefined}
+      abierto={activeKey === null && dePartida === undefined && !seDeduce}
       /*
         Flota **siempre**, y se probó a que no.
 
@@ -76,9 +85,11 @@ export function BarraDeTonalidad({
           <span className="text-brass-bright">
             {activeKey !== null
               ? keyName(activeKey.tonic, activeKey.mode)
-              : dePartida === undefined
-                ? 'sin elegir'
-                : `${keyName(dePartida.tonic, dePartida.mode)}, de partida`}
+              : dePartida !== undefined
+                ? `${keyName(dePartida.tonic, dePartida.mode)}, de partida`
+                : seDeduce
+                  ? 'la saco de lo que toques'
+                  : 'sin elegir'}
           </span>
         </>
       }

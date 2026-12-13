@@ -1,10 +1,12 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { useEnvio } from './use-envio';
 
-import { deleteAccount, signOutHere } from '@state/account';
+import { deleteAccount, signOutHere, useAccount, type DevolucionAMano } from '@state/account';
+import { olvidarElLienzoDe } from '@state/dueno-del-lienzo';
 import { Button } from '@ui/Button';
 import { TextField } from '@ui/TextField';
 import { Aviso } from '@ui/Aviso';
@@ -26,12 +28,23 @@ import { Formulario } from '@ui/Formulario';
  *
  * **Se dice qué se va con ella**, y en concreto: el avance, las canciones y el
  * plan. «Se borrarán todos tus datos» no dice nada; una lista de tres cosas sí.
+ *
+ * **Y si la devolución ha pasado a hacerse a mano** (adr/0183), no se va a la
+ * portada: se cierra la sesión aquí y `onBorradaConDeuda` lo cuenta a la pantalla,
+ * que es quien lo enseña. Con la navegación completa de siempre, el aviso se
+ * perdía con la página, y quien se iba no se enteraba de que se le debe dinero.
  */
-export function DeleteAccountForm() {
+export function DeleteAccountForm({
+  onBorradaConDeuda,
+}: {
+  readonly onBorradaConDeuda: (devolucion: DevolucionAMano) => void;
+}) {
+  const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const { error, setError, working, enviar } = useEnvio();
+  const { account } = useAccount();
 
   const puede = password !== '' && confirmacion.trim().toLowerCase() === 'borrar' && !working;
 
@@ -40,6 +53,20 @@ export function DeleteAccountForm() {
       const result = await deleteAccount(password);
       if (!result.ok) {
         setError(result.message);
+        return;
+      }
+      // La canción que esta cuenta componía en este navegador se va con ella: se
+      // guarda aquí y no en el servidor, así que borrar la fila no la alcanza, y
+      // quedaría a la vista de quien creara otra cuenta con el mismo correo.
+      if (account.email !== null) {
+        await olvidarElLienzoDe(account.email);
+      }
+      if (result.devolucionAMano !== null) {
+        // Primero el aviso y después la sesión: la cuenta ya está borrada, y si
+        // cerrar la sesión fallara, lo que se le debe tiene que haberse dicho.
+        onBorradaConDeuda(result.devolucionAMano);
+        await signOutHere();
+        router.refresh();
         return;
       }
       // La cookie sigue viva y firmada, así que hay que cerrarla a mano. Sin
@@ -53,10 +80,9 @@ export function DeleteAccountForm() {
   if (!abierto) {
     return (
       <div>
-        <p className="text-text-muted mb-3 max-w-prose text-xs">
-          Borrar la cuenta se lleva por delante tu avance, tus canciones y tu plan. No hay vuelta
-          atrás y no guardamos copia.
-        </p>
+        {/* Sin aviso delante del botón: lo que se va con la cuenta se dice al
+            abrirlo, que es cuando se va a decidir, y dicho dos veces la primera
+            iba a 12 px y no la leía nadie (adr/0142). */}
         <Button variant="quiet" onClick={() => setAbierto(true)}>
           Quiero borrar mi cuenta
         </Button>
@@ -66,10 +92,12 @@ export function DeleteAccountForm() {
 
   return (
     <Formulario onEnviar={submit}>
-      <p className="text-text max-w-prose text-sm">
+      <p className="text-text max-w-prose">
         Se van con la cuenta: <strong>tu avance</strong> —unidades, XP, racha y medallas—,{' '}
-        <strong>tus canciones guardadas</strong> y <strong>tu plan</strong>. Lo que hay en este
-        navegador se queda; lo que está en tu cuenta desaparece.
+        <strong>tus canciones guardadas</strong>, <strong>tu plan</strong> y la canción que
+        componías con ella en este navegador. El avance de este navegador se queda. No hay vuelta
+        atrás ni copia. Si pagas un plan, termina ese día y se te devuelve la parte de lo pagado de
+        los días que no has usado.
       </p>
 
       <TextField

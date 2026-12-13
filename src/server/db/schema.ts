@@ -1,5 +1,5 @@
 /**
- * Las once tablas. No hay más.
+ * Las veintiuna tablas. No hay más: catorce de las cuentas y siete del modo clase.
  *
  * Antes de esto la aplicación no tenía base de datos, y sigue sin necesitarla
  * para casi nada: el afinador, la rueda, el mástil, el metrónomo y la grabación
@@ -7,23 +7,36 @@
  * navegador: saber quién eres, qué plan tienes, cuántas llamadas al modelo
  * llevas hoy —y cuánto se ha gastado entre todos—, las canciones que has
  * guardado, cuántas peticiones seguidas lleva una dirección —desde que puede
- * haber más de un servidor— y los vales para recuperar una contraseña olvidada.
+ * haber más de un servidor—, los vales para recuperar una contraseña olvidada o
+ * confirmar el correo, a quién se ha avisado ya de que su cobro ha fallado y qué
+ * aceptó cada uno al contratar un plan. Y una que no es de ninguna cuenta: lo que
+ * se debe devolver a mano de una cuenta ya borrada (`devoluciones_debidas`).
+ *
+ * **El modo clase** (al final del fichero) guarda las clases de un profesor, sus
+ * alumnos —sin correo, sin edad y sin nombre real—, su avance, cuándo terminaron
+ * cada lección y las tareas. Está cerrado salvo `CLASES=1`
+ * ([adr/0172](../../../docs/adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)).
  *
  * **Nada de audio, aquí tampoco.** Lo que se guarda del progreso son
  * identificadores de unidad, números y fechas; lo que se guarda de una canción
  * son grados, un tempo y nombres de sección. Ni una muestra de sonido.
  */
 
+import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   date,
   index,
   integer,
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -91,6 +104,44 @@ export const users = pgTable('users', {
    * ([adr/0114](../../../docs/adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).
    */
   impagadaDesde: timestamp('impagada_desde', { withTimezone: true }),
+  /**
+   * Cuándo se demostró que el buzón es de quien abrió la cuenta —abriendo el
+   * enlace del correo, o recuperando la contraseña con él—, o nulo si no se ha
+   * hecho. **Sin esto no se abre la IA**: una dirección inventada eran quince
+   * llamadas al modelo pagadas.
+   *
+   * Una fecha y no un sí o un no: cuesta lo mismo y dice cuándo, que es lo que
+   * se pregunta el día que algo no cuadra. Nulo también en las cuentas de antes
+   * de pedirlo: no se da por confirmado lo que nadie confirmó.
+   */
+  correoVerificadoEn: timestamp('correo_verificado_en', { withTimezone: true }),
+  /**
+   * **El candado de los reembolsos**: desde cuándo una petición de esta cuenta
+   * está cortando y devolviendo, o nulo si ninguna. Se reclama con un `update …
+   * where` y se suelta al acabar (`reembolsos.ts`). Sin él, desistir y borrar la
+   * cuenta a la vez calculaban lo mismo por separado y devolvían dos veces.
+   */
+  reembolsoEnCursoDesde: timestamp('reembolso_en_curso_desde', { withTimezone: true }),
+  /**
+   * **La devolución que se debe**: la suscripción ya cortada cuya parte no usada
+   * aún no ha salido, y cuándo se apuntó, con lo que se calcula si Stripe no dice
+   * cuándo terminó. Se apunta antes de cortar y se borra al devolver —o al pasar a
+   * `devoluciones_debidas`—; mientras está, borrar la cuenta la reintenta y el aviso
+   * de baja de Stripe también (`docs/PARA-PUBLICAR.md`).
+   */
+  reembolsoPendiente: text('reembolso_pendiente'),
+  reembolsoPendienteAl: timestamp('reembolso_pendiente_al', { withTimezone: true }),
+  /**
+   * Por qué se debe —`baja` o `desistimiento`—, y **el mismo en cada reintento**:
+   * va en los metadatos del reembolso, y la misma clave de idempotencia con otros
+   * parámetros es un error de Stripe y no el reembolso de antes.
+   */
+  reembolsoPendienteMotivo: text('reembolso_pendiente_motivo'),
+  /**
+   * Cuántas veces ha fallado ya esa devolución. A la tercera, borrar la cuenta la
+   * borra igualmente y lo debido pasa a `devoluciones_debidas` (adr/0183).
+   */
+  reembolsoPendienteIntentos: integer('reembolso_pendiente_intentos').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -200,7 +251,13 @@ export const aiUsoHeredado = pgTable(
 );
 
 /**
- * Los vales para recuperar la contraseña.
+ * Los vales de un solo uso que viajan por correo: para recuperar la contraseña y
+ * para confirmar la dirección (`para`).
+ *
+ * **Una tabla para los dos, y no dos tablas.** Son el mismo objeto —azar que se
+ * manda a un buzón, se guarda como huella, caduca y se gasta una vez— y la
+ * diferencia es qué se hace al gastarlo. Se llama `password_resets` porque nació
+ * para eso, y renombrarla es una migración que no compra nada.
  *
  * **Lo que se guarda es la huella del vale, no el vale.** Lo que viaja en el
  * correo es el vale; aquí está su SHA-256. Si alguien se lleva esta tabla entera
@@ -218,6 +275,12 @@ export const passwordResets = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /**
+     * Para qué vale: `contrasena` o `correo` (`server/vales.ts`). Se busca **siempre**
+     * con él: un vale de confirmar el correo no puede poner una contraseña nueva,
+     * aunque lleguen al mismo buzón.
+     */
+    para: text('para').notNull().default('contrasena'),
     /** SHA-256 del vale, en hexadecimal. Nunca el vale. */
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -228,6 +291,128 @@ export const passwordResets = pgTable(
   // Se buscan siempre los de una cuenta al invalidar los anteriores.
   (table) => [index('password_resets_user_idx').on(table.userId)],
 );
+
+/**
+ * Los avisos de cobro fallido que ya han salido: uno por aviso de Stripe y
+ * **uno por cuenta y día**.
+ *
+ * Existe porque Stripe repite. Reintenta durante días un aviso que no se contestó
+ * 2xx, y cada reintento del cobro de una factura es un aviso nuevo; un paso a
+ * `past_due` llega además con su `customer.subscription.updated`. Sin esto, una
+ * tarjeta caducada eran tres o cuatro correos iguales el mismo día.
+ *
+ * Las dos reglas son dos restricciones de la tabla, y apuntar el aviso es un
+ * `insert … on conflict do nothing`: si no inserta, ya se avisó. Una sentencia y
+ * no «mirar y luego escribir», que con dos avisos a la vez —Stripe los manda en
+ * paralelo— dejaba pasar los dos.
+ *
+ * Se guarda el identificador del aviso de Stripe (`evt_…`), la cuenta y el día,
+ * y nada más: ni el correo ni lo que decía.
+ */
+export const avisosDeCobro = pgTable(
+  'avisos_de_cobro',
+  {
+    /** El `id` del aviso de Stripe que lo provocó. */
+    evento: text('evento').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** El día, en UTC, en que salió. */
+    dia: date('dia').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique('avisos_de_cobro_cuenta_dia').on(table.userId, table.dia)],
+);
+
+/**
+ * Cada pedido de un plan de pago: **la prueba de lo que se aceptó y cuándo**.
+ *
+ * La carga de probar que se informó y que se pidió lo que hacía falta es de quien
+ * vende (TRLGDCU arts. 97.5 y 98.9), y antes no había nada: ni qué condiciones, ni
+ * cuándo, ni la solicitud de empezar ya, ni la edad. Una fila por pedido y no
+ * columnas en `users` porque se puede contratar, cancelar y volver a contratar, y
+ * cada contrato tiene su prueba y su plazo de desistimiento
+ * ([adr/0181](../../../docs/adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
+ *
+ * Se apunta **al pulsar el botón de pago**, antes de salir a Stripe, con tres
+ * fechas que solo existen si se dijo que sí: las condiciones, la solicitud de que
+ * el servicio empiece ya (art. 98.8, adr/0179) y la mayoría de edad (adr/0180).
+ * El webhook la completa al confirmarse el pago —`contratado_en` es el alta, de
+ * donde cuentan los catorce días— y la vincula a su suscripción por la sesión de
+ * Checkout, que es un objeto de Stripe y no un metadato.
+ *
+ * Se borra con la cuenta, como todo lo demás. **Cuánto habría que conservarla
+ * después es una pregunta para el abogado** (pregunta 13 de `LEGAL-PARA-REVISAR.md`).
+ */
+export const contratos = pgTable(
+  'contratos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    plan: text('plan').notNull(),
+    /** `mensual` o `anual`. */
+    periodo: text('periodo').notNull(),
+    /** La versión de `/contratacion` que se enseñó (`VERSION_DE_LAS_CONDICIONES`). */
+    condiciones: text('condiciones').notNull(),
+    aceptadasEn: timestamp('aceptadas_en', { withTimezone: true }).notNull(),
+    /** Cuándo pidió que el plan empezara ya, dentro del plazo de desistimiento. */
+    empezarYaEn: timestamp('empezar_ya_en', { withTimezone: true }).notNull(),
+    /** Cuándo declaró ser mayor de edad. */
+    mayorDeEdadEn: timestamp('mayor_de_edad_en', { withTimezone: true }).notNull(),
+    /** La sesión de Checkout que abrió el pedido. Nula en un cambio de plan por el portal. */
+    sesion: text('sesion').unique(),
+    /** La suscripción que salió del pago, cuando se confirma. */
+    suscripcion: text('suscripcion'),
+    /** El alta: cuándo se confirmó el pago. Nula hasta entonces. */
+    contratadoEn: timestamp('contratado_en', { withTimezone: true }),
+    /** Cuándo salió el correo que confirma el contrato (art. 98.7). */
+    confirmadoEn: timestamp('confirmado_en', { withTimezone: true }),
+    /** Cuándo desistió, si lo hizo. */
+    desistidoEn: timestamp('desistido_en', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('contratos_user_idx').on(table.userId, table.createdAt)],
+);
+
+/**
+ * **Lo que se debe devolver a mano de una cuenta ya borrada**
+ * ([adr/0183](../../../docs/adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md)).
+ *
+ * Cuando una devolución falla una y otra vez —una disputa abierta, un medio de pago
+ * que no admite devoluciones—, la cuenta no puede quedarse sin borrar para siempre
+ * (RGPD art. 17): a la tercera se borra igualmente y lo debido se apunta aquí para
+ * que el titular lo devuelva a mano (`docs/PARA-PUBLICAR.md`).
+ *
+ * **No cuelga de `users`** a propósito: tiene que sobrevivir al borrado. Y por eso
+ * no guarda ni correo ni nombre, solo identificadores de Stripe —con ellos el
+ * titular encuentra en el panel a quién devolver—, el importe, el motivo y las
+ * fechas. Una fila por pago sin devolver; con `pago` e `importe` nulos si Stripe ni
+ * siquiera dejó calcularlo, y entonces se calcula a mano con la suscripción y la
+ * fecha del corte.
+ */
+export const devolucionesDebidas = pgTable('devoluciones_debidas', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** El cliente de Stripe (`cus_…`), si la cuenta lo tenía. */
+  cliente: text('cliente'),
+  /** La suscripción cortada (`sub_…`). */
+  suscripcion: text('suscripcion').notNull(),
+  /** El pago que había que devolver en parte (`pi_…`), o nulo si no se llegó a saber. */
+  pago: text('pago'),
+  /** Cuánto, en la unidad menor de `moneda`, o nulo si no se llegó a calcular. */
+  importe: integer('importe'),
+  moneda: text('moneda'),
+  /** `baja` o `desistimiento`. */
+  motivo: text('motivo').notNull(),
+  /** El código de error con el que Stripe rechazó el último intento, si lo dio. */
+  fallo: text('fallo'),
+  /** La fecha del corte, que es con la que se calcula lo no usado. */
+  cortadaEl: timestamp('cortada_el', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Cuándo la devolvió el titular. Nula mientras se debe. */
+  devueltaEl: timestamp('devuelta_el', { withTimezone: true }),
+});
 
 /**
  * El límite de frecuencia, compartido entre instancias.
@@ -340,4 +525,184 @@ export const metricasDias = pgTable(
     // La retención se lee por fechas, y la poda borra por fechas.
     index('metricas_dias_dia_idx').on(table.dia),
   ],
+);
+
+/**
+ * Las clases de un profesor, que es una fila normal de `users`.
+ *
+ * **Borrar al profesor borra sus clases en cascada**, y con ellas todo lo que
+ * cuelga: alumnos, avance, hitos y tareas. La aplicación no deja borrar la cuenta
+ * mientras tenga clases sin archivar (decisión del 30-10-2026); la cascada es para
+ * las archivadas, que se borran solas a los noventa días de todos modos, y para que
+ * ningún camino deje alumnos sin clase.
+ *
+ * `codigo` va **en claro**: no es el secreto —lo saben veinticinco niños—, y el
+ * profesor tiene que poder verlo siempre. Normalizado, ocho caracteres sin guion
+ * (`core/clase/codigo.ts`).
+ */
+export const clases = pgTable(
+  'clases',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    profesorId: uuid('profesor_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Lo escribe el profesor, hasta `MAX_NOMBRE_DE_CLASE`: «2.º EE · grupo B». */
+    nombre: text('nombre').notNull(),
+    codigo: text('codigo').notNull().unique(),
+    entradaAbierta: boolean('entrada_abierta').notNull().default(true),
+    /** El id de un curso de `COURSES` que propone por dónde empezar, o nulo. */
+    curso: text('curso'),
+    /**
+     * El año escolar y sus trimestres, todos incluidos. Hay valores de serie
+     * (`trimestresDeSerie`) y el profesor los corrige.
+     */
+    inicio: date('inicio').notNull(),
+    finPrimero: date('fin_primero').notNull(),
+    finSegundo: date('fin_segundo').notNull(),
+    fin: date('fin').notNull(),
+    /** Cuándo se archivó: solo lectura, sin entrar, y se borra a los noventa días. */
+    archivadaEn: timestamp('archivada_en', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('clases_profesor_idx').on(table.profesorId)],
+);
+
+/**
+ * Los alumnos de una clase, **que no son cuentas**: sin correo, sin edad y sin
+ * nombre real. Si fueran filas de `users` con el correo nulo, cada ruta que da por
+ * hecho que una cuenta tiene correo —la IA, el pago, recuperar la contraseña—
+ * tendría que acordarse de que hay cuentas que no lo son.
+ *
+ * **Del PIN se guarda su huella**: un HMAC-SHA256 con una clave sacada de
+ * `AUTH_SECRET`, nunca el PIN. Con `scrypt`, un millón de PIN se prueban en una
+ * tarde; con HMAC, la tabla sin el secreto no sirve de nada.
+ *
+ * El alias es único en su clase sin mirar mayúsculas: «Ana» y «ANA» serían dos
+ * botones iguales en la lista de elegir.
+ */
+export const alumnosDeClase = pgTable(
+  'alumnos_de_clase',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    claseId: uuid('clase_id')
+      .notNull()
+      .references(() => clases.id, { onDelete: 'cascade' }),
+    /** Lo escribe el profesor, hasta `MAX_ALIAS`. */
+    alias: text('alias').notNull(),
+    /** HMAC-SHA256 del PIN, en hexadecimal. Nunca el PIN. */
+    pinHuella: text('pin_huella').notNull(),
+    /**
+     * Sube al restablecer el PIN o al cerrar sus sesiones. Viaja en la cookie y
+     * echa las sesiones de antes, como `session_version` en `users`; y va en la
+     * clave del tope de intentos, así que restablecer también lo deja a cero.
+     */
+    pinVersion: integer('pin_version').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('alumnos_alias_idx').on(table.claseId, sql`lower(${table.alias})`)],
+);
+
+/** El avance de un alumno: el mismo documento `Progress` que el de una cuenta (`progress`). */
+export const avanceDeAlumno = pgTable('avance_de_alumno', {
+  alumnoId: uuid('alumno_id')
+    .primaryKey()
+    .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+  data: jsonb('data').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Cuándo terminó un alumno cada lección, **la primera vez**. Es lo que permite
+ * contar por trimestre: `Progress` no tiene fechas.
+ *
+ * El día lo pone el servidor al fundir el avance (`hitosNuevos`), y se inserta con
+ * `on conflict do nothing`: la clave es la lección, así que repetirla no la
+ * duplica ni le cambia el día.
+ */
+export const hitosDeAlumno = pgTable(
+  'hitos_de_alumno',
+  {
+    alumnoId: uuid('alumno_id')
+      .notNull()
+      .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+    unitId: text('unit_id').notNull(),
+    /** De 1 a `LECCIONES_POR_UNIDAD`. */
+    leccion: smallint('leccion').notNull(),
+    /** `AAAA-MM-DD`, el del servidor en UTC. */
+    dia: date('dia').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.alumnoId, table.unitId, table.leccion] }),
+    // El progreso se lee por alumno y fechas: un trimestre.
+    index('hitos_alumno_dia_idx').on(table.alumnoId, table.dia),
+  ],
+);
+
+/**
+ * Las tareas de una clase, con fecha. **Sin campo de texto**: lo que haya que
+ * decir de una tarea se dice en clase, y así no hay texto libre sobre menores.
+ */
+export const tareas = pgTable(
+  'tareas',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    claseId: uuid('clase_id')
+      .notNull()
+      .references(() => clases.id, { onDelete: 'cascade' }),
+    /** `unidades` o `simulacro` (`TipoDeTarea`). */
+    tipo: text('tipo').notNull().default('unidades'),
+    /** Los ids de `UNIT_ORDER`, como lista; vacía si es un simulacro. */
+    unidades: jsonb('unidades').notNull(),
+    /** Desde qué día la ven los alumnos. */
+    desde: date('desde').notNull(),
+    /** La fecha límite, incluida. */
+    hasta: date('hasta').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('tareas_clase_hasta_idx').on(table.claseId, table.hasta)],
+);
+
+/**
+ * Para quién es una tarea, cuando no es para toda la clase. **Una tarea sin filas
+ * aquí es para todos.**
+ *
+ * Una tabla y no una lista de ids dentro de `tareas`: con la clave ajena, quitar a
+ * un alumno lo quita también de sus tareas, y una lista se quedaría con ids
+ * huérfanos.
+ */
+export const tareasPara = pgTable(
+  'tareas_para',
+  {
+    tareaId: uuid('tarea_id')
+      .notNull()
+      .references(() => tareas.id, { onDelete: 'cascade' }),
+    alumnoId: uuid('alumno_id')
+      .notNull()
+      .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+  },
+  (table) => [primaryKey({ columns: [table.tareaId, table.alumnoId] })],
+);
+
+/**
+ * La nota de un simulacro **mandado como tarea**, por destreza
+ * (`NotasDeSimulacro`). Por su cuenta, la nota del simulacro sigue sin guardarse
+ * en ningún sitio (adr/0167); como tarea la ve el profesor, sin colocar ni bloquear
+ * nada (decisión del 30-10-2026). Una por alumno y tarea: repetirlo la sustituye.
+ */
+export const simulacrosDeAlumno = pgTable(
+  'simulacros_de_alumno',
+  {
+    alumnoId: uuid('alumno_id')
+      .notNull()
+      .references(() => alumnosDeClase.id, { onDelete: 'cascade' }),
+    tareaId: uuid('tarea_id')
+      .notNull()
+      .references(() => tareas.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`, el del servidor. */
+    dia: date('dia').notNull(),
+    /** `{ ritmo, entonacion, audicion, teoria, media }`, de 0 a 10 o nulas. */
+    notas: jsonb('notas').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.alumnoId, table.tareaId] })],
 );

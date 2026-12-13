@@ -18,15 +18,18 @@
 import {
   SCALES,
   STYLES,
+  TODAS_LAS_PISTAS,
   type KeyMode,
+  type PistasDeLaBanda,
   type PitchClass,
   type ScaleId,
   type StyleId,
 } from '@core/music';
 import { TUNINGS, type TuningId } from '@core/instrument';
+import { CANALES_DE_ENTRADA, type CanalDeEntrada } from '@audio/audio-input';
 
 /** La tonalidad fijada a mano. Nula significa «sigue a la detección». */
-export interface PinnedKey {
+interface PinnedKey {
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
 }
@@ -40,15 +43,16 @@ export interface PinnedKey {
  * rem: guardando píxeles, quien sube el tamaño de letra del navegador se
  * encuentra las columnas donde estaban y el contenido sin caber.
  *
- * **Y hay un reparto por espacio de trabajo, no uno solo.** Las tres maneras de
- * escribir no necesitan lo mismo delante: tocando hace falta la rueda y poco
- * más; escribiendo, la canción y a dónde seguir; ensayando, solo la canción. Con
+ * **Y hay un reparto por espacio de trabajo, no uno solo.** Los cuatro espacios
+ * no necesitan lo mismo delante: tocando hace falta la rueda y poco más;
+ * escribiendo, la canción y a dónde seguir; en Ideas, la columna de las ideas
+ * (adr/0153); ensayando, solo la canción. Con
  * un reparto único, cada modo enseñaba las cinco áreas y la pantalla se leía
  * como un panel de control. Es la idea de los espacios de trabajo de siempre:
  * **vienen repartidos de fábrica** para quien no quiere montarse nada, y quien
  * quiera los mueve y se le recuerdan.
  */
-export type EspacioDeTrabajo = 'tocando' | 'escribir' | 'ensayar';
+export type EspacioDeTrabajo = 'tocando' | 'escribir' | 'ideas' | 'ensayar';
 
 /** Las áreas que se pueden plegar a su tira. La de abajo se cierra, no se pliega. */
 export type AreaPlegable = 'izquierda' | 'derecha' | 'camino';
@@ -68,21 +72,29 @@ export interface BancoLayout {
   readonly repartos: Readonly<Record<EspacioDeTrabajo, RepartoDeAreas>>;
 }
 
-/** Las medidas, que son las mismas en los tres espacios. */
-const MEDIDAS = { izquierda: 20, derecha: 23, alto: 16 } as const;
+/**
+ * Las medidas, que son las mismas en los cuatro espacios.
+ *
+ * **La de la izquierda la pone la rueda de quintas**, que es lo único que vive
+ * ahí: con 20 rem, quitado el relleno, la rueda medía 295 px y sus dianas 41, por
+ * debajo de los 44 de todo lo que se pulsa. Con 22, 327 y 45 (adr/0158).
+ */
+const MEDIDAS = { izquierda: 22, derecha: 23, alto: 16 } as const;
 
 /**
- * Los tres repartos de fábrica, y por qué cada uno enseña lo que enseña.
+ * Los cuatro repartos de fábrica, y por qué cada uno enseña lo que enseña.
  *
- * El área de abajo empieza **cerrada** en los tres: en un portátil de 768 de
+ * El área de abajo empieza **cerrada** en los cuatro: en un portátil de 768 de
  * alto son doscientos y pico píxeles que no ha pedido nadie, y abrirla cuesta un
  * clic. Lo que no cuesta un clic es entender por qué la canción se ve a la mitad
  * la primera vez que entras.
  */
 export const REPARTOS_DE_FABRICA: Readonly<Record<EspacioDeTrabajo, RepartoDeAreas>> = {
-  // Tocando solo hace falta saber en qué tonalidad estás y darle al botón. El
-  // acorde y a dónde ir son para cuando ya hay algo escrito.
-  tocando: { ...MEDIDAS, abajo: null, plegadas: ['derecha', 'camino'] },
+  // Tocando solo hace falta darle al botón: la tonalidad sale de lo que toques
+  // (adr/0190), así que la rueda también viene plegada y se abre desde el raíl o
+  // desde «Cambiar» al acabar la toma. El acorde y a dónde ir son para cuando ya
+  // hay algo escrito.
+  tocando: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
   // Escribiendo manda la canción **y nada más abierto**: el lienzo ya trae lo
   // imprescindible para los primeros acordes —«La canción está en blanco» y la
   // lista de «Para empezar»—. La rueda ya cumplió —el tono se elige una vez—;
@@ -97,23 +109,32 @@ export const REPARTOS_DE_FABRICA: Readonly<Record<EspacioDeTrabajo, RepartoDeAre
   escribir: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
   // Ensayando no se decide nada: se toca lo que hay. Todo lo demás estorba.
   ensayar: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
+  // Ideas no tiene áreas: es una columna de lectura y no pinta el raíl
+  // (adr/0153). Lleva su reparto porque cada espacio tiene el suyo, y así un
+  // atajo de plegar pulsado ahí no le cambia el reparto a otro.
+  ideas: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
 };
 
 export const DEFAULT_BANCO: BancoLayout = {
-  // **Se entra por escribir.** Se entraba por tocar, que era la manera que este
-  // proyecto tenía construida y escondida detrás de dos pasos; pero tocando, lo
-  // que se apunta lo decide el reconocedor de acordes, y con una guitarra de
-  // verdad duda —el La menor abierto sale como otro—. La primera canción de
-  // alguien no puede empezar por un acorde que no tocó. Escribiendo, lo que entra
-  // es lo que pulsas, y tocar sigue a un clic
-  // ([adr/0109](../../docs/adr/0109-lo-que-se-da-por-hecho-al-empezar.md)).
-  espacio: 'escribir',
+  // **Se entra tocando**, sin elegir nada antes
+  // ([adr/0190](../../docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)).
+  // Se entraba por escribir porque el reconocedor duda con una guitarra de verdad
+  // (adr/0109), pero escribir pide saber qué es una tonalidad y un grado, y quien
+  // no sabe música se quedaba en la puerta. Lo que el reconocedor no pille se
+  // corrige con un toque al acabar: es menos caro que no poder empezar.
+  espacio: 'tocando',
   repartos: REPARTOS_DE_FABRICA,
 };
 
-/** Lo que puede medir cada área, en rem. Fuera de esto no se guarda. */
+/**
+ * Lo que puede medir cada área, en rem. Fuera de esto no se guarda.
+ *
+ * **La izquierda no encoge por debajo de la rueda con dianas de 44**: 318 px de
+ * rueda y 25 de relleno y borde son 21,5 rem (adr/0158). Más estrecha se pliega,
+ * no se encoge, y un reparto guardado más estrecho se lee ya en el tope.
+ */
 export const TOPES_DEL_BANCO = {
-  izquierda: { min: 13, max: 34 },
+  izquierda: { min: 21.5, max: 34 },
   derecha: { min: 15, max: 38 },
   alto: { min: 9, max: 32 },
 } as const;
@@ -144,13 +165,56 @@ export interface WorkspacePreferences {
    * (`state/microfono.ts`).
    */
   readonly microfono: MicrofonoGuardado | null;
+  /**
+   * La banda que toca debajo de la canción (`core/music/banda.ts`): si suena y
+   * qué pistas. **El estilo no va aquí**: es el de la canción, `styleId`, el
+   * mismo que mira lo que se propone, para que la base y las ideas hablen el
+   * mismo idioma (adr/0170).
+   */
+  readonly banda: BandaGuardada;
+  /**
+   * Si se ha ocultado la recomendación de la entrada del estudio en la toma.
+   *
+   * **Una vez para siempre, y solo ahí**: quien ya toca por cable, o ha decidido
+   * que no, no tiene por qué leerla en cada toma. El mando del micro la sigue
+   * enseñando, que es donde se elige la entrada
+   * ([adr/0188](../../docs/adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+   */
+  readonly entradaDelEstudioOculta: boolean;
+  /**
+   * Qué canal del aparato se escucha (adr/0187). Va con la elección del micro y
+   * no con cada aparato: quien tiene una tarjeta de dos entradas enchufa la
+   * guitarra siempre en la misma.
+   */
+  readonly canalDeEntrada: CanalDeEntrada;
+  /**
+   * El volumen de oírse al tocar, de 0 a 1 (adr/0189). **Solo el volumen**: el
+   * interruptor no se guarda y al recargar empieza siempre apagado, porque un
+   * acople que se enciende solo al abrir la página es lo peor que puede pasar con
+   * unos altavoces.
+   */
+  readonly volumenDeOirme: number;
 }
+
+export interface BandaGuardada {
+  readonly encendida: boolean;
+  readonly pistas: PistasDeLaBanda;
+}
+
+/**
+ * Apagada de fábrica: quien abre componer por primera vez espera oír lo que ha
+ * escrito, y una batería que entra sin pedirla tapa justo eso.
+ */
+export const BANDA_DE_FABRICA: BandaGuardada = { encendida: false, pistas: TODAS_LAS_PISTAS };
 
 export interface MicrofonoGuardado {
   readonly id: string;
   /** Vacío si se eligió sin permiso, que es cuando el navegador no lo da. */
   readonly nombre: string;
 }
+
+/** Por debajo de lo que entra: se sube si hace falta, y no asusta al encenderlo. */
+export const VOLUMEN_DE_OIRME_DE_FABRICA = 0.7;
 
 export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   styleId: 'rock',
@@ -159,6 +223,10 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   pinnedKey: null,
   banco: DEFAULT_BANCO,
   microfono: null,
+  banda: BANDA_DE_FABRICA,
+  entradaDelEstudioOculta: false,
+  canalDeEntrada: 'mezcla',
+  volumenDeOirme: VOLUMEN_DE_OIRME_DE_FABRICA,
 };
 
 const STORAGE_KEY = 'caos-ordenado:workspace';
@@ -183,6 +251,43 @@ export function parsePreferences(raw: unknown): WorkspacePreferences {
     pinnedKey: parsePinnedKey(record['pinnedKey']),
     banco: parseBanco(record['banco']),
     microfono: parseMicrofono(record['microfono']),
+    banda: parseBanda(record['banda']),
+    // Solo un `true` la oculta: cualquier otra cosa es que nadie la ocultó.
+    entradaDelEstudioOculta: record['entradaDelEstudioOculta'] === true,
+    canalDeEntrada:
+      CANALES_DE_ENTRADA.find((canal) => canal === record['canalDeEntrada']) ?? 'mezcla',
+    volumenDeOirme: parseVolumen(record['volumenDeOirme']),
+  };
+}
+
+/** Un volumen entre 0 y 1; lo que no lo sea, el de fábrica. */
+function parseVolumen(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 1
+    ? raw
+    : VOLUMEN_DE_OIRME_DE_FABRICA;
+}
+
+/** La banda guardada, interruptor a interruptor: lo que no sea un sí o un no, de fábrica. */
+function parseBanda(raw: unknown): BandaGuardada {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return BANDA_DE_FABRICA;
+  }
+  const { encendida, pistas } = raw as Record<string, unknown>;
+  const guardadas =
+    typeof pistas === 'object' && pistas !== null && !Array.isArray(pistas)
+      ? (pistas as Record<string, unknown>)
+      : {};
+  const pista = (nombre: keyof PistasDeLaBanda): boolean => {
+    const valor = guardadas[nombre];
+    return typeof valor === 'boolean' ? valor : TODAS_LAS_PISTAS[nombre];
+  };
+  return {
+    encendida: typeof encendida === 'boolean' ? encendida : BANDA_DE_FABRICA.encendida,
+    pistas: {
+      bateria: pista('bateria'),
+      bajo: pista('bajo'),
+      acompanamiento: pista('acompanamiento'),
+    },
   };
 }
 
@@ -219,8 +324,9 @@ function parseMicrofono(raw: unknown): MicrofonoGuardado | null {
  * —se renombró, o la guardó otra versión— llegaba hasta el mástil, que buscaba
  * sus intervalos en `SCALES`, encontraba `undefined` y **tumbaba `/componer`
  * entera** al cargar, sin manera de arreglarlo desde la aplicación: la
- * preferencia rota se volvía a leer en cada recarga. Medido con `lydian` y
- * `reggae` guardados: «This page couldn't load» en componer y nada en las demás.
+ * preferencia rota se volvía a leer en cada recarga. Medido con `lydian` —que
+ * entonces no existía— y `reggae` guardados: «This page couldn't load» en
+ * componer y nada en las demás.
  *
  * `Object.hasOwn` y no `in`: con `in`, un `toString` guardado pasaría por una
  * escala, porque lo tiene cualquier objeto.
@@ -272,13 +378,14 @@ function parseBanco(raw: unknown): BancoLayout {
     repartos: {
       tocando: parseReparto(repartos['tocando'], REPARTOS_DE_FABRICA.tocando),
       escribir: parseReparto(repartos['escribir'], REPARTOS_DE_FABRICA.escribir),
+      ideas: parseReparto(repartos['ideas'], REPARTOS_DE_FABRICA.ideas),
       ensayar: parseReparto(repartos['ensayar'], REPARTOS_DE_FABRICA.ensayar),
     },
   };
 }
 
 function esEspacio(raw: unknown): raw is EspacioDeTrabajo {
-  return raw === 'tocando' || raw === 'escribir' || raw === 'ensayar';
+  return raw === 'tocando' || raw === 'escribir' || raw === 'ideas' || raw === 'ensayar';
 }
 
 const PLEGABLES: readonly AreaPlegable[] = ['izquierda', 'derecha', 'camino'];

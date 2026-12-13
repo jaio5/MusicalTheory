@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Area } from './Area';
@@ -40,7 +40,7 @@ describe('el área del banco', () => {
       </Area>,
     );
 
-    const plegar = screen.getByRole('button', { name: 'Plegar Acorde' });
+    const plegar = screen.getByRole('button', { name: 'Cerrar Acorde' });
     expect(plegar).toHaveClass('self-stretch');
     expect(plegar.parentElement).toHaveClass('-mb-px', 'self-stretch');
     // Y el dibujo de estrechar es adorno de un botón que ya se llama.
@@ -93,12 +93,9 @@ describe('el área del banco', () => {
     );
     // Cargar la pantalla no anima nada.
     expect(container.querySelector('.motion-safe\\:animate-desplegar')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Plegar Acorde' }).querySelector('svg')).toHaveClass(
-      'rotate-90',
-    );
-    expect(screen.getByRole('button', { name: 'Plegar Acorde' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Cerrar Acorde' })).toHaveAttribute(
       'title',
-      'Plegar Acorde · A',
+      'Cerrar Acorde · A',
     );
 
     rerender(
@@ -126,15 +123,32 @@ describe('el área del banco', () => {
     expect(screen.queryByText('dentro')).toBeNull();
   });
 
-  it('una fila no gira el chevron de plegar', () => {
+  /**
+   * Acorde llevaba estrechar, ensanchar y un chevron; Canciones, una equis en
+   * medio y bajar y subir detrás; el Mástil, la equis sola. **El mismo juego en
+   * el mismo orden**: lo propio, la medida y cerrar, con una equis, al final.
+   */
+  it('cerrar es una equis y va la última, detrás de lo propio y de la medida', () => {
     render(
-      <Area titulo="Arreglo" onPlegar={() => {}} pliegue="horizontal">
+      <Area
+        titulo="Canciones"
+        onPlegar={() => {}}
+        pliegue="horizontal"
+        medida={medida({ eje: 'alto' })}
+        mandos={<button type="button">Propio</button>}
+      >
         <p>dentro</p>
       </Area>,
     );
-    expect(
-      screen.getByRole('button', { name: 'Plegar Arreglo' }).querySelector('svg'),
-    ).not.toHaveClass('rotate-90');
+
+    const fila = screen.getByRole('button', { name: 'Cerrar Canciones' }).closest('div')!;
+    const nombres = within(fila)
+      .getAllByRole('button')
+      .map((boton) => boton.getAttribute('aria-label') ?? boton.textContent);
+    expect(nombres).toEqual(['Propio', 'Bajar Canciones', 'Subir Canciones', 'Cerrar Canciones']);
+    const cerrar = screen.getByRole('button', { name: 'Cerrar Canciones' });
+    expect(cerrar.querySelector('path')?.getAttribute('d')).toBe('M6 6l12 12M18 6L6 18');
+    expect(cerrar.querySelector('svg')).not.toHaveClass('rotate-90');
   });
 
   it('plegada en horizontal, sin atajo y con scroll apagado', () => {
@@ -159,5 +173,36 @@ describe('el área del banco', () => {
     );
     expect(screen.getByText('dentro').parentElement).toHaveClass('overflow-hidden');
     expect(screen.getByRole('heading', { name: 'Mástil' })).toHaveClass('sr-only');
+  });
+
+  /**
+   * Sola en su espacio, la cabecera repetía el nombre del espacio y ofrecía
+   * plegar algo que no tiene con quién repartir (adr/0142).
+   */
+  describe('sola en su espacio', () => {
+    it('no pinta la franja, y el nombre se queda para quien navega por títulos', () => {
+      const { container } = render(
+        <Area titulo="Arreglo" sola onPlegar={() => {}} medida={medida()}>
+          <p>dentro</p>
+        </Area>,
+      );
+
+      expect(container.querySelector('header')).toBeNull();
+      expect(screen.getByRole('heading', { level: 2, name: 'Arreglo' })).toHaveClass('sr-only');
+      expect(screen.queryByRole('button', { name: 'Cerrar Arreglo' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Estrechar Arreglo' })).toBeNull();
+    });
+
+    it('con mandos propios, la fila se queda para ellos y sin el nombre a la vista', () => {
+      const { container } = render(
+        <Area titulo="Editor" sola mandos={<button type="button">Cerrar</button>}>
+          <p>dentro</p>
+        </Area>,
+      );
+
+      expect(container.querySelector('header')).toHaveClass('min-h-tap');
+      expect(screen.getByRole('heading', { level: 2, name: 'Editor' })).toHaveClass('sr-only');
+      expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+    });
   });
 });

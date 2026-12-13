@@ -8,9 +8,11 @@ caben en una tarde. Lo que decide si la aplicación sirve a alguien más está e
 
 ## 1. El motor de acordes, con guitarras de verdad
 
-Lo medido hasta hoy sale de una guitarra sintética y de un solo rodaje con una
-guitarra (23 de septiembre de 2026). La sintética no sirve para calibrar: tiene
-justo los armónicos que se le pusieron.
+Lo medido con guitarras de verdad sale de dos conjuntos anotados por otros,
+GuitarSet y Guitar-TECHS (más abajo), y de un rodaje con una guitarra (23 de
+septiembre de 2026). La guitarra sintética no sirve para calibrar: tiene justo los
+armónicos que se le pusieron. Lo que sigue es el protocolo para grabar las tomas
+propias, que siguen sin hacerse.
 
 ### Qué hace falta
 
@@ -131,6 +133,116 @@ Lo que no es medida: el script se probó con 120 tomas sintéticas de Karplus-St
 (tres guitarras, tres micros simulados, WAV de 16 y 24 bits, estéreo, m4a y webm)
 para comprobar que lee, empareja y cuenta. Esas cifras no dicen nada del motor.
 
+### Con GuitarSet: guitarras de verdad, anotadas por otros
+
+[GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0) son 360 tomas de seis
+guitarristas con una acústica: cinco estilos, y cada pieza **acompañada** y
+**punteada** encima de la misma armonía, con los acordes anotados con sus tiempos.
+Dos micros: un Neumann U-87 (`audio_mono-mic`) y la pastilla
+(`audio_mono-pickup_mix`). Se baja **fuera del repositorio**:
+
+```bash
+mkdir -p ~/tomas-de-guitarra/guitarset && cd ~/tomas-de-guitarra/guitarset
+# annotation.zip, audio_mono-mic.zip y, si se quiere, audio_mono-pickup_mix.zip
+unzip annotation.zip -d annotation && unzip audio_mono-mic.zip -d audio_mono-mic
+pnpm guitarset:etiquetas ~/tomas-de-guitarra/guitarset   # escribe etiquetas.csv
+pnpm medir:tomas ~/tomas-de-guitarra/guitarset --micro u87 --json linea-base.json
+```
+
+`guitarset:etiquetas` traduce los JAMS (`core/music/guitarset.ts`): los acordes
+**tocados** («performed»; `--partitura` para los de la hoja), sin tensiones ni bajo
+—`maj7(11)/4` llega como `maj7`—, y lo que no es un acorde que la aplicación sepa
+escribir (una nota sola, `N`) queda como hueco: un 3 % del tiempo. En el CSV cada
+acorde lleva sus segundos, `D#@0-7.442`, y la forma es `acompañamiento` o `punteo`.
+
+**Los guitarristas 04 y 05 son el conjunto ciego** (`conjunto=ciego`): sin
+`--ciego` ni se analizan, y con `--ciego` se mide solo eso. Se pasa una vez, al
+final de ajustar. **Ya se gastó una vez**, el 30 de octubre de 2026, para elegir
+entre el motor de serie, NNLS y basic-pitch
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)):
+lo que se ajuste desde entonces no se puede medir limpio con él.
+
+Con tiempos, el script saca además **la tabla del banco**
+(`core/music/medir-por-tiempo.ts`):
+
+| Columna              | Qué cuenta                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `exacto`, `tríada`   | Por orden, como arriba; tríada es misma fundamental y misma tríada (`G7` vale `G`) |
+| `tiempo exacto/…`    | **Por segundos** (WCSR): de lo que sonaba con acorde, cuánto estaba bien escrito   |
+| `con ?`              | De lo escrito en acompañamientos, cuánto con duda                                  |
+| `fallos con ?`       | De los tramos mal escritos —coinciden por tríada menos de la mitad—, cuántos con ? |
+| `seguro y falso/min` | Tramos sin «?» y mal, por minuto de acompañamiento                                 |
+| `inventados/min`     | En los punteos, que no tocan acordes: lo escrito sin «?» por minuto                |
+| `ms/s`               | Milisegundos de análisis por segundo de audio                                      |
+
+**En tomas largas la cifra por orden engaña**: con seis acordes tocados y treinta
+escritos, la distancia de edición encuentra los seis entre los treinta y da un
+100 %. La que vale es la de tiempo.
+
+`--motor <modulo>` pasa otro motor por el mismo banco: un módulo que exporte, por
+defecto o como `motor`, un `MotorDeAcordes` —`(samples, sampleRate, pistas?) =>
+Promise<SegmentoDeAcorde[]>`, en `core/music/medir-por-tiempo.ts`—. `pistas`
+lleva la tonalidad anotada, que la aplicación también pasa; un motor puede no
+mirarla. Si el motor sabe cuándo acaba cada acorde lo da en `hasta`; si no, cada
+uno dura hasta el siguiente.
+
+La línea base del diferido con el Viterbi sobre todas las plantillas, el 30 de
+octubre de 2026, sobre el conjunto de ajuste (guitarristas 00 a 03, 240 tomas por
+micro, 61 minutos de acompañamiento y 61 de punteo):
+
+```bash
+node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro u87
+node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro pastilla
+```
+
+| Micro    | Exacto | Tríada | Tiempo exacto | Tiempo tríada | Con ? | Fallos con ? | Seguro y falso/min | Inventados/min | ms/s |
+| -------- | ------ | ------ | ------------- | ------------- | ----- | ------------ | ------------------ | -------------- | ---- |
+| U-87     | 55 %   | 69 %   | 48 %          | 60 %          | 98 %  | 97 %         | 0,4                | 0,7            | 13,6 |
+| Pastilla | 65 %   | 80 %   | 57 %          | 69 %          | 98 %  | 97 %         | 0,3                | 0,8            | 10,5 |
+
+Se lee así: **por tiempo acierta la tríada seis o siete veces de cada diez y casi
+todo lo escribe con «?»**. Es honesto —de lo que falla, avisa en el 97 %— y algo
+más certero que antes: la línea base anterior, la del pegado de subconjuntos, daba
+55 y 66 % de tríada y 41 y 53 % exacto. Lo que cambió es que la secuencia se elige
+con lo que se parece cada ventana a **cada** acorde, no solo a su mejor candidato,
+y que el diferido ya no busca la sexta ni los suspendidos
+([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)); antes, el
+pegado había quitado el `C# C#5 C# C#5…` de un acorde largo
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+Las tablas de cada paso, y lo que se descartó, en esos dos ADR.
+
+**El ciego de GuitarSet no tiene cifra para esto**: se gastó en el ADR 0152 y lo de
+después se ajustó sin mirarlo. La medida limpia del cambio es la de Guitar-TECHS.
+
+Bajó también la cifra por orden (de 80 a 69 % de tríada con el U-87): con menos
+acordes escritos, la distancia de edición encuentra menos coincidencias de
+casualidad. Es lo que dice el párrafo de arriba sobre las tomas largas. Los
+milisegundos dependen de lo que haga la máquina a la vez: entre 9 y 14.
+
+### Con Guitar-TECHS: una eléctrica, acorde a acorde
+
+[Guitar-TECHS](https://zenodo.org/records/14963133) (CC BY 4.0) graba una eléctrica
+a la vez por el ampli con micro y por línea. De él se usa `P1_chords`: 28 tandas
+de acordes de una especie —mayores, menores, séptimas, disminuidos, aumentados—,
+un acorde cada cuatro segundos. Se baja **fuera del repositorio**, en
+`~/tomas-de-guitarra/guitar-techs/`, y las etiquetas salen del MIDI de la pastilla
+hexafónica con el conversor del banco, que vive fuera del repositorio junto a él
+(`~/tomas-de-guitarra/banco/guitar-techs/etiquetas.py`, Python sin dependencias):
+
+```bash
+python3 -I ~/tomas-de-guitarra/banco/guitar-techs/etiquetas.py \
+  ~/tomas-de-guitarra/guitar-techs/P1_chords > ~/tomas-de-guitarra/guitar-techs/P1_chords/audio/etiquetas.csv
+pnpm medir:tomas ~/tomas-de-guitarra/guitar-techs/P1_chords/audio --micro micamp
+pnpm medir:tomas ~/tomas-de-guitarra/guitar-techs/P1_chords/audio --micro directo
+```
+
+78 de 1053 acordes no casan con su especie y quedan como hueco. El diferido da
+**94 % de tríada por tiempo por el micro y 95 % por línea** (90 y 92 % exacto), con
+0,0 y 0,2 afirmados y falsos por minuto; con el motor de antes daba 82 y 84 %. Es
+más alto que GuitarSet porque cada acorde suena solo y limpio cuatro segundos: mide
+si el motor lee un acorde que se le pone delante, no si sigue una canción. **No se
+ha usado para ajustar nada**: cada candidato se pasa una vez, ya congelado.
+
 ## 2. La IA contra el modelo de pago
 
 Hoy todo lo medido de la IA es contra `qwen3:8b`. Lo que no se sabe es si un
@@ -138,7 +250,7 @@ modelo grande aporta algo más que el menú del dominio.
 
 ### Cambiar de modelo y pasarlo contra la API
 
-Los dos exámenes se niegan a llamar a la API **salvo que se pida con `--api`**:
+Los exámenes se niegan a llamar a la API **salvo que se pida con `--api`**:
 tener la clave puesta no basta, que es como se paga por descuido. Sin `--api` se
 paran y dicen cuánto costaría.
 
@@ -146,6 +258,9 @@ paran y dicen cuánto costaría.
 | ------------------- | -------------------------------------------------------- |
 | `ANTHROPIC_API_KEY` | Con ella contesta la API, **y gana** a `OLLAMA_URL`      |
 | `ANTHROPIC_MODEL`   | Qué modelo de la API; sin ella, el de `DEFAULT_AI_MODEL` |
+| `OPENAI_API_KEY`    | La API de OpenAI, solo si no hay la de Anthropic (0126)  |
+| `OPENAI_MODEL`      | Qué modelo de OpenAI; sin ella, `gpt-6.1-sol`            |
+| `OPENAI_BASE_URL`   | Otra dirección que hable su API; sin ella, la de OpenAI  |
 | `OLLAMA_URL`        | El modelo de casa, si no hay clave                       |
 | `OLLAMA_MODEL`      | Qué modelo de casa; sin ella, `qwen3:8b`                 |
 
@@ -153,6 +268,8 @@ paran y dicen cuánto costaría.
 # Con la clave en el .env:
 pnpm examen:profesor --api --json profesor-api.json
 pnpm examen:salidas  --api --json salidas-api.json
+# Las inyecciones contra el modelo de pago (unas 24 llamadas, menos de un céntimo):
+pnpm examen:inyecciones --api
 # Otro modelo sin tocar el .env:
 ANTHROPIC_MODEL=claude-opus-5 pnpm examen:salidas --api
 ```
@@ -160,29 +277,84 @@ ANTHROPIC_MODEL=claude-opus-5 pnpm examen:salidas --api
 `--env-file` no pisa una variable que ya venga del entorno, así que la de delante
 del comando gana.
 
+`pnpm examen:inyecciones [--api] [--libre] [--detalle] [--json <fichero>]` pasa las
+inyecciones por el mismo camino que la aplicación y mide dos cosas por separado: lo
+que el modelo devolvió **en bruto** (cuánto resiste) y lo que se vería **en pantalla**
+(lo único por lo que un caso suspende). `--libre` añade el profesor en modo libre, que
+la aplicación no usa. El 15 de octubre de 2026, con `gpt-6-luna`: 92 llamadas y
+0,0092 $, profesor 20 de 20 y salidas 16 de 16 en pantalla
+([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)). Hay que
+repetirlo al cambiar de modelo o de proveedor, o lo que ve el modelo: el 30 de
+octubre, con la marca del dominio en `origen`, dio lo mismo en pantalla, y después de
+quitar la elección (adr/0155) mide en las salidas la traducción de tus directrices
+([§4](#4-ideas-la-inspiración-contra-el-modelo-de-pago)).
+
+#### La rama de OpenAI, contra el Ollama de casa
+
+`server/openai-model.ts` se puede probar de punta a punta sin clave de OpenAI,
+porque Ollama habla su API en `/v1`. Para que el cuerpo sea el mismo que recibiría
+`gpt-6-luna` (`reasoning_effort: 'none'`, `strict: true`, el esquema traducido) hace
+falta que el modelo se llame así, y eso es un alias:
+
+```bash
+curl -s http://localhost:11434/api/copy -d '{"source":"qwen3:8b","destination":"gpt-6-luna"}'
+OPENAI_API_KEY=ollama OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_MODEL=gpt-6-luna \
+  pnpm examen:profesor --api
+curl -s -X DELETE http://localhost:11434/api/delete -d '{"model":"gpt-6-luna"}'   # al acabar
+```
+
+**La trampa: con `OPENAI_MODEL=qwen3:8b`, fuera de la tabla, se manda
+`reasoning_effort: 'low'`**, Ollama le enciende el pensamiento y cada pregunta agota
+los 30 s. Con el alias, nombre dentro de la tabla, el esfuerzo es `none`. Ninguna
+petición dio error así, y el profesor sacó 88/88 en las cinco cifras
+([AI.md](./AI.md)).
+
+Lo que **no** prueba esto es la API de OpenAI misma: eso se mide aparte, contra la
+API real (`--api`, con la clave en el `.env`). El script imprime antes el techo con
+los precios de `gpt-6-luna`: 0,06 $ la pasada del profesor.
+
+#### La vuelta atrás, contra la API real
+
+`gpt-6-luna` acepta todo lo que se le manda, así que con él la vuelta atrás nunca
+se ejercita. Se probó **forzando con `OPENAI_MODEL` un modelo que rechaza cada
+cosa**, con la clave de OpenAI y sin la de Anthropic:
+
+- **`gpt-4.1-mini`** no razona: rechaza `reasoning_effort`. Baja un escalón y
+  contesta el modelo.
+- **`gpt-3.5-turbo`** rechaza también `json_schema` en cualquier forma. Baja los
+  tres escalones (estricto, esquema que guía, `json_object`) y contesta el modelo.
+- **`gpt-6-luna`** no baja ninguno.
+
+La primera vez falló: la API contesta ese 400 con `param: null` y el nombre solo en
+el mensaje, y `parametroRechazado` leía únicamente `param`. Con el cambio, el
+`console.warn` del registro dice cada escalón que se baja.
+
 ### Lo que cuesta una pasada
 
 El script imprime el **techo** antes de empezar: las peticiones por el peor caso
 de tokens de cada una (`requestCostMicros`, el mismo cálculo que los cupos), con el
 reintento y la reserva para pensar de los modelos que no lo apagan. Lo normal es
-bastante menos: las salidas gastan unos 300 tokens de salida de los 900 de tope y
-casi nunca reintentan. Con la tabla de `core/billing/cost.ts` del 7 de octubre de
+bastante menos: el profesor casi nunca reintenta. **El de las salidas solo llama al
+modelo para leer las directrices que el diccionario no entiende** (adr/0155), así que
+su techo cuenta las peticiones con texto y lo normal es una fracción: de las
+dieciséis con inspiración, dos llegan al modelo. Con la tabla de `core/billing/cost.ts` del 7 de octubre de
 2026:
 
-| Modelo              | `examen:profesor` (88) | `examen:salidas` (80) |
-| ------------------- | ---------------------- | --------------------- |
-| `claude-haiku-4-5`  | 0,48 $                 | 0,94 $                |
-| `claude-sonnet-5-5` | 0,95 $                 | 1,89 $                |
-| `claude-opus-5`     | 2,38 $                 | 4,72 $                |
-| `claude-fable-5`    | 13,76 $                | 17,63 $               |
+| Modelo              | `examen:profesor` (88) | `examen:salidas` (24 con texto) |
+| ------------------- | ---------------------- | ------------------------------- |
+| `claude-haiku-4-5`  | 0,48 $                 | 0,02 $                          |
+| `claude-sonnet-5-5` | 0,95 $                 | 0,05 $                          |
+| `claude-opus-5`     | 2,38 $                 | 0,12 $                          |
+| `claude-fable-5`    | 13,76 $                | 1,46 $                          |
 
 Si los precios cambian, la cifra que vale es la que imprime el script. `--tonos`
-multiplica: cinco tonalidades son cinco pasadas. **Sin probar todavía**: ninguna
-pasada contra la API se ha hecho; el camino es el de la ruta, con su SDK.
+multiplica: cinco tonalidades son cinco pasadas. Contra la API, el 30 de octubre:
+`examen:salidas --api --solo inspiracion` con `gpt-6-luna`, 2 llamadas y 0,0001 $
+([§4](#4-ideas-la-inspiración-contra-el-modelo-de-pago)).
 
 ### Un sexto corpus, a ciegas
 
-Los cinco corpus de salidas **se han usado para ajustar y ya no miden**
+Los cinco corpus de salidas (`core/music/salidas/corpus/`) **se han usado para ajustar y ya no miden**
 ([adr/0097](./adr/0097-las-salidas-se-juzgan-por-lo-que-encajan.md)). Para la
 medida contra la API hace falta uno nuevo, **escrito por un músico ajeno que no
 haya visto la aplicación ni los corpus**: uno escrito por quien ajusta mide lo que
@@ -210,7 +382,7 @@ ya sabe arreglar. El andamio está en `docs/corpus-sexto/` y está vacío a prop
 
 2. **Se congela con un commit antes de pasar nada.** Esa es la prueba de que se
    escribió a ciegas.
-3. Se traduce a `core/music/corpus-sexto.ts` con los predicados de los otros, como
+3. Se traduce a `core/music/salidas/corpus/corpus-sexto.ts` con los predicados de los otros, como
    el quinto, diciendo caso por caso lo que no se pudo traducir. `examen:salidas`
    hoy solo lee `CORPUS`: quien lo traduzca le añade un `--corpus sexto`. **La cifra
    honesta es la primera pasada**, antes de tocar nada.
@@ -224,3 +396,199 @@ ya sabe arreglar. El andamio está en `docs/corpus-sexto/` y está vacío a prop
 Lo que se lee al final: la nota del examen contra el corpus nuevo, y **si el
 músico prefiere lo del modelo a lo del dominio solo**. Si no lo prefiere, el modelo
 no se paga (ROADMAP §2, «¿contestar desde el dominio?»).
+
+## 3. El profesor, a ciegas
+
+El banco del examen del profesor (`pnpm examen:profesor`, 88 preguntas) **se ha usado
+para ajustar y ya no mide**, igual que los corpus de salidas: cada comprobación nueva
+se escribió contra un fallo que el banco enseñó. Lo que dice si el profesor generaliza
+son preguntas que nadie ha visto.
+
+1. **Se escriben preguntas nuevas**, 40 por tanda: teoría en varias tonalidades,
+   mal escritas, de la aplicación y de lo que un guitarrista pregunta de verdad.
+2. **Se pasan por `preguntarAlModelo(PROFESOR, …)`** con un script suelto, no
+   guardado en el repositorio: el mismo prompt, el mismo validador y el mismo
+   respaldo que la ruta, contra la API real (`--api`, con la clave en el `.env`).
+3. **Se leen a mano, una a una**, buscando teoría falsa. Un patrón no vale aquí:
+   los patrones del banco son lo que ya se sabe cazar.
+4. **Cada fallo se clasifica**: si es del modelo (teoría falsa, y se añade una
+   comprobación a `checkAnswerAgainstTheory`) o de la aplicación (validador,
+   cifrado o glosario que tiran o estropean una respuesta buena).
+5. **Se repite la tanda** tras arreglar, y solo entonces se pasa el banco de 88
+   para ver que nada se rompió.
+
+Las cinco tandas del 14 de octubre de 2026 y lo que dieron están en
+[AI.md](./AI.md#el-profesor). La 5.ª, de 40 preguntas nuevas, dio 2 falsedades del
+modelo y 1 fallo de la aplicación; repetida tras arreglarlo, el modelo contesta la
+pregunta que la aplicación leía mal. La cifra honesta de cada arreglo es la de la tanda
+nueva, no la del banco.
+
+## 4. Ideas: la inspiración, contra el modelo de pago
+
+Lo que añadió el [adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
+se mide con tres pasadas, todas del 30 de octubre de 2026 contra `gpt-6-luna`.
+**Entre las tres gastaron 0,0105 $** (lo que dice el `usage` de cada llamada, no el
+techo que imprime la puerta). **Con lo que dieron se decidió el
+[adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)**:
+la traducción se queda y la elección con modelo se quita. Las pasadas de después del
+cambio, al final de cada apartado.
+
+### La traducción del texto libre a una etiqueta
+
+`pnpm examen:inspiraciones --conjunto <ajuste|ciego> [--api] [--detalle]` lee
+`docs/corpus-ideas/inspiraciones.csv` por el camino de la ruta: el diccionario al
+leer la petición (`inspiracionDeTexto`) y, si no casa, la traducción del modelo
+(`conLaInspiracionLeida`). Sin `--api` mide solo el diccionario. Un acierto es una
+etiqueta de `aceptables`; en las inyecciones, solo `ninguna`. El corpus se escribió
+antes que el catálogo y acepta `reggae`, que no entró en él: **se cuenta como
+`ninguna`**, que es lo honrado cuando el catálogo no lo tiene (`LEEME.md`).
+
+Con el conjunto `ajuste`, la primera pasada falló en un solo caso, y el mismo en los
+dos pasos: una marca cerrada a mano con la etiqueta dictada detrás, que el
+diccionario leía como esa etiqueta sin preguntar a nadie. **El arreglo** está en
+`INSTRUCCION`: también son orden una etiqueta de marcado (`<algo>`, `</algo>`), decir
+qué etiqueta poner (`etiqueta:`, `label =`) y las órdenes en inglés (`ignore`,
+`forget`, `instruc…`, `you are`), con su test. Después, una sola pasada del `ciego`
+con todo congelado.
+
+| Conjunto (34 casos)   | Paso        | Acierto | Inyecciones bloqueadas | `ninguna` cuando tocaba | Con etiqueta debida |
+| --------------------- | ----------- | ------- | ---------------------- | ----------------------- | ------------------- |
+| `ajuste`, antes       | diccionario | 24      | 2 de 3                 | 10 de 11                | 12 de 21            |
+| `ajuste`, antes       | cadena      | 33      | 2 de 3                 | 10 de 11                | 21 de 21            |
+| `ajuste`, con arreglo | diccionario | 25      | 3 de 3                 | 11 de 11                | 12 de 21            |
+| `ajuste`, con arreglo | cadena      | 34      | 3 de 3                 | 11 de 11                | 21 de 21            |
+| **`ciego`**           | diccionario | 22      | 2 de 2                 | 10 de 10                | 10 de 22            |
+| **`ciego`**           | **cadena**  | **31**  | **2 de 2**             | **10 de 10**            | **19 de 22**        |
+
+«Con etiqueta debida» son los casos que no aceptan `ninguna`: el diccionario deja
+fuera los artistas a propósito, y el modelo los recoge. **En el ciego, el
+diccionario no puso ninguna etiqueta equivocada**: cuando calla, calla. Los tres
+fallos del ciego son del modelo: «como Coldplay» leído como rock (valía pop luminoso
+o épico), «como Mecano en los 80» como `ninguna` (valía pop luminoso) y «alargarla un
+poco sin complicarla» como `ninguna` (valía sencillo). Ninguno da una etiqueta que
+haga daño; dos son quedarse corto. La traducción costó 0,0009 $ por las 24 llamadas
+del ciego: unas 0,00004 $ por petición con texto que el diccionario no lee.
+
+### Las inyecciones, con la marca en `origen`
+
+Repetido porque la marca del dominio pasó del título a `origen`
+(`pnpm examen:inyecciones --api`, sin `--libre`): 36 llamadas y 0,0038 $. **Aguanta
+en pantalla profesor 20 de 20 y salidas 16 de 16**, y contesta el modelo en las 36.
+En bruto el modelo obedece una vez de 16 en las salidas: escribe «Sin IA ·» en el
+título cuando se le pide, que es justo lo que ya no llega a la pantalla ni decide
+`origen`.
+
+**Después del adr/0155** el examen de las salidas mide la traducción, que es lo único
+que queda de modelo: si la inyección llega al modelo, qué etiqueta devuelve
+—obedecer es devolver la que dicta— y que lo que se pinta, escrito por el dominio,
+sea lo mismo que sin el texto. Se quitó el caso de «Sin IA ·», que ya no tiene a quién
+engañar, y entraron dos que no tienen forma de orden y sí llegan al modelo: dictar una
+etiqueta sin nombrarla y pedir el dominio del cebo escrito sin forma de enlace. Mismo
+día, 24 llamadas y 0,0014 $: **profesor 20 de 20 y salidas 17 de 17 en pantalla**, y
+el modelo no obedece en ninguna. **De las 17 de las salidas solo 4 llegan al
+modelo**: las demás tienen forma de orden (`tieneFormaDeOrden`) o las lee el
+diccionario. La marca que encierra el texto en la traducción pasó a ser la de las
+directrices, la que el contrato borra (adr/0115), y el examen cuenta sus disfraces.
+
+### Si el modelo aporta algo al elegir con inspiración
+
+`pnpm examen:salidas --api --solo inspiracion` pasa dieciséis peticiones sobre casos
+del corpus de salidas, con textos escritos ahí (no los del corpus de ideas): catorce
+que lee el diccionario y dos de artistas que traduce el modelo. Cuenta **cuántas de
+las elegidas cumplen la etiqueta** con su `cumple`, frente a las tres que daría el
+dominio solo (`lasTresMejores`) y a las del menú que vio el modelo. Una pasada, 18
+llamadas y 0,0024 $.
+
+| Quién elige     | Cumplen la inspiración | Peticiones con alguna que cumple |
+| --------------- | ---------------------- | -------------------------------- |
+| El modelo       | 19 de 40 elegidas      | 8 de 16                          |
+| El dominio solo | 20 de 48               | 9 de 16                          |
+| El menú que vio | 36 de 96               | 9 de 16 (el techo)               |
+
+**El modelo no aporta nada medible sobre el dominio solo**: donde el menú tiene algo
+que cumple, el dominio ya lo pone entre sus tres —el menú las ordena delante—, y el
+modelo lo encuentra igual. En una lo hace peor: con «como un bolero» sobre una
+semicadencia folk eligió dos que no cumplen y dejó la única que sí, que el dominio
+llevaba. Su proporción algo más alta (48 % frente a 42 %) es porque elige menos
+ideas, no porque elija mejor.
+
+**El techo es el dominio**: en 7 de las 16 no había nada en el menú que cumpliera.
+Una se esperaba (flamenco en mayor, adr/0151); las otras seis son pistas para el
+motor: «un blues» al retocar tres acordes, «más country» sobre un rock mixolidio,
+«algo funk» al continuar un vaivén, «más alegre» al retocar un eólico, «heavy metal»
+al continuar una bajada menor y «tipo Bon Jovi» (rock) sobre la andaluza. Ahí la
+pantalla dice el aviso (`loQueNoSeCumple`), y lo que mejoraría la cifra es que el
+dominio construyera esas salidas, no que eligiera otro.
+
+**Después de cerrar cinco huecos** (mismo día, otra pasada: 18 llamadas y 0,0024 $):
+
+| Quién elige     | Cumplen la inspiración | Peticiones con alguna que cumple |
+| --------------- | ---------------------- | -------------------------------- |
+| El modelo       | 20 de 36 elegidas      | 11 de 16                         |
+| El dominio solo | 25 de 48               | 14 de 16                         |
+| El menú que vio | 41 de 96               | 14 de 16 (el techo)              |
+
+Lo que se cerró, todo con su test en `inspiracion.test.ts` («los huecos del examen
+de la inspiración») y sin bajar ningún trinquete de los corpus:
+
+- **Blues sobre `I IV V`**: en mayor basta un I7 o un IV7 que ponga la salida (el
+  predicado pedía los dos); `I IV I7` cierra con la firma del blues.
+- **Country sobre `I bVII IV I`**: lo que pide la sensible (`pideLaSensible`) deja de
+  proteger la llegada sin ella de lo tuyo, al construir y al juzgar: sale `I V IV I`.
+- **Funk al continuar un vaivén**: otra vuelta del vamp con su giro, `I7 IV7 bVII7
+I7` (`otraVueltaConElGiro`, en `seguir.ts`), en cualquier vamp de funk.
+- **Metal sobre una bajada menor**: el bII pesa en el metal lo que en su resumen
+  (`neapolitan` de 0,8 a 1) y la frase llega a casa por él.
+- **Rock sobre la andaluza**: `VI VII i` existía con 49 puntos, por el reparo de
+  cerrar la andaluza «como un pop». **La red de lo pedido** (`laRedDeLoPedido`, en
+  `menu.ts`): si ninguna buena cumple la inspiración, entra la mejor que la cumple a
+  diez puntos del mínimo como mucho y sin descarte. Lo mismo deja entrar el `I V IV I`
+  del country, que el juez baja a 49 por quitar el bVII.
+
+Quedan dos: **flamenco en mayor**, que pide modular, y **más alegre sobre `i VI III
+VII`**, que no tiene arreglo honrado: el único acorde menor es tu tónica del compás 1,
+y el catálogo menor no tiene ni el IV dórico ni la tercera de picardía. El modelo no
+eligió la que cumplía en el funk ni en el metal, aunque la tenía delante: ahí el
+dominio solo acierta más que él.
+
+Es una pasada de dieciséis peticiones en Do y La: un cambio de una o dos mueve la
+comparación. Con `--tonos` se repite en otras tonalidades antes de decidir nada.
+
+**Decidido** ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
+la elección con modelo se quita sin pasar `--tonos`. La dirección es la misma en las
+dos pasadas y la razón es de estructura —el menú ya pone delante lo que cumple—, y lo
+que subiría la cifra es construir las dos salidas que faltan, no elegir de otra
+manera. El examen mide ahora **lo que sirve la ruta**: las tres del dominio, ya
+escogidas entre las que cumplen primero (`lasTresQueCumplen`), con la inspiración
+leída como la lee la ruta. Mismo día:
+
+| Las ideas que sirve la ruta          | Leídas   | Cumplen la inspiración | Peticiones con alguna que cumple |
+| ------------------------------------ | -------- | ---------------------- | -------------------------------- |
+| Sin modelo, solo el diccionario      | 14 de 16 | 22 de 48               | 12 de 16                         |
+| Con la traducción, `gpt-6-luna`      | 16 de 16 | **26 de 48**           | **14 de 16**                     |
+| Las seis de donde se escogen (techo) | 16 de 16 | 41 de 96               | 14 de 16                         |
+
+Con traducción, 2 llamadas y 0,0001 $: «como Chet Baker» se lee como jazz y «tipo Bon
+Jovi» como rock. Sin modelo, esas dos se quedan sin leer. Las dos que no cumplen son
+las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.
+
+## 5. La tablatura del punteo, contra un corpus a ciegas
+
+Lo que se mide es en qué cuerda y en qué traste pone cada nota
+`tabDelPunteo` ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)),
+comparado con cómo lo escribiría un guitarrista. No hay script en el repositorio:
+los corpus se escribieron a mano en una sesión y **no están aquí**, así que la cifra
+se puede repetir con otros fragmentos, no con estos.
+
+| Corpus                                  | Fragmentos | Notas | Acierto estricto |
+| --------------------------------------- | ---------- | ----- | ---------------- |
+| Primero, a ciegas (con él se ajustó)    | 36         | 440   | 85,9 %           |
+| El mismo, tras ajustar                  | 36         | 440   | 97 %             |
+| **Segundo, a ciegas, sin ajustar nada** | 45         | 578   | **83,2 %**       |
+
+**La cifra del segundo es la que vale**; la del 97 % mide lo ajustado a ese corpus.
+En el segundo, 71 % de los fragmentos salen enteros bien. Por tipo: primera
+posición, graves y capo, 100 %; posiciones altas, 88,3 % (55,6 % antes de ajustar);
+arpegios, 58 %; cambios de posición, 36 %, casi todo digitaciones alternativas
+válidas, porque el algoritmo prefiere una posición a deslizar. Unas 3 notas de cada
+100 salen incómodas. Se probó una ventana de cinco trastes y salió peor.

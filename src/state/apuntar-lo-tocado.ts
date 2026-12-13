@@ -10,6 +10,7 @@ import {
   MAX_PARTS,
   PAPEL_POR_DEFECTO,
   RETARDO_DEL_TONO_MS,
+  tonalidadDeLoOido,
   transcribirPunteo,
   type Capture,
   type CapturedStep,
@@ -22,6 +23,7 @@ import {
 } from '@core/music';
 
 import { useArrangementStore } from './arrangement-store';
+import { apuntarHecho } from './hechos-de-componer';
 
 /**
  * Lo que sale del papel que no se estaba tocando.
@@ -32,7 +34,54 @@ import { useArrangementStore } from './arrangement-store';
  */
 const CAPTURA_VACIA: Capture = { steps: [], unread: [], dropped: 0, skipped: 0, bars: 0 };
 const PUNTEO_VACIO: MelodyCapture = { notes: [], outOfRange: 0, skipped: 0 };
-import { useSessionStore } from './session-store';
+import { useSessionStore, type SessionKey } from './session-store';
+
+/** La tonalidad en la que se escribe una toma, y si la ha puesto la aplicación. */
+export interface TonalidadDeLaToma {
+  readonly clave: SessionKey;
+  /** Si nadie la eligió y salió de lo tocado: entonces hay que decirlo. */
+  readonly deducida: boolean;
+}
+
+/**
+ * En qué tonalidad se escribe lo que se acaba de tocar.
+ *
+ * **Quien empieza no sabe qué es una tonalidad**, y pedírsela antes de tocar era
+ * la puerta cerrada de componer: nada funcionaba sin elegir una de veinticuatro.
+ * Así que, si nadie la ha fijado, se saca de la toma.
+ *
+ * **Aquí no se fija.** La fija quien escribe, y solo si la toma ha escrito algo:
+ * fijarla sin escribir nada dejaba la barra en una tonalidad que nadie había
+ * dicho, y la toma siguiente se escribía en ella sin aviso.
+ *
+ * - **Fijada, manda la fijada.** Quien la eligió sabe lo que quiere.
+ * - **Acordes: de los acordes** (`tonalidadDeLoOido`), que mira dónde caben y
+ *   dónde se cierra. El histograma de notas no sirve aquí: lo llena el motor de
+ *   tono, que es de una voz, y un rasgueo no le da nada que contar.
+ * - **Punteo: del histograma**, que con una melodía sí es fiable. Una rítmica
+ *   cuyos acordes no deciden no cae al histograma: se queda sin tonalidad y lo
+ *   dice, que es lo que descarta el adr/0190.
+ *
+ * Nulo si no hay de dónde sacarla, o si la toma no escribe nada (solo grabar).
+ * Se llama **después** de parar: lee lo que se apuntó durante la toma.
+ */
+export function laTonalidadDeLaToma(papel: PapelDeLaToma): TonalidadDeLaToma | null {
+  const sesion = useSessionStore.getState();
+  if (sesion.pinnedKey !== null) {
+    return { clave: sesion.pinnedKey, deducida: false };
+  }
+  if (papel === 'solo-grabar') {
+    return null;
+  }
+  const oida =
+    papel === 'ritmica'
+      ? tonalidadDeLoOido(sesion.captured, sesion.captureEndedAt)
+      : (sesion.keyCandidates[0] ?? null);
+  if (oida === null) {
+    return null;
+  }
+  return { clave: { tonic: oida.tonic, mode: oida.mode }, deducida: true };
+}
 
 /**
  * Lo que acabas de tocar, convertido en una parte de la canción.
@@ -272,6 +321,13 @@ export function apuntarLoTocado({
       trozo.notes,
     ),
   );
+
+  // **Acordes que te oyó el micro, metidos en la canción**: es lo que pide la
+  // medalla «De oído», y la toma no la daba —solo el acorde suelto de «A dónde
+  // ir»—. El punteo no: la medalla habla de acordes (adr/0192).
+  if (papel === 'ritmica') {
+    apuntarHecho('oido');
+  }
 
   const partes: string[] = [];
   if (trozos.length > 1) {

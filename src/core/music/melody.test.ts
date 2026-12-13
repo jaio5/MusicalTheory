@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cabeEnElPunteo,
   captureMelody,
   clampOffset,
+  esCuerda,
+  MIDI_MAS_GRAVE_DEL_PUNTEO,
+  offsetMasGrave,
+  PRIMERA_CUERDA,
+  ULTIMA_CUERDA,
   clampStart,
   isDoubtfulNote,
   isInScaleOffset,
@@ -79,6 +85,47 @@ describe('la rejilla', () => {
   it('la altura tiene techo y suelo', () => {
     expect(clampOffset(99)).toBe(MAX_OFFSET);
     expect(clampOffset(-99)).toBe(MIN_OFFSET);
+  });
+
+  // Con la tonalidad, el suelo es el Mi2: lo que quiere quien baja con el teclado.
+  it('con la tonalidad, el suelo es la sexta al aire', () => {
+    expect(clampOffset(-99, C)).toBe(-20);
+    expect(clampOffset(-99, pitchClassFromName('B'))).toBe(MIN_OFFSET);
+    expect(clampOffset(99, G)).toBe(MAX_OFFSET);
+    expect(clampOffset(-3, C)).toBe(-3);
+  });
+});
+
+describe('el rango del punteo', () => {
+  // El suelo era una octava bajo la tónica: del Do3 al Si3 según la canción, y la
+  // sexta cuerda entera no se podía ni tocar ni escribir.
+  it('llega al Mi2 en las doce tonalidades', () => {
+    for (let tonic = 0; tonic < 12; tonic += 1) {
+      const suelo = offsetMasGrave(tonic as typeof C);
+      expect(suelo).toBeGreaterThanOrEqual(MIN_OFFSET);
+      expect(midiOf(nota({ offset: suelo }), tonic as typeof C)).toBe(MIDI_MAS_GRAVE_DEL_PUNTEO);
+      expect(cabeEnElPunteo(suelo, tonic as typeof C)).toBe(true);
+      expect(cabeEnElPunteo(suelo - 1, tonic as typeof C)).toBe(false);
+    }
+  });
+
+  // Fijo y no por tonalidad: cambiar de tonalidad no puede volver inválido lo escrito.
+  it('lo que se guarda tiene un suelo fijo, el de la tonalidad donde el Mi2 queda más lejos', () => {
+    expect(MIN_OFFSET).toBe(-31);
+    expect(offsetMasGrave(C)).toBe(-20);
+    expect(cabeEnElPunteo(MAX_OFFSET, C)).toBe(true);
+    expect(cabeEnElPunteo(MAX_OFFSET + 1, C)).toBe(false);
+  });
+});
+
+describe('las cuerdas', () => {
+  it('son seis enteros, de la aguda a la grave', () => {
+    expect(PRIMERA_CUERDA).toBe(1);
+    expect(ULTIMA_CUERDA).toBe(6);
+    expect([1, 2, 3, 4, 5, 6].every(esCuerda)).toBe(true);
+    for (const raro of [0, 7, 2.5, Number.NaN, '3', null, undefined]) {
+      expect(esCuerda(raro)).toBe(false);
+    }
   });
 });
 
@@ -322,6 +369,25 @@ describe('captureMelody', () => {
     );
     expect(capture.notes).toHaveLength(1);
     expect(capture.outOfRange).toBe(1);
+  });
+
+  it('la sexta al aire se apunta, y lo de debajo se cuenta fuera', () => {
+    const capture = captureMelody(
+      [
+        { midi: 40, at: 0 },
+        { midi: 39, at: 500 },
+      ],
+      { ...EN_DO, endedAt: 1000 },
+    );
+    expect(capture.notes.map((n) => n.offset)).toEqual([-20]);
+    expect(capture.outOfRange).toBe(1);
+    // En Si el Mi2 está más lejos de la tónica, y entra igual.
+    const enSi = captureMelody([{ midi: 40, at: 0 }], {
+      ...EN_DO,
+      tonic: pitchClassFromName('B'),
+      endedAt: 1000,
+    });
+    expect(enSi.notes.map((n) => n.offset)).toEqual([MIN_OFFSET]);
   });
 
   // Lo tocado antes de darle a apuntar no es parte del punteo.
@@ -611,6 +677,12 @@ describe('transcribir un punteo', () => {
     // La segunda dura tres cuartos, que no tienen figura: a igual distancia entre
     // la corchea y la negra gana la negra, porque nada viene detrás.
     expect(resumen(notes)).toEqual(['0@0/0.25', '2@0.25/1']);
+  });
+
+  it('la sexta al aire se escribe, y lo de debajo es el motor equivocandose', () => {
+    const captura = transcribirPunteo([...sonar(40, 0, 1), ...sonar(39, 1, 2)], OPCIONES);
+    expect(resumen(captura.notes)).toEqual(['-20@0/1']);
+    expect(captura.outOfRange).toBe(1);
   });
 
   it('lo que no cabe en el pentagrama se cuenta y no se escribe', () => {

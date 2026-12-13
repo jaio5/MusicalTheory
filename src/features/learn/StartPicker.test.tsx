@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PlanId } from '@core/billing';
-import { COURSES, EMPTY_PROGRESS, startAt, UNIT_ORDER, type Progress } from '@core/music';
+import { COURSES, EMPTY_PROGRESS, GRADES, startAt, type Progress } from '@core/music';
 
 import { StartPicker } from './StartPicker';
 
@@ -23,12 +23,22 @@ const desplegable = (): HTMLSelectElement =>
   screen.getByRole('combobox', { name: 'Empiezo por' }) as HTMLSelectElement;
 
 describe('Elegir por dónde empezar', () => {
-  it('ofrece los diez cursos y el principio', () => {
+  it('ofrece todos los cursos y el principio', () => {
     pintar();
 
-    // Diez cursos más la opción de empezar por el principio.
+    // Cada curso más la opción de empezar por el principio.
     expect(screen.getAllByRole('option')).toHaveLength(COURSES.length + 1);
     expect(screen.getByRole('option', { name: /El principio/ })).toBeInTheDocument();
+  });
+
+  it('el principio nombra el primer curso del temario, sacado del temario', () => {
+    pintar();
+
+    const primero = COURSES[0]!;
+    const grado = GRADES.find((grade) => grade.id === primero.grade)!.name;
+    expect(
+      screen.getByRole('option', { name: `El principio: ${primero.year}º del ${grado}` }),
+    ).toBeInTheDocument();
   });
 
   it('empieza por el principio cuando no se ha elegido nada', () => {
@@ -83,28 +93,18 @@ describe('Elegir por dónde empezar', () => {
     }
   });
 
-  // Regalar el avance de once unidades por elegir un desplegable convertiría el
-  // marcador en una mentira, y hay que decirlo donde se elige.
-  it('explica que saltar no da por hechas las unidades anteriores', () => {
-    pintar();
+  // Elegir no regala el avance de lo anterior —lo deja abierto, y eso se ve en
+  // el camino—, pero ya no se explica debajo: eran tres renglones entre la meta y
+  // el camino para algo que no hay que saber antes de elegir (adr/0149).
+  it('es el campo y nada más, sin frase debajo', () => {
+    const { container } = render(
+      <StartPicker
+        progress={{ ...EMPTY_PROGRESS, startCourse: COURSES[1]!.id }}
+        plan="medio"
+        onChange={vi.fn()}
+      />,
+    );
 
-    expect(screen.getByText(/no da por hechas las unidades anteriores/i)).toBeInTheDocument();
-  });
-
-  /**
-   * Con un punto de partida elegido, la frase cambia: lo que hay antes sigue
-   * abierto. Y si ya se ha empezado, además se promete que lo hecho no se
-   * pierde al cambiarlo, que es la pregunta que frena a la hora de tocarlo.
-   */
-  it('con punto de partida elegido, la frase dice lo que pasa con lo anterior', () => {
-    const segundo = COURSES[1]!.id;
-
-    pintar({ ...EMPTY_PROGRESS, startCourse: segundo });
-    expect(screen.getByText(/queda abierto por si te hace falta/i)).toBeInTheDocument();
-
-    cleanup();
-
-    pintar({ ...EMPTY_PROGRESS, startCourse: segundo, done: [UNIT_ORDER[0]!] });
-    expect(screen.getByText(/lo que ya has hecho no se pierde/i)).toBeInTheDocument();
+    expect(container.querySelector('p')).toBeNull();
   });
 });

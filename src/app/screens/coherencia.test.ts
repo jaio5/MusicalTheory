@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -96,13 +97,26 @@ function clasesDeBotones(codigo: string): ReadonlyArray<string> {
 }
 
 /**
+ * Si la página no pinta nada: su función es `notFound()` y nada más.
+ *
+ * Se mira eso y no si el código tiene una etiqueta (`<\w`), que es lo que se hacía:
+ * un genérico de tipos —`Promise<Props>`, `Array<string>`— también la tiene, y una
+ * página que no pinta nada pasaba por pantalla y suspendía por no usar el marco.
+ */
+function soloLlamaANotFound(codigo: string): boolean {
+  return /export default function \w*\([^)]*\)[^{]*\{\s*notFound\(\);?\s*\}/.test(codigo);
+}
+
+/**
  * Las pantallas, y también las páginas que pintan la suya sin pasar por `screens/`.
  *
  * `/planes/[plan]` y `/olvidada` se escribían dentro de su `page.tsx`, y por eso
  * ningún guardián las veía: la ventana de pago llevaba el `h1` en otra letra, la
  * columna centrada y las esquinas cuadradas, y las nueve verdes. Una página cuenta
  * como pantalla cuando vive bajo el marco común —el grupo `(marco)`, que pone
- * `AppShell` en su layout— y **no** delega en una de `screens/`.
+ * `AppShell` en su layout—, **no** delega en una de `screens/` y pinta algo: la
+ * de las direcciones inventadas (`[...resto]`) solo llama a `notFound()`, y lo
+ * que se ve lo pone `not-found.tsx`.
  */
 function pantallas(): ReadonlyArray<{ nombre: string; codigo: string }> {
   return FICHEROS.filter(
@@ -110,7 +124,8 @@ function pantallas(): ReadonlyArray<{ nombre: string; codigo: string }> {
       (ruta.includes('/screens/') && ruta.endsWith('Screen.tsx')) ||
       (ruta.startsWith('src/app/(marco)/') &&
         ruta.endsWith('/page.tsx') &&
-        !/\/screens\//.test(codigo)),
+        !/\/screens\//.test(codigo) &&
+        !soloLlamaANotFound(codigo)),
   ).map(({ ruta, codigo }) => ({
     nombre: ruta.endsWith('/page.tsx')
       ? ruta.replace('src/app/(marco)/', '')
@@ -125,6 +140,18 @@ describe('Todas las pantallas', () => {
 
     expect(nombres).toContain('planes/[plan]/page.tsx');
     expect(nombres).toContain('olvidada/page.tsx');
+    // La de las direcciones inventadas solo llama a `notFound()`: no pinta nada.
+    expect(nombres).not.toContain('[...resto]/page.tsx');
+  });
+
+  it('una página que solo llama a notFound no es pantalla, aunque lleve un genérico', () => {
+    const conGenerico =
+      'export default function Nada(props: Promise<Props>): never {\n  notFound();\n}';
+
+    expect(soloLlamaANotFound(conGenerico)).toBe(true);
+    expect(soloLlamaANotFound('export default function Algo() {\n  return <Screen />;\n}')).toBe(
+      false,
+    );
   });
 
   it('usan el marco común, y ninguna se inventa el suyo', () => {
@@ -231,6 +258,15 @@ describe('Los desplegables', () => {
       'src/app/screens/ComposeScreen.tsx',
       'src/features/metronome/Metronome.tsx',
       'src/features/workspace/ElegirMicro.tsx',
+      // La hoja del día: larga, y en ancho la misma pieza es la columna de la
+      // izquierda, que un `<details>` cerrado no puede ser (adr/0165).
+      'src/features/learn/BarraDelDia.tsx',
+      // La banda, en la barra del lienzo: en un teléfono es una fila que se
+      // desplaza de lado, el caso del adr/0065 (adr/0170).
+      'src/features/arrange/MandoDeLaBanda.tsx',
+      // El capo, en la misma barra y por lo mismo que la banda (adr/0065,
+      // adr/0171).
+      'src/features/arrange/MandoDelCapo.tsx',
     ]);
     const fuera = FICHEROS.filter(({ codigo }) => /\bpopover=/.test(codigo))
       .map(({ ruta }) => ruta)
@@ -380,6 +416,54 @@ describe('Lo que no puede escaparse de la pantalla', () => {
   });
 });
 
+/**
+ * **Los cortes de la navegación se piden por nombre**
+ * ([adr/0084](../../../docs/adr/0084-lo-que-trabaja-no-se-apaga-y-el-foco-se-mueve-a-mano.md),
+ * [adr/0122](../../../docs/adr/0122-lo-que-se-lee-va-al-cuerpo.md)).
+ *
+ * Tres sitios saben dónde cambia la navegación —`AppShell`, el tope del panel
+ * flotante de `ui/Disclosure` y lo que se pliega con la ventana baja—, y el ADR
+ * 0084 dejaba escrito que **ningún test lo vigilaba**: cada uno llevaba su `md:`
+ * o su `max-height` entre corchetes, y mover uno no obligaba a mover los otros.
+ * Ahora son dos variantes de `globals.css`, y lo que se vigila es que nadie
+ * vuelva a escribir el corte a mano.
+ */
+describe('Los cortes de la navegación', () => {
+  const hoja = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+  const codigoDe = (ruta: string) => FICHEROS.find((f) => f.ruta === ruta)!.codigo;
+
+  it('están declarados una vez, en la hoja', () => {
+    expect(hoja.match(/@custom-variant barra-arriba\b/g)).toHaveLength(1);
+    expect(hoja.match(/@custom-variant ventana-baja\b/g)).toHaveLength(1);
+  });
+
+  it('nadie escribe a mano el corte de la ventana baja', () => {
+    const pendientes = FICHEROS.filter(({ codigo }) => /max-height:\s*500px/.test(codigo)).map(
+      ({ ruta }) => ruta,
+    );
+
+    expect(pendientes).toEqual([]);
+  });
+
+  it('los tres sitios que lo saben lo piden por su nombre, y ninguno con md', () => {
+    const shell = codigoDe('src/app/AppShell.tsx');
+    const desplegable = codigoDe('src/ui/Disclosure.tsx');
+
+    expect(shell).toMatch(/\bbarra-arriba:hidden\b/);
+    expect(shell).toMatch(/\bbarra-arriba:flex\b/);
+    expect(shell).toMatch(/\bventana-baja:overflow-y-auto\b/);
+    expect(desplegable).toMatch(/\bbarra-arriba:max-lg:max-h-/);
+
+    for (const [ruta, codigo] of [
+      ['src/app/AppShell.tsx', shell],
+      ['src/ui/Disclosure.tsx', desplegable],
+      ['src/features/workspace/MicButton.tsx', codigoDe('src/features/workspace/MicButton.tsx')],
+    ] as const) {
+      expect(codigo, `${ruta} escribe md: en vez de barra-arriba:`).not.toMatch(/(?<![\w-])md:/);
+    }
+  });
+});
+
 describe('En toda la interfaz', () => {
   /**
    * La mitad que le falta a `ui/tokens.test.ts`.
@@ -468,11 +552,7 @@ describe('En toda la interfaz', () => {
    * quien lo escribió: **la lista solo puede encoger**. Uno nuevo falla aquí.
    */
   it('todo botón a mano dice su alto', () => {
-    const YA_ESTABAN = new Set([
-      'src/app/screens/ComposeScreen.tsx',
-      'src/features/learn/Tutor.tsx',
-      'src/ui/Area.tsx',
-    ]);
+    const YA_ESTABAN = new Set(['src/app/screens/ComposeScreen.tsx', 'src/ui/Area.tsx']);
     const pendientes: string[] = [];
 
     for (const { ruta, codigo } of FICHEROS) {
@@ -502,14 +582,16 @@ describe('En toda la interfaz', () => {
    * ninguno de los dos: un mando que se pulsa con la guitarra puesta no se lee a
    * esa letra.
    *
-   * Se mira desde cada `<Button` o `<Chip` hasta la siguiente etiqueta, que es
-   * donde caben sus atributos aunque ocupen varias líneas.
+   * Se mira desde cada `<Button`, `<Chip` o `<button` escrito a mano hasta la
+   * siguiente etiqueta, que es donde caben sus atributos aunque ocupen varias
+   * líneas. El `<button` a mano entró después: el raíl de componer y «Lo he oído»
+   * lo escribían así y pasaban a 12 px sin que nadie los viera.
    */
   it('ningún botón ni pastilla baja la letra con text-xs', () => {
     const pendientes: string[] = [];
 
     for (const { ruta, codigo } of FICHEROS) {
-      for (const etiqueta of codigo.matchAll(/<(?:Button|Chip)\b[^<]*/g)) {
+      for (const etiqueta of codigo.matchAll(/<(?:Button|Chip|button)\b[^<]*/g)) {
         if (/className=[^]*?\btext-xs\b/.test(etiqueta[0])) {
           pendientes.push(`${ruta}: ${etiqueta[0].trim().slice(0, 60)}`);
         }
@@ -517,6 +599,129 @@ describe('En toda la interfaz', () => {
     }
 
     expect(pendientes).toEqual([]);
+  });
+
+  /**
+   * **Lo que se lee va al cuerpo**: cinco escalones de letra, y no seis
+   * ([adr/0122](../../../docs/adr/0122-lo-que-se-lee-va-al-cuerpo.md)).
+   *
+   * `ESTILO.md` nombraba cinco —el título, su línea, el apartado, el cuerpo y el
+   * rótulo— y había un sexto sin nombre: `text-sm`, 14 px, en unos ciento noventa
+   * sitios. En `/planes` iban así dieciocho de veintitrés párrafos, y en el
+   * profesor, el registro y la cuenta las explicaciones enteras: la letra más
+   * pequeña de la pantalla para lo que más había que leer.
+   *
+   * Aquí se mira **lo que es texto corrido**: un párrafo, un elemento de lista o
+   * de definición, o cualquier caja con `max-w-prose`, que es como esta casa
+   * dice «esto se lee seguido». Los mandos se quedan fuera a propósito —un botón
+   * compacto, una pastilla, la navegación— porque esa letra la pone su
+   * componente y no se lee, se pulsa.
+   *
+   * Lo que se prohíbe es **todo lo que baja de 16 px**: `text-sm`, `text-xs` y
+   * un tamaño escrito a mano entre corchetes —`text-[13px]`—, que es la otra
+   * forma de inventarse un escalón.
+   *
+   * `text-xs` entró después ([adr/0142](../../../docs/adr/0142-menos-chapa.md)).
+   * La regla del 0122 cerró la puerta de los 14 px y dejó abierta la de los 12,
+   * y por ella se fue el texto: en `/aprender`, a 1440, quinientas cuarenta y
+   * cinco palabras a 12 px frente a ciento treinta y nueve a 16. Lo que es texto
+   * corrido sube al cuerpo **o desaparece**, y a 16 px las frases de 12 no caben:
+   * es la regla que obliga a recortar.
+   */
+
+  /** Los ficheros con texto corrido en un escalón sin nombre o por debajo de 16 px. */
+  function conLetraSinEscalon(): ReadonlyArray<string> {
+    const corrido = /<(?:p|li|dd|dt)\b[^<]*?className=(\{`[^`]*`\}|"[^"]*"|\{[^}]*\})/g;
+    const prosa = /className=(\{`[^`]*\bmax-w-prose\b[^`]*`\}|"[^"]*\bmax-w-prose\b[^"]*")/g;
+    const sinEscalon = /\btext-(?:sm\b|xs\b|\[(?:\d|clamp|calc|length))/;
+
+    return FICHEROS.filter(({ codigo }) =>
+      [...codigo.matchAll(corrido), ...codigo.matchAll(prosa)].some((m) => sinEscalon.test(m[1]!)),
+    ).map(({ ruta }) => ruta);
+  }
+
+  it('lo que se lee seguido va al cuerpo, ni a 14 px ni a 12', () => {
+    const pendientes = conLetraSinEscalon();
+
+    expect(pendientes).toEqual([]);
+  });
+
+  /**
+   * **El agujero del `span`.** La regla de arriba mira párrafos y listas, y una
+   * frase entera podía ir a 12 px en un `span` —dentro de un botón, por
+   * ejemplo— sin que nadie la viera: así iban el porqué de cada sugerencia de
+   * componer y el «Vale por…» de «A dónde ir», unas sesenta palabras.
+   *
+   * Aquí se mira **cualquier etiqueta** con la letra por debajo del cuerpo, y se
+   * da por frase lo que lleva escrito un punto que cierra o seis palabras
+   * seguidas. Lo que sale de una variable no se ve leyendo el fichero: eso lo
+   * miden en lo pintado las pruebas de las dos listas que se colaron
+   * (`ArrangeCanvas.test.tsx` y `PathPanel.test.tsx`).
+   */
+  function frasesPorDebajoDelCuerpo(): ReadonlyArray<string> {
+    const pequena =
+      /<([a-z]+)\b[^<>]*?className=(?:"[^"]*\btext-(?:xs|sm)\b[^"]*"|\{`[^`]*\btext-(?:xs|sm)\b[^`]*`\})[^<>]*>([^<]*)/g;
+    const salida: string[] = [];
+    for (const { ruta, codigo } of FICHEROS) {
+      for (const m of codigo.matchAll(pequena)) {
+        const escrito = loEscrito(m[2]!);
+        if (esFrase(escrito)) {
+          salida.push(`${ruta}: ${escrito.slice(0, 60)}`);
+        }
+      }
+    }
+    return salida;
+  }
+
+  /**
+   * Lo escrito tal cual, sin lo que va entre llaves, que es código y no texto.
+   * Contando las llaves: una expresión lleva a menudo otras dentro.
+   */
+  function loEscrito(trozo: string): string {
+    let fuera = '';
+    let hondo = 0;
+    for (const letra of trozo) {
+      if (letra === '{') {
+        hondo += 1;
+      } else if (letra === '}') {
+        hondo = Math.max(0, hondo - 1);
+        fuera += ' ';
+      } else if (hondo === 0) {
+        fuera += letra;
+      }
+    }
+    return fuera.trim();
+  }
+
+  /**
+   * Un punto que cierra algo dicho con al menos dos palabras, o seis palabras
+   * seguidas. Dos y no una: «c. 3» es la abreviatura de compás, un rótulo.
+   */
+  function esFrase(texto: string): boolean {
+    const palabras = texto.split(/\s+/).filter((trozo) => /\p{L}/u.test(trozo));
+    return palabras.length >= 6 || (palabras.length >= 2 && /\.(?:\s|$)/.test(texto));
+  }
+
+  it('ni una frase a 12 px en un span, aunque vaya dentro de un botón', () => {
+    expect(frasesPorDebajoDelCuerpo()).toEqual([]);
+  });
+
+  it('y el guardián del span distingue una frase de un rótulo', () => {
+    expect(esFrase(loEscrito('Vale por {option.of}. {option.why}'))).toBe(true);
+    expect(esFrase('una frase larga de seis palabras')).toBe(true);
+    expect(esFrase('suena ahora')).toBe(false);
+    expect(esFrase(loEscrito('c. {compas}'))).toBe(false);
+    expect(loEscrito('{lista.map((x) => ({ a: x }))} fin')).toBe('fin');
+  });
+
+  it('y el guardián ve los 12 px y los 13 escritos a mano', () => {
+    const corrido = /<(?:p|li|dd|dt)\b[^<]*?className=(\{`[^`]*`\}|"[^"]*"|\{[^}]*\})/;
+    const sinEscalon = /\btext-(?:sm\b|xs\b|\[(?:\d|clamp|calc|length))/;
+    const deUnaLinea = (codigo: string) => sinEscalon.test(corrido.exec(codigo)?.[1] ?? '');
+
+    expect(deUnaLinea('<p className="text-text-muted text-xs">hola</p>')).toBe(true);
+    expect(deUnaLinea('<li className="text-[13px]">hola</li>')).toBe(true);
+    expect(deUnaLinea('<p className="text-text-muted">hola</p>')).toBe(false);
   });
 
   /**
@@ -609,5 +814,215 @@ describe('En toda la interfaz', () => {
     );
 
     expect(pendientes).toEqual([]);
+  });
+});
+
+/**
+ * **Menos chapa** ([adr/0142](../../../docs/adr/0142-menos-chapa.md)).
+ *
+ * Cuatro reglas que el rediseño minimalista pone a la vez: el latón relleno solo
+ * para la acción, un solo sistema de radios, el relieve solo donde se mira y la
+ * cabecera compacta en toda la aplicación. Cada una nació con lo que ya había en
+ * contra, y eso va en una lista por fichero con el lote que lo arregla.
+ *
+ * **Las listas solo pueden encoger.** Cada test pide dos cosas: que nadie nuevo
+ * incumpla y que nadie de la lista cumpla ya —el que cumple sale de ella—, para
+ * que no se quede guardando la puerta a ficheros que ya no la necesitan.
+ */
+describe('Menos chapa', () => {
+  /** Cada cadena del código: lo que va entre comillas o entre tildes graves. */
+  function cadenas(codigo: string): ReadonlyArray<string> {
+    return [...codigo.matchAll(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g)].map((m) => m[0]);
+  }
+
+  /** `bg-brass` o `bg-brass-bright` sin variante delante ni opacidad detrás. */
+  const LATON_RELLENO = /(?:^|[\s"'`{])bg-brass(?:-bright)?(?=[\s"'`}]|$)/;
+
+  /**
+   * **El latón relleno es la acción, y la acción es `ui/Button`.**
+   *
+   * `ESTILO.md` lo decía y nadie lo miraba: lo que está puesto lleva piloto, no
+   * relleno. Se había colado dos veces —la pastilla «El que recomendamos» de los
+   * planes y la tonalidad elegida en la rueda, que en Tocando competía con
+   * «Tocar» por ser lo que se pulsa— y había tres botones principales escritos a
+   * mano en vez de con `estiloBoton`, con estilos que ya divergían: el del camino
+   * llevaba `py-3` y no tenía el filo de luz.
+   *
+   * Se busca la firma del relleno: latón macizo con la letra del fondo encima,
+   * en cualquier cadena del fichero —un ternario también pinta—, y latón macizo
+   * en la clase propia de un `<button>` o un `<Link>`. Se libran `ui/Button`, que
+   * es donde vive, y el salto al contenido, que solo se ve con el foco y es un
+   * botón principal a todos los efectos (lo reconoce su `focus:translate-y-0`).
+   */
+  it('el latón relleno solo lo lleva la acción, y la acción es ui/Button', () => {
+    const incumplen: string[] = [];
+
+    for (const { ruta, codigo } of FICHEROS) {
+      if (ruta === 'src/ui/Button.tsx') {
+        continue;
+      }
+      const conLetra = cadenas(codigo).filter(
+        (cadena) =>
+          LATON_RELLENO.test(cadena) &&
+          /\btext-background\b/.test(cadena) &&
+          !/\bfocus:translate-y-0\b/.test(cadena),
+      );
+      const enControles = clasesDeControles(codigo).filter(
+        (clases) => LATON_RELLENO.test(clases) && !/\bfocus:translate-y-0\b/.test(clases),
+      );
+      for (const clases of [...conLetra, ...enControles]) {
+        incumplen.push(`${ruta}: ${clases.trim().slice(0, 60)}`);
+      }
+    }
+
+    expect(incumplen).toEqual([]);
+  });
+
+  it('y el guardián reconoce el relleno, no el matiz ni el paso del ratón', () => {
+    expect(LATON_RELLENO.test('"bg-brass text-background"')).toBe(true);
+    expect(LATON_RELLENO.test("'border-brass bg-brass-bright'")).toBe(true);
+    expect(LATON_RELLENO.test('"bg-brass/20 text-text"')).toBe(false);
+    expect(LATON_RELLENO.test('"hover:bg-brass-bright"')).toBe(false);
+    expect(LATON_RELLENO.test('"bg-brass-dim"')).toBe(false);
+  });
+
+  /**
+   * **Un solo sistema de radios**: 8 px para los mandos, 14 para las tarjetas y
+   * redondo solo para los botones de icono.
+   *
+   * En una misma pantalla se medían 8, 14 y redondo completo sin regla que los
+   * explicara, y la pastilla redonda con texto era la que más se repetía: la de
+   * «Versión de prueba», la del micro en la barra, la de «aquí» en el camino, la
+   * del recomendado. Una pastilla con texto es un mando o un rótulo, y los dos van
+   * a 8 px; lo redondo se queda para lo que **es** un círculo —un piloto, una
+   * aguja, el avatar, un botón de icono de `size-tap`—, que no lleva relleno de
+   * lado porque no lleva texto.
+   *
+   * Se miran dos cosas: un `rounded-full` con relleno de lado (`px-`), que es la
+   * firma de la pastilla de texto, y un `<button>` o `<Link>` con el radio de una
+   * tarjeta o de una casilla (`rounded-lg`, `rounded-xl`, `rounded-sm`).
+   */
+  it('lo redondo es para los iconos, y un mando lleva el radio de los mandos', () => {
+    const incumplen: string[] = [];
+
+    for (const { ruta, codigo } of FICHEROS) {
+      for (const cadena of cadenas(codigo)) {
+        if (/\brounded-full\b/.test(cadena) && /(?:^|[\s"'`])px-/.test(cadena)) {
+          incumplen.push(`${ruta}: pastilla redonda ${cadena.trim().slice(0, 50)}`);
+        }
+      }
+      for (const clases of clasesDeControles(codigo)) {
+        // Un `absolute` es algo dibujado sobre un lienzo que además se pulsa —una
+        // nota en su carril—: su esquina es la de lo que dibuja, no la de un mando.
+        if (/\brounded-(?:lg|xl|sm)\b/.test(clases) && !/\babsolute\b/.test(clases)) {
+          incumplen.push(`${ruta}: mando ${clases.trim().slice(0, 50)}`);
+        }
+      }
+    }
+
+    expect(incumplen).toEqual([]);
+  });
+
+  /**
+   * **El relieve, solo donde se mira**, y nunca una tarjeta dentro de otra.
+   *
+   * La caja dentro de la caja era la forma más común de chapa: el vacío del
+   * afinador era una tarjeta dentro de la columna, cada cuerda otra, y cada
+   * acorde de «Para empezar» una más. El `.hueco` dentro de una tarjeta sí vale,
+   * que es su papel —el sitio donde se trabaja dentro de la pieza—; lo que no vale
+   * es `superficie` dentro de `superficie`.
+   *
+   * Se lee con el analizador de TypeScript y no con expresiones regulares: hay
+   * que saber quién está dentro de quién, y un `>` en una función flecha basta
+   * para que una expresión regular pierda la cuenta. **Solo ve lo de un mismo
+   * fichero**: una tarjeta que monta un componente que pinta otra no la ve. Por
+   * eso `ui/Panel`, que es una `superficie` entera, cuenta como tarjeta allí
+   * donde se monta.
+   */
+  it('ninguna tarjeta dentro de otra', () => {
+    const SUPERFICIE = /(?:^|[\s"'`])superficie(?:-alta|-viva)?(?=[\s"'`]|$)/;
+    const incumplen: string[] = [];
+
+    for (const { ruta } of FICHEROS) {
+      const fuente = ts.createSourceFile(
+        ruta,
+        readFileSync(join(process.cwd(), ruta), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX,
+      );
+
+      const esTarjeta = (nodo: ts.JsxOpeningLikeElement): boolean => {
+        if (nodo.tagName.getText(fuente) === 'Panel') {
+          return true;
+        }
+        const clase = nodo.attributes.properties.find(
+          (atributo): atributo is ts.JsxAttribute =>
+            ts.isJsxAttribute(atributo) && atributo.name.getText(fuente) === 'className',
+        );
+        return (
+          clase?.initializer !== undefined && SUPERFICIE.test(clase.initializer.getText(fuente))
+        );
+      };
+
+      const recorrer = (nodo: ts.Node, dentroDeTarjeta: boolean) => {
+        let dentro = dentroDeTarjeta;
+        const apertura = ts.isJsxElement(nodo)
+          ? nodo.openingElement
+          : ts.isJsxSelfClosingElement(nodo)
+            ? nodo
+            : undefined;
+        if (apertura !== undefined && esTarjeta(apertura)) {
+          if (dentroDeTarjeta) {
+            const { line } = fuente.getLineAndCharacterOfPosition(apertura.getStart(fuente));
+            incumplen.push(`${ruta}:${line + 1}`);
+          }
+          dentro = true;
+        }
+        ts.forEachChild(nodo, (hijo) => recorrer(hijo, dentro));
+      };
+      recorrer(fuente, false);
+    }
+
+    expect(incumplen).toEqual([]);
+  });
+
+  /**
+   * **La cabecera compacta en toda la aplicación**; el titular, solo en lo que se
+   * lee como un documento.
+   *
+   * Profesor, repaso, planes, registro y cuenta abrían con un titular de 48 px y
+   * una entradilla: unos ciento cincuenta píxeles antes del contenido, mientras el
+   * camino, afinar, la unidad y componer —el mismo nivel— usaban la franja de
+   * `WorkHeader`, de 57. Se pasa a `Screen` `cabecera="compacta"`.
+   */
+  it('las pantallas de la aplicación llevan la cabecera compacta', () => {
+    const TITULAR_A_PROPOSITO = new Set([
+      'src/app/(marco)/privacidad/page.tsx',
+      'src/app/(marco)/condiciones/page.tsx',
+      'src/app/(marco)/aviso-legal/page.tsx',
+      'src/app/(marco)/contratacion/page.tsx',
+    ]);
+    const incumplen: string[] = [];
+    const conTitular: string[] = [];
+
+    for (const { ruta, codigo } of FICHEROS) {
+      for (const apertura of codigo.matchAll(/<Screen\b[^]*?>/g)) {
+        // Hasta el `>` que cierra la etiqueta: un `{...}` con flechas dentro lo
+        // cortaría antes, pero `cabecera` va siempre antes que esos atributos o
+        // en su propia línea, y lo que se busca es su valor literal.
+        const compacta = /\bcabecera="compacta"/.test(apertura[0]);
+        if (TITULAR_A_PROPOSITO.has(ruta)) {
+          if (compacta) {
+            conTitular.push(`${ruta}: un texto legal lleva su titular`);
+          }
+        } else if (!compacta) {
+          incumplen.push(`${ruta}: cabecera titular`);
+        }
+      }
+    }
+
+    expect(incumplen).toEqual([]);
+    expect(conTitular).toEqual([]);
   });
 });

@@ -2,13 +2,31 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { AudioInput, AudioInputState } from '@audio/audio-input';
+import {
+  conCanales,
+  type AudioInput,
+  type AudioInputState,
+  type CanalDeEntrada,
+} from '@audio/audio-input';
 import type { ChordEngine } from '@audio/chord-engine';
 import { listAudioInputDevices, pistaDe, vigilarEntradas } from '@audio/entradas-de-audio';
+import { enEscritorio } from '@audio/escritorio';
+import { medidorDe } from '@audio/medidor-de-entrada';
+import { monitorDe } from '@audio/monitor';
 import type { PitchEngine } from '@audio/pitch-engine';
+import { pareceLaDelPropioEquipo } from '@core/entrada-del-estudio';
+import { Emisor } from '@core/estado-observable';
 
 import { useClaqueta } from './claqueta';
-import { microfonoElegido, nombreDeLaEntrada, useMicrofono } from './microfono';
+import {
+  canalElegido,
+  microfonoElegido,
+  NOMBRE_DEL_CANAL,
+  nombreDeLaEntrada,
+  nombreDeLaEntradaEnUso,
+  useMicrofono,
+} from './microfono';
+import { sePuedeOirPor, useOirme } from './oirme';
 import { useSessionStore, type ListeningState, type SessionActions } from './session-store';
 
 /**
@@ -205,10 +223,99 @@ export function motorDeTonoActivo(): PitchEngine | null {
   return motorSonando;
 }
 
+/**
+ * Los picos de la entrada que suena, para el medidor del mando (adr/0187).
+ *
+ * Un emisor del módulo y no de la entrada porque **la entrada cambia** —otro
+ * micro, en caliente— y el medidor no tiene por qué enterarse: sigue apuntado
+ * aquí. No pasa por el almacén a propósito: veinte cambios por segundo en un
+ * almacén de Zustand avisan a todos sus suscriptores, y el medidor solo hace
+ * falta con el mando abierto.
+ */
+const picos = new Emisor<number>();
+let dejarDeOirElPico: (() => void) | null = null;
+
+/** Se apunta a los picos de la entrada que suene. Devuelve la baja. */
+export function escucharElPicoDeLaEntrada(oyente: (pico: number) => void): () => void {
+  return picos.suscribir(oyente);
+}
+
+/**
+ * El nombre de la entrada **por la que se oye de verdad**: el de su pista, que es
+ * el aparato que abrió el navegador, o si no lo da, el de la elegida
+ * (`nombreDeLaEntradaEnUso`). La pista va primero porque al caer al del sistema
+ * la entrada nueva suena antes de que el mando se entere.
+ */
+function nombreDeLoQueSuena(): string | null {
+  return pistaDe(entradaSonando)?.nombre ?? nombreDeLaEntradaEnUso(useMicrofono.getState());
+}
+
+/**
+ * **Lleva «Oírme» a la entrada que suena**, o lo apaga si ahora suena por la del
+ * propio ordenador sin haberlo confirmado (adr/0189). Solo con la entrada ya
+ * abierta: antes, su pista todavía no dice qué aparato es, y la que se abre nace
+ * con oírse apagado hasta que esto lo mire.
+ */
+function aplicarOirme(): void {
+  const { encendido, volumen, confirmadoPara, acciones } = useOirme.getState();
+  if (encendido && !sePuedeOirPor(nombreDeLoQueSuena(), confirmadoPara)) {
+    // Al apagarse vuelve a entrar aquí, por la suscripción, y ya llega apagado.
+    acciones.apagarSolo();
+    return;
+  }
+  if (entradaSonando?.state === 'running') {
+    monitorDe(entradaSonando)?.oirse(encendido, volumen);
+  }
+}
+
+/**
+ * **El interruptor «Oírme»**: apaga si está encendido; si no, lo enciende, salvo
+ * con la entrada del propio ordenador, que antes pide que se diga que hay
+ * auriculares.
+ */
+export function pulsarOirme(): void {
+  const { encendido, acciones } = useOirme.getState();
+  if (encendido) {
+    acciones.apagar();
+    return;
+  }
+  if (pareceLaDelPropioEquipo(nombreDeLoQueSuena())) {
+    acciones.pedirConfirmacion();
+    return;
+  }
+  acciones.encender(null);
+}
+
+/** «Llevo auriculares»: se enciende con la entrada del propio ordenador que hay ahora. */
+export function confirmarOirme(): void {
+  useOirme.getState().acciones.encender(nombreDeLoQueSuena());
+}
+
+/** Lo que tarda en volver lo tocado según el navegador, en ms, o nulo (adr/0189). */
+export function latenciaDeOirmeMs(): number | null {
+  return monitorDe(entradaSonando)?.latenciaDeIdaYVueltaMs ?? null;
+}
+
+/** Deja de mirar «Oírme» y la entrada elegida. */
+let dejarDeVigilarOirme: (() => void) | null = null;
+
+/** Lo que se sabe de una entrada al quedar abierta: sus canales, su pico y si se oye. */
+function conocerLaQueSuena(input: AudioInput): void {
+  aplicarOirme();
+  dejarDeOirElPico?.();
+  dejarDeOirElPico = medidorDe(input)?.escucharElPico((pico) => picos.emitir(pico)) ?? null;
+  useMicrofono
+    .getState()
+    .acciones.ponerCanales(conCanales(input) ? input.canalesDelAparato : null, !enEscritorio());
+}
+
 /** Suelta el aparato sin tocar el estado de la interfaz. */
 async function soltarLoAbierto(): Promise<void> {
   // Lo primero: un arranque que esté esperando ya sabe, al volver, que no es suyo.
   vuelta += 1;
+
+  dejarDeOirElPico?.();
+  dejarDeOirElPico = null;
 
   motorSonando?.stop();
   motorSonando = null;
@@ -237,8 +344,18 @@ async function soltarLoAbierto(): Promise<void> {
  * nada.
  */
 async function crearEntradaDeCasa(deviceId?: string): Promise<AudioInput> {
+  const opciones = deviceId === undefined ? {} : { deviceId };
+  // **La única elección entre el navegador y el escritorio** (adr/0157): dentro
+  // de la ventana de escritorio el sonido lo captura el programa, con `cpal`;
+  // fuera, el navegador. Lo demás —motores, toma, mando— no se entera.
+  if (enEscritorio()) {
+    const { NativeAudioInput } = await import('@audio/native-audio-input');
+    return new NativeAudioInput(opciones);
+  }
   const { WebAudioInput } = await import('@audio/web-audio-input');
-  return new WebAudioInput(deviceId === undefined ? {} : { deviceId });
+  // El canal solo lo atiende la del navegador: el programa de escritorio mezcla
+  // a uno al capturar (adr/0157).
+  return new WebAudioInput({ ...opciones, canal: canalElegido() });
 }
 
 async function crearMotorDeCasa(): Promise<PitchEngine> {
@@ -283,9 +400,21 @@ function hayToma(): boolean {
   return sujeciones > 0 || useClaqueta.getState().enLaToma || useSessionStore.getState().capturing;
 }
 
-/** Vuelve a pedir la lista de entradas, que con permiso ya trae los nombres. */
+/**
+ * Vuelve a pedir la lista de entradas, que con permiso ya trae los nombres.
+ *
+ * En el escritorio, las del programa y no las del navegador: lo que se abre es
+ * lo del programa, y elegir de una lista que no es la suya pediría un aparato
+ * por un identificador que no conoce. Llegan con la misma forma, así que el
+ * mando de la barra es el mismo.
+ */
 export async function ponerAlDiaLasEntradas(): Promise<void> {
-  useMicrofono.getState().acciones.ponerEntradas(await listAudioInputDevices());
+  const lista = enEscritorio()
+    ? await (await import('@audio/native-audio-input')).entradasNativas()
+    : await listAudioInputDevices();
+  const { acciones, canalesDelAparato } = useMicrofono.getState();
+  acciones.ponerEntradas(lista);
+  acciones.ponerCanales(canalesDelAparato, !enEscritorio());
 }
 
 /**
@@ -361,6 +490,46 @@ export async function cambiarDeMicro(id: string | null): Promise<void> {
 }
 
 /**
+ * **Elige otro canal del aparato, y si está escuchando, lo cambia ya** (adr/0187).
+ *
+ * Sin volver a abrir el aparato: la entrada reconecta lo que entra en su cadena.
+ * **Salvo si se abrió con la mezcla y llegó en mono**: entonces el navegador ya
+ * ha mezclado los dos canales, y se abre de nuevo pidiéndolos, como al cambiar
+ * de micro (`cambiarEnCaliente`). Si no se puede, se reconecta la que hay.
+ * **Durante una toma espera, como el micro**: el nivel de dos canales no se
+ * parece, y el salto se transcribiría como un ataque que nadie tocó. Al acabar,
+ * la entrada se vuelve a abrir con el canal nuevo (`cambiarEnCaliente`).
+ */
+export async function cambiarDeCanal(canal: CanalDeEntrada): Promise<void> {
+  const { acciones } = useMicrofono.getState();
+  acciones.elegirCanal(canal);
+  const entrada = entradaSonando;
+  if (entrada === null || !conCanales(entrada)) {
+    acciones.anunciar(`Canal: ${NOMBRE_DEL_CANAL[canal]}.`);
+    return;
+  }
+  if (hayToma()) {
+    cambiarAlAcabarLaToma();
+    return;
+  }
+  if (entrada.hayQueAbrirDeNuevoPara(canal)) {
+    await cambiarEnCaliente(
+      (nueva) => `Canal cambiado: ${NOMBRE_DEL_CANAL[canalDe(nueva, canal)]}.`,
+    );
+    if (entradaSonando !== entrada) {
+      return;
+    }
+  }
+  entrada.elegirCanal(canal);
+  acciones.anunciar(`Canal cambiado: ${NOMBRE_DEL_CANAL[entrada.canal]}.`);
+}
+
+/** El canal que se oye en `entrada`, o el pedido si no deja elegirlo. */
+function canalDe(entrada: AudioInput, pedido: CanalDeEntrada): CanalDeEntrada {
+  return conCanales(entrada) ? entrada.canal : pedido;
+}
+
+/**
  * Deja el cambio apuntado hasta que la toma acabe.
  *
  * La toma acaba cuando **suelta la entrada** (`sujetarLaEntrada`), después de
@@ -410,7 +579,7 @@ function cambiarAlAcabarLaToma(): void {
  *
  * Usa la vuelta como el arranque: si se para a mitad, lo abierto aquí se suelta.
  */
-async function cambiarEnCaliente(frase: string): Promise<void> {
+async function cambiarEnCaliente(frase: string | ((nueva: AudioInput) => string)): Promise<void> {
   const vieja = entradaSonando;
   if (vieja === null || vieja.state !== 'running' || arrancandoEn === vuelta) {
     return;
@@ -457,6 +626,7 @@ async function cambiarEnCaliente(frase: string): Promise<void> {
     dejarDeMirarElEstado?.();
     entradaSonando = nueva;
     pedidoDeLaQueSuena = pedido;
+    conocerLaQueSuena(nueva);
     const abierta = nueva;
     dejarDeMirarElEstado = nueva.subscribe((state) => {
       actions.setListening(LISTENING_BY_INPUT_STATE[state], abierta.error?.message ?? null);
@@ -465,7 +635,7 @@ async function cambiarEnCaliente(frase: string): Promise<void> {
       await motor?.start(abierta);
     }
     await vieja.stop();
-    contarComoQuedo(cayo, frase);
+    contarComoQuedo(cayo, typeof frase === 'string' ? frase : frase(abierta));
   } catch {
     /* v8 ignore next 3 -- si ya no es su vuelta, lo abierto lo soltó quien la cambió */
     if (vuelta !== mia) {
@@ -689,6 +859,7 @@ export function useListening({
         }
 
         fabricaDeLaEntrada = crear;
+        conocerLaQueSuena(input);
         contarComoQuedo(cayo, null);
         // Con el permiso dado, la lista ya trae los nombres.
         void ponerAlDiaLasEntradas();
@@ -756,12 +927,22 @@ export function useListening({
     montados += 1;
     if (montados === 1) {
       dejarDeVigilarLasEntradas = vigilarEntradas(() => void alCambiarLasEntradas());
+      // «Oírme» se vuelve a mirar al cambiar lo pedido y al cambiar la entrada
+      // elegida: si cae a la del propio ordenador, se apaga solo (adr/0189).
+      const oirme = useOirme.subscribe(aplicarOirme);
+      const microfono = useMicrofono.subscribe(aplicarOirme);
+      dejarDeVigilarOirme = () => {
+        oirme();
+        microfono();
+      };
     }
     return () => {
       montados -= 1;
       if (montados === 0) {
         dejarDeVigilarLasEntradas?.();
         dejarDeVigilarLasEntradas = null;
+        dejarDeVigilarOirme?.();
+        dejarDeVigilarOirme = null;
         dejarDeEsperarLaToma?.();
         dejarDeEsperarLaToma = null;
         useMicrofono.getState().acciones.marcarPendiente(false);

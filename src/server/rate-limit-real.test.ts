@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { levantarBaseDePrueba, type BaseDePrueba } from './db/para-tests';
 import type * as RateLimitDb from './rate-limit-db';
-import { SlidingWindowRateLimiter } from './rate-limit';
+import { SlidingWindowRateLimiter, VENTANA_MAS_LARGA_MS } from './rate-limit';
 import { db } from './db/client';
 import { rateLimits } from './db/schema';
 
@@ -154,6 +154,54 @@ describe('vaciar la tabla', () => {
     // Lo que se comprueba es que el barrido corre sin lanzar y sin borrar lo que
     // aún cuenta: la clave de arriba sigue con su ventana viva.
     expect((await pedir('ip:barrido:0', AHORA)).remaining).toBe(1);
+  });
+
+  it('un tope de una hora sobrevive al barrido que dispara una ruta de un minuto', async () => {
+    // El agujero: el barrido borraba con la ventana de quien lo disparaba, así que
+    // tres reenvíos de `verificar:`, cincuenta peticiones baratas y otros tres.
+    const HORA = { limit: 3, windowMs: 60 * 60_000 };
+    const hora = (now: number) =>
+      limitador.limitRequest({
+        memoria: new SlidingWindowRateLimiter(HORA),
+        key: 'verificar:cuenta-1',
+        now,
+        options: HORA,
+      });
+    for (let i = 0; i < 3; i += 1) {
+      expect((await hora(AHORA)).allowed).toBe(true);
+    }
+
+    // Dos minutos después, la ventana de un minuto ya no cubre la de la hora.
+    for (let i = 0; i < 60; i += 1) {
+      await pedir(`ip:barata:${i}`, AHORA + 2 * 60_000);
+    }
+
+    expect((await hora(AHORA + 3 * 60_000)).allowed).toBe(false);
+  });
+
+  it('lo que lleva más de un día sí se barre', async () => {
+    await pedir('ip:vieja', AHORA);
+    const DESPUES = AHORA + VENTANA_MAS_LARGA_MS + 1;
+    for (let i = 0; i < 60; i += 1) {
+      await pedir(`ip:nueva:${i}`, DESPUES);
+    }
+
+    const claves = (await db()!.select({ key: rateLimits.key }).from(rateLimits)).map(
+      (fila) => fila.key,
+    );
+    expect(claves).not.toContain('ip:vieja');
+  });
+
+  it('una ventana más larga que la que respeta el barrido no se acepta', async () => {
+    const larga = { limit: 1, windowMs: VENTANA_MAS_LARGA_MS + 1 };
+    await expect(
+      limitador.limitRequest({
+        memoria: new SlidingWindowRateLimiter(larga),
+        key: 'ip:larga',
+        now: AHORA,
+        options: larga,
+      }),
+    ).rejects.toThrow('VENTANA_MAS_LARGA_MS');
   });
 });
 

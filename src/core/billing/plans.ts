@@ -9,8 +9,9 @@
  * la interfaz diga que sí y la ruta diga que no.
  *
  * Lo que se cobra es lo que **cuesta dinero al servir**: cada pregunta al
- * profesor y cada tanda de salidas son una llamada al modelo. Todo lo que
- * ocurre en el navegador —afinador, rueda, mástil, metrónomo, acordes,
+ * profesor es una llamada al modelo, y las ideas de componer llaman al modelo
+ * para leer lo que escribes cuando el diccionario no lo entiende (adr/0155). Todo
+ * lo que ocurre en el navegador —afinador, rueda, mástil, metrónomo, acordes,
  * grabación— es gratis en todos los planes y lo seguirá siendo, porque servirlo
  * no cuesta nada.
  */
@@ -37,11 +38,11 @@ export type Capability =
   /** Guardar tus canciones en la cuenta en vez de en este navegador. */
   | 'canciones'
   /**
-   * Pedirle a la IA salidas de tu canción —por dónde puede seguir—. Se llama
-   * `versiones` por el nombre que tuvo (adr/0016). Cada tanda es una llamada al
-   * modelo.
+   * Pedir ideas para tu canción —por dónde puede seguir—, en «Ideas» de
+   * `/componer`. Las elige el dominio, y la IA solo lee lo que escribes cuando el
+   * diccionario no lo entiende: es lo único que llama al modelo (adr/0155).
    */
-  | 'versiones'
+  | 'salidas'
   /** El profesor sabe qué unidades llevas hechas antes de contestar. */
   | 'profesor-con-progreso';
 
@@ -113,7 +114,7 @@ function conAnual(plan: Omit<Plan, 'annualCents'>): Plan {
  * Tres entradas y **dos planes de pago**. El primero no se vende: es lo que tiene
  * quien no ha pagado, y está en la lista porque la pregunta «¿puede este
  * preguntarle al profesor?» hay que poder hacerla también de él. La pantalla de
- * planes enseña los de pago y cuenta aparte lo que hay sin pagar.
+ * planes lo enseña como la primera tarjeta, sin botón de pago (adr/0148).
  *
  * Cada plan de pago tiene **una cosa que el anterior no**, y eso es a propósito:
  * un escalón que solo suba el cupo no se entiende, y quien lo mira tiene que
@@ -142,7 +143,7 @@ export const PLANS: readonly Plan[] = [
     id: 'medio',
     name: 'Medio',
     claim:
-      'Lo de Básico, las salidas de la IA mientras compones y un profesor que sabe por dónde vas.',
+      'Lo de Básico, ideas para tu canción que entienden cómo quieres que suene y un profesor que sabe por dónde vas.',
     monthlyCents: 999,
     capabilities: [
       'profesor',
@@ -150,7 +151,7 @@ export const PLANS: readonly Plan[] = [
       'sincronizar',
       'repaso',
       'canciones',
-      'versiones',
+      'salidas',
       'profesor-con-progreso',
     ],
   }),
@@ -221,6 +222,19 @@ export function priceCents(id: unknown, periodo: Periodo = 'mensual'): number {
 }
 
 /**
+ * Unos céntimos de euro como se escriben en español: «4,15 €», «49,90 €».
+ *
+ * Lo usan el precio de un plan y lo que se le debe a quien se borra con una
+ * devolución que no salió (adr/0183): dos cifras de dinero en la misma
+ * aplicación no pueden escribirse de dos maneras.
+ */
+export function importeEnEuros(centimos: number): string {
+  const euros = Math.floor(centimos / 100);
+  const rest = `${centimos % 100}`.padStart(2, '0');
+  return `${euros},${rest} €`;
+}
+
+/**
  * El precio como se escribe en español: coma decimal y el símbolo detrás, y el
  * periodo: «4,99 € al mes», «49,90 € al año».
  *
@@ -233,9 +247,7 @@ export function priceLabel(id: unknown, periodo: Periodo = 'mensual'): string {
   if (cents === 0) {
     return 'Gratis';
   }
-  const euros = Math.floor(cents / 100);
-  const rest = `${cents % 100}`.padStart(2, '0');
-  return `${euros},${rest} € ${periodo === 'anual' ? 'al año' : 'al mes'}`;
+  return `${importeEnEuros(cents)} ${periodo === 'anual' ? 'al año' : 'al mes'}`;
 }
 
 /**
@@ -268,6 +280,30 @@ export function planEnVigor(
   if (impagadaDesde === null) {
     return plan;
   }
-  const plazo = impagadaDesde.getTime() + DIAS_DE_GRACIA * 24 * 60 * 60 * 1000;
-  return ahora.getTime() > plazo ? DEFAULT_PLAN : plan;
+  return ahora.getTime() > finDeLaGracia(impagadaDesde).getTime() ? DEFAULT_PLAN : plan;
+}
+
+const UN_DIA_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * El último instante en el que se conserva el plan con el cobro fallando.
+ *
+ * Una función y no la cuenta escrita en cada sitio: la usan `planEnVigor`, que
+ * decide el plan, y el correo que avisa del impago, que dice hasta cuándo. Si
+ * cada uno contara por su lado, el correo podría prometer un día que el plan no
+ * cumple.
+ */
+export function finDeLaGracia(impagadaDesde: Date): Date {
+  return new Date(impagadaDesde.getTime() + DIAS_DE_GRACIA * UN_DIA_MS);
+}
+
+/**
+ * Cuántos días de gracia le quedan, redondeando hacia arriba, y cero si ya no.
+ *
+ * Hacia arriba porque es lo que se le dice a una persona: con medio día por
+ * delante «te queda un día» es verdad y «te quedan cero» no lo es.
+ */
+export function diasDeGraciaQueQuedan(impagadaDesde: Date, ahora: Date = new Date()): number {
+  const queda = finDeLaGracia(impagadaDesde).getTime() - ahora.getTime();
+  return queda <= 0 ? 0 : Math.ceil(queda / UN_DIA_MS);
 }

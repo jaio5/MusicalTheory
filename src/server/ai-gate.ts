@@ -27,6 +27,8 @@ import { NextResponse } from 'next/server';
 
 import type { AiError, AiErrorCode } from '@core/ai-errors';
 import {
+  can,
+  cheapestPlanWith,
   needsPlanMessage,
   planOf,
   quotaMessage,
@@ -37,8 +39,10 @@ import {
 import { segundosHastaQueAbra, type Reserva, type TopeAlcanzado } from './ai-gasto';
 import { modelAvailable } from './ask-model';
 import { spendAi } from './entitlements';
+import { mailer } from './mail';
 import { esperaPorFrecuencia, limitRequest } from './rate-limit-db';
 import {
+  claveDeCuenta,
   DEFAULT_RATE_LIMIT,
   requesterKey,
   SIN_DIRECCION,
@@ -111,7 +115,7 @@ export async function frenarPorCuenta(
 ): Promise<NextResponse | null> {
   const { allowed, retryAfterSeconds } = await limitRequest({
     memoria: limiter,
-    key: `ia:${userId}`,
+    key: claveDeCuenta('ia', userId),
     now,
     options: DEFAULT_RATE_LIMIT,
   });
@@ -168,6 +172,53 @@ export function comprobarProveedor(puerta: PuertaDeIa): NextResponse | null {
 }
 
 /**
+ * Lo que se contesta a una cuenta con el correo sin confirmar.
+ *
+ * **Dos respuestas, según se pueda confirmar aquí o no.** Con correo, un `403`
+ * `email_unverified`: está prohibido para esta cuenta **hasta que haga algo**, y
+ * la pantalla pone debajo el botón de mandar el enlace otra vez. Sin proveedor de
+ * correo en producción no hay nada que hacer desde la cuenta —el enlace no va a
+ * llegar—, así que es un `503` `model_unavailable` que lo dice, como el de la
+ * copia sin modelo: un botón de «mandar otra vez» que no manda nada sería
+ * prometer un correo que no llega.
+ */
+export function respuestaSinVerificar(puerta: PuertaDeIa): NextResponse {
+  const disponible = puerta.plural ? 'están disponibles' : 'está disponible';
+  if (!mailer().sends) {
+    return NextResponse.json(
+      puerta.error(
+        'model_unavailable',
+        `Esta copia no manda correo, así que no puede confirmar tu dirección, y sin confirmarla ${enMinuscula(puerta.loQueEs)} no ${disponible}. Todo lo demás funciona igual.`,
+      ),
+      { status: 503 },
+    );
+  }
+  return NextResponse.json(
+    puerta.error(
+      'email_unverified',
+      `Para usar ${enMinuscula(puerta.loQueEs)} hace falta confirmar tu correo con el enlace que te llega al buzón. Si no tienes ninguno, o ha caducado, pide otro aquí.`,
+    ),
+    { status: 403 },
+  );
+}
+
+/**
+ * Que el correo de quien pide esté confirmado, **antes de leer el cuerpo**: con
+ * el mismo motivo que la cuenta, una petición que no se va a servir no hace
+ * trabajo de dominio con lo que traiga.
+ *
+ * Se compara con «confirmado» y no con lo contrario: una cuenta que no lo dice se
+ * queda fuera. `spendAi` lo vuelve a mirar, por si alguien abre la puerta sin
+ * pasar por aquí.
+ */
+export function exigirCorreoConfirmado(
+  puerta: PuertaDeIa,
+  session: { account: Account },
+): NextResponse | null {
+  return session.account.correo === 'confirmado' ? null : respuestaSinVerificar(puerta);
+}
+
+/**
  * La frase del techo de gasto (adr/0114). Dice de quién es el tope y hasta
  * cuándo, porque «vuelve en un minuto» haría reintentar algo que no va a abrir
  * hasta mañana, y porque a quien paga hay que decirle que no es su cupo.
@@ -186,6 +237,41 @@ export interface PuertaAbierta {
 }
 
 /**
+ * Por qué no se llama al modelo aunque quien pide tenga derecho a lo que pide: la
+ * copia no tiene modelo, se acabó su cupo o la copia llegó a su techo de gasto. Son
+ * los casos en que una ruta que sabe contestar con el dominio solo lo hace
+ * (adr/0151): no cuesta nada y no gasta cupo.
+ */
+export type SinModelo = 'sin-modelo' | 'sin-cupo' | 'tope';
+
+/**
+ * La puerta cerrada al modelo pero no a quien pide: lo que la ruta contestaría si no
+ * sabe hacerlo con el dominio, y por qué.
+ */
+export interface PuertaCerradaAlModelo {
+  readonly sinModelo: Exclude<SinModelo, 'sin-modelo'>;
+  readonly respuesta: NextResponse;
+}
+
+/**
+ * Que el plan de la cuenta incluya lo que pide, **sin gastar nada**: el 402 de
+ * `abrirPuertaDeIa` para cuando no se va a llamar al modelo y no hay cupo que tocar
+ * —una copia sin modelo que contesta con el dominio—.
+ */
+export function exigirPlan(puerta: PuertaDeIa, account: Account): NextResponse | null {
+  if (can(account.plan, puerta.feature)) {
+    return null;
+  }
+  return NextResponse.json(
+    puerta.error(
+      'plan_required',
+      needsPlanMessage(cheapestPlanWith(puerta.feature), puerta.loQueEs, puerta.plural),
+    ),
+    { status: 402 },
+  );
+}
+
+/**
  * Comprueba el plan, el techo de gasto y el cupo, y gasta una petición.
  *
  * Devuelve la respuesta que hay que dar cuando no se puede seguir, o la puerta
@@ -201,50 +287,95 @@ export interface PuertaAbierta {
 export async function abrirPuertaDeIa(
   puerta: PuertaDeIa,
   session?: { userId: string; account: Account } | null,
-): Promise<NextResponse | PuertaAbierta> {
+): Promise<NextResponse | PuertaAbierta>;
+/**
+ * Lo mismo, para una ruta **que sabe contestar con el dominio solo**: sin cupo o con
+ * el techo de gasto, en vez de la respuesta de error devuelve la puerta cerrada al
+ * modelo, con su motivo y la respuesta que habría dado (adr/0151).
+ */
+export async function abrirPuertaDeIa(
+  puerta: PuertaDeIa,
+  session: { userId: string; account: Account } | null | undefined,
+  opciones: { readonly conDominio: true },
+): Promise<NextResponse | PuertaAbierta | PuertaCerradaAlModelo>;
+export async function abrirPuertaDeIa(
+  puerta: PuertaDeIa,
+  session?: { userId: string; account: Account } | null,
+  opciones?: { readonly conDominio: true },
+): Promise<NextResponse | PuertaAbierta | PuertaCerradaAlModelo> {
+  const respuesta = await puertaDeIa(puerta, session);
+  if (opciones?.conDominio !== true || !('cerrada' in respuesta)) {
+    return 'cerrada' in respuesta ? respuesta.cerrada : respuesta;
+  }
+  return respuesta.sinModelo === null
+    ? respuesta.cerrada
+    : { sinModelo: respuesta.sinModelo, respuesta: respuesta.cerrada };
+}
+
+/** Lo de `abrirPuertaDeIa`, con lo que hace falta para contestar con el dominio. */
+async function puertaDeIa(
+  puerta: PuertaDeIa,
+  session?: { userId: string; account: Account } | null,
+): Promise<
+  | PuertaAbierta
+  | {
+      readonly cerrada: NextResponse;
+      readonly sinModelo: Exclude<SinModelo, 'sin-modelo'> | null;
+    }
+> {
+  const cerrada = (
+    respuesta: NextResponse,
+    sinModelo: Exclude<SinModelo, 'sin-modelo'> | null = null,
+  ) => ({ cerrada: respuesta, sinModelo });
   const sinModelo = comprobarProveedor(puerta);
   if (sinModelo !== null) {
-    return sinModelo;
+    return cerrada(sinModelo);
   }
 
   const permiso = await spendAi(puerta.feature, session);
 
   switch (permiso.kind) {
     case 'sin-cuenta':
-      return NextResponse.json(puerta.error('account_required'), { status: 401 });
+      return cerrada(NextResponse.json(puerta.error('account_required'), { status: 401 }));
+    case 'sin-verificar':
+      return cerrada(respuestaSinVerificar(puerta));
     case 'plan':
-      return NextResponse.json(
-        puerta.error(
-          'plan_required',
-          needsPlanMessage(permiso.needed, puerta.loQueEs, puerta.plural),
+      return cerrada(
+        NextResponse.json(
+          puerta.error(
+            'plan_required',
+            needsPlanMessage(permiso.needed, puerta.loQueEs, puerta.plural),
+          ),
+          { status: 402 },
         ),
-        { status: 402 },
       );
     case 'cupo':
-      return NextResponse.json(
-        puerta.error(
-          'quota_exhausted',
-          quotaMessage(
-            planOf(permiso.account.plan),
-            permiso.account.aiModel,
-            permiso.scope,
-            puerta.feature,
+      return cerrada(
+        NextResponse.json(
+          puerta.error(
+            'quota_exhausted',
+            quotaMessage(planOf(permiso.account.plan), permiso.account.aiModel, permiso.scope),
           ),
+          { status: 429 },
         ),
-        { status: 429 },
+        'sin-cupo',
       );
     case 'tope-global':
-      return NextResponse.json(
-        puerta.error('model_unavailable', fraseDelTope(permiso, puerta.loQueEs, puerta.plural)),
-        {
-          status: 503,
-          headers: { 'Retry-After': String(segundosHastaQueAbra(permiso.cuando)) },
-        },
+      return cerrada(
+        NextResponse.json(
+          puerta.error('model_unavailable', fraseDelTope(permiso, puerta.loQueEs, puerta.plural)),
+          {
+            status: 503,
+            headers: { 'Retry-After': String(segundosHastaQueAbra(permiso.cuando)) },
+          },
+        ),
+        'tope',
       );
     case 'sin-contador':
       // No se ha podido contar, así que no se sirve. Servir sin contar es la
-      // única forma de que el gasto se dispare sin que nadie se entere.
-      return NextResponse.json(puerta.error('model_unavailable'), { status: 503 });
+      // única forma de que el gasto se dispare sin que nadie se entere. Y tampoco el
+      // dominio: es una base de datos que no contesta, no un cupo agotado.
+      return cerrada(NextResponse.json(puerta.error('model_unavailable'), { status: 503 }));
     case 'ok':
       return { reserva: permiso.reserva };
   }

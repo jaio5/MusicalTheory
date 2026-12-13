@@ -8,6 +8,8 @@ import {
   loadPreferences,
   parsePreferences,
   REPARTOS_DE_FABRICA,
+  BANDA_DE_FABRICA,
+  VOLUMEN_DE_OIRME_DE_FABRICA,
 } from './workspace';
 
 describe('Preferencias', () => {
@@ -19,7 +21,55 @@ describe('Preferencias', () => {
       pinnedKey: null,
       banco: DEFAULT_BANCO,
       microfono: null,
+      banda: BANDA_DE_FABRICA,
+      entradaDelEstudioOculta: false,
+      canalDeEntrada: 'mezcla',
+      volumenDeOirme: VOLUMEN_DE_OIRME_DE_FABRICA,
     });
+  });
+
+  it('el volumen de oírse: entre 0 y 1, o el de fábrica (adr/0189)', () => {
+    expect(parsePreferences({ volumenDeOirme: 0.4 }).volumenDeOirme).toBe(0.4);
+    expect(parsePreferences({ volumenDeOirme: 0 }).volumenDeOirme).toBe(0);
+    for (const raro of [1.5, -0.1, Number.NaN, '0.5', null]) {
+      expect(parsePreferences({ volumenDeOirme: raro }).volumenDeOirme).toBe(
+        VOLUMEN_DE_OIRME_DE_FABRICA,
+      );
+    }
+  });
+
+  it('el canal de la entrada: uno de los tres, o la mezcla', () => {
+    expect(parsePreferences({ canalDeEntrada: 'canal-2' }).canalDeEntrada).toBe('canal-2');
+    expect(parsePreferences({ canalDeEntrada: 'canal-3' }).canalDeEntrada).toBe('mezcla');
+    expect(parsePreferences({ canalDeEntrada: 2 }).canalDeEntrada).toBe('mezcla');
+  });
+
+  it('recupera la banda, interruptor a interruptor', () => {
+    const banda = {
+      encendida: true,
+      pistas: { bateria: true, bajo: false, acompanamiento: true },
+    };
+
+    expect(parsePreferences({ banda }).banda).toEqual(banda);
+  });
+
+  it('de la banda, lo que no es un si o un no se queda de fabrica', () => {
+    expect(parsePreferences({ banda: 'rock' }).banda).toEqual(BANDA_DE_FABRICA);
+    expect(parsePreferences({ banda: [true] }).banda).toEqual(BANDA_DE_FABRICA);
+    expect(parsePreferences({ banda: { encendida: 'si', pistas: [false] } }).banda).toEqual(
+      BANDA_DE_FABRICA,
+    );
+    expect(
+      parsePreferences({ banda: { encendida: true, pistas: { bajo: 0, bateria: false } } }).banda,
+    ).toEqual({ encendida: true, pistas: { bateria: false, bajo: true, acompanamiento: true } });
+    expect(parsePreferences({ banda: { pistas: null } }).banda).toEqual(BANDA_DE_FABRICA);
+  });
+
+  it('la entrada del estudio solo se queda oculta con un sí', () => {
+    expect(parsePreferences({ entradaDelEstudioOculta: true }).entradaDelEstudioOculta).toBe(true);
+    expect(parsePreferences({ entradaDelEstudioOculta: 'true' }).entradaDelEstudioOculta).toBe(
+      false,
+    );
   });
 
   /**
@@ -83,7 +133,7 @@ describe('Preferencias', () => {
    * mástil y tumbaba `/componer` entera en cada recarga.
    */
   it('un estilo, una escala o una afinación que no existen salen de fábrica', () => {
-    const leidas = parsePreferences({ styleId: 'salsa', scaleId: 'lydian', tuningId: 'sitar' });
+    const leidas = parsePreferences({ styleId: 'salsa', scaleId: 'enigmatica', tuningId: 'sitar' });
 
     expect(leidas.styleId).toBe(DEFAULT_PREFERENCES.styleId);
     expect(leidas.scaleId).toBe(DEFAULT_PREFERENCES.scaleId);
@@ -163,6 +213,13 @@ describe('un reparto guardado con la forma cambiada', () => {
 
   it('y un espacio que no existe, el de siempre', () => {
     expect(leer({ espacio: 'inventado', repartos: {} }).espacio).toBe(DEFAULT_BANCO.espacio);
+  });
+
+  // Los cuatro que existen se recuerdan, también el último en llegar (adr/0153).
+  it('cada uno de los cuatro espacios se recuerda', () => {
+    for (const espacio of ['tocando', 'escribir', 'ideas', 'ensayar'] as const) {
+      expect(leer({ espacio, repartos: {} }).espacio).toBe(espacio);
+    }
   });
 
   // Un área plegada que no existe se cae; el resto se queda.

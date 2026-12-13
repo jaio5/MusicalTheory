@@ -9,7 +9,7 @@ import type { ComposeGain } from './use-ganancia-al-componer';
 /**
  * El aviso de que lo que acabas de hacer componiendo ha contado.
  *
- * **Un aviso y no una pantalla**, que es toda la diferencia con `UnitDone`. Una
+ * **Un aviso y no una pantalla**, que es toda la diferencia con `LeccionHecha`. Una
  * unidad tiene final: se termina, se celebra y se sale. Componer no termina
  * nunca, así que cualquier cosa que tape el lienzo o pida un clic para
  * quitarse está interrumpiendo lo único que la pantalla quiere que hagas. Este
@@ -70,7 +70,7 @@ export function GananciaAlComponer({
           Tailwind: sobre tinta, la suya es corta y dura. */}
       {gain !== null && (
         <div className="border-brass-dim bg-surface-raised rounded-md border px-3 py-2 shadow-[var(--sombra-alta)]">
-          <p className="text-text text-sm font-medium">
+          <p className="text-text text-base font-medium">
             {QUE_HICISTE[gain.deed]}
             {/* El XP en monoespaciada porque es un número que se compara con
                 otros, que es la regla de la casa. El resto, en la sans. */}
@@ -80,22 +80,22 @@ export function GananciaAlComponer({
           </p>
 
           {gain.newBadges.length > 0 && (
-            <p className="text-text-muted mt-1 text-xs">
+            <p className="text-text-muted mt-1 text-base">
               Medalla nueva: {gain.newBadges.map((medalla) => medalla.name).join(', ')}
             </p>
           )}
 
           {gain.goalJustMet && (
-            <p className="text-brass-bright mt-1 text-xs">Meta del día cerrada, componiendo.</p>
+            <p className="text-brass-bright mt-1 text-base">Meta del día cerrada.</p>
           )}
 
           {/* Solo cuando el tope ya no deja sumar. Decirlo siempre sería un
               techo recordándose a sí mismo; decirlo justo aquí explica por qué
-              el número ha dejado de subir, que si no parece que algo falla. */}
+              el número ha dejado de subir, que si no parece que algo falla. A
+              16 px, como todo lo que se lee (adr/0142): cabe una frase, y la
+              de la racha, que no había cambiado, se fue. */}
           {gain.xp === 0 && (
-            <p className="text-text-muted mt-1 text-xs">
-              Hoy componer ya no suma más XP. La racha sigue contando igual.
-            </p>
+            <p className="text-text-muted mt-1 text-base">Hoy componer ya no suma más XP.</p>
           )}
         </div>
       )}

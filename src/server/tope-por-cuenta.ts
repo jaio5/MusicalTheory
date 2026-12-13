@@ -21,7 +21,7 @@ import type { NextResponse } from 'next/server';
 
 import { tooManyRequests } from './api-response';
 import { limitRequest } from './rate-limit-db';
-import { SlidingWindowRateLimiter, type RateLimitOptions } from './rate-limit';
+import { claveDeCuenta, SlidingWindowRateLimiter, type RateLimitOptions } from './rate-limit';
 
 /** Sesenta subidas del avance por minuto y cuenta: una por segundo, sin parar. */
 export const TOPE_DEL_AVANCE: RateLimitOptions = { limit: 60, windowMs: 60_000 };
@@ -51,7 +51,7 @@ export async function frenoPorCuenta(
   }
   const { allowed, retryAfterSeconds } = await limitRequest({
     memoria,
-    key: `${para}:cuenta:${userId}`,
+    key: claveDeCuenta(para, userId),
     now,
     options,
   });

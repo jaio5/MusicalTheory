@@ -33,6 +33,10 @@ const {
   deleteAccount,
   billingPortalUrl,
   changePlan,
+  mandarOtraVezLaConfirmacion,
+  confirmarElCorreo,
+  leerMiSuscripcion,
+  cambiarMiSuscripcion,
 } = await import('./account');
 
 /** Una respuesta de `fetch` como la que da el servidor. */
@@ -253,8 +257,31 @@ describe('borrar la cuenta', () => {
     expect(url).toBe('/api/cuenta');
     expect(init.method).toBe('DELETE');
     expect(JSON.parse(init.body as string)).toEqual({ password: 'miContrasena' });
-    expect(result.ok).toBe(true);
+    expect(result).toEqual({ ok: true, devolucionAMano: null });
     expect(signOut).not.toHaveBeenCalled();
+  });
+
+  /**
+   * **Borrada con la devolución a mano** (adr/0183): la pantalla tiene que decir
+   * que se le debe, y cuánto si el servidor lo sabe.
+   */
+  it('dice si la devolución pasa a hacerse a mano, con la cifra si llega bien', async () => {
+    fetchFalso.mockResolvedValueOnce(
+      respuesta(200, { borrada: true, devolucionAMano: true, centimosAMano: 415 }),
+    );
+    expect(await deleteAccount('x')).toEqual({ ok: true, devolucionAMano: { centimos: 415 } });
+
+    for (const rara of [undefined, 0, -3, 4.5, '415']) {
+      fetchFalso.mockResolvedValueOnce(
+        respuesta(200, { borrada: true, devolucionAMano: true, centimosAMano: rara }),
+      );
+      expect(await deleteAccount('x')).toEqual({ ok: true, devolucionAMano: { centimos: null } });
+    }
+  });
+
+  it('una respuesta sin cuerpo que leer es un borrado sin nada más que decir', async () => {
+    fetchFalso.mockResolvedValueOnce(new Response('', { status: 200 }));
+    expect(await deleteAccount('x')).toEqual({ ok: true, devolucionAMano: null });
   });
 
   it('con la contraseña mal, la frase del servidor', async () => {
@@ -278,6 +305,65 @@ describe('borrar la cuenta', () => {
     fetchFalso.mockRejectedValue(new Error('sin red'));
 
     expect((await deleteAccount('x')).ok).toBe(false);
+  });
+});
+
+describe('confirmar el correo', () => {
+  it('pedir el enlace otra vez devuelve la frase del servidor', async () => {
+    fetchFalso.mockResolvedValue(respuesta(200, { message: 'Te hemos mandado otro enlace.' }));
+
+    expect(await mandarOtraVezLaConfirmacion()).toEqual({
+      ok: true,
+      message: 'Te hemos mandado otro enlace.',
+    });
+    expect(fetchFalso).toHaveBeenCalledWith('/api/cuenta/verificar', { method: 'POST' });
+  });
+
+  it('y si el servidor no la trae, una de casa', async () => {
+    fetchFalso.mockResolvedValue(respuesta(200, {}));
+
+    expect((await mandarOtraVezLaConfirmacion()).message).toBe('Te hemos mandado otro enlace.');
+  });
+
+  it('si dice que no, por qué: demasiados, o que aquí no hay correo', async () => {
+    fetchFalso.mockResolvedValue(
+      respuesta(501, { error: { message: 'Esta copia no manda correo.' } }),
+    );
+
+    expect(await mandarOtraVezLaConfirmacion()).toEqual({
+      ok: false,
+      message: 'Esta copia no manda correo.',
+    });
+  });
+
+  it('sin red, tampoco se queda callado', async () => {
+    fetchFalso.mockRejectedValue(new Error('sin red'));
+
+    expect((await mandarOtraVezLaConfirmacion()).ok).toBe(false);
+  });
+
+  it('gastar el vale lo manda tal cual', async () => {
+    fetchFalso.mockResolvedValue(respuesta(200, { confirmado: true }));
+
+    expect(await confirmarElCorreo('abc')).toEqual({ ok: true });
+    const [url, init] = fetchFalso.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/cuenta/verificar');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual({ vale: 'abc' });
+  });
+
+  it('un vale que ya no sirve dice por qué, y sin red también dice algo', async () => {
+    fetchFalso.mockResolvedValue(respuesta(400, { error: { message: 'Ese enlace ya no sirve.' } }));
+    expect(await confirmarElCorreo('abc')).toEqual({
+      ok: false,
+      message: 'Ese enlace ya no sirve.',
+    });
+
+    fetchFalso.mockRejectedValue(new Error('sin red'));
+    expect(await confirmarElCorreo('abc')).toEqual({
+      ok: false,
+      message: 'No hemos podido confirmar el correo. Comprueba la conexión.',
+    });
   });
 });
 
@@ -362,5 +448,72 @@ describe('cambiar de plan', () => {
 
     fetchFalso.mockRejectedValue(new Error('sin red'));
     expect((await changePlan('medio')).kind).toBe('error');
+  });
+});
+
+describe('lo declarado al pagar', () => {
+  it('viaja con la versión de las condiciones de este paquete', async () => {
+    const { VERSION_DE_LAS_CONDICIONES } = await import('@core/billing');
+    fetchFalso.mockResolvedValue(respuesta(200, { kind: 'ir-a-pagar', url: 'https://pago' }));
+
+    await changePlan('medio', 'anual', { empezarYa: true, mayorDeEdad: true });
+
+    expect(JSON.parse((fetchFalso.mock.calls[0]![1] as RequestInit).body as string)).toEqual({
+      plan: 'medio',
+      periodo: 'anual',
+      empezarYa: true,
+      mayorDeEdad: true,
+      condiciones: VERSION_DE_LAS_CONDICIONES,
+    });
+  });
+});
+
+describe('tu suscripción', () => {
+  it('viva, con sus fechas, y lo que no es una fecha se queda en nulo', async () => {
+    fetchFalso.mockResolvedValue(
+      respuesta(200, {
+        estado: 'viva',
+        seCancelaEl: '2026-12-17T09:00:00.000Z',
+        renuevaEl: 3,
+        desistirHasta: '',
+      }),
+    );
+    expect(await leerMiSuscripcion()).toEqual({
+      estado: 'viva',
+      seCancelaEl: '2026-12-17T09:00:00.000Z',
+      renuevaEl: null,
+      desistirHasta: null,
+    });
+    expect(fetchFalso).toHaveBeenCalledWith('/api/suscripcion');
+  });
+
+  it('sin suscripción, o sin saber', async () => {
+    fetchFalso.mockResolvedValueOnce(respuesta(200, { estado: 'sin-suscripcion' }));
+    expect(await leerMiSuscripcion()).toEqual({ estado: 'sin-suscripcion' });
+    fetchFalso.mockResolvedValueOnce(respuesta(200, { estado: 'no-se-sabe' }));
+    expect(await leerMiSuscripcion()).toEqual({ estado: 'no-se-sabe' });
+    fetchFalso.mockResolvedValueOnce(respuesta(401, { error: {} }));
+    expect(await leerMiSuscripcion()).toEqual({ estado: 'no-se-sabe' });
+    fetchFalso.mockRejectedValueOnce(new Error('sin red'));
+    expect(await leerMiSuscripcion()).toEqual({ estado: 'no-se-sabe' });
+  });
+
+  it('cancelar, seguir o desistir, con la frase del servidor si no sale', async () => {
+    fetchFalso.mockResolvedValueOnce(respuesta(200, { ok: true }));
+    expect(await cambiarMiSuscripcion('cancelar')).toEqual({ ok: true });
+    expect(JSON.parse((fetchFalso.mock.calls[0]![1] as RequestInit).body as string)).toEqual({
+      accion: 'cancelar',
+    });
+
+    fetchFalso.mockResolvedValueOnce(
+      respuesta(409, { error: { code: 'fuera-de-plazo', message: 'Ya no se puede desistir.' } }),
+    );
+    expect(await cambiarMiSuscripcion('desistir')).toEqual({
+      ok: false,
+      message: 'Ya no se puede desistir.',
+    });
+
+    fetchFalso.mockRejectedValueOnce(new Error('sin red'));
+    expect((await cambiarMiSuscripcion('seguir')).ok).toBe(false);
   });
 });

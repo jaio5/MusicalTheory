@@ -38,23 +38,40 @@ describe('La pantalla de afinar', () => {
 
 describe('mientras el micro está abierto', () => {
   /**
-   * La afinación se pliega en cuanto se empieza a escuchar: se elige una vez, y
-   * abierta se lleva media pantalla que es justo la que hace falta para ver la
-   * aguja. Parada vuelve a estar delante, que es cuando se cambia.
+   * **La afinación es una línea plegada, escuchando y parada** (adr/0144). Se
+   * elige una vez; abierta se llevaba media pantalla al lado de las cuerdas, y
+   * plegada solo cuando se escuchaba cambiaba de forma justo al pulsar.
    */
-  it('la afinacion se pliega, y parada esta delante', () => {
+  it('la afinacion va plegada en una linea, y las cuerdas a la vista', () => {
     useSessionStore.getState().actions.setListening('listening');
     const { unmount } = render(<TuneScreen />);
 
-    expect(screen.getByRole('group')).toBeInTheDocument();
+    expect(screen.getByText('Afinación:')).toBeInTheDocument();
+    expect(document.querySelector('details')).not.toHaveAttribute('open');
+    expect(screen.getByRole('list', { name: 'Cuerdas de la afinación' })).toBeInTheDocument();
 
     unmount();
     useSessionStore.getState().actions.reset();
     render(<TuneScreen />);
 
-    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(document.querySelector('details')).not.toHaveAttribute('open');
+    expect(screen.getByRole('list', { name: 'Cuerdas de la afinación' })).toBeInTheDocument();
   });
 
+  /**
+   * **Parada, el botón y nada más**: ni la tarjeta del vacío, ni su dibujo, ni
+   * sus treinta palabras. Lo que se va a hacer lo dicen las cuerdas.
+   */
+  it('parada no lleva tarjeta ni vacio, solo el boton', () => {
+    useSessionStore.getState().actions.reset();
+    const { container } = render(<TuneScreen />);
+
+    expect(screen.getByRole('button', { name: /escuchar la guitarra/i })).toBeInTheDocument();
+    expect(screen.queryByText(/necesitamos oírte/i)).not.toBeInTheDocument();
+    expect(container.querySelector('.superficie')).toBeNull();
+    // Y lo que señala el recorrido sigue ahí.
+    expect(container.querySelector('[data-tour="afinar-afinador"]')).not.toBeNull();
+  });
   /**
    * **Escuchando se queda arriba**, y parada se centra
    * ([adr/0061](../../../docs/adr/0061-el-afinador-no-se-mueve-mientras-escucha.md)).

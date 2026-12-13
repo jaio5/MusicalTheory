@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as AskModel from '@server/ask-model';
 
+import type * as Prompt from './prompt';
+
 import { findUnit, UNIT_ORDER } from '@core/music';
 import { DEL_GLOSARIO, FUERA_DE_TEMA } from '@features/learn/teacher-contract';
 
@@ -26,7 +28,7 @@ const askModel = vi.fn();
 // (adr/0114), y aquí no es lo que se prueba.
 vi.mock('@server/entitlements', () => ({
   spendAi: () => spendAi(),
-  currentSession: async () => ({ userId: crypto.randomUUID(), account: {} }),
+  currentSession: async () => ({ userId: crypto.randomUUID(), account: { correo: 'confirmado' } }),
 }));
 vi.mock('@server/ask-model', async (original) => ({
   // El módulo entero se sustituye, así que **la clase se trae de verdad**: es la
@@ -35,6 +37,15 @@ vi.mock('@server/ask-model', async (original) => ({
   modelAvailable: () => true,
   askModel: (...args: unknown[]) => askModel(...args),
 }));
+
+// **El profesor de texto libre, por la ruta.** La ruta usa siempre el verificado
+// (adr/0127), y el libre queda para el examen; aquí se le pone el libre para seguir
+// probando su camino entero —marcas, validación, respaldo— con las puertas de
+// verdad delante. El verificado tiene el suyo, `route.verificado.test.ts`.
+vi.mock('./prompt', async (original) => {
+  const modulo = await original<typeof Prompt>();
+  return { ...modulo, PROFESOR_VERIFICADO: modulo.PROFESOR };
+});
 
 const { POST } = await import('./route');
 

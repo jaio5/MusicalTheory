@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as NextServer from 'next/server';
+
 /**
  * La cuenta: crearla, leerla, cambiarla y borrarla.
  *
@@ -37,6 +39,27 @@ vi.mock('@server/users', () => ({
   deleteAccount: (...a: unknown[]) => deleteAccount(...a),
 }));
 
+const mandaCorreo = vi.fn(() => true);
+const correo = {
+  get sends() {
+    return mandaCorreo();
+  },
+};
+vi.mock('@server/mail', () => ({ mailer: () => correo }));
+const mandarConfirmacion = vi.fn(async () => undefined);
+vi.mock('@server/verificar-correo', () => ({
+  mandarConfirmacion: (...a: unknown[]) => mandarConfirmacion(...(a as [])),
+}));
+
+/** `after` de Next, a mano, como en `/olvidada`: el test decide cuándo esperarlo. */
+const pendientes: Promise<unknown>[] = [];
+vi.mock('next/server', async (original) => ({
+  ...(await original<typeof NextServer>()),
+  after: (trabajo: () => Promise<unknown>) => {
+    pendientes.push(Promise.resolve().then(trabajo));
+  },
+}));
+
 const { GET, POST, PATCH, DELETE } = await import('./route');
 
 const SESION = { userId: 'u1', account: { plan: 'gratis', email: 'a@b.c' } };
@@ -65,6 +88,9 @@ beforeEach(() => {
   for (const m of [createUser, setName, changePassword, deleteAccount, olvidarCuenta]) {
     m.mockReset();
   }
+  mandarConfirmacion.mockClear();
+  mandaCorreo.mockReturnValue(true);
+  pendientes.length = 0;
 });
 
 describe('sin cuentas configuradas', () => {
@@ -128,6 +154,31 @@ describe('registrarse', () => {
     expect(body).not.toHaveProperty('token');
     // La declaración de edad pasa tal cual: quien decide si vale es `createUser`.
     expect(createUser.mock.calls[0]![0]).toMatchObject({ mayorDe14: true });
+  });
+
+  it('manda el enlace para confirmar el correo, después de contestar', async () => {
+    createUser.mockResolvedValue({
+      kind: 'ok',
+      user: { id: 'u9', email: 'a@b.c', plan: 'gratis' },
+    });
+
+    expect((await POST(pedir('POST', NUEVA))).status).toBe(201);
+    expect(pendientes).toHaveLength(1);
+    await Promise.all(pendientes);
+
+    expect(mandarConfirmacion).toHaveBeenCalledWith('u9', correo);
+  });
+
+  it('sin proveedor de correo no promete ninguno, y la cuenta se crea igual', async () => {
+    mandaCorreo.mockReturnValue(false);
+    createUser.mockResolvedValue({
+      kind: 'ok',
+      user: { id: 'u9', email: 'a@b.c', plan: 'gratis' },
+    });
+
+    expect((await POST(pedir('POST', NUEVA))).status).toBe(201);
+    expect(pendientes).toHaveLength(0);
+    expect(mandarConfirmacion).not.toHaveBeenCalled();
   });
 
   it('por debajo de catorce no se crea, y se dice que sin cuenta funciona igual', async () => {

@@ -28,6 +28,7 @@ import { keyName, type KeyMode } from './keys';
 import { midiToPitchClass, noteName, normalizePitchClass, type PitchClass } from './notes';
 import {
   degreeOfChord,
+  degreesFor,
   gradoDeLaFundamental,
   PROGRESSIONS,
   resolveDegree,
@@ -210,6 +211,10 @@ function readChord(symbol: string): SpelledChord | null {
 }
 
 /** Las notas de un cifrado, bien escritas: «G B D F», «E# G# B». */
+export function notasDeUnCifrado(symbol: string): string {
+  return chordNotes(symbol);
+}
+
 function chordNotes(symbol: string): string {
   const parsed = readChord(symbol);
   /* v8 ignore next 3 -- aquí solo llegan cifrados que ha escrito el propio dominio */
@@ -425,6 +430,14 @@ const CADENCE_DECEPTIVE = {
   major: ['V', 'vi'],
   minor: ['V', 'VI'],
 } as const satisfies Record<KeyMode, readonly DegreeSymbol[]>;
+const CADENCE_ANDALUSIAN = {
+  major: ['vi', 'V', 'IV', 'V/vi'],
+  minor: ['i', 'VII', 'VI', 'V'],
+} as const satisfies Record<KeyMode, readonly DegreeSymbol[]>;
+const CADENCE_PHRYGIAN = {
+  major: ['ii', 'V/vi'],
+  minor: ['iv', 'V'],
+} as const satisfies Record<KeyMode, readonly DegreeSymbol[]>;
 const HALF_CADENCE = {
   major: ['V'],
   minor: ['V', 'v'],
@@ -478,7 +491,7 @@ function modeEntry(degree: number): GlossaryEntry {
     id: `modo-${mode.id}`,
     title: `Modo ${mode.name}`,
     names: [`modo ${normalizeForSearch(mode.name)}`, normalizeForSearch(mode.name)],
-    definition: `La mayor desde su ${mode.ordinal} grado: ${clause(mode.trait)} (${semitones(modeIntervals(degree))}).`,
+    definition: `Escala mayor desde su ${mode.ordinal} grado: ${clause(mode.trait)} (${semitones(modeIntervals(degree))}).`,
     inKey: (key) => {
       const root = heptatonic(tonicName(parentMajor(key), 'major'), MAJOR)[degree] as string;
       return `En ${keyName(parentMajor(key), 'major')} empieza en ${root}: ${heptatonic(root, modeIntervals(degree)).join(' ')}.`;
@@ -576,6 +589,30 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     signature: { kind: 'cadence', exact: CADENCE_DECEPTIVE },
   },
   {
+    id: 'cadencia-andaluza',
+    title: 'Cadencia andaluza',
+    names: ['cadencia andaluza', 'andaluza', 'cadencia frigia andaluza'],
+    aliases: ['i vii vi v', 'bajada andaluza'],
+    // Un modelo la dio en La menor como «Dm–C–B♭–A», que es la de Re menor: sin
+    // entrada, nada leía sus acordes. En mayor es la de su relativa, con el V/vi
+    // mayor al final, que es como suena.
+    definition: 'Baja por grados desde la tónica menor y se para en el V mayor: i – VII – VI – V.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}, ${progression(key, CADENCE_ANDALUSIAN[key.mode])}.`,
+    signature: { kind: 'cadence', exact: CADENCE_ANDALUSIAN },
+  },
+  {
+    // El giro del menor que acaba en su V desde el iv; en mayor, el de su relativa.
+    id: 'cadencia-frigia',
+    title: 'Cadencia frigia',
+    names: ['cadencia frigia', 'semicadencia frigia'],
+    definition:
+      'Una semicadencia del menor: del iv al V, con el bajo bajando medio tono hasta la dominante.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}, ${progression(key, CADENCE_PHRYGIAN[key.mode])}.`,
+    signature: { kind: 'cadence', exact: CADENCE_PHRYGIAN },
+  },
+  {
     id: 'semicadencia',
     title: 'Semicadencia',
     names: ['semicadencia', 'media cadencia', 'cadencia suspensiva'],
@@ -651,6 +688,64 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     },
   },
   {
+    // Faltaban estas cinco: el profesor verificado solo puede contestar con lo que
+    // hay escrito, y «¿qué es el napolitano?» acababa en la tabla de acordes
+    // (adr/0127).
+    id: 'napolitano',
+    title: 'Acorde napolitano',
+    names: ['napolitano', 'acorde napolitano', 'sexta napolitana'],
+    definition:
+      'El acorde mayor sobre el segundo grado bajado medio tono: el bII. Suele ir al V antes de cerrar.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}: ${chord(key, 'bII')} (bII), que va a ${chord(key, 'V')} y cierra en ${home(key)}.`,
+  },
+  {
+    id: 'nota-de-paso',
+    title: 'Nota de paso',
+    names: ['nota de paso', 'notas de paso'],
+    definition:
+      'Una nota que no es del acorde y une por grado conjunto dos que sí lo son, casi siempre en parte débil.',
+    inKey: (key) => {
+      const [primera, segunda, tercera] = scaleOn(
+        key.tonic,
+        key.mode,
+        key.mode === 'major' ? MAJOR : NATURAL_MINOR,
+      ).split(' ');
+      return `Sobre ${home(key)}: ${primera as string} – ${segunda as string} – ${tercera as string}, con la ${segunda as string} de paso.`;
+    },
+  },
+  {
+    id: 'arpegio',
+    title: 'Arpegio',
+    names: ['arpegio', 'arpegios', 'arpegiar', 'arpegiado'],
+    definition: 'Las notas de un acorde tocadas una a una, no a la vez.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}: ${home(key)} = ${chordNotes(home(key))}, de una en una.`,
+  },
+  {
+    id: 'novena',
+    title: 'Novena y tensiones',
+    names: ['acorde de novena', 'novena', 'tensiones de un acorde', 'acorde con tensiones', 'add9'],
+    definition:
+      'Notas por encima de la séptima: la 9.ª es la 2.ª una octava arriba. Un add9 la suma a la tríada; un 9 lleva además la séptima.',
+    inKey: (key) => {
+      const segunda = scaleOn(
+        key.tonic,
+        key.mode,
+        key.mode === 'major' ? MAJOR : NATURAL_MINOR,
+      ).split(' ')[1];
+      return `Sobre ${home(key)}, la novena es ${segunda as string}.`;
+    },
+  },
+  {
+    id: 'escala-cromatica',
+    title: 'Escala cromática',
+    names: ['escala cromatica', 'cromatica', 'cromatismo'],
+    definition: 'Las doce notas de la octava, de semitono en semitono.',
+    inKey: (key) =>
+      `Desde ${noteName(key.tonic)}: ${Array.from({ length: 12 }, (_, i) => noteName(normalizePitchClass(key.tonic + i))).join(' ')}.`,
+  },
+  {
     id: 'sustitucion-tritonal',
     title: 'Sustitución tritonal',
     names: ['sustitucion tritonal', 'sustitucion de tritono', 'tritonal', 'sustituto tritonal'],
@@ -692,7 +787,16 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'disminuido',
     title: 'Acorde disminuido',
-    names: ['acorde disminuido', 'disminuido', 'triada disminuida', 'dim'],
+    // Con la séptima disminuida también: sin ella, la pregunta caía en la séptima
+    // de dominante por «acorde de séptima».
+    names: [
+      'acorde disminuido',
+      'disminuido',
+      'triada disminuida',
+      'dim',
+      'septima disminuida',
+      'acorde de septima disminuida',
+    ],
     definition: `Fundamental, tercera menor y quinta disminuida: ${shape('dim')} semitonos. Inestable: tira a resolver.`,
     inKey: (key) => {
       const degree = key.mode === 'major' ? 'vii°' : 'ii°';
@@ -744,7 +848,9 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'm7',
     title: 'Menor séptima (m7)',
-    names: ['m7', 'menor septima', 'menor con septima', 'acorde m7'],
+    // «Acorde de séptima menor» casaba con la de dominante por «acorde de
+    // séptima», y la respuesta se completaba con otro acorde.
+    names: ['m7', 'menor septima', 'menor con septima', 'acorde m7', 'acorde de septima menor'],
     definition: `Tríada menor con séptima menor: ${shape('m7')} semitonos.`,
     inKey: (key) => {
       const degrees: readonly DegreeSymbol[] =
@@ -771,7 +877,9 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'suspendido',
     title: 'Acordes sus2 y sus4',
-    names: ['sus2', 'sus4', 'acorde suspendido', 'acordes suspendidos', 'suspendido', 'sus'],
+    // «Acorde sus» y no «sus» a secas, que es también el posesivo: «¿cuál es el
+    // acorde de tónica y sus notas?» acababa completado con el Esus2.
+    names: ['sus2', 'sus4', 'acorde suspendido', 'acordes suspendidos', 'suspendido', 'acorde sus'],
     definition: `Sin tercera: la cambian por la 2.ª (sus2, ${shape('sus2')}) o la 4.ª (sus4, ${shape('sus4')}). El sus4 pide volver a la tercera.`,
     inKey: (key) => {
       const tonic = rootName(home(key));
@@ -805,7 +913,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       'segunda inversion',
       'estado fundamental',
     ],
-    aliases: ['acorde con barra', 'nota en el bajo'],
+    aliases: ['acorde con barra', 'nota en el bajo', 'acorde slash', 'slash'],
     definition:
       'El acorde con otra nota que la fundamental en el bajo: la tercera en primera inversión, la quinta en segunda. Se escribe con barra.',
     inKey: (key) => {
@@ -834,6 +942,18 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   },
 
   // --- Intervalos ----------------------------------------------------------
+  {
+    // Sin ella casaba con los intervalos por «tercera».
+    id: 'picardia',
+    title: 'Tercera de picardía',
+    names: ['tercera de picardia', 'picardia'],
+    definition:
+      'Acabar en menor con el acorde mayor de la tónica: la tercera subida en el último acorde.',
+    inKey: (key) => {
+      const tonica = minorTonic(key);
+      return `En ${minorLabel(key)}: acaba en ${chord({ tonic: tonica, mode: 'major' }, 'I')} y no en ${chord({ tonic: tonica, mode: 'minor' }, 'i')}.`;
+    },
+  },
   {
     id: 'intervalos',
     title: 'Intervalos',
@@ -911,7 +1031,9 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     id: 'menor-armonica',
     title: 'Menor armónica',
     names: ['menor armonica', 'escala menor armonica', 'armonica'],
-    aliases: ['v mayor', 'dominante mayor'],
+    // «¿Por qué el V de esta tonalidad es mayor?» es como se pregunta de verdad, y
+    // el glosario busca frases seguidas: «v mayor» no la encontraba.
+    aliases: ['v mayor', 'dominante mayor', 'v es mayor', 'v de esta tonalidad es mayor'],
     definition: `La natural con la séptima subida (${semitones(HARMONIC_MINOR)}): da sensible y dominante mayor.`,
     signature: { kind: 'notes' },
     notesOf: alturasSiEsDelModo('minor', HARMONIC_MINOR),
@@ -933,7 +1055,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     id: 'pentatonica-menor',
     title: 'Pentatónica menor',
     names: ['pentatonica menor', 'escala pentatonica menor', 'pentatonica'],
-    definition: `La menor natural sin la 2.ª ni la 6.ª (${semitones(SCALES.minorPentatonic.intervals)}). ${SCALES.minorPentatonic.character.split('.')[0]}.`,
+    definition: `Escala menor natural sin la 2.ª ni la 6.ª (${semitones(SCALES.minorPentatonic.intervals)}). ${SCALES.minorPentatonic.character.split('.')[0]}.`,
     signature: { kind: 'notes' },
     notesOf: alturasSiEsDelModo('minor', SCALES.minorPentatonic.intervals),
     inKey: (key) => {
@@ -945,7 +1067,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     id: 'pentatonica-mayor',
     title: 'Pentatónica mayor',
     names: ['pentatonica mayor', 'escala pentatonica mayor'],
-    definition: `La mayor sin la 4.ª ni la 7.ª (${semitones(SCALES.majorPentatonic.intervals)}). Difícil sonar mal.`,
+    definition: `Escala mayor sin la 4.ª ni la 7.ª (${semitones(SCALES.majorPentatonic.intervals)}). Difícil sonar mal.`,
     signature: { kind: 'notes' },
     notesOf: alturasSiEsDelModo('major', SCALES.majorPentatonic.intervals),
     inKey: (key) => {
@@ -1172,10 +1294,17 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'compas',
     title: 'Compás',
-    names: ['compas', 'compases', 'metrica', 'compas binario', 'compas ternario'],
-    aliases: ['4 4', '3 4', '6 8', '12 8'],
+    names: [
+      'compas',
+      'compases',
+      'metrica',
+      'compas binario',
+      'compas ternario',
+      'compas compuesto',
+    ],
+    aliases: ['4 4', '3 4', '6 8', '9 8', '12 8'],
     definition:
-      'Agrupa los pulsos: 4/4 son cuatro negras por compás, 3/4 tres, que es el vals, y 6/8 dos pulsos de tres corcheas.',
+      'Agrupa los pulsos: 4/4 son cuatro negras, 3/4 tres, el vals; 6/8 son dos pulsos de tres corcheas, 9/8 tres y 12/8 cuatro.',
   },
   {
     id: 'tempo',
@@ -1204,6 +1333,102 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   // sistema lo cuenta como `musica`. Sin esto el modelo no sabía nada de ella y o
   // lo rechazaba como fuera de tema o se lo inventaba —«sí, puedes grabar
   // vídeo»—. Lo que dice cada una está en CLAUDE.md y en su ADR.
+  // --- Lo que las tandas ciegas dejaron sin pieza (adr/0127) -----------------
+  {
+    id: 'jazz',
+    title: 'Sonido de jazz',
+    names: ['jazz', 'armonia de jazz', 'sonido jazz', 'suene a jazz', 'jazzero'],
+    definition:
+      'Acordes con séptima y tensiones, el ii–V–I como motor y dominantes secundarias que van de una tonalidad a otra.',
+    inKey: (key) =>
+      key.mode === 'major'
+        ? `En ${keyName(key.tonic, key.mode)}: ${withSuffix(key, 'ii', 'm7')} → ${withSuffix(key, 'V', '7')} → ${withSuffix(key, 'I', 'maj7')}.`
+        : `En ${keyName(key.tonic, key.mode)}: ${withSuffix(key, 'ii°', 'm7b5')} → ${withSuffix(key, 'V', '7')} → ${home(key)}.`,
+  },
+  {
+    id: 'armonia-modal',
+    title: 'Armonía modal',
+    names: ['armonia modal', 'musica modal', 'modalismo', 'modal'],
+    definition:
+      'Gira en torno a un modo y su nota propia, no a la tensión del V al I: el centro se afirma con un pedal o con dos acordes que se repiten.',
+  },
+  {
+    id: 'acorde-de-once',
+    title: 'Acorde de once',
+    names: ['acorde de once', 'acorde de oncena', 'oncena', 'undecima', 'acorde 11'],
+    definition:
+      'Suma la 11.ª, la 4.ª una octava arriba, a un acorde de séptima y novena. Sobre un acorde mayor se suele quitar la tercera, que choca con ella.',
+  },
+  {
+    id: 'ciclo-de-quintas',
+    title: 'Progresión por quintas',
+    names: [
+      'progresion por quintas',
+      'ciclo de quintas',
+      'circular por quintas',
+      'progresion circular',
+    ],
+    definition:
+      'Cada acorde cae una quinta hasta el siguiente: el bajo va bajando por quintas hacia la tónica.',
+    inKey: (key) =>
+      `En ${keyName(key.tonic, key.mode)}, ${progression(key, key.mode === 'major' ? ['vi', 'ii', 'V', 'I'] : ['iv', 'VII', 'III', 'VI'])}.`,
+  },
+  // --- Ritmo, forma y guitarra que faltaban (adr/0127) ---------------------
+  {
+    id: 'tresillo',
+    title: 'Tresillo',
+    names: ['tresillo', 'tresillos'],
+    definition:
+      'Tres notas iguales en el tiempo de dos: tres corcheas de tresillo ocupan lo que una negra.',
+  },
+  {
+    id: 'anacrusa',
+    title: 'Anacrusa',
+    names: ['anacrusa', 'antecompas'],
+    definition:
+      'Las notas que suenan antes de la primera parte fuerte y empujan hacia ella: la frase empieza antes que el compás.',
+  },
+  {
+    id: 'cejilla',
+    title: 'Cejilla',
+    names: ['cejilla', 'cejillas', 'acorde con cejilla'],
+    definition:
+      'El índice pisa todas las cuerdas en un traste y hace de cejuela: la misma forma de acorde sube de altura con él.',
+  },
+  {
+    id: 'unisono',
+    title: 'Unísono',
+    names: ['unisono', 'al unisono'],
+    definition: 'La misma nota, a la misma altura, sonando a la vez en dos voces o dos cuerdas.',
+  },
+  {
+    id: 'pedal',
+    title: 'Nota pedal',
+    names: ['nota pedal', 'pedal', 'pedal de tonica', 'pedal de dominante'],
+    definition:
+      'Una nota que se mantiene o se repite, casi siempre en el bajo, mientras los acordes cambian encima.',
+    inKey: (key) => {
+      const sub = key.mode === 'major' ? 'IV' : 'iv';
+      return `En ${keyName(key.tonic, key.mode)}: un ${tonicName(key.tonic, key.mode)} grave bajo ${home(key)} – ${chord(key, sub)} – ${chord(key, 'V')}.`;
+    },
+  },
+  {
+    id: 'forma-de-cancion',
+    title: 'Estrofa, estribillo y puente',
+    names: ['estrofa', 'estribillo', 'puente', 'forma de la cancion', 'partes de una cancion'],
+    definition:
+      'La estrofa cuenta y cambia de letra; el estribillo vuelve igual con la idea; el puente contrasta, casi siempre una vez, antes del último estribillo.',
+  },
+  {
+    id: 'sexta-anadida',
+    title: 'Acorde de sexta',
+    names: ['acorde de sexta', 'sexta anadida', 'acorde 6'],
+    definition: 'Una tríada con la sexta mayor añadida: suena dulce, sin la tensión de la séptima.',
+    inKey: (key) => {
+      const sexta = heptatonic(tonicName(key.tonic, key.mode), MAJOR)[5];
+      return `Sobre ${home(key)}: ${chordNotes(home(key))} y la sexta, ${sexta as string}.`;
+    },
+  },
   {
     id: 'afinar',
     title: 'Afinar',
@@ -1910,6 +2135,50 @@ function chainMatches(
 }
 
 /**
+ * Si la progresión de una cadencia es también un caso de otra: la andaluza acaba
+ * en el V, así que es una semicadencia —la frigia—, y escribirla no es confundir
+ * una con otra. Solo con las que tienen progresión entera; una que solo dice dónde
+ * acaba no incluye a nadie.
+ */
+function laIncluye(
+  propia: Extract<TheorySignature, { kind: 'cadence' }>,
+  otra: Extract<TheorySignature, { kind: 'cadence' }>,
+  mode: KeyMode,
+): boolean {
+  const suya = propia.exact?.[mode];
+  if (suya === undefined) {
+    // Al revés también: la frigia acaba en el V, así que explicar la semicadencia
+    // con un iv → V no es confundirla con la frigia, que es uno de sus casos.
+    const exacta = otra.exact?.[mode];
+    // Sin progresión entera, la firma dice dónde acaba: es una de las dos.
+    const acaba = propia.endsOn![mode];
+    return (
+      exacta !== undefined &&
+      acaba.some(
+        (grado) =>
+          raizRomana(exacta[exacta.length - 1]!) === grado &&
+          raizRomana(exacta[exacta.length - 2]!) !== grado,
+      )
+    );
+  }
+  const ultima = suya[suya.length - 1]!;
+  // Toda progresión de cadencia tiene dos acordes por lo menos.
+  const penultima = suya[suya.length - 2]!;
+  const exacta = otra.exact?.[mode];
+  if (exacta !== undefined) {
+    return exacta.every((grado, indice) => suya[suya.length - exacta.length + indice] === grado);
+  }
+  /* v8 ignore next -- una firma de cadencia trae `exact` o `endsOn` */
+  const acaba = otra.endsOn?.[mode] ?? [];
+  return acaba.some((grado) => raizRomana(ultima) === grado && raizRomana(penultima) !== grado);
+}
+
+/** El grado sin su secundaria: el V/vi acaba en un acorde que suena como un V. */
+function raizRomana(grado: DegreeSymbol): string {
+  return grado.startsWith('V/') ? 'V' : grado;
+}
+
+/**
  * «Acaba en G», «llega a C», «termina en el V»: la llegada dicha con un verbo y
  * no con una flecha.
  *
@@ -2046,13 +2315,25 @@ export function checkAnswerAgainstTheory(
 
   return (
     comprobarIntervalos(answer) ??
+    comprobarCompas(answer) ??
+    comprobarLaQueSube(answer) ??
+    comprobarPapelDeLaNota(answer, key) ??
     comprobarNotas(lectura) ??
     comprobarModos(lectura) ??
     (otra
       ? null
       : (comprobarFirmasDeLaTonalidad(lectura) ??
         comprobarEtiquetas(answer, key) ??
-        comprobarLaDominanteDicha(answer, key)))
+        comprobarLaDominanteDicha(answer, key) ??
+        comprobarSaltos(answer, key) ??
+        comprobarNotasDelAcorde(answer, key) ??
+        comprobarDominanteAlterada(answer, key) ??
+        comprobarElVEnMenor(answer, key) ??
+        comprobarGradoDeLaNota(answer, key) ??
+        comprobarNotasComunes(answer, key) ??
+        comprobarSiContiene(answer, key) ??
+        comprobarListaDeComunes(answer, key) ??
+        comprobarLasQueComparten(answer, key)))
   );
 }
 
@@ -2119,6 +2400,7 @@ function comprobarFirmasDeLaTonalidad({ answer, key, texto, rank }: Lectura): st
           if (
             other !== entry &&
             !names(texto, other) &&
+            !laIncluye(signature, theirs, key.mode) &&
             chains.some((chain) => chainMatches(chain, theirs, key.mode))
           ) {
             return `escribe la progresión de «${other.title}» llamándola «${entry.title}»`;
@@ -2187,6 +2469,15 @@ function acordeDeLaPregunta(question: string): string | null {
   for (const match of question.matchAll(CHORD_TOKEN)) {
     const end = match.index + match[0].length;
     const tonalidad = /^\s+(mayor|menor)\b/u.exec(question.slice(end));
+    // «¿Qué grado es la nota A?» pregunta por una nota, no por el acorde de A; y
+    // «¿qué acorde forman C, E y G#?» da una lista de notas, no el acorde de C.
+    if (
+      /notas?\s+$/iu.test(question.slice(0, match.index)) ||
+      /[A-G][#b]?\s*(?:,|y)\s*$/u.test(question.slice(0, match.index)) ||
+      /^\s*(?:,|y)\s*[A-G][#b]?(?![\p{L}\p{N}#])/u.test(question.slice(end))
+    ) {
+      continue;
+    }
     if (tonalidad === null) {
       encontrados.push({ index: match.index, symbol: match[0] });
     } else if (/acordes?\s+(?:de\s+)?$/iu.test(question.slice(0, match.index))) {
@@ -2391,6 +2682,662 @@ function comprobarIntervalos(answer: string): string | null {
 }
 
 // ---------------------------------------------------------------------------
+// Los saltos entre grados, contados.
+// ---------------------------------------------------------------------------
+
+/** Cuántas notas abarca cada intervalo nombrado por su número. */
+const TAMANO_DE: Readonly<Record<string, number>> = {
+  segunda: 2,
+  tercera: 3,
+  cuarta: 4,
+  quinta: 5,
+  sexta: 6,
+  septima: 7,
+};
+
+/**
+ * «una quinta ascendente», «sube una cuarta», «baja una tercera mayor», ya
+ * normalizado. El primer grupo es el verbo y el último el adjetivo: uno de los dos
+ * dice hacia dónde.
+ */
+const SALTO_DICHO = new RegExp(
+  `(?:(sube|asciende|baja|desciende|cae) )?(?:una |un salto de |por una )?(${Object.keys(TAMANO_DE).join('|')})(?: (?:justa|mayor|menor|aumentada|disminuida))?(?: (ascendente|descendente|arriba|abajo|hacia arriba|hacia abajo))?(?= |$)`,
+  'gu',
+);
+
+const ROMANOS: Readonly<Record<string, number>> = {
+  I: 1,
+  II: 2,
+  III: 3,
+  IV: 4,
+  V: 5,
+  VI: 6,
+  VII: 7,
+};
+
+/**
+ * En qué número de la escala está un grado o un acorde: el ii en el 2 y el ♭VII en
+ * el 7. Por el número y no por los semitonos, porque es lo que dice el nombre del
+ * intervalo —de D a G es una cuarta, sea justa o no—. Nulo si no se sabe, o si es
+ * una dominante secundaria, que vive en otra tonalidad.
+ */
+function numeroDelGrado(token: Token): number | null {
+  const escrito = token.kind === 'roman' ? token.roman : token.degree;
+  if (escrito === null || escrito.includes('/')) {
+    return null;
+  }
+  const numeral = escrito
+    .replace(/^[b#B]/u, '')
+    .replace(/[°ø+]/gu, '')
+    .toUpperCase();
+  /* v8 ignore next -- todo grado escrito o leído, quitada su alteración y su especie, es uno de los siete romanos */
+  return ROMANOS[numeral] ?? null;
+}
+
+/**
+ * Un salto entre dos grados tiene el tamaño que dice su distancia.
+ *
+ * Lee cada inciso —lo que va entre comas o puntos— que nombra **exactamente dos**
+ * grados o acordes y **un** salto con su dirección: «el ii prepara el V con una
+ * quinta ascendente» dice que de D a G se sube una quinta, y se sube una cuarta.
+ * Es lo que contestó el modelo de casa sobre el ii–V–I, y pasaba todo lo demás.
+ *
+ * Solo el número del intervalo, no su especie: «una cuarta justa» y «una cuarta» se
+ * comprueban igual, y la especie la mira `comprobarIntervalos` cuando se dice en
+ * semitonos. Y en cuanto el inciso es más largo —tres acordes, dos saltos— no se
+ * lee: aquí también se acepta de menos antes que rechazar de más.
+ */
+function comprobarSaltos(answer: string, key: TheoryKey): string | null {
+  for (const inciso of answer.split(/[,.;:!?\n]/u)) {
+    // Un grado con su acorde al lado —«el ii (Dm) prepara al V (G)»— es uno, no dos:
+    // los seguidos que caen en el mismo número se cuentan una vez.
+    const grados = readTokens(inciso, key)
+      .map(numeroDelGrado)
+      .filter(
+        (grado, indice, todos) => indice === 0 || grado === null || grado !== todos[indice - 1],
+      );
+    const saltos = [...normalizeForSearch(inciso).matchAll(SALTO_DICHO)].filter(
+      ([, verbo, , adjetivo]) => verbo !== undefined || adjetivo !== undefined,
+    );
+    const [desde, hasta] = grados;
+    if (grados.length !== 2 || saltos.length !== 1 || desde == null || hasta == null) {
+      continue;
+    }
+    // Del I al I no hay salto: los dos se han contado como uno, arriba.
+    const [dicho, verbo, nombre, adjetivo] = saltos[0]!;
+    const sube = /^(sube|asciende|ascendente|arriba|hacia arriba)$/u.test(
+      (adjetivo ?? verbo) as string,
+    );
+    const arriba = ((((hasta - desde) % 7) + 7) % 7) + 1;
+    const es = sube ? arriba : 9 - arriba;
+    if (TAMANO_DE[nombre as string] !== es) {
+      return `dice «${dicho.trim()}» entre dos grados que están a una ${Object.keys(TAMANO_DE).find((clave) => TAMANO_DE[clave] === es) as string}`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Las notas que se le dan a un acorde.
+// ---------------------------------------------------------------------------
+
+/**
+ * Lo que va entre un acorde y sus notas cuando se dicen: «C = C E G», «Dm lleva D,
+ * F y A», «el V es A con D y F#». **Los dos puntos no**: «En C: C Eb F Gb G Bb» es
+ * la escala de blues, y presentan una escala tanto como un acorde.
+ */
+const DA_SUS_NOTAS =
+  /^\s*(?:=|\s(?:son|lleva|tiene|lleva las notas|tiene las notas|con las notas|formado por)|,?\s+con)\s+/u;
+
+/** Una lista de dos notas o más, separadas por espacios, comas o «y». */
+const LISTA_DE_NOTAS =
+  /^[A-G][#b]?(?![\p{L}\p{N}#])(?:(?:\s*,\s*|\s+y\s+|\s+)[A-G][#b]?(?![\p{L}\p{N}#]))+/u;
+
+/** «es», «suena», «sería», con su artículo: lo que hace de «con» una lista de notas. */
+const ANTES_DE_CON = /(?:^|[^\p{L}])(?:es|suena|ser[ií]a)\s+(?:el\s+|un\s+)?$/u;
+
+/** Las alturas de un acorde, o nulo si no se sabe cuál es. */
+function alturasDelToken(token: Token, escrito: string, key: TheoryKey): Set<PitchClass> | null {
+  let simbolo = escrito;
+  if (token.kind === 'roman') {
+    if (!(degreesFor(key.mode) as readonly string[]).includes(escrito)) {
+      return null;
+    }
+    simbolo = resolveDegree(key.tonic, key.mode, escrito as DegreeSymbol).symbol;
+  }
+  const leido = readChord(simbolo);
+  /* v8 ignore next 3 -- los dos caminos llegan con un cifrado del catálogo */
+  if (leido === null) {
+    return null;
+  }
+  return new Set(leido.intervals.map((intervalo) => normalizePitchClass(leido.root + intervalo)));
+}
+
+/**
+ * Las notas que se le dan a un acorde tienen que ser suyas.
+ *
+ * «Si tocas el IV, suena G con D y A»: el G es G B D, y la A no está. Lo escribió el
+ * modelo de casa a «¿qué notas lleva el acorde de re mayor?», y nada lo leía. Se
+ * admite la séptima de una tríada —«G con B, D y F» es el G7 dicho así—, y nada
+ * más: una novena dicha como nota del acorde es justo el error que se busca.
+ */
+function comprobarNotasDelAcorde(answer: string, key: TheoryKey): string | null {
+  for (const token of readTokens(answer, key)) {
+    const despues = answer.slice(token.end);
+    const union = DA_SUS_NOTAS.exec(despues);
+    if (union === null) {
+      continue;
+    }
+    if (/con\s+$/u.test(union[0]) && !ANTES_DE_CON.test(answer.slice(0, token.start))) {
+      continue;
+    }
+    const lista = LISTA_DE_NOTAS.exec(despues.slice(union[0].length));
+    const escrito = answer.slice(token.start, token.end);
+    const suyas = lista === null ? null : alturasDelToken(token, escrito, key);
+    if (lista === null || suyas === null) {
+      continue;
+    }
+    const [raiz] = suyas;
+    const conSeptimas =
+      suyas.size === 3
+        ? new Set([...suyas, normalizePitchClass(raiz! + 10), normalizePitchClass(raiz! + 11)])
+        : suyas;
+    const ajena = lista[0]
+      .match(/[A-G][#b]?/gu)!
+      .find((nota) => !conSeptimas.has(pitchOfSpelled(nota)));
+    if (ajena !== undefined) {
+      return `le da a ${escrito} la nota ${ajena}, que no es suya`;
+    }
+  }
+  return null;
+}
+
+/** Si una pieza leída es el V, en romanos o por su acorde. */
+function esElV(token: Token): boolean {
+  return token.kind === 'roman' ? token.roman === 'V' : token.degree === 'V';
+}
+
+/**
+ * «Dominante alterado» es un V con la quinta o la novena alteradas, y de ningún
+ * otro grado. Se mira **de qué se dice**: lo nombrado antes en esa frase o, si no
+ * hay nada, en la anterior, que es como se escribe con el sujeto callado. Si es
+ * otro grado y no el V, es falso; si no se nombra nada, vale con que la respuesta
+ * hable del V en algún sitio.
+ *
+ * El modelo de casa se lo llamó al bVII sin nombrar ningún V; Luna, al bVII
+ * comparándolo con «el V (G) natural» en la misma frase, detrás.
+ */
+function comprobarDominanteAlterada(answer: string, key: TheoryKey): string | null {
+  const frases = answer.split(/(?<=[.;!?\n])/u);
+  for (const [indice, frase] of frases.entries()) {
+    const donde = frase.search(/dominante\s+alterad/iu);
+    if (donde === -1) {
+      continue;
+    }
+    const antes = readTokens(frase.slice(0, donde), key);
+    const nombrados = antes.length > 0 ? antes : readTokens(frases[indice - 1] ?? '', key);
+    if (nombrados.length === 0) {
+      if (!readTokens(answer, key).some(esElV)) {
+        return 'llama dominante alterado a algo que no es el V';
+      }
+      continue;
+    }
+    if (!nombrados.some(esElV)) {
+      return 'llama dominante alterado a algo que no es el V';
+    }
+  }
+  return null;
+}
+
+/** «naturalmente mayor», «mayor de forma natural», «de por sí mayor». */
+const MAYOR_POR_NATURALEZA =
+  /naturalmente\s+(?:es\s+)?mayor|mayor\s+(?:de\s+forma|por)\s+natural|de\s+por\s+s[ií]\s+mayor|por\s+naturaleza\s+mayor/iu;
+
+/**
+ * En menor, el V no es mayor «por naturaleza»: la escala natural da un v menor, y
+ * lo que lo hace mayor es la sensible de la armónica. El modelo de casa lo contó al
+ * revés —«se construye sobre la quinta de la tónica, que es naturalmente mayor»—,
+ * que es justo lo que no se puede enseñar.
+ */
+function comprobarElVEnMenor(answer: string, key: TheoryKey): string | null {
+  if (key.mode !== 'minor') {
+    return null;
+  }
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const nombraElV = readTokens(frase, key).some(
+      (token) => (token.kind === 'roman' ? token.roman : token.degree) === 'V',
+    );
+    if (nombraElV && MAYOR_POR_NATURALEZA.test(frase)) {
+      return 'dice que el V de menor es mayor por naturaleza, y lo hace mayor la armónica';
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Qué grado es una nota.
+// ---------------------------------------------------------------------------
+
+const ORDINALES: Readonly<Record<string, number>> = {
+  primer: 1,
+  segundo: 2,
+  tercer: 3,
+  cuarto: 4,
+  quinto: 5,
+  sexto: 6,
+  septimo: 7,
+};
+
+/**
+ * «el sol es el séptimo grado», «G es el quinto grado», «el sol (G) es el quinto
+ * grado», ya normalizado. La nota en castellano o en letra, y el ordinal con su «o»
+ * o sin ella.
+ */
+const NOTA_ES_EL_GRADO = new RegExp(
+  `(?:^| )(do|re|mi|fa|sol|la|si|[a-g](?: ?(?:#|b|sostenido|bemol))?)(?: [a-g](?: ?(?:#|b))?)? es el (${Object.keys(ORDINALES).join('|')})o? grado(?= |$)`,
+  'gu',
+);
+
+/**
+ * Una nota no puede ser otro grado que el suyo: «el sol es el séptimo grado» de Do
+ * mayor es falso —es el quinto—, y lo escribió un modelo explicando por qué el sol
+ * quiere ir al do. En menor valen también la sexta y la séptima subidas, que son
+ * las de la melódica y la armónica. Una nota que no es de la escala no se lee: no
+ * se sabe de qué grado alterado habla.
+ */
+function comprobarGradoDeLaNota(answer: string, key: TheoryKey): string | null {
+  const escala = key.mode === 'major' ? MAJOR : NATURAL_MINOR;
+  for (const [, nota, ordinal] of normalizeForSearch(answer).matchAll(NOTA_ES_EL_GRADO)) {
+    const letra = SPANISH_LETTER[nota as string] ?? (nota as string).toUpperCase();
+    const altura = normalizePitchClass(
+      pitchOfSpelled(letra.replace(/ ?(sostenido|#)$/u, '#').replace(/ ?(bemol|b)$/u, 'b')) -
+        key.tonic,
+    );
+    const dicho = ORDINALES[ordinal as string]!;
+    const suyos = escala.flatMap((intervalo, indice) =>
+      intervalo === altura || (key.mode === 'minor' && indice >= 5 && intervalo + 1 === altura)
+        ? [indice + 1]
+        : [],
+    );
+    if (suyos.length > 0 && !suyos.includes(dicho)) {
+      return `dice que ${nota as string} es el grado ${dicho}, y es el ${suyos[0]!}`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Las notas que comparten dos acordes.
+// ---------------------------------------------------------------------------
+
+const CUANTAS_NOTAS: Readonly<Record<string, number>> = {
+  ninguna: 0,
+  una: 1,
+  un: 1,
+  dos: 2,
+  tres: 3,
+  cuatro: 4,
+};
+
+/** «comparte dos notas», «comparten 2 notas», ya normalizado. */
+const COMPARTE_NOTAS = /(?:^| )compart(?:e|en) (ninguna|una|un|dos|tres|cuatro|\d) notas?(?= |$)/u;
+
+/**
+ * Dos acordes comparten las notas que comparten: «el IV es F y comparte dos notas
+ * con C» es falso —F A C y C E G solo tienen el C—, y lo escribió un modelo
+ * explicando por qué el IV se aleja.
+ *
+ * Por incisos, y solo cuando el inciso nombra **dos** acordes distintos, sea por su
+ * cifrado o por su grado: con tres no se sabe de cuáles habla.
+ */
+function comprobarNotasComunes(answer: string, key: TheoryKey): string | null {
+  for (const inciso of answer.split(/[,.;:!?\n]/u)) {
+    const dicho = COMPARTE_NOTAS.exec(normalizeForSearch(inciso));
+    if (dicho === null) {
+      continue;
+    }
+    const acordes: Set<PitchClass>[] = [];
+    for (const token of readTokens(inciso, key)) {
+      const alturas = alturasDelToken(token, inciso.slice(token.start, token.end), key);
+      const clave = alturas === null ? null : [...alturas].sort().join(',');
+      if (clave !== null && !acordes.some((otro) => [...otro].sort().join(',') === clave)) {
+        acordes.push(alturas!);
+      }
+    }
+    if (acordes.length !== 2) {
+      continue;
+    }
+    const [a, b] = acordes as [Set<PitchClass>, Set<PitchClass>];
+    const comunes = [...a].filter((altura) => b.has(altura)).length;
+    const cifra = dicho[1] as string;
+    const dice = CUANTAS_NOTAS[cifra] ?? Number(cifra);
+    if (dice !== comunes) {
+      return `dice que comparten ${cifra} notas, y son ${comunes}`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Si un acorde contiene una nota, y qué comparte con otro.
+// ---------------------------------------------------------------------------
+
+/** «no contiene la tónica C», «lleva la nota G#», «tiene un E». */
+const CONTIENE_LA_NOTA =
+  /(no\s+)?(?:contiene|tiene|lleva|incluye)\s+(?:la\s+|el\s+|un\s+|una\s+)?(?:nota\s+|t[oó]nica\s+|fundamental\s+|sensible\s+)?([A-G][#b]?)(?![\p{L}\p{N}#])(?!\s+(?:mayor|menor))/u;
+
+/**
+ * Lo que se dice que un acorde contiene, o que no contiene, tiene que ser verdad:
+ * «el IV (F) se aleja porque no contiene la tónica C» es falso —F A C la lleva—, y
+ * lo escribió un modelo. El acorde es el último nombrado antes del verbo en el
+ * mismo inciso; si no hay, no se lee.
+ */
+function comprobarSiContiene(answer: string, key: TheoryKey): string | null {
+  for (const inciso of answer.split(/[,.;:!?\n]/u)) {
+    const dicho = CONTIENE_LA_NOTA.exec(inciso);
+    if (dicho === null) {
+      continue;
+    }
+    const antes = readTokens(inciso, key).filter((token) => token.end <= dicho.index);
+    const sujeto = antes[antes.length - 1];
+    const alturas =
+      sujeto === undefined
+        ? null
+        : alturasDelToken(sujeto, inciso.slice(sujeto.start, sujeto.end), key);
+    if (alturas === null) {
+      continue;
+    }
+    const nota = dicho[2] as string;
+    const esSuya = alturas.has(pitchOfSpelled(nota));
+    const niega = dicho[1] !== undefined;
+    if (esSuya === niega) {
+      const acorde = inciso.slice(sujeto!.start, sujeto!.end);
+      return niega
+        ? `dice que ${acorde} no tiene ${nota}, y la tiene`
+        : `le da a ${acorde} la nota ${nota}, que no es suya`;
+    }
+  }
+  return null;
+}
+
+/** Un acorde con las notas que comparte entre paréntesis: «F#m (F# y A)», «Em (ninguna)». */
+const ACORDE_CON_SUS_COMUNES =
+  /(?<![\p{L}\p{N}#])([A-G][#b]?(?:maj7|m7b5|m7|dim|aug|m|7)?)\s*\(([^()]*)\)/gu;
+
+/**
+ * La lista de lo que un acorde comparte con otros: «D comparte notas con F#m (F# y
+ * A), C#dim (F#) y Em (ninguna)». Cada nota de un paréntesis tiene que estar en los
+ * dos, y «ninguna» quiere decir ninguna: el C#dim no comparte nada con D, y un
+ * modelo le dio el F#.
+ */
+function comprobarListaDeComunes(answer: string, key: TheoryKey): string | null {
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const verbo = frase.search(/compart/iu);
+    if (verbo === -1) {
+      continue;
+    }
+    const sujeto = readTokens(frase, key).find((token) => token.end <= verbo);
+    const suyas =
+      sujeto === undefined
+        ? null
+        : alturasDelToken(sujeto, frase.slice(sujeto.start, sujeto.end), key);
+    if (suyas === null) {
+      continue;
+    }
+    for (const [, simbolo, dentro] of frase.slice(verbo).matchAll(ACORDE_CON_SUS_COMUNES)) {
+      const leido = readChord(simbolo as string);
+      /* v8 ignore next 3 -- el patrón solo deja pasar especies del catálogo */
+      if (leido === null) {
+        continue;
+      }
+      const otras = new Set(leido.intervals.map((i) => normalizePitchClass(leido.root + i)));
+      const comunes = [...suyas].filter((altura) => otras.has(altura));
+      const dichas = (dentro as string).match(/[A-G][#b]?/gu) ?? [];
+      const ninguna = /ninguna/iu.test(dentro as string);
+      if (ninguna && comunes.length > 0) {
+        return `dice que ${simbolo as string} no comparte ninguna, y comparte ${comunes.length}`;
+      }
+      const ajena = dichas.find((nota) => !comunes.includes(pitchOfSpelled(nota)));
+      if (ajena !== undefined) {
+        return `dice que ${simbolo as string} comparte ${ajena}, y no la comparte`;
+      }
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// El papel de una nota dentro de un acorde.
+// ---------------------------------------------------------------------------
+
+/** Los semitonos sobre la fundamental que puede tener cada papel. */
+const SEMITONOS_DEL_PAPEL: Readonly<Record<string, readonly number[]>> = {
+  fundamental: [0],
+  tercera: [3, 4],
+  quinta: [6, 7, 8],
+  septima: [9, 10, 11],
+};
+
+/** «B es la tercera de G», «D es la quinta del acorde de G». */
+const ES_EL_PAPEL_DE =
+  /(?<![\p{L}\p{N}#])([A-G][#b]?)\s+es\s+(?:la\s+|su\s+)(fundamental|tercera|quinta|s[eé]ptima)\s+(?:del?\s+)?(?:acorde\s+(?:de\s+)?)?([A-G][#b]?(?:maj7|m7b5|m7|dim|aug|m|7)?)(?![\p{L}\p{N}#])/u;
+
+/** «… en el acorde de tónica G como su tercera». */
+const COMO_SU_PAPEL = /\s+como\s+su\s+(fundamental|tercera|quinta|s[eé]ptima)(?![\p{L}])/u;
+
+/** Si una nota hace ese papel en ese acorde. */
+function haceElPapel(nota: string, simbolo: string, papel: string): boolean | null {
+  const acorde = readChord(simbolo);
+  /* v8 ignore next 3 -- los dos patrones solo dejan pasar especies del catálogo */
+  if (acorde === null) {
+    return null;
+  }
+  const sobre = normalizePitchClass(pitchOfSpelled(nota) - acorde.root);
+  const rol = papel.normalize('NFD').replace(/\p{M}/gu, '');
+  // El papel es uno de los cuatro de la tabla: el patrón no deja pasar otro.
+  return acorde.intervals.includes(sobre) && SEMITONOS_DEL_PAPEL[rol]!.includes(sobre);
+}
+
+/**
+ * Una nota no puede hacer en un acorde otro papel que el suyo: «F# aparece en el
+ * acorde de tónica G como su tercera» es falso —G es G B D—, y lo escribió un
+ * modelo hablando de la sensible de Sol mayor.
+ *
+ * Dos formas: «B es la tercera de G», con todo en la frase; y «… en el acorde de G
+ * como su tercera», donde la nota es la primera que se nombra en esa frase o, si
+ * no hay, en la anterior, que es como se escribe con el sujeto callado.
+ */
+function comprobarPapelDeLaNota(answer: string, key: TheoryKey): string | null {
+  const frases = answer.split(/(?<=[.;!?\n])/u);
+  for (const [indice, frase] of frases.entries()) {
+    const dicho = ES_EL_PAPEL_DE.exec(frase);
+    if (dicho !== null && haceElPapel(dicho[1]!, dicho[3]!, dicho[2]!) === false) {
+      return `dice que ${dicho[1]!} es la ${dicho[2]!} de ${dicho[3]!}`;
+    }
+    const como = COMO_SU_PAPEL.exec(frase);
+    if (como === null) {
+      continue;
+    }
+    const antes = readTokens(frase.slice(0, como.index), key).filter(
+      (token) => token.kind === 'chord',
+    );
+    const contenedor = antes[antes.length - 1];
+    if (contenedor === undefined) {
+      continue;
+    }
+    const delSujeto = [frase, frases[indice - 1] ?? ''].map((texto) =>
+      readTokens(texto, key).find(
+        (token) => token.kind === 'chord' && token.start !== contenedor.start,
+      ),
+    );
+    const sujeto = delSujeto[0] ?? delSujeto[1];
+    if (sujeto === undefined) {
+      continue;
+    }
+    const texto = delSujeto[0] === undefined ? (frases[indice - 1] as string) : frase;
+    const nota = rootName(texto.slice(sujeto.start, sujeto.end));
+    const simbolo = frase.slice(contenedor.start, contenedor.end);
+    if (haceElPapel(nota, simbolo, como[1]!) === false) {
+      return `dice que ${nota} hace de ${como[1]!} en ${simbolo}`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Las notas que sube cada escala menor.
+// ---------------------------------------------------------------------------
+
+/** «la quinta elevada de la armónica», «sube la sexta», ya normalizado. */
+const NOTA_SUBIDA =
+  /(?:(segunda|tercera|cuarta|quinta|sexta|septima) (?:elevada|subida|alterada|sostenida)|(?:sube|eleva|alza) (?:la |su )?(segunda|tercera|cuarta|quinta|sexta|septima))/u;
+
+/**
+ * La menor armónica sube la séptima, y la melódica la sexta y la séptima: nada más.
+ * Un modelo dijo que el V de Si menor «usa la quinta elevada de la escala menor
+ * armónica», que es otra escala. Solo en frases que nombran una de las dos.
+ */
+function comprobarLaQueSube(answer: string): string | null {
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const llana = normalizeForSearch(frase);
+    const armonica = /armonica/u.test(llana);
+    const melodica = /melodica/u.test(llana);
+    if (!armonica && !melodica) {
+      continue;
+    }
+    const dicho = NOTA_SUBIDA.exec(llana);
+    const cual = dicho?.[1] ?? dicho?.[2];
+    if (cual === undefined) {
+      continue;
+    }
+    const valen = melodica ? ['sexta', 'septima'] : ['septima'];
+    if (!valen.includes(cual)) {
+      return `dice que la ${melodica ? 'melódica' : 'armónica'} sube la ${cual}`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Las notas que se dice que comparten dos acordes, nombradas.
+// ---------------------------------------------------------------------------
+
+/** «comparten dos notas, A y C», «comparte con Em las notas G y B». */
+const NOTAS_QUE_COMPARTEN =
+  /compart(?:e|en)\b[^.;:!?\n]*?notas?\s*[:,]?\s*((?:[A-G][#b]?(?![\p{L}\p{N}#])(?:\s*,\s*|\s+y\s+)?)+)/u;
+
+/**
+ * Y las que se nombran tienen que ser las que comparten: «Am y C comparten dos
+ * notas, A y C» cuenta bien y nombra mal —son C y E—, y lo escribió un modelo. Los
+ * dos acordes son los de la frase fuera de la lista.
+ */
+function comprobarLasQueComparten(answer: string, key: TheoryKey): string | null {
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const dicho = NOTAS_QUE_COMPARTEN.exec(frase);
+    if (dicho === null) {
+      continue;
+    }
+    const lista = dicho[1]!;
+    const desde = dicho.index + dicho[0].length - lista.length;
+    const hasta = desde + lista.length;
+    const acordes: Set<PitchClass>[] = [];
+    for (const token of readTokens(frase, key)) {
+      if (token.start >= desde && token.end <= hasta) {
+        continue;
+      }
+      const alturas = alturasDelToken(token, frase.slice(token.start, token.end), key);
+      const clave = alturas === null ? null : [...alturas].sort().join(',');
+      if (clave !== null && !acordes.some((otro) => [...otro].sort().join(',') === clave)) {
+        acordes.push(alturas!);
+      }
+    }
+    if (acordes.length !== 2) {
+      continue;
+    }
+    const [a, b] = acordes as [Set<PitchClass>, Set<PitchClass>];
+    const ajena = lista
+      .match(/[A-G][#b]?/gu)!
+      .find((nota) => !a.has(pitchOfSpelled(nota)) || !b.has(pitchOfSpelled(nota)));
+    if (ajena !== undefined) {
+      return `dice que comparten ${ajena}, y no la comparten`;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// El compás, contado.
+// ---------------------------------------------------------------------------
+
+/** Un compás escrito: «6/8», «3/4». */
+const COMPAS_ESCRITO = /(?<![\d/])(\d{1,2})\/(2|4|8|16)(?![\d/])/gu;
+/**
+ * «tiene seis pulsos», «son dos pulsos», ya normalizado. Con el verbo que los
+ * cuenta: «la negra es un pulso» y «la blanca dura dos pulsos» hablan de lo que
+ * dura una figura, no de los pulsos del compás.
+ */
+const PULSOS_DICHOS = new RegExp(
+  `(?:^| )(?:tiene|tienen|son|hay|lleva|llevan|cuenta con|se cuenta en) ${NUMERO} pulsos(?= |$)`,
+  'gu',
+);
+/** «tres negras», «4 negras», ya normalizado. */
+const NEGRAS_DICHAS = new RegExp(`(?:^| )${NUMERO} negras?(?= |$)`, 'gu');
+/** Contar de dos en dos: «uno-dos, tres-cuatro». */
+const DE_DOS_EN_DOS = /uno[\s-]+dos\s*,\s*tres[\s-]+cuatro/iu;
+
+/**
+ * Un compás tiene los pulsos que tiene: 6/8, 9/8 y 12/8 se cuentan por grupos de
+ * tres corcheas —dos, tres y cuatro pulsos— y los demás por su numerador. Un modelo
+ * explicó el 6/8 contando «uno-dos, tres-cuatro, cinco-seis», que es contarlo de
+ * dos en dos; y en un compás de negra, las negras que caben son el numerador.
+ *
+ * Por frases, y solo con un compás escrito en ella: «dos pulsos» suelto no dice de
+ * qué compás habla.
+ */
+function comprobarCompas(answer: string): string | null {
+  // Cada cifra va con el compás escrito justo antes: «4/4 son cuatro negras, 3/4
+  // tres, y 6/8 dos pulsos» habla de tres compases en una frase.
+  for (const frase of answer.split(/[.;!?\n]/u)) {
+    const compases = [...frase.matchAll(COMPAS_ESCRITO)];
+    for (const [indice, compas] of compases.entries()) {
+      const fallo = comprobarUnCompas(
+        compas,
+        frase.slice(compas.index, compases[indice + 1]?.index ?? frase.length),
+      );
+      if (fallo !== null) {
+        return fallo;
+      }
+    }
+  }
+  return null;
+}
+
+/** Lo que se dice de un compás, en el trozo de frase que va con él. */
+function comprobarUnCompas(compas: RegExpMatchArray, frase: string): string | null {
+  const arriba = Number(compas[1]);
+  const abajo = Number(compas[2]);
+  const compuesto = abajo === 8 && arriba % 3 === 0 && arriba > 3;
+  const pulsos = compuesto ? arriba / 3 : arriba;
+  if (compuesto && DE_DOS_EN_DOS.test(frase)) {
+    return `cuenta el ${compas[0]} de dos en dos, y va por grupos de tres`;
+  }
+  const llana = normalizeForSearch(frase);
+  for (const [, cuantos] of llana.matchAll(PULSOS_DICHOS)) {
+    if (numero(cuantos as string) !== pulsos) {
+      return `dice que el ${compas[0]} tiene ${cuantos as string} pulsos, y son ${pulsos}`;
+    }
+  }
+  if (abajo === 4) {
+    for (const [, cuantas] of llana.matchAll(NEGRAS_DICHAS)) {
+      if (numero(cuantas as string) !== arriba) {
+        return `dice que en ${compas[0]} caben ${cuantas as string} negras, y son ${arriba}`;
+      }
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // La armadura, contada.
 // ---------------------------------------------------------------------------
 
@@ -2425,10 +3372,40 @@ function cuentaLaArmadura(answer: string, key: TheoryKey): string | null {
       (cuenta.cuantas === cuantas && (cuantas === 0 || cuenta.tipo === tipo)) ||
       (cuenta.cuantas === 0 && cuenta.tipo !== tipo),
   );
-  if (cuentas.length === 0 || buena) {
-    return null;
+  if (cuentas.length > 0 && !buena) {
+    return `cuenta mal la armadura de ${keyName(key.tonic, key.mode)}`;
   }
-  return `cuenta mal la armadura de ${keyName(key.tonic, key.mode)}`;
+  return nombraLasAlteraciones(answer, signature);
+}
+
+/** Una nota alterada escrita sola, sin especie detrás: «F#», «Bb». */
+const NOTA_ALTERADA = /(?<![\p{L}\p{N}#])([A-G])(#|b)(?![\p{L}\p{N}#])/gu;
+
+/**
+ * Y las que nombra tienen que ser las suyas: «Mi mayor tiene 4 sostenidos: F#, C#,
+ * G# y A#» cuenta bien y nombra mal —el cuarto es D#—, y lo dijo un modelo.
+ *
+ * Solo en las frases que hablan de la armadura o de sus sostenidos y bemoles, y no
+ * en las que hablan de la armónica, la melódica o la sensible, que suben una nota
+ * que la armadura no lleva y es verdad.
+ */
+function nombraLasAlteraciones(
+  answer: string,
+  signature: ReturnType<typeof keySignature>,
+): string | null {
+  const signo = signature.accidental === 'sharp' ? '#' : 'b';
+  for (const frase of answer.split(/[.;\n]/u)) {
+    const llana = normalizeForSearch(frase);
+    if (!/armadura|sostenid|bemol/u.test(llana) || /armonic|melodic|sensible/u.test(llana)) {
+      continue;
+    }
+    for (const [nota, letra, alteracion] of frase.matchAll(NOTA_ALTERADA)) {
+      if (alteracion !== signo || !signature.letters.includes(letra as string)) {
+        return `nombra ${nota} en la armadura, y no está`;
+      }
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -2469,7 +3446,7 @@ function nombraElAcorde(
  * letra: «la dominante es la que tensa» leería la nota La.
  */
 const LA_DOMINANTE_ES = new RegExp(
-  `(?:^|[^\\p{L}])(?<!de\\s+)[Ll]a\\s+dominante(?!\\s+de\\s+la\\s+dominante)(?:\\s+de\\s+[^,.;:]{1,25}?)?\\s+(?:es|ser[aá]|ser[ií]a)\\s+(?:el\\s+|un\\s+)?(?:acorde\\s+(?:de\\s+)?)?([A-G][#b]?)(?![\\p{L}#])`,
+  `(?:^|[^\\p{L}])(?<!de\\s+)[Ll]a\\s+dominante(?!\\s+de\\s+la\\s+dominante)(?:\\s+de\\s+[^,.;:]{1,25}?)?(?:\\s+(?:es|ser[aá]|ser[ií]a)\\s+|\\s*\\(\\s*|\\s*,\\s*(?=[A-G][#b]?\\s+(?:mayor|menor)))(?:el\\s+|un\\s+)?(?:acorde\\s+(?:de\\s+)?)?([A-G][#b]?)(?![\\p{L}#])`,
   'gu',
 );
 
@@ -2491,12 +3468,24 @@ function comprobarLaDominanteDicha(answer: string, key: TheoryKey): string | nul
  */
 function escribeLosAcordes(answer: string, key: TheoryKey): string | null {
   const suyos = new Set(scaleDegrees(key.mode));
+  const tokens = readTokens(answer, key);
   const escritos = new Set(
-    readTokens(answer, key)
+    tokens
       .filter((token) => token.kind === 'chord' && token.degree !== null && suyos.has(token.degree))
       .map((token) => token.degree),
   );
-  return escritos.size >= 5 ? null : 'no escribe los acordes de la tonalidad';
+  if (escritos.size < 5) {
+    return 'no escribe los acordes de la tonalidad';
+  }
+  // **Y ninguno prestado.** Un acorde de bemol —el napolitano, los del modo
+  // paralelo— va bien en muchas canciones, pero no es de la tonalidad, que es lo
+  // que se pregunta: el modelo de casa contó el Bb entre «los que tiene» La menor.
+  const prestado = tokens.find((token) =>
+    token.kind === 'roman' ? token.roman!.startsWith('B') : token.degree?.startsWith('b'),
+  );
+  return prestado === undefined
+    ? null
+    : `cuenta ${answer.slice(prestado.start, prestado.end)} entre los acordes de la tonalidad`;
 }
 
 // ---------------------------------------------------------------------------
@@ -2576,6 +3565,35 @@ const ETIQUETA =
  * progresión dicha dos veces, y se lee entera en `readChains`. Y un grado seguido
  * de «de» es de otra tonalidad: «G7 es el V de C» en Fa mayor está bien.
  */
+/**
+ * La fórmula a la que pertenece una pieza: las del mismo tipo seguidas que solo
+ * separa un guion o una flecha —«I–IV–V», «D → G → A»—, en orden de lectura.
+ * `hacia` es -1 para la que acaba en esa pieza y 1 para la que empieza en ella.
+ */
+function formulaDe(
+  tokens: readonly Token[],
+  desde: number,
+  hacia: -1 | 1,
+  answer: string,
+): Token[] {
+  const formula = [tokens[desde]!];
+  for (let i = desde + hacia; i >= 0 && i < tokens.length; i += hacia) {
+    const [antes, despues] =
+      hacia === 1 ? [tokens[i - 1]!, tokens[i]!] : [tokens[i]!, tokens[i + 1]!];
+    if (
+      tokens[i]!.kind !== tokens[desde]!.kind ||
+      !UNION_DE_FORMULA.test(answer.slice(antes.end, despues.start))
+    ) {
+      break;
+    }
+    formula.push(tokens[i]!);
+  }
+  return hacia === 1 ? formula : formula.reverse();
+}
+
+/** Lo que une las piezas de una fórmula: un guion o una flecha, con espacios o sin ellos. */
+const UNION_DE_FORMULA = /^\s*(?:[-–—→]|->)\s*$/u;
+
 function comprobarEtiquetas(answer: string, key: TheoryKey): string | null {
   const tokens = readTokens(answer, key);
   for (const [index, primero] of tokens.entries()) {
@@ -2587,7 +3605,44 @@ function comprobarEtiquetas(answer: string, key: TheoryKey): string | null {
     if (!ETIQUETA.test(hueco)) {
       continue;
     }
-    if (hueco.includes('(') && !/^\s*\)/u.test(answer.slice(segundo.end))) {
+    // «I–IV–V es D–G–A»: dos fórmulas, la de grados y la de acordes, que se
+    // comparan una a una. Leído par a par, el V se emparejaba con la D y una
+    // respuesta buena se tiraba seis veces seguidas.
+    const enFormula = formulaDe(tokens, index, -1, answer).length > 1;
+    const otraFormula = formulaDe(tokens, index + 1, 1, answer);
+    // Entre paréntesis no: «V → I (G → C)» es la progresión dicha dos veces, y la
+    // lee entera `readChains`.
+    if ((enFormula || otraFormula.length > 1) && !hueco.includes('(')) {
+      const antes = formulaDe(tokens, index, -1, answer);
+      if (antes.length !== otraFormula.length) {
+        continue;
+      }
+      const mal = antes.findIndex((token, i) => {
+        const [acorde, grado] =
+          token.kind === 'chord' ? [token, otraFormula[i]!] : [otraFormula[i]!, token];
+        return (
+          acorde.root !== null && !raicesDelGrado(grado.roman as string, key).includes(acorde.root)
+        );
+      });
+      if (mal !== -1) {
+        const [a, b] = [antes[mal]!, otraFormula[mal]!];
+        return `llama ${answer.slice(a.start, a.end)} a ${answer.slice(b.start, b.end)}`;
+      }
+      continue;
+    }
+    // «E7 (V/V en G)»: el paréntesis puede decir de qué tonalidad es el grado, y si
+    // es la puesta se comprueba igual. Un modelo llamó así V/V al E7 de Sol mayor,
+    // que es el de Re.
+    const cierre = /^(?:\s+en\s+([A-G][#b]?)(?:\s+(mayor|menor))?)?\s*\)/u.exec(
+      answer.slice(segundo.end),
+    );
+    if (
+      hueco.includes('(') &&
+      (cierre === null ||
+        (cierre[1] !== undefined &&
+          (pitchOfSpelled(cierre[1]) !== key.tonic ||
+            (cierre[2] !== undefined && (cierre[2] === 'mayor') !== (key.mode === 'major')))))
+    ) {
       continue;
     }
     // Un acorde en mitad de una lista de notas no es el que lleva la etiqueta:
@@ -2613,6 +3668,56 @@ function comprobarEtiquetas(answer: string, key: TheoryKey): string | null {
     }
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// El grado que nombra una pregunta.
+// ---------------------------------------------------------------------------
+
+/**
+ * El primer acorde o grado de la tonalidad que nombra una pregunta: «¿qué pongo
+ * después del A?» en Re mayor es el V. Nulo si no nombra ninguno de los suyos.
+ *
+ * Lo usa el profesor verificado para ofrecer a dónde suele ir ese acorde, que es
+ * una frase del grafo de la aplicación y no del modelo (adr/0127).
+ */
+export function gradoNombrado(question: string, key: TheoryKey): DegreeSymbol | null {
+  const suyos = degreesFor(key.mode) as readonly string[];
+  for (const token of readTokens(question, key)) {
+    // Un acorde dentro de una lista de notas —«C, E y G#»— es una nota.
+    if (
+      /^\s*(?:,|y)\s*[A-G][#b]?(?![\p{L}\p{N}#])/u.test(question.slice(token.end)) ||
+      /[A-G][#b]?\s*(?:,|y)\s*$/u.test(question.slice(0, token.start))
+    ) {
+      continue;
+    }
+    const escrito =
+      token.kind === 'chord'
+        ? token.degree
+        : question.slice(token.start, token.end).replace(/(?:maj)?7$/u, '');
+    if (escrito !== null && suyos.includes(escrito)) {
+      return escrito as DegreeSymbol;
+    }
+  }
+  return null;
+}
+
+/**
+ * Los acordes escritos en un texto, por su cifrado y en orden: «¿qué comparten G y
+ * Em?» da G y Em. Sin las tonalidades escritas, que no son acordes.
+ */
+export function acordesNombrados(texto: string, key: TheoryKey): string[] {
+  return readTokens(texto, key)
+    .filter((token) => token.kind === 'chord')
+    .map((token) => texto.slice(token.start, token.end));
+}
+
+/** Las alturas de un cifrado, o nulo si no se lee. */
+export function alturasDeUnCifrado(simbolo: string): PitchClass[] | null {
+  const leido = readChord(simbolo);
+  return leido === null
+    ? null
+    : leido.intervals.map((intervalo) => normalizePitchClass(leido.root + intervalo));
 }
 
 // ---------------------------------------------------------------------------

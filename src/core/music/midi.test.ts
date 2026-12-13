@@ -108,6 +108,68 @@ describe('El fichero MIDI de una canción', () => {
   });
 });
 
+describe('La banda en el fichero', () => {
+  it('la bateria va al canal diez, que es donde la espera un secuenciador', () => {
+    const fichero = ficheroMidi(
+      [{ startBeat: 0, beats: 0.25, midis: [36], instrumento: 'bateria' }],
+      OPCIONES,
+    );
+
+    expect([...fichero].filter((b) => b === 0x99)).toHaveLength(1);
+    expect([...fichero].filter((b) => b === 0x89)).toHaveLength(1);
+  });
+
+  it('el bajo va a su canal, con su sonido delante', () => {
+    const fichero = ficheroMidi(
+      [{ startBeat: 0, beats: 1, midis: [36], instrumento: 'bajo' }],
+      OPCIONES,
+    );
+
+    const cambio = fichero.indexOf(0xc1);
+    expect(fichero[cambio + 1]).toBe(33);
+    expect(cambio).toBeLessThan(fichero.indexOf(0x91));
+  });
+
+  it('sin bajo no hay cambio de sonido', () => {
+    const fichero = ficheroMidi([{ startBeat: 0, beats: 1, midis: [60] }], OPCIONES);
+
+    expect(fichero.includes(0xc1)).toBe(false);
+  });
+
+  // Lo tocado nota a nota se lleva a otro instrumento en el secuenciador (adr/0197).
+  it('el punteo va a su canal, el tercero, con sonido de guitarra delante', () => {
+    const fichero = ficheroMidi(
+      [{ startBeat: 0, beats: 1, midis: [72], instrumento: 'punteo' }],
+      OPCIONES,
+    );
+
+    const cambio = fichero.indexOf(0xc2);
+    expect(fichero[cambio + 1]).toBe(25);
+    expect(cambio).toBeLessThan(fichero.indexOf(0x92));
+    expect(fichero.includes(0x90)).toBe(false);
+  });
+
+  it('sin punteo no hay cambio de sonido de guitarra', () => {
+    const fichero = ficheroMidi([{ startBeat: 0, beats: 1, midis: [60] }], OPCIONES);
+
+    expect(fichero.includes(0xc2)).toBe(false);
+  });
+
+  it('la fuerza del golpe es la velocidad de la nota', () => {
+    const golpe = (fuerza: number) =>
+      ficheroMidi(
+        [{ startBeat: 0, beats: 1, midis: [42], instrumento: 'bateria', fuerza }],
+        OPCIONES,
+      );
+    const vel = (fichero: Uint8Array) => fichero[fichero.indexOf(0x99) + 2];
+
+    expect(vel(golpe(1))).toBe(127);
+    expect(vel(golpe(0.4))).toBe(51);
+    // Nunca cero: un encendido a cero es un apagado.
+    expect(vel(golpe(0))).toBe(1);
+  });
+});
+
 describe('El nombre del fichero', () => {
   it('quita acentos, espacios y lo que Windows no deja', () => {
     expect(nombreDeFichero('Canción: la buena / v2')).toBe('cancion-la-buena-v2.mid');
@@ -115,5 +177,9 @@ describe('El nombre del fichero', () => {
 
   it('sin título usable, se llama cancion', () => {
     expect(nombreDeFichero('¿¡!?')).toBe('cancion.mid');
+  });
+
+  it('con otra extensión, la misma limpieza', () => {
+    expect(nombreDeFichero('Canción: la buena', 'caos.json')).toBe('cancion-la-buena.caos.json');
   });
 });

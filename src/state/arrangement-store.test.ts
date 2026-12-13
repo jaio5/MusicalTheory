@@ -1,9 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EMPTY_ARRANGEMENT, arrangementLength, findBlock, findNote } from '@core/music';
+import {
+  EMPTY_ARRANGEMENT,
+  arrangementLength,
+  capoDe,
+  findBlock,
+  findNote,
+  writtenBlock,
+  type Arrangement,
+} from '@core/music';
 
 import { MAX_UNDO, nuevoId, selectCanUndo, useArrangementStore } from './arrangement-store';
 import { hechosDeComponer } from './hechos-de-componer';
+import { useSessionStore } from './session-store';
 
 function acciones() {
   return useArrangementStore.getState().actions;
@@ -105,6 +114,116 @@ describe('deshacer', () => {
     );
     acciones().undo();
     expect(montaje()).toEqual(EMPTY_ARRANGEMENT);
+  });
+});
+
+describe('abrir una copia', () => {
+  const COPIA: Arrangement = {
+    parts: [{ id: 'c', name: 'Copia', blocks: [writtenBlock('x', 'V', 4)], notes: [], bars: 1 }],
+  };
+  const abrir = () =>
+    acciones().abrirCopia({ tonic: 7, mode: 'major', bpm: 80, beatsPerBar: 3, arrangement: COPIA });
+  const ajustes = () => {
+    const { pinnedKey, bpm, beatsPerBar } = useSessionStore.getState();
+    return { pinnedKey, bpm, beatsPerBar };
+  };
+
+  beforeEach(() => {
+    useSessionStore.setState({ pinnedKey: { tonic: 0, mode: 'major' }, bpm: 120, beatsPerBar: 4 });
+  });
+
+  // Deshacía el montaje y dejaba la canción de antes en la tonalidad y el tempo
+  // de la copia: «devuelve la de antes» era media verdad.
+  it('un solo deshacer devuelve el montaje, la tonalidad y el tempo de antes', () => {
+    const parte = acciones().addPart('Mía');
+    acciones().addBlock(parte, 'IV', 4);
+    const antes = montaje();
+
+    abrir();
+    expect(montaje()).toBe(COPIA);
+    expect(ajustes()).toEqual({ pinnedKey: { tonic: 7, mode: 'major' }, bpm: 80, beatsPerBar: 3 });
+
+    acciones().undo();
+    expect(montaje()).toEqual(antes);
+    expect(ajustes()).toEqual({ pinnedKey: { tonic: 0, mode: 'major' }, bpm: 120, beatsPerBar: 4 });
+  });
+
+  it('sin tonalidad puesta, deshacer vuelve a seguir lo que se oye', () => {
+    useSessionStore.setState({ pinnedKey: null });
+
+    abrir();
+    acciones().undo();
+
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
+    expect(montaje()).toEqual(EMPTY_ARRANGEMENT);
+  });
+
+  // Los ajustes van en el paso de la pila, no en el montaje: lo que vuelve al
+  // deshacer es la canción, sin nada pegado que acabara guardado con ella.
+  it('lo que vuelve al deshacer es el montaje, sin los ajustes', () => {
+    const parte = acciones().addPart('Mía');
+    const antes = montaje();
+
+    abrir();
+    expect(useArrangementStore.getState().past[0]?.ajustesDeAntes).toEqual({
+      pinnedKey: { tonic: 0, mode: 'major' },
+      bpm: 120,
+      beatsPerBar: 4,
+    });
+    acciones().undo();
+
+    expect(montaje()).toEqual(antes);
+    expect(montaje()).not.toHaveProperty('ajustesDeAntes');
+    expect(montaje().parts[0]?.id).toBe(parte);
+  });
+
+  // Un cambio cualquiera apila el montaje de antes, el mismo objeto: es lo que
+  // deja a quien guardó uno compararlo con la pila.
+  it('un cambio que no es una copia apila el mismo montaje de antes', () => {
+    acciones().addPart('Mía');
+    const antes = montaje();
+
+    acciones().addPart('Otra');
+
+    expect(useArrangementStore.getState().past[0]).toBe(antes);
+    acciones().undo();
+    expect(montaje()).toBe(antes);
+  });
+
+  // El montaje de antes vuelve a la pila al tocar algo después de deshacer, y
+  // deshacer eso no es deshacer la copia: no puede volver a cambiar el tempo.
+  it('los ajustes se devuelven una vez', () => {
+    abrir();
+    acciones().undo();
+    useSessionStore.setState({ bpm: 90 });
+    acciones().addPart('Otra');
+
+    acciones().undo();
+
+    expect(useSessionStore.getState().bpm).toBe(90);
+  });
+});
+
+// «Poner la canción en Mi mayor», al revisar un audio (adr/0154), cambia también
+// lo ya escrito: sin un paso en la pila, no había manera de volver.
+describe('poner la canción en otra tonalidad', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ pinnedKey: { tonic: 0, mode: 'major' }, bpm: 120, beatsPerBar: 4 });
+  });
+
+  it('se deshace en un paso, con la tonalidad de antes', () => {
+    const parte = acciones().addPart('Mía');
+    acciones().addBlock(parte, 'I', 4);
+    acciones().addBlock(parte, 'vi', 4);
+    const antes = montaje();
+
+    acciones().cambiarTonalidad({ tonic: 4, mode: 'minor' });
+    expect(useSessionStore.getState().pinnedKey).toEqual({ tonic: 4, mode: 'minor' });
+    expect(selectCanUndo(useArrangementStore.getState())).toBe(true);
+
+    acciones().undo();
+    expect(useSessionStore.getState().pinnedKey).toEqual({ tonic: 0, mode: 'major' });
+    expect(montaje()).toEqual(antes);
   });
 });
 
@@ -243,6 +362,71 @@ describe('un gesto entero es un paso atrás', () => {
   });
 });
 
+describe('la tablatura', () => {
+  it('fijar la cuerda de una nota se deshace en un paso', () => {
+    const parte = acciones().addPart();
+    const nota = acciones().addNote(parte, 7, 0, 1);
+    const antes = useArrangementStore.getState().past.length;
+
+    acciones().setNoteString(nota, 2);
+    expect(findNote(montaje(), nota)?.note.cuerda).toBe(2);
+    expect(useArrangementStore.getState().past.length).toBe(antes + 1);
+
+    // La misma otra vez no apila nada: no ha cambiado.
+    acciones().setNoteString(nota, 2);
+    expect(useArrangementStore.getState().past.length).toBe(antes + 1);
+
+    acciones().setNoteString(nota, null);
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+    acciones().undo();
+    expect(findNote(montaje(), nota)?.note.cuerda).toBe(2);
+  });
+
+  // El diseño promete que la cuerda se borra si cambia la altura **final**: un
+  // arrastre pasa por otras alturas en cada paso, y subir y volver sin soltar
+  // no es cambiarla.
+  it('arrastrar una nota y volverla a su altura sin soltar conserva la cuerda', () => {
+    const parte = acciones().addPart();
+    const nota = acciones().addNote(parte, 7, 0, 1);
+    acciones().setNoteString(nota, 3);
+
+    acciones().beginGesture();
+    acciones().moveNote(nota, 0, 8);
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+    acciones().moveNote(nota, 1, 7);
+    acciones().endGesture();
+    expect(findNote(montaje(), nota)?.note).toMatchObject({ start: 1, offset: 7, cuerda: 3 });
+
+    // Soltada en otra altura, sí se va.
+    acciones().beginGesture();
+    acciones().moveNote(nota, 1, 9);
+    acciones().endGesture();
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+  });
+
+  // Sin gesto, cada pulsación es un cambio entero: `+` la borra y `-` no la
+  // devuelve, que la nota ya no la tenía.
+  it('sin gesto, cada cambio de altura se mira por su cuenta', () => {
+    const parte = acciones().addPart();
+    const nota = acciones().addNote(parte, 7, 0, 1);
+    acciones().setNoteString(nota, 3);
+
+    acciones().moveNote(nota, 0, 8);
+    acciones().moveNote(nota, 0, 7);
+    expect(findNote(montaje(), nota)?.note).not.toHaveProperty('cuerda');
+  });
+
+  it('el capo se pone con deshacer, y deshacer lo devuelve', () => {
+    acciones().setCapo(3);
+    expect(capoDe(montaje())).toBe(3);
+    acciones().setCapo(5);
+    acciones().undo();
+    expect(capoDe(montaje())).toBe(3);
+    acciones().undo();
+    expect(capoDe(montaje())).toBe(0);
+  });
+});
+
 describe('decir qué parte es', () => {
   it('lo apunta como un hecho de componer, para que el avance se entere', () => {
     // El emisor existe por las capas: quien sabe que has decidido esto es el
@@ -302,6 +486,30 @@ describe('mover una parte de sitio y vaciarlo todo', () => {
 
     expect(montaje().parts).toEqual([]);
     expect(useArrangementStore.getState().selectedBlockId).toBeNull();
+  });
+
+  /**
+   * Lo elegido es uno: un bloque o una nota. La nota vive aquí desde que el mástil
+   * enciende su cuerda y su traste, y el mástil no es del lienzo.
+   */
+  it('elegir una nota suelta el bloque, y elegir un bloque suelta la nota', () => {
+    const estado = () => useArrangementStore.getState();
+    acciones().elegirBloque('b1');
+    acciones().elegirNota('n1');
+    expect([estado().selectedBlockId, estado().selectedNoteId]).toEqual([null, 'n1']);
+
+    acciones().elegirBloque('b2');
+    expect([estado().selectedBlockId, estado().selectedNoteId]).toEqual(['b2', null]);
+
+    // Soltar una no suelta la otra: no hay nada que soltar.
+    acciones().elegirNota(null);
+    expect(estado().selectedBlockId).toBe('b2');
+    acciones().elegirNota('n2');
+    acciones().elegirBloque(null);
+    expect(estado().selectedNoteId).toBe('n2');
+
+    acciones().clear();
+    expect(estado().selectedNoteId).toBeNull();
   });
 
   // Y dar por bueno un bloque que ya no está no hace nada.

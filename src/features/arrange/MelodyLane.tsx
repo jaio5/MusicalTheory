@@ -1,5 +1,6 @@
 'use client';
 
+import { cifraCorta, enPulsos } from '@core/cifras';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 
@@ -11,6 +12,7 @@ import {
   accidentalForScale,
   normalizePitchClass,
   noteName,
+  offsetMasGrave,
   type LeadNote,
   type PitchClass,
   type ScaleId,
@@ -69,9 +71,49 @@ function anchoPintado(note: LeadNote, porPulso: number): number {
 /** La caja de una rejilla que no está montada. No pasa; TypeScript no lo sabe. */
 const SIN_REJILLA = { top: 0, left: 0 } as DOMRect;
 
-/** Hasta dónde llegan las alturas: de una cuarta abajo a una novena arriba. */
+/**
+ * Hasta dónde llegan las alturas **si no hay nada más abajo**: de una cuarta
+ * bajo la tónica a una novena arriba. Es donde va casi todo punteo, y con la
+ * escala puesta son trece filas, que caben sin desplazar.
+ */
 const OFFSET_GRAVE = -5;
 const OFFSET_AGUDO = 16;
+
+/**
+ * Lo que queda siempre por debajo de la nota más grave, para poder seguir
+ * bajando: una cuarta, lo mismo que hay de margen bajo la tónica.
+ */
+const MARGEN_GRAVE = 5;
+
+/**
+ * Las alturas que se dibujan, del agudo al grave, y **el suelo depende de lo
+ * que haya escrito**.
+ *
+ * El punteo llega hasta el Mi2, la sexta al aire, que en Do son veinte semitonos
+ * bajo la tónica y en Si treinta y uno. Abrir siempre todo eso eran hasta
+ * cuarenta y siete filas —más de mil píxeles por parte— para escribir casi
+ * siempre en las de arriba. Así la rejilla mide lo de siempre y **siempre queda
+ * una cuarta por debajo de la nota más grave**: llevar una abajo abre filas
+ * debajo, y así hasta el Mi2. Crece por abajo y no por arriba porque las filas
+ * se cuentan desde arriba: lo que ya estaba no se mueve bajo el dedo mientras
+ * se arrastra.
+ *
+ * Una nota que ya está fuera —escrita por debajo del Mi2 en otra tonalidad, o
+ * por encima de la novena— lleva el borde hasta ella, sin margen: esconderla
+ * por cambiar de tonalidad parecería que se ha borrado.
+ */
+export function alturasDelCarril(
+  notes: readonly LeadNote[],
+  tonic: PitchClass,
+): { agudo: number; grave: number } {
+  const alturas = notes.map((note) => clampOffset(note.offset));
+  const masGrave = Math.min(Infinity, ...alturas);
+  const conMargen = Math.max(offsetMasGrave(tonic), masGrave - MARGEN_GRAVE);
+  return {
+    agudo: Math.max(OFFSET_AGUDO, ...alturas),
+    grave: Math.min(OFFSET_GRAVE, conMargen, masGrave),
+  };
+}
 
 export interface MelodyLaneProps {
   readonly notes: readonly LeadNote[];
@@ -142,15 +184,16 @@ export const MelodyLane = memo(function MelodyLane({
    * un pentagrama. Con la escala puesta se quitan las de fuera y la rejilla
    * encoge a la mitad, que es lo que la hace caber sin desplazar.
    */
+  const { agudo, grave } = alturasDelCarril(notes, tonic);
   const filas = useMemo(() => {
     const todas: number[] = [];
-    for (let offset = OFFSET_AGUDO; offset >= OFFSET_GRAVE; offset -= 1) {
+    for (let offset = agudo; offset >= grave; offset -= 1) {
       if (!onlyScale || isInScaleOffset(offset, tonic, scaleId)) {
         todas.push(offset);
       }
     }
     return todas;
-  }, [onlyScale, scaleId, tonic]);
+  }, [agudo, grave, onlyScale, scaleId, tonic]);
 
   const anchoTotal = Math.max(beats, beatsPerBar) * porPulso;
 
@@ -282,11 +325,10 @@ export const MelodyLane = memo(function MelodyLane({
   return (
     <div className="mt-1">
       {escondidas > 0 && (
-        <p className="text-text-muted mb-1 text-xs">
+        <p className="text-text-muted mb-1">
           {escondidas === 1
-            ? 'Hay 1 nota que no es de la escala y no cabe en esta rejilla.'
-            : `Hay ${escondidas} notas que no son de la escala y no caben en esta rejilla.`}{' '}
-          Siguen ahí: se ven quitando «Solo la escala», o en la partitura.
+            ? 'Hay 1 nota que no es de la escala: se ve quitando «Solo la escala».'
+            : `Hay ${escondidas} notas que no son de la escala: se ven quitando «Solo la escala».`}
         </p>
       )}
       <div
@@ -368,7 +410,7 @@ export const MelodyLane = memo(function MelodyLane({
                 data-nota={note.id}
                 onPointerDown={(event) => cogerNota(event, note)}
                 onClick={() => onSelect(note.id)}
-                aria-label={`${nombre}, ${note.length} pulsos, en el pulso ${note.start}${
+                aria-label={`${nombre}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${
                   isDoubtfulNote(note) ? ', dudosa' : ''
                 }`}
                 aria-pressed={selectedNoteId === note.id}

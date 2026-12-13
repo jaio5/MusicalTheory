@@ -27,15 +27,15 @@ export async function generateMetadata({
   const { unidad } = await params;
   const found = findUnit(unidad);
   if (found === null) {
-    return { title: 'Unidad no encontrada · Caos ordenado' };
+    return { title: 'Unidad no encontrada' };
   }
   return {
-    title: `${found.unit.title} · Caos ordenado`,
+    title: `${found.unit.title}`,
     description: `${found.course.title}: ${found.course.summary}`,
   };
 }
 
-/** Las unidades del temario se conocen de antemano: son treinta y son fijas. */
+/** Las unidades del temario se conocen de antemano y son fijas. */
 export function generateStaticParams(): Array<{ unidad: string }> {
   return UNIT_ORDER.map((unidad) => ({ unidad }));
 }

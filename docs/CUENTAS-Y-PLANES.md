@@ -9,8 +9,9 @@ mástil, el metrónomo, los acordes, las formas, el camino de progresiones y la
 grabación **pasan enteros en el navegador de quien toca**: el servidor manda unos
 ficheros y se desentiende. Eso es gratis y lo va a seguir siendo.
 
-Lo que cuesta dinero es la IA. Cada pregunta al profesor y cada tanda de salidas es
-una llamada al modelo que se paga por tokens, y hasta ahora la única defensa eran
+Lo que cuesta dinero es la IA. Cada pregunta al profesor es una llamada al modelo
+que se paga por tokens, y pedir ideas en componer lo es solo cuando escribes cómo
+quieres que suene y el diccionario no lo entiende, y hasta ahora la única defensa eran
 diez peticiones por minuto y dirección: suficiente para que nadie machaque el
 botón, inútil para que nadie se pase la tarde gastando. Con la clave puesta en un
 sitio público, cualquiera que entre gasta de la misma cuenta.
@@ -23,20 +24,34 @@ y cuánto**, no funciones de la guitarra.
 Lo que hay aquí escrito sale de `src/core/billing/plans.ts`. Si los dos no
 coinciden, manda el código y este documento está mal.
 
-|                                | Sin plan | Básico  | Medio   |
-| ------------------------------ | -------- | ------- | ------- |
-| Al mes                         | 0 €      | 4,99 €  | 9,99 €  |
-| O al año (dos meses gratis)    | —        | 49,90 € | 99,90 € |
-| Preguntar al profesor          | sí       | sí      | sí      |
-| Grado Elemental (4 cursos)     | sí       | sí      | sí      |
-| Grado Profesional (6 cursos)   | —        | sí      | sí      |
-| Avance guardado en la cuenta   | —        | sí      | sí      |
-| Repaso de lo que fallaste      | —        | sí      | sí      |
-| Tus canciones guardadas        | —        | sí      | sí      |
-| Salidas de lo que tocas        | —        | —       | sí      |
-| El profesor sabe por dónde vas | —        | —       | sí      |
-| Preguntas al profesor al mes   | 15       | 96      | 193     |
-| Preguntas que gasta una salida | —        | —       | 3       |
+|                                            | Sin plan | Básico  | Medio   |
+| ------------------------------------------ | -------- | ------- | ------- |
+| Al mes                                     | 0 €      | 4,99 €  | 9,99 €  |
+| O al año (dos meses gratis)                | —        | 49,90 € | 99,90 € |
+| Preguntar al profesor                      | sí       | sí      | sí      |
+| Grado Elemental (4 cursos)                 | sí       | sí      | sí      |
+| Grado Profesional (6 cursos)               | —        | sí      | sí      |
+| Avance guardado en la cuenta               | —        | sí      | sí      |
+| Repaso de lo que fallaste                  | —        | sí      | sí      |
+| Tu canción en este navegador               | sí       | sí      | sí      |
+| Tus canciones en la cuenta                 | —        | sí      | sí      |
+| Ideas para tu canción                      | —        | —       | sí      |
+| El profesor sabe por dónde vas             | —        | —       | sí      |
+| Preguntas al profesor al mes               | 15       | 96      | 193     |
+| Preguntas que gasta leer tu texto en Ideas | —        | —       | 1       |
+
+**La canción vive en este navegador, con plan o sin él**
+([adr/0118](./adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)): el lienzo se
+guarda solo en IndexedDB, y quien no paga se lo puede llevar en MIDI, en una copia
+`.caos.json` o, si tiene punteo, en la tab en texto (desde Canciones y desde la barra del
+lienzo). Lo que pide plan es guardarla **también en la cuenta**, con nombre, para
+abrirla desde otro aparato. La capacidad que abre las salidas se llama `'salidas'`
+(antes `'versiones'`, adr/0124); no se guarda en la base, así que no hubo migración.
+
+**Pedir ideas no gasta cupo** ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
+las elige el dominio. Lo único que gasta es que la IA lea lo que escribes en «Cómo
+quieres que suene» cuando el diccionario no lo entiende —«como Coldplay»—, y gasta
+una pregunta.
 
 **Los cupos de esas dos últimas filas no están escritos en ninguna parte: se
 calculan.** Son los que salen con `claude-sonnet-5-5`, que es el modelo por defecto
@@ -48,8 +63,11 @@ qué, más abajo en «Lo que cuesta la IA y de dónde salen los cupos».
 profesor que sabe por dónde vas, y se fundió en Medio
 ([adr/0104](./adr/0104-el-plan-pro-se-replantea.md)). La primera columna no se vende:
 es lo que tiene quien no ha pagado. Está en el catálogo del código porque la pregunta
-«¿puede este preguntarle al profesor?» hay que poder hacérsela también a él, pero la
-pantalla de planes enseña dos tarjetas y cuenta lo demás en prosa.
+«¿puede este preguntarle al profesor?» hay que poder hacérsela también a él. En la
+pantalla de planes va como la primera de tres tarjetas, sin botón de pago, y cada
+tarjeta de pago dice solo lo que añade a la de su izquierda
+([adr/0148](./adr/0148-los-planes-dicen-la-diferencia.md)). El cupo se enseña ahí
+redondeado hacia abajo a dos cifras («unas 190»); el exacto, en la cuenta.
 
 **Al mes o al año, el mismo plan.** El anual son diez meses —dos gratis— y abre lo
 mismo con el mismo cupo; se elige en la ventana de pago
@@ -68,8 +86,10 @@ menos de la mitad: con el reintento y el texto libre son cuarenta y ocho. Con un
 que no esté en la tabla, que se cobra como el peor caso, son 2,49 $ por cuenta. Es
 gasto de captación, y es **el único sitio de la aplicación que pierde dinero a
 propósito**; la tabla multiplicada está en `FREE_MONTHLY_ALLOWANCE`. **Y las cuentas
-se fabrican**: registrarse no confirma el correo, así que lo que acota la suma no es
-esta cifra sino el techo de gasto de lo gratis («El techo de gasto de todos», más
+se fabrican**: las cuentas se crean sin confirmar el correo y la IA no se sirve hasta
+confirmarlo ([adr/0137](./adr/0137-el-correo-se-confirma-antes-de-la-ia.md)), pero
+con direcciones propias se fabrican igual, así que lo que acota la suma no es esta
+cifra sino el techo de gasto de lo gratis («El techo de gasto de todos», más
 abajo).
 
 **La IA pide cuenta.** Sin cuenta no hay a quién contarle el gasto: una dirección IP
@@ -78,25 +98,32 @@ Todo lo demás —afinador, rueda, mástil, metrónomo, acordes, grabación, el 
 Elemental entero— sigue funcionando sin entrar.
 
 **Cada escalón de pago trae una cosa que el anterior no.** Básico abre el temario
-entero, el repaso y guardar tus canciones; Medio añade la IA que acompaña mientras
-compones: las salidas y un profesor que sabe qué llevas hecho. Un escalón que solo
+entero, el repaso y guardar tus canciones; Medio añade lo que acompaña mientras
+compones: las ideas para tu canción, que entienden con IA cómo quieres que suene, y
+un profesor que sabe qué llevas hecho. Un escalón que solo
 suba el cupo no se entiende: quien lo mira tiene que poder decir en una frase por qué
 pagaría el siguiente.
 
-**Las salidas empiezan en Medio, y son lo más caro que hay.** Estuvieron en Pro
-mientras Medio tenía las ideas; al retirarse las ideas, Medio se quedaba igual que
-Básico y las salidas bajaron un escalón
-([adr/0066](./adr/0066-las-ideas-se-retiran-y-las-salidas-bajan-a-medio.md)). Cada
-tanda manda la progresión entera y devuelve tres progresiones enteras con su porqué,
-así que cuesta más del doble que una pregunta al profesor. Es también lo que más
-trabajo de dominio lleva detrás: lo que devuelve el modelo se comprueba movimiento a
-movimiento antes de enseñarse.
+**Las ideas empiezan en Medio.** Estuvieron en Pro mientras Medio tenía otras ideas,
+ya retiradas, y bajaron un escalón
+([adr/0066](./adr/0066-las-ideas-se-retiran-y-las-salidas-bajan-a-medio.md)). Fueron lo
+más caro que había: un modelo elegía tres de un menú del dominio, en dos llamadas
+largas. **Desde el [adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)
+las elige el dominio**, porque medido elegía igual o mejor, y la IA solo lee tu texto
+libre como una etiqueta del catálogo. Lo que Medio da ya no es «que elija una IA»,
+sino las ideas del dominio ordenadas por lo que pides y que lo que escribes se
+entienda aunque nombre un artista. **Lo que sigue pidiendo el plan es la
+capacidad**: sin él, la pantalla enseña una idea de ejemplo
+([adr/0153](./adr/0153-ideas-es-un-espacio-de-componer.md)).
 
-**El cupo se cuenta en preguntas al profesor, y una salida gasta tres.** Es un solo
-cupo, compartido: quien tiene Medio puede hacer 193 preguntas, o 64 salidas, o
-cualquier mezcla. Dividir entre la petición más cara, como se hacía, dejó a Medio con
-menos que Básico en cuanto las salidas bajaron a Medio
-([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
+**El cupo se cuenta en preguntas al profesor, y lo que cuesta más gasta más de
+una.** Es un solo cupo, compartido. Dividir entre la petición más cara, como se
+hacía, dejó a Medio con menos que Básico en cuanto las salidas bajaron a Medio
+([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)). Hoy nada cuesta más que
+una pregunta: leer tu texto en Ideas cuesta menos y gasta una, redondeada hacia
+arriba, y pedir ideas sin texto, o con uno que entiende el diccionario, no gasta nada.
+Cuando un modelo las elegía, una tanda gastaba tres: Medio daba 193 preguntas o 64
+tandas.
 
 **El Grado Profesional va con plan.** Es la parte del temario que explica la teoría
 que la pantalla de componer usa sin explicar, y es la que costó escribir. El
@@ -149,7 +176,8 @@ cuenta sin querer es perder el avance de la primera.
 
 ## Qué se puede cambiar de tu cuenta
 
-`PATCH /api/cuenta`, con la sesión abierta y diez intentos por minuto y dirección.
+`PATCH /api/cuenta`, con la sesión abierta y diez intentos por minuto y dirección —que solo existe con
+`TRUSTED_PROXY_HOPS`: sin él todo el mundo comparte el mismo tope—.
 Su propio contador y no el de registrarse, porque comprobar contraseñas es
 exactamente lo que hace quien las prueba a lo bruto, y gastar los intentos de una
 cosa no puede dejar sin registrarse a quien comparte salida a internet.
@@ -193,12 +221,55 @@ Es también donde entra quien no tiene cuenta, sin salir de la pantalla: no hay 
 quién cobrarle sin cuenta, y mandarle a otra dirección a registrarse le hace perder
 el plan que había elegido.
 
-**No hay formulario de tarjeta, y no es un olvido.** Mientras el cobrador no cobre
-(ver más abajo), unos campos de tarjeta que no llevan a ninguna pasarela serían un
-decorado que se parece demasiado a un cobro de verdad. Lo que hay es el resumen, el
-precio, un aviso de que no se cobra nada —antes del botón, no en letra pequeña
-debajo— y un botón que activa el plan. `/planes/gratis` no existe: da 404, porque el
-plan gratis no es una compra.
+**No hay formulario de tarjeta, y no es un olvido.** Los datos de la tarjeta se
+escriben en la pasarela. Lo que hay es el resumen, el precio **con «IVA incluido»** y,
+antes del botón y destacado, lo que pide la ley para contratar a distancia (TRLGDCU
+art. 98.2): si se cobra o no —y, si se cobra, que cobra Link, de Stripe—, que se
+renueva solo, que se cancela desde «Cuenta» y sigue hasta el final de lo pagado, los
+catorce días para desistir y el enlace a las **condiciones de contratación**
+(`/contratacion`). Después, **dos preguntas sin respuesta puesta**: «¿Eres mayor de
+edad?» ([adr/0180](./adr/0180-la-mayoria-de-edad-se-declara-al-pagar.md)) y «¿Quieres
+que el plan empiece ya?» —la solicitud del art. 98.8, que hace que desistir cueste los
+días tenidos ([adr/0179](./adr/0179-el-desistimiento-es-de-un-servicio-y-se-paga-lo-usado.md))—.
+Sin las dos no se pide nada. El botón, con pasarela, dice **«Contratar con obligación
+de pago»**; sin ella, «Activar el plan». Lo declarado viaja con la versión de las
+condiciones y el servidor lo guarda con la fecha en `contratos`
+([adr/0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
+Todo eso es **provisional hasta que lo revise un abogado**
+([LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md)). `/planes/gratis` no existe: da 404,
+porque el plan gratis no es una compra.
+
+## Cancelar, desistir y borrar la cuenta
+
+En «Cuenta», en el apartado de la suscripción y solo con un plan de pago
+(`features/account/MiSuscripcion.tsx`, `app/api/suscripcion`):
+
+- **«Cancelar la suscripción»**: el plan sigue hasta el final de lo pagado y no se
+  renueva; la pantalla dice «Se cancela el…». **«Seguir con el plan»** lo deshace
+  mientras no acabe ([adr/0178](./adr/0178-cancelar-sigue-hasta-el-final-y-borrar-la-cuenta-devuelve-lo-no-usado.md)).
+- **«Desistir del contrato»**, durante los catorce días desde el alta, con un segundo
+  paso: termina el plan ya y devuelve lo pagado menos la parte de los días tenidos (un
+  día empezado cuenta). Una vez por contrato.
+- **Borrar la cuenta** corta la suscripción ese día y devuelve la parte de los días
+  que no se han usado. Si la devolución ha pasado a hacerse a mano (adr/0183), la
+  pantalla no se va a la portada: cierra la sesión allí mismo y dice que la cuenta
+  está borrada, cuánto se debe —si la pasarela lo sabe entero y en euros, que la
+  ruta manda en `centimosAMano` sin nada más— y que se devolverá a mano, con
+  `TITULAR_CORREO` para preguntar si está puesto
+  (`features/account/LaDevolucionAMano.tsx`).
+  **Lo borrado sigue hasta 37 días en las copias cifradas** de la base: cada noche
+  se hace una, dura 35 días sin que nadie pueda borrarla y desaparece uno o dos días
+  después. Ahí no se usa para nada, y si hubiera que restaurar una, lo que se borró
+  después se vuelve a borrar. La política de privacidad lo dice siempre que hay
+  cuentas ([adr/0185](./adr/0185-la-copia-diaria-va-cifrada-a-backblaze-en-la-ue-y-no-se-puede-borrar.md);
+  lo que no se ha ejecutado contra Backblaze ni Neon, en `docs/PARA-PUBLICAR.md`).
+
+Sin pasarela, cancelar baja a gratis en el acto, no hay nada que deshacer, y
+desistir baja a gratis sin nada que devolver.
+
+Al confirmarse el pago, **se manda un correo que confirma el contrato** (TRLGDCU art.
+98.7): plan, precio con IVA, fechas de lo declarado, hasta cuándo se puede desistir, y
+las condiciones enteras con el formulario de desistimiento. Una vez por contrato.
 
 ## Quién comprueba qué
 
@@ -259,7 +330,8 @@ cuelan dos peticiones simultáneas.
 ### El techo de gasto de todos
 
 El cupo acota a cada cuenta y **nada acotaba la suma**. Con quince preguntas gratis
-por cuenta y un registro que no confirma el correo, cien direcciones registrando al
+por cuenta y un registro que no confirma el correo (hoy la IA lo pide,
+adr/0137, pero un buzón propio se abre en un minuto), cien direcciones registrando al
 ritmo que deja el límite gastaban unos **650 $ por hora** con Sonnet 5.5
 ([adr/0114](./adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).
 Ahora hay cuatro topes en dinero, en una fila por mes (`ai_gasto`):
@@ -285,6 +357,11 @@ Ahora hay cuatro topes en dinero, en una fila por mes (`ai_gasto`):
 - **Solo cuenta la API.** El modelo de casa y el dominio no cuestan.
 - **Sin base de datos no se sirve**: sin cuentas no hay IA, y un contador que no
   contesta cierra igual que el cupo.
+- **Avisa antes de cerrar**: la petición que hace pasar un tope del 80 %
+  (`AVISO_AL`) lo escribe en el registro con `[ia] ` y, si hay Sentry, le manda
+  `ia-tope-cerca`, una vez por tope y periodo en cada proceso; Sentry abre una
+  incidencia por tope y periodo, que es un correo
+  ([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)).
 - **Los de serie son los de una copia que acaba de abrir.** Con clientes, el mensual
   tiene que cubrir lo que pueden gastar sus cuentas de pago más el de lo gratis
   (`docs/DESPLIEGUE.md`). Y no sustituye al **límite de gasto de la consola de
@@ -340,14 +417,21 @@ lo que gasta una petición = su coste / coste de una pregunta, hacia arriba
     y 6,14 € en Medio frente a 7,14.
 - **El peor caso, no el típico.** Quien quiera gastar gastará el máximo, así que el
   cupo cuadra con el máximo: gastado entero en lo más caro, no pasa del presupuesto.
-  Lo garantiza redondear hacia arriba lo que gasta cada petición —una salida cuesta
-  2,01 preguntas y gasta 3—. Calcularlo sobre el gasto medio funciona hasta que
+  Lo garantiza redondear hacia arriba lo que gasta cada petición —leer tu texto en
+  Ideas cuesta 0,15 preguntas y gasta 1—. Calcularlo sobre el gasto medio funciona hasta que
   aparece el primer usuario que aprieta.
 - **El tope de salida no es una estimación**: es el `max_tokens` que imponen las
   rutas, leído del mismo sitio que el cálculo. Escritos por separado se separarían.
   **Y en los modelos que no dejan apagar el pensamiento lleva una reserva de 1.024
   tokens para pensar**, que el coste paga entera: lo que piensan se cobra como salida
   y cuenta dentro del tope.
+- **Una petición de ideas es como mucho una llamada**: la traducción de tus
+  directrices a una etiqueta (400 tokens de entrada y 16 de salida,
+  `TOKEN_BUDGETS.salidas`), que no se reintenta
+  (`LLAMADAS_POR_PETICION`). Con un modelo que no apaga el pensamiento, los 16 llevan
+  detrás la reserva entera de 1.024, y es lo que pesa: con Fable 5.1 cuesta 6,08 cts.
+  Sin texto, o con uno que lee el diccionario, no hay llamada ni gasto
+  ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
 - **El texto libre se cuenta en su peor alfabeto.** La pregunta y las directrices se
   medían como castellano, a 3,2 caracteres por token: 75 tokens. Con caracteres chinos
   o yi eran hasta 587, y el cupo no los pagaba. Un token es al menos un byte, y el
@@ -366,8 +450,8 @@ Con eso, y los precios de la API a 7 de octubre de 2026 (entrada/salida por mill
 | ------------------------ | ------------------- | ----------------- | --------------- | ----------------- | ------------------- |
 | Pensamiento              | se apaga            | no piensa         | se apaga        | no se apaga       | no se apaga         |
 | Una pregunta al profesor | 1,27 cts            | 0,64 cts          | 3,18 cts        | 6,64 cts          | 16,60 cts           |
-| Una tanda de salidas     | 2,55 cts            | 1,28 cts          | 6,38 cts        | 9,20 cts          | 23,00 cts           |
-| Una salida gasta         | 3 preguntas         | 3                 | 3               | 2                 | 2                   |
+| Leer tu texto en Ideas   | 0,19 cts            | 0,10 cts          | 0,48 cts        | 2,43 cts          | 6,08 cts            |
+| Leerlo gasta             | 1 pregunta          | 1                 | 1               | 1                 | 1                   |
 | Básico                   | 96/mes · 16/día     | 192 · 31          | 38 · 7          | 18 · 3            | 7 · 2               |
 | Medio                    | 193/mes · 32/día    | 386 · 63          | 77 · 13         | 36 · 6            | 14 · 3              |
 
@@ -380,13 +464,13 @@ preguntas al mes y Medio 148; con el margen contado bien, Opus 5 daría 45 y 90,
 el texto libre en su peor alfabeto, 38 y 77. El cambio a Sonnet 5.5 es lo que deja los
 cupos por encima de los de antes con el margen de verdad ([adr/0103](./adr/0103-los-modelos-vigentes-y-el-de-por-defecto.md)).
 
-**Los números de la tabla son preguntas, no peticiones.** Si el cupo se dividiera
-entre la pregunta y cada salida gastara una sola, el plan prometería un número que el
-dinero no paga: es exactamente el fallo que este fichero vino a arreglar. Por eso lo
-caro gasta más de una, y un test comprueba que gastar el cupo entero en salidas no
-pasa del presupuesto con ningún modelo ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
+**Los números de la tabla son preguntas, no peticiones.** Si lo caro gastara una sola,
+el plan prometería un número que el dinero no paga: es exactamente el fallo que este
+fichero vino a arreglar. Por eso lo caro gasta más de una, y un test comprueba que
+gastar el cupo entero en leer textos de Ideas no pasa del presupuesto con ningún
+modelo ([adr/0067](./adr/0067-el-cupo-se-cuenta-en-preguntas.md)).
 
-**Cambiar `ANTHROPIC_MODEL` multiplica los cupos sin tocar una línea de código**, y
+**Cambiar `ANTHROPIC_MODEL` (o `OPENAI_MODEL`) multiplica los cupos sin tocar una línea de código**, y
 la pantalla enseña los del modelo que haya puesto. Es potente y es un cañón: bajar de
 modelo sube los cupos y baja la calidad de las respuestas, y de lo segundo no avisa
 nada.
@@ -486,13 +570,26 @@ pierde nada, y salir tampoco borra nada: el avance local se queda donde está.
 
 ## Qué se guarda de quien entra
 
-Lo de las cuentas está en ocho tablas, y la analítica en tres más
-(`src/server/db/schema.ts`):
+Lo de las cuentas está en diez tablas, la analítica en tres más y el modo clase en
+otras siete: veinte en total (`src/server/db/schema.ts`):
 
 - **`users`**: correo en minúsculas, nombre si lo ha dicho, la contraseña cifrada,
   el plan, **cuándo declaró tener 14 años o más** —nulo en las cuentas de antes de
   que se preguntara— y **desde cuándo falla el cobro**, si falla (`impagada_desde`,
-  el plazo de gracia de «Cómo se cobra»).
+  el plazo de gracia de «Cómo se cobra»). Mientras se corta y se devuelve, **desde
+  cuándo hay una devolución en curso** (`reembolso_en_curso_desde`), y si la devolución
+  no ha salido, **qué suscripción se cortó, cuándo, por qué y cuántas veces ha
+  fallado** (`reembolso_pendiente` y los suyos), hasta que salga.
+- **`devoluciones_debidas`**: lo que se debe devolver a mano de una cuenta **ya
+  borrada** cuya devolución falló tres veces (adr/0183). **No cuelga de la cuenta** y
+  no guarda ni correo ni nombre: identificadores de Stripe, importe, moneda, motivo,
+  el código del error y las fechas.
+- **`contratos`**: una fila por cada vez que se sale a pagar un plan, con **qué
+  versión de las condiciones de contratación se aceptó y cuándo, cuándo se pidió que
+  empezara ya y cuándo se declaró la mayoría de edad**; y, cuando el pago se confirma,
+  la suscripción, el alta, cuándo salió el correo de confirmación y, si se desiste,
+  cuándo. Es la prueba del contrato. Se borra con la cuenta y sale en «Descargar mis
+  datos» ([adr/0181](./adr/0181-el-pedido-guarda-lo-que-se-acepto-y-se-confirma-por-correo.md)).
 - **`progress`**: el avance entero como un documento JSON, uno por cuenta. Incluye
   por qué curso decidió empezar, que es una preferencia y no un logro.
 - **`ai_usage`**: una fila por cuenta y mes con cuántas preguntas del cupo lleva,
@@ -509,11 +606,23 @@ Lo de las cuentas está en ocho tablas, y la analítica en tres más
   contador; el de la analítica guarda la huella de la dirección, no la dirección, y
   los de entrar y `/olvidada` la **huella del correo**, no el correo
   ([adr/0113](./adr/0113-los-topes-cuentan-lo-que-cabe-y-agrupan-lo-que-es-de-uno.md)).
-  Las filas se borran solas al caducar la ventana.
+  Las filas se borran solas **un día después de abrir su ventana**, que es la más
+  larga de todos los topes (`VENTANA_MAS_LARGA_MS`): con la ventana de quien barría,
+  una ruta de un minuto ponía a cero el tope de una hora de `verificar:`.
+- **`password_resets`**: el vale para recuperar la contraseña, **por su huella SHA-256 y
+  nunca el vale**, con su caducidad (una hora) y cuándo se gastó
+  ([adr/0013](./adr/0013-el-correo-como-puerto.md)).
 - **`songs`**: una fila por canción —no un documento por cuenta como el avance,
   porque una canción se abre, se renombra y se borra de una en una—. Dentro van la
   tonalidad, el tempo y **los grados**, nunca los cifrados: por eso una canción
-  guardada se puede abrir en otro tono sin traducir nada.
+  guardada se puede abrir en otro tono sin traducir nada. Desde el
+  [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md) también el **capo** de
+  la canción y, en cada nota del punteo, la **cuerda** si quien toca eligió una:
+  son números y no cambian lo que se guarda de ti.
+- **`avisos_de_cobro`**: cada correo de cobro fallido que se te ha mandado, con el
+  identificador del aviso de Stripe que lo provocó (`evt_…`) y el día. Ni el correo
+  ni lo que decía: está para no mandarte el mismo dos veces
+  ([adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
 
 Y la analítica ([adr/0110](./adr/0110-contar-sin-seguir.md)), que no es de la
 cuenta sino de cómo se usa la aplicación:
@@ -528,10 +637,48 @@ cuenta sino de cómo se usa la aplicación:
   cuelga de `users` con una clave foránea, así que lo borra a mano la ruta de borrar
   la cuenta.
 
+Y el modo clase ([adr/0172](./adr/0172-una-clase-tiene-alumnos-sin-correo-y-el-centro-es-el-responsable.md)),
+que **no es de las cuentas**: sus alumnos no son filas de `users`, no tienen correo,
+edad ni nombre real, y el responsable de sus datos es el centro. Hay tablas y
+dominio; las rutas y las pantallas no existen todavía:
+
+- **`clases`**: las de un profesor, con su nombre, su código —en claro, que no es el
+  secreto—, el curso que propone, las cuatro fechas del año escolar y cuándo se
+  archivó (se borra a los noventa días).
+- **`alumnos_de_clase`**: el alias que puso el profesor y **la huella del PIN**,
+  un HMAC con `AUTH_SECRET`, nunca el PIN.
+- **`avance_de_alumno`**: el mismo documento que `progress`, uno por alumno.
+- **`hitos_de_alumno`**: qué lección terminó y qué día —el del servidor—, para
+  contar por trimestre.
+- **`tareas`** y **`tareas_para`**: qué unidades o qué simulacro, entre qué fechas y
+  para quién. Sin campo de texto.
+- **`simulacros_de_alumno`**: la nota por destreza de un simulacro **mandado como
+  tarea**; por su cuenta, el simulacro no guarda nada.
+
+Fuera de la base hay dos sitios más, y los dos con lo mismo que ella o menos:
+
+- **Las copias de seguridad**: la base entera, cifrada con una clave que solo tiene
+  el titular, una por noche. **Lo que se borra sigue en ellas hasta 37 días**, los 35
+  de retención y uno o dos hasta que desaparece, sin usarse para nada
+  ([adr/0185](./adr/0185-la-copia-diaria-va-cifrada-a-backblaze-en-la-ue-y-no-se-puede-borrar.md)).
+- **Sentry, si la copia tiene DSN** (`SENTRY_DSN` en el servidor,
+  `NEXT_PUBLIC_SENTRY_DSN` en el navegador), en su región de la UE
+  ([adr/0184](./adr/0184-los-errores-van-a-sentry-en-la-ue-sin-datos-de-nadie.md)).
+  **Recibe un fallo cuando ocurre**: qué ha fallado, en qué parte del código, en qué
+  página —el método y la dirección sin la consulta—, y los avisos con nombre del
+  cobro y del gasto de la IA, que llevan identificadores de Stripe y nada más.
+  **No recibe** ni la cuenta ni su identificador, ni la IP, ni cookies, ni
+  cabeceras, ni cuerpos, ni consultas, ni lo que se pregunta a la IA, ni las
+  variables de la pila, ni lo que el código escribe en el registro; en lo que queda
+  se tachan correos, claves e IPs. Tampoco cuenta visitas ni guarda nada en el
+  navegador. Las trazas, apagadas salvo `SENTRY_TRAZAS` o `NEXT_PUBLIC_SENTRY_TRAZAS`.
+  Lo vigilan `core/errores-sin-datos.test.ts` y `server/errores.sdk.test.ts`; lo que
+  no se ha ejecutado contra Sentry, en `docs/PARA-PUBLICAR.md`.
+
 **Ni una muestra de audio.** Eso no sale del equipo, y las
 cuentas no han cambiado eso: lo que viaja del progreso son identificadores de
 unidad, números y fechas, y lo que viaja de una canción son grados, un número,
-nombres de sección y —desde
+nombres de sección —texto que puso quien las escribió— y —desde
 [adr/0028](./adr/0028-componer-tambien-cuenta.md)— qué papel hace cada parte,
 que es uno de ocho valores escritos en el código y no texto libre.
 
@@ -583,9 +730,17 @@ una pantalla que engaña.
 en `/planes/medio`, pulsa el botón y lo tiene. En producción ya no: antes sí, en
 cualquier copia publicada a la que le faltara una variable de Stripe.
 
-**Borrar la cuenta cancela antes la suscripción**, por el mismo cobrador que el botón
-de cancelar: primero se para el cobro y, si la pasarela no contesta, **no se borra
-nada** y se dice por qué (`502`). Antes se borraba la cuenta y Stripe seguía cobrando
+**Borrar la cuenta corta antes la suscripción y devuelve lo no usado** (adr/0178):
+primero se para el cobro y después se devuelve. Si no se puede cortar, **no se borra
+nada** y se dice por qué (`502`); si se corta y la devolución no sale, la cuenta baja a
+gratis, la devolución queda apuntada y **la cuenta no se borra en ese intento**, y
+también se dice. **Al tercer intento fallido se borra igualmente**: lo debido pasa a
+`devoluciones_debidas`, sin nada de la cuenta, y el titular lo devuelve a mano
+([adr/0183](./adr/0183-borrar-la-cuenta-aunque-la-devolucion-no-salga.md)); la
+respuesta lo dice con `devolucionAMano` y, si se sabe en euros, `centimosAMano`, y la
+pantalla se lo cuenta a quien se ha borrado. Cada
+reintento vuelve a cortar antes de devolver, por si el primer corte no llegó. Los reembolsos de una cuenta van de uno en uno: desistir y borrar a la
+vez devuelven una vez. Antes se borraba la cuenta y Stripe seguía cobrando
 cada mes a quien ya no existía, con sus avisos contestados «esa cuenta ya no está»
 ([adr/0114](./adr/0114-el-gasto-de-la-ia-tiene-techo-y-la-cuenta-se-cierra-en-orden.md)).
 
@@ -596,6 +751,36 @@ Ahora el primer `past_due` apunta la fecha, el plan se conserva una semana y des
 se lee como gratis; en cuanto Stripe cobra, vuelve. **Y los avisos de la suscripción
 no se creen**: el webhook le pregunta a Stripe cómo está ahora, igual que con los
 pagos, porque un `active` reintentado días después del `unpaid` devolvía el plan.
+
+**Y a quien paga se le escribe** cuando el cobro falla (`invoice.payment_failed`, o el
+paso a `past_due`): que no ha entrado, cuántos días de gracia le quedan y hasta qué
+día, y que la tarjeta se cambia en «Cuenta» → «Tarjeta y facturas», que abre el portal
+de Stripe. No se manda el enlace del portal, que caduca en minutos. **Un correo por
+aviso de Stripe y ninguno repetido el mismo día**: un aviso que Stripe reintenta, o el
+fallo y el paso a `past_due` juntos, son un correo (`server/billing/aviso-de-impago.ts`).
+Sin proveedor de correo no se manda nada y el webhook contesta igual.
+
+Qué hace el webhook con cada aviso (`app/api/pago/webhook/route.ts`,
+[adr/0174](./adr/0174-el-webhook-atiende-facturas-y-riesgo-y-avisa-del-impago.md)).
+Todos buscan la cuenta por **lo que Stripe dice de sus objetos** —la suscripción o el
+cliente guardados en la cuenta—, nunca por los metadatos del aviso; el pago de entrada
+es la excepción, porque es el que los vincula:
+
+| Aviso                                      | Qué hace con el plan                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `checkout.session.completed`               | Si el dinero ha entrado, vincula la suscripción y da el plan de su precio de hoy                        |
+| `checkout.session.async_payment_succeeded` | Lo mismo, cuando el pago tardaba                                                                        |
+| `checkout.session.async_payment_failed`    | Lo que diga Stripe hoy de su suscripción; casi siempre nadie la tiene, porque no se llegó a dar el plan |
+| `customer.subscription.updated`            | Lo que diga Stripe hoy; si es el paso a `past_due`, además el correo                                    |
+| `customer.subscription.deleted`            | Gratis, y se suelta la suscripción                                                                      |
+| `invoice.paid`                             | Lo que diga Stripe hoy: si está `active`, el plan de su precio, y se acaba la gracia                    |
+| `invoice.payment_failed`                   | Lo que diga Stripe hoy: si está `past_due`, empieza la gracia y se escribe a quien paga                 |
+| `charge.refunded`                          | **Nada.** Sube del cargo a la factura, la suscripción y la cuenta, y lo escribe en el registro          |
+| `charge.dispute.created`                   | **Nada**, igual                                                                                         |
+| `radar.early_fraud_warning.created`        | **Cancela** cada suscripción de ese cargo en el acto y baja la cuenta a gratis (adr/0182)               |
+
+El pago de entrada, además, **da de alta el pedido** de esa sesión y manda el correo
+que confirma el contrato.
 
 **La pasarela será Stripe, como vendedora oficial** (Managed Payments): cobra el IVA
 de cada país de la Unión y de Latinoamérica y lo declara ella, que es lo que una
@@ -635,7 +820,7 @@ de avances, la cola de repaso, el punto de partida, las tarjetas de plan y la ve
 de pago tienen tests.
 
 **El camino con base de datos de verdad ya está andado**, con el Postgres de
-`compose.yml` (1 de agosto de 2026): se crean las tres tablas, se registra una cuenta
+`compose.yml` (1 de agosto de 2026): se crean las tablas de entonces (hoy son veinte, con las del modo clase), se registra una cuenta
 —y el correo se normaliza, y el repetido da 409—, se entra y se rechaza la contraseña
 equivocada, se cambia el nombre y la contraseña —y con la vieja ya no se entra—, se
 sube de plan, el avance se fusiona sin perder nada al mandar menos del que hay, y el
@@ -645,4 +830,4 @@ concordancia en un mensaje —«Las ideas de la IA _entra_ en el plan Medio»—
 fallo de consulta.
 
 Lo que sigue sin probarse es lo que pide dinero o infraestructura de verdad: la
-pasarela de pago —que no existe— y las respuestas del modelo con una clave puesta.
+pasarela de pago —`StripeBilling` está escrita y nunca se ha ejecutado contra Stripe, adr/0077— y las respuestas del modelo con una clave puesta.

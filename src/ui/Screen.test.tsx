@@ -82,7 +82,7 @@ describe('El marco de pantalla', () => {
     const principal = screen.getByText('la pregunta');
     expect(principal.compareDocumentPosition(lado) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(lado.parentElement!.className).toContain(
-      'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]',
+      'lg:grid-cols-[minmax(0,1fr)_minmax(22.5rem,32%)]',
     );
   });
 
@@ -97,6 +97,38 @@ describe('El marco de pantalla', () => {
     expect(screen.getByRole('complementary').parentElement!.className).toContain(
       'md:grid-cols-[fit-content(44rem)_minmax(0,1fr)]',
     );
+  });
+
+  /**
+   * La cabecera compacta es la de la aplicación (adr/0142): la misma franja que
+   * el camino, afinar y componer, y no un titular de 48 px por pantalla.
+   */
+  it('con la cabecera compacta: la franja del taller, con su vuelta y su acción', () => {
+    const { container } = render(
+      <Screen
+        title="Repaso"
+        lead="Lo que toca hoy."
+        back={{ href: '/aprender', label: 'Camino' }}
+        actions={<button type="button">Empezar</button>}
+        cabecera="compacta"
+        aside={<p>al lado</p>}
+      >
+        <p>contenido</p>
+      </Screen>,
+    );
+
+    const titulo = screen.getByRole('heading', { level: 1 });
+    expect(titulo).toHaveTextContent('Repaso');
+    expect(titulo).toHaveClass('text-lg');
+    expect(titulo).not.toHaveClass('text-fluid-title');
+    expect(container.querySelector('header')).toBeNull();
+    expect(screen.getByRole('link', { name: /camino/i })).toHaveAttribute('href', '/aprender');
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeInTheDocument();
+    expect(screen.getByText('Lo que toca hoy.')).toBeInTheDocument();
+    expect(screen.getByRole('complementary')).toHaveTextContent('al lado');
+    // Sigue habiendo un solo sitio que se desplaza: el de debajo de la franja.
+    expect(container.querySelectorAll('.overflow-y-auto')).toHaveLength(1);
+    expect(screen.getByText('contenido').closest('.overflow-y-auto')).not.toBeNull();
   });
 
   it('sin nada al lado no hay columna de al lado', () => {
@@ -122,6 +154,19 @@ describe('Los apartados', () => {
     const apartado = container.querySelector('#contrasena');
     expect(apartado).not.toBeNull();
     expect(apartado?.className).toContain('scroll-mt');
+  });
+
+  // La raya de detrás del título repetía lo que ya hace el hueco (adr/0142).
+  it('sin raya de adorno: el título es el título y nada más', () => {
+    render(
+      <Section title="Dudas">
+        <p>texto</p>
+      </Section>,
+    );
+
+    const titulo = screen.getByRole('heading', { level: 2 });
+    expect(titulo.children).toHaveLength(0);
+    expect(titulo.querySelector('[aria-hidden]')).toBeNull();
   });
 });
 
@@ -201,12 +246,32 @@ describe('la linea de una cabecera de trabajo, solo en el banco', () => {
       />,
     );
 
-    expect(screen.getByText('Escribe la canción.')).toHaveClass('max-lg:hidden', 'flex-1');
+    expect(screen.getByText('Escribe la canción.')).toHaveClass('max-lg:hidden', 'sm:flex-1');
     expect(screen.getByText('Mandos').parentElement).toHaveClass(
       'max-lg:flex-1',
       'max-lg:basis-0',
       'lg:ml-auto',
     );
+  });
+
+  /**
+   * En un teléfono la línea se cortaba —«…por donde quiere…»— y dejaba las
+   * acciones solas en otra fila. Ahora va debajo, entera, y a la letra del
+   * cuerpo; solo se corta al lado del título, desde `sm`.
+   */
+  it('en un telefono va debajo y entera, a la letra del cuerpo', () => {
+    render(<WorkHeader title="Aprender" lead="Diez cursos, y empiezas por donde quieras." />);
+
+    const linea = screen.getByText('Diez cursos, y empiezas por donde quieras.');
+    expect(linea).toHaveClass('max-sm:order-last', 'max-sm:basis-full', 'sm:truncate');
+    expect(linea).not.toHaveClass('truncate', 'text-sm');
+  });
+
+  it('y empieza en el mismo borde que el cuerpo de las pantallas', () => {
+    render(<WorkHeader title="Repaso" back={{ href: '/aprender', label: 'Camino' }} />);
+
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveClass('px-margen');
+    expect(screen.getByRole('link', { name: /Camino/ })).toHaveClass('min-h-tap');
   });
 
   it('sin pedirlo, la linea se ve en cualquier ancho', () => {

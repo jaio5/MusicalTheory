@@ -75,6 +75,22 @@ describe('las canciones', () => {
     expect(lista?.[0]?.name).toBe('La mía');
   });
 
+  // El capo y la cuerda de cada nota van en el documento sin migración: es un
+  // `jsonb`. Y una parte que solo tiene punteo no se pierde por el camino.
+  it('el capo, las cuerdas y una parte sin acordes vuelven como se guardaron', async () => {
+    const userId = await cuenta();
+    const conTablatura: Song = {
+      ...CANCION,
+      capo: 2,
+      sections: [...CANCION.sections, { name: 'Riff', degrees: [], lead: [[-20, 0, 1, 6]] }],
+    };
+    expect((await songs.createSong(userId, conTablatura)).kind).toBe('ok');
+
+    const [leida] = (await songs.listSongs(userId)) ?? [];
+    expect(leida?.capo).toBe(2);
+    expect(leida?.sections[1]).toEqual({ name: 'Riff', degrees: [], lead: [[-20, 0, 1, 6]] });
+  });
+
   it('cambiar el nombre de una tuya devuelve la fila ya cambiada', async () => {
     // La devuelve para que la pantalla se pinte con lo que hay guardado y no
     // con lo que se acaba de escribir: un recorte del servidor se vería.

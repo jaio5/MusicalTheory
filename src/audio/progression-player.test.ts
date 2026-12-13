@@ -197,3 +197,117 @@ describe('soltarlo', () => {
     expect(contexto.cierres).toBe(1);
   });
 });
+
+describe('la banda', () => {
+  it('el bajo es un diente de sierra con el filtro cerrado', async () => {
+    await new WebAudioProgressionPlayer().play([
+      { index: 0, startMs: 0, durationMs: 1000, midis: [36], instrumento: 'bajo' },
+    ]);
+
+    const [oscilador] = contexto.osciladores;
+    expect(oscilador!.type).toBe('sawtooth');
+    expect(oscilador!.frequency.cambios[0]!.valor).toBeCloseTo(midiToFrequency(36), 5);
+    expect(contexto.filtros[0]!.type).toBe('lowpass');
+    expect(contexto.filtros[0]!.frequency.cambios[0]!.valor).toBe(700);
+  });
+
+  it('el bombo es un seno que cae de tono, y suena con su fuerza', async () => {
+    await new WebAudioProgressionPlayer().play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [36], instrumento: 'bateria', fuerza: 0.5 },
+    ]);
+
+    const [bombo] = contexto.osciladores;
+    expect(bombo!.type).toBe('sine');
+    expect(bombo!.frequency.cambios.map((cambio) => cambio.clase)).toEqual([
+      'valor',
+      'exponencial',
+    ]);
+    expect(bombo!.volumen).toBeCloseTo(0.45, 5);
+    // Sin ruido: es solo parche.
+    expect(contexto.fuentes).toHaveLength(0);
+  });
+
+  it('los metales son ruido filtrado, y el ruido se hace una vez', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    await reproductor.play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [42], instrumento: 'bateria' },
+      { index: 1, startMs: 250, durationMs: 250, midis: [49], instrumento: 'bateria' },
+    ]);
+    await reproductor.play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [51], instrumento: 'bateria' },
+    ]);
+
+    expect(contexto.osciladores).toHaveLength(0);
+    expect(contexto.fuentes).toHaveLength(3);
+    expect(contexto.buffers).toBe(1);
+    expect(contexto.filtros.every((filtro) => filtro.type === 'highpass')).toBe(true);
+    // El platillo dura más que el charles.
+    const [charles, platillo] = contexto.fuentes;
+    expect(platillo!.acabaEn! - platillo!.empiezaEn!).toBeGreaterThan(
+      charles!.acabaEn! - charles!.empiezaEn!,
+    );
+  });
+
+  it('la caja tiene de los dos', async () => {
+    await new WebAudioProgressionPlayer().play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [38], instrumento: 'bateria' },
+    ]);
+
+    expect(contexto.osciladores).toHaveLength(1);
+    expect(contexto.fuentes).toHaveLength(1);
+  });
+
+  it('un golpe que no se conoce no suena', async () => {
+    await new WebAudioProgressionPlayer().play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [99], instrumento: 'bateria' },
+    ]);
+
+    expect(contexto.osciladores).toHaveLength(0);
+    expect(contexto.fuentes).toHaveLength(0);
+  });
+
+  it('cortar para tambien los golpes de ruido', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    await reproductor.play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [49], instrumento: 'bateria' },
+    ]);
+
+    reproductor.stop();
+
+    expect(contexto.fuentes[0]!.cortes).toBe(1);
+  });
+
+  it('el final es el del sonido que acaba mas tarde', async () => {
+    // El acorde entra primero y dura un compás; el último en entrar es un golpe
+    // de charles que acaba mucho antes.
+    const pasos: (number | null)[] = [];
+    await new WebAudioProgressionPlayer().play(
+      [
+        { index: 0, startMs: 0, durationMs: 2000, midis: [60] },
+        { index: 1, startMs: 500, durationMs: 125, midis: [42], instrumento: 'bateria' },
+      ],
+      (i) => pasos.push(i),
+    );
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(pasos).toEqual([0, 1]);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(pasos).toEqual([0, 1, null]);
+  });
+
+  it('con otro contexto, el ruido se vuelve a hacer', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    await reproductor.play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [42], instrumento: 'bateria' },
+    ]);
+    await reproductor.dispose();
+    contexto = ponerAudioFalso();
+
+    await reproductor.play([
+      { index: 0, startMs: 0, durationMs: 250, midis: [42], instrumento: 'bateria' },
+    ]);
+
+    expect(contexto.buffers).toBe(1);
+  });
+});

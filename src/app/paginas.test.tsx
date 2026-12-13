@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS } from '@core/billing';
-import { UNIT_ORDER } from '@core/music';
+import { findUnit, UNIT_ORDER } from '@core/music';
 import { AccountProvider } from '@state/account';
 
 /**
@@ -108,7 +108,8 @@ describe('las pantallas de trabajo', () => {
 
       pintar(modulo.default());
 
-      expect(modulo.metadata?.title).toMatch(/Caos ordenado/);
+      // El nombre de la aplicación lo pone la plantilla del layout raíz.
+      expect(modulo.metadata?.title).not.toMatch(/ · Caos ordenado$/);
       expect(document.querySelectorAll('h1').length).toBeGreaterThan(0);
     },
     15_000,
@@ -127,7 +128,7 @@ describe('una unidad por direccion', () => {
     pintar(await Unidad({ params: Promise.resolve({ unidad }) }));
 
     const meta = await generateMetadata({ params: Promise.resolve({ unidad }) });
-    expect(meta.title).toMatch(/Caos ordenado/);
+    expect(meta.title).toBe(findUnit(unidad)!.unit.title);
     // Las unidades del temario se conocen de antemano: son fijas.
     expect(generateStaticParams()).toHaveLength(UNIT_ORDER.length);
   });
@@ -230,6 +231,57 @@ describe('la contraseña olvidada', () => {
   });
 });
 
+describe('confirmar el correo', () => {
+  it('con vale, el botón de confirmar: gastarlo no es abrir la página', async () => {
+    const { default: Verificar, metadata } = await import('./(marco)/verificar/page');
+
+    pintar(await Verificar({ searchParams: Promise.resolve({ vale: 'abc' }) }));
+
+    expect(metadata.title).toBe('Confirmar tu correo');
+    expect(screen.getByRole('heading', { name: 'Confirmar tu correo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmar mi correo' })).toBeInTheDocument();
+  });
+
+  it('sin vale, de dónde sale el enlace y cómo pedir otro', async () => {
+    const { default: Verificar } = await import('./(marco)/verificar/page');
+
+    pintar(await Verificar({ searchParams: Promise.resolve({ vale: '' }) }));
+
+    expect(screen.getByText(/pide otro desde/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar mi correo' })).not.toBeInTheDocument();
+  });
+
+  it('sin cuentas configuradas, no hay nada que confirmar', async () => {
+    authDisponible.mockReturnValue(false);
+    const { default: Verificar } = await import('./(marco)/verificar/page');
+
+    pintar(await Verificar({ searchParams: Promise.resolve({ vale: 'abc' }) }));
+
+    expect(screen.getByText(/no tiene cuentas/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar mi correo' })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Que es una versión de prueba se dice en dos sitios, el pie de la portada y la
+ * cuenta, y ya no en la barra (adr/0147). La página lo lee en el servidor.
+ */
+describe('la cuenta', () => {
+  it('dice que es una versión de prueba, salvo con BETA=0', async () => {
+    const { default: Cuenta } = await import('./(marco)/cuenta/page');
+
+    vi.stubEnv('BETA', '');
+    const { unmount } = pintar(Cuenta());
+    expect(screen.getByText(/^Versión de prueba/)).toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv('BETA', '0');
+    pintar(Cuenta());
+    expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+});
+
 describe('la portada', () => {
   it('dice de qué va esto y lleva a las pantallas', async () => {
     const { default: Portada, metadata } = await import('./page');
@@ -240,12 +292,67 @@ describe('la portada', () => {
     expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
   });
 
+  it('dice que es una versión de prueba, salvo con BETA=0', async () => {
+    const { default: Portada } = await import('./page');
+
+    vi.stubEnv('BETA', '');
+    const { unmount } = pintar(Portada());
+    expect(screen.getByText(/Versión de prueba/)).toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv('BETA', '0');
+    pintar(Portada());
+    expect(screen.queryByText(/Versión de prueba/)).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   it('promete que el audio no sale del equipo, que es la regla del proyecto', async () => {
     const { default: Portada } = await import('./page');
 
     pintar(Portada());
 
-    expect(screen.getByText(/0 bytes de audio enviados/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu audio no sale de aquí/)).toBeInTheDocument();
+    expect(screen.getByText('¿Mi audio sale de aquí?')).toBeInTheDocument();
+  });
+
+  /**
+   * Decía «en tres planes desde 4,99 €» y «unas preguntas al profesor al día»:
+   * los de pago son dos, y lo gratis son quince al mes y como mucho tres al día.
+   * Las cifras se sacan de `core/billing` para que, si cambian allí, esto falle.
+   */
+  it('cuenta lo que cuesta con las cifras de verdad', async () => {
+    const { default: Portada } = await import('./page');
+    const { FREE_MONTHLY_ALLOWANCE, PAID_PLANS, dailyAiRequests, priceLabel } =
+      await import('@core/billing');
+
+    pintar(Portada());
+
+    const respuesta = screen.getByText(/Se pagan la IA/).textContent ?? '';
+    expect(PAID_PLANS).toHaveLength(2);
+    expect(respuesta).toContain('dos planes');
+    expect(respuesta).toContain(`desde ${priceLabel(PAID_PLANS[0]!.id)}`);
+    expect(respuesta).toContain(`${FREE_MONTHLY_ALLOWANCE} preguntas al profesor al mes`);
+    expect(respuesta).toContain(`${dailyAiRequests('gratis', undefined)} al día`);
+  });
+
+  it('lleva a las cuatro pantallas con la tarjeta entera, y el botón es el de la casa', async () => {
+    const { default: Portada } = await import('./page');
+
+    pintar(Portada());
+
+    for (const [nombre, destino] of [
+      [/^Aprender/, '/aprender'],
+      [/^Profesor/, '/profesor'],
+      [/^Componer/, '/componer'],
+      [/^Afinar/, '/afinar'],
+    ] as const) {
+      const tarjeta = screen
+        .getAllByRole('link', { name: nombre })
+        .find((enlace) => enlace.classList.contains('tarjeta-pulsable'));
+      expect(tarjeta, String(nombre)).toHaveAttribute('href', destino);
+    }
+    expect(screen.getByRole('link', { name: 'Empezar una canción' })).toHaveClass('filo-luz');
+    expect(screen.getAllByRole('link', { name: 'Empezar una canción' })).toHaveLength(1);
   });
 });
 
@@ -264,6 +371,16 @@ describe('una direccion que no lleva a ninguna parte', () => {
     expect(screen.getByRole('heading', { name: /no existe/ })).toBeInTheDocument();
     expect(metadata.title).toMatch(/Caos ordenado/);
     expect(screen.getByRole('link', { name: 'Ir al camino' })).toHaveAttribute('href', '/aprender');
+    // **Sin marco**: cuelga del layout raíz, y con la barra dentro, la barra, el
+    // micro y la cuenta viajaban en el paquete de todas las rutas.
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  /** Lo que no casa con nada se queda en el marco, con su barra puesta. */
+  it('una direccion inventada la contesta el marco con un 404', async () => {
+    const { default: DireccionQueNoExiste } = await import('./(marco)/[...resto]/page');
+
+    expect(() => DireccionQueNoExiste()).toThrow('NEXT_NOT_FOUND');
   });
 
   /**
@@ -277,8 +394,39 @@ describe('una direccion que no lleva a ninguna parte', () => {
     pintar(NoEncontrada());
 
     expect(screen.getByRole('heading', { name: /no existe/ })).toBeInTheDocument();
-    expect(metadata.title).toMatch(/Caos ordenado/);
+    // El nombre de la aplicación lo pone la plantilla del layout raíz.
+    expect(metadata.title).toBe('Esta dirección no existe');
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Escuchar la guitarra/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('el simulacro de acceso', () => {
+  it('es una página propia, gratis, que no lee nada de la dirección', async () => {
+    const { default: Simulacro, metadata } = await import('./(marco)/aprender/simulacro/page');
+
+    expect(metadata.title).toBe('Simulacro de acceso');
+    pintar(Simulacro());
+    expect(
+      screen.getByRole('heading', { name: 'Así es la prueba de acceso a 1.º de Profesional' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('la práctica del día', () => {
+  it('con un curso del temario es el repaso de ese curso; con otro, la de siempre', async () => {
+    const { default: Practica, metadata } = await import('./(marco)/aprender/practica/page');
+    const conCurso = (curso?: string | string[]) =>
+      Practica({ searchParams: Promise.resolve(curso === undefined ? {} : { curso }) });
+
+    expect(metadata.title).toBe('Práctica del día');
+    expect((await conCurso('elemental-1')).props).toEqual({ cursoId: 'elemental-1' });
+    // Un curso que no existe no es un 404: la práctica del día sí existe.
+    expect((await conCurso('no-existe')).props).toEqual({ cursoId: null });
+    expect((await conCurso(['elemental-1', 'elemental-2'])).props).toEqual({ cursoId: null });
+    expect((await conCurso()).props).toEqual({ cursoId: null });
+
+    pintar(await conCurso());
+    expect(document.querySelectorAll('h1').length).toBeGreaterThan(0);
   });
 });

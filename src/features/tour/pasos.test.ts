@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { PASOS, indiceDe, pasosDe } from './pasos';
-import { TRAMOS, tramoPara } from './tramos';
+import { TRAMOS, tramosPara } from './tramos';
 
 /** Todo el código de las pantallas, para buscar dónde está puesta cada pieza. */
 const CODIGO = (() => {
@@ -26,11 +26,13 @@ const CODIGO = (() => {
 describe('los pasos', () => {
   /**
    * **Lo esencial, y no más.** Eran veintiuno en un diálogo modal; ahora son
-   * cinco repartidos por pantallas (adr/0108). Si esto sube, que sea a propósito.
+   * seis repartidos por pantallas (adr/0108); el sexto enseña Ideas (adr/0153), y el
+   * séptimo pregunta cómo se numeran las octavas (adr/0177). Si esto sube, que
+   * sea a propósito.
    */
-  it('son pocos: lo esencial, entre cuatro y seis', () => {
+  it('son pocos: lo esencial, entre cuatro y siete', () => {
     expect(PASOS.length).toBeGreaterThanOrEqual(4);
-    expect(PASOS.length).toBeLessThanOrEqual(6);
+    expect(PASOS.length).toBeLessThanOrEqual(7);
   });
 
   it('cada tramo tiene al menos uno, y van en el orden de los tramos', () => {
@@ -51,6 +53,14 @@ describe('los pasos', () => {
       const frases = paso.texto.split(/[.!?](?:\s|$)/).filter((frase) => frase.trim() !== '');
       expect(frases.length, `${paso.id}: ${paso.texto}`).toBeLessThanOrEqual(2);
     }
+  });
+
+  /** Lo único que se pregunta al empezar, y en la bienvenida, que sale en cualquier pantalla (adr/0177). */
+  it('pregunta una cosa, las octavas, y en la bienvenida', () => {
+    const preguntan = PASOS.filter((paso) => paso.pregunta !== undefined);
+    expect(preguntan.map((paso) => [paso.tramo, paso.pregunta])).toEqual([
+      ['bienvenida', 'numeracion'],
+    ]);
   });
 
   it('lo que se señala tiene un nombre para quien no lo ve', () => {
@@ -105,21 +115,25 @@ describe('por dónde se sigue dentro del tramo', () => {
 });
 
 /** Cada pantalla, el suyo al llegar; la bienvenida, la primera en cualquiera. */
-describe('qué tramo toca', () => {
-  it('sin nada visto, la bienvenida, en cualquier pantalla de trabajo', () => {
-    expect(tramoPara([], '/componer')).toBe('bienvenida');
-    expect(tramoPara([], '/aprender/e1-notas')).toBe('bienvenida');
+describe('qué tramos tocan', () => {
+  it('sin nada visto, la bienvenida y el de la pantalla, en la misma tarjeta', () => {
+    expect(tramosPara([], '/afinar')).toEqual(['bienvenida', 'afinar']);
+    expect(tramosPara([], '/aprender/e1-notas')).toEqual(['bienvenida']);
   });
 
   it('con la bienvenida vista, el de la pantalla', () => {
-    expect(tramoPara(['bienvenida'], '/aprender')).toBe('aprender');
-    expect(tramoPara(['bienvenida'], '/componer')).toBe('componer');
-    expect(tramoPara(['bienvenida'], '/afinar')).toBe('afinar');
+    expect(tramosPara(['bienvenida'], '/aprender')).toEqual(['aprender']);
+    expect(tramosPara(['bienvenida'], '/componer')).toEqual(['componer']);
+    expect(tramosPara(['bienvenida'], '/afinar')).toEqual(['afinar']);
+  });
+
+  it('con el de la pantalla visto, solo la bienvenida que falte', () => {
+    expect(tramosPara(['componer'], '/componer')).toEqual(['bienvenida']);
   });
 
   it('nada en una pantalla sin tramo, o con el suyo ya visto', () => {
-    expect(tramoPara(['bienvenida'], '/profesor')).toBeNull();
-    expect(tramoPara(['bienvenida'], '/aprender/e1-notas')).toBeNull();
-    expect(tramoPara(['bienvenida', 'componer'], '/componer')).toBeNull();
+    expect(tramosPara(['bienvenida'], '/profesor')).toEqual([]);
+    expect(tramosPara(['bienvenida'], '/aprender/e1-notas')).toEqual([]);
+    expect(tramosPara(['bienvenida', 'componer'], '/componer')).toEqual([]);
   });
 });

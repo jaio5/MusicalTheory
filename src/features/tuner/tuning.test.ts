@@ -46,18 +46,22 @@ describe('aguja', () => {
 describe('aviso para el lector de pantalla', () => {
   it('dice la nota y qué hacer', () => {
     const reading = describePitch(midiToFrequency(45));
-    expect(readingAnnouncement(reading)).toBe('A2, está afinada.');
+    expect(readingAnnouncement(reading, 'cientifica')).toBe('A2, está afinada.');
+    // La quinta al aire es La1 en la de conservatorio (adr/0177).
+    expect(readingAnnouncement(reading, 'conservatorio')).toBe('A1, está afinada.');
   });
 
   it('avisa cuando no se oye nada', () => {
-    expect(readingAnnouncement(null)).toBe('No se oye nada.');
+    expect(readingAnnouncement(null, 'conservatorio')).toBe('No se oye nada.');
   });
 
   it('no cambia mientras la nota siga afinada, aunque se mueva algún cent', () => {
     const first = describePitch(midiToFrequency(45) * 1.001);
     const second = describePitch(midiToFrequency(45) * 1.002);
 
-    expect(readingAnnouncement(first)).toBe(readingAnnouncement(second));
+    expect(readingAnnouncement(first, 'conservatorio')).toBe(
+      readingAnnouncement(second, 'conservatorio'),
+    );
   });
 });
 

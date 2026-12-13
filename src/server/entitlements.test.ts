@@ -23,6 +23,17 @@ vi.mock('./auth', () => ({
   authAvailable: () => authAvailable(),
   currentCookie: () => currentCookie(),
 }));
+const mandaCorreo = vi.fn(() => true);
+vi.mock('./mail', () => ({ mailer: () => ({ sends: mandaCorreo() }) }));
+
+/** Confirma el correo por el camino de verdad: el vale y su gasto. */
+async function confirmar(userId: string): Promise<void> {
+  const { confirmarCorreo, pedirConfirmacion } = await import('./verificar-correo');
+  const pedido = await pedirConfirmacion(userId, new Date());
+  if (pedido.kind !== 'vale' || (await confirmarCorreo(pedido.token, new Date())) !== 'ok') {
+    throw new Error('no se ha podido confirmar');
+  }
+}
 
 let base: BaseDePrueba;
 let entitlements: typeof Entitlements;
@@ -42,9 +53,10 @@ beforeEach(async () => {
   authAvailable.mockReturnValue(true);
   currentCookie.mockReset();
   currentCookie.mockResolvedValue(null);
+  mandaCorreo.mockReturnValue(true);
 });
 
-async function entrar(plan: 'gratis' | 'basico' | 'medio' = 'gratis') {
+async function entrar(plan: 'gratis' | 'basico' | 'medio' = 'gratis', { confirmado = true } = {}) {
   const creada = await users.createUser({
     mayorDe14: true,
     email: 'a@b.c',
@@ -54,6 +66,9 @@ async function entrar(plan: 'gratis' | 'basico' | 'medio' = 'gratis') {
     throw new Error(creada.kind);
   }
   await users.setPlan(creada.user.id, plan);
+  if (confirmado) {
+    await confirmar(creada.user.id);
+  }
   const guardado = (await users.findUserById(creada.user.id))!;
   currentCookie.mockResolvedValue({ id: guardado.id, sessionVersion: guardado.sessionVersion });
   return guardado;
@@ -115,17 +130,44 @@ describe('los cupos que da cada plan', () => {
   });
 });
 
+describe('el correo de quien pide', () => {
+  it('recién creada, por confirmar, y la IA no se sirve ni gasta cupo', async () => {
+    await entrar('medio', { confirmado: false });
+
+    expect((await entitlements.currentAccount()).correo).toBe('por-confirmar');
+    expect((await entitlements.spendAi('profesor')).kind).toBe('sin-verificar');
+    expect((await entitlements.currentAccount()).aiLeftMonth).toBe(
+      entitlements.limitsFor('medio').monthly,
+    );
+  });
+
+  it('sin proveedor de correo, se dice que aquí no se puede confirmar', async () => {
+    mandaCorreo.mockReturnValue(false);
+    await entrar('gratis', { confirmado: false });
+
+    expect((await entitlements.currentAccount()).correo).toBe('sin-envio');
+  });
+
+  it('confirmado, confirmado, aunque luego falte el correo', async () => {
+    await entrar();
+    mandaCorreo.mockReturnValue(false);
+
+    expect((await entitlements.currentAccount()).correo).toBe('confirmado');
+    expect((await entitlements.spendAi('profesor')).kind).toBe('ok');
+  });
+});
+
 describe('pedirle algo al modelo', () => {
   it('sin cuenta no se sirve, y no se cuenta nada', async () => {
     expect((await entitlements.spendAi('profesor')).kind).toBe('sin-cuenta');
   });
 
   it('con un plan que no lo incluye, se dice cuál hace falta', async () => {
-    // Las salidas no entran en el gratis: son lo más caro que se le puede pedir
-    // al modelo.
+    // Las ideas no entran en el gratis: son del plan Medio, que es lo que se cobra
+    // aunque las elija el dominio (adr/0155).
     await entrar('gratis');
 
-    const verdict = await entitlements.spendAi('versiones');
+    const verdict = await entitlements.spendAi('salidas');
 
     expect(verdict.kind).toBe('plan');
     expect(verdict.kind === 'plan' && verdict.needed).not.toBeNull();
@@ -150,23 +192,23 @@ describe('pedirle algo al modelo', () => {
   });
 
   /**
-   * El cupo se cuenta en preguntas al profesor y una salida gasta las que cuesta
-   * (adr/0067): con el modelo que haya puesto, `unidadesDe('versiones')`.
+   * El cupo se cuenta en preguntas al profesor (adr/0067), y leer con la IA las
+   * directrices de unas ideas gasta una: cuesta menos y el redondeo la sube a una
+   * entera (adr/0155).
    */
-  it('una tanda de salidas descuenta las preguntas que cuesta', async () => {
+  it('leer las directrices de unas ideas descuenta una pregunta', async () => {
     await entrar('medio');
     const { unidadesDe } = await import('@core/billing');
     const { configuredModel } = await import('./ai-model');
-    const k = unidadesDe('versiones', configuredModel());
 
     const pregunta = await entitlements.spendAi('profesor');
-    const salida = await entitlements.spendAi('versiones');
+    const ideas = await entitlements.spendAi('salidas');
 
-    expect(k).toBeGreaterThan(1);
-    expect(pregunta.kind === 'ok' && salida.kind === 'ok').toBe(true);
+    expect(unidadesDe('salidas', configuredModel())).toBe(1);
+    expect(pregunta.kind === 'ok' && ideas.kind === 'ok').toBe(true);
     expect(
-      pregunta.kind === 'ok' && salida.kind === 'ok' && pregunta.leftMonth - salida.leftMonth,
-    ).toBe(k);
+      pregunta.kind === 'ok' && ideas.kind === 'ok' && pregunta.leftMonth - ideas.leftMonth,
+    ).toBe(1);
   });
 
   it('con la cuenta leída pero el contador roto, no se sirve', async () => {
@@ -249,6 +291,7 @@ describe('el techo de gasto de todos', () => {
       throw new Error(creada.kind);
     }
     await users.setPlan(creada.user.id, plan);
+    await confirmar(creada.user.id);
     currentCookie.mockResolvedValue({ id: creada.user.id, sessionVersion: 0 });
   }
 

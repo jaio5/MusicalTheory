@@ -5,6 +5,8 @@ import {
   cheapestPlanWith,
   DEFAULT_PLAN,
   DIAS_DE_GRACIA,
+  diasDeGraciaQueQuedan,
+  finDeLaGracia,
   MESES_GRATIS_AL_AÑO,
   MESES_QUE_SE_PAGAN_AL_AÑO,
   PAID_PLANS,
@@ -14,6 +16,7 @@ import {
   PLANS,
   priceCents,
   priceLabel,
+  importeEnEuros,
   remaining,
   type Capability,
 } from './plans';
@@ -45,7 +48,7 @@ describe('planOf', () => {
         'sincronizar',
         'repaso',
         'canciones',
-        'versiones',
+        'salidas',
         'profesor-con-progreso',
       ]),
     );
@@ -75,8 +78,8 @@ describe('can', () => {
   // Cada plan de pago trae una cosa que el anterior no: un escalón que solo suba
   // el cupo no se entiende, y quien lo mira no sabría por qué pagarlo.
   it('cada escalón trae algo nuevo y no solo más cupo', () => {
-    expect(can('basico', 'versiones')).toBe(false);
-    expect(can('medio', 'versiones')).toBe(true);
+    expect(can('basico', 'salidas')).toBe(false);
+    expect(can('medio', 'salidas')).toBe(true);
 
     expect(can('basico', 'profesor-con-progreso')).toBe(false);
     expect(can('medio', 'profesor-con-progreso')).toBe(true);
@@ -98,7 +101,7 @@ describe('can', () => {
 
 describe('cheapestPlanWith', () => {
   it('propone el más barato que sirve, para que el candado diga cómo se abre', () => {
-    expect(cheapestPlanWith('versiones')?.id).toBe('medio');
+    expect(cheapestPlanWith('salidas')?.id).toBe('medio');
     expect(cheapestPlanWith('grado-profesional')?.id).toBe('basico');
     expect(cheapestPlanWith('profesor-con-progreso')?.id).toBe('medio');
     expect(cheapestPlanWith('profesor')?.id).toBe('gratis');
@@ -144,6 +147,14 @@ describe('priceLabel', () => {
     expect(priceLabel('basico', 'anual')).toBe('49,90 € al año');
     expect(priceLabel('medio', 'anual')).toBe('99,90 € al año');
     expect(priceLabel('gratis', 'anual')).toBe('Gratis');
+  });
+});
+
+describe('importeEnEuros', () => {
+  it('con coma, dos decimales y el símbolo detrás', () => {
+    expect(importeEnEuros(415)).toBe('4,15 €');
+    expect(importeEnEuros(5)).toBe('0,05 €');
+    expect(importeEnEuros(4990)).toBe('49,90 €');
   });
 });
 
@@ -208,5 +219,16 @@ describe('el plan con el cobro fallando', () => {
 
   it('una semana, no más', () => {
     expect(DIAS_DE_GRACIA).toBe(7);
+  });
+
+  /** Lo que dice el correo del impago: tiene que ser lo mismo que hace el plan. */
+  it('los días que quedan cuentan hasta donde el plan se conserva', () => {
+    expect(diasDeGraciaQueQuedan(desde, desde)).toBe(DIAS_DE_GRACIA);
+    // Con medio día por delante queda uno, no cero.
+    expect(diasDeGraciaQueQuedan(desde, new Date(desde.getTime() + 6.5 * dia))).toBe(1);
+    const fin = finDeLaGracia(desde);
+    expect(planEnVigor('medio', desde, fin)).toBe('medio');
+    expect(diasDeGraciaQueQuedan(desde, fin)).toBe(0);
+    expect(diasDeGraciaQueQuedan(desde, new Date(fin.getTime() + dia))).toBe(0);
   });
 });

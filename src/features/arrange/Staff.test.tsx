@@ -4,9 +4,12 @@ import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, writtenBlock, type LeadNote } from '@core/music';
+import { offsetMasGrave, pitchClassFromName, writtenBlock, type LeadNote } from '@core/music';
+import { elegirNumeracion } from '@state/numeracion';
 
-import { CIFRAS_DEL_COMPAS, repartoEnSistemas, Staff } from './Staff';
+import { crearReloj } from './cabezal';
+import { CIFRAS_DEL_COMPAS, loQueNoCabe, repartoEnSistemas, Staff } from './Staff';
+import { loQueNoTieneForma } from './TabDelPunteo';
 
 /**
  * La partitura: los gestos que se hacen encima de ella.
@@ -44,6 +47,7 @@ function pintar(props: Partial<React.ComponentProps<typeof Staff>> = {}) {
       mode="major"
       selectedNoteId={null}
       selectedBlockId={null}
+      corrigiendoBlockId={null}
       partName="Estrofa"
       partId="estrofa"
       dropAt={null}
@@ -171,12 +175,13 @@ describe('La partitura', () => {
     expect(screen.getByRole('button', { name: /en el pulso 0/ })).toBeInTheDocument();
   });
 
-  it('se dice con su parte y cuantas notas lleva', () => {
+  // El lector decía «1 pulsos» en cada negra y «1 notas» en cada partitura.
+  it('se dice con su parte y cuantas notas lleva, en singular si es una', () => {
     pintar({ notes: [{ id: 'n1', start: 0, length: 1, offset: 0 }] });
 
-    expect(
-      screen.getByRole('group', { name: 'Partitura de Estrofa: 1 notas' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Partitura de Estrofa: 1 nota' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /, 1 pulso, en el pulso 0$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^C, grado I, 4 pulsos/ })).toBeInTheDocument();
   });
 
   // La armadura se dibuja, y crece con las alteraciones que tenga la tonalidad.
@@ -403,12 +408,15 @@ describe('Los acordes sobre la partitura', () => {
     expect(Number(agarre.getAttribute('height'))).toBe(44);
   });
 
-  // Y se lee a un metro: el cuerpo de la casa, no uno menos.
-  it('se escribe al cuerpo de la casa', () => {
+  // Y se lee a un metro: veintidós píxeles en la letra de los títulos, no en la
+  // monoespaciada, que es para lo que se alinea en columna.
+  it('se escribe a veintidos en la letra de los titulos', () => {
     const { container } = pintar();
     const cifrado = porEtiqueta(container, 'C, grado I').querySelector('text') as SVGTextElement;
 
-    expect(Number(cifrado.getAttribute('font-size'))).toBe(16);
+    expect(Number(cifrado.getAttribute('font-size'))).toBe(22);
+    expect(cifrado).toHaveClass('font-display');
+    expect(cifrado.getAttribute('font-family')).toBeNull();
   });
 
   /**
@@ -617,14 +625,16 @@ describe('El dibujo de una nota', () => {
    * caían encima del pentagrama.
    */
   it('la dudosa pone su signo segun mire la plica', () => {
-    const grave = conNota({ offset: 0, clarity: 0.2 }).container.innerHTML;
+    // Una octava bajo la tónica: en la clave octavada cae en el Do de abajo del
+    // pentagrama, con la plica hacia arriba.
+    const grave = conNota({ offset: -12, clarity: 0.2 }).container.innerHTML;
     const aguda = conNota({ offset: 24, clarity: 0.2 }).container.innerHTML;
 
     expect(grave).not.toBe(aguda);
   });
 
   it('y el corchete de la corchea, igual', () => {
-    const grave = conNota({ offset: 0, length: 0.5 }).container.innerHTML;
+    const grave = conNota({ offset: -12, length: 0.5 }).container.innerHTML;
     const aguda = conNota({ offset: 24, length: 0.5 }).container.innerHTML;
 
     expect(grave).not.toBe(aguda);
@@ -859,6 +869,16 @@ describe('Los sistemas', () => {
       expect(onAdd.mock.calls[0]![1]).toBeGreaterThanOrEqual(8);
     });
 
+    // La tab va en cada sistema, con sus barras, y el capo solo en el primero.
+    it('cada sistema lleva su tab, y el capo solo el primero', () => {
+      const { container } = enUnTelefono({ conTab: true, capo: 2 });
+      const tabs = container.querySelectorAll('[data-sistema] [data-tab]');
+
+      expect(tabs).toHaveLength(2);
+      expect(tabs[0]!.textContent).toContain('Capo 2');
+      expect(tabs[1]!.textContent).not.toContain('Capo');
+    });
+
     it('la marca de donde caeria va en su sistema', () => {
       const { container } = enUnTelefono({
         blocks: [writtenBlock('a', 'I', 8), writtenBlock('b', 'IV', 8)],
@@ -869,5 +889,444 @@ describe('Los sistemas', () => {
         container.querySelector('line.stroke-brass-bright')!.getAttribute('transform'),
       ).toMatch(/^translate/);
     });
+  });
+});
+
+/**
+ * **Lo que sobra a lo ancho se gasta en escala** (adr/0119). Con el pulso en su
+ * tope, cuatro compases medían 824 píxeles en un hueco de 1.520 y dejaban la
+ * hoja en una franja de 154 de alto: un diagrama pequeño en una pantalla que se
+ * lee a un metro.
+ */
+describe('La escala de la hoja', () => {
+  const MARGEN_DO = 44 + 24 + 12;
+  const anchoNatural = (r: ReturnType<typeof repartoEnSistemas>) =>
+    MARGEN_DO + r.porSistema * 4 * r.porPulso + 8;
+
+  it('sin medida, ni en un telefono, no se agranda', () => {
+    expect(repartoEnSistemas(0, MARGEN_DO, 4, 4).escala).toBe(1);
+    expect(repartoEnSistemas(364, MARGEN_DO, 4, 4).escala).toBeCloseTo(1, 1);
+  });
+
+  it('con papel de sobra, llena el ancho de su caja', () => {
+    const reparto = repartoEnSistemas(1520, MARGEN_DO, 4, 4);
+
+    expect(reparto.escala).toBeGreaterThan(1.5);
+    expect(anchoNatural(reparto) * reparto.escala).toBeCloseTo(1520 - 18, 0);
+  });
+
+  it('y no pasa del doble, para que un compas no sea un cartel', () => {
+    expect(repartoEnSistemas(1900, MARGEN_DO, 1, 4).escala).toBe(2);
+  });
+
+  describe('dibujada', () => {
+    function enUnaPantallaAncha(props: Partial<React.ComponentProps<typeof Staff>> = {}) {
+      const observadores: Array<(e: unknown) => void> = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(cb: (e: unknown) => void) {
+            observadores.push(cb);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const r = pintar({ bars: 4, ...props });
+      act(() => observadores[0]?.([{ contentRect: { width: 1520 } }]));
+      vi.unstubAllGlobals();
+      const reparto = repartoEnSistemas(1520, MARGEN_DO, 4, 4);
+      return { ...r, reparto };
+    }
+
+    it('el dibujo crece entero y el viewBox no cambia', () => {
+      const { svg, reparto } = enUnaPantallaAncha();
+      const caja = svg.getAttribute('viewBox')!.split(' ').map(Number);
+
+      expect(Number(svg.getAttribute('width'))).toBeCloseTo(caja[2]! * reparto.escala, 3);
+      expect(Number(svg.getAttribute('height'))).toBeCloseTo(caja[3]! * reparto.escala, 3);
+    });
+
+    // El cifrado sigue a veintidós en pantalla: no crece con la hoja.
+    it('el cifrado mide lo mismo en pantalla', () => {
+      const { container, reparto } = enUnaPantallaAncha();
+      const cifrado = porEtiqueta(container, 'C, grado I').querySelector('text')!;
+
+      expect(Number(cifrado.getAttribute('font-size')) * reparto.escala).toBeCloseTo(22, 3);
+    });
+
+    // Pulsar en la hoja escalada escribe donde se pulsa, no más a la derecha.
+    it('pulsar escribe en el pulso de debajo del dedo', () => {
+      const { svg, onAdd, reparto } = enUnaPantallaAncha();
+      const x = (MARGEN_DO + 2 * reparto.porPulso) * reparto.escala;
+
+      fireEvent.click(svg, { clientX: x, clientY: 60 * reparto.escala });
+
+      expect(onAdd.mock.calls[0]![1]).toBe(2);
+    });
+
+    // Y estirar cuenta el arrastre en pulsos de la hoja, no de la pantalla.
+    it('estirar un pulso es arrastrar un pulso de la hoja escalada', () => {
+      const { container, onResizeBlock, reparto } = enUnaPantallaAncha();
+      const tirador = container.querySelector('rect.cursor-ew-resize') as SVGRectElement;
+
+      fireEvent.pointerDown(tirador, { button: 0, clientX: 200 });
+      arrastrarHasta(200 + reparto.porPulso * reparto.escala, 20);
+      soltarPuntero();
+
+      expect(onResizeBlock).toHaveBeenLastCalledWith('a', 5);
+    });
+  });
+});
+
+/**
+ * El aviso de lo traído promete que los dudosos «salen marcados con «?»», y en
+ * la partitura —la vista de entrada— no salía ninguno.
+ */
+describe('La duda en la partitura', () => {
+  const dudoso = {
+    ...writtenBlock('a', 'I', 4),
+    source: 'heard' as const,
+    confidence: 0.01,
+    alternatives: ['vi' as const],
+  };
+
+  it('un acorde dudoso lleva su interrogante, su linea punteada y lo dice', () => {
+    const { container } = pintar({ blocks: [dudoso, writtenBlock('b', 'IV', 4)] });
+    const acorde = porEtiqueta(container, 'C, grado I');
+
+    expect(acorde.getAttribute('aria-label')).toMatch(/, dudoso$/);
+    expect(acorde.querySelector('tspan')).toHaveTextContent('?');
+    expect(acorde.querySelector('line')!.getAttribute('stroke-dasharray')).toBe('3 3');
+    expect(porEtiqueta(container, 'F, grado IV').querySelector('tspan')).toBeNull();
+  });
+
+  // «Apunté Em» no decía de cuál: el que se pregunta va recuadrado.
+  it('el que se esta corrigiendo va recuadrado, y solo ese', () => {
+    const { container } = pintar({
+      blocks: [dudoso, writtenBlock('b', 'IV', 4)],
+      corrigiendoBlockId: 'a',
+    });
+
+    expect(porEtiqueta(container, 'C, grado I').querySelector('[data-corrigiendo]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-corrigiendo]')).toHaveLength(1);
+  });
+});
+
+/**
+ * La clave de la guitarra: la de sol con el ocho debajo. Se escribe una octava
+ * por encima de lo que suena, y por abajo se llega hasta el Mi2 y no más.
+ */
+describe('La clave de sol octavada', () => {
+  const DO = pitchClassFromName('C');
+
+  it('lleva su ocho debajo', () => {
+    const { container } = pintar();
+
+    expect(container.querySelector('[data-octavada]')!.textContent).toBe('8');
+  });
+
+  it('la etiqueta dice la nota que suena, no la del papel', () => {
+    const { container } = pintar({ notes: [{ id: 'n', start: 0, length: 1, offset: 0 }] });
+
+    // El Do central: C3 en la de conservatorio, la de partida, y C4 en la
+    // científica (adr/0177).
+    expect(laNota(container).getAttribute('aria-label')).toMatch(/^C3,/);
+    act(() => elegirNumeracion('cientifica'));
+    expect(laNota(container).getAttribute('aria-label')).toMatch(/^C4,/);
+    act(() => elegirNumeracion('conservatorio'));
+  });
+
+  /**
+   * Pulsar por debajo del Mi2, en el aire que queda bajo él, escribe el Mi2: la
+   * sexta al aire es lo más grave que se puede escribir. En Do, veinte
+   * semitonos bajo la tónica.
+   */
+  it('pulsar por debajo del Mi2 se para en el Mi2', () => {
+    const { onAdd, svg } = pintar();
+    // El aire de arriba más ocho escalones bajo la línea de abajo.
+    const respiro = -Number(svg.getAttribute('viewBox')!.split(' ')[1]);
+
+    fireEvent.click(svg, { clientX: 200, clientY: respiro + 82 + 9 * 6 });
+
+    expect(onAdd).toHaveBeenCalledWith(offsetMasGrave(DO), expect.any(Number));
+  });
+
+  it('y arrastrar una nota hacia abajo, tambien', () => {
+    const { onMove, container } = pintar({
+      notes: [{ id: 'n', start: 0, length: 1, offset: 0 }],
+    });
+
+    fireEvent.pointerDown(laNota(container), { button: 0, clientX: 100, clientY: 100 });
+    arrastrarHasta(100, 900);
+    soltarPuntero();
+
+    expect(onMove).toHaveBeenLastCalledWith('n', expect.any(Number), offsetMasGrave(DO));
+  });
+
+  /**
+   * Una nota guardada por debajo del Mi2 —escrita en otra tonalidad— no se
+   * puede escribir pulsando, pero se dibuja entera: el aire baja hasta ella.
+   */
+  /**
+   * Por arriba se reserva hasta el Re6, lo más agudo de la guitarra, y no
+   * hasta el techo del modelo: en Si, el techo son dos octavas sobre la tónica y
+   * cinco escalones de papel vacío más.
+   */
+  it('pulsar arriba del todo se para en el Re6', () => {
+    const { onAdd, svg } = pintar({ tonic: pitchClassFromName('B') });
+
+    fireEvent.click(svg, { clientX: 200, clientY: 0 });
+
+    // El Re6 es el MIDI 86, y la tónica de Si cae en el 71.
+    expect(onAdd).toHaveBeenCalledWith(86 - 71, expect.any(Number));
+  });
+
+  it('una nota mas aguda que el Re6 abre aire hasta ella', () => {
+    const alto = (offset: number) =>
+      Number(
+        pintar({
+          tonic: pitchClassFromName('B'),
+          notes: [{ id: 'n', start: 0, length: 1, offset }],
+        }).svg.getAttribute('height'),
+      );
+
+    expect(alto(24)).toBeGreaterThan(alto(0));
+  });
+
+  it('una nota por debajo del Mi2 abre aire hasta ella', () => {
+    const alto = (notes: LeadNote[]) => Number(pintar({ notes }).svg.getAttribute('height'));
+
+    expect(alto([{ id: 'n', start: 0, length: 1, offset: -30 }])).toBeGreaterThan(
+      alto([{ id: 'n', start: 0, length: 1, offset: 0 }]),
+    );
+  });
+});
+
+describe('La tablatura debajo', () => {
+  const NOTAS: LeadNote[] = [
+    { id: 'mi', start: 0, length: 1, offset: -20 },
+    { id: 'do', start: 1, length: 1, offset: 0 },
+  ];
+
+  it('sin pedirla no hay tab, y pedida va debajo de cada sistema', () => {
+    expect(pintar({ notes: NOTAS }).container.querySelector('[data-tab]')).toBeNull();
+    expect(
+      pintar({ notes: NOTAS, conTab: true }).container.querySelector('[data-tab]'),
+    ).not.toBeNull();
+  });
+
+  it('la hoja crece lo que mide la tab', () => {
+    const alto = (conTab: boolean) =>
+      Number(pintar({ notes: NOTAS, conTab }).svg.getAttribute('height'));
+
+    expect(alto(true)).toBeGreaterThan(alto(false));
+  });
+
+  it('cada nota dice su cuerda y su traste', () => {
+    const { container } = pintar({ notes: NOTAS, conTab: true });
+
+    expect(porEtiqueta(container, 'E1').getAttribute('aria-label')).toContain('cuerda 6, traste 0');
+    expect(container.querySelector('[data-tab-nota="mi"]')!.textContent).toBe('0');
+  });
+
+  it('el grupo dice que lleva tab, y el capo si lo hay', () => {
+    const { svg } = pintar({ notes: NOTAS, conTab: true, capo: 2 });
+
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Partitura y tablatura de Estrofa: 2 notas, capo 2',
+    );
+  });
+
+  it('con capo, los trastes se cuentan desde el capo y lo que no llega se dice', () => {
+    const { container } = pintar({ notes: NOTAS, conTab: true, capo: 2 });
+
+    expect(container.textContent).toContain('Capo 2');
+    expect(porEtiqueta(container, 'E1').getAttribute('aria-label')).toContain(
+      'no cabe en la guitarra',
+    );
+    expect(container.querySelector('[data-tab-fuera="mi"]')!.textContent).toBe('↓');
+    expect(container.querySelector('[data-fuera-de-la-tab]')!.textContent).toBe(
+      'Hay 1 nota que no cabe en la guitarra con el capo en el 2: va con ↓ en la tab, más grave que la sexta sobre el capo. Súbela o baja el capo.',
+    );
+  });
+
+  it('una nota mas aguda que el ultimo traste sale con la flecha hacia arriba', () => {
+    const { container } = pintar({
+      notes: [{ id: 'alta', start: 0, length: 1, offset: 24 }],
+      tonic: pitchClassFromName('B'),
+      conTab: true,
+    });
+
+    expect(container.querySelector('[data-tab-fuera="alta"]')!.textContent).toBe('↑');
+  });
+
+  it('pulsar en la tab no escribe una nota', () => {
+    const { onAdd, svg } = pintar({ notes: NOTAS, conTab: true });
+
+    fireEvent.click(svg, { clientX: 200, clientY: Number(svg.getAttribute('height')) - 30 });
+
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('pulsar un numero de la tab elige su nota', () => {
+    const { onSelect, container } = pintar({ notes: NOTAS, conTab: true });
+
+    fireEvent.click(container.querySelector('[data-tab-nota="do"] rect')!);
+
+    expect(onSelect).toHaveBeenCalledWith('do');
+  });
+});
+
+/**
+ * Sin punteo, la tab enseña la rítmica: cada acorde con su forma más probable
+ * (adr/0193). Con punteo manda el punteo, que es lo que se toca nota a nota.
+ */
+describe('Los acordes en la tablatura', () => {
+  it('sin punteo, cada acorde es una columna de trastes en su pulso', () => {
+    const { container } = pintar({ conTab: true });
+
+    const do_ = container.querySelector('[data-tab-acorde="a"]')!;
+    expect([...do_.querySelectorAll('text')].map((t) => t.textContent).join('')).toBe('32010');
+    expect(container.querySelector('[data-tab-acorde="b"]')).not.toBeNull();
+  });
+
+  it('sin pedir la tab no hay columnas', () => {
+    expect(pintar().container.querySelector('[data-tab-acorde]')).toBeNull();
+  });
+
+  it('con punteo manda el punteo y no se pintan los acordes', () => {
+    const { container } = pintar({
+      conTab: true,
+      notes: [{ id: 'n', start: 0, length: 1, offset: 0 }],
+    });
+
+    expect(container.querySelector('[data-tab-acorde]')).toBeNull();
+    expect(container.querySelector('[data-tab-nota="n"]')).not.toBeNull();
+  });
+
+  it('el elegido se enciende, el dudoso va en latón, y pulsarlo lo elige', () => {
+    const dudoso = { ...writtenBlock('b', 'IV', 4), source: 'heard' as const, confidence: 0.01 };
+    const { container, onSelectBlock } = pintar({
+      conTab: true,
+      blocks: [writtenBlock('a', 'I', 4), dudoso],
+      selectedBlockId: 'a',
+    });
+
+    const clases = (id: string) =>
+      container.querySelector(`[data-tab-acorde="${id}"] text`)!.getAttribute('class');
+    expect(clases('a')).toContain('fill-brass-bright');
+    expect(clases('b')).toContain('fill-brass');
+    expect(clases('b')).not.toContain('fill-brass-bright');
+
+    fireEvent.click(container.querySelector('[data-tab-acorde="b"] rect')!);
+    expect(onSelectBlock).toHaveBeenCalledWith('b');
+  });
+
+  it('con el capo en el 9, lo que no tiene forma va con su «?» y se dice', () => {
+    const { container } = pintar({ conTab: true, capo: 9 });
+
+    const huecos = container.querySelectorAll('[data-tab-sin-forma]');
+    expect(huecos.length).toBeGreaterThan(0);
+    expect(container.querySelector('[data-sin-forma]')!.textContent).toMatch(
+      /^Con el capo en el 9, .* va con \? en la tab\. Baja el capo\.$|^Con el capo en el 9, .* van con \? en la tab\. Baja el capo\.$/,
+    );
+  });
+
+  it('el acorde sin forma elegido se enciende', () => {
+    const { container } = pintar({ conTab: true, capo: 9, selectedBlockId: 'b' });
+
+    expect(
+      container.querySelector('[data-tab-acorde="b"] [data-tab-sin-forma]')!.getAttribute('class'),
+    ).toContain('text-brass-bright');
+  });
+
+  it('con capo, la forma se cuenta desde el capo y el grupo lo dice', () => {
+    const { svg, container } = pintar({ conTab: true, capo: 2 });
+
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Partitura y tablatura de Estrofa: 0 notas, capo 2',
+    );
+    expect(container.textContent).toContain('Capo 2');
+  });
+});
+
+/** Un fotograma de la raya, dado a mano: se guarda el que pide y se corre uno. */
+function conFotogramas() {
+  const pedidos: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (fotograma: FrameRequestCallback) => {
+    pedidos.push(fotograma);
+    return pedidos.length;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  return () => pedidos.splice(0).forEach((fotograma) => fotograma(0));
+}
+
+describe('La raya que sigue a lo que suena', () => {
+  it('cruza la partitura en el pulso que suena, y baja hasta la tab si la hay', () => {
+    const correr = conFotogramas();
+    const reloj = crearReloj();
+    const sinTab = pintar({ reloj });
+    const conTab = pintar({ reloj, conTab: true });
+
+    act(() =>
+      reloj.cambiarA({
+        pulso: 4,
+        cuando: performance.now(),
+        msPorPulso: 1e9,
+        tramos: [{ partId: 'estrofa', desde: 0, pulsos: 8 }],
+      }),
+    );
+    correr();
+    vi.unstubAllGlobals();
+
+    const raya = (container: HTMLElement) => container.querySelector('[data-raya-que-suena]')!;
+    expect(raya(sinTab.container)).toHaveAttribute('visibility', 'visible');
+    expect(Number(raya(conTab.container).getAttribute('y2'))).toBeGreaterThan(
+      Number(raya(sinTab.container).getAttribute('y2')),
+    );
+    expect(Number(raya(sinTab.container).getAttribute('x1'))).toBeGreaterThan(0);
+  });
+
+  it('sin reloj no hay raya', () => {
+    expect(pintar().container.querySelector('[data-raya-que-suena]')).toBeNull();
+  });
+});
+
+describe('Lo que no tiene forma con el capo, dicho', () => {
+  it('uno, y varios con su lista', () => {
+    expect(loQueNoTieneForma(['F'], 9)).toBe(
+      'Con el capo en el 9, F no tiene forma en la guitarra: va con ? en la tab. Baja el capo.',
+    );
+    expect(loQueNoTieneForma(['F', 'G', 'Am'], 9)).toBe(
+      'Con el capo en el 9, F, G y Am no tienen forma en la guitarra: van con ? en la tab. Baja el capo.',
+    );
+  });
+});
+
+describe('Lo que no cabe en la guitarra, dicho', () => {
+  it('una grave sin capo', () => {
+    expect(loQueNoCabe([{ grave: true }], 0)).toBe(
+      'Hay 1 nota que no cabe en la guitarra: va con ↓ en la tab, más grave que la sexta al aire. Súbela.',
+    );
+  });
+
+  it('varias agudas', () => {
+    expect(loQueNoCabe([{ grave: false }, { grave: false }], 0)).toBe(
+      'Hay 2 notas que no caben en la guitarra: van con ↑ en la tab, más agudas que el último traste. Bájalas.',
+    );
+  });
+
+  it('una aguda, y varias graves con capo', () => {
+    expect(loQueNoCabe([{ grave: false }], 0)).toContain('más aguda que el último traste. Bájala.');
+    expect(loQueNoCabe([{ grave: true }, { grave: true }], 3)).toContain(
+      'más graves que la sexta sobre el capo. Súbelas o baja el capo.',
+    );
+  });
+
+  it('de las dos clases', () => {
+    expect(loQueNoCabe([{ grave: true }, { grave: false }], 0)).toBe(
+      'Hay 2 notas que no caben en la guitarra: van con ↓ las graves y ↑ las agudas. Llévalas dentro del mástil.',
+    );
   });
 });

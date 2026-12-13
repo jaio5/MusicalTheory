@@ -33,6 +33,11 @@ vi.mock('./local-model', () => ({
   askLocalModel: (...a: unknown[]) => askLocalModel(...a),
 }));
 
+const askOpenAI = vi.fn();
+vi.mock('./openai-model', () => ({
+  askOpenAI: (...a: unknown[]) => askOpenAI(...a),
+}));
+
 const { MAX_MODEL_ATTEMPTS, RESERVA_PARA_PENSAR } = await import('@core/billing');
 const { askModel, modelAvailable, opcionesDelModelo, RespuestaTruncada } =
   await import('./ask-model');
@@ -57,8 +62,11 @@ const entorno = { ...process.env };
 beforeEach(() => {
   crear.mockReset();
   askLocalModel.mockReset();
+  askOpenAI.mockReset();
   sinClave.mockClear();
   delete process.env['ANTHROPIC_API_KEY'];
+  delete process.env['OPENAI_API_KEY'];
+  delete process.env['OPENAI_MODEL'];
   delete process.env['OLLAMA_URL'];
   delete process.env['ANTHROPIC_MODEL'];
 });
@@ -124,6 +132,35 @@ describe('a quien se le pregunta', () => {
 
     expect(await askModel(pregunta)).toEqual({ deLaApi: true });
     expect(askLocalModel).not.toHaveBeenCalled();
+  });
+
+  it('con OPENAI_API_KEY sola contesta OpenAI, con su modelo, su clave y la cuenta del gasto', async () => {
+    process.env['OPENAI_API_KEY'] = 'sk-openai';
+    askOpenAI.mockResolvedValue({ deOpenAI: true });
+    const alUsar = vi.fn();
+
+    expect(await askModel({ ...pregunta, alUsar })).toEqual({ deOpenAI: true });
+
+    const [peticion, clave, cuenta] = askOpenAI.mock.calls[0] as [
+      Record<string, unknown>,
+      string,
+      unknown,
+    ];
+    // El tope llega sin la reserva: la suma `openai-model.ts`, que sabe del modelo.
+    expect(peticion).toMatchObject({ maxTokens: 400, model: 'gpt-6.1-sol' });
+    expect(clave).toBe('sk-openai');
+    // Sin esto, lo que se gasta en OpenAI no contaría para el techo (adr/0114).
+    expect(cuenta).toBe(alUsar);
+    expect(crear).not.toHaveBeenCalled();
+  });
+
+  it('con las dos claves contesta Anthropic', async () => {
+    process.env['OPENAI_API_KEY'] = 'sk-openai';
+    process.env['ANTHROPIC_API_KEY'] = 'sk-loquesea';
+    crear.mockResolvedValue(contesta('{"deLaApi":true}'));
+
+    expect(await askModel(pregunta)).toEqual({ deLaApi: true });
+    expect(askOpenAI).not.toHaveBeenCalled();
   });
 });
 

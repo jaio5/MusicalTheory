@@ -22,6 +22,10 @@ const ELEMENTAL_ENTERO = COURSES.filter((course) => course.grade === 'elemental'
   (course) => course.units.map((unit) => unit.id),
 );
 
+/** Por donde sigue quien acaba el Elemental: la primera de 1.º del Profesional. */
+const PRIMERA_DEL_PROFESIONAL = COURSES.find((course) => course.grade === 'profesional')!.units[0]!
+  .id;
+
 describe('isGradeIncluded', () => {
   it('regala el Elemental en los tres planes', () => {
     for (const plan of ['gratis', 'basico', 'medio']) {
@@ -47,8 +51,9 @@ describe('isUnitIncluded', () => {
   });
 
   // El temario se reordenó y hubo unidades que cambiaron de curso conservando su
-  // id: `p6-armonica` vive ahora en 1º de Profesional. El plan mira el grado en
-  // el que está la unidad hoy, no lo que diga su nombre.
+  // id: `p6-armonica` vive ahora en 3º de Elemental, junto a la teoría de las
+  // menores, y `e4-compuestos` en 5º de Profesional. El plan mira el grado en el
+  // que está la unidad hoy, no lo que diga su nombre.
   it('cada unidad se cobra según el grado en el que está ahora', () => {
     for (const course of COURSES) {
       for (const unit of course.units) {
@@ -56,7 +61,8 @@ describe('isUnitIncluded', () => {
         expect(isUnitIncluded('basico', unit.id), unit.id).toBe(true);
       }
     }
-    expect(isUnitIncluded('gratis', 'p6-armonica')).toBe(false);
+    expect(isUnitIncluded('gratis', 'p6-armonica')).toBe(true);
+    expect(isUnitIncluded('gratis', 'e4-compuestos')).toBe(false);
   });
 
   it('coincide con isCourseIncluded para el curso de esa unidad', () => {
@@ -83,8 +89,8 @@ describe('unitAccess', () => {
   // uno se abre estudiando y el otro pagando.
   it('distingue el candado del plan del candado del temario', () => {
     const alDia = tras(ELEMENTAL_ENTERO);
-    expect(unitAccess(alDia, 'gratis', 'p1-funciones')).toBe('por-plan');
-    expect(unitAccess(alDia, 'basico', 'p1-funciones')).toBe('abierta');
+    expect(unitAccess(alDia, 'gratis', PRIMERA_DEL_PROFESIONAL)).toBe('por-plan');
+    expect(unitAccess(alDia, 'basico', PRIMERA_DEL_PROFESIONAL)).toBe('abierta');
   });
 
   it('el candado del plan pesa más que la marca de superada', () => {
@@ -104,11 +110,11 @@ describe('nextAllowedUnit', () => {
   it('salta lo que el plan no incluye', () => {
     const alDia = tras(ELEMENTAL_ENTERO);
     // El temario dice que lo siguiente es el Profesional...
-    expect(nextUnit(alDia)).toBe('p1-funciones');
+    expect(nextUnit(alDia)).toBe(PRIMERA_DEL_PROFESIONAL);
     // ...pero en gratis no hay nada más que abrir, y eso es una oferta de plan,
     // no una unidad.
     expect(nextAllowedUnit(alDia, 'gratis')).toBeNull();
-    expect(nextAllowedUnit(alDia, 'basico')).toBe('p1-funciones');
+    expect(nextAllowedUnit(alDia, 'basico')).toBe(PRIMERA_DEL_PROFESIONAL);
   });
 
   it('devuelve nulo cuando está todo hecho', () => {

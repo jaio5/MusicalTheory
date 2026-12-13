@@ -372,6 +372,18 @@ describe('crear la cuenta', () => {
       '/privacidad',
     );
   });
+
+  it('al crear la cuenta enseña las condiciones que se aceptan; al entrar, no', () => {
+    const { unmount } = pintar({ inicial: 'crear' });
+    expect(screen.getByRole('link', { name: 'condiciones de uso' })).toHaveAttribute(
+      'href',
+      '/condiciones',
+    );
+    unmount();
+
+    pintar({ inicial: 'entrar' });
+    expect(screen.queryByRole('link', { name: 'condiciones de uso' })).not.toBeInTheDocument();
+  });
 });
 
 describe('la contraseña olvidada', () => {

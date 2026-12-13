@@ -6,15 +6,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  HARMONIC_ROLES,
   NOTE_LENGTHS,
   EMPTY_ARRANGEMENT,
   MAX_BARS,
+  MAX_PART_BLOCKS,
   pitchClassFromName,
+  writtenBlock,
   type CapturedChord,
-  type DegreeSymbol,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
-import { usePropuestaStore } from '@state/propuesta';
+import { useBancoStore } from '@state/banco';
 import { useSessionStore } from '@state/session-store';
 
 import { ArrangeCanvas } from './ArrangeCanvas';
@@ -30,9 +32,9 @@ beforeEach(() => {
   document.elementFromPoint = () => null;
   useArrangementStore.setState({ arrangement: EMPTY_ARRANGEMENT, past: [] });
   useSessionStore.getState().actions.reset();
-  // Lo propuesto y sin aceptar también se queda de una prueba para otra, y una
-  // propuesta colgando esconde media barra de herramientas.
-  usePropuestaStore.setState({ propuesta: null });
+  // La vista de la hoja se recuerda en el aparato (adr/0193): sin esto, el test que
+  // pasa a «Tab» deja a los siguientes sin pentagrama.
+  localStorage.clear();
 });
 
 /**
@@ -47,6 +49,16 @@ function propuestas() {
   return within(screen.getByRole('list', { name: 'Acordes que pueden seguir' })).getAllByRole(
     'button',
   );
+}
+
+/**
+ * Las frases que se han pintado por debajo del cuerpo: el texto de cada
+ * elemento a `text-xs` o `text-sm` que tiene seis palabras o un punto que cierra.
+ */
+function frasesPequenas(raiz: HTMLElement): string[] {
+  return [...raiz.querySelectorAll<HTMLElement>('.text-xs, .text-sm')]
+    .map((elemento) => elemento.textContent!.trim())
+    .filter((texto) => texto.split(/\s+/).length >= 6 || /\p{L}{2,}\.(?:\s|$)/u.test(texto));
 }
 
 function conTonalidad() {
@@ -79,15 +91,9 @@ function tiraDe(parte: string) {
  */
 function acordesDe(parte: string): string[] {
   const seccion = screen.getByRole('region', { name: parte });
-  return (
-    within(seccion)
-      .queryAllByLabelText(/, grado /)
-      // Los fantasmas del copiloto también dicen su grado, y **no son de la
-      // canción**: quedan fuera de esta cuenta a propósito, que si entraran
-      // cualquier prueba de poner acordes pasaría con acordes que nadie aceptó.
-      .filter((nodo) => nodo.closest('[aria-label^="Lo propuesto"]') === null)
-      .map((nodo) => nodo.getAttribute('aria-label')?.split(',')[0] ?? '')
-  );
+  return within(seccion)
+    .queryAllByLabelText(/, grado /)
+    .map((nodo) => nodo.getAttribute('aria-label')?.split(',')[0] ?? '');
 }
 
 describe('sin tonalidad', () => {
@@ -133,32 +139,60 @@ describe('montar', () => {
     render(<ArrangeCanvas />);
 
     expect(screen.getByText(/Pulsa un acorde de «Para empezar»/)).toBeInTheDocument();
-    expect(propuestas()[0]).toHaveClass('border-brass-dim');
-    expect(propuestas()[1]).not.toHaveClass('border-brass-dim');
+    expect(propuestas()[0]).toHaveClass('bg-brass/20');
+    expect(propuestas()[1]).not.toHaveClass('bg-brass/20');
 
     await userEvent.click(propuestas()[0]!);
 
     // Con algo escrito ya no hay primero que señalar.
-    expect(propuestas()[0]).not.toHaveClass('border-brass-dim');
+    expect(propuestas()[0]).not.toHaveClass('bg-brass/20');
   });
 
   /**
-   * **«Escuchar» no nace apagado** (`docs/ESTILO.md`). Era el único latón
-   * relleno de la pantalla, y gris: con la canción en blanco va en `quiet`, se
-   * pulsa y dice qué falta; el latón vuelve con el primer acorde.
+   * El porqué de cada sugerencia iba a 12 px en un `span` dentro del botón, y la
+   * regla del cuerpo (`coherencia.test.ts`) lee ficheros: lo que sale de una
+   * variable no lo ve. Esto mide lo pintado.
    */
-  it('«Escuchar» va en quiet y avisa mientras no hay nada, y se enciende con el primer acorde', async () => {
+  it('el porqué de cada sugerencia se lee al cuerpo, no a 12 px', () => {
+    conTonalidad();
+    const { container } = render(<ArrangeCanvas />);
+
+    expect(propuestas()[0]).toHaveTextContent('Casa.');
+    expect(frasesPequenas(container)).toEqual([]);
+  });
+
+  /**
+   * **Filas y no tarjetas** (adr/0142): «Para empezar» es una lista, y una lista
+   * no es un montón de cajas con borde. Tampoco lleva la frase de «pulsa o
+   * arrastra»: una fila que se pulsa no necesita instrucciones.
+   */
+  it('las propuestas son filas sin borde, y sin instrucciones encima', () => {
     conTonalidad();
     render(<ArrangeCanvas />);
-    const escuchar = screen.getByRole('button', { name: 'Escuchar la canción' });
-    expect(escuchar).toBeEnabled();
-    expect(escuchar).not.toHaveClass('bg-brass');
 
-    await userEvent.click(escuchar);
-    expect(screen.getByText(/nada que escuchar/)).toBeInTheDocument();
+    for (const propuesta of propuestas()) {
+      expect(propuesta).not.toHaveClass('border');
+      expect(propuesta).toHaveClass('min-h-tap');
+    }
+    expect(screen.queryByText(/arrástralo/)).not.toBeInTheDocument();
+  });
+
+  /**
+   * **Con la canción en blanco, la barra no enseña lo que no se puede hacer**
+   * (adr/0142). «Escuchar», «MIDI» y «sin nada todavía» eran tres cosas sin nada
+   * que hacer delante del primer acorde. Esconder no es apagar: lo que no se ve
+   * no promete nada. Con el primer acorde salen, y «Escuchar» en latón.
+   */
+  it('en blanco no hay «Escuchar» ni «MIDI», y salen con el primer acorde', async () => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+    expect(screen.queryByRole('button', { name: 'Escuchar la canción' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'MIDI' })).not.toBeInTheDocument();
+    expect(screen.queryByText('sin nada todavía')).not.toBeInTheDocument();
 
     await userEvent.click(propuestas()[0]!);
     expect(screen.getByRole('button', { name: 'Escuchar la canción' })).toHaveClass('bg-brass');
+    expect(screen.getByRole('button', { name: 'MIDI' })).toBeEnabled();
   });
 
   /**
@@ -174,7 +208,8 @@ describe('montar', () => {
     await userEvent.click(propuestas()[0]!);
 
     expect(screen.getByText('reposo')).toBeInTheDocument();
-    expect(screen.getByText('salida')).toBeInTheDocument();
+    expect(screen.getByText(HARMONIC_ROLES.subdominant.word)).toBeInTheDocument();
+    expect(screen.queryByText('salida')).not.toBeInTheDocument();
     expect(screen.getByText('tensión')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Partitura' }));
     expect(screen.queryByText('reposo')).not.toBeInTheDocument();
@@ -234,6 +269,27 @@ describe('montar', () => {
     expect(screen.getByRole('heading', { name: /Para empezar/ })).toBeInTheDocument();
     await userEvent.click(propuestas()[0]!);
     expect(screen.getByRole('heading', { name: /Después de Estrofa/ })).toBeInTheDocument();
+  });
+});
+
+/**
+ * **El empujón a Ideas**: con cuatro compases ya hay una frase que seguir, y es
+ * ahí donde uno se atasca. Antes, no; y no es latón (adr/0153).
+ */
+describe('¿atascado?', () => {
+  it('sale con cuatro compases, no antes, y lleva a Ideas', async () => {
+    conTonalidad();
+    useBancoStore.setState({ espacio: 'escribir' });
+    render(<ArrangeCanvas />);
+
+    for (let i = 0; i < 3; i += 1) {
+      await userEvent.click(propuestas()[0]!);
+    }
+    expect(screen.queryByRole('button', { name: 'Pide ideas' })).not.toBeInTheDocument();
+
+    await userEvent.click(propuestas()[0]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Pide ideas' }));
+    expect(useBancoStore.getState().espacio).toBe('ideas');
   });
 });
 
@@ -376,6 +432,9 @@ describe('lo grabado', () => {
     acciones.stopCapture(6000);
 
     render(<ArrangeCanvas />);
+    // «Solo grabar» no escribe nada: ofrecerlo era una frase rota que no hacía nada.
+    expect(screen.getByRole('button', { name: 'Traer punteo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Traer solo/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Traer rítmica' }));
     await enBloques();
 
@@ -431,7 +490,7 @@ describe('La fila de una parte', () => {
     render(<ArrangeCanvas />);
     await userEvent.click(propuestas()[0]!);
 
-    const papel = screen.getByRole('combobox', { name: 'Papel de Estrofa' });
+    const papel = screen.getByRole('combobox', { name: 'Sección de Estrofa' });
     const fila = papel.closest('.hay-mas-al-lado')!;
     expect(fila).toHaveClass('sm:flex-wrap', 'sm:[&>*]:shrink-0', 'max-sm:[&>*]:shrink-0');
   });
@@ -623,11 +682,13 @@ describe('el punteo', () => {
     await userEvent.click(propuestas()[0]!);
   }
 
-  // La partitura es lo que se ve al entrar: es donde se escribe, y esconderla
+  // La partitura con su tab es lo que se ve al entrar: es donde se escribe, y esconderla
   // detrás de un conmutador la convertía en un extra.
-  it('la partitura es lo primero que se ve', async () => {
+  it('la partitura con su tab es lo primero que se ve', async () => {
     await conAcordes();
-    expect(screen.getByRole('group', { name: /Partitura de Estrofa/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: /Partitura y tablatura de Estrofa/ }),
+    ).toBeInTheDocument();
   });
 
   // En partitura los acordes se leen encima del pentagrama. Una tira de cajas
@@ -666,6 +727,25 @@ describe('el punteo', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /^Escribir / })[0]!);
 
     expect(screen.getAllByRole('button', { name: /en el pulso/ }).length).toBe(1);
+  });
+
+  /**
+   * La vista «Tab» (adr/0193): la hoja en tablatura, sin pentagrama ni tira de
+   * bloques. No se escribe a mano, así que las figuras para escribir se van, y
+   * la vista se recuerda al volver.
+   */
+  it('en «Tab» la hoja es la tablatura, sin figuras, y se recuerda', async () => {
+    await conAcordes();
+    await userEvent.click(screen.getByRole('button', { name: 'Tab' }));
+
+    expect(
+      screen.getByRole('group', { name: /^Tablatura de Estrofa: 1 acorde/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Partitura/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Acordes de Estrofa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Duración de la nota' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tab' })).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('caos-ordenado:vista-de-la-hoja')).toBe('tab');
   });
 });
 
@@ -854,6 +934,55 @@ describe('lo que se oyó, y lo que no', () => {
     expect(screen.queryByText(/quedan/)).not.toBeInTheDocument();
   });
 
+  /**
+   * **Y dice de cuál habla.** «Apunté C» no bastaba con varios C en la canción:
+   * la tarjeta nombra la parte y el compás, y ese acorde va recuadrado en las
+   * dos vistas. Al resolverlo, el recuadro pasa al siguiente.
+   */
+  it('dice de cual habla y lo recuadra, en las dos vistas', async () => {
+    conTonalidad();
+    grabacion([
+      {
+        root: 0,
+        notes: triada(0, 4),
+        at: 0,
+        margin: 0.01,
+        alternatives: [{ root: 9, notes: triada(9, 3) }],
+      },
+      {
+        root: 5,
+        notes: triada(5, 4),
+        at: 4000,
+        margin: 0.01,
+        alternatives: [{ root: 2, notes: triada(2, 3) }],
+      },
+    ]);
+
+    render(<ArrangeCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Traer rítmica' }));
+    const tarjeta = screen.getByRole('region', { name: 'Corregir el acorde' });
+
+    expect(tarjeta).toHaveTextContent(/Apunté C en Lo que has tocado, compás 1, el recuadrado/);
+    const recuadrado = () =>
+      document
+        .querySelector('[data-corrigiendo]')!
+        .closest('[data-bloque]')!
+        .getAttribute('aria-label');
+    expect(recuadrado()).toMatch(/^C, /);
+    expect(document.querySelectorAll('[data-corrigiendo]')).toHaveLength(1);
+
+    await userEvent.click(within(tarjeta).getByRole('button', { name: /^Am/ }));
+    expect(recuadrado()).toMatch(/^F, /);
+    expect(screen.getByRole('region', { name: 'Corregir el acorde' })).toHaveTextContent(
+      /Apunté F en Lo que has tocado, compás \d+/,
+    );
+
+    await enBloques();
+    const [primero, segundo] = tiraDe('Lo que has tocado');
+    expect(primero).not.toHaveClass('outline-dashed');
+    expect(segundo).toHaveClass('outline-dashed');
+  });
+
   // Y cuando no queda ninguna, la pregunta desaparece.
   it('sin nada dudoso no pregunta nada', async () => {
     conTonalidad();
@@ -1035,8 +1164,9 @@ describe('el punteo grabado', () => {
       screen.getByRole('region', { name: 'Lo que has tocado' }),
     ).getAllByLabelText(/en el pulso/);
     expect(notas).toHaveLength(3);
-    expect(notas[0]?.getAttribute('aria-label')).toMatch(/^C4/);
-    expect(notas[2]?.getAttribute('aria-label')).toMatch(/^E4/);
+    // El Do central y su Mi, en la numeración de conservatorio, la de partida (adr/0177).
+    expect(notas[0]?.getAttribute('aria-label')).toMatch(/^C3/);
+    expect(notas[2]?.getAttribute('aria-label')).toMatch(/^E3/);
   });
 
   it('lo dice al traerlo', async () => {
@@ -1072,8 +1202,12 @@ describe('la longitud de la partitura', () => {
 
   it('una parte nueva ya trae compases donde escribir', async () => {
     await conUnaParte();
-    expect(screen.getByRole('group', { name: /Partitura de Parte 1/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: /Partitura y tablatura de Parte 1/ }),
+    ).toBeInTheDocument();
     expect(compases()).toHaveValue(4);
+    // Sin las flechas del navegador, que en 56 px dejaban «12» en «1⁝».
+    expect(compases()).toHaveClass('[appearance:textfield]');
   });
 
   it('el más y el menos van de uno en uno', async () => {
@@ -1201,100 +1335,6 @@ describe('quitar lo que has puesto', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
 
     expect(notasDe('Estrofa')).toHaveLength(1);
-  });
-});
-
-/**
- * Lo que el copiloto propone, en el lienzo.
- *
- * Punteado al final de la parte, sin el filo de color de seguridad, y **nada
- * entra hasta que alguien dice que sí**
- * ([adr/0033](../../../docs/adr/0033-el-copiloto-propone-y-no-escribe.md)).
- */
-describe('los bloques fantasma', () => {
-  function conPropuesta(degrees: readonly DegreeSymbol[] = ['IV', 'V']): string {
-    conTonalidad();
-    const id = useArrangementStore.getState().actions.addPart('Estrofa');
-    useArrangementStore.getState().actions.addBlock(id, 'I', 4);
-    usePropuestaStore.getState().acciones.proponer(id, degrees, 'Bajar por tonos');
-    return id;
-  }
-
-  it('salen al final de la parte, y se dicen como propuestos', () => {
-    conPropuesta();
-    render(<ArrangeCanvas />);
-
-    expect(
-      screen.getByRole('button', { name: /Aceptar F, grado IV\. Propuesto, 1 de 2\./ }),
-    ).toBeInTheDocument();
-    // Y la canción sigue teniendo un solo acorde: los fantasmas no son suyos.
-    expect(acordesDe('Estrofa')).toEqual(['C']);
-  });
-
-  // Pulsar el segundo acepta los dos: se acepta «hasta aquí», que es como se
-  // lee una fila de acordes.
-  it('pulsar uno acepta hasta ahi', async () => {
-    conPropuesta();
-    render(<ArrangeCanvas />);
-
-    await userEvent.click(screen.getByRole('button', { name: /Aceptar G, grado V/ }));
-
-    expect(acordesDe('Estrofa')).toEqual(['C', 'F', 'G']);
-    expect(usePropuestaStore.getState().propuesta).toBeNull();
-  });
-
-  it('y hay botones a la vista para aceptarlo todo o tirarlo', async () => {
-    conPropuesta();
-    render(<ArrangeCanvas />);
-
-    await userEvent.click(screen.getByRole('button', { name: /^Descartar/ }));
-
-    expect(usePropuestaStore.getState().propuesta).toBeNull();
-    expect(acordesDe('Estrofa')).toEqual(['C']);
-  });
-
-  /**
-   * `Tab` acepta y `Esc` descarta, que es lo que ya tiene aprendido quien usa un
-   * copiloto. **Solo mientras hay algo propuesto**: quedarse con `Tab` para
-   * siempre dejaría la pantalla sin poder recorrerse con el teclado.
-   */
-  it('Tab acepta lo propuesto, y Esc lo descarta', async () => {
-    conPropuesta();
-    render(<ArrangeCanvas />);
-
-    await userEvent.keyboard('{Tab}');
-
-    expect(acordesDe('Estrofa')).toEqual(['C', 'F', 'G']);
-
-    conPropuesta(['vi']);
-    await userEvent.keyboard('{Escape}');
-
-    expect(usePropuestaStore.getState().propuesta).toBeNull();
-  });
-
-  /**
-   * Y se dice en voz alta, porque un fantasma **cambia lo que hace `Tab`**.
-   *
-   * Aparecía sin decir nada: quien no ve la pantalla pulsaba `Tab` para
-   * recorrerla y se encontraba los acordes metidos en su canción. Se comprueba
-   * que la región está montada **antes** de que haya propuesta, que es lo que
-   * hace que se lea: una que nace con el texto ya puesto no se lee en todos los
-   * lectores.
-   */
-  it('se anuncia solo, con las teclas dentro', () => {
-    conTonalidad();
-    const { rerender } = render(<ArrangeCanvas />);
-    // El párrafo, y no la caja del aviso de lo grabado, que también se lee sola.
-    const region = screen.getByText('', { selector: 'p[aria-live="polite"]' });
-
-    expect(region).toBeInTheDocument();
-
-    conPropuesta();
-    rerender(<ArrangeCanvas />);
-
-    expect(region).toHaveTextContent(
-      'Bajar por tonos: 2 acordes propuestos para Estrofa. Tab los acepta, Mayúsculas y Tab acepta uno, Escape los descarta.',
-    );
   });
 });
 
@@ -1522,7 +1562,7 @@ describe('Lo que se hace con una parte', () => {
   it('y el papel que hace', async () => {
     await conUnaParte();
 
-    const papel = screen.getByRole('combobox', { name: /Papel de/ });
+    const papel = screen.getByRole('combobox', { name: /Sección de/ });
     await userEvent.selectOptions(papel, 'estribillo');
 
     expect(useArrangementStore.getState().arrangement.parts[0]!.role).toBe('estribillo');
@@ -2290,7 +2330,7 @@ describe('Escribir una nota pulsando el pentagrama', () => {
     conTonalidad();
     render(<ArrangeCanvas />);
     await userEvent.click(propuestas()[0]!);
-    const pentagrama = screen.getByLabelText(/^Partitura de Estrofa/);
+    const pentagrama = screen.getByLabelText(/^Partitura y tablatura de Estrofa/);
 
     fireEvent.click(pentagrama, { clientX: 200, clientY: 60 });
 
@@ -2305,18 +2345,6 @@ describe('Escribir una nota pulsando el pentagrama', () => {
  * vivía dentro y no salía, y se compone para llevárselo a un secuenciador.
  */
 describe('descargar la cancion en MIDI', () => {
-  // Un botón no nace apagado: sin nada escrito se pulsa, y dice qué falta.
-  it('sin nada escrito no se apaga: avisa de que falta el primer acorde', async () => {
-    conTonalidad();
-    render(<ArrangeCanvas />);
-    const midi = screen.getByRole('button', { name: 'MIDI' });
-    expect(midi).toBeEnabled();
-
-    await userEvent.click(midi);
-
-    expect(screen.getByText(/nada que guardar/)).toBeInTheDocument();
-  });
-
   it('descarga lo mismo que suena, con el nombre de la parte', async () => {
     conTonalidad();
     const id = useArrangementStore.getState().actions.addPart('Estribillo');
@@ -2413,18 +2441,82 @@ describe('lo elegido, sin arrastrar', () => {
   });
 
   /**
-   * En una fila que se envolvía salían tres y uno: «+ pulso» solo abajo, lejos
-   * de su pareja. Dos pares en rejilla, arriba mover y abajo estirar.
+   * Eran cuatro `Chip` silenciosos en rejilla, sin contorno y con cien píxeles
+   * entre ellos: se leían como texto. Ahora son dos mandos con borde, mover y
+   * lo que dura, y lo que dura se lee entre el menos y el más.
    */
-  it('van en dos pares, mover arriba y estirar abajo', async () => {
+  it('van en dos mandos con borde, mover y lo que dura', async () => {
     const panel = await conTresAcordesYElPrimeroElegido();
-    const grupo = panel.getByRole('group', { name: 'Mover y estirar' });
-    const nombres = within(grupo)
-      .getAllByRole('button')
-      .map((b) => b.textContent);
+    const textos = (nombre: string) =>
+      within(panel.getByRole('group', { name: nombre }))
+        .getAllByRole('button')
+        .map((b) => b.textContent);
 
-    expect(grupo.className).toContain('grid-cols-2');
-    expect(nombres).toEqual(['Antes', 'Después', '− pulso', '+ pulso']);
+    expect(textos('Mover')).toEqual(['Antes', 'Después']);
+    expect(textos('Lo que dura')).toEqual(['−', '+']);
+    expect(panel.getByRole('group', { name: 'Lo que dura' })).toHaveTextContent('4 pulsos');
+    expect(panel.getByRole('group', { name: 'Mover' }).className).toContain('border');
+  });
+
+  // Con un pulso dice «pulso», no «pulsos».
+  it('lo que dura se dice en singular con un pulso', async () => {
+    const panel = await conTresAcordesYElPrimeroElegido();
+    act(() => useArrangementStore.getState().actions.resizeBlock(bloques()[0]!.id, 1));
+
+    expect(panel.getByRole('group', { name: 'Lo que dura' })).toHaveTextContent('1 pulso');
+  });
+
+  /**
+   * Las teclas solo con un puntero fino: en un teléfono no hay flechas ni `Supr`.
+   * jsdom no evalúa la consulta, así que se mira que la variante esté puesta.
+   */
+  it('la ayuda del teclado solo sale con un puntero fino', async () => {
+    const panel = await conTresAcordesYElPrimeroElegido();
+    const ayuda = panel.getByText(/^Con el teclado:/);
+
+    expect(ayuda).toHaveClass('hidden', 'pointer-fine:block');
+  });
+
+  /**
+   * **Cambiar no es meter detrás.** Escribir con un acorde elegido lo mete
+   * detrás, que es lo que deja encadenar; cambiarlo es otra cosa y tiene su
+   * sitio en lo elegido. Se queda donde estaba, con lo que duraba, y vuelve con
+   * un solo «Deshacer».
+   */
+  it('cambiar por otro lo sustituye en su sitio, y se deshace de una vez', async () => {
+    const panel = await conTresAcordesYElPrimeroElegido();
+    act(() => useArrangementStore.getState().actions.resizeBlock(bloques()[0]!.id, 6));
+    const antes = acordesDe('Estrofa');
+
+    await userEvent.click(panel.getByText('Cambiar por…'));
+    const campo = screen.getByRole('textbox', { name: `Cambiar ${antes[0]} por` });
+    await userEvent.type(campo, 'Em7{Enter}');
+
+    expect(acordesDe('Estrofa')).toEqual(['Em7', ...antes.slice(1)]);
+    expect(bloques()[0]!.beats).toBe(6);
+    expect(useArrangementStore.getState().selectedBlockId).toBe(bloques()[0]!.id);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(acordesDe('Estrofa')).toEqual(antes);
+  });
+
+  // En una parte llena también: se quita antes de poner, o no cabría el nuevo y
+  // el viejo se perdería por el camino.
+  it('en una parte llena tambien se puede cambiar', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    const parte = acciones.addPart('Estrofa');
+    for (let i = 0; i < MAX_PART_BLOCKS; i++) {
+      acciones.addBlock(parte, 'I', 1);
+    }
+    acciones.elegirBloque(bloques()[3]!.id);
+    render(<ArrangeCanvas />);
+
+    await userEvent.click(screen.getByText('Cambiar por…'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Cambiar C por' }), 'G{Enter}');
+
+    expect(bloques()).toHaveLength(MAX_PART_BLOCKS);
+    expect(bloques()[3]!.degree).toBe('V');
   });
 
   it('y al final de la parte, despues se apaga', async () => {
@@ -2630,12 +2722,22 @@ describe('la columna de al lado y la barra vacía', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
-  // «sin nada todavía» es una frase, y va en la sans; los compases, en la mono.
-  it('la frase del vacio va en la sans, y los compases en la mono', async () => {
+  // Con la canción en blanco, en un teléfono la lista va antes que el vacío:
+  // pulsar un acorde de ahí es lo único que hay que hacer (adr/0150).
+  it('con la cancion en blanco, lo que poner ahora va primero en estrecho', () => {
     conTonalidad();
     render(<ArrangeCanvas />);
 
-    expect(screen.getByText('sin nada todavía')).not.toHaveClass('font-mono');
+    expect(screen.getByRole('region', { name: 'Qué poner ahora' })).toHaveClass(
+      'max-lg:order-first',
+    );
+  });
+
+  // Los compases son un dato que se compara, y van en la mono.
+  it('los compases van en la mono', async () => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+
     await userEvent.click(propuestas()[0]!);
     const barra = screen.getByRole('button', { name: 'Escuchar la canción' }).parentElement!;
     expect(within(barra).getByText(/compás|compases/)).toHaveClass('font-mono');
@@ -2670,13 +2772,123 @@ describe('la barra del lienzo, por grupos', () => {
  * su nombre sigue diciendo de qué parte es.
  */
 describe('el papel de una parte', () => {
-  it('lleva el rotulo «Papel» a la vista', async () => {
+  // «Papel» era la palabra del código; quien toca dice «sección».
+  it('lleva el rotulo «Sección» a la vista', async () => {
     conTonalidad();
     render(<ArrangeCanvas />);
     await enBloques();
     await userEvent.click(screen.getAllByRole('button', { name: /^(I|C)\b/ })[0]!);
 
-    const selector = screen.getByRole('combobox', { name: /^Papel de / });
-    expect(selector.closest('label')!.parentElement!.textContent).toMatch(/^Papel/);
+    const selector = screen.getByRole('combobox', { name: /^Sección de / });
+    expect(selector.closest('label')!.parentElement!.textContent).toMatch(/^Sección/);
+    expect(selector).not.toHaveClass('text-xs');
+  });
+});
+
+/**
+ * Lo que la teoría propone cambiar (adr/0194): una tarjeta con su porqué, lo
+ * propuesto en verde en la hoja, y las dos salidas, cambiarlo o dejarlo.
+ */
+describe('La teoría propone', () => {
+  function conLoOido() {
+    conTonalidad();
+    useArrangementStore.setState({
+      arrangement: {
+        parts: [
+          {
+            id: 'estrofa',
+            name: 'Estrofa',
+            blocks: [
+              writtenBlock('a', 'I', 4),
+              {
+                ...writtenBlock('b', 'bVII', 4),
+                source: 'heard',
+                confidence: 0.9,
+                alternatives: ['V'],
+              },
+            ],
+            notes: [{ id: 'n', offset: 6, start: 0, length: 1, clarity: 0.9 }],
+            bars: 2,
+          },
+        ],
+      },
+      past: [],
+      selectedBlockId: null,
+      selectedNoteId: null,
+    });
+    render(<ArrangeCanvas />);
+  }
+
+  it('dice qué, dónde y por qué, y lo propuesto va en verde en la hoja', () => {
+    conLoOido();
+    const tarjeta = screen.getByRole('region', { name: 'Lo que propone la teoría' });
+
+    expect(tarjeta).toHaveTextContent('El acorde Bb en Estrofa, compás 2, en verde: ¿G?');
+    expect(tarjeta).toHaveTextContent('quedan 2');
+    expect(
+      screen.getByRole('button', { name: /^Bb, grado bVII.*la teoría propone cambiarlo$/ }),
+    ).toHaveClass('text-tube-bright');
+    expect(
+      screen.getByRole('button', { name: /^F#.*la teoría propone cambiarlo$/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('cambiarlo pone el que propone, y pasa a la siguiente', async () => {
+    conLoOido();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar a G' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.blocks[1]!.degree).toBe('V');
+
+    const tarjeta = screen.getByRole('region', { name: 'Lo que propone la teoría' });
+    expect(tarjeta).toHaveTextContent('La nota F# en Estrofa, compás 1, en verde: ¿G?');
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar a G' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes[0]!.offset).toBe(7);
+    expect(
+      screen.queryByRole('region', { name: 'Lo que propone la teoría' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('dejarlo lo da por bueno y no se vuelve a proponer', async () => {
+    conLoOido();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarlo' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.blocks[1]!.degree).toBe('bVII');
+    await userEvent.click(screen.getByRole('button', { name: 'Dejarlo' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes[0]!.clarity).toBeUndefined();
+    expect(
+      screen.queryByRole('region', { name: 'Lo que propone la teoría' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('con algo elegido que tiene propuesta, habla de eso', async () => {
+    conLoOido();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /^F#.*la teoría propone cambiarlo$/ }),
+    );
+    expect(screen.getByRole('region', { name: 'Lo que propone la teoría' })).toHaveTextContent(
+      'La nota F#',
+    );
+  });
+
+  it('en la vista «Tab» también va en verde', async () => {
+    conLoOido();
+    await userEvent.click(screen.getByRole('button', { name: 'Tab' }));
+
+    expect(
+      screen.getByRole('button', { name: /^Bb, grado bVII.*la teoría propone cambiarlo$/ }),
+    ).toHaveClass('text-tube-bright');
+    expect(document.querySelector('[data-tab-nota="n"] text')!.getAttribute('class')).toContain(
+      'fill-tube-bright',
+    );
+  });
+
+  // Los bloques no pintan lo propuesto: la tarjeta no manda a buscar un verde.
+  it('en la vista de bloques no dice «en verde»', async () => {
+    conLoOido();
+    await userEvent.click(screen.getByRole('button', { name: 'Bloques' }));
+
+    const tarjeta = screen.getByRole('region', { name: 'Lo que propone la teoría' });
+    expect(tarjeta).toHaveTextContent('El acorde Bb en Estrofa, compás 2: ¿G?');
   });
 });

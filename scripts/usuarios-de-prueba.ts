@@ -75,9 +75,12 @@ try {
 
   for (const cuenta of CUENTAS) {
     const passwordHash = await hashPassword(CONTRASENA);
+    // Con el correo ya confirmado: sin eso la IA contesta «confirma el correo»
+    // antes de mirar el plan, y no se ve el candado de cada uno. A una dirección
+    // `.local` no llega ningún enlace con que confirmarlo a mano.
     await sql`
-      insert into users (email, name, password_hash, plan)
-      values (${cuenta.email}, ${cuenta.name}, ${passwordHash}, ${cuenta.plan})
+      insert into users (email, name, password_hash, plan, correo_verificado_en)
+      values (${cuenta.email}, ${cuenta.name}, ${passwordHash}, ${cuenta.plan}, now())
     `;
     console.log(`  creada  ${cuenta.email.padEnd(24)} plan ${cuenta.plan}`);
   }

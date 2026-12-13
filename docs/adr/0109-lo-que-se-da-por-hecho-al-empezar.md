@@ -1,5 +1,7 @@
 # ADR 0109 — Lo que se da por hecho al empezar
 
+> **Revisado por [ADR 0190](./0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) (11 de diciembre de 2026):** componer se entra otra vez por `Tocando`, y la tonalidad no se pide antes: se saca de lo tocado. Lo de Aprender —Do mayor de partida y la escala que sigue a la tonalidad— sigue en pie.
+
 Fecha: 2026-10-07 · Estado: aceptada · Ajusta: [ADR 0031](./0031-componer-es-un-banco-de-trabajo.md) y [ADR 0034](./0034-tres-maneras-de-escribir-la-misma-cancion.md)
 
 ## Contexto

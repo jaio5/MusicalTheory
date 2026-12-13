@@ -28,6 +28,17 @@ Esto no es una promesa de la interfaz: es que no existe código de subida, ni lo
 habrá sin una decisión explícita registrada como ADR. Es la regla 4 de la
 arquitectura.
 
+### Para pedir ideas: grabar o subir, y se lee aquí
+
+Ideas acepta la canción grabada en el momento («Grabarla») o un audio que se
+sube («Subir un audio»), y las dos siguen esta regla
+([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)). Lo grabado
+sale del grabador de la entrada que ya está abierta —el micro es uno—; lo subido lo
+decodifica el propio navegador (`audio/leer-un-audio.ts`, `decodeAudioData`),
+mezclado a un canal. Los dos se analizan en el worker y se revisan antes de pedir.
+**Ni el fichero ni el sonido viajan**: a la IA van los acordes revisados, en grados.
+Topes: 50 MB y 5 minutos lo subido, 3 minutos lo grabado.
+
 ## Permisos
 
 El micrófono se pide **dos veces y por separado**, y es a propósito:
@@ -42,9 +53,11 @@ Son dos flujos con dos vidas distintas —analizar no debería parar porque se p
 de grabar— y el navegador los reparte sin problema. El segundo permiso, en la
 práctica, ya está concedido si se estaba escuchando.
 
-Si se deniega, el mensaje dice qué ha pasado y qué hacer: «Has denegado el
-micrófono. Puedes darle permiso otra vez desde el icono de la barra de
-direcciones.» Denegarlo no rompe nada: se puede seguir componiendo sin grabar.
+Si no se abre, el mensaje dice qué ha pasado y qué hacer, y es el mismo venga de
+donde venga (`core/error-del-micro.ts`, que traduce el error de `getUserMedia`): permiso
+bloqueado —«Pulsa el candado de la barra de direcciones, permite el micrófono y vuelve
+a pulsar»—, ningún micrófono, otra aplicación usándolo, u otro motivo. Denegarlo no
+rompe nada: se puede seguir componiendo sin grabar.
 
 ## Qué micrófono se usa
 
@@ -66,6 +79,75 @@ otro, le pide prestado el flujo al que ya escucha (`audio/stream-source.ts`).
 - **Cambiar con el micro abierto lo cambia en caliente**, con los mismos motores.
   **Durante una toma, el cambio espera a que acabe**: un `MediaRecorder` no cambia
   de pista a mitad, y cerrar la vieja cortaría lo grabado. El mando lo dice.
+
+### El canal y el nivel
+
+**Debajo de la lista, el canal y una barra de nivel**
+([adr/0187](./adr/0187-el-canal-de-la-tarjeta-y-su-nivel.md)), que es lo que hace
+falta con una tarjeta enchufada:
+
+- **«Mezcla», «Canal 1» o «Canal 2».** En una tarjeta de dos entradas cada canal es
+  un aparato —la guitarra en uno, un micro en el otro—, y con la mezcla se oyen los
+  dos. Con un canal elegido se piden dos canales al navegador y solo ese llega al
+  análisis. Se guarda con el micro y se cambia en caliente; si se abrió con la
+  mezcla y el navegador la dio en mono, al pasar a un canal se abre otra vez
+  pidiendo dos, como al cambiar de micro. Durante una toma espera, como el micro. **La toma se graba entera** —los dos canales— y al parar se vuelve
+  a analizar el que se oía. En el escritorio no sale: el programa mezcla a uno.
+- **La barra es el pico de lo que entra**, de −60 a 0 dBFS, medido en el worklet
+  sobre la señal sin filtrar. Desde −1 dBFS avisa: «Satura: baja la ganancia de la
+  tarjeta hasta que deje de avisar». Solo se mueve con la lista abierta y el micro
+  escuchando.
+
+### Oírse al tocar
+
+**Debajo del nivel, el interruptor «Oírme», apagado de fábrica**
+([adr/0189](./adr/0189-oirse-al-tocar-va-apagado-y-avisa-de-los-auriculares.md)).
+Con la guitarra por cable no se oye nada si nadie devuelve la señal, y esto la
+devuelve por los auriculares:
+
+- **Al encenderlo avisa de los auriculares**: por los altavoces, lo que suena vuelve
+  a entrar por el micro y se acopla.
+- **Con la entrada del propio ordenador pide confirmarlo** («Llevo auriculares») y,
+  si con él encendido la entrada pasa a serlo —se desenchufa la tarjeta—, **se apaga
+  solo** y lo dice. Se reconoce como la línea de la entrada del estudio, por el
+  nombre.
+- **Volumen propio**, y junto a él la ida y vuelta que dice el navegador, en ms.
+- **Con una tarjeta con monitorización directa, mejor apagado**: se oiría dos veces.
+- **Al recargar empieza apagado**: solo se guarda el volumen (`volumenDeOirme`).
+- **No entra en la toma**: lo que se graba es la pista del aparato, y lo que sale
+  por los auriculares no vuelve a ella.
+- **En el escritorio no se ofrece**: la cola de 50 ms de la entrada nativa lo haría
+  llegar tarde, y la lista lo explica.
+
+## La entrada del estudio
+
+**La entrada que se recomienda es la guitarra por cable**: guitarra → cable de
+jack → tarjeta de sonido USB con entrada de instrumento (Hi-Z) → ordenador. Por
+cable se oye solo la guitarra, sin la sala, y lo que se escribe acierta más:
+medido en GuitarSet, la pastilla escribe bien la tríada el 62 % del tiempo y el
+micro el 54 %
+([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+Es lo que hace acertar a un aparato dedicado de transcripción, y una tarjeta de
+una entrada suele costar bastante menos. **Se recomienda, no se exige**: con el
+micro todo funciona igual
+([adr/0188](./adr/0188-la-entrada-del-estudio-es-la-guitarra-por-cable.md)).
+
+La dibuja `ui/EntradaDelEstudio`, sin marcas, modelos ni precios, en dos sitios:
+
+- **En la lista del mando del micro**, debajo de las entradas, siempre.
+- **En la toma de Tocando**, antes de tocar —no durante la cuenta ni mientras
+  suena—, hasta que se pulsa «Ocultar». Lo oculto se guarda con las preferencias
+  (`entradaDelEstudioOculta`) y el foco pasa a «Tocar».
+
+**Si la entrada en uso se llama como la del propio ordenador**, la toma lo dice:
+«Ahora suena por la entrada del propio ordenador.» Se mira el nombre, que es lo
+único que da el navegador, y solo cuenta cuando lo dice sin rodeos —«integrado»,
+«built-in», «MacBook», el Realtek de la placa— (`core/entrada-del-estudio.ts`). Sin
+permiso no hay nombres, y un nombre que no se reconoce no se supone: una tarjeta,
+unos auriculares y una cámara web se pueden llamar igual. Lo que lleva «USB» en el
+nombre calla siempre, aunque sea un Realtek: es un dock o un adaptador. Con «El
+del sistema» elegido, su nombre solo lo da Chromium (la entrada `default`); en
+Firefox y Safari no se sabe, y la línea no sale.
 
 ## Las mejoras de llamada van apagadas
 

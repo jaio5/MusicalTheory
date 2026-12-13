@@ -29,6 +29,10 @@ const vincularSuscripcion =
   >();
 const planDeSuscripcion = vi.fn<(id: string, plan: string, o: unknown) => Promise<string>>();
 const marcarImpago = vi.fn<(id: string, desde: Date) => Promise<string>>();
+const cuentasDeStripe =
+  vi.fn<(s: readonly string[], c: readonly string[]) => Promise<readonly string[] | 'error'>>();
+const avisarDelImpago =
+  vi.fn<(input: { evento: string; subscriptionId: string }) => Promise<string>>();
 
 vi.mock('@server/billing/stripe-signature', () => ({
   verifyStripeSignature: (...a: unknown[]) => verifyStripeSignature(...a),
@@ -38,11 +42,52 @@ vi.mock('@server/users', () => ({
     o === undefined ? vincularSuscripcion(u, p) : vincularSuscripcion(u, p, o),
   planDeSuscripcion: (id: string, plan: string, o: unknown) => planDeSuscripcion(id, plan, o),
   marcarImpago: (id: string, desde: Date) => marcarImpago(id, desde),
+  cuentasDeStripe: (s: readonly string[], c: readonly string[]) => cuentasDeStripe(s, c),
   setPlan: vi.fn(),
+}));
+// El correo y su idempotencia se prueban contra la base en `aviso-de-impago.test.ts`
+// y de punta a punta en `route.con-base.test.ts`; aquí, solo cuándo se pide.
+vi.mock('@server/billing/aviso-de-impago', () => ({
+  avisarDelImpago: (input: { evento: string; subscriptionId: string }) => avisarDelImpago(input),
+}));
+
+// El pedido y su confirmación se prueban contra la base en `contratos.test.ts` y
+// en `confirmacion.test.ts`; aquí, solo cuándo se piden.
+const darDeAlta =
+  vi.fn<(i: { sesion: string; suscripcion: string; ahora: Date }) => Promise<unknown>>();
+const confirmarElContrato = vi.fn<(c: unknown) => Promise<string>>();
+vi.mock('@server/contratos', () => ({
+  darDeAlta: (i: { sesion: string; suscripcion: string; ahora: Date }) => darDeAlta(i),
+}));
+vi.mock('@server/billing/confirmacion', () => ({
+  confirmarElContrato: (c: unknown) => confirmarElContrato(c),
+}));
+
+// La devolución pendiente se prueba en `stripe.test.ts` y contra la base en
+// `reembolsos.test.ts`; aquí, qué contesta el aviso de baja según salga.
+const quienEsperaReembolso = vi.fn<(s: string) => Promise<unknown>>();
+const reclamarReembolso = vi.fn<() => Promise<boolean | null>>();
+const reembolsoPendiente = vi.fn<() => Promise<unknown>>();
+vi.mock('@server/reembolsos', () => ({
+  quienEsperaReembolso: (s: string) => quienEsperaReembolso(s),
+  reclamarReembolso: () => reclamarReembolso(),
+  reembolsoPendiente: () => reembolsoPendiente(),
+  soltarReembolso: async () => {},
+  apuntarPendiente: async () => true,
+  quitarPendiente: async () => true,
+  anotarFallo: async () => 1,
+  pasarADeuda: async () => true,
+}));
+
+// Lo que no se atiende va a Sentry (adr/0184); aquí, que se pida y con qué.
+const avisarASentry = vi.fn<(aviso: unknown) => void>();
+vi.mock('@server/errores', () => ({
+  avisarASentry: (aviso: unknown) => avisarASentry(aviso),
 }));
 
 const { POST } = await import('./route');
 const { DIAS_DE_GRACIA } = await import('@core/billing');
+const { VERSION_DE_STRIPE } = await import('@server/billing/stripe');
 
 function aviso(cuerpo: unknown, firma: string | null = 't=1,v1=loquesea'): Request {
   return new Request('http://x/api/pago/webhook', {
@@ -56,8 +101,19 @@ function aviso(cuerpo: unknown, firma: string | null = 't=1,v1=loquesea'): Reque
 }
 
 /** Un evento de Stripe: `id`, `object`, `type` y el objeto en `data.object`. */
-function evento(type: string, object: Record<string, unknown>) {
-  return { id: 'evt_1', object: 'event', api_version: '2025-03-31.basil', type, data: { object } };
+function evento(
+  type: string,
+  object: Record<string, unknown>,
+  cambios: { id?: string; previous_attributes?: Record<string, unknown> } = {},
+) {
+  const { id = 'evt_1', previous_attributes } = cambios;
+  return {
+    id,
+    object: 'event',
+    api_version: VERSION_DE_STRIPE,
+    type,
+    data: { object, ...(previous_attributes === undefined ? {} : { previous_attributes }) },
+  };
 }
 
 /** La sesión que llega con `checkout.session.completed`, recortada. */
@@ -125,6 +181,20 @@ beforeEach(() => {
   planDeSuscripcion.mockResolvedValue('ok');
   marcarImpago.mockReset();
   marcarImpago.mockResolvedValue('ok');
+  cuentasDeStripe.mockReset();
+  cuentasDeStripe.mockResolvedValue(['u1']);
+  avisarDelImpago.mockReset();
+  avisarDelImpago.mockResolvedValue('mandado');
+  darDeAlta.mockReset();
+  darDeAlta.mockResolvedValue({ id: 'p1' });
+  quienEsperaReembolso.mockReset();
+  quienEsperaReembolso.mockResolvedValue('no-existe');
+  reclamarReembolso.mockReset();
+  reclamarReembolso.mockResolvedValue(true);
+  reembolsoPendiente.mockReset();
+  reembolsoPendiente.mockResolvedValue(null);
+  confirmarElContrato.mockReset();
+  confirmarElContrato.mockResolvedValue('mandada');
   process.env['STRIPE_PRICE_BASICO'] = 'price_basico';
   process.env['STRIPE_PRICE_MEDIO'] = 'price_medio';
   process.env['STRIPE_PRICE_BASICO_ANUAL'] = 'price_basico_anual';
@@ -323,9 +393,24 @@ describe('antes de vincular, cómo está la suscripción ahora', () => {
 
   it('si Stripe no contesta, no se decide a ciegas: que lo reintente', async () => {
     enStripe['sub_1'] = { status: 500, body: { error: { type: 'api_error' } } };
+    avisarASentry.mockClear();
 
     expect((await POST(aviso(PAGADO))).status).toBe(500);
     expect(vincularSuscripcion).not.toHaveBeenCalled();
+    // Y lo sabe Sentry, con el tipo y el aviso y nada de quien paga.
+    expect(avisarASentry).toHaveBeenCalledWith({
+      clave: 'cobro-webhook',
+      mensaje: 'cobro: el webhook no ha podido atender un aviso y Stripe lo repetirá',
+      ids: { tipo: PAGADO.type, aviso: PAGADO.id, estado: 500 },
+      huella: ['cobro-webhook', PAGADO.type],
+    });
+    expect(JSON.stringify(avisarASentry.mock.calls)).not.toContain('a@b.c');
+  });
+
+  it('un aviso atendido no va a Sentry', async () => {
+    avisarASentry.mockClear();
+    await POST(aviso(evento('algo.que.no.interesa', {})));
+    expect(avisarASentry).not.toHaveBeenCalled();
   });
 
   it('el plan es el del precio que cobra hoy, no el de los metadatos de entonces', async () => {
@@ -372,7 +457,7 @@ describe('antes de vincular, cómo está la suscripción ahora', () => {
 
     const res = await POST(aviso(PAGADO));
 
-    expect(await res.json()).toEqual({ ok: true, plan: 'gratis' });
+    expect(await res.json()).toEqual({ ok: true, plan: 'gratis', confirmacion: 'mandada' });
     expect(vincularSuscripcion).toHaveBeenCalledWith(
       'u1',
       expect.objectContaining({ plan: 'gratis' }),
@@ -422,13 +507,21 @@ describe('la cuenta ya tenía otra suscripción', () => {
 
     const res = await POST(aviso(PAGADO));
 
-    expect(await res.json()).toEqual({ ok: true, plan: 'medio' });
+    expect(await res.json()).toEqual({ ok: true, plan: 'medio', confirmacion: 'mandada' });
     expect(vincularSuscripcion).toHaveBeenLastCalledWith(
       'u1',
       { plan: 'medio', customerId: 'cus_1', subscriptionId: 'sub_1' },
       { reemplaza: 'sub_viejo' },
     );
     expect(peticiones()).not.toContain('DELETE sub_1');
+  });
+
+  it('si la otra está muerta y no se puede escribir la nueva, ni alta ni correo', async () => {
+    enStripe['sub_viejo'] = { status: 200, body: suscripcion('canceled') };
+    vincularSuscripcion.mockResolvedValueOnce({ kind: 'error' });
+
+    expect((await POST(aviso(PAGADO))).status).toBe(500);
+    expect(darDeAlta).not.toHaveBeenCalled();
   });
 
   it('si entre medias la guardada ha vuelto a cambiar, se reintenta', async () => {
@@ -604,6 +697,58 @@ describe('se acaba la suscripción', () => {
 
     expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'gratis', { soltar: true });
   });
+
+  it('una baja sin suscripción se ignora, sin buscar devoluciones', async () => {
+    const sinId = { ...suscripcion('canceled'), id: undefined };
+    const res = await POST(aviso(evento('customer.subscription.deleted', sinId)));
+
+    expect(await res.json()).toEqual({ ignorado: 'sin suscripción' });
+    expect(quienEsperaReembolso).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **El reintento de la devolución pendiente** (`docs/PARA-PUBLICAR.md`): si al
+ * cortar no salió, el aviso de baja de esa suscripción la vuelve a intentar, y
+ * mientras no salga contesta 500 para que Stripe lo repita.
+ */
+describe('la baja de una suscripción con la devolución pendiente', () => {
+  const BAJA = evento('customer.subscription.deleted', suscripcion('canceled'));
+
+  beforeEach(() => {
+    enStripeEsta('canceled');
+    quienEsperaReembolso.mockResolvedValue({ userId: 'u1' });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('saldada, 200', async () => {
+    const res = await POST(aviso(BAJA));
+
+    expect(res.status).toBe(200);
+    expect(quienEsperaReembolso).toHaveBeenCalledWith('sub_1');
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'gratis', { soltar: true });
+  });
+
+  it('si no sale, o la está haciendo otro, 500 para que Stripe lo repita', async () => {
+    // La factura no contesta: la devolución no sale y sigue apuntada.
+    reembolsoPendiente.mockResolvedValue({
+      suscripcion: 'sub_1',
+      al: new Date(),
+      motivo: 'baja',
+      intentos: 0,
+    });
+    expect((await POST(aviso(BAJA))).status).toBe(500);
+
+    reclamarReembolso.mockResolvedValue(false);
+    expect((await POST(aviso(BAJA))).status).toBe(500);
+  });
+
+  it('si no se ha podido bajar el plan, no se intenta: ya lo repetirá Stripe', async () => {
+    planDeSuscripcion.mockResolvedValue('error');
+
+    expect((await POST(aviso(BAJA))).status).toBe(500);
+    expect(quienEsperaReembolso).not.toHaveBeenCalled();
+  });
 });
 
 describe('qué se le contesta a Stripe', () => {
@@ -639,5 +784,620 @@ describe('qué se le contesta a Stripe', () => {
     );
 
     expect(respuesta.status).toBe(200);
+  });
+});
+
+/**
+ * La factura que llega con `invoice.paid` e `invoice.payment_failed`, recortada,
+ * con la forma de la versión fijada (`docs.stripe.com/api/invoices/object`): la
+ * suscripción está en `parent.subscription_details.subscription`, y no en
+ * `subscription` ni en los metadatos.
+ */
+function factura(cambios: Record<string, unknown> = {}) {
+  return {
+    id: 'in_1',
+    object: 'invoice',
+    customer: 'cus_1',
+    customer_email: 'a@b.c',
+    status: 'open',
+    billing_reason: 'subscription_cycle',
+    attempt_count: 1,
+    metadata: {},
+    parent: {
+      type: 'subscription_details',
+      quote_details: null,
+      subscription_details: { metadata: { userId: 'otro' }, subscription: 'sub_1' },
+    },
+    ...cambios,
+  };
+}
+
+describe('el pago que tardaba no ha entrado', () => {
+  it('se aplica lo que diga Stripe hoy de su suscripción, a quien la tenga', async () => {
+    // Casi nunca hay nadie: con `payment_status` en `unpaid` no se vinculó. Si
+    // la hubiera, manda Stripe, como en todos los demás.
+    enStripeEsta('incomplete_expired');
+
+    const res = await POST(
+      aviso(evento('checkout.session.async_payment_failed', sesion({ payment_status: 'unpaid' }))),
+    );
+
+    expect(res.status).toBe(200);
+    expect(peticiones()).toEqual(['GET sub_1']);
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'gratis', { soltar: true });
+    expect(vincularSuscripcion).not.toHaveBeenCalled();
+  });
+
+  it('sin suscripción en la sesión no pregunta nada', async () => {
+    const res = await POST(
+      aviso(evento('checkout.session.async_payment_failed', sesion({ subscription: null }))),
+    );
+
+    expect(await res.json()).toEqual({ ignorado: 'sin suscripción' });
+    expect(fetchFalso).not.toHaveBeenCalled();
+  });
+});
+
+describe('se ha cobrado una factura', () => {
+  it('pregunta por la suscripción y, activa, da el plan de su precio y acaba la gracia', async () => {
+    // Lo que pide la guía de Stripe: al llegar `invoice.paid`, comprobar que la
+    // suscripción está `active` antes de dar acceso.
+    enStripeEsta('active', 'price_basico');
+
+    const res = await POST(aviso(evento('invoice.paid', factura({ status: 'paid' }))));
+
+    expect(await res.json()).toEqual({ ok: true, plan: 'basico' });
+    expect(peticiones()).toEqual(['GET sub_1']);
+    // `planDeSuscripcion` borra `impagadaDesde`: es lo que acaba la gracia.
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'basico', { soltar: false });
+  });
+
+  it('por la suscripción del grafo, no por los metadatos', async () => {
+    // La factura trae un `userId` en los metadatos de su padre que no es de
+    // nadie: no se mira.
+    enStripeEsta('active');
+
+    await POST(aviso(evento('invoice.paid', factura())));
+
+    expect(vincularSuscripcion).not.toHaveBeenCalled();
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'medio', { soltar: false });
+  });
+
+  it('una factura suelta, sin suscripción, se acepta y se ignora sin preguntar', async () => {
+    for (const suelta of [
+      factura({ parent: null }),
+      factura({ parent: { type: 'quote_details', quote_details: { quote: 'qt_1' } } }),
+      factura({ parent: { type: 'subscription_details', subscription_details: null } }),
+    ]) {
+      const res = await POST(aviso(evento('invoice.paid', suelta)));
+      expect(await res.json()).toEqual({ ignorado: 'sin suscripción' });
+    }
+    expect((await POST(aviso({ id: 'evt_1', type: 'invoice.paid' }))).status).toBe(200);
+
+    expect(fetchFalso).not.toHaveBeenCalled();
+    expect(planDeSuscripcion).not.toHaveBeenCalled();
+  });
+
+  it('una factura cobrada de una suscripción que ya terminó no da nada', async () => {
+    enStripeEsta('canceled');
+
+    await POST(aviso(evento('invoice.paid', factura({ status: 'paid' }))));
+
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'gratis', { soltar: true });
+  });
+});
+
+describe('ha fallado el cobro de una factura', () => {
+  it('con la suscripción en past_due empieza la gracia y se avisa a quien paga', async () => {
+    enStripeEsta('past_due');
+
+    const res = await POST(aviso(evento('invoice.payment_failed', factura())));
+
+    expect(await res.json()).toEqual({ ok: true, gracia: DIAS_DE_GRACIA, aviso: 'mandado' });
+    expect(marcarImpago).toHaveBeenCalledWith('sub_1', expect.any(Date));
+    expect(avisarDelImpago).toHaveBeenCalledWith({ evento: 'evt_1', subscriptionId: 'sub_1' });
+  });
+
+  it('el mismo aviso dos veces pide el correo con el mismo id: lo para la tabla', async () => {
+    enStripeEsta('past_due');
+    const fallo = evento('invoice.payment_failed', factura(), { id: 'evt_fallo' });
+
+    await POST(aviso(fallo));
+    avisarDelImpago.mockResolvedValueOnce('ya-avisado');
+    const segunda = await POST(aviso(fallo));
+
+    expect(await segunda.json()).toEqual({ ok: true, gracia: DIAS_DE_GRACIA, aviso: 'ya-avisado' });
+    expect(avisarDelImpago.mock.calls.map(([input]) => input.evento)).toEqual([
+      'evt_fallo',
+      'evt_fallo',
+    ]);
+    // El plazo no vuelve a empezar: `marcarImpago` escribe con `coalesce`.
+    expect(marcarImpago).toHaveBeenCalledTimes(2);
+  });
+
+  it('si el correo no sale, se contesta 200 igual: el plan ya está escrito', async () => {
+    enStripeEsta('past_due');
+    avisarDelImpago.mockResolvedValueOnce('no-ha-salido');
+
+    const res = await POST(aviso(evento('invoice.payment_failed', factura())));
+
+    expect(res.status).toBe(200);
+  });
+
+  it('si Stripe ya la da por cobrada, ni gracia ni correo', async () => {
+    // El aviso del fallo llega tarde, después de que el reintento entrara.
+    enStripeEsta('active');
+
+    await POST(aviso(evento('invoice.payment_failed', factura())));
+
+    expect(marcarImpago).not.toHaveBeenCalled();
+    expect(avisarDelImpago).not.toHaveBeenCalled();
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'medio', { soltar: false });
+  });
+
+  it('el primer cobro de una suscripción que no se ha llegado a dar no avisa', async () => {
+    // `incomplete`: es quien está en el Checkout, que ya le dice que no ha ido.
+    enStripeEsta('incomplete');
+
+    const res = await POST(
+      aviso(evento('invoice.payment_failed', factura({ billing_reason: 'subscription_create' }))),
+    );
+
+    expect(await res.json()).toEqual({ ignorado: 'estado incomplete' });
+    expect(avisarDelImpago).not.toHaveBeenCalled();
+  });
+
+  it('sin id de aviso no hay con qué apuntarlo, y no se escribe a nadie', async () => {
+    enStripeEsta('past_due');
+
+    const res = await POST(aviso({ type: 'invoice.payment_failed', data: { object: factura() } }));
+
+    expect(await res.json()).toEqual({ ok: true, gracia: DIAS_DE_GRACIA });
+    expect(avisarDelImpago).not.toHaveBeenCalled();
+  });
+});
+
+describe('el paso a past_due', () => {
+  it('avisa cuando el estado acaba de cambiar a past_due', async () => {
+    enStripeEsta('past_due');
+
+    const res = await POST(
+      aviso(
+        evento('customer.subscription.updated', suscripcion('past_due'), {
+          id: 'evt_cambio',
+          previous_attributes: { status: 'active' },
+        }),
+      ),
+    );
+
+    expect(await res.json()).toEqual({ ok: true, gracia: DIAS_DE_GRACIA, aviso: 'mandado' });
+    expect(avisarDelImpago).toHaveBeenCalledWith({ evento: 'evt_cambio', subscriptionId: 'sub_1' });
+  });
+
+  it('otro cambio de una que ya estaba en past_due no vuelve a avisar', async () => {
+    enStripeEsta('past_due');
+
+    // Sin `status` en lo de antes: ha cambiado otra cosa, no el estado.
+    await POST(
+      aviso(
+        evento('customer.subscription.updated', suscripcion('past_due'), {
+          previous_attributes: { cancel_at_period_end: true },
+        }),
+      ),
+    );
+    // Y con `status` de antes `past_due` no es un paso a `past_due`.
+    await POST(
+      aviso(
+        evento('customer.subscription.updated', suscripcion('past_due'), {
+          previous_attributes: { status: 'past_due' },
+        }),
+      ),
+    );
+
+    expect(marcarImpago).toHaveBeenCalledTimes(2);
+    expect(avisarDelImpago).not.toHaveBeenCalled();
+  });
+
+  it('si el aviso dice past_due y Stripe hoy no, no se avisa', async () => {
+    // El aviso dice cómo estaba; cómo está, lo dice Stripe (adr/0114).
+    enStripeEsta('active');
+
+    await POST(
+      aviso(
+        evento('customer.subscription.updated', suscripcion('past_due'), {
+          previous_attributes: { status: 'active' },
+        }),
+      ),
+    );
+
+    expect(avisarDelImpago).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **El riesgo**: reembolso, disputa y aviso de fraude (adr/0174). Se sube por el
+ * grafo de Stripe hasta la cuenta, se registra y **no se toca el plan**.
+ */
+describe('reembolsos, disputas y avisos de fraude', () => {
+  /** El cargo que llega con `charge.refunded` (`docs.stripe.com/api/charges/object`). */
+  const cargo = (cambios: Record<string, unknown> = {}) => ({
+    id: 'ch_1',
+    object: 'charge',
+    amount: 999,
+    amount_refunded: 999,
+    refunded: true,
+    customer: 'cus_1',
+    invoice: undefined,
+    payment_intent: 'pi_1',
+    metadata: {},
+    ...cambios,
+  });
+  /** La disputa (`/api/disputes/object`): nombra el cargo y, si lo hay, el pago. */
+  const disputa = (cambios: Record<string, unknown> = {}) => ({
+    id: 'dp_1',
+    object: 'dispute',
+    amount: 999,
+    charge: 'ch_1',
+    payment_intent: 'pi_1',
+    reason: 'fraudulent',
+    status: 'needs_response',
+    ...cambios,
+  });
+  /** El aviso de fraude (`/api/radar/early_fraud_warnings/object`). */
+  const fraude = (cambios: Record<string, unknown> = {}) => ({
+    id: 'issfr_1',
+    object: 'radar.early_fraud_warning',
+    actionable: true,
+    charge: 'ch_1',
+    fraud_type: 'made_with_stolen_card',
+    payment_intent: 'pi_1',
+    ...cambios,
+  });
+
+  /** Lo que contesta Stripe a cada ruta; las páginas de pagos, por su cursor. */
+  let rutas: Record<string, { status: number; body: unknown }>;
+
+  function pagos(invoices: unknown[], hasMore = false) {
+    return {
+      status: 200,
+      body: {
+        object: 'list',
+        url: '/v1/invoice_payments',
+        has_more: hasMore,
+        data: invoices.map((invoice, i) =>
+          typeof invoice === 'string'
+            ? {
+                id: `inpay_${i}_${invoice}`,
+                object: 'invoice_payment',
+                invoice,
+                payment: { type: 'payment_intent', payment_intent: 'pi_1' },
+                status: 'paid',
+              }
+            : invoice,
+        ),
+      },
+    };
+  }
+
+  /** Las rutas pedidas, con el cursor si lo llevan. */
+  function rutasPedidas(): string[] {
+    return fetchFalso.mock.calls.map(([url]) => {
+      const u = new URL(url);
+      const cursor = u.searchParams.get('starting_after');
+      return cursor === null ? u.pathname : `${u.pathname}@${cursor}`;
+    });
+  }
+
+  let registro: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    registro = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    rutas = {
+      '/v1/charges/ch_1': { status: 200, body: cargo() },
+      '/v1/invoice_payments': pagos(['in_1']),
+      '/v1/invoices/in_1': { status: 200, body: factura({ status: 'paid' }) },
+    };
+    fetchFalso.mockImplementation(async (url) => {
+      const u = new URL(url);
+      const cursor = u.searchParams.get('starting_after');
+      const hay = rutas[cursor === null ? u.pathname : `${u.pathname}@${cursor}`];
+      return hay === undefined
+        ? contesta({ error: { code: 'resource_missing' } }, 404)
+        : contesta(hay.body, hay.status);
+    });
+  });
+
+  function nadaTocado(): void {
+    expect(vincularSuscripcion).not.toHaveBeenCalled();
+    expect(planDeSuscripcion).not.toHaveBeenCalled();
+    expect(marcarImpago).not.toHaveBeenCalled();
+    expect(avisarDelImpago).not.toHaveBeenCalled();
+    expect(fetchFalso.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
+  }
+
+  it('un reembolso: del cargo a la factura y a la cuenta, al registro, y el plan quieto', async () => {
+    const res = await POST(aviso(evento('charge.refunded', cargo(), { id: 'evt_reembolso' })));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ registrado: 'charge.refunded', cuentas: 1 });
+    // El cargo ya viene en el aviso: no se pide.
+    expect(rutasPedidas()).toEqual(['/v1/invoice_payments', '/v1/invoices/in_1']);
+    const consulta = new URL(fetchFalso.mock.calls[0]![0]).searchParams;
+    expect(consulta.get('payment[type]')).toBe('payment_intent');
+    expect(consulta.get('payment[payment_intent]')).toBe('pi_1');
+    expect(consulta.get('status')).toBe('paid');
+    expect(cuentasDeStripe).toHaveBeenCalledWith(['sub_1'], ['cus_1']);
+
+    const linea = String(registro.mock.calls[0]?.[0]);
+    for (const id of ['charge.refunded', 'evt_reembolso', 'ch_1', 'sub_1', 'u1']) {
+      expect(linea).toContain(id);
+    }
+    // Identificadores y nada más: el correo de la factura no sale al registro.
+    expect(linea).not.toContain('a@b.c');
+    nadaTocado();
+  });
+
+  it('una disputa con su pago: el mismo camino', async () => {
+    const res = await POST(aviso(evento('charge.dispute.created', disputa())));
+
+    expect(await res.json()).toEqual({ registrado: 'charge.dispute.created', cuentas: 1 });
+    expect(rutasPedidas()).toEqual(['/v1/invoice_payments', '/v1/invoices/in_1']);
+    nadaTocado();
+  });
+
+  it('una disputa sin pago: se lee el pago del cargo, como dice la guía', async () => {
+    const res = await POST(
+      aviso(evento('charge.dispute.created', disputa({ payment_intent: null }))),
+    );
+
+    expect(res.status).toBe(200);
+    expect(rutasPedidas()).toEqual([
+      '/v1/charges/ch_1',
+      '/v1/invoice_payments',
+      '/v1/invoices/in_1',
+    ]);
+    nadaTocado();
+  });
+
+  /**
+   * **El fraude corta** (adr/0182): por el mismo camino, y cada suscripción que
+   * pagó ese cargo se cancela en Stripe y baja a gratis. Sin devolver nada.
+   */
+  it('un aviso de fraude: cancela la suscripción y baja el plan', async () => {
+    const res = await POST(aviso(evento('radar.early_fraud_warning.created', fraude())));
+
+    expect(await res.json()).toEqual({
+      registrado: 'radar.early_fraud_warning.created',
+      canceladas: 1,
+    });
+    const borradas = fetchFalso.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+    expect(borradas.map(([url]) => url)).toEqual(['https://api.stripe.com/v1/subscriptions/sub_1']);
+    expect(fetchFalso.mock.calls.some(([url]) => url.includes('/refunds'))).toBe(false);
+    expect(planDeSuscripcion).toHaveBeenCalledWith('sub_1', 'gratis', { soltar: true });
+    expect(String(registro.mock.calls.at(-1)?.[0])).toContain('Canceladas y bajadas a gratis');
+  });
+
+  it('un aviso de fraude que no se puede cancelar o escribir se repite', async () => {
+    rutas['/v1/subscriptions/sub_1'] = { status: 500, body: { error: {} } };
+    expect((await POST(aviso(evento('radar.early_fraud_warning.created', fraude())))).status).toBe(
+      500,
+    );
+    expect(planDeSuscripcion).not.toHaveBeenCalled();
+
+    delete rutas['/v1/subscriptions/sub_1'];
+    planDeSuscripcion.mockResolvedValue('error');
+    expect((await POST(aviso(evento('radar.early_fraud_warning.created', fraude())))).status).toBe(
+      500,
+    );
+    // Una cuenta que ya no está no es para repetir: la suscripción ya no cobra.
+    planDeSuscripcion.mockResolvedValue('no-existe');
+    expect((await POST(aviso(evento('radar.early_fraud_warning.created', fraude())))).status).toBe(
+      200,
+    );
+  });
+
+  it('un cargo sin pago —un cargo directo antiguo— se registra sin cuenta', async () => {
+    rutas['/v1/charges/ch_1'] = { status: 200, body: cargo({ payment_intent: null }) };
+
+    const reembolso = await POST(aviso(evento('charge.refunded', cargo({ payment_intent: null }))));
+    const sinPago = await POST(
+      aviso(evento('radar.early_fraud_warning.created', fraude({ payment_intent: null }))),
+    );
+
+    expect(await reembolso.json()).toEqual({ registrado: 'charge.refunded', cuentas: 0 });
+    expect(await sinPago.json()).toMatchObject({ canceladas: 0 });
+    expect(rutasPedidas()).toEqual(['/v1/charges/ch_1']);
+    expect(String(registro.mock.calls[0]?.[0])).toContain('cuenta ninguna');
+    expect(cuentasDeStripe).not.toHaveBeenCalled();
+  });
+
+  it('sin cargo ni pago, ni id: se registra lo que hay', async () => {
+    const res = await POST(
+      aviso({ type: 'charge.dispute.created', data: { object: { object: 'dispute' } } }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(fetchFalso).not.toHaveBeenCalled();
+    expect(String(registro.mock.calls[0]?.[0])).toContain('sin id: cargo sin cargo');
+  });
+
+  it('un pago de una factura sin suscripción da el cliente, y por él la cuenta', async () => {
+    // La suscripción se suelta al darse de baja; el cliente se queda.
+    rutas['/v1/invoices/in_1'] = { status: 200, body: factura({ parent: null }) };
+
+    await POST(aviso(evento('charge.refunded', cargo())));
+
+    expect(cuentasDeStripe).toHaveBeenCalledWith([], ['cus_1']);
+  });
+
+  it('sin factura detrás —un pago suelto— no hay cuenta, y no es un error', async () => {
+    rutas['/v1/invoice_payments'] = pagos([]);
+    cuentasDeStripe.mockResolvedValue([]);
+
+    const res = await POST(aviso(evento('charge.refunded', cargo())));
+
+    expect(await res.json()).toEqual({ registrado: 'charge.refunded', cuentas: 0 });
+    expect(cuentasDeStripe).toHaveBeenCalledWith([], []);
+  });
+
+  it('pagina mientras Stripe diga que hay más, y no lee dos veces la misma factura', async () => {
+    rutas['/v1/invoice_payments'] = pagos(['in_1', 'in_2'], true);
+    rutas['/v1/invoice_payments@inpay_1_in_2'] = pagos(['in_1', 'in_3']);
+    rutas['/v1/invoices/in_2'] = {
+      status: 200,
+      body: factura({
+        id: 'in_2',
+        customer: null,
+        parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_2' } },
+      }),
+    };
+    rutas['/v1/invoices/in_3'] = { status: 200, body: factura({ id: 'in_3' }) };
+
+    await POST(aviso(evento('charge.refunded', cargo())));
+
+    expect(rutasPedidas()).toEqual([
+      '/v1/invoice_payments',
+      '/v1/invoice_payments@inpay_1_in_2',
+      '/v1/invoices/in_1',
+      '/v1/invoices/in_2',
+      '/v1/invoices/in_3',
+    ]);
+    expect(cuentasDeStripe).toHaveBeenCalledWith(['sub_1', 'sub_2'], ['cus_1']);
+  });
+
+  it('lo que no tiene forma de pago de factura se salta, y sin id no se sigue', async () => {
+    // `has_more` a `true` sin un id con el que seguir: se para, no da vueltas.
+    rutas['/v1/invoice_payments'] = pagos([null, 7, { id: 7 }, { invoice: 'in_1' }], true);
+
+    const res = await POST(aviso(evento('charge.refunded', cargo())));
+
+    expect(res.status).toBe(200);
+    expect(rutasPedidas()).toEqual(['/v1/invoice_payments', '/v1/invoices/in_1']);
+  });
+
+  it('una lista que nunca se acaba se deja de pedir', async () => {
+    fetchFalso.mockImplementation(async (url) => {
+      const u = new URL(url);
+      if (u.pathname === '/v1/invoice_payments') {
+        const n = Number(u.searchParams.get('starting_after')?.split('_')[1] ?? -1) + 1;
+        return contesta({
+          has_more: true,
+          data: [{ id: `inpay_${n}`, object: 'invoice_payment', invoice: 'in_1' }],
+        });
+      }
+      return contesta(factura());
+    });
+
+    const res = await POST(aviso(evento('charge.refunded', cargo())));
+
+    expect(res.status).toBe(200);
+    expect(rutasPedidas().filter((r) => r.startsWith('/v1/invoice_payments'))).toHaveLength(5);
+  });
+
+  it('si Stripe no contesta en cualquier paso, 500: que lo repita', async () => {
+    rutas['/v1/charges/ch_1'] = { status: 500, body: { error: { type: 'api_error' } } };
+    expect(
+      (await POST(aviso(evento('charge.dispute.created', disputa({ payment_intent: null })))))
+        .status,
+    ).toBe(500);
+
+    rutas['/v1/invoice_payments'] = { status: 500, body: { error: { type: 'api_error' } } };
+    expect((await POST(aviso(evento('charge.refunded', cargo())))).status).toBe(500);
+
+    rutas['/v1/invoice_payments'] = pagos(['in_1']);
+    rutas['/v1/invoices/in_1'] = { status: 404, body: { error: { code: 'resource_missing' } } };
+    expect((await POST(aviso(evento('charge.refunded', cargo())))).status).toBe(500);
+
+    expect(registro).not.toHaveBeenCalled();
+    nadaTocado();
+  });
+
+  it('si no se puede leer la base, 500 también', async () => {
+    cuentasDeStripe.mockResolvedValue('error');
+
+    expect((await POST(aviso(evento('charge.refunded', cargo())))).status).toBe(500);
+    expect(registro).not.toHaveBeenCalled();
+  });
+});
+
+describe('la versión de la API', () => {
+  it('un aviso con otra versión se atiende, y queda escrito en el registro', async () => {
+    const registro = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const viejo = { ...PAGADO, api_version: '2025-02-24.acacia' };
+    expect((await POST(aviso(viejo))).status).toBe(200);
+    expect(String(registro.mock.calls[0]?.[0])).toContain('2025-02-24.acacia');
+
+    registro.mockClear();
+    await POST(aviso(PAGADO));
+    expect(registro).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **El alta del pedido y la confirmación del contrato** (adr/0181): con el plan ya
+ * escrito, el pedido de esa sesión se da de alta y se manda el correo.
+ */
+describe('el alta del pedido', () => {
+  it('se da de alta por la sesión y se confirma por correo', async () => {
+    const res = await POST(aviso(PAGADO));
+
+    expect(await res.json()).toEqual({ ok: true, plan: 'medio', confirmacion: 'mandada' });
+    expect(darDeAlta).toHaveBeenCalledWith({
+      sesion: 'cs_test_1',
+      suscripcion: 'sub_1',
+      ahora: expect.any(Date),
+    });
+    expect(confirmarElContrato).toHaveBeenCalledWith({ id: 'p1' });
+  });
+
+  /**
+   * **El plazo de desistir contaba desde que llegaba el aviso**, y Stripe reintenta
+   * durante días: un primer intento fallido alargaba los catorce días.
+   */
+  it('el alta es de cuando pasó el pago, no de cuando llega el aviso', async () => {
+    const pagadoEl = 1_800_000_000;
+    await POST(aviso({ ...PAGADO, created: pagadoEl }));
+    expect(darDeAlta).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ahora: new Date(pagadoEl * 1000) }),
+    );
+
+    // Sin la fecha del evento, la de la sesión.
+    const abierta = 1_799_990_000;
+    await POST(aviso(evento('checkout.session.completed', sesion({ created: abierta }))));
+    expect(darDeAlta).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ahora: new Date(abierta * 1000) }),
+    );
+  });
+
+  it('una sesión sin pedido da el plan, sin confirmación, y lo dice en el registro', async () => {
+    const registro = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    darDeAlta.mockResolvedValue('sin-pedido');
+
+    expect(await (await POST(aviso(PAGADO))).json()).toEqual({
+      ok: true,
+      plan: 'medio',
+      confirmacion: 'sin-pedido',
+    });
+    expect(String(registro.mock.calls[0]?.[0])).toContain('cs_test_1');
+
+    // Sin `id` en la sesión, tampoco hay pedido que buscar.
+    const sinId = evento('checkout.session.completed', sesion({ id: undefined }));
+    expect(await (await POST(aviso(sinId))).json()).toMatchObject({ confirmacion: 'sin-pedido' });
+    expect(String(registro.mock.calls[1]?.[0])).toContain('sin id');
+    expect(confirmarElContrato).not.toHaveBeenCalled();
+    registro.mockRestore();
+  });
+
+  it('si la base no contesta, Stripe lo repite', async () => {
+    darDeAlta.mockResolvedValue('error');
+    expect((await POST(aviso(PAGADO))).status).toBe(500);
+    expect(confirmarElContrato).not.toHaveBeenCalled();
+  });
+
+  it('si no se pudo escribir el plan, ni alta ni correo', async () => {
+    vincularSuscripcion.mockResolvedValue({ kind: 'no-existe' });
+    expect(await (await POST(aviso(PAGADO))).json()).toEqual({ ignorado: 'esa cuenta ya no está' });
+    expect(darDeAlta).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { pitchClassFromName } from './notes';
 import {
   PLAYBACK_BASE_MIDI,
   progressionDurationMs,
+  scheduleEvents,
   scheduleProgression,
   voiceForPlayback,
   type PlaybackStep,
@@ -99,5 +100,39 @@ describe('scheduleProgression', () => {
     const pasos = scheduleProgression([paso(C, 4), paso(G, 4)], BPM);
 
     expect(progressionDurationMs(pasos)).toBe(4000);
+  });
+});
+
+describe('lo que suena con quien lo toca', () => {
+  it('el instrumento y la fuerza pasan al paso programado', () => {
+    const [paso] = scheduleEvents(
+      [{ startBeat: 1, beats: 0.25, midis: [36], instrumento: 'bateria', fuerza: 0.4 }],
+      60,
+    );
+
+    expect(paso).toMatchObject({
+      startMs: 1000,
+      durationMs: 250,
+      instrumento: 'bateria',
+      fuerza: 0.4,
+    });
+  });
+
+  it('lo de antes de la banda sale como salia, sin instrumento', () => {
+    const [paso] = scheduleEvents([{ startBeat: 0, beats: 1, midis: [60] }], 60);
+
+    expect(paso).toEqual({ index: 0, startMs: 0, durationMs: 1000, midis: [60] });
+  });
+
+  it('el punteo no baja de medio pulso, y la banda llega a la semicorchea', () => {
+    const pasos = scheduleEvents(
+      [
+        { startBeat: 0, beats: 0.1, midis: [72], instrumento: 'punteo' },
+        { startBeat: 0, beats: 0.1, midis: [36], instrumento: 'bajo' },
+      ],
+      60,
+    );
+
+    expect(pasos.map((paso) => paso.durationMs)).toEqual([500, 250]);
   });
 });

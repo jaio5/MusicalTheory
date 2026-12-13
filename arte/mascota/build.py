@@ -291,6 +291,77 @@ def halo(lejos: bool = False) -> Capa:
     return {punto: 'halo' for punto in fuera - cerca - alambre - pared}
 
 
+# ---------------------------------------------------------------- los gestos de la lección
+#
+# Tres caras para aprender: contenta al acertar, pensando mientras se contesta y
+# celebrando al terminar. Son capas como las demás —ojos, cejas, boca y un
+# añadido— y no dibujos enteros: el vidrio, el zócalo y el filamento son los de
+# siempre, así que el muñeco que celebra es el mismo que escucha.
+
+def ojos_contentos() -> Capa:
+    """Los ojos cerrados de gusto: un arco hacia arriba, el de los dibujos de siempre."""
+    return simetrico({(10, 11): 'tinta', (11, 10): 'tinta', (12, 11): 'tinta', (10, 12): 'tinta', (12, 12): 'tinta'})
+
+
+def boca_contenta() -> Capa:
+    """La sonrisa abierta: más ancha que la callada, con el hueco oscuro y la lengua."""
+    capa: Capa = {(13, 15): 'laton-sombra', (14, 15): 'tinta', (15, 15): 'tinta',
+                  (14, 16): 'laton-sombra', (15, 16): 'mejilla', (15, 17): 'laton-sombra'}
+    return simetrico(capa)
+
+
+def ojos_pensando() -> Capa:
+    """
+    Los ojos mirando arriba y a un lado, hacia lo que se piensa.
+
+    No es simétrico a propósito: con el espejo, un ojo miraría a cada lado.
+    """
+    capa: Capa = {}
+    for izquierda in (11, 20):
+        for y in range(9, 12):
+            for x in (izquierda, izquierda + 1):
+                capa[(x, y)] = 'tinta'
+        capa[(izquierda, 9)] = 'cristal-luz'
+    return capa
+
+
+def cejas_pensando() -> Capa:
+    """Una ceja en su sitio y la otra levantada dos filas: la de quien duda."""
+    izquierda = {(9, 7): 'tinta', (10, 6): 'tinta', (11, 6): 'tinta', (12, 7): 'tinta'}
+    derecha = {(19, 6): 'tinta', (20, 5): 'tinta', (21, 5): 'tinta', (22, 6): 'tinta'}
+    return {**izquierda, **derecha}
+
+
+def boca_pensando() -> Capa:
+    """La boca de lado, en una línea: ni sonríe ni habla."""
+    return {(15, 16): 'laton-sombra', (16, 16): 'laton-sombra', (17, 16): 'laton-sombra',
+            (18, 15): 'laton-sombra'}
+
+
+def puntos_pensando() -> Capa:
+    """
+    Tres burbujas que suben hacia la esquina, del lado al que mira.
+
+    En el gris del metal y no en blanco: sobre el fondo claro el blanco desaparece,
+    y el metal se ve en los dos temas.
+    """
+    return {(26, 9): 'metal', (27, 6): 'metal', (28, 6): 'metal', (27, 7): 'metal', (28, 7): 'metal',
+            (30, 1): 'metal', (29, 2): 'metal', (30, 2): 'metal', (31, 2): 'metal', (30, 3): 'metal'}
+
+
+def chispas() -> Capa:
+    """Cuatro destellos de latón alrededor de la cúpula: lo que salta al celebrar."""
+    capa: Capa = {}
+    for cx, cy, grande in ((3, 5, True), (28, 4, True), (2, 15, False), (29, 13, False)):
+        capa[(cx, cy)] = 'laton-luz'
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            capa[(cx + dx, cy + dy)] = 'laton'
+        if grande:
+            for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2)):
+                capa[(cx + dx, cy + dy)] = 'laton-sombra'
+    return capa
+
+
 # ---------------------------------------------------------------- composición
 
 def capas() -> dict[str, Capa]:
@@ -309,6 +380,13 @@ def capas() -> dict[str, Capa]:
         'bocaCallada': boca_callada(),
         'bocaAbierta': boca_abierta(True),
         'bocaMedia': boca_abierta(False),
+        'ojosContentos': ojos_contentos(),
+        'bocaContenta': boca_contenta(),
+        'ojosPensando': ojos_pensando(),
+        'cejasPensando': cejas_pensando(),
+        'bocaPensando': boca_pensando(),
+        'puntosPensando': puntos_pensando(),
+        'chispas': chispas(),
     }
 
 
@@ -329,6 +407,15 @@ ESTADOS = {
     'atento-hablando': [
         'vidrio', 'cuerpo', 'haloLejos', 'halo', 'filamentoEncendido', 'cejasArriba', 'ojosAbiertos',
         'bocaAbierta',
+    ],
+    'contenta': ['vidrio', 'cuerpo', 'filamentoApagado', 'cejasArriba', 'ojosContentos', 'bocaContenta'],
+    'pensando': [
+        'vidrio', 'cuerpo', 'filamentoApagado', 'cejasPensando', 'ojosPensando', 'bocaPensando',
+        'puntosPensando',
+    ],
+    'celebrando': [
+        'vidrio', 'cuerpo', 'halo', 'filamentoEncendido', 'cejasArriba', 'ojosContentos', 'bocaAbierta',
+        'chispas',
     ],
 }
 
@@ -441,7 +528,7 @@ def muestra(todas: dict[str, Capa], carpeta: Path, escala: int = 4) -> None:
             x0 = hueco + columna * (LADO * escala + hueco)
             pixeles = estado(todas, ESTADOS[nombre])
             for (x, y), color in pixeles.items():
-                if nombre.startswith('atento') and color == 'cristal':
+                if (nombre.startswith('atento') or nombre == 'celebrando') and color == 'cristal':
                     color = 'cristal-encendido'
                 pincel.rectangle(
                     [x0 + x * escala, y0 + hueco + y * escala,

@@ -10,6 +10,9 @@ import {
   mergeReview,
   recordHit,
   recordMiss,
+  REPASO_DIARIO,
+  repasoDeHoy,
+  REVIEW_INTERVALS,
   REVIEW_LIMIT,
   type ReviewQueue,
 } from './review';
@@ -226,5 +229,71 @@ describe('acertar una de varias en la cola', () => {
 
     expect(despues[0]).toMatchObject({ index: 0, hits: 1, seenOn: '2026-01-05' });
     expect(despues[1]).toBe(cola[1]);
+  });
+});
+
+/**
+ * La espera de verdad (adr/0162): lo fallado vuelve hoy, y cada acierto lo aleja
+ * 1, 3, 7, 16 y 35 días. Antes eran hoy y mañana, y a la semana no volvía nada.
+ */
+describe('la espera crece con cada acierto', () => {
+  /** El día que es `dias` después de HOY. */
+  const despues = (dias: number) => {
+    const fecha = new Date(`${HOY}T12:00:00Z`);
+    fecha.setUTCDate(fecha.getUTCDate() + dias);
+    return fecha.toISOString().slice(0, 10);
+  };
+
+  it('son 1, 3, 7, 16 y 35 días, y sale de la cola al acertarla tras la última', () => {
+    expect(REVIEW_INTERVALS).toEqual([1, 3, 7, 16, 35]);
+    expect(MASTERED_HITS).toBe(REVIEW_INTERVALS.length + 1);
+
+    let queue = recordMiss(EMPTY_REVIEW, 'e1-grados', 0, HOY);
+    let dia = 0;
+    for (const espera of REVIEW_INTERVALS) {
+      queue = recordHit(queue, 'e1-grados', 0, despues(dia));
+      expect(isDue(queue[0]!, despues(dia + espera - 1)), `espera ${espera}`).toBe(false);
+      expect(isDue(queue[0]!, despues(dia + espera)), `espera ${espera}`).toBe(true);
+      dia += espera;
+    }
+    queue = recordHit(queue, 'e1-grados', 0, despues(dia));
+    expect(queue).toEqual([]);
+  });
+
+  it('lo guardado con un acierto de antes vuelve al día siguiente, como esperaba', () => {
+    const guardada: ReviewQueue = [{ unitId: 'e1-grados', index: 0, seenOn: HOY, hits: 1 }];
+    expect(isDue(guardada[0]!, MANANA)).toBe(true);
+  });
+});
+
+describe('repasoDeHoy', () => {
+  const muchas = (cuantas: number, dia = HOY): ReviewQueue =>
+    Array.from({ length: cuantas }, (_, index) => ({
+      unitId: 'e1-grados',
+      index,
+      seenOn: dia,
+      hits: 0,
+    }));
+
+  it('no da más del tope diario, lo más viejo primero', () => {
+    const queue = [
+      ...muchas(15, HOY),
+      ...muchas(3, '2026-07-20').map((i) => ({ ...i, index: i.index + 100 })),
+    ];
+    const hoy = repasoDeHoy(queue, HOY);
+    expect(hoy).toHaveLength(REPASO_DIARIO);
+    expect(hoy.slice(0, 3).map((item) => item.index)).toEqual([100, 101, 102]);
+  });
+
+  it('descuenta lo ya acertado hoy', () => {
+    const queue = muchas(12);
+    const conTres = [0, 1, 2].reduce((q, index) => recordHit(q, 'e1-grados', index, HOY), queue);
+    expect(repasoDeHoy(conTres, HOY)).toHaveLength(REPASO_DIARIO - 3);
+  });
+
+  it('con el tope gastado no da nada, y acepta otro tope', () => {
+    const acertadas: ReviewQueue = muchas(12).map((item) => ({ ...item, hits: 1 }));
+    expect(repasoDeHoy([...acertadas, ...muchas(1, '2026-07-01')], HOY)).toEqual([]);
+    expect(repasoDeHoy(muchas(5), HOY, 2)).toHaveLength(2);
   });
 });

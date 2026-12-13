@@ -1,0 +1,56 @@
+# El servidor público: lo de `compose.yml` detrás de Caddy, con el 3000 cerrado.
+#
+#   docker compose -f compose.yml -f compose.produccion.yml up -d --build
+#   docker compose -f compose.yml -f compose.produccion.yml --profile '*' down
+#
+# Se suma a `compose.yml`, no lo sustituye: la base, las migraciones y la
+# aplicación son las mismas, y aquí solo cambia lo que hay delante. El `.env` de
+# este directorio es el `.env.produccion.example` rellenado; antes de levantar
+# nada, `pnpm listo .env --camino=docker`.
+#
+# **Nada de la aplicación se publica**: ni el 3000 ni el 5432. `!reset` borra los
+# `ports` de `compose.yml`, y Caddy llega a la aplicación por la red de compose,
+# como `app:3000`. Si el 3000 contestara desde fuera, cualquiera escribiría el
+# X-Forwarded-For que quisiera y TRUSTED_PROXY_HOPS dejaría de valer. `pnpm humo
+# https://tu-dominio` lo comprueba.
+#
+# Lo que esto no hace y el servidor necesita igual —cortafuegos, copias de
+# Postgres fuera de la máquina, actualizaciones del sistema— está en
+# docs/DESPLIEGUE.md, «Seguridad del servidor».
+
+services:
+  db:
+    ports: !reset []
+
+  app:
+    ports: !reset []
+    environment:
+      # Caddy delante, un salto. Si se pone una CDN delante de Caddy, 2.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      # El rótulo de versión de prueba; BETA=0 lo apaga.
+      BETA: ${BETA:-}
+
+  caddy:
+    # Versión exacta y huella, como las demás imágenes: Dependabot la sube.
+    image: caddy:2.11.7-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
+    restart: unless-stopped
+    ports:
+      # Lo único abierto a internet, y a propósito en todas las interfaces.
+      - '80:80'
+      - '443:443'
+      # HTTP/3 va por UDP.
+      - '443:443/udp'
+    environment:
+      DOMINIO: ${DOMINIO:?falta DOMINIO en .env, el nombre para el que se pide el certificado}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Los certificados. Sin guardarlos, cada arranque pide uno nuevo y Let's
+      # Encrypt corta a las cinco peticiones por semana.
+      - caddy-datos:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy-datos:
+  caddy-config:

@@ -105,7 +105,7 @@ export function IconoTonalidad() {
 }
 
 /**
- * Las dos clases de unidad: una se lee y la otra se toca.
+ * Las clases de unidad: una se lee, otra se escucha y otra se toca.
  *
  * Eran 📖 y 🎸, y estaban en dos sitios con el mismo significado. Aquí se
  * distinguen por la forma —una hoja abierta y un mástil con clavijas— y se tiñen
@@ -123,6 +123,22 @@ export function IconoTeoria() {
   );
 }
 
+/**
+ * La tercera clase: la que se escucha. Una oreja, que es lo que se reconoce por la
+ * forma; el triángulo de reproducir ya es «escúchalo» (`IconoSonar`) y en el camino
+ * se habría leído como «aquí suena algo» y no como «aquí se entrena el oído».
+ */
+export function IconoOido() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M5.5 8.5a6.5 6.5 0 1 1 13 0c0 5.5-5.5 6-5.5 10a3.5 3.5 0 1 1-7-.5" />
+        <path d="M14.5 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4" />
+      </g>
+    </Trazo>
+  );
+}
+
 export function IconoTocar() {
   return (
     <Trazo>
@@ -130,6 +146,46 @@ export function IconoTocar() {
         <path d="M9 3h6v3.5H9z" />
         <path d="M10 6.5v14M14 6.5v14" />
         <path d="M7 10h10M7 14h10M7 18h10" opacity="0.5" />
+      </g>
+    </Trazo>
+  );
+}
+
+/**
+ * Las unidades prácticas de Lenguaje Musical (adr/0169): leer un ritmo, escribir
+ * un dictado y leer notas deprisa. Cantar lleva el micro, que es con lo que se
+ * hace. Un metrónomo, un lápiz y una nota: lo que se coge para hacerlo, distinto
+ * de la hoja de la teoría y de la oreja del oído, que solo reconocen.
+ */
+export function IconoMetronomo() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M9.5 3.5h5L19 20.5H5z" />
+        <path d="M12 16l4.5-8.5" />
+        <path d="M7.5 16h9" opacity="0.5" />
+      </g>
+    </Trazo>
+  );
+}
+
+export function IconoLapiz() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M15.5 4.5l4 4L9 19l-5 1 1-5z" />
+        <path d="M13.5 6.5l4 4" />
+      </g>
+    </Trazo>
+  );
+}
+
+export function IconoNota() {
+  return (
+    <Trazo>
+      <g>
+        <ellipse cx="9" cy="17" rx="3.5" ry="2.5" transform="rotate(-20 9 17)" />
+        <path d="M12.3 16V4.5l5 2.5" />
       </g>
     </Trazo>
   );
@@ -166,6 +222,22 @@ export function IconoLlave() {
       <g>
         <circle cx="8" cy="12" r="3.5" />
         <path d="M11.5 12H21M18 12v3M15 12v2.5" />
+      </g>
+    </Trazo>
+  );
+}
+
+/**
+ * El repaso del curso, al final de cada curso del camino: un cofre, que es el hito
+ * de los caminos de este tipo y dice «aquí se junta todo lo de atrás» sin texto.
+ */
+export function IconoCofre() {
+  return (
+    <Trazo>
+      <g>
+        <path d="M4 10.5h16V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+        <path d="M4 10.5V8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2.5" />
+        <path d="M10.5 10.5v3h3v-3" />
       </g>
     </Trazo>
   );

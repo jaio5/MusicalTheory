@@ -25,8 +25,20 @@ desviación respecto a ella, que queda entre -50 y +50 cents. No hay caso en
 que el afinador diga «G muy alto» cuando lo que quiere decir es «G#».
 
 **Sobre los nombres**: se usa notación anglosajona (C, C#, D...) porque el
-cifrado de acordes es así en todo el repertorio de rock: `Am`, `G`, `F`. Para
-toda la interfaz se escribe así: C, D, E, no Do, Re, Mi.
+cifrado de acordes es así en todo el repertorio de rock: `Am`, `G`, `F`. El
+dominio escribe así, y la pantalla lo pasa a Do, Re, Mi si se elige
+([adr/0163](adr/0163-las-notas-se-nombran-como-elija-cada-uno.md)).
+
+**Sobre las octavas**: hay dos numeraciones y se llevan una. En la **científica**
+—la de los libros en inglés y MuseScore— el Do central es Do4 y el La de 440 Hz,
+La4; en la **de conservatorio** —la de los conservatorios españoles y de Ableton,
+Logic, Cubase y Pro Tools— son Do3 y La3. **Por dentro todo va en la científica**:
+el MIDI 69 es La4, `midiToOctave(60)` es 4 y una `NotaEscrita` lleva su octava
+científica. Lo que se lee pasa por `numeracion.ts`: `conOctava('A', 4,
+'conservatorio')` es `A3`, y un texto de lección escribe sus octavas en subíndice
+(`el Do central (C₄)`) para que `octavasEn` las ponga en la elegida. La de partida
+es la de conservatorio, y se pregunta en la bienvenida
+([adr/0177](adr/0177-la-octava-se-escribe-como-elija-quien-toca.md)).
 
 **Cada tonalidad decide si se escribe con sostenidos o con bemoles.** La regla
 es su posición en la rueda de quintas: de C a F# se van añadiendo sostenidos,
@@ -148,7 +160,8 @@ uso. El criterio es de rock, no de coral a cuatro voces. En la práctica:
 Además hay un catálogo de progresiones completas con nombre: el bucle de cuatro
 acordes (I–V–vi–IV), el rock and roll (I–IV–V), el giro mixolidio (I–bVII–IV),
 el blues de doce compases, el descenso menor (i–VII–VI–VII), la cadencia
-andaluza (i–VII–VI–V) y la plagal menor (i–iv–i–v).
+andaluza (i–VII–VI–V) y la plagal menor (i–iv–i–v). La andaluza acaba en V, así
+que su final es una semicadencia —frigia—, y en mayor se escribe vi–V–IV–V/vi.
 
 Cualquier grado se puede convertir en acorde concreto dentro de una tonalidad, y
 al revés: dado un acorde sonando se puede saber qué grado es, incluidos los
@@ -253,6 +266,14 @@ Cuando la mayor de origen es C no hay armadura que mande, y entonces decide la
 escala: si rebaja algún grado, se escribe con bemoles. Por eso el blues de A
 lleva Eb y no D#, que suena igual y no lo escribe nadie.
 
+Dos excepciones. **La menor melódica** sale de la mayor de su tónica, pero su
+tónica se nombra como la de la natural y la armónica: C# melódica y no Db, para
+que las tres menores sobre la misma tecla no lleven dos letras. **La de tonos**
+tiene seis notas para siete letras y una se salta: se escribe con un solo tipo de
+alteración, el de la tónica, sin saltar la letra que la sigue si hay otra manera
+—D# E# G A B C#, no D# F G A B C#— y con las menos alteraciones posibles. La
+escriben igual la unidad de tocarla y la lección (`spellWholeTone`).
+
 Suena a detalle y no lo es: leer «D#» donde esperas «Eb» te para un segundo, y
 un segundo mirando la pantalla es un compás perdido.
 
@@ -262,7 +283,10 @@ Las digitaciones no están copiadas de una tabla: se buscan. Para cada posición
 del mástil se prueban las combinaciones de trastes que dan las notas del acorde
 y se descartan las que no se pueden tocar. Las reglas:
 
-- Tienen que estar **todas** las notas del acorde.
+- Tienen que estar **todas** las notas del acorde, menos la quinta justa en una
+  cuatríada: es la primera que quita cualquier libro, porque no dice si el acorde
+  es mayor o menor ni qué séptima lleva. C7 `x32310` no lleva el Sol, y cuesta un
+  poco.
 - La cuerda más grave que suena lleva la **fundamental**. Las inversiones son
   música válida, pero no es lo que se busca al aprender un acorde.
 - La mano abarca **cuatro trastes**, contando solo lo que se pisa.
@@ -273,27 +297,73 @@ y se descartan las que no se pueden tocar. Las reglas:
   `133211`.
 - La cejilla solo cuenta **cuando hace falta**: D `xx0232` tiene dos cuerdas en
   el 2 y se coge con tres dedos sueltos.
-- Una cuerda muda en medio de dos que suenan resta: se puede, pero cuesta.
-- Dos dedos en el traste más bajo con cuerdas al aire entre ellos restan si
-  están lejos: cerca se ponen —A7 `x02020`—, separados la mano se tumba y apaga
-  las del medio. F `10321x` o Bm `x20402` se pueden escribir, y casi nadie las
-  coge.
 
-De las que sobreviven se ordenan por lo cómodas que son, y manda la posición: un
-acorde en primera posición con cuerdas al aire es el que se aprende y el que se
-usa, aunque más arriba haya diez formas más. Se devuelve **una por nombre**,
-porque si no las cuatro mejores son la misma forma con cuerdas quitadas; y por
-nombre y no por traste porque en el mismo traste caben dos manos: Bm sin cejilla
-`x2443x` y con ella `x24432`.
+De las que sobreviven, **primero va la de manual**, la que enseñaría un
+profesor. Son dos familias: **las formas al aire** de la primera posición —C, A,
+G, E, D y sus variantes, B7 `x21202`, C7 `x32310`—, y donde no las hay, **las
+cejillas en forma de E y de A**, la más baja de las dos: F `133211`, Bm `x24432`,
+C#m `x46654`. No hay tabla de excepciones; se cobra lo que tienen las formas
+raras que salían antes, como B `x21402`, C#m `x42120`, C7 `x35350` o Bm `x2443x`:
+
+- **Al aire** la mano no sale de la primera posición, así que no paga el traste
+  en el que pisa: G `320003` no está «más arriba» que C `x32010`. Fuera de ella
+  cada traste cuesta poco: la cejilla del 6 es tan de manual como la del 1, y
+  solo pierde frente a la misma forma más abajo.
+- Una **cuerda al aire con la mano fuera de la primera posición** estorba: C7
+  `x35350` mezcla una mano de mástil con una cuerda suelta.
+- **Las mudas cuestan**: en medio hay que apagarla con otro dedo, y por arriba,
+  rasgueando, suena si no se apaga. Las formas de manual suenan del bajo a la
+  primera cuerda; por eso Bm es `x24432` y no `x2443x`. Una quinta, no: se toca
+  con dos o tres cuerdas.
+- **La cejilla a medias** cuesta: la de manual va del bajo a la primera.
+- **Los dedos retorcidos** cuestan: una cuerda pisada dos trastes más arriba que
+  las de ambos lados hace cruzar un dedo sobre otro (B `x21402`, Bm `x20402`, F
+  `10321x`), y dos más abajo deja el índice en medio de una mano abierta (Cm
+  `x31013`). Con un traste de diferencia no: D `xx0232` y G `320003` se cogen así.
+- **El barro en el grave**: dos notas graves demasiado juntas no se distinguen.
+  Se mide con la tabla de límites graves de los tratados de arreglos —una
+  tercera mayor no baja del Si♭ 2— y cuenta cuántos semitones se pasa: Esus4
+  `002200`, con la cuarta pegada al Mi grave, pierde frente a `022200`; G `320003`
+  se pasa tres y sigue siendo la G de todos.
+- **Doblar el color** —lo que no es la fundamental ni la quinta— resta un poco:
+  Bbsus4 `x13341` antes que `x11341`, que dobla la cuarta.
+- Restan también el estiramiento y, un poco, la cejilla.
+
+Se devuelve **una por nombre**, porque si no las cuatro mejores son la misma
+forma con cuerdas quitadas; y por nombre y no por traste porque en el mismo
+traste caben dos manos: Bm con cejilla `x24432` y sin ella `xxx432`. Una forma
+concreta se puede valorar suelta con `valorarForma`.
 
 El nombre dice cómo se coge. **«Al aire»** es lo que suena con cuerdas sueltas
-dentro de la primera posición de la mano —sin pasar del cuarto traste—: G
-`320003`, C `x32010`, Em `022000`. Lo demás es «3.ª posición», con «con cejilla»
-si la lleva. Una forma se escribe pegada, `x32010`, mientras todos los trastes
-son de una cifra; con uno de dos se separa, `x-8-7-10-10-8`, porque pegada no se
-sabe dónde acaba cada uno.
+sin pasar del **tercer traste**, que es donde viven todas las formas al aire de
+manual: G `320003`, C `x32010`, Em `022000`. Con el cuarto se colaban B `x21402` y
+C#m `x42120`, el meñique estirado con una cuerda suelta. Lo demás es «3.ª
+posición», con «con cejilla» si la lleva. Una forma se escribe pegada, `x32010`,
+mientras todos los trastes son de una cifra; con uno de dos se separa,
+`x-8-7-10-10-8`, porque pegada no se sabe dónde acaba cada uno.
+
+Una prueba lleva la primera forma de manual de las mayores, menores, 7, maj7, m7,
+sus4 y sus2 en todas las fundamentales, escrita a mano; donde dos son igual de
+de manual (Eb `x68886` o `xx1343`) acepta las dos.
 
 Como se buscan y no se copian, funciona igual con un `7#9` que con un `Am`.
+
+### Con capo
+
+Con el capo de la canción puesto, **las formas se cuentan desde el capo**, que
+es para lo que se pone: la D con el capo en el 2 se enseña como la forma de C,
+`x32010`, y su 0 es la cuerda que suena sobre el capo. Por dentro no hay reglas
+nuevas: se busca el mismo acorde en la guitarra que deja el capo —cada cuerda
+`k` semitonos más aguda y `k` trastes menos de mástil (`sobreElCapo`)—, así que
+el bajo, las cuerdas al aire y el barro en el grave se cuentan con lo que suena.
+
+El cifrado sigue siendo **el que suena**, D, que es el que se canta con los
+demás; la forma va al lado, «D (C)» en la tablatura de las ideas y «Am se coge
+con la forma de Gm» encima de las formas del acorde elegido. Se nombra en la
+tonalidad que queda debajo del capo (`alteracionBajoElCapo`): D mayor con capo
+en el 2 se toca con las formas de C mayor. La partitura escribe lo que suena, y
+ahí el capo no cambia nada. El capo no sale del navegador: las ideas llegan en
+grados y se digitan aquí.
 
 ## A dónde ir desde un acorde
 
@@ -309,6 +379,10 @@ Las notas compartidas cuentan **en proporción**, no en número: compartir dos d
 cuatro no es más terreno común que compartir una de tres. Contarlas a secas
 premiaría a los acordes grandes solo por tener más papeletas.
 
+**La sexta añadida se escribe `add6`, no `6`.** `Cadd6` es el do con un la; en el
+cifrado del conservatorio `C6` es el do en primera inversión, y la sexta añadida se
+leía como otro acorde (`suggestions.ts`).
+
 ## Qué papel hace cada acorde (`harmonic-function.ts`)
 
 Un grado no es solo un sitio en la escala: es un papel. Tres papeles y uno de
@@ -318,8 +392,8 @@ paso.
   el iii y el vi.
 - **Subdominante (S)** — la salida. Se ha ido de casa y todavía no hay tensión.
   El ii y el IV.
-- **Dominante (D)** — tensión. Lleva el tritono dentro y pide resolver. El V y
-  el vii°.
+- **Dominante (D)** — tensión. Pide resolver. El V y el vii°; el tritono lo pone la
+  séptima (G7), no la tríada.
 - **De paso (→)** — ni reposa ni resuelve. Es el disminuido cromático que une
   dos acordes por el semitono más cercano.
 
@@ -333,6 +407,20 @@ La séptima menor de VII en modo menor es la única discutible. No tiene sensibl
 así que no aprieta como un V de manual; pero en el idioma modal —el de quien coge
 una guitarra eléctrica— va a i constantemente y hace de cadencia. Se marca como
 dominante y el texto avisa de que llega sin sensible, que es lo que la distingue.
+
+En la natural, **el `v` y el `VII` son dominantes sin sensible**: no son los de la
+armónica, pero tienen papel, y antes quedaban sin nombrar mientras el `VII` salía de
+opción en las preguntas. Se aprendía un acorde de la tonalidad sin saber qué hace.
+
+### Las dominantes secundarias dependen del modo
+
+Cuál es la nota que se altera **no es siempre la sensible**, y el porqué que se le
+enseña a quien pregunta lo calcula el dominio y no lo da por sabido
+(`dominanteSecundaria`, con `alteradas`: las notas del acorde que no están en la
+escala, comparadas por su letra). La regla de bolsillo —«lo alterado es la sensible»—
+falla en tres sitios: el `V/IV` de mayor y el `V/VI` de menor alteran la séptima, y el
+`V/V` de menor (B7 en La menor) altera dos, la sensible y la quinta que la escala da
+disminuida.
 
 ### En qué orden se enseñan
 
@@ -366,18 +454,111 @@ curso usa solo lo explicado antes. Es el motivo de que el Elemental empiece por 
 notas y no por los grados: no se puede hablar del quinto grado sin saber qué es una
 escala.
 
-- **Elemental, Lenguaje Musical.** 1º: notas, claves y ritmo. 2º: la escala mayor,
-  los intervalos, el dictado de intervalos y la pentatónica mayor. 3º: armaduras y
-  círculo de quintas, escalas menores, la menor natural, la pentatónica menor y el
-  blues. 4º: las especies de tríada, los grados, y la teoría de pentatónicas y blues.
-- **Profesional, Armonía.** 1º: funciones y cadencias. 2º: inversiones y enlace de
-  acordes. 3º: especies de séptima y la séptima de dominante, con su cifrado
-  (7, 6/5, +6, +4). 4º: dominantes secundarias, modulación e intercambio modal. 5º:
-  napolitana y sextas aumentadas, y sustituciones. 6º: los siete modos.
+Son **122 unidades en los mismos diez cursos** —60 de teoría, 19 de oído, 19 de
+tocar (14 escalas y 5 arpegios) y 24 prácticas— y una regla de orden: **la teoría
+antes que su práctica, y cada concepto detrás de lo que necesita**
+([adr/0128](./adr/0128-el-temario-crece-sin-cursos-nuevos-y-la-teoria-va-antes.md)).
+
+- **Elemental, Lenguaje Musical** (61 unidades). 1º, doce: notas, la escala mayor
+  y tocarla, claves, figuras y compás, síncopa y anacrusa, dinámica y
+  articulación, el dictado rítmico, y las cuatro prácticas. 2º, doce: intervalos,
+  su oído, el dictado melódico, tresillo y compás compuesto, la síncopa de oído,
+  motivo y frase, periodo y forma de canción, las armaduras con el círculo de
+  quintas, y las cuatro prácticas. El compás compuesto y el tresillo son de 2.º
+  como en la programación de Elda
+  ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)),
+  y el compás de 1.º (`e1-ritmo`) pregunta solo los simples: el 6/8 se pregunta en
+  2.º, en el compuesto. 3º, dieciocho: las tres menores (la natural, la armónica y
+  la melódica, tocadas) y la dórica al final de su lección, como un modo, los intervalos aumentados y disminuidos, la cromática y la
+  de tonos, la teoría de pentatónicas y blues y su práctica —con el blues mayor—,
+  qué escala ha sonado, las formas clásicas, las siete claves y las cuatro
+  prácticas. 4º, diecinueve: las especies de tríada, los grados y su cifrado, el
+  oído de ambos, el I, el IV y el V arpegiados, la relativa y la vecina de oído, el
+  cifrado americano, los esquemas del pop y su oído, armonizar una melodía,
+  transporte y cejilla, el CAGED, la amalgama y los cambios de compás, los grupos
+  artificiales, las enarmonías y las cuatro prácticas.
+- **Profesional** (61 unidades), repartido como el decreto valenciano 158/2007
+  ([adr/0160](./adr/0160-cada-unidad-dice-su-asignatura-y-el-profesional-sigue-al-decreto.md)).
+  **Lenguaje Musical** en 1.º, once: las cadencias y su oído, los modos y su oído,
+  el dórico y el frigio tocados, los ornamentos y las cuatro prácticas; y en 2.º,
+  diez: el mixolidio, el lidio y el locrio tocados, los modos enteros de oído, la
+  escala de tonos, las claves que faltan (do en 1.ª y 2.ª, fa en 3.ª) con el
+  transporte escrito, por cambio de clave y de los instrumentos transpositores, y
+  las cuatro prácticas. Los ornamentos y el transporte van donde los pone Elda
+  ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)).
+  **Armonía** en 3.º, catorce: funciones y su oído, el modo menor con la andaluza, inversiones (oído y arpegio),
+  enlace, notas extrañas, pedal, las especies de séptima y la séptima de dominante
+  (7, 6/5, +6, +4), su oído, el de las especies y su arpegio; y en 4.º, trece: las
+  cuatríadas de la tonalidad con el ii–V–I, las quintas, dominantes secundarias
+  (con oído y arpegio), modulación, intercambio modal con su oído, la plagal del
+  rock, la napolitana, los disminuidos y la modulación cromática. **Análisis** en
+  5.º, ocho: analizar una canción, las texturas, variaciones con rondó y lied y la
+  forma sonata, con los intervalos compuestos, las tensiones y las sustituciones de
+  Guitarra; y en 6.º, cinco: el análisis armónico de un coral y los estilos, y de
+  Guitarra, rearmonizar, la escala de cada acorde y el jazz.
+
+**Cada unidad dice su asignatura** (`asignatura`: Lenguaje Musical, Armonía,
+Análisis o Guitarra) y, en Lenguaje Musical, su **destreza** (ritmo, entonación,
+audición o teoría), que son las cuatro partes de la prueba de acceso. Lo que se toca
+y lo de música moderna —pentatónicas, cifrado americano, CAGED, tensiones, jazz— es
+Guitarra. **Cada curso de Lenguaje tiene las cuatro destrezas**
+([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)):
+
+| Curso          | Ritmo                                                                | Entonación                          | Audición                                         | Teoría |
+| -------------- | -------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------ | ------ |
+| 1º Elemental   | 4: figuras, síncopa, leer un ritmo, leer en sol y en fa              | 1: cantar en Do mayor               | 2: dictado rítmico, dictado escrito              | 4      |
+| 2º Elemental   | 3: compuesto; leer síncopa, tresillo y 6/8; leer con dos adicionales | 1: cantar en Do, Sol y Fa           | 4: intervalos, melodía, síncopa, dictado escrito | 4      |
+| 3º Elemental   | 2: leer hasta el 12/8; leer en do en tercera                         | 1: cantar hasta dos alteraciones    | 2: escalas, dictado escrito                      | 5      |
+| 4º Elemental   | 2: leer tres compases; leer en las cuatro claves                     | 1: cantar hasta cuatro alteraciones | 4: especies, grados, relativa, dictado escrito   | 6      |
+| 1º Profesional | 2: leer a 92; cuatro claves, tres adicionales                        | 1: cantar hasta cinco alteraciones  | 3: cadencias, modos, dictado escrito             | 3      |
+| 2º Profesional | 2: cuatro compases a 100; dieciséis notas                            | 1: cantar en todas                  | 2: modos enteros, dictado escrito                | 1      |
+
+**Las unidades prácticas** (`kind: 'practica'`) leen un ritmo pulsando, cantan una
+melodía, escriben el dictado melódico o leen notas deprisa, con los pasos de
+[adr/0168](./adr/0168-lo-practico-se-pulsa-se-canta-y-se-escribe.md). **La
+dificultad y la tonalidad las pone su curso** (`NIVELES_PRACTICOS`, en
+`ejercicios/practica-del-curso.ts`, sacado de la programación de Elda): de la negra
+a 60 en 2/4 a cuatro compases a 100 con 12/8; de Do mayor a las veinticuatro
+tonalidades; de sol y fa con tres segundos por nota a las cuatro claves con segundo
+y medio. Leer notas cuenta como ritmo, porque en la prueba las claves se leen en la
+lectura rítmica. No van a la cola del repaso: sus pasos no salen de preguntas
+guardadas.
 
 Las pentatónicas y el blues no son de conservatorio, pero esto es para tocar, así
 que van donde ya se tiene la teoría que las explica
-([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md)).
+([adr/0096](./adr/0096-el-temario-sigue-al-conservatorio.md)). Y la menor armónica
+se toca en 3º del Elemental, junto a las menores, y por eso es gratis
+([adr/0129](./adr/0129-la-escala-armonica-se-toca-en-el-elemental-y-es-gratis.md)).
+
+### Lo que el dominio sabe hacer sonar y tocar
+
+- **Oído** (`ear.ts`): diecinueve clases, una unidad cada una —intervalos, cualidad,
+  grado, función, círculo, cadencia, séptimas, préstamos, sustituciones, modos y,
+  nuevas, **inversiones**, **especies de séptima**, **dominantes secundarias**,
+  **esquemas de progresión** y **dictado melódico**—, de cinco a seis ejercicios cada
+  una. Un paso es un grado, un acorde con especie o, para las inversiones, una
+  `EarInversion` (grado y nota del bajo): va como tipo aparte porque una inversión
+  no lleva especie y el campo de `EarChord` habría quedado vacío en todo lo demás.
+  Los ejercicios que se refuerzan se **añaden al final** para no mover el sitio de
+  lo que alguien ya falló. Lo fallado de oído vuelve a sonar en el repaso
+  ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
+- **El ritmo y las escalas enteras se oyen**
+  ([adr/0134](./adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)). Un paso
+  `EarRitmo` es una lista de celdas con nombre (`CELDAS`), y cada celda da a la vez
+  el texto de la opción y los golpes que suenan. Antes del ritmo suena un compás
+  solo de pulso, que es la tónica dos octavas arriba; en 6/8 se pulsa a la negra con
+  puntillo. En un ritmo la negra dura 1,5 pulsos del reproductor para que el
+  tresillo no se monte con el mínimo de `scheduleEvents`. Las opciones se distinguen
+  por dónde caen los ataques y no solo por la duración. Un paso `EarEscala` suena
+  entera; la melódica nunca se pregunta bajando, y en los modos las opciones malas
+  comparten la tercera con la buena, así que el lidio y el mixolidio tienen tres.
+- **Tocar** (`scales.ts`, `arpegios.ts`): catorce escalas tocadas —las mayores y
+  menores, las pentatónicas y el blues (con el mayor), los cinco modos, la de tonos—
+  y cinco **arpegios** de los acordes de la tonalidad, escritos en grados y con su
+  modo para que el V/V de Do sea D7 con F#
+  ([adr/0130](./adr/0130-tocar-arpegios-para-tocar-acordes-sin-croma.md)). Un
+  arpegio es notas sueltas, que el motor monofónico oye; el acorde plaqueado
+  no se pide porque el croma falla con una guitarra de verdad.
 
 **Las cadencias llevan nombre español.** Perfecta (V–I), imperfecta, plagal
 (IV–I), **semicadencia** (termina en V) y rota (V–VI). La que otros llaman
@@ -392,12 +573,113 @@ la letra F con dos sonidos distintos. El mismo módulo nombra intervalos con ese
 criterio: do–mi es una tercera mayor, pero do–fa bemol es una cuarta disminuida, aunque
 suene igual.
 
+### El pentagrama dibujado
+
+Una pregunta de `Exercise` puede llevar un `pentagrama` (clave, notas y armadura),
+que calcula `core/music/pentagrama.ts` y pinta `ui/Pentagrama.tsx`. La nota es letra,
+alteración y octava, como en `spelling.ts`, y su `aria-label` no dice cuál es: diría
+la respuesta. Hay cuatro, al final de sus lecciones: la nota en clave de sol con
+hasta dos líneas adicionales, la nota en clave de fa, un intervalo y la armadura en
+clave de fa para preguntar la relativa. Van aparte del tope de preguntas de palabras,
+con un máximo de dos por lección
+([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)). Se lee en
+cuatro claves: sol, fa y las dos de do, en tercera y en cuarta, que ponen el Do
+central en su línea; en do en cuarta los sostenidos de la armadura empiezan abajo,
+en la segunda línea ([adr/0168](./adr/0168-lo-practico-se-pulsa-se-canta-y-se-escribe.md)).
+
+### Tres lecciones por unidad (`ejercicios/`)
+
+Cada unidad se parte en **Aprende, Practica y Úsalo**, listas de pasos: una tarjeta
+con una idea o un ejercicio de uno de catorce tipos (elegir, leer en el pentagrama,
+verdadero o falso, ordenar, emparejar, escuchar y elegir, dictado rítmico
+construido, marcar en el mástil, tocar y cantar, y los cuatro prácticos: leer un
+ritmo pulsando, cantar una melodía leída, escribir el dictado melódico en el
+pentagrama y leer notas deprisa). Un golpe pulsado vale **a tiempo** si cae a
+menos del 11 % del pulso, entre 60 y 120 ms (±82 ms con la negra a 80), y el
+ritmo vale con todos los golpes, ninguno de más y uno de cada cuatro un poco fuera
+como mucho ([adr/0168](./adr/0168-lo-practico-se-pulsa-se-canta-y-se-escribe.md)). Salen de lo que ya hay —los
+`points` y las preguntas, el oído, la escala— y un paso que sale de una pregunta
+guarda su unidad y su posición, la llave de la cola de repaso. Lo fallado vuelve al
+final de la lección hasta acertarlo
+([adr/0161](./adr/0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md)). La cola
+espera 1, 3, 7, 16 y 35 días tras cada acierto, con un tope de diez al día, y la
+práctica del día se construye gratis con lo hecho
+([adr/0162](./adr/0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md)).
+Las notas se escriben con letra en el dominio y se pintan en Do-Re-Mi o C-D-E, como
+elija cada uno (`notacion.ts`,
+[adr/0163](./adr/0163-las-notas-se-nombran-como-elija-cada-uno.md)).
+
 ### Cada unidad se presenta
 
-Toda unidad lleva un `resumen` y la lista de `contenidos` que va a tocar. La
-pantalla la recorre en tres momentos —presentación, teoría y prueba— y lo
-prometido es lo que se explica y se pregunta. Ninguna lección sirve a dos
-unidades.
+Toda unidad lleva un `resumen` y la lista de `contenidos` que va a tocar. En las
+de oído y de tocar son las tarjetas de su primera lección, Aprende, entre los
+primeros pasos; en las de teoría lo son sus `points`. Lo prometido es lo que se
+explica y se pregunta. Ninguna lección sirve a dos unidades.
+
+## La banda (`banda.ts`)
+
+Debajo de la canción puede tocar una banda de tres pistas: **batería, bajo y
+acompañamiento**, que se apagan por separado
+([adr/0170](./adr/0170-una-banda-toca-debajo-de-la-cancion.md)). La decide el
+dominio por reglas, no un modelo: cada uno de los doce estilos tiene **un patrón de
+un compás** para cada pista, y el estilo es el de la canción. La batería se escribe
+en dieciséis casillas por golpe (`X` fuerte, `x` normal, `o` suave); sus golpes son
+los de la percusión general MIDI.
+
+- **El bajo toca el acorde que suena en ese golpe.** El patrón dice qué nota —la
+  fundamental, la tercera, la quinta, la sexta, la séptima, la octava o la de
+  llegada— y el acorde dice cuál es. Donde el acorde cambia, el bajo y el
+  acompañamiento se callan para no arrastrar el anterior; y si un acorde entra donde
+  el patrón calla, el bajo toca su fundamental al entrar.
+- **Cada parte entra con un platillo** y **un redoble lleva a la siguiente**.
+- **Blues y jazz van con swing**: la corchea de detrás del pulso se retrasa hasta
+  sonar a tresillo, como se toca de verdad.
+- **El vals sale solo de la métrica.** Los compases de tres y de seis toman los
+  pulsos uno, dos y cuatro del patrón de cuatro; uno de cinco usa el de cuatro tal
+  cual.
+- **Suena a caja de ritmos, no a banda grabada**: un patrón por estilo y ninguna
+  variación fuera del redoble. Los patrones no se han escuchado con oídos ajenos
+  ([ROADMAP](./ROADMAP.md)).
+
+## La tablatura del punteo (`tablatura-del-punteo.ts`)
+
+Una nota suelta sale en varios sitios del mástil: el Mi de la primera al aire es
+también el 5 de la segunda, el 9 de la tercera y el 14 de la cuarta. Escribirla en
+el que toca es lo que separa una tablatura que se lee con la guitarra en las manos
+de una lista de números ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)).
+
+- **Se busca la mano, no la nota.** Por programación dinámica sobre la cuerda, el
+  traste y la posición de la mano, con una ventana de cuatro trastes. Una nota
+  pisada obliga a la mano; una al aire no, y la mano se queda donde estaba.
+- **Lo que cuesta** (`CAMBIO_DE_POSICION`, `SALTO`, `PISAR`, `POR_TRASTE` y
+  compañía): cambiar de posición pesa un precio fijo —tres— más medio por traste;
+  pisar, un cuarto, y al aire nada; subir, dos centésimas por traste y medio
+  pasado el doce; saltarse una cuerda, tres décimas; una cuerda al aire con la
+  mano arriba, lo que un cambio de posición. Lo que manda es el precio fijo: una
+  caja de pentatónica se toca entera en la séptima y no reptando por una cuerda.
+  La primera posición gana cuando la melodía cabe en ella, porque allí están las
+  cuerdas al aire.
+- **Veintidós trastes**. Lo que no cabe se devuelve aparte (`fuera`).
+- **La cuerda pedida es un ancla**: si quien toca eligió dónde, la búsqueda lo
+  respeta y coloca el resto alrededor.
+- **Con capo**, la cuerda al aire suena `k` semitonos más aguda y los trastes se
+  cuentan desde el capo, que es como se escriben las tablaturas con capo. El tope
+  es el 9 (`MAX_CAPO`). Los acordes tienen su propio «Con capo», más arriba.
+- **El rango del punteo llega al Mi2**, la sexta al aire; por arriba, el aire de
+  la partitura llega al Re6.
+- **La descarga** (`tabEnTexto`) es un `.txt` con título, tonalidad, tempo y capo;
+  el ritmo se lee solo por el espaciado, sin figuras.
+- **Sin punteo, la tab lleva los acordes** (`digitarLosBloques`): una columna de
+  trastes por acorde, con la forma que elige `digitarAcordes`, que prefiere formas
+  cercanas entre sí. Es la forma más probable, no la que se tocó: el motor oye las
+  notas, no los dedos ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)).
+  Con el capo en el 9 algunos acordes no tienen forma: van con un «?» y se dice.
+
+**Lo que acierta**, medido a ciegas con un segundo corpus de 45 fragmentos y 578
+notas que no se usó para ajustar: **el 83,2 %** de las notas, 100 % en primera
+posición, graves y con capo; 88,3 % en las altas; 58 % en los arpegios; 36 % en los
+cambios de posición, casi todo digitaciones alternativas válidas (prefiere una
+posición a deslizar). Ver [MEDIR](./MEDIR.md#5-la-tablatura-del-punteo-contra-un-corpus-a-ciegas).
 
 ## El glosario del profesor (`glossary.ts`)
 
@@ -416,7 +698,8 @@ sale de `keySignature`, la relativa del círculo, las sustituciones de
 no E Ab B D, y la menor armónica de D# lleva un C## porque cada grado ocupa su
 letra. Lo escribe `spelling.ts`, y de ahí sale todo lo que se lee al aprender: las
 lecciones, el oído, las unidades de tocar —cada nota de la escala que se toca, la
-de blues incluida, con `spellScaleOf`— y el glosario, que cifra cada acorde con la
+de blues incluida, con `spellScaleOf`, y cada nota de los arpegios, con `spellAt` en
+`arpegios.ts`— y el glosario, que cifra cada acorde con la
 letra de su grado y la especie de `resolveDegree`. Así, en Fa# mayor la unidad, la
 lección y el profesor dicen lo mismo: el vii° es `E#dim`, con sus notas E# G# B, y
 lo prestado de Db mayor es `Fb`, `Bbb` y `Cb`. Dos excepciones decididas, cada una
@@ -426,9 +709,20 @@ cifra por la nota a un tritono de la dominante, con bemol —D7 y no Ebb7 en Db�
 el validador lee esos cifrados por su altura, así que `E#dim` y `Fdim` le valen
 igual.
 
-Lo que **no** escribe por letras es componer: `noteName` tiene doce nombres por
-alteración y `resolveDegree` cifra con ellos, así que en el lienzo el vii° de Fa#
-mayor sigue saliendo `Fdim`. Suena igual, y cambiarlo es otro tema.
+**La escala que se oye se escribe sobre la tónica enarmónica cuando la suya
+pediría doble alteración** (`escalaEscrita`): el Db menor se escribe como C# menor.
+Las menores de la propia tonalidad menor conservan su sensible doble, porque es la
+grafía de esa tonalidad: F## en Sol# menor armónica. Y **la octava se numera por la
+letra** (`octavaEscrita`): B#2 y Cb4, no la octava del sonido, que enseñaba «B#3»
+donde pedía B#2.
+
+En componer, el mástil y las notas de la escala también van por letras:
+`scaleNoteNames(tónica, escala, modo)` da una letra por grado, así que la menor
+armónica de La enseña G# y no Ab
+([adr/0132](adr/0132-una-letra-por-grado-en-el-mastil-y-en-las-cuatriadas-de-oido.md)). Lo único que
+**no** escribe por letras son los cifrados del lienzo: `noteName` tiene doce nombres
+por alteración y `resolveDegree` cifra con ellos, así que allí el vii° de Fa# mayor
+sigue saliendo `Fdim`. Suena igual, y cambiarlo es otro tema.
 
 Tres cosas que el resto del dominio no tenía y aquí se calculan: **el lidio y el
 locrio**, como la mayor empezando en su cuarto y su séptimo grado —los otros modos
@@ -440,7 +734,7 @@ Y sirve también para comprobar: las cadencias y la relativa llevan una firma qu
 puede leer en un texto, y una respuesta del profesor que las nombra sin escribir
 sus acordes, o escribiendo los de otra, no llega a la pantalla.
 
-## Cuándo una salida encaja (`encaje.ts`, `paths.ts`)
+## Cuándo una salida encaja (`salidas/juez/encaje.ts`, `salidas/menu.ts`)
 
 Que una salida sea **correcta** —no rompe ninguna regla— no es que **suene bien**.
 El juez de encaje puntúa de 0 a 100 con once criterios: sintaxis (que los acordes
@@ -513,6 +807,69 @@ funk no se juzgue como un blues ni una andaluza como nada
 seguridad, y los corpus que lo medían se han usado para ajustar
 ([adr/0097](./adr/0097-las-salidas-se-juzgan-por-lo-que-encajan.md)).
 
+## Lo que te dice «Lo que has hecho» (`lo-que-hiciste.ts`)
+
+Al acabar una toma, la aplicación dice de cero a tres cosas sobre la canción, con
+palabras de quien no sabe música. No las inventa nadie en el momento: es una lista
+cerrada, y cada frase tiene una regla que la sostiene
+([adr/0192](./adr/0192-la-toma-te-dice-que-hiciste.md)). Lo que dice y por qué:
+
+- **Casa.** La casa es la tónica: el acorde del I (o del i en menor), donde la frase
+  suena terminada. Si acabas en ella, «suena terminado». Se dice «empiezas y acabas»
+  solo cuando también empiezas ahí.
+- **Queda abierto.** Acabar en V o en vii° es acabar en una **semicadencia**: la
+  dominante con **sensible** —la nota a un semitono de la tónica— empuja a volver a
+  casa, y quedarse ahí suena a pregunta. Solo se dice «pide volver» con sensible.
+- **En el aire.** El `v` y el `VII` de la menor natural, y el bVII, son dominantes
+  **sin sensible**: no terminan ni empujan. Se dice que no suena terminado pero
+  tampoco empuja, y no «pide volver».
+- **Casi en casa.** Acabar en vi (o iii) no es «fuera de casa»: comparten dos notas
+  con la tónica y hacen su papel. Es la **relativa como sustituto** de la tónica
+  (ver arriba, «Qué papel hace cada acorde»).
+- **De G a C.** V o vii° seguido de la casa es la **cadencia V–I**, y es lo único
+  de lo que se dice «el paso que más cierra».
+- **Tres papeles.** Si hay reposo (I o vi), algo que se aleja (subdominante) y
+  tensión (V o vii°), están los tres papeles de la armonía tonal. El reposo no es
+  el iii, y la tensión no es la subdominante.
+- **Vaivén y de la tonalidad.** Dos acordes que van y vienen ya son canción; y si
+  todos los acordes son de la tonalidad, «encajan entre sí».
+
+Cada frase enlaza a la unidad que la explica (las cadencias, las funciones, los
+grados), una vez y en otra pestaña. **Lo revisó el agente teórico**: la primera
+versión decía «pide volver» de acordes sin sensible y «fuera de casa» del vi, y
+salían falsas. **No está medido con personas** si se entiende.
+
+### Cómo se deduce la tonalidad de una toma
+
+Quien toca por primera vez no elige tonalidad: sale de lo tocado
+([adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)). Manda
+la fijada, si la hay; si no, con acordes, las tonalidades en las que caben todos y
+entre ellas la que explica el primero, el último y lo que más suena; con un punteo,
+el histograma de notas. Si los acordes no deciden, no hay tonalidad y se dice, y
+solo se fija si la toma ha escrito algo. Un músico puede discutirla: con
+C, G, Am y F en bucle que empieza y acaba en Am salió **A menor**, que es la
+lectura de la relativa y es defendible. Por eso se dice y se puede cambiar. De
+cómo la lee el motor, [AUDIO-PITCH.md](./AUDIO-PITCH.md).
+
+## Lo que la teoría propone cambiar (`propuestas-de-teoria.ts`)
+
+Sobre **lo oído**, nunca sobre lo escrito a mano, dos reglas cerradas
+([adr/0194](./adr/0194-la-teoria-propone-en-verde.md)):
+
+- **Una nota que roza el acorde**: no es de la tonalidad ni del acorde, dura un
+  pulso o más y está a un semitono de una nota del acorde. Se propone esa. No sobre
+  un acorde de fuera de la tonalidad, ni si la siguiente la resuelve justo después.
+  Se escribe por a dónde va: la que sube con sostenido, la que baja con bemol.
+- **Un acorde de fuera que el motor casi leyó como uno de dentro**: no es dudoso y
+  entre sus alternativas hay uno de la tonalidad. No si el de al lado lo explica:
+  la dominante secundaria antes de su destino, el napolitano antes del V, el iv del
+  mayor junto al IV o al I.
+
+«De la tonalidad» es la escala mayor, o la menor natural con su sensible. Las
+frases dicen qué puede ser lo oído si se buscaba —una nota de blues, una
+apoyatura, una dominante secundaria, el napolitano, un prestado del menor— porque
+«Dejarlo» vale tanto como cambiarlo.
+
 ## Lo que este dominio todavía no hace
 
 - Tensiones por encima de la séptima: novenas, oncenas, trecenas.
@@ -537,3 +894,7 @@ seguridad, y los corpus que lo medían se han usado para ajustar
   unidad de teoría, dictado de oído (`interval`) y `spelling.ts` sabe nombrarlos,
   pero ni `suggestions.ts` ni la detección razonan con ellos: siguen pensando en
   grados y en acordes.
+- **La tablatura del punteo no digita arpegios ni desliza.** Un acorde arpegiado
+  puede repetir cuerda, una nota puede ir a una posición más lejos de lo que haría
+  un guitarrista que se desliza por la cuerda, y solo conoce la afinación estándar:
+  Drop D y las demás pedirían bajar del Mi2 ([ROADMAP](./ROADMAP.md)).

@@ -27,18 +27,22 @@ beforeEach(() => {
   localStorage.clear();
   // Desde tocando, que es el que tiene las tres clases de área —abierta, plegada
   // y la rueda—; por dónde se entra lo dice su propio test.
-  useBancoStore.setState({ espacio: 'tocando', repartos: REPARTOS_DE_FABRICA });
+  useBancoStore.setState({
+    espacio: 'tocando',
+    repartos: REPARTOS_DE_FABRICA,
+    areaEnElMovil: 'arreglo',
+  });
 });
 
 /**
- * **Se entra por escribir, con solo la canción abierta.** Se entraba por tocar,
- * y lo que se apuntaba lo decidía el reconocedor de acordes, que con una guitarra
- * de verdad duda: la primera canción de alguien no puede empezar por un acorde
- * que no tocó (adr/0109).
+ * **Se entra tocando, con solo la toma a la vista.** Se entraba por escribir
+ * (adr/0109), que pide saber qué es una tonalidad; quien no sabe música se
+ * quedaba en la puerta. Lo que el reconocedor no pille se corrige después
+ * (adr/0190).
  */
-it('se entra por escribir, con solo la canción abierta', () => {
-  expect(DEFAULT_BANCO.espacio).toBe('escribir');
-  expect(DEFAULT_BANCO.repartos.escribir.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
+it('se entra tocando, con solo la toma abierta', () => {
+  expect(DEFAULT_BANCO.espacio).toBe('tocando');
+  expect(DEFAULT_BANCO.repartos.tocando.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
 });
 
 describe('mover un area', () => {
@@ -63,24 +67,59 @@ describe('mover un area', () => {
 });
 
 /**
- * Arrastrando un divisor se mueve en memoria y no se guarda: guardar es leer y
- * escribir las preferencias enteras, y un arrastre son sesenta movimientos por
- * segundo. Lo que se guarda es lo del final, con `mover`.
+ * En un teléfono se ve un área cada vez, y no se guarda cuál: es por dónde ibas.
  */
-describe('arrastrar un area', () => {
-  it('cambia el reparto sin guardarlo', () => {
-    const guardado = loadPreferences().banco.repartos.tocando.izquierda;
+describe('el area del telefono', () => {
+  it('se elige, y no se recuerda', () => {
+    acciones().verEnElMovil('acorde');
 
-    acciones().arrastrar('izquierda', 26);
-
-    expect(selectReparto(useBancoStore.getState()).izquierda).toBe(26);
-    expect(loadPreferences().banco.repartos.tocando.izquierda).toBe(guardado);
+    expect(useBancoStore.getState().areaEnElMovil).toBe('acorde');
+    expect(JSON.stringify(loadPreferences())).not.toContain('acorde');
   });
 
-  it('y tampoco se sale de los topes', () => {
-    acciones().arrastrar('izquierda', 9000);
+  it('pulsar un espacio vuelve al arreglo: los espacios son sus pestañas', () => {
+    acciones().verEnElMovil('camino');
+    acciones().espacio('ensayar');
 
-    expect(selectReparto(useBancoStore.getState()).izquierda).toBe(TOPES_DEL_BANCO.izquierda.max);
+    expect(useBancoStore.getState().areaEnElMovil).toBe('arreglo');
+  });
+});
+
+/**
+ * Ideas sin plan lleva a su versión gratis, «A dónde ir», **en Escribir**: Ideas
+ * no tiene áreas (adr/0153). Se despliega, se ve en el teléfono y el área de abajo
+ * se cierra para dejarle su alto.
+ */
+describe('ir a «a donde ir»', () => {
+  it('la despliega, cierra lo de abajo y la enseña en el telefono', () => {
+    acciones().espacio('escribir');
+    acciones().abrirAbajo('canciones');
+    expect(reparto().plegadas).toContain('camino');
+
+    acciones().irADondeIr();
+
+    expect(reparto().plegadas).not.toContain('camino');
+    expect(reparto().abajo).toBeNull();
+    expect(guardado().abajo).toBeNull();
+    expect(useBancoStore.getState().areaEnElMovil).toBe('camino');
+  });
+
+  it('desde otro espacio lleva a Escribir, que es donde vive el área', () => {
+    acciones().espacio('ideas');
+
+    acciones().irADondeIr();
+
+    expect(useBancoStore.getState().espacio).toBe('escribir');
+    expect(useBancoStore.getState().areaEnElMovil).toBe('camino');
+  });
+
+  it('lo demas que estuviera plegado sigue plegado', () => {
+    acciones().espacio('escribir');
+    acciones().irADondeIr();
+
+    expect(reparto().plegadas).toEqual(
+      REPARTOS_DE_FABRICA.escribir.plegadas.filter((area) => area !== 'camino'),
+    );
   });
 });
 
@@ -161,12 +200,12 @@ describe('plegar un area', () => {
    * montó su reparto no quiere volver a montárselo mañana.
    */
   it('se recuerda, como los anchos', () => {
-    // La izquierda, que en `tocando` viene abierta: hace falta saber en qué
-    // tonalidad estás antes de darle al botón.
+    // La izquierda, que en `tocando` viene plegada: la tonalidad sale de lo que
+    // toques, y la rueda se abre a propósito.
     acciones().plegar('izquierda');
 
-    expect(reparto().plegadas).toContain('izquierda');
-    expect(guardado().plegadas).toContain('izquierda');
+    expect(reparto().plegadas).not.toContain('izquierda');
+    expect(guardado().plegadas).not.toContain('izquierda');
   });
 
   it('y volver a pulsar la despliega', () => {
@@ -182,14 +221,16 @@ describe('plegar un area', () => {
 
 /**
  * Cada espacio de trabajo trae **su** reparto, y por eso los tres no enseñan lo
- * mismo: tocando hace falta la rueda; escribiendo y ensayando, solo la canción. Con un reparto único, los tres enseñaban las cinco
+ * mismo. Hoy los cuatro vienen con todo plegado, pero cada uno se recuerda por separado. Con un reparto único, los tres enseñaban las cinco
  * áreas a la vez.
  */
 describe('un reparto por espacio', () => {
   it('cada espacio viene repartido de fabrica a su manera', () => {
-    expect(REPARTOS_DE_FABRICA.tocando.plegadas).toEqual(['derecha', 'camino']);
+    expect(REPARTOS_DE_FABRICA.tocando.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
     expect(REPARTOS_DE_FABRICA.escribir.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
     expect(REPARTOS_DE_FABRICA.ensayar.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
+    // Ideas no pinta áreas; su reparto existe para que un atajo no toque el de otro.
+    expect(REPARTOS_DE_FABRICA.ideas.plegadas).toEqual(['izquierda', 'derecha', 'camino']);
   });
 
   /**
@@ -199,7 +240,7 @@ describe('un reparto por espacio', () => {
    * ([adr/0032](../../docs/adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
    */
   it('a donde ir no compite con la lista del lienzo', () => {
-    for (const espacio of ['tocando', 'escribir', 'ensayar'] as const) {
+    for (const espacio of ['tocando', 'escribir', 'ideas', 'ensayar'] as const) {
       expect(REPARTOS_DE_FABRICA[espacio].plegadas).toContain('camino');
     }
   });
