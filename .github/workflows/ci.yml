@@ -93,9 +93,11 @@ jobs:
           key: pglite-${{ steps.preparar.outputs.pglite }}-${{ hashFiles('drizzle/**') }}
 
       # Cada trozo deja su informe en `.vitest-reports/`. El tope no se mira aquí:
-      # un trozo solo ve su parte del código.
+      # un trozo solo ve su parte del código. **Con `default` además de `blob`**:
+      # el `blob` solo escribe el fichero, y un test que fallaba aquí salía como
+      # «exit code 1» sin decir cuál.
       - name: Tests con cobertura, trozo ${{ matrix.trozo }} de 3
-        run: pnpm vitest run --project unidad --coverage --reporter=blob --shard=${{ matrix.trozo }}/3
+        run: pnpm vitest run --project unidad --coverage --reporter=blob --reporter=default --shard=${{ matrix.trozo }}/3
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
