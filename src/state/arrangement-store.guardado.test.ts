@@ -89,6 +89,7 @@ beforeEach(() => {
     past: [],
     selectedBlockId: null,
     llegoDeOtraPestana: false,
+    noSeGuarda: false,
   });
   useSessionStore.setState({ pinnedKey: null, keyCandidates: [] });
 });
@@ -373,6 +374,138 @@ describe('cuando el navegador no deja', () => {
 
     expect(guardar).toHaveBeenCalledTimes(2);
     expect(useArrangementStore.getState().arrangement.parts).toHaveLength(2);
+  });
+});
+
+/**
+ * Que no se pueda guardar se dice (adr/0198). Se callaba: el lienzo seguía en
+ * memoria, todo parecía ir bien y al recargar no había nada.
+ */
+describe('si el navegador no deja guardar', () => {
+  /** Un lienzo que falla al guardar mientras `falla` diga que sí. */
+  function lienzoQueFalla() {
+    const estado = { falla: true };
+    const memoria = new MemoriaDelLienzo();
+    const lienzo: AlmacenDelLienzo = {
+      guardar: (arrangement) =>
+        estado.falla ? Promise.reject(new Error('cuota')) : memoria.guardar(arrangement),
+      leer: () => memoria.leer(),
+    };
+    return { lienzo, estado };
+  }
+
+  /** Un cambio en el lienzo y la espera hasta que se escribe. */
+  async function cambiarYGuardar(nombre: string): Promise<void> {
+    acciones().addPart(nombre);
+    vi.advanceTimersByTime(RETRASO_DEL_GUARDADO);
+    await soltar();
+  }
+
+  it('se dice al primer fallo, y no vuelve a cada intento si ya se ha cerrado', async () => {
+    const { lienzo } = lienzoQueFalla();
+    dejar = guardarElLienzo(useArrangementStore, lienzo);
+    await soltar();
+
+    await cambiarYGuardar('Estrofa');
+    expect(useArrangementStore.getState().noSeGuarda).toBe(true);
+
+    acciones().olvidarQueNoSeGuarda();
+    await cambiarYGuardar('Estribillo');
+    expect(useArrangementStore.getState().noSeGuarda).toBe(false);
+  });
+
+  it('al volver a guardar deja de decirse, y otro fallo después vuelve a avisar', async () => {
+    const { lienzo, estado } = lienzoQueFalla();
+    dejar = guardarElLienzo(useArrangementStore, lienzo);
+    await soltar();
+
+    await cambiarYGuardar('Estrofa');
+    expect(useArrangementStore.getState().noSeGuarda).toBe(true);
+
+    estado.falla = false;
+    await cambiarYGuardar('Estribillo');
+    expect(useArrangementStore.getState().noSeGuarda).toBe(false);
+
+    estado.falla = true;
+    await cambiarYGuardar('Puente');
+    expect(useArrangementStore.getState().noSeGuarda).toBe(true);
+  });
+
+  it('si lo que falla es contarlo a otra pestaña, lo de aquí está guardado y no se avisa', async () => {
+    const { lienzo, guardar } = lienzoQueCuenta();
+    const canal = {
+      postMessage: () => {
+        throw new Error('canal cerrado');
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    } as unknown as CanalEntrePestanas;
+    dejar = guardarElLienzo(useArrangementStore, lienzo, canal);
+    await soltar();
+
+    await cambiarYGuardar('Estrofa');
+
+    expect(guardar).toHaveBeenCalledTimes(1);
+    expect(useArrangementStore.getState().noSeGuarda).toBe(false);
+  });
+});
+
+/**
+ * Lo guardado aquí es «lo que se puede tirar» si no se pide lo contrario, y sin
+ * cuenta la canción solo vive aquí (adr/0198).
+ */
+describe('pedir que el navegador no la borre', () => {
+  it('se pide al guardar la primera canción con algo dentro, y una sola vez', async () => {
+    const { lienzo } = lienzoQueCuenta();
+    const pedir = vi.fn(() => Promise.resolve());
+    dejar = guardarElLienzo(
+      useArrangementStore,
+      lienzo,
+      null,
+      RETRASO_DEL_GUARDADO,
+      'actual',
+      pedir,
+    );
+    await soltar();
+
+    // Una parte vacía todavía no es una canción: en Firefox sería un permiso por nada.
+    acciones().addPart('Estrofa');
+    vi.advanceTimersByTime(RETRASO_DEL_GUARDADO);
+    await soltar();
+    expect(pedir).not.toHaveBeenCalled();
+
+    useArrangementStore.setState({ arrangement: AYER });
+    vi.advanceTimersByTime(RETRASO_DEL_GUARDADO);
+    await soltar();
+    expect(pedir).toHaveBeenCalledTimes(1);
+
+    acciones().addPart('Estribillo');
+    vi.advanceTimersByTime(RETRASO_DEL_GUARDADO);
+    await soltar();
+    expect(pedir).toHaveBeenCalledTimes(1);
+  });
+
+  it('si no se ha podido guardar, no se pide', async () => {
+    const pedir = vi.fn(() => Promise.resolve());
+    const lienzo: AlmacenDelLienzo = {
+      guardar: () => Promise.reject(new Error('cuota')),
+      leer: () => Promise.resolve(null),
+    };
+    dejar = guardarElLienzo(
+      useArrangementStore,
+      lienzo,
+      null,
+      RETRASO_DEL_GUARDADO,
+      'actual',
+      pedir,
+    );
+    await soltar();
+
+    useArrangementStore.setState({ arrangement: AYER });
+    vi.advanceTimersByTime(RETRASO_DEL_GUARDADO);
+    await soltar();
+
+    expect(pedir).not.toHaveBeenCalled();
   });
 });
 

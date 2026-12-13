@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { pitchClassFromName } from '@core/music';
 
@@ -6,6 +6,7 @@ import {
   describeSession,
   MAX_STORED_SESSIONS,
   MemorySessionStorage,
+  pedirAlNavegadorQueNoLoBorre,
   pruneSessions,
   type StoredSession,
 } from './session-storage';
@@ -99,5 +100,54 @@ describe('resumen de una sesión', () => {
   it('lo dice cuando no se ha tocado nada', () => {
     const saved = new Date(2026, 6, 28, 9, 5).getTime();
     expect(describeSession({ ...session('a', saved), notes: [] })).toContain('sin notas');
+  });
+});
+
+describe('pedir al navegador que no lo borre', () => {
+  function almacenamiento(yaConcedido: boolean) {
+    return {
+      persisted: vi.fn(() => Promise.resolve(yaConcedido)),
+      persist: vi.fn(() => Promise.resolve(true)),
+    };
+  }
+
+  it('lo pide si todavía no está concedido', async () => {
+    const pedido = almacenamiento(false);
+    await pedirAlNavegadorQueNoLoBorre(pedido);
+    expect(pedido.persist).toHaveBeenCalledTimes(1);
+  });
+
+  // En Firefox pedirlo enseña un permiso: con lo concedido no se vuelve a enseñar.
+  it('si ya está concedido no lo vuelve a pedir', async () => {
+    const pedido = almacenamiento(true);
+    await pedirAlNavegadorQueNoLoBorre(pedido);
+    expect(pedido.persist).not.toHaveBeenCalled();
+  });
+
+  it('sin a quién pedirlo, o si el navegador falla al contestar, sigue sin más', async () => {
+    await expect(pedirAlNavegadorQueNoLoBorre(undefined)).resolves.toBeUndefined();
+    vi.stubGlobal('navigator', undefined);
+    try {
+      await expect(pedirAlNavegadorQueNoLoBorre()).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    await expect(
+      pedirAlNavegadorQueNoLoBorre({
+        persisted: () => Promise.reject(new Error('sin contexto seguro')),
+        persist: () => Promise.resolve(false),
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('sin decirle a quién, pregunta al del navegador', async () => {
+    const pedido = almacenamiento(false);
+    vi.stubGlobal('navigator', { storage: pedido });
+    try {
+      await pedirAlNavegadorQueNoLoBorre();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(pedido.persist).toHaveBeenCalledTimes(1);
   });
 });

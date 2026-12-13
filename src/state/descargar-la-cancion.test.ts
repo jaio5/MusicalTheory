@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EMPTY_ARRANGEMENT, writtenBlock, type Arrangement, type Song } from '@core/music';
+import {
+  EMPTY_ARRANGEMENT,
+  leerCopia,
+  writtenBlock,
+  type Arrangement,
+  type Song,
+} from '@core/music';
 
 import { useArrangementStore } from './arrangement-store';
 import {
   cancionConPunteo,
   descargarLaCancion,
+  descargarLaCopia,
   descargarLaPartitura,
   descargarLaTab,
   descargarLaTabDe,
@@ -82,6 +89,38 @@ describe('descargar la canción en MIDI', () => {
     useArrangementStore.setState({ arrangement: { parts: [parte('a', 'Intro', true)] } });
     useSessionStore.setState({ pinnedKey: null, keyCandidates: [] });
     expect(descargarLaCancion()).toBe(false);
+
+    expect(descargarBytes).not.toHaveBeenCalled();
+  });
+});
+
+describe('descargar la copia', () => {
+  // Se baja desde Canciones y desde el aviso de que aquí no se puede guardar
+  // (adr/0198): la misma copia, y que se vuelva a abrir con todo.
+  it('baja una copia que se vuelve a abrir con la canción, la tonalidad y el tempo', () => {
+    const cancion: Arrangement = { parts: [parte('b', 'Estribillo', true)] };
+    useArrangementStore.setState({ arrangement: cancion });
+
+    expect(descargarLaCopia()).toBe(true);
+
+    const [bytes, nombre, tipo] = descargarBytes.mock.calls[0]!;
+    expect(nombre).toBe('estribillo.caos.json');
+    expect(tipo).toBe('application/json');
+    expect(leerCopia(new TextDecoder().decode(bytes as Uint8Array))).toMatchObject({
+      tonic: 0,
+      mode: 'major',
+      bpm: 100,
+      beatsPerBar: 4,
+      arrangement: cancion,
+    });
+  });
+
+  it('sin tonalidad o sin partes no baja nada, y lo dice', () => {
+    expect(descargarLaCopia()).toBe(false);
+
+    useArrangementStore.setState({ arrangement: { parts: [parte('a', 'Intro', true)] } });
+    useSessionStore.setState({ pinnedKey: null, keyCandidates: [] });
+    expect(descargarLaCopia()).toBe(false);
 
     expect(descargarBytes).not.toHaveBeenCalled();
   });

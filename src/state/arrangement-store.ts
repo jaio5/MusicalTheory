@@ -74,6 +74,7 @@ import {
   claveDelLienzo,
   CLAVE_SIN_CUENTA,
   createLosLienzos,
+  pedirAlNavegadorQueNoLoBorre,
   type AlmacenDelLienzo,
   type LosLienzos,
 } from './session-storage';
@@ -201,6 +202,8 @@ export interface ArrangementActions {
   traerDeOtraPestana(arrangement: Arrangement): void;
   /** Deja de avisar de que la canción llegó de otra pestaña. */
   olvidarOtraPestana(): void;
+  /** Deja de avisar de que la canción no se puede guardar en este navegador. */
+  olvidarQueNoSeGuarda(): void;
 
   /**
    * Un arrastre entero cuenta como un paso atrás.
@@ -288,6 +291,12 @@ export interface ArrangementState {
    * toque aquí, sin una frase es un fallo (adr/0118).
    */
   readonly llegoDeOtraPestana: boolean;
+  /**
+   * Si el navegador no ha dejado guardar la canción y todavía no se ha dicho que
+   * vale. La pone y la quita `guardarElLienzo`: sin ella, un fallo al guardar se
+   * callaba y la canción se perdía al recargar sin que nadie lo supiera (adr/0198).
+   */
+  readonly noSeGuarda: boolean;
   /**
    * La última canción que llegó **entera y ya hecha**: la guardada al cargar el
    * lienzo, una abierta de la lista, una copia, la de otra pestaña. Mientras lo
@@ -395,6 +404,7 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
     selectedBlockId: null,
     selectedNoteId: null,
     llegoDeOtraPestana: false,
+    noSeGuarda: false,
     llegada: null,
     actions: {
       elegirBloque(blockId) {
@@ -600,6 +610,9 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
       olvidarOtraPestana() {
         set({ llegoDeOtraPestana: false });
       },
+      olvidarQueNoSeGuarda() {
+        set({ noSeGuarda: false });
+      },
 
       beginGesture() {
         enGesto = true;
@@ -692,6 +705,11 @@ export type CanalEntrePestanas = Pick<
 /** El nombre del canal: el mismo en todas las pestañas del mismo sitio. */
 const CANAL_DEL_LIENZO = 'caos-ordenado:lienzo';
 
+/** Si hay algo que guardar de verdad: un acorde o una nota, no partes vacías. */
+function tieneAlgo(arrangement: Arrangement): boolean {
+  return arrangement.parts.some((parte) => parte.blocks.length > 0 || parte.notes.length > 0);
+}
+
 /** Si dos montajes dicen lo mismo, aunque sean objetos distintos. */
 function iguales(uno: Arrangement, otro: Arrangement): boolean {
   return JSON.stringify(uno) === JSON.stringify(otro);
@@ -748,6 +766,7 @@ export function guardarElLienzo(
   canal: CanalEntrePestanas | null = null,
   retraso: number = RETRASO_DEL_GUARDADO,
   clave: string = CLAVE_SIN_CUENTA,
+  pedirQueNoSeBorre: () => Promise<void> = pedirAlNavegadorQueNoLoBorre,
 ): DejarDeGuardar {
   /**
    * Si sigue guardando. Lo mira la lectura, que es asíncrona: si llega después
@@ -761,17 +780,45 @@ export function guardarElLienzo(
   let deFuera: Arrangement | null = null;
   /** Si algo cambió con el gesto abierto y espera a que se suelte para guardarse. */
   let alSoltar = false;
+  /**
+   * Si el último guardado falló. El aviso sale al primer fallo de una racha y no
+   * en cada uno: quien lo cierra y sigue escribiendo lo vería volver a los 300 ms.
+   * Un guardado que sale bien cierra la racha, y el siguiente fallo vuelve a avisar.
+   */
+  let fallando = false;
+  /** Si ya se ha pedido al navegador que no lo borre: una vez basta. */
+  let pedido = false;
 
   const escribir = (): void => {
     temporizador = null;
     fila = fila
       .then(async () => {
         const { arrangement } = montaje.getState();
-        await lienzo.guardar(arrangement);
+        try {
+          await lienzo.guardar(arrangement);
+        } catch {
+          // Si el navegador no deja guardar —cuota llena, almacenamiento
+          // bloqueado—, se pierde el guardado y no la sesión: el lienzo sigue en
+          // memoria y se puede seguir. **Pero se dice** (adr/0198): callado, la
+          // canción se perdía al recargar sin que nadie lo supiera.
+          if (!fallando) {
+            fallando = true;
+            montaje.setState({ noSeGuarda: true });
+          }
+          return;
+        }
+        if (fallando) {
+          fallando = false;
+          montaje.setState({ noSeGuarda: false });
+        }
+        if (!pedido && tieneAlgo(arrangement)) {
+          pedido = true;
+          void pedirQueNoSeBorre();
+        }
         canal?.postMessage({ arrangement, clave });
       })
-      // Si el navegador no deja guardar —modo privado, cuota llena—, se pierde
-      // el guardado y no la sesión: el lienzo sigue en memoria y se puede seguir.
+      // Lo único que queda por fallar es contarlo a las otras pestañas, con el
+      // canal ya cerrado: lo de aquí está guardado y no hay nada que decir.
       .catch(() => {});
   };
 
@@ -913,6 +960,7 @@ const SIN_NADA_DE_NADIE = {
   selectedBlockId: null,
   selectedNoteId: null,
   llegoDeOtraPestana: false,
+  noSeGuarda: false,
   llegada: null,
 } as const satisfies Partial<ArrangementState>;
 
