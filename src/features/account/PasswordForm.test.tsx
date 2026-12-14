@@ -60,6 +60,15 @@ async function escribir(actual: string, nueva: string, repetida: string) {
 }
 
 describe('Cambiar la contraseña', () => {
+  // En la cuenta el botón con color es guardar el perfil; este es discreto (adr/0204).
+  it('su botón no lleva el color de la acción', () => {
+    pintar();
+
+    expect(screen.getByRole('button', { name: /cambiar la contraseña/i })).not.toHaveClass(
+      'bg-brass',
+    );
+  });
+
   it('manda la de ahora junto a la nueva', async () => {
     const fetchMock = responder({ account: { ...DENTRO } });
     vi.stubGlobal('fetch', fetchMock);

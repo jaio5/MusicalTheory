@@ -111,6 +111,8 @@ describe('El profesor', () => {
 
     expect(screen.getByText(/Con el plan Medio/)).toBeInTheDocument();
     expect(screen.getByText(/qué unidades llevas hechas/)).toBeInTheDocument();
+    // Con su botón, pero discreto: aquí la acción es preguntar (adr/0204).
+    expect(screen.getByRole('link', { name: 'Ver los planes' })).not.toHaveClass('bg-brass');
   });
 
   it('a quien ya lo tiene, no le enseña un candado abierto', () => {

@@ -87,13 +87,16 @@ export function TeacherScreen() {
       {/* El cupo es de todos los planes, así que aquí no hay candado que enseñar
           salvo el del profesor que sabe por dónde vas, que es lo que distingue a
           Medio. Aquí no es compacto: es el contenido entero de un apartado, y su
-          enlace es lo único que se puede hacer en él. */}
+          enlace es lo único que se puede hacer en él. Pero es **secundario**: la
+          acción de esta pantalla es preguntar, y dos botones del color de la
+          acción se disputaban el ojo (adr/0204). */}
       {!can(account.plan, 'profesor-con-progreso') && (
         <Section title="Con el plan Medio">
           <PlanLock
             needed={cheapestPlanWith('profesor-con-progreso')}
             what="Un profesor que sabe qué unidades llevas hechas"
             signedIn={signedIn}
+            secundario
           />
         </Section>
       )}
