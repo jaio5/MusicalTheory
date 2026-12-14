@@ -231,7 +231,11 @@ con la canción en blanco Ideas y Ensayar esperan
   ([adr/0202](./adr/0202-componer-es-la-hoja-y-su-transporte.md)). La tab va a
   todo el ancho con una barra arriba y el transporte abajo; el raíl, las vistas,
   exportar y las sugerencias se abren al pedirlos. **Falta** verlo con personas y
-  en Safari y Firefox, y el mismo trato para aprender y el resto de pantallas.
+  en Safari y Firefox.
+- **Aprender es el camino: hecho el 14 de diciembre de 2026**
+  ([adr/0203](./adr/0203-aprender-es-el-camino-y-el-dia-va-en-una-esquina.md)). El
+  día va en una píldora de la cabecera y los ajustes tras su botón, en todos los
+  anchos. **Falta** verlo con personas.
 - **Nada de esto está medido con una guitarra de verdad ni con personas.** Solo con
   un WAV como micro: no se sabe si la tonalidad deducida acierta con una guitarra,
   si quien empieza entiende la tarjeta ni si da ganas de seguir. Es lo primero que
