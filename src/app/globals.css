@@ -1270,3 +1270,28 @@
   inherits: false;
   initial-value: 0px;
 }
+
+/*
+ * La tira que corre de /tocar (adr/0207).
+ *
+ * La tablatura la pinta alphaTab, que pone sus propias cajas para la marca y
+ * espera que quien lo usa les dé color: sin esto la marca existe y no se ve.
+ * Los nombres `at-*` son suyos y no se pueden cambiar.
+ *
+ * El compás que suena se tiñe y la marca es una raya: en una tira se mira a un
+ * punto fijo, y la raya es ese punto.
+ */
+.tira-que-corre .at-cursor-bar {
+  background: var(--laton-suave);
+  opacity: 0.5;
+}
+
+.tira-que-corre .at-cursor-beat {
+  background: var(--laton);
+  width: 4px;
+}
+
+.tira-que-corre .at-highlight * {
+  fill: var(--laton-vivo);
+  stroke: var(--laton-vivo);
+}

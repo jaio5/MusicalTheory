@@ -29,6 +29,9 @@ export const TOPE_DEL_AVANCE: RateLimitOptions = { limit: 60, windowMs: 60_000 }
 /** Treinta guardados de canción por minuto y cuenta, entre crear y escribir encima. */
 export const TOPE_DE_CANCIONES: RateLimitOptions = { limit: 30, windowMs: 60_000 };
 
+/** Veinte guardados de canción para seguir por minuto y cuenta: cada uno pesa hasta 128 KB. */
+export const TOPE_DE_TUTORIALES: RateLimitOptions = { limit: 20, windowMs: 60_000 };
+
 /** Un contador en memoria por cada uso, para cuando no hay Postgres que lo comparta. */
 const enMemoria = new Map<string, SlidingWindowRateLimiter>();
 

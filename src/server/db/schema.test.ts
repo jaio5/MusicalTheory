@@ -12,6 +12,7 @@ import {
   progress,
   simulacrosDeAlumno,
   songs,
+  tutoriales,
   tareas,
   tareasPara,
   users,
@@ -35,6 +36,7 @@ const COLGADAS = [
   ['aiUsage', aiUsage],
   ['passwordResets', passwordResets],
   ['songs', songs],
+  ['tutoriales', tutoriales],
   ['clases', clases],
   ['avisosDeCobro', avisosDeCobro],
 ] as const;

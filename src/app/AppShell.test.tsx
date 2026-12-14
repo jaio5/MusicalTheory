@@ -260,14 +260,14 @@ describe('la navegacion', () => {
     expect(screen.getByRole('navigation', { name: 'Pantallas, abajo' })).toBeInTheDocument();
   });
 
-  it('lleva las cuatro pantallas, en las dos', () => {
+  it('lleva las cinco pantallas, en las dos', () => {
     pintar();
 
     for (const nav of screen.getAllByRole('navigation')) {
       const nombres = within(nav)
         .getAllByRole('link')
         .map((enlace) => enlace.textContent);
-      expect(nombres).toEqual(['Aprender', 'Profesor', 'Componer', 'Afinar']);
+      expect(nombres).toEqual(['Aprender', 'Profesor', 'Componer', 'Tocar', 'Afinar']);
     }
   });
 
@@ -295,7 +295,7 @@ describe('la navegacion', () => {
 
     const enlaces = within(menu).getAllByRole('link', { hidden: true });
     const nombres = enlaces.map((enlace) => enlace.getAttribute('aria-label'));
-    expect([...nombres].sort()).toEqual(['Afinar', 'Aprender', 'Componer', 'Profesor']);
+    expect([...nombres].sort()).toEqual(['Afinar', 'Aprender', 'Componer', 'Profesor', 'Tocar']);
     expect(enlaces[nombres.indexOf('Componer')]).toHaveAttribute('aria-current', 'page');
     expect(enlaces[nombres.indexOf('Aprender')]).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('navigation', { name: 'Pantallas, abajo' })).not.toBeInTheDocument();

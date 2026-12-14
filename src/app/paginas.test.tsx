@@ -75,6 +75,7 @@ describe('las pantallas de trabajo', () => {
     // página de verdad—, pero sí que la portada siga montándose.
     ['/', () => import('./page'), 'Caos ordenado'],
     ['/afinar', () => import('./(marco)/afinar/page'), 'Afinar'],
+    ['/tocar', () => import('./(marco)/tocar/page'), 'Tocar canciones'],
     ['/aprender', () => import('./(marco)/aprender/page'), 'Aprender'],
     ['/componer', () => import('./(marco)/componer/page'), 'Componer'],
     ['/profesor', () => import('./(marco)/profesor/page'), 'Profesor'],

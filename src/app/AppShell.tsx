@@ -9,7 +9,14 @@ import { MicButton } from '@features/workspace';
 import { useHayPasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
-import { IconoAfinar, IconoCamino, IconoComponer, IconoMenu, IconoProfesor } from '@ui/icons';
+import {
+  IconoAfinar,
+  IconoCamino,
+  IconoComponer,
+  IconoMenu,
+  IconoProfesor,
+  IconoTocar,
+} from '@ui/icons';
 import { Mascota } from '@ui/Mascota';
 
 /**
@@ -50,6 +57,12 @@ const SCREENS: ReadonlyArray<{
     name: 'Componer',
     Icono: IconoComponer,
     summary: 'Tonalidad, acordes, la canción por bloques y grabar lo que tocas.',
+  },
+  {
+    href: '/tocar',
+    name: 'Tocar',
+    Icono: IconoTocar,
+    summary: 'Una canción con su tablatura pasando a la vez que el vídeo.',
   },
   {
     href: '/afinar',

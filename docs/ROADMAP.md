@@ -8,6 +8,29 @@ esto para no confundir lo que estorba hoy con lo que hará falta algún día.
 Lo que ya se hizo, en [HISTORIA.md](./HISTORIA.md). El porqué de cada decisión,
 en [adr/](./adr/).
 
+## El objetivo
+
+Desde el 14 de diciembre de 2026 hay uno solo, y manda sobre el orden de abajo:
+**que los músicos aprendan como si jugaran y reciban ayuda para componer, con la
+IA en todo lo que ayude y de la manera más fácil para quien la usa.** El punto
+fuerte es componer: tocas, la aplicación reconoce lo que tocas y la IA te ayuda a
+convertirlo en una canción y a moldearla a tu gusto —seguirla, aconsejarte,
+enseñarte variantes, una banda que se suma—, siempre con tu criterio por delante.
+
+Lo que eso pide y hoy no existe:
+
+- **Que la IA lea la canción y no solo un texto.** Hoy Ideas las elige el dominio
+  y el modelo solo lee lo que escribes ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)),
+  y el profesor elige entre frases escritas ([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)).
+  Son decisiones de antes de este objetivo y se pueden cambiar.
+- **Una banda que toque contigo en el momento.** La de hoy (`core/music/banda.ts`)
+  acompaña la canción escrita, con reglas; no escucha ni improvisa.
+- **Revisar lo que se promete y ya no cuadra**, empezando por «el audio no sale del
+  dispositivo» si una ayuda que valga la pena necesita oírte.
+- **Mirar qué hacen bien otras aplicaciones de música** y traerlo.
+
+Nada de esa lista está empezado.
+
 ## 1. Que acierte con la guitarra delante
 
 Es lo primero porque todo lo demás cuelga de aquí: si lo que se oye está mal, las
@@ -421,6 +444,19 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   ([adr/0142](./adr/0142-menos-chapa.md)), y la lista de excepciones de
   `screens/coherencia.test.ts` está vacía: no hay ninguna y un fichero nuevo con
   prosa pequeña falla. Sube al cuerpo o se quita.
+
+## Lo que le falta a tocar canciones
+
+Está hecho lo primero ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
+y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni en
+Safari. Falta:
+
+- **Sacar la tablatura del vídeo.** Hoy hay que traer el fichero hecho.
+- **Un fichero de vídeo o de sonido propio**, para quien no quiera YouTube.
+- **Puntos de coincidencia en medio de la canción**, para grabaciones que cambian
+  de tempo: hoy es un principio y un ritmo.
+- **Elegir el trozo que se repite por compases** y no por «desde aquí, hasta aquí».
+- **Cambiar de pista** una vez guardada: se guarda solo la que se eligió.
 
 ## Lo que se decidió no hacer
 

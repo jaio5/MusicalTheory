@@ -277,6 +277,9 @@ describe('Los desplegables', () => {
       // de un botón de 44 px en la barra de arriba, como la lista de micrófonos
       // (adr/0202).
       'src/app/AppShell.tsx',
+      // «Más», en el transporte de una canción para seguir: está pegado abajo,
+      // y lo que se abriese hacia abajo se saldría de la pantalla (adr/0207).
+      'src/features/tocar/Reproductor.tsx',
     ]);
     const fuera = FICHEROS.filter(({ codigo }) => /\bpopover=/.test(codigo))
       .map(({ ruta }) => ruta)

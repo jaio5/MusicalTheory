@@ -35,6 +35,7 @@ const RUTAS = [
   '/aprender/simulacro',
   '/componer',
   '/afinar',
+  '/tocar',
   '/profesor',
   '/planes',
   '/planes/basico',

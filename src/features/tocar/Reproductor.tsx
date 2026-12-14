@@ -1,0 +1,233 @@
+'use client';
+
+/**
+ * Una canción para seguir: el vídeo arriba y la tablatura pasando por debajo de
+ * una marca que no se mueve (adr/0207).
+ *
+ * Es «la tira que corre»: se mira siempre al mismo punto, como en un juego de
+ * ritmo, y por eso la tablatura es una sola línea y no una hoja.
+ *
+ * Una acción a la vista —«Tocar»— y lo demás recogido en «Más»: corregir la
+ * coincidencia y repetir un trozo se hacen de vez en cuando, y tocar, siempre.
+ */
+
+import { useId, useState, type ReactNode } from 'react';
+
+import { cifra } from '@core/cifras';
+import { comoReloj, estirar, moverElInicio, VELOCIDADES, type Sincronia } from '@core/tutorial';
+import { direccionDelMarco } from '@media/video-de-youtube';
+import { Aviso } from '@ui/Aviso';
+import { Button } from '@ui/Button';
+import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
+
+import { useReproductor } from './use-reproductor';
+
+export interface ReproductorProps {
+  readonly titulo: string;
+  /** El identificador del vídeo en YouTube. */
+  readonly video: string;
+  readonly fichero: Uint8Array;
+  readonly pista: number;
+  readonly sincronia: Sincronia;
+  readonly alAjustar: (sincronia: Sincronia) => void;
+  /** Lo que va junto al título: volver, guardar. */
+  readonly acciones?: ReactNode;
+}
+
+/** La velocidad que toca después de esta, dando la vuelta. */
+function siguienteVelocidad(actual: number): number {
+  const i = VELOCIDADES.findIndex((v) => v === actual);
+  return VELOCIDADES[(i + 1) % VELOCIDADES.length]!;
+}
+
+export function Reproductor({
+  titulo,
+  video,
+  fichero,
+  pista,
+  sincronia,
+  alAjustar,
+  acciones,
+}: ReproductorProps) {
+  // En el estado y no en una referencia: la tablatura se abre cuando existen.
+  const [lienzo, setLienzo] = useState<HTMLDivElement | null>(null);
+  const [ventana, setVentana] = useState<HTMLDivElement | null>(null);
+  // Suelto y no en un objeto: `alMontarElMarco` va a un `ref`, y el analizador
+  // de React daría por referencia todo lo que colgase del mismo objeto.
+  const {
+    ahoraEnElVideo,
+    alMontarElMarco,
+    cambiarVelocidad,
+    compas,
+    compases,
+    duracionMs,
+    fase,
+    irAlVideo,
+    listo,
+    parar,
+    pedido,
+    quitarRepeticion,
+    repetirDesdeAqui,
+    repetirHastaAqui,
+    sonando,
+    tocar,
+    trozo,
+    velocidad,
+    videoMs,
+  } = useReproductor({ lienzo, ventana, fichero, pista, sincronia });
+  const mas = useId();
+
+  return (
+    <section aria-label={titulo} className="flex h-full min-h-0 flex-col">
+      <header className="px-margen flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 py-3">
+        <h2 className="font-display min-w-0 basis-full truncate text-xl sm:flex-1 sm:basis-0">
+          {titulo}
+        </h2>
+        {fase === 'abierta' && (
+          <p className="border-border bg-surface rounded-md border px-3 py-1 font-mono">
+            Compás {compas} de {compases}
+          </p>
+        )}
+        {acciones}
+      </header>
+
+      <div className="px-margen flex shrink-0 justify-center pb-3">
+        <div className="bg-night text-bulb relative aspect-video w-full max-w-2xl overflow-hidden rounded-md">
+          {pedido ? (
+            <iframe
+              ref={alMontarElMarco}
+              src={direccionDelMarco(video, window.location.origin)}
+              title={`Vídeo de ${titulo}`}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="absolute inset-0 h-full w-full border-0"
+            />
+          ) : (
+            <p className="absolute inset-0 grid place-items-center p-4 text-center text-balance">
+              El vídeo se pide a YouTube cuando pulses «Tocar». Hasta entonces esta página no se
+              conecta con nadie.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div
+        ref={setVentana}
+        className="tira-que-corre border-border bg-surface-raised relative min-h-40 flex-1 overflow-x-auto overflow-y-hidden border-y"
+      >
+        <div ref={setLienzo} />
+        {fase === 'abriendo' && (
+          <p role="status" className="text-text-muted absolute inset-0 grid place-items-center">
+            Abriendo la tablatura…
+          </p>
+        )}
+        {fase === 'no-se-lee' && (
+          <div className="absolute inset-0 grid place-items-center p-4">
+            <Aviso mensaje="Este fichero no se deja leer como tablatura. Prueba con un Guitar Pro (.gp, .gp5, .gpx) o un MusicXML." />
+          </div>
+        )}
+      </div>
+
+      <footer className="px-margen bg-surface flex shrink-0 flex-wrap items-center gap-3 py-3">
+        <Button onClick={sonando ? parar : tocar} disabled={fase !== 'abierta'}>
+          {sonando ? 'Parar' : 'Tocar'}
+        </Button>
+        <span className="text-text-muted font-mono">{comoReloj(videoMs)}</span>
+        <input
+          type="range"
+          aria-label="Por dónde va el vídeo"
+          aria-valuetext={`${comoReloj(videoMs)} de ${comoReloj(duracionMs)}`}
+          className="h-tap accent-brass min-w-24 flex-1"
+          min={0}
+          max={Math.max(1, duracionMs)}
+          step={1000}
+          value={Math.min(videoMs, Math.max(1, duracionMs))}
+          disabled={!listo}
+          onChange={(e) => irAlVideo(Number(e.target.value))}
+        />
+        <span className="text-text-muted font-mono">{comoReloj(duracionMs)}</span>
+        <Button
+          variant="quiet"
+          aria-label={`Velocidad: ${cifra(velocidad * 100)} %. Cambiar`}
+          onClick={() => cambiarVelocidad(siguienteVelocidad(velocidad))}
+        >
+          {cifra(velocidad * 100)} %
+        </Button>
+        <Button variant="quiet" popoverTarget={mas}>
+          Más
+        </Button>
+        {/*
+          Un `popover` y no un `Disclosure`: el transporte está pegado abajo, y lo
+          que se abriese hacia abajo se saldría de la pantalla (adr/0065). Se
+          queda en la esquina de abajo y **sin velo**: corregir la coincidencia
+          se hace mirando la tablatura, y un panel centrado la taparía.
+        */}
+        <div
+          id={mas}
+          popover="auto"
+          aria-label="Más"
+          onBlur={cerrarAlSalirElFoco}
+          className="superficie-alta text-text mt-auto mr-3 mb-20 ml-auto max-h-[70dvh] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto p-4"
+        >
+          <div className="flex flex-col gap-4">
+            <fieldset className="flex flex-col gap-2">
+              <legend className="font-display pb-1">Que coincidan</legend>
+              <p className="text-text-muted">
+                Pon el vídeo y pulsa cuando empiece el primer compás de la tablatura.
+              </p>
+              <Button
+                variant="quiet"
+                disabled={!listo}
+                onClick={() => alAjustar({ ...sincronia, inicioMs: Math.round(ahoraEnElVideo()) })}
+              >
+                Aquí empieza
+              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="quiet" onClick={() => alAjustar(moverElInicio(sincronia, -1))}>
+                  Un poco antes
+                </Button>
+                <Button variant="quiet" onClick={() => alAjustar(moverElInicio(sincronia, 1))}>
+                  Un poco después
+                </Button>
+                <Button variant="quiet" onClick={() => alAjustar(estirar(sincronia, 1))}>
+                  Tablatura más lenta
+                </Button>
+                <Button variant="quiet" onClick={() => alAjustar(estirar(sincronia, -1))}>
+                  Tablatura más rápida
+                </Button>
+              </div>
+              <p role="status" className="text-text-muted font-mono">
+                Empieza en {comoReloj(sincronia.inicioMs)},
+                {String(Math.floor((sincronia.inicioMs % 1000) / 10)).padStart(2, '0')} · va al{' '}
+                {cifra(100 / sincronia.ritmo, 1)} %
+              </p>
+            </fieldset>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="font-display pb-1">Repetir un trozo</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="quiet" disabled={!listo} onClick={repetirDesdeAqui}>
+                  Desde aquí
+                </Button>
+                <Button variant="quiet" disabled={!listo} onClick={repetirHastaAqui}>
+                  Hasta aquí
+                </Button>
+              </div>
+              {trozo !== null && (
+                <>
+                  <p role="status" className="text-text-muted">
+                    {trozo.hastaMs === null
+                      ? 'Marcado el principio. Deja sonar y pulsa «Hasta aquí».'
+                      : 'Se repite el trozo marcado.'}
+                  </p>
+                  <Button variant="quiet" onClick={quitarRepeticion}>
+                    Dejar de repetir
+                  </Button>
+                </>
+              )}
+            </fieldset>
+          </div>
+        </div>
+      </footer>
+    </section>
+  );
+}

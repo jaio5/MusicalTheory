@@ -477,6 +477,36 @@ export const songs = pgTable(
 );
 
 /**
+ * Las canciones para seguir de una cuenta: una tablatura de fuera, el vídeo de
+ * YouTube con el que se toca y cómo coinciden (adr/0207).
+ *
+ * `fichero` es la pista que se toca, exportada como Guitar Pro y en base64. Va
+ * en su columna y no dentro de un `jsonb` porque es lo único que pesa: la lista
+ * se pinta sin leerla, y solo se pide al abrir una canción.
+ *
+ * **El vídeo no está aquí**: `video` son los once caracteres de su
+ * identificador. Y sonido tampoco, como en el resto de la base.
+ */
+export const tutoriales = pgTable(
+  'tutoriales',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    titulo: text('titulo').notNull(),
+    video: text('video').notNull(),
+    inicioMs: integer('inicio_ms').notNull().default(0),
+    /** Milésimas: 1000 es «al mismo tempo». Entero, para que no baile al ir y venir. */
+    ritmoMilesimas: integer('ritmo_milesimas').notNull().default(1000),
+    fichero: text('fichero').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('tutoriales_user_updated_idx').on(table.userId, table.updatedAt)],
+);
+
+/**
  * Lo que se cuenta de cómo se usa la aplicación, **sumado y sin nadie dentro**.
  *
  * Una fila por día, evento y ruta con cuántas veces pasó, y no una fila por

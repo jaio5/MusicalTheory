@@ -158,7 +158,9 @@ export default function Privacidad() {
           </li>
           <li>
             Tu avance: las unidades que superas, la racha, las medallas y las preguntas que
-            fallaste. Tus canciones guardadas: grados, tempo y nombres de sección.
+            fallaste. Tus canciones guardadas: grados, tempo y nombres de sección. Y las canciones
+            que montes para seguir en «Tocar»: el título, el identificador del vídeo de YouTube,
+            cómo coincide con la tablatura y la pista de tablatura que subes.
           </li>
           <li>Cuántas preguntas a la IA llevas este mes, para descontarlas de tu plan.</li>
           {/* Depende de `correo` como el párrafo del proveedor: sin él no sale ningún
@@ -235,12 +237,12 @@ export default function Privacidad() {
           </Link>
           , en «Qué se guarda de ti», puedes{' '}
           <strong className="text-text">descargar todos tus datos en un fichero JSON</strong>, que
-          se lee con cualquier programa: tu cuenta, tu avance, tus canciones, tu uso de la IA y los
-          días en que entraste, cada cosa con lo que es y para qué se guarda. No van ni la
-          contraseña cifrada ni las huellas de los vales, que no te sirven y son lo único que
-          valdría para atacar tu cuenta. Tampoco los intentos de entrar en ella: llevan la dirección
-          IP de quien lo intentó, que puede ser otra persona (RGPD art. 15.4). Es tu derecho de
-          acceso y de portabilidad (RGPD arts. 15 y 20).
+          se lee con cualquier programa: tu cuenta, tu avance, tus canciones, las canciones que
+          montaste para seguir, tu uso de la IA y los días en que entraste, cada cosa con lo que es
+          y para qué se guarda. No van ni la contraseña cifrada ni las huellas de los vales, que no
+          te sirven y son lo único que valdría para atacar tu cuenta. Tampoco los intentos de entrar
+          en ella: llevan la dirección IP de quien lo intentó, que puede ser otra persona (RGPD art.
+          15.4). Es tu derecho de acceso y de portabilidad (RGPD arts. 15 y 20).
         </p>
       </Section>
 
@@ -337,6 +339,13 @@ export default function Privacidad() {
               Privacidad de Datos UE-EE. UU. y, si no bastara, en cláusulas contractuales tipo.
             </li>
           )}
+          <li>
+            Si en «Tocar» pulsas «Tocar» sobre una canción, el vídeo lo sirve YouTube (Google) en un
+            marco dentro de la página, desde su dirección sin cookies de seguimiento
+            (youtube-nocookie.com). Hasta que lo pulsas no se conecta con YouTube; desde entonces
+            YouTube ve tu dirección IP y lo que haces con ese vídeo, y lo trata según su propia
+            política, no por encargo del titular. Esta aplicación no le manda nada tuyo.
+          </li>
           <li>
             Para frenar abusos, la dirección IP cuenta los intentos —entrar, registrarse, preguntar
             a la IA— mientras dura cada tope, que son minutos, y se borra después; al entrar, lo

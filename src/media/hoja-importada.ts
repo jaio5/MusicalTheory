@@ -1,0 +1,307 @@
+/**
+ * Una tablatura abierta desde un fichero de fuera —Guitar Pro o MusicXML— y
+ * pintada como una tira que corre.
+ *
+ * Quien lee el fichero y quien lo pinta es **alphaTab** (MPL-2.0, adr/0207), que
+ * pesa más de un megabyte: por eso se pide con `import()` aquí dentro y no
+ * arriba del fichero, y solo lo paga quien abre una canción.
+ *
+ * alphaTab trae un sintetizador y no se usa: aquí lo que suena es el vídeo.
+ * Se le pone en su modo de «medio externo», en el que él no hace sonar nada y
+ * solo pregunta por dónde va quien suena. Ese alguien es `MedioQueSuena`, y
+ * habla **en el tiempo de la tablatura**: traducir de la hora del vídeo a la de
+ * la tablatura es cosa de quien monta las dos piezas, no de esta.
+ *
+ * Sin hilos (`useWorkers: false`): los hilos de alphaTab se cargan desde un
+ * `blob:` y la política de contenido de esta aplicación no deja, ni falta que
+ * hace para una pista de tablatura.
+ */
+
+import type { AlphaTabApi, json, synth } from '@coderline/alphatab';
+
+/** Dónde está la fuente de los signos, servida desde aquí (`public/`). */
+const FUENTE_DE_SIGNOS = '/alphatab/font/Bravura.woff2';
+
+/** A qué distancia del borde izquierdo se queda la marca, en píxeles. */
+export const MARGEN_DE_LA_MARCA = 96;
+
+export interface PistaDeLaHoja {
+  readonly indice: number;
+  readonly nombre: string;
+}
+
+/** Quien suena mientras la tablatura pasa. Todo en milisegundos de la tablatura. */
+export interface MedioQueSuena {
+  irA(ms: number): void;
+  ponerVelocidad(velocidad: number): void;
+}
+
+export interface ColoresDeLaHoja {
+  readonly cifras: string;
+  readonly lineas: string;
+  readonly barras: string;
+  readonly apagado: string;
+}
+
+export interface PorDondeVa {
+  /** El compás que suena, contando desde uno. */
+  readonly compas: number;
+  readonly ms: number;
+}
+
+export interface HojaImportada {
+  readonly titulo: string;
+  readonly artista: string;
+  readonly pistas: readonly PistaDeLaHoja[];
+  readonly compases: number;
+  /** Lo que dura la tablatura a su tempo, en milisegundos. */
+  duracionMs(): number;
+  elegirPista(indice: number): void;
+  /**
+   * Que la marca siga al medio, o deje de seguirlo. **No arranca ni para nada**:
+   * quien suena manda, y esto solo le dice a alphaTab que se mueva con él.
+   */
+  seguir(suena: boolean): void;
+  /** El medio dice por dónde va. Se llama en cada fotograma mientras suena. */
+  ponerEn(ms: number): void;
+  ponerVelocidad(velocidad: number): void;
+  pintarCon(colores: ColoresDeLaHoja): void;
+  alMoverse(aviso: (donde: PorDondeVa) => void): () => void;
+  destruir(): void;
+}
+
+export interface ParaAbrirLaHoja {
+  /** Donde se pinta. */
+  readonly lienzo: HTMLElement;
+  /** Quien se desplaza: el padre del lienzo con `overflow-x`. */
+  readonly ventana: HTMLElement;
+  readonly fichero: Uint8Array;
+  readonly pista: number;
+  readonly colores: ColoresDeLaHoja;
+  readonly medio: MedioQueSuena;
+}
+
+function ajustes(para: ParaAbrirLaHoja): json.SettingsJson {
+  return {
+    core: {
+      useWorkers: false,
+      smuflFontSources: new Map([['woff2', FUENTE_DE_SIGNOS]]),
+    },
+    display: {
+      layoutMode: 'Horizontal',
+      staveProfile: 'Tab',
+      scale: 1.25,
+      resources: {
+        mainGlyphColor: para.colores.cifras,
+        staffLineColor: para.colores.lineas,
+        barSeparatorColor: para.colores.barras,
+        barNumberColor: para.colores.apagado,
+        secondaryGlyphColor: para.colores.apagado,
+        scoreInfoColor: para.colores.apagado,
+      },
+    },
+    notation: {
+      // El título ya lo dice la pantalla, y en una tira ocuparía el principio.
+      elements: new Map([
+        ['ScoreTitle', false],
+        ['ScoreSubTitle', false],
+        ['ScoreArtist', false],
+        ['ScoreAlbum', false],
+        ['ScoreWords', false],
+        ['ScoreMusic', false],
+        ['ScoreWordsAndMusic', false],
+        ['ScoreCopyright', false],
+        ['GuitarTuning', false],
+        ['TrackNames', false],
+        ['ChordDiagrams', false],
+        // Los matices van debajo del pentagrama y en una tira se cortan; aquí se sigue el vídeo.
+        ['EffectDynamics', false],
+      ]),
+    },
+    player: {
+      playerMode: 'EnabledExternalMedia',
+      enableCursor: true,
+      enableAnimatedBeatCursor: true,
+      enableUserInteraction: true,
+      scrollMode: 'Smooth',
+      scrollElement: para.ventana,
+      scrollOffsetX: -MARGEN_DE_LA_MARCA,
+      nativeBrowserSmoothScroll: false,
+    },
+  };
+}
+
+/**
+ * Abre el fichero y lo deja pintado. Rechaza si no es una tablatura que
+ * alphaTab sepa leer.
+ */
+export async function abrirLaHoja(para: ParaAbrirLaHoja): Promise<HojaImportada> {
+  const alphaTab = await import('@coderline/alphatab');
+  /*
+    alphaTab se queda con el elemento que se le da y al destruirse lo vacía. Con
+    dos hojas abriéndose a la vez sobre el mismo —lo que hace React al montar dos
+    veces en desarrollo, o quien cambia de pista deprisa—, la que se cierra se
+    llevaba por delante lo pintado por la otra. Cada una pinta en una caja suya.
+  */
+  const caja = document.createElement('div');
+  para.lienzo.append(caja);
+  const api: AlphaTabApi = new alphaTab.AlphaTabApi(caja, ajustes(para));
+  const cerrar = (): void => {
+    api.destroy();
+    caja.remove();
+  };
+  const avisos = new Set<(donde: PorDondeVa) => void>();
+  let duracion = 0;
+  let ms = 0;
+  /*
+    alphaTab cuenta su tiempo «a la velocidad a la que va»: a media velocidad, su
+    segundo cuatro es el segundo dos de la tablatura. Con puntos de sincronía
+    hace él la cuenta; sin ellos —nuestro caso— no, así que se hace aquí, en las
+    dos direcciones, y fuera de esta pieza todo es tiempo de la tablatura.
+  */
+  let velocidad = 1;
+
+  const salida = (): synth.IExternalMediaSynthOutput | null =>
+    (api.player?.output as synth.IExternalMediaSynthOutput | undefined) ?? null;
+
+  const enganchar = (): void => {
+    const sale = salida();
+    if (sale === null) {
+      return;
+    }
+    sale.handler = {
+      get backingTrackDuration() {
+        return duracion / velocidad;
+      },
+      get playbackRate() {
+        return velocidad;
+      },
+      set playbackRate(nueva: number) {
+        velocidad = nueva;
+        para.medio.ponerVelocidad(nueva);
+      },
+      // El volumen lo lleva el propio vídeo, con su mando.
+      masterVolume: 1,
+      seekTo: (hasta: number) => para.medio.irA(hasta * velocidad),
+      /*
+        alphaTab pide arrancar y parar por su cuenta —al llegar al final de la
+        tablatura, por ejemplo— y aquí no se le hace caso: el vídeo tiene su
+        final, sus pausas para cargar y su propio botón, y una tablatura que lo
+        parase al acabarse cortaría el último acorde que aún suena.
+      */
+      play: () => {},
+      pause: () => {},
+    };
+  };
+
+  api.midiLoaded.on((e) => {
+    duracion = e.endTime;
+    enganchar();
+  });
+  api.playerPositionChanged.on((e) => {
+    ms = e.currentTime * velocidad;
+  });
+  api.playedBeatChanged.on((tiempo) => {
+    const donde = { compas: tiempo.voice.bar.index + 1, ms };
+    for (const aviso of avisos) {
+      aviso(donde);
+    }
+  });
+
+  const partitura = await new Promise<NonNullable<AlphaTabApi['score']>>((vale, falla) => {
+    const quitar = api.scoreLoaded.on((leida) => {
+      quitar();
+      vale(leida);
+    });
+    api.error.on((error) => falla(error));
+    api.load(para.fichero, [para.pista]);
+  }).catch((error: unknown) => {
+    cerrar();
+    throw error;
+  });
+
+  return {
+    titulo: partitura.title,
+    artista: partitura.artist,
+    pistas: partitura.tracks.map((pista) => ({ indice: pista.index, nombre: pista.name })),
+    compases: partitura.masterBars.length,
+    duracionMs: () => duracion,
+    elegirPista: (indice) => {
+      const pista = partitura.tracks[indice];
+      if (pista !== undefined) {
+        api.renderTracks([pista]);
+      }
+    },
+    seguir: (suena) => {
+      if (suena) {
+        api.play();
+      } else {
+        api.pause();
+      }
+    },
+    ponerEn: (hasta) => salida()?.updatePosition(hasta / velocidad),
+    ponerVelocidad: (nueva) => {
+      api.playbackSpeed = nueva;
+    },
+    pintarCon: (colores) => {
+      const recursos = api.settings.display.resources;
+      recursos.mainGlyphColor = alphaTab.model.Color.fromJson(colores.cifras)!;
+      recursos.staffLineColor = alphaTab.model.Color.fromJson(colores.lineas)!;
+      recursos.barSeparatorColor = alphaTab.model.Color.fromJson(colores.barras)!;
+      recursos.barNumberColor = alphaTab.model.Color.fromJson(colores.apagado)!;
+      recursos.secondaryGlyphColor = alphaTab.model.Color.fromJson(colores.apagado)!;
+      recursos.scoreInfoColor = alphaTab.model.Color.fromJson(colores.apagado)!;
+      api.updateSettings();
+      api.render();
+    },
+    alMoverse: (aviso) => {
+      avisos.add(aviso);
+      return () => {
+        avisos.delete(aviso);
+      };
+    },
+    destruir: () => {
+      avisos.clear();
+      cerrar();
+    },
+  };
+}
+
+export interface LoQueTraeElFichero {
+  readonly titulo: string;
+  readonly artista: string;
+  readonly pistas: readonly PistaDeLaHoja[];
+}
+
+/**
+ * Qué hay dentro de un fichero, sin pintarlo: para elegir la pista antes de
+ * abrir nada. Rechaza si alphaTab no lo sabe leer.
+ */
+export async function mirarElFichero(fichero: Uint8Array): Promise<LoQueTraeElFichero> {
+  const alphaTab = await import('@coderline/alphatab');
+  const partitura = alphaTab.importer.ScoreLoader.loadScoreFromBytes(fichero);
+  return {
+    titulo: partitura.title,
+    artista: partitura.artist,
+    pistas: partitura.tracks.map((pista) => ({ indice: pista.index, nombre: pista.name })),
+  };
+}
+
+/**
+ * El mismo fichero con una sola pista, como Guitar Pro.
+ *
+ * Es lo que se guarda en la cuenta: una canción entera con su batería, su bajo
+ * y sus tres guitarras pesa más de lo que cabe en una petición, y de todo eso
+ * solo se va a tocar una. Devuelve el fichero tal cual si la pista no existe.
+ */
+export async function quedarseConUnaPista(fichero: Uint8Array, pista: number): Promise<Uint8Array> {
+  const alphaTab = await import('@coderline/alphatab');
+  const partitura = alphaTab.importer.ScoreLoader.loadScoreFromBytes(fichero);
+  const elegida = partitura.tracks[pista];
+  if (elegida === undefined) {
+    return fichero;
+  }
+  elegida.index = 0;
+  partitura.tracks = [elegida];
+  return new alphaTab.exporter.Gp7Exporter().export(partitura, new alphaTab.Settings());
+}

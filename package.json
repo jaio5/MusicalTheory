@@ -44,6 +44,7 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
+    "@coderline/alphatab": "1.9.0",
     "@sentry/nextjs": "11.26.0",
     "@tauri-apps/api": "2.12.4",
     "drizzle-orm": "^0.45.4",
