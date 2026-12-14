@@ -1,5 +1,7 @@
 # ADR 0193 — La hoja de la canción en tablatura, que se rellena al tocar
 
+> **La vista de partida la cambia [ADR 0202](./0202-componer-es-la-hoja-y-su-transporte.md):** se entra en «Tab». Que se recuerde no cambia.
+
 Fecha: 2026-12-11 · Estado: aceptada · Sigue a:
 [ADR 0171](./0171-la-tablatura-del-punteo-y-el-capo.md) (la tablatura del punteo y el
 capo) y [ADR 0190](./0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) (se

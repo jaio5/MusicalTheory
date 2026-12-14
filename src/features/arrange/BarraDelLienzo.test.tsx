@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { configure, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_ARRANGEMENT, type Arrangement } from '@core/music';
@@ -12,6 +13,17 @@ import { useSessionStore } from '@state/session-store';
 import { BarraDelLienzo } from './BarraDelLienzo';
 import { crearCabezal, crearReloj } from './cabezal';
 import { PUNTEOS } from './PartRow';
+
+/**
+ * **Aquí se busca también en lo oculto.** La vista, la banda, el capo y las
+ * descargas viven en el menú «Hoja» del transporte, que es un `popover`
+ * (adr/0202), y la hoja de estilos de jsdom da por oculto un `popover` cerrado:
+ * `getByRole` no ve nada de dentro. Los tests de la pantalla lo piden uno a uno
+ * con `hidden: true`; aquí serían cientos de consultas, y lo que este fichero
+ * prueba es lo que hace cada mando, no desde dónde se abre. Lo que **sí** tiene
+ * que estar a la vista o recogido se comprueba aparte, con `toBeVisible`.
+ */
+configure({ defaultHidden: true });
 
 const descargarLaTab = vi.hoisted(() => vi.fn(() => true));
 const descargarLaPartitura = vi.hoisted(() => vi.fn(() => true));
@@ -30,9 +42,10 @@ const PLAYER = {
   stop: vi.fn(),
 };
 
-function pintar() {
+function pintar(pie?: ReactNode) {
   return render(
     <BarraDelLienzo
+      pie={pie}
       player={PLAYER}
       punteo="partitura"
       onPunteo={vi.fn()}
@@ -111,5 +124,27 @@ describe('la tab en la barra del lienzo', () => {
     for (const { name } of PUNTEOS) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
+  });
+});
+
+/**
+ * **El transporte lleva al final lo que le ponga la pantalla** (adr/0202): el
+ * tempo y «Tocar» son de componer, no del lienzo, y van fuera de lo que se
+ * desplaza de lado para que no queden nunca tras un gesto.
+ */
+describe('el pie del transporte', () => {
+  it('va dentro del transporte y fuera de la fila que se desplaza', () => {
+    const { container } = pintar(<button type="button">Tocar</button>);
+
+    const tocar = screen.getByRole('button', { name: 'Tocar' });
+    expect(container.querySelector('[data-transporte]')).toContainElement(tocar);
+    expect(tocar.closest('.overflow-x-auto')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hoja' }).closest('.overflow-x-auto')).not.toBeNull();
+  });
+
+  it('sin pie, el transporte acaba en lo suyo', () => {
+    const { container } = pintar();
+
+    expect(container.querySelector('[data-transporte]')!.children).toHaveLength(1);
   });
 });

@@ -307,7 +307,7 @@ export function Area({
                 // **Una equis, y la última de la fila, en todas las áreas.** Las
                 // de los lados llevaban un chevron de «plegar» y las de abajo una
                 // equis de «cerrar» puesta en medio de sus mandos, y hacían lo
-                // mismo: desde el raíl, plegar ya no deja tira y el área se
+                // mismo: desde «Más», plegar ya no deja tira y el área se
                 // vuelve a abrir desde donde se abren todas (adr/0150).
                 className="hover:text-brass-bright inline-flex min-w-11 cursor-pointer items-center justify-center self-stretch"
               >

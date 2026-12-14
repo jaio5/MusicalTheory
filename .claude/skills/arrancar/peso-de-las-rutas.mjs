@@ -35,7 +35,7 @@
  * referencia, en el `SKILL.md` de al lado.
  */
 
-import { chromium } from '/home/javie/.nvm/versions/node/v24.15.0/lib/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 
 const BASE = process.env['BASE'] ?? 'http://localhost:3210';
 
@@ -89,7 +89,10 @@ const NO_DEBERIA_VIAJAR = {
 
 const kb = (bytes) => (bytes / 1024).toFixed(0).padStart(5);
 
-const navegador = await chromium.launch();
+// `CHROMIUM=/ruta/al/chrome` si el Chromium del Playwright del proyecto no está bajado.
+const navegador = await chromium.launch(
+  process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
+);
 console.log('ruta                  recursos    total       js    media    FCP');
 
 for (const ruta of RUTAS) {

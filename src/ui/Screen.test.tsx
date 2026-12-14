@@ -255,6 +255,23 @@ describe('la linea de una cabecera de trabajo, solo en el banco', () => {
   });
 
   /**
+   * En componer el título le quitaba sitio a las cuatro pestañas en un teléfono
+   * (adr/0202): se recoge por debajo de `sm` con una clase, y sigue siendo el
+   * `h1`. Quien no lo pide lo conserva a la vista.
+   */
+  it('el título se puede recoger en un teléfono, y sigue siendo el h1', () => {
+    const { rerender } = render(<WorkHeader title="Componer" tituloRecogidoEnElTelefono />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Componer' })).toHaveClass(
+      'max-sm:sr-only',
+    );
+
+    rerender(<WorkHeader title="Afinar" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Afinar' })).not.toHaveClass(
+      'max-sm:sr-only',
+    );
+  });
+
+  /**
    * En un teléfono la línea se cortaba —«…por donde quiere…»— y dejaba las
    * acciones solas en otra fila. Ahora va debajo, entera, y a la letra del
    * cuerpo; solo se corta al lado del título, desde `sm`.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,10 +18,22 @@ import {
 import { useArrangementStore } from '@state/arrangement-store';
 import { useBancoStore } from '@state/banco';
 import { useSessionStore } from '@state/session-store';
+import { CLAVE_VISTA_DE_LA_HOJA } from '@state/vista-de-la-hoja';
 
 import { ArrangeCanvas } from './ArrangeCanvas';
 
 const C = pitchClassFromName('C');
+
+/**
+ * **Aquí se busca también en lo oculto.** La vista, la banda, el capo y las
+ * descargas viven en el menú «Hoja» del transporte, que es un `popover`
+ * (adr/0202), y la hoja de estilos de jsdom da por oculto un `popover` cerrado:
+ * `getByRole` no ve nada de dentro. Los tests de la pantalla lo piden uno a uno
+ * con `hidden: true`; aquí serían cientos de consultas, y lo que este fichero
+ * prueba es lo que hace cada mando, no desde dónde se abre. Lo que **sí** tiene
+ * que estar a la vista o recogido se comprueba aparte, con `toBeVisible`.
+ */
+configure({ defaultHidden: true });
 
 beforeEach(() => {
   // jsdom no trae `scrollIntoView`, y poner un acorde lo pide un fotograma
@@ -33,8 +45,12 @@ beforeEach(() => {
   useArrangementStore.setState({ arrangement: EMPTY_ARRANGEMENT, past: [] });
   useSessionStore.getState().actions.reset();
   // La vista de la hoja se recuerda en el aparato (adr/0193): sin esto, el test que
-  // pasa a «Tab» deja a los siguientes sin pentagrama.
+  // pasa a «Tab» deja a los siguientes sin pentagrama. **Y se parte de la
+  // partitura con su tab**, aunque ya no sea la de partida (adr/0202): casi todo
+  // este fichero escribe y lee sobre el pentagrama. La de partida se prueba
+  // aparte, borrando esto.
   localStorage.clear();
+  localStorage.setItem(CLAVE_VISTA_DE_LA_HOJA, 'partitura-tab');
 });
 
 /**
@@ -684,8 +700,14 @@ describe('el punteo', () => {
 
   // La partitura con su tab es lo que se ve al entrar: es donde se escribe, y esconderla
   // detrás de un conmutador la convertía en un extra.
-  it('la partitura con su tab es lo primero que se ve', async () => {
+  it('la tab sola es lo primero que se ve, y la partitura con su tab se elige', async () => {
+    localStorage.clear();
     await conAcordes();
+    expect(
+      screen.queryByRole('group', { name: /Partitura y tablatura de Estrofa/ }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Partitura + tab' }));
     expect(
       screen.getByRole('group', { name: /Partitura y tablatura de Estrofa/ }),
     ).toBeInTheDocument();
@@ -939,6 +961,52 @@ describe('lo que se oyó, y lo que no', () => {
    * la tarjeta nombra la parte y el compás, y ese acorde va recuadrado en las
    * dos vistas. Al resolverlo, el recuadro pasa al siguiente.
    */
+  /**
+   * Con el panel recogido, lo que hay en duda no se vería: lo dice una pastilla
+   * junto a «Siguiente acorde», con su cuenta, y pulsarla abre el panel
+   * (adr/0202).
+   */
+  it.each([
+    [1, '1 cosa por revisar'],
+    [2, '2 cosas por revisar'],
+  ])('con el panel recogido dice cuánto queda por revisar: %i', async (cuantos, rotulo) => {
+    conTonalidad();
+    grabacion(
+      (
+        [
+          {
+            root: 0,
+            notes: triada(0, 4),
+            at: 0,
+            margin: 0.01,
+            alternatives: [{ root: 9, notes: triada(9, 3) }],
+          },
+          {
+            root: 5,
+            notes: triada(5, 4),
+            at: 4000,
+            margin: 0.01,
+            alternatives: [{ root: 2, notes: triada(2, 3) }],
+          },
+        ] as CapturedChord[]
+      ).slice(0, cuantos),
+    );
+    render(<ArrangeCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Traer rítmica' }));
+    // Por su etiqueta y no por su papel: recogido lleva `hidden`, y a lo oculto
+    // no se le calcula el nombre.
+    const panel = document.querySelector<HTMLElement>('section[aria-label="Qué poner ahora"]')!;
+    const cerrar = within(panel).queryByRole('button', { name: 'Cerrar' });
+    if (!panel.hasAttribute('hidden') && cerrar !== null) {
+      await userEvent.click(cerrar);
+    }
+
+    expect(panel).toHaveAttribute('hidden');
+    await userEvent.click(screen.getByRole('button', { name: rotulo }));
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(screen.getByRole('region', { name: 'Corregir el acorde' })).toBeInTheDocument();
+  });
+
   it('dice de cual habla y lo recuadra, en las dos vistas', async () => {
     conTonalidad();
     grabacion([
@@ -2733,6 +2801,33 @@ describe('la columna de al lado y la barra vacía', () => {
     );
   });
 
+  /**
+   * **Con canción, «Qué poner ahora» se abre al pedirlo** (adr/0202). Iba
+   * siempre abierta y se llevaba un tercio del ancho de la hoja. Sigue abierta
+   * mientras hay algo elegido —es donde se mueve y se cambia— y se recoge con
+   * «Cerrar»; el siguiente acorde se pide al final de la canción.
+   */
+  it('con canción se recoge con «Cerrar» y vuelve con «Siguiente acorde»', async () => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+    const panel = screen.getByRole('region', { name: 'Qué poner ahora' });
+    // En blanco no hay nada que cerrar: es lo único que hay que hacer.
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(within(panel).queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
+
+    await userEvent.click(propuestas()[0]!);
+    // Lo recién puesto queda elegido, y con algo elegido el panel sigue.
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(screen.queryByRole('button', { name: 'Siguiente acorde' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Cerrar' }));
+    expect(panel).toHaveAttribute('hidden');
+    expect(screen.queryByRole('button', { name: /por revisar/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente acorde' }));
+    expect(panel).not.toHaveAttribute('hidden');
+  });
+
   // Los compases son un dato que se compara, y van en la mono.
   it('los compases van en la mono', async () => {
     conTonalidad();
@@ -2750,7 +2845,7 @@ describe('la columna de al lado y la barra vacía', () => {
  * grupos hay una raya.
  */
 describe('la barra del lienzo, por grupos', () => {
-  it('la vista se elige en un segmentado, y entre los grupos hay raya', async () => {
+  it('la vista se elige en un segmentado, dentro de «Hoja», y entre los grupos hay raya', async () => {
     conTonalidad();
     const { container } = render(<ArrangeCanvas />);
     await enBloques();
@@ -2761,8 +2856,13 @@ describe('la barra del lienzo, por grupos', () => {
       'aria-pressed',
       'true',
     );
-    // Una tras la vista, otra antes de las figuras y otra antes de «Deshacer».
-    expect(container.querySelectorAll('[data-separador]')).toHaveLength(3);
+    // Y ese segmentado ya no va suelto en la barra: está en el menú «Hoja» (adr/0202).
+    expect(vista.closest('[popover]')).toHaveAttribute(
+      'aria-label',
+      'La hoja: vista, banda y exportar',
+    );
+    // En el transporte quedan dos rayas: tras «Hoja» y antes de las figuras.
+    expect(container.querySelectorAll('[data-separador]')).toHaveLength(2);
   });
 });
 

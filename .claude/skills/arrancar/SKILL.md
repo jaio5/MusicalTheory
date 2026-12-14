@@ -51,12 +51,17 @@ Todo eso contesta 401 y lo explica en pantalla, que es el comportamiento correct
 
 ## Conducir
 
-No hay `chromium-cli` ni Playwright en el proyecto. Hay un Playwright **global**
-de nvm y los navegadores descargados en la caché:
+Playwright es una dependencia de desarrollo del proyecto, y los navegadores están
+en la caché del equipo:
 
 ```js
-import { chromium } from '/home/javie/.nvm/versions/node/v24.15.0/lib/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 ```
+
+**La versión del proyecto pide su Chromium exacto**, y si no está bajado falla con
+«Executable doesn't exist». O se baja (`pnpm exec playwright install chromium`) o
+se le pasa el que haya: `chromium.launch({ executablePath })`. `auditar-componer.mjs`
+lo lee de `CHROMIUM=/ruta/al/chrome`.
 
 Se ejecuta con `node fichero.mjs`. **El toque se sintetiza con CDP**
 (`Input.dispatchTouchEvent`), no con el ratón, y en Chromium: Safari/iOS no está
@@ -206,6 +211,12 @@ un cambio de reparto se defiende con dos números, no con dos capturas.
 Mide el reparto —cuánto alto se lleva la canción frente a cada panel de ayuda—,
 los mandos duplicados, cuántos hay encima del documento, el vacío del área
 principal y los candidatos a estar tapados.
+
+**Las áreas se abren desde «Más» en todos los anchos**
+([adr/0202](../../../docs/adr/0202-componer-es-la-hoja-y-su-transporte.md)): el
+auditor abre ese menú y pulsa la pastilla. Y la insignia de desarrollo de Next cae
+encima de «Hoja», en la esquina de abajo: un guion que la pulse con `pnpm dev`
+tiene que esconder antes `nextjs-portal`.
 
 **Cuatro medidas son fiables y la del alcance no.** Una caja grande que se cruza
 con un hermano sale «tapada» sin estarlo: da candidatos y se confirman mirando.

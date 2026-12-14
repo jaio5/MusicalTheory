@@ -4,9 +4,8 @@
  *
  *   node .claude/skills/arrancar/auditar-componer.mjs [destino.json]
  *
- * Necesita `pnpm dev` levantado —`DATABASE_URL= pnpm dev`— y el Playwright
- * global de nvm, que es el que hay en este equipo. Contra `pnpm start` en otro
- * puerto, `RAIZ=http://localhost:3210`.
+ * Necesita `pnpm dev` levantado —`DATABASE_URL= pnpm dev`— y usa el Playwright
+ * del proyecto. Contra `pnpm start` en otro puerto, `RAIZ=http://localhost:3210`.
  *
  * **Los tamaños no son los extremos, son los dos lados de cada corte**: 640 y
  * 768 son donde esta aplicación cambia de navegación, y lo que se rompe se
@@ -15,7 +14,7 @@
  */
 import { writeFileSync } from 'node:fs';
 
-import { chromium } from '/home/javie/.nvm/versions/node/v24.15.0/lib/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 
 import { MEDIDAS } from './sonda-de-componer.mjs';
 import { SONDA } from './sonda-de-medidas.mjs';
@@ -73,39 +72,46 @@ const ponerTonalidad = async (page, log) => {
 };
 
 /**
- * Abre un área **como se abre en ese ancho**.
+ * Abre un área **desde «Más»**, que es donde se abren todas en cualquier ancho
+ * (adr/0202; antes, en el banco, era un raíl fijo a la izquierda).
  *
- * En el banco, desde el raíl «Qué se ve» (adr/0150), donde el botón de la
- * tonalidad lleva además cuál es —«Tonalidad, C mayor»— y por eso se busca por
- * el principio del nombre. En estrecho las áreas viven en «Más», y la tonalidad
- * no es un área sino la barra flotante: se anota como que no aplica, no como que
- * no se pudo.
+ * La pastilla de la tonalidad lleva además cuál es —«Tonalidad: C mayor»— y por
+ * eso se busca por el principio del nombre. En estrecho la tonalidad no es un
+ * área sino la barra flotante: se anota como que no aplica, no como que no se
+ * pudo.
  */
 const abrirArea = async (page, titulo, log) => {
-  const enElRail = page
-    .getByRole('region', { name: 'Qué se ve' })
-    .getByRole('button', { name: new RegExp(`^${titulo}\\b`) });
-  if ((await enElRail.count()) > 0 && (await enElRail.first().isVisible())) {
-    const abierta = (await enElRail.first().getAttribute('aria-pressed')) === 'true';
-    if (!abierta) {
-      await enElRail.first().click({ timeout: 1200 });
-      await page.waitForTimeout(150);
-    }
-    log.push({ paso: `Abrir ${titulo}`, pudo: true });
-    return true;
-  }
-  if (titulo === 'Tonalidad') {
+  const enBanco = await page.evaluate(() => matchMedia('(min-width: 64rem)').matches);
+  if (titulo === 'Tonalidad' && !enBanco) {
     log.push({ paso: `Abrir ${titulo}`, pudo: true, noAplica: 'en este ancho no es un area' });
     return true;
   }
-  return abrirDeLaBandeja(page, titulo, log);
+  const mas = page.getByRole('button', { name: 'Más', exact: true });
+  const pastilla = page
+    .getByRole('region', { name: 'Qué se ve' })
+    .getByRole('button', { name: new RegExp(`^${titulo}\\b`) });
+  try {
+    await mas.first().click({ timeout: 1200 });
+    await page.waitForTimeout(150);
+    if ((await pastilla.first().getAttribute('aria-pressed')) === 'true') {
+      await page.keyboard.press('Escape');
+    } else {
+      await pastilla.first().click({ timeout: 1200 });
+    }
+    await page.waitForTimeout(150);
+    log.push({ paso: `Abrir ${titulo}`, pudo: true });
+    return true;
+  } catch {
+    await page.keyboard.press('Escape').catch(() => {});
+    log.push({ paso: `Abrir ${titulo}`, pudo: false });
+    return false;
+  }
 };
 
 /**
  * Pulsa un panel de abajo **donde esté en ese ancho**.
  *
- * En ancho es un botón del raíl; en un teléfono vive en «Más» (adr/0065,
- * adr/0150), dentro de ese `popover`. Buscando
+ * Vive en «Más» (adr/0065, adr/0150, adr/0202), dentro de ese `popover`. Buscando
  * siempre la pastilla suelta, el teléfono y la tableta salían con tres casos rotos
  * que no lo estaban.
  */
@@ -198,7 +204,7 @@ const ESCENARIOS = [
     },
   },
   {
-    // El cuarto espacio (adr/0153): una columna de lectura sin raíl. Sin cuenta,
+    // El cuarto espacio (adr/0153): una columna de lectura. Sin cuenta,
     // que es como entra la sonda: el formulario entero y el botón de entrar.
     nombre: 'ideas',
     cuenta: 'Con la cancion escrita, pidiendo ideas',
@@ -221,7 +227,11 @@ const ESCENARIOS = [
   },
 ];
 
-const nav = await chromium.launch();
+// El Playwright del proyecto pide su propia versión de Chromium, que en un
+// equipo puede no estar bajada: `CHROMIUM=/ruta/al/chrome` usa la que haya.
+const nav = await chromium.launch(
+  process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
+);
 const medido = { cuando: new Date().toISOString(), casos: [] };
 
 for (const tam of TAMANOS) {
