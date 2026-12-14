@@ -1,13 +1,20 @@
 /**
  * Analizar una grabación, en un worker si se puede y aquí mismo si no.
  *
- * El respaldo no es pereza: es lo que hace que esto no dependa de que el
- * empaquetador sepa construir el worker. Si algo falla al crearlo —o si esto
- * corre en un test, donde no hay `Worker`—, se calcula en el hilo y ya está.
- * Tarda lo mismo; lo único que se pierde es que la pantalla no se congele.
+ * **Aquí mismo solo cuando el worker no llega a arrancar**: no hay `Worker` —un
+ * test—, el empaquetador no sabe construirlo o su script no carga. Es lo que hace
+ * que esto no dependa del empaquetador, y tarda lo mismo; lo único que se pierde
+ * es que la pantalla no se congele.
  *
- * Y por eso las muestras se copian en vez de cederse: un buffer transferido deja
- * el original vacío, y el respaldo analizaría silencio.
+ * **Si el worker arrancó y no ha dado nada, no se repite aquí** (adr/0200). El
+ * análisis es determinista: si falló dentro, aquí fallaría igual después de
+ * congelar la pantalla lo que tarde; y si se acabó el plazo, es que el equipo es
+ * lento, y empezar de cero en el hilo principal era congelarlo otro tanto. Se
+ * rechaza con `NoSeLeyo` y quien llama lo dice.
+ *
+ * Las muestras se copian en vez de cederse: un buffer transferido deja el original
+ * vacío, y el respaldo analizaría silencio si el script del worker fallara al
+ * cargar después de mandárselas.
  */
 
 import type { CapturedChord } from '@core/music';
@@ -20,13 +27,30 @@ interface WorkerAnswer {
   readonly chords: CapturedChord[];
 }
 
+/** El worker arrancó y no ha dado acordes: falló dentro o se le acabó el plazo. */
+export class NoSeLeyo extends Error {
+  constructor(readonly porque: 'fallo' | 'plazo') {
+    super(porque === 'fallo' ? 'El análisis falló en el worker' : 'El worker no contestó a tiempo');
+    this.name = 'NoSeLeyo';
+  }
+}
+
 /**
- * Cuánto se espera al worker antes de rendirse y calcularlo aquí.
+ * Lo que se espera al worker de base, y lo que se suma por cada segundo de sonido.
  *
- * Generoso: dos minutos de grabación en un móvil lento pueden ser diez segundos.
- * Esto no es un tope de calidad, es la red por si el worker no contesta nunca.
+ * Crece con la grabación porque lo que tarda crece con ella: cinco minutos son
+ * unos tres segundos en un sobremesa y hasta treinta en un móvil lento. Con un
+ * plazo fijo de treinta segundos, ese móvil se quedaba sin plazo trabajando bien.
+ * Un segundo de espera por segundo de sonido va muy por encima de lo medido: esto
+ * no es un tope de calidad, es la red por si el worker no contesta nunca.
  */
-const MAX_WAIT_MS = 30_000;
+export const ESPERA_BASE_MS = 30_000;
+export const ESPERA_POR_SEGUNDO_MS = 1_000;
+
+/** Cuánto se espera al worker con una grabación de tantas muestras. */
+export function plazoDelWorker(recording: Recording): number {
+  return ESPERA_BASE_MS + (recording.samples.length / recording.sampleRate) * ESPERA_POR_SEGUNDO_MS;
+}
 
 export async function analyzeRecording(
   recording: Recording,
@@ -34,16 +58,21 @@ export async function analyzeRecording(
 ): Promise<CapturedChord[]> {
   const settings: AnalysisOptions = { ...options, sampleRate: recording.sampleRate };
 
-  const inWorker = await tryInWorker(recording.samples, settings);
+  const inWorker = await tryInWorker(recording.samples, settings, plazoDelWorker(recording));
   if (inWorker !== null) {
     return inWorker;
   }
   return chordsOfRecording(recording.samples, settings);
 }
 
+/**
+ * Los acordes del worker, o `null` si no ha llegado a arrancar. Si arrancó y no
+ * los da, rechaza con `NoSeLeyo`.
+ */
 async function tryInWorker(
   samples: Float32Array<ArrayBuffer>,
   options: AnalysisOptions,
+  plazo: number,
 ): Promise<CapturedChord[] | null> {
   if (typeof Worker === 'undefined') {
     return null;
@@ -57,13 +86,20 @@ async function tryInWorker(
   }
 
   try {
-    return await new Promise<CapturedChord[] | null>((resolver) => {
-      const reloj = setTimeout(() => resolver(null), MAX_WAIT_MS);
+    return await new Promise<CapturedChord[] | null>((resolver, rechazar) => {
+      const reloj = setTimeout(() => rechazar(new NoSeLeyo('plazo')), plazo);
 
       worker.addEventListener('message', (evento: MessageEvent<WorkerAnswer>) => {
         clearTimeout(reloj);
-        resolver(evento.data.ok ? evento.data.chords : null);
+        if (evento.data.ok) {
+          resolver(evento.data.chords);
+        } else {
+          rechazar(new NoSeLeyo('fallo'));
+        }
       });
+      // El worker atrapa todo lo que falla al analizar y contesta `ok: false`, así
+      // que un `error` es que su script no ha cargado: no ha empezado nada, y aquí
+      // se puede hacer.
       worker.addEventListener('error', () => {
         clearTimeout(reloj);
         resolver(null);
@@ -71,8 +107,7 @@ async function tryInWorker(
 
       // **Se copia, no se cede.** Ceder el buffer ahorraría copiar 34 MB —unos
       // veinte milisegundos— pero deja el array de aquí vacío, y entonces el
-      // respaldo de abajo analizaría silencio si el worker fallara después de
-      // arrancar. Veinte milisegundos no valen ese fallo.
+      // respaldo de arriba analizaría silencio si el script fallara al cargar.
       worker.postMessage({ samples, options });
     });
   } finally {

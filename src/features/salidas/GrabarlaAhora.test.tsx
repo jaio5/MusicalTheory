@@ -13,6 +13,7 @@ import { useSessionStore } from '@state/session-store';
 import { entradaActiva, useListening, type ListeningDeps } from '@state/use-listening';
 
 import { GrabarlaAhora } from './GrabarlaAhora';
+import { NO_SE_LEYO } from './cancion-de-un-audio';
 import type { CancionAnalizada } from './Ideas';
 import { OIDO_EN_DO } from './oido-de-prueba';
 
@@ -195,6 +196,19 @@ describe('lo que no se puede leer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Grabar' }));
     await userEvent.click(screen.getByRole('button', { name: 'Parar' }));
     expect(await screen.findByText(/No he oído ningún acorde/)).toBeInTheDocument();
+  });
+
+  it('si el análisis falla, lo dice y deja volver a grabar', async () => {
+    pintar(
+      new EntradaQueGraba(),
+      vi.fn(async () => {
+        throw new Error('el worker no contestó a tiempo');
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Grabar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Parar' }));
+    expect(await screen.findByText(NO_SE_LEYO)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Grabar' })).toBeEnabled();
   });
 
   it('sin grabación que devolver, lo mismo', async () => {

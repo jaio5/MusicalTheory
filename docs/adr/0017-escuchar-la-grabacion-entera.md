@@ -64,7 +64,9 @@ un móvil. En el hilo principal serían diez segundos de pantalla congelada just
 al soltar la guitarra.
 
 Con respaldo: si el worker no se puede crear, se calcula en el hilo. Se pierde
-que la pantalla no se congele, no la función.
+que la pantalla no se congele, no la función. Si el worker arranca y falla, o no
+contesta en su plazo, no se repite en el hilo: se dice
+([ADR 0200](./0200-el-analisis-que-falla-en-el-worker-no-se-repite.md)).
 
 ## Consecuencias
 
