@@ -309,9 +309,9 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
   y Fable, que no dejan apagarlo; lo que piensan de verdad con esfuerzo `low` y un
   esquema JSON se lee en `usage.output_tokens_details.thinking_tokens` y no se ha
   mirado nunca.
-- **`between_tools` no lo conoce el SDK instalado** (0.115) y va con un `as`. Que la
-  API lo acepte junto a `output_config.format` está en su documentación y no se ha
-  probado.
+- **`between_tools` no se ha probado contra la API.** El SDK instalado (0.131) ya lo
+  conoce y no lleva `as`, pero que la API lo acepte junto a `output_config.format`
+  está en su documentación y no se ha probado.
 
 ## Lo que exige publicar y hoy no existe
 

@@ -126,13 +126,12 @@ export interface AskModelInput {
 /**
  * `{type: 'between_tools'}`, que es como se apaga el pensamiento en Sonnet 5.5.
  *
- * **El `as` es por el SDK, no por la API**: la versión instalada (0.115) solo
- * conoce `enabled`, `disabled` y `adaptive`, y el cliente manda el cuerpo tal
- * cual sin validarlo. La forma sale de la documentación de la API («Effort»,
- * Sonnet 5.5): sin más campos, y solo con esfuerzo `high` o menos. Cuando el SDK
- * lo conozca, el `as` sobra.
+ * La forma sale de la documentación de la API («Effort», Sonnet 5.5): sin más
+ * campos, y solo con esfuerzo `high` o menos. Llevó un `as` mientras el SDK no lo
+ * conocía (0.115); desde el 0.131 es un tipo suyo, y si la forma cambia, no
+ * compila.
  */
-const ENTRE_HERRAMIENTAS = { type: 'between_tools' } as unknown as Anthropic.ThinkingConfigParam;
+const ENTRE_HERRAMIENTAS: Anthropic.ThinkingConfigParam = { type: 'between_tools' };
 
 /**
  * Lo que se le manda a cada modelo para que piense lo menos posible, **y nada que
