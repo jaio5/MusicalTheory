@@ -15,7 +15,7 @@ import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
 import { IconoMicro, IconoParar } from '@ui/icons';
 
-import { oirLaGrabacion, type LoOido } from './cancion-de-un-audio';
+import { NO_SE_LEYO, oirLaGrabacion, type LoOido } from './cancion-de-un-audio';
 import type { CancionAnalizada } from './Ideas';
 import { RevisarLaCancion } from './RevisarLaCancion';
 
@@ -175,6 +175,10 @@ export function GrabarlaAhora({
             analizar,
           );
     setFase('quieto');
+    if (leido === 'no-se-leyo') {
+      setError(NO_SE_LEYO);
+      return;
+    }
     if (leido === null || leido.acordes.length === 0) {
       setError('No he oído ningún acorde. Acércate al micro y vuelve a grabarla.');
       return;

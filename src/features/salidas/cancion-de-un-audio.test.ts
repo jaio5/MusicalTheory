@@ -13,6 +13,13 @@ describe('oirLaGrabacion', () => {
     const oido = await oirLaGrabacion({ samples: new Float32Array(8000), sampleRate: 8000 }, DO);
     expect(oido).toEqual({ acordes: [], acabaEn: 1000 });
   });
+
+  it('si el análisis falla, lo dice en vez de rechazar', async () => {
+    const oido = await oirLaGrabacion({ samples: new Float32Array(8), sampleRate: 8000 }, DO, () =>
+      Promise.reject(new Error('sin plazo')),
+    );
+    expect(oido).toBe('no-se-leyo');
+  });
 });
 
 describe('escribirLoOido', () => {

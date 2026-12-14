@@ -237,6 +237,13 @@ analizar dos minutos son 1,1 s en un sobremesa y hasta diez en un móvil. El
 razonamiento entero, con lo que se descartó, está en
 [adr/0017](./adr/0017-escuchar-la-grabacion-entera.md).
 
+**Solo se rehace en el hilo principal si el worker no llega a arrancar**: sin
+`Worker`, o si su script no carga. Si arrancó y falla, o no contesta en su plazo
+—treinta segundos más uno por segundo de sonido—, se dice «No he podido leer los
+acordes» y no se repite: rehecho en el hilo fallaría igual, o congelaría otro
+tanto un equipo que ya iba lento
+([adr/0200](./adr/0200-el-analisis-que-falla-en-el-worker-no-se-repite.md)).
+
 **El audio no sale del equipo.** Las muestras se quedan en memoria, se analizan
 ahí y lo que sale son símbolos.
 

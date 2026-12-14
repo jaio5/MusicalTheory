@@ -37,20 +37,32 @@ export interface TonalidadYTempo {
   readonly beatsPerBar: number;
 }
 
+/** Lo que se dice cuando el análisis no ha dado nada (`'no-se-leyo'`). */
+export const NO_SE_LEYO =
+  'No he podido leer los acordes. Vuelve a probar, y si se repite, con un trozo más corto.';
+
 /**
  * Oye una grabación entera, con la tonalidad de la canción como pista.
  *
  * La tonalidad solo inclina la secuencia hacia lo que cabe en ella
  * (`tramosDeLasVentanas`); lo que no cabe se sigue oyendo, y sirve para decir que
  * el audio está en otra.
+ *
+ * **Si el análisis falla, `'no-se-leyo'`** y no una promesa rechazada: el worker ya
+ * no lo repite en el hilo principal (adr/0200), y quien llama lo dice con
+ * `NO_SE_LEYO` en vez de quedarse en «Leyendo los acordes…».
  */
 export async function oirLaGrabacion(
   grabacion: Recording,
   tonalidad: { readonly tonic: PitchClass; readonly mode: KeyMode },
   analizar: typeof analyzeRecording = analyzeRecording,
-): Promise<LoOido> {
-  const acordes = await analizar(grabacion, { key: tonalidad });
-  return { acordes, acabaEn: (grabacion.samples.length / grabacion.sampleRate) * 1000 };
+): Promise<LoOido | 'no-se-leyo'> {
+  try {
+    const acordes = await analizar(grabacion, { key: tonalidad });
+    return { acordes, acabaEn: (grabacion.samples.length / grabacion.sampleRate) * 1000 };
+  } catch {
+    return 'no-se-leyo';
+  }
 }
 
 /**

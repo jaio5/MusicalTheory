@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { analyzeRecording } from './analyze-recording';
+import { analyzeRecording, ESPERA_BASE_MS, NoSeLeyo, plazoDelWorker } from './analyze-recording';
 import type { Recording } from './recorder';
 
 /**
- * Analizar la grabación en un worker, o aquí mismo si no se puede.
+ * Analizar la grabación en un worker, o aquí mismo si no llega a arrancar.
  *
  * El respaldo no es pereza: es lo que hace que esto no dependa de que el
  * empaquetador sepa construir el worker, y lo que permite que este mismo test
- * exista sin `Worker`. Tarda lo mismo; lo único que se pierde es que la pantalla
- * no se congele.
+ * exista sin `Worker`. Pero solo vale cuando el worker no ha empezado: si arrancó
+ * y falla o no contesta, se dice y no se repite aquí (adr/0200).
  *
  * **Y hay un fallo concreto que estos tests cuidan**: las muestras se copian al
  * mandarlas, no se ceden. Un buffer transferido deja el array de aquí vacío, y
@@ -141,17 +141,18 @@ describe('con worker', () => {
     expect(WorkerFalso.ultimo!.terminado).toBe(true);
   });
 
-  it('si el analisis de dentro falla, se rehace aqui', async () => {
-    // Quien llama no se queda sin nada: se recalcula en el hilo, que tarda lo
-    // mismo y solo congela la pantalla.
+  it('si el analisis de dentro falla, no se rehace aqui: se dice', async () => {
+    // El análisis es determinista: rehecho en el hilo fallaría igual, después de
+    // congelar la pantalla lo que tarde (adr/0200).
     const promesa = analyzeRecording(grabacion());
 
     WorkerFalso.ultimo!.contesta({ ok: false, chords: [] });
 
-    expect(await promesa).toBeInstanceOf(Array);
+    await expect(promesa).rejects.toEqual(new NoSeLeyo('fallo'));
+    expect(WorkerFalso.ultimo!.terminado).toBe(true);
   });
 
-  it('si el worker revienta, tambien', async () => {
+  it('si su script no carga, no ha empezado nada y se calcula aqui', async () => {
     const promesa = analyzeRecording(grabacion());
 
     WorkerFalso.ultimo!.revienta();
@@ -159,14 +160,34 @@ describe('con worker', () => {
     expect(await promesa).toBeInstanceOf(Array);
   });
 
-  it('si no contesta nunca, se deja de esperar y se calcula aqui', async () => {
-    // Es la red por si el worker se queda colgado: sin esto, la pantalla se
-    // queda en «analizando» para siempre.
+  it('si no contesta en su plazo, se deja de esperar y se dice', async () => {
+    // Sin esto la pantalla se quedaría en «Leyendo los acordes…» para siempre; y
+    // empezar de cero aquí era congelar otro tanto un equipo que ya iba lento.
     vi.useFakeTimers();
-    const promesa = analyzeRecording(grabacion());
+    const rec = grabacion(2);
+    const promesa = analyzeRecording(rec);
+    const fallo = expect(promesa).rejects.toEqual(new NoSeLeyo('plazo'));
 
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(plazoDelWorker(rec) - 1);
+    expect(WorkerFalso.ultimo!.terminado).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
 
-    expect(await promesa).toBeInstanceOf(Array);
+    await fallo;
+    expect(WorkerFalso.ultimo!.terminado).toBe(true);
+  });
+});
+
+describe('el plazo del worker', () => {
+  it('crece con la grabacion: un segundo de espera por segundo de sonido', () => {
+    expect(plazoDelWorker(grabacion(0))).toBe(ESPERA_BASE_MS);
+    // Cinco minutos, lo más largo que se sube: cinco minutos y medio de espera.
+    expect(plazoDelWorker({ samples: new Float32Array(300 * 100), sampleRate: 100 })).toBe(
+      ESPERA_BASE_MS + 300_000,
+    );
+  });
+
+  it('dice por qué no se leyo', () => {
+    expect(new NoSeLeyo('fallo').message).toMatch(/falló/);
+    expect(new NoSeLeyo('plazo').name).toBe('NoSeLeyo');
   });
 });

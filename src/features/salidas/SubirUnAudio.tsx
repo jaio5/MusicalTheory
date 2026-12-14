@@ -8,7 +8,7 @@ import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
 
-import { oirLaGrabacion, porQueNoSeLee, type LoOido } from './cancion-de-un-audio';
+import { NO_SE_LEYO, oirLaGrabacion, porQueNoSeLee, type LoOido } from './cancion-de-un-audio';
 import type { CancionAnalizada } from './Ideas';
 import { RevisarLaCancion } from './RevisarLaCancion';
 
@@ -69,6 +69,10 @@ export function SubirUnAudio({
         { tonic: activeKey.tonic, mode: activeKey.mode },
         analizar,
       );
+      if (oido === 'no-se-leyo') {
+        setError(NO_SE_LEYO);
+        return;
+      }
       if (oido.acordes.length === 0) {
         setError(`No he oído ningún acorde en «${fichero.name}».`);
         return;

@@ -12,6 +12,7 @@ import { useSessionStore } from '@state/session-store';
 import type { CancionAnalizada } from './Ideas';
 import { OIDO_EN_DO } from './oido-de-prueba';
 import { SubirUnAudio } from './SubirUnAudio';
+import { NO_SE_LEYO } from './cancion-de-un-audio';
 
 /**
  * Subir un audio (adr/0154): se lee en el navegador, los topes se dicen, y lo
@@ -125,6 +126,18 @@ describe('al elegir un fichero', () => {
     expect(
       await screen.findByText('No he oído ningún acorde en «silencio.wav».'),
     ).toBeInTheDocument();
+  });
+
+  it('si el análisis falla, lo dice y se puede elegir otra vez', async () => {
+    const { campo } = pintar(
+      decodificador(),
+      vi.fn(async () => {
+        throw new Error('el análisis falló en el worker');
+      }),
+    );
+    await userEvent.upload(campo, audio('larga.wav'));
+    expect(await screen.findByText(NO_SE_LEYO)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Elegir un audio' })).toBeInTheDocument();
   });
 
   it('otro fichero retira la canción revisada', async () => {
