@@ -88,6 +88,11 @@ describe('preguntar por la canción', () => {
         },
         { parte: 'P7', acordes: [{ grado: 'I', pulsos: 8 }], porque: 'No existe.' },
       ],
+      cambios: [
+        { tipo: 'cejilla', traste: 2 },
+        { tipo: 'sustituir', de: 'V', a: 'V', especie: 'dominant7' },
+        { tipo: 'corregir', acorde: 'A1', grado: 'vi' },
+      ],
     });
 
     const { status, body } = await leer(await POST(pedir(CUERPO)));
@@ -103,6 +108,11 @@ describe('preguntar por la canción', () => {
         ],
         porque: 'Acaba en casa.',
       },
+    ]);
+    // Lo escrito no es dudoso: esa corrección se tira sola.
+    expect(body['cambios']).toEqual([
+      { tipo: 'cejilla', traste: 2 },
+      { tipo: 'sustituir', de: 'V', a: 'V', especie: 'dominant7' },
     ]);
     expect(spendAi).toHaveBeenCalledTimes(1);
 

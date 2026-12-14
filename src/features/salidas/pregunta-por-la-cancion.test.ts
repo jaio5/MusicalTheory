@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { cancionParaLaIa, type Block, type CancionParaLaIa, type Part } from '@core/music';
 
 import {
+  acordesQueToca,
   ERRORES_DE_LA_CANCION,
   errorDeLaCancion,
+  hacerCambio,
   hayCancion,
   leerPregunta,
   MAX_CONSEJO,
@@ -303,5 +305,142 @@ describe('poner una variante', () => {
 
   it('si la parte ya no está, nada', () => {
     expect(ponerVariante({ parts: [PUENTE] }, variante, nuevoId)).toBeNull();
+  });
+});
+
+describe('los cambios a toda la canción', () => {
+  /** La estrofa con el último acorde oído con duda, y otra parte que repite el IV. */
+  const DUDOSA: Part = {
+    ...ESTROFA,
+    blocks: [
+      ...ESTROFA.blocks.slice(0, 3),
+      { ...bloque('b4', 'IV'), source: 'heard', confidence: 0.02, alternatives: ['ii'] },
+    ],
+  };
+  const CORO: Part = {
+    ...PUENTE,
+    id: 'coro',
+    name: 'Coro',
+    blocks: [bloque('c1', 'IV'), bloque('c2', 'V')],
+  };
+  const peticion: PeticionPorLaCancion = { cancion: cancion([DUDOSA, CORO]), pregunta: 'x' };
+  const con = (cambios: unknown) =>
+    validarRespuesta({ ...BIEN, variantes: [], cambios }, peticion)!;
+
+  it('sin cambios que valgan, la respuesta no lleva el campo', () => {
+    expect(con([])).not.toHaveProperty('cambios');
+    expect(con('ninguno')).not.toHaveProperty('cambios');
+  });
+
+  it('la cejilla, transportar, sustituir y corregir pasan comprobados', () => {
+    expect(
+      con([
+        { tipo: 'cejilla', traste: 2 },
+        { tipo: 'sustituir', de: 'IV', a: 'IV', especie: 'major7', parte: 'P2' },
+        { tipo: 'corregir', acorde: '?A4', grado: 'ii' },
+      ]).cambios,
+    ).toEqual([
+      { tipo: 'cejilla', traste: 2 },
+      { tipo: 'sustituir', de: 'IV', a: 'IV', especie: 'major7', parte: 'coro' },
+      { tipo: 'corregir', acorde: 'b4', grado: 'ii' },
+    ]);
+    expect(con([{ tipo: 'transportar', semitonos: -3 }]).cambios).toEqual([
+      { tipo: 'transportar', semitonos: -3 },
+    ]);
+    // Sin parte es en toda la canción, y una especie inventada se quita.
+    expect(con([{ tipo: 'sustituir', de: 'V', a: 'iii', especie: 'gorda' }]).cambios).toEqual([
+      { tipo: 'sustituir', de: 'V', a: 'iii' },
+    ]);
+  });
+
+  it.each([
+    ['no es un objeto', 'cejilla'],
+    ['es de un tipo que no hay', { tipo: 'borrar' }],
+    ['pone la cejilla fuera del mástil', { tipo: 'cejilla', traste: 15 }],
+    ['pone la cejilla en medio traste', { tipo: 'cejilla', traste: 1.5 }],
+    ['no transporta nada', { tipo: 'transportar', semitonos: 0 }],
+    ['transporta más de una octava', { tipo: 'transportar', semitonos: 14 }],
+    ['transporta sin decir cuánto', { tipo: 'transportar' }],
+    ['sustituye un grado que no existe', { tipo: 'sustituir', de: 'VIII', a: 'I' }],
+    ['sustituye por un grado que no existe', { tipo: 'sustituir', de: 'I', a: 'VIII' }],
+    ['sustituye un acorde que no está en la canción', { tipo: 'sustituir', de: 'iii', a: 'I' }],
+    [
+      'sustituye uno que no está en esa parte',
+      { tipo: 'sustituir', de: 'I', a: 'vi', parte: 'P2' },
+    ],
+    ['sustituye un acorde por él mismo', { tipo: 'sustituir', de: 'I', a: 'I' }],
+    ['sustituye en una parte que no existe', { tipo: 'sustituir', de: 'V', a: 'iii', parte: 'P9' }],
+    ['sustituye en una parte que no es texto', { tipo: 'sustituir', de: 'V', a: 'iii', parte: 2 }],
+    ['corrige sin decir cuál', { tipo: 'corregir', grado: 'ii' }],
+    ['corrige una parte y no un acorde', { tipo: 'corregir', acorde: 'P1', grado: 'ii' }],
+    ['corrige con un grado que no existe', { tipo: 'corregir', acorde: 'A4', grado: 'VIII' }],
+    ['corrige un acorde que no es dudoso', { tipo: 'corregir', acorde: 'A1', grado: 'ii' }],
+  ])('uno que %s se tira solo', (_, cambio) => {
+    const leida = con([cambio]);
+    expect(leida.consejo).toBe(BIEN.consejo);
+    expect(leida).not.toHaveProperty('cambios');
+  });
+
+  it('dos cejillas o dos transportes se pisan, lo repetido cuenta una vez y no pasan de tres', () => {
+    const leida = con([
+      { tipo: 'cejilla', traste: 2 },
+      { tipo: 'cejilla', traste: 4 },
+      { tipo: 'transportar', semitonos: 2 },
+      { tipo: 'transportar', semitonos: 5 },
+      { tipo: 'sustituir', de: 'V', a: 'iii' },
+      { tipo: 'sustituir', de: 'V', a: 'iii' },
+      { tipo: 'sustituir', de: 'I', a: 'vi' },
+    ]);
+    expect(leida.cambios).toEqual([
+      { tipo: 'cejilla', traste: 2 },
+      { tipo: 'transportar', semitonos: 2 },
+      { tipo: 'sustituir', de: 'V', a: 'iii' },
+    ]);
+  });
+
+  describe('hechos en la canción', () => {
+    const montaje = { parts: [DUDOSA, CORO] };
+
+    it('la cejilla se pone, y la misma deja la canción como estaba', () => {
+      const puesta = hacerCambio(montaje, { tipo: 'cejilla', traste: 3 });
+      expect(puesta.capo).toBe(3);
+      expect(hacerCambio(puesta, { tipo: 'cejilla', traste: 3 })).toBe(puesta);
+    });
+
+    it('sustituir cambia todos los de ese grado, o solo los de una parte, y conserva lo demás', () => {
+      const cambio = { tipo: 'sustituir', de: 'IV', a: 'IV', especie: 'major7' } as const;
+      expect(acordesQueToca(montaje, cambio)).toBe(2);
+      const todo = hacerCambio(montaje, cambio);
+      expect(todo.parts.flatMap((p) => p.blocks.map((b) => b.especie))).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        'major7',
+        'major7',
+        undefined,
+      ]);
+      expect(todo.parts[0]!.blocks[3]!.id).toBe('b4');
+      expect(todo.parts[0]!.blocks[0]).toBe(DUDOSA.blocks[0]);
+
+      const soloElCoro = { ...cambio, parte: 'coro' };
+      expect(acordesQueToca(montaje, soloElCoro)).toBe(1);
+      expect(hacerCambio(montaje, soloElCoro).parts[0]).toBe(DUDOSA);
+      // Hecho otra vez ya no toca nada: el mismo montaje.
+      expect(hacerCambio(todo, cambio)).toBe(todo);
+      expect(acordesQueToca(todo, cambio)).toBe(0);
+    });
+
+    it('corregir escribe el acorde dudoso, con sus pulsos y sin duda', () => {
+      const corregida = hacerCambio(montaje, { tipo: 'corregir', acorde: 'b4', grado: 'ii' });
+      expect(corregida.parts[0]!.blocks[3]).toMatchObject({
+        id: 'b4',
+        degree: 'ii',
+        beats: 4,
+        source: 'written',
+      });
+      expect(hacerCambio(montaje, { tipo: 'corregir', acorde: 'no-esta', grado: 'ii' })).toBe(
+        montaje,
+      );
+    });
   });
 });

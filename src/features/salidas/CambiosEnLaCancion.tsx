@@ -1,0 +1,146 @@
+'use client';
+
+import { useState } from 'react';
+
+import {
+  blockChord,
+  capoDe,
+  keyName,
+  normalizePitchClass,
+  writtenBlock,
+  type DegreeSymbol,
+  type EspecieDeBloque,
+} from '@core/music';
+import { useArrangementStore } from '@state/arrangement-store';
+import { selectActiveKey, useSessionStore } from '@state/session-store';
+import { Button } from '@ui/Button';
+
+import { acordesQueToca, hacerCambio, type Cambio } from './pregunta-por-la-cancion';
+
+export interface CambiosEnLaCancionProps {
+  readonly cambios: readonly Cambio[];
+}
+
+/**
+ * **Las correcciones a toda la canción que ha entendido la IA** (adr/0209): la
+ * cejilla, transportarla, cambiar un acorde en todas partes o escribir uno dudoso.
+ *
+ * El modelo dice cuál; **la frase la escribe la aplicación** mirando la canción de
+ * ahora —cuántos acordes toca, de qué tonalidad a cuál—, y nada cambia hasta que
+ * se pulsa «Hacerlo». Cada una es un paso del deshacer, y «Deshacer» solo quita la
+ * última si la canción sigue como la dejó.
+ */
+export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
+  const activeKey = useSessionStore(selectActiveKey);
+  const montaje = useArrangementStore((state) => state.arrangement);
+  const acciones = useArrangementStore((state) => state.actions);
+  const pilaDeAhora = useArrangementStore((state) => state.past);
+  const [hechos, setHechos] = useState<readonly Cambio[]>([]);
+  /** La pila del deshacer tal como quedó tras el último cambio hecho desde aquí. */
+  const [pila, setPila] = useState<unknown>(null);
+
+  /* v8 ignore next 3 -- sin tonalidad no hay canción que mandar, ni respuesta que pintar */
+  if (activeKey === null) {
+    return null;
+  }
+  const { tonic, mode } = activeKey;
+
+  const cifrar = (grado: DegreeSymbol, especie?: EspecieDeBloque) =>
+    blockChord(tonic, mode, writtenBlock('', grado, 1, especie)).symbol;
+  const nombreDe = (id: string) => montaje.parts.find((parte) => parte.id === id)?.name;
+
+  /** Lo que haría ese cambio ahora, o por qué ya no se puede hacer. */
+  function leer(cambio: Cambio): { readonly frase: string; readonly sePuede: boolean } {
+    switch (cambio.tipo) {
+      case 'cejilla': {
+        const frase =
+          cambio.traste === 0
+            ? 'Quitar la cejilla'
+            : `Poner la cejilla en el traste ${cambio.traste}`;
+        return { frase, sePuede: capoDe(montaje) !== cambio.traste };
+      }
+      case 'transportar': {
+        const destino = normalizePitchClass(tonic + cambio.semitonos);
+        const cuanto = Math.abs(cambio.semitonos);
+        return {
+          frase: `${cambio.semitonos > 0 ? 'Subir' : 'Bajar'} toda la canción ${cuanto} ${
+            cuanto === 1 ? 'semitono' : 'semitonos'
+          }: de ${keyName(tonic, mode)} a ${keyName(destino, mode)}`,
+          sePuede: true,
+        };
+      }
+      case 'sustituir': {
+        const cuantos = acordesQueToca(montaje, cambio);
+        const donde =
+          cambio.parte === undefined
+            ? 'en toda la canción'
+            : `en «${nombreDe(cambio.parte) ?? ''}»`;
+        return {
+          frase: `Cambiar ${cifrar(cambio.de)} por ${cifrar(cambio.a, cambio.especie)} ${donde}: ${cuantos} ${
+            cuantos === 1 ? 'acorde' : 'acordes'
+          }`,
+          sePuede: cuantos > 0,
+        };
+      }
+      case 'corregir': {
+        const bloque = montaje.parts
+          .flatMap((parte) => parte.blocks)
+          .find((suyo) => suyo.id === cambio.acorde);
+        return bloque === undefined
+          ? { frase: 'Corregir un acorde que ya no está', sePuede: false }
+          : {
+              frase: `Escribir ${cifrar(cambio.grado)} donde se oyó ${cifrar(bloque.degree, bloque.especie)} con duda`,
+              sePuede: bloque.source === 'heard',
+            };
+      }
+    }
+  }
+
+  function hacer(cambio: Cambio) {
+    if (cambio.tipo === 'transportar') {
+      acciones.cambiarTonalidad({ tonic: normalizePitchClass(tonic + cambio.semitonos), mode });
+    } else {
+      acciones.replace(hacerCambio(useArrangementStore.getState().arrangement, cambio));
+    }
+    setPila(useArrangementStore.getState().past);
+    setHechos([...hechos, cambio]);
+  }
+
+  function deshacer() {
+    acciones.undo();
+    setPila(useArrangementStore.getState().past);
+    setHechos(hechos.slice(0, -1));
+  }
+
+  const ultimo = hechos.at(-1);
+
+  return (
+    <ul className="flex flex-col gap-3" aria-label="Cambios en toda la canción">
+      {cambios.map((cambio, i) => {
+        const hecho = hechos.includes(cambio);
+        const { frase, sePuede } = leer(cambio);
+        return (
+          <li key={i} className="border-border flex flex-wrap items-center gap-3 border-t pt-3">
+            <p className="text-text min-w-0 flex-1">{frase}.</p>
+            {hecho ? (
+              <>
+                <p className="text-text-muted">Hecho.</p>
+                {cambio === ultimo && pila === pilaDeAhora && (
+                  <Button variant="quiet" tamano="compacto" onClick={deshacer}>
+                    Deshacer
+                  </Button>
+                )}
+              </>
+            ) : sePuede ? (
+              <Button variant="quiet" onClick={() => hacer(cambio)}>
+                Hacerlo
+              </Button>
+            ) : (
+              <p className="text-text-muted">Ya está así.</p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

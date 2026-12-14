@@ -24,6 +24,11 @@ Hecho de eso:
   variantes de una parte, que se oyen y se ponen
   ([adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md)). **Sin examinar
   contra un modelo de verdad**: está probado con el modelo simulado.
+- **La IA corrige la canción entera** cuando se le pide en llano: pone o quita la
+  cejilla, la transporta, cambia un acorde en todas partes y escribe lo que se oyó
+  con duda; lo que va a hacer se lee antes y se hace al pulsar
+  ([adr/0209](./adr/0209-la-ia-corrige-la-cancion-entera-y-la-aplicacion-lo-hace.md)).
+  Tampoco está examinado contra un modelo de verdad.
 
 Lo que eso pide y todavía no existe:
 

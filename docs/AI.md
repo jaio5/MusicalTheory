@@ -1185,11 +1185,20 @@ el prompt no van los `id` del lienzo: las partes se llaman `P1`, `P2`…
   filtros. **La que no pasa se tira sola.** Lo que sale lleva el `id` de la parte,
   para ponerla.
 
+- `cambios`, de cero a tres: **correcciones a toda la canción**, de una lista
+  cerrada ([adr/0209](./adr/0209-la-ia-corrige-la-cancion-entera-y-la-aplicacion-lo-hace.md)).
+  `cejilla` con su traste (0 a `MAX_CAPO`); `transportar` con semitonos (−11 a 11,
+  nunca cero); `sustituir` un grado por otro, con especie y parte opcionales, si
+  toca algún acorde de lo que viajó; `corregir` un acorde que viajó como dudoso
+  (`?A4`) con el grado que es. Dos cejillas o dos transportes se pisan. **La frase
+  que se lee de cada uno la escribe la aplicación** con la canción de ahora
+  (`features/salidas/CambiosEnLaCancion.tsx`), y nada cambia hasta pulsar «Hacerlo».
+
 Si el modelo no da nada que valga en dos intentos, contesta un aviso con
 `fuente: 'aviso'` y su `motivo`, no un 502. Sin clave, un consejo que dice «Sin IA»
 y pasa el mismo validador.
 
-**Lo que gasta**: `TOKEN_BUDGETS.cancion`, 2.200 de entrada y 700 de salida, dos
+**Lo que gasta**: `TOKEN_BUDGETS.cancion`, 2.300 de entrada y 700 de salida, dos
 intentos. Son **dos preguntas del cupo** con todos los modelos de la tabla
 (`unidadesDe`). La tienen los tres planes.
 

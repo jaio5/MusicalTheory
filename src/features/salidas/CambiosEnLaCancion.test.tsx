@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { pitchClassFromName, writtenBlock, type Part } from '@core/music';
+import { useArrangementStore } from '@state/arrangement-store';
+import { selectActiveKey, useSessionStore } from '@state/session-store';
+
+import { CambiosEnLaCancion } from './CambiosEnLaCancion';
+import type { Cambio } from './pregunta-por-la-cancion';
+
+/**
+ * Las correcciones a toda la canción (adr/0209): la frase la escribe la
+ * aplicación con la canción de ahora, y nada cambia hasta pulsar «Hacerlo».
+ */
+
+const ESTROFA: Part = {
+  id: 'estrofa',
+  name: 'Estrofa',
+  bars: 4,
+  blocks: [
+    writtenBlock('b0', 'I', 4),
+    writtenBlock('b1', 'IV', 4),
+    writtenBlock('b2', 'V', 4),
+    { id: 'b3', degree: 'vi', beats: 4, source: 'heard', confidence: 0.02, alternatives: ['IV'] },
+  ],
+  notes: [],
+};
+const CORO: Part = {
+  id: 'coro',
+  name: 'Coro',
+  bars: 1,
+  blocks: [writtenBlock('c0', 'IV', 4)],
+  notes: [],
+};
+
+function estado() {
+  return useArrangementStore.getState();
+}
+function fila(texto: RegExp | string): HTMLElement {
+  return screen.getByText(texto).closest('li')!;
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  useSessionStore.getState().actions.reset();
+  useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+  useArrangementStore.setState({ arrangement: { parts: [ESTROFA, CORO] }, past: [] });
+});
+
+describe('lo que dice cada cambio', () => {
+  it('con la canción de ahora: trastes, tonalidades, cuántos acordes y qué se oyó', () => {
+    const cambios: Cambio[] = [
+      { tipo: 'cejilla', traste: 2 },
+      { tipo: 'transportar', semitonos: 2 },
+      { tipo: 'sustituir', de: 'IV', a: 'IV', especie: 'major7' },
+    ];
+    render(<CambiosEnLaCancion cambios={cambios} />);
+
+    expect(screen.getByText('Poner la cejilla en el traste 2.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Subir toda la canción 2 semitonos: de C mayor a D mayor.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Cambiar F por Fmaj7 en toda la canción: 2 acordes.'),
+    ).toBeInTheDocument();
+  });
+
+  it('en singular, hacia abajo, en una parte y lo dudoso', () => {
+    render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'transportar', semitonos: -1 },
+          { tipo: 'sustituir', de: 'IV', a: 'ii', parte: 'coro' },
+          { tipo: 'corregir', acorde: 'b3', grado: 'IV' },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText('Bajar toda la canción 1 semitono: de C mayor a B mayor.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cambiar F por Dm en «Coro»: 1 acorde.')).toBeInTheDocument();
+    expect(screen.getByText('Escribir F donde se oyó Am con duda.')).toBeInTheDocument();
+  });
+
+  it('lo que ya no se puede hacer no lleva botón', () => {
+    useArrangementStore.setState({
+      arrangement: { parts: [{ ...ESTROFA, blocks: [writtenBlock('b3', 'vi', 4)] }] },
+      past: [],
+    });
+    render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'cejilla', traste: 0 },
+          { tipo: 'sustituir', de: 'IV', a: 'ii', parte: 'coro' },
+          { tipo: 'corregir', acorde: 'b3', grado: 'IV' },
+          { tipo: 'corregir', acorde: 'no-esta', grado: 'IV' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Quitar la cejilla.')).toBeInTheDocument();
+    // La parte se borró: no hay nombre que decir ni acordes que tocar.
+    expect(screen.getByText('Cambiar F por Dm en «»: 0 acordes.')).toBeInTheDocument();
+    // El acorde ya está escrito: no es dudoso.
+    expect(screen.getByText('Escribir F donde se oyó Am con duda.')).toBeInTheDocument();
+    expect(screen.getByText('Corregir un acorde que ya no está.')).toBeInTheDocument();
+    expect(screen.getAllByText('Ya está así.')).toHaveLength(4);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('hacerlos', () => {
+  it('la cejilla se pone en un paso, y «Deshacer» la quita', async () => {
+    render(<CambiosEnLaCancion cambios={[{ tipo: 'cejilla', traste: 2 }]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hacerlo' }));
+    expect(estado().arrangement.capo).toBe(2);
+    expect(estado().past).toHaveLength(1);
+    expect(screen.getByText('Hecho.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(estado().arrangement.capo).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Hacerlo' })).toBeInTheDocument();
+  });
+
+  it('transportar cambia la tonalidad de la canción, y se deshace', async () => {
+    render(<CambiosEnLaCancion cambios={[{ tipo: 'transportar', semitonos: 2 }]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hacerlo' }));
+    expect(selectActiveKey(useSessionStore.getState())!.tonic).toBe(pitchClassFromName('D'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(selectActiveKey(useSessionStore.getState())!.tonic).toBe(pitchClassFromName('C'));
+  });
+
+  it('sustituir y corregir escriben en la canción; solo el último se deshace desde aquí', async () => {
+    render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'sustituir', de: 'IV', a: 'IV', especie: 'major7' },
+          { tipo: 'corregir', acorde: 'b3', grado: 'IV' },
+        ]}
+      />,
+    );
+
+    await userEvent.click(
+      within(fila(/Cambiar F por Fmaj7/)).getByRole('button', { name: 'Hacerlo' }),
+    );
+    await userEvent.click(within(fila(/donde se oyó Am/)).getByRole('button', { name: 'Hacerlo' }));
+
+    const bloques = estado().arrangement.parts[0]!.blocks;
+    expect(bloques[1]!.especie).toBe('major7');
+    expect(bloques[3]).toMatchObject({ degree: 'IV', source: 'written' });
+    expect(estado().past).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Deshacer' })).toHaveLength(1);
+  });
+
+  it('si la canción se tocó por otro lado después, ya no ofrece deshacer', async () => {
+    render(<CambiosEnLaCancion cambios={[{ tipo: 'cejilla', traste: 2 }]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Hacerlo' }));
+
+    const { arrangement, actions } = estado();
+    actions.replace({ ...arrangement, parts: [ESTROFA] });
+
+    expect(await screen.findByText('Hecho.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
+  });
+});

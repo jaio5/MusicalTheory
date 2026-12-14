@@ -19,6 +19,7 @@ import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
 import { TextField } from '@ui/TextField';
 
+import { CambiosEnLaCancion } from './CambiosEnLaCancion';
 import {
   ERRORES_DE_LA_CANCION,
   hayCancion,
@@ -275,6 +276,11 @@ export function PreguntarPorLaCancion({
           </>
         )}
       </div>
+
+      {llegado !== null && error === null && (llegado.respuesta.cambios?.length ?? 0) > 0 && (
+        // Con la pregunta por llave: otra respuesta es otra lista, sin lo hecho en la anterior.
+        <CambiosEnLaCancion key={llegado.pregunta} cambios={llegado.respuesta.cambios!} />
+      )}
 
       {llegado !== null && error === null && llegado.respuesta.variantes.length > 0 && (
         <ul className="flex flex-col gap-4">
