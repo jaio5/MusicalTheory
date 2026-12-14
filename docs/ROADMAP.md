@@ -37,7 +37,9 @@ Hecho de eso:
 - **Las herramientas son una pantalla**: `/afinar` lleva afinador, metrónomo y
   cejilla en tres pestañas
   ([adr/0211](./adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), y la
-  pantalla se llama «Herramientas».
+  pantalla se llama «Herramientas». **Escuchando, la nota va arriba y las cuerdas
+  debajo** ([adr/0212](./adr/0212-escuchando-la-nota-va-arriba-y-las-cuerdas-debajo.md)):
+  medido con un tono sintético en Chromium, no con una guitarra.
 
 Lo que eso pide y todavía no existe:
 
