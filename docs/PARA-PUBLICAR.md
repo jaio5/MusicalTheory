@@ -426,6 +426,18 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
   un proveedor de verdad**, que es el primer punto de esta lista. Las cuentas
   anteriores a la migración 0008 quedan sin confirmar.
 
+### Las tablaturas de `/tocar` son de obras ajenas
+
+Quien monta una canción para seguir sube a su cuenta una pista de tablatura que
+normalmente transcribe una obra de otro, y la toca sobre un vídeo de YouTube
+incrustado ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)).
+Hoy la usa una persona y la tablatura es privada de su cuenta. **Antes de abrir al
+público hay que decidir** si eso se queda así, si se limita a guardar en el
+navegador o si hace falta un aviso y una vía de retirada; y leer las condiciones
+de YouTube sobre los reproductores incrustados, que no se han leído. Está apuntado
+para el abogado en `LEGAL-PARA-REVISAR.md`. La migración `0014` crea la tabla y
+no se ha aplicado a ninguna base publicada.
+
 ## Para abrir al público sin cobrar
 
 Los pasos, en orden y diciendo qué está probado, están en

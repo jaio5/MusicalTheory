@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mirarElFichero = vi.fn();
+vi.mock('@media/hoja-importada', () => ({
+  mirarElFichero: (...a: unknown[]) => mirarElFichero(...a),
+}));
+
+const { MontarCancion } = await import('./MontarCancion');
+
+const alMontar = vi.fn();
+const alCancelar = vi.fn();
+const DOS_PISTAS = {
+  titulo: 'La de prueba',
+  artista: 'Nadie',
+  pistas: [
+    { indice: 0, nombre: 'Guitarra' },
+    { indice: 1, nombre: '  ' },
+  ],
+};
+
+function fichero(nombre = 'cancion.gp5', bytes: number[] = [1, 2, 3]): File {
+  const uno = new File([new Uint8Array(bytes)], nombre);
+  // jsdom no trae `arrayBuffer` en sus ficheros.
+  uno.arrayBuffer = () => Promise.resolve(new Uint8Array(bytes).buffer);
+  return uno;
+}
+
+async function elegir(elegido: File | undefined) {
+  fireEvent.change(screen.getByLabelText('1. La tablatura'), {
+    target: { files: elegido === undefined ? [] : [elegido] },
+  });
+  await waitFor(() => expect(screen.queryByText('Leyendo el fichero…')).not.toBeInTheDocument());
+}
+
+beforeEach(() => {
+  mirarElFichero.mockReset();
+  mirarElFichero.mockResolvedValue(DOS_PISTAS);
+  alMontar.mockReset();
+  alCancelar.mockReset();
+  render(<MontarCancion alMontar={alMontar} alCancelar={alCancelar} />);
+});
+afterEach(cleanup);
+
+describe('montar una canción', () => {
+  it('al principio solo pide la tablatura', () => {
+    expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrirla' })).toBeDisabled();
+  });
+
+  it('el fichero rellena el título y enseña las pistas', async () => {
+    await elegir(fichero());
+
+    expect(screen.getByLabelText('Título')).toHaveValue('La de prueba · Nadie');
+    expect(screen.getByRole('radio', { name: 'Guitarra' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Pista 2' })).not.toBeChecked();
+  });
+
+  it('sin título dentro, vale el nombre del fichero', async () => {
+    mirarElFichero.mockResolvedValue({ titulo: ' ', artista: '', pistas: [DOS_PISTAS.pistas[0]] });
+
+    await elegir(fichero('mi-cancion.gp5'));
+
+    expect(screen.getByLabelText('Título')).toHaveValue('mi-cancion');
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('con todo puesto, la abre con la pista elegida y el vídeo sacado del enlace', async () => {
+    await elegir(fichero());
+    fireEvent.click(screen.getByRole('radio', { name: 'Pista 2' }));
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: '  La mía  ' } });
+    fireEvent.change(screen.getByLabelText(/El vídeo de YouTube/), {
+      target: { value: 'https://youtu.be/aqz-KE-bpKQ' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrirla' }));
+
+    expect(alMontar).toHaveBeenCalledWith({
+      titulo: 'La mía',
+      video: 'aqz-KE-bpKQ',
+      fichero: new Uint8Array([1, 2, 3]),
+      pista: 1,
+    });
+  });
+
+  it('un enlace que no es de YouTube lo dice y no deja seguir', async () => {
+    await elegir(fichero());
+    fireEvent.change(screen.getByLabelText(/El vídeo de YouTube/), {
+      target: { value: 'https://vimeo.com/1' },
+    });
+
+    expect(screen.getByText('Eso no parece un enlace de YouTube.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrirla' })).toBeDisabled();
+  });
+
+  it('sin título no deja seguir, ni enviando el formulario a mano', async () => {
+    await elegir(fichero());
+    fireEvent.change(screen.getByLabelText(/El vídeo de YouTube/), {
+      target: { value: 'aqz-KE-bpKQ' },
+    });
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: '   ' } });
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Abrirla' }).closest('form')!);
+
+    expect(alMontar).not.toHaveBeenCalled();
+  });
+
+  it('un fichero que no se deja leer lo dice', async () => {
+    mirarElFichero.mockRejectedValue(new Error('no'));
+
+    await elegir(fichero('foto.gp'));
+
+    expect(screen.getByText(/no se deja leer como tablatura/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
+  });
+
+  it('uno enorme ni se lee', async () => {
+    const enorme = fichero('video.gp');
+    Object.defineProperty(enorme, 'size', { value: 50 * 1024 * 1024 });
+
+    await elegir(enorme);
+
+    expect(screen.getByText(/pesa demasiado para ser una tablatura/)).toBeInTheDocument();
+    expect(mirarElFichero).not.toHaveBeenCalled();
+  });
+
+  it('cancelar el cuadro de elegir no cambia nada', async () => {
+    await elegir(fichero());
+    await elegir(undefined);
+
+    expect(screen.getByLabelText('Título')).toHaveValue('La de prueba · Nadie');
+  });
+
+  it('«Cancelar» avisa a quien lo montó', () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(alCancelar).toHaveBeenCalled();
+  });
+});

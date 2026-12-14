@@ -45,6 +45,7 @@ import {
   rateLimits,
   simulacrosDeAlumno,
   songs,
+  tutoriales,
   tareas,
   tareasPara,
   users,
@@ -127,6 +128,19 @@ export const CADA_TABLA = {
     // y lo guardado es lo que hay que dar.
     leer: (base, { userId }) =>
       base.select().from(songs).where(eq(songs.userId, userId)).orderBy(songs.createdAt),
+  },
+  tutoriales: {
+    se: 'exporta',
+    como: 'cancionesParaSeguir',
+    queEs:
+      'Las canciones que has montado para seguir: el título, el identificador del vídeo de YouTube, cómo coincide con la tablatura y la pista de tablatura que subiste.',
+    sin: [],
+    leer: (base, { userId }) =>
+      base
+        .select()
+        .from(tutoriales)
+        .where(eq(tutoriales.userId, userId))
+        .orderBy(tutoriales.createdAt),
   },
   aiUsage: {
     se: 'exporta',

@@ -619,6 +619,12 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
   [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md) también el **capo** de
   la canción y, en cada nota del punteo, la **cuerda** si quien toca eligió una:
   son números y no cambian lo que se guarda de ti.
+- **`tutoriales`**: las canciones para seguir de `/tocar`, una fila por canción. El
+  título, **el identificador del vídeo de YouTube** —once caracteres, no el vídeo—,
+  los dos números que hacen coincidir la tablatura con él y **la pista de
+  tablatura que se toca**, como Guitar Pro en base64. La puerta es la de las
+  canciones, caben treinta y guardarlas lleva su tope, veinte por minuto
+  ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)).
 - **`avisos_de_cobro`**: cada correo de cobro fallido que se te ha mandado, con el
   identificador del aviso de Stripe que lo provocó (`evt_…`) y el día. Ni el correo
   ni lo que decía: está para no mandarte el mismo dos veces

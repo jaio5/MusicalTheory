@@ -33,6 +33,7 @@ export const CON_BASE: readonly string[] = [
   'src/server/rate-limit-real.test.ts',
   'src/server/reembolsos.test.ts',
   'src/server/repos.test.ts',
+  'src/server/tutoriales-repo.test.ts',
   'src/server/users.test.ts',
   'src/server/verificar-correo.test.ts',
 ];

@@ -1,0 +1,224 @@
+/**
+ * Una canción para seguir: una tablatura de fuera, un vídeo de YouTube y la
+ * manera de hacer que coincidan.
+ *
+ * No es una canción de `/componer` y no cabe en ella —una parte de allí lleva
+ * sesenta y cuatro notas, y una canción entera de alguien son miles—: es un
+ * fichero de Guitar Pro que lee alphaTab, guardado tal cual (adr/0207).
+ *
+ * **El vídeo no se guarda**: se guarda su identificador, once caracteres, y
+ * quien lo sirve es YouTube cada vez. **La tablatura sí**, y solo la pista que
+ * se va a tocar: así pesa poco y a la cuenta sube lo mínimo de una obra que no
+ * es de quien la sube.
+ */
+
+import { isRecordOrEmpty } from '@core/parse';
+
+/** Cuántas canciones para seguir caben en una cuenta. */
+export const MAX_TUTORIALES = 30;
+
+/** Lo más largo que puede ser un título. */
+export const MAX_TITULO = 80;
+
+/**
+ * Lo más que puede pesar la tablatura, ya en base64.
+ *
+ * El cuerpo de una petición tiene su techo en 128 KB (`server/request-body.ts`)
+ * y esto tiene que caber dentro con el título y lo demás. Una pista de una
+ * canción entera, exportada por alphaTab, anda entre diez y cuarenta.
+ */
+export const MAX_FICHERO = 110 * 1024;
+
+/** Las velocidades a las que se puede poner, en el orden en que se recorren. Las tres las da YouTube. */
+export const VELOCIDADES = [1, 0.75, 0.5] as const;
+
+/** Cuánto mueve el principio cada pulsación de «antes» o «después». */
+export const PASO_DEL_INICIO_MS = 50;
+
+/** Cuánto estira o encoge cada pulsación: dos milésimas. */
+export const PASO_DEL_RITMO = 0.002;
+
+/** Entre qué dos ritmos se deja estirar: más allá no es la misma grabación. */
+const RITMO_MINIMO = 0.5;
+const RITMO_MAXIMO = 2;
+
+/**
+ * Cómo coinciden la tablatura y el vídeo.
+ *
+ * Dos números, porque el desajuste tiene dos formas. El vídeo empieza con una
+ * introducción, un silencio o alguien hablando: eso es `inicioMs`, el momento
+ * del vídeo en que suena lo primero de la tablatura. Y la grabación no va
+ * exactamente al tempo que dice el fichero: eso es `ritmo`, cuántos
+ * milisegundos de vídeo dura un milisegundo de tablatura.
+ */
+export interface Sincronia {
+  readonly inicioMs: number;
+  readonly ritmo: number;
+}
+
+export const SIN_AJUSTAR: Sincronia = { inicioMs: 0, ritmo: 1 };
+
+/** A qué momento de la tablatura corresponde uno del vídeo. */
+export function enLaTablatura(videoMs: number, sincronia: Sincronia): number {
+  return (videoMs - sincronia.inicioMs) / sincronia.ritmo;
+}
+
+/** A qué momento del vídeo corresponde uno de la tablatura. */
+export function enElVideo(tabMs: number, sincronia: Sincronia): number {
+  return sincronia.inicioMs + tabMs * sincronia.ritmo;
+}
+
+/** La tablatura empieza `pasos` pulsaciones más tarde (o antes, en negativo). */
+export function moverElInicio(sincronia: Sincronia, pasos: number): Sincronia {
+  return { ...sincronia, inicioMs: Math.max(0, sincronia.inicioMs + pasos * PASO_DEL_INICIO_MS) };
+}
+
+/** La tablatura va `pasos` pulsaciones más lenta (o más rápida, en negativo). */
+export function estirar(sincronia: Sincronia, pasos: number): Sincronia {
+  const ritmo = sincronia.ritmo + pasos * PASO_DEL_RITMO;
+  return {
+    ...sincronia,
+    // Redondeado a la milésima: sumar 0,002 veinte veces no da 0,04 exacto.
+    ritmo: Math.round(Math.min(RITMO_MAXIMO, Math.max(RITMO_MINIMO, ritmo)) * 1000) / 1000,
+  };
+}
+
+/** Lo que se lista: todo menos la tablatura, que pesa y solo hace falta al abrir. */
+export interface ResumenDeTutorial extends Sincronia {
+  readonly id: string;
+  readonly titulo: string;
+  /** El identificador del vídeo en YouTube. */
+  readonly video: string;
+  readonly updatedAt: number;
+}
+
+export interface Tutorial extends ResumenDeTutorial {
+  /** La pista que se toca, como fichero de Guitar Pro en base64. */
+  readonly fichero: string;
+}
+
+const ID_DE_VIDEO = /^[A-Za-z0-9_-]{11}$/;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** Lo más largo que se mira de lo que alguien pega: una dirección cabe de sobra. */
+const MAX_ENLACE = 300;
+
+/**
+ * El identificador de un vídeo, sacado de lo que alguien pegue.
+ *
+ * Vale la dirección de siempre (`watch?v=`), la corta (`youtu.be/`), la de un
+ * corto, la de incrustar y el identificador pelado. Nulo si no es de YouTube:
+ * no se incrusta un marco de cualquier sitio.
+ */
+export function idDeYouTube(pegado: string): string | null {
+  const texto = pegado.trim().slice(0, MAX_ENLACE);
+  if (ID_DE_VIDEO.test(texto)) {
+    return texto;
+  }
+  let direccion: URL;
+  try {
+    direccion = new URL(/^https?:\/\//i.test(texto) ? texto : `https://${texto}`);
+  } catch {
+    return null;
+  }
+  const sitio = direccion.hostname.replace(/^(www\.|m\.|music\.)/, '');
+  let candidato: string | null = null;
+  if (sitio === 'youtu.be') {
+    candidato = direccion.pathname.slice(1);
+  } else if (sitio === 'youtube.com' || sitio === 'youtube-nocookie.com') {
+    const [, primero, segundo] = direccion.pathname.split('/');
+    candidato =
+      primero === 'watch'
+        ? direccion.searchParams.get('v')
+        : primero === 'shorts' || primero === 'embed' || primero === 'live'
+          ? (segundo ?? null)
+          : null;
+  }
+  return candidato !== null && ID_DE_VIDEO.test(candidato) ? candidato : null;
+}
+
+function texto(valor: unknown, maximo: number): string | null {
+  if (typeof valor !== 'string') {
+    return null;
+  }
+  const limpio = valor.trim().slice(0, maximo);
+  return limpio === '' ? null : limpio;
+}
+
+function numeroEntre(valor: unknown, minimo: number, maximo: number): number | null {
+  return typeof valor === 'number' && Number.isFinite(valor) && valor >= minimo && valor <= maximo
+    ? valor
+    : null;
+}
+
+/** Un día entero: ningún vídeo empieza más tarde. */
+const MAX_INICIO_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Todo menos la tablatura, leído sin creerse nada. Nulo si falta algo.
+ *
+ * El `id` y la fecha no salen del documento: los pone quien llama, que es quien
+ * sabe de quién es la fila.
+ */
+export function parseResumen(
+  dato: unknown,
+  id: string,
+  updatedAt: number = 0,
+): ResumenDeTutorial | null {
+  const record = isRecordOrEmpty(dato);
+  const titulo = texto(record['titulo'], MAX_TITULO);
+  const video = typeof record['video'] === 'string' ? record['video'] : '';
+  const inicioMs = numeroEntre(record['inicioMs'], 0, MAX_INICIO_MS);
+  const ritmo = numeroEntre(record['ritmo'], RITMO_MINIMO, RITMO_MAXIMO);
+  if (titulo === null || !ID_DE_VIDEO.test(video) || inicioMs === null || ritmo === null) {
+    return null;
+  }
+  return { id, titulo, video, inicioMs, ritmo, updatedAt };
+}
+
+/** Lo mismo con su tablatura. Nulo si falta, si no es base64 o si pesa de más. */
+export function parseTutorial(dato: unknown, id: string, updatedAt: number = 0): Tutorial | null {
+  const resumen = parseResumen(dato, id, updatedAt);
+  const fichero = isRecordOrEmpty(dato)['fichero'];
+  if (
+    resumen === null ||
+    typeof fichero !== 'string' ||
+    fichero.length === 0 ||
+    fichero.length > MAX_FICHERO ||
+    // Se mide antes de pasar la expresión: sobre algo acotado no se atasca.
+    !BASE64.test(fichero)
+  ) {
+    return null;
+  }
+  return { ...resumen, fichero };
+}
+
+/** Los bytes de un fichero, como texto que cabe en un JSON. */
+export function aBase64(bytes: Uint8Array): string {
+  let binario = '';
+  // A trozos: `String.fromCharCode(...bytes)` con cien mil argumentos revienta la pila.
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binario);
+}
+
+/** Y la vuelta. Nulo si no era base64. */
+export function deBase64(texto64: string): Uint8Array | null {
+  try {
+    const binario = atob(texto64);
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i += 1) {
+      bytes[i] = binario.charCodeAt(i);
+    }
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+/** `1:04` para un momento en milisegundos. */
+export function comoReloj(ms: number): string {
+  const segundos = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;
+}

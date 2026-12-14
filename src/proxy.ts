@@ -53,6 +53,11 @@ function politica(numero: string, porHttps: boolean): string {
     // El audio grabado se reproduce desde un `blob:` del propio equipo.
     "media-src 'self' blob:",
     "font-src 'self'",
+    // El único marco de fuera: el vídeo de una canción que se sigue en /tocar, y
+    // solo cuando se pide. Va a `youtube-nocookie.com` y no carga su guion aquí:
+    // se le habla con `postMessage` (adr/0207). `default-src 'self'` ya cerraba
+    // cualquier otro marco; esto abre ese y deja cerrados los demás.
+    'frame-src https://www.youtube-nocookie.com',
     `connect-src 'self'${sentry === null ? '' : ` ${sentry}`}`,
     // Nada de `<object>`, `<embed>` ni applets, que no se usan.
     "object-src 'none'",

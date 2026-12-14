@@ -630,6 +630,22 @@ aplicación** (iría en el aviso legal, y quizá en una línea junto a la frase)
 > Si eres titular de los derechos de alguna y quieres que la quitemos, escríbenos a
 > [COMPROBAR: correo del titular, `TITULAR_*`].
 
+### 1.12. Las canciones para seguir: tablaturas de obras ajenas y un marco de YouTube
+
+`/tocar` ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
+deja subir a la cuenta una pista de tablatura —un fichero de Guitar Pro, que suele
+ser la transcripción de una obra con derechos— y tocarla sobre un vídeo de YouTube
+incrustado. Para revisar, sin revisar aún:
+
+- Si alojar esas tablaturas, privadas de cada cuenta, hace responsable al titular
+  (LSSI-CE art. 16) y qué vía de retirada hace falta.
+- Si el uso que se hace del reproductor incrustado —mandarlo desde fuera, sin su
+  guion, y pintar encima una tablatura sincronizada— cabe en las condiciones de
+  YouTube.
+- Si la política de privacidad dice bastante de YouTube: hoy dice que el marco se
+  carga al pulsar «Tocar», desde `youtube-nocookie.com`, y que YouTube ve la
+  dirección IP y aplica su política.
+
 ## 2. Lo que dicen hoy los textos, y lo que no cuadra con el código
 
 Las tres páginas son de servidor y leen el entorno al pintarse

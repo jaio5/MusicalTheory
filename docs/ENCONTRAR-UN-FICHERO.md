@@ -58,7 +58,7 @@ para todas**, así que cambiar de pantalla no lo desmonta. La portada va fuera
 porque pinta su propia sala, sin barra.
 
 ```
-/            /afinar        /componer     /profesor
+/            /afinar        /componer     /profesor     /tocar
 /aprender    /aprender/[unidad]           /aprender/repaso   /aprender/practica
 /aprender/simulacro
 /planes      /planes/[plan]  /registro    /cuenta      /olvidada

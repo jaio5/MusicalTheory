@@ -1,0 +1,364 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * alphaTab no corre aquí: pinta con medidas de un navegador de verdad, y jsdom
+ * no las da. Lo que se prueba es lo que esta pieza le pide y cómo traduce lo que
+ * él contesta, con un doble que habla como él. Que alphaTab pinta y sigue al
+ * vídeo se mira en el navegador (`.claude/skills/arrancar/`).
+ */
+
+type Oyente = (dato: never) => void;
+
+function emisor() {
+  const oyentes = new Set<Oyente>();
+  return {
+    on: (oyente: Oyente) => {
+      oyentes.add(oyente);
+      return () => oyentes.delete(oyente);
+    },
+    dispara: (dato: unknown) => {
+      for (const oyente of [...oyentes]) {
+        oyente(dato as never);
+      }
+    },
+  };
+}
+
+const PARTITURA = {
+  title: 'La de prueba',
+  artist: 'Nadie',
+  tracks: [
+    { index: 0, name: 'Guitarra' },
+    { index: 1, name: 'Bajo' },
+  ],
+  masterBars: new Array(32).fill(null),
+};
+
+interface Doble {
+  elemento: HTMLElement;
+  ajustes: Record<string, Record<string, unknown>>;
+  salida: {
+    handler: Record<string, unknown> | undefined;
+    updatePosition: ReturnType<typeof vi.fn>;
+  };
+  conSalida: boolean;
+  velocidad: number;
+  play: ReturnType<typeof vi.fn>;
+  pause: ReturnType<typeof vi.fn>;
+  renderTracks: ReturnType<typeof vi.fn>;
+  updateSettings: ReturnType<typeof vi.fn>;
+  render: ReturnType<typeof vi.fn>;
+  destroy: ReturnType<typeof vi.fn>;
+  load: ReturnType<typeof vi.fn>;
+  midiLoaded: ReturnType<typeof emisor>;
+  playerPositionChanged: ReturnType<typeof emisor>;
+  playedBeatChanged: ReturnType<typeof emisor>;
+  scoreLoaded: ReturnType<typeof emisor>;
+  error: ReturnType<typeof emisor>;
+}
+
+const estado = vi.hoisted(() => ({
+  ultimo: null as unknown,
+  alCargar: 'bien' as 'bien' | 'mal',
+  conSalida: true,
+  exportado: null as unknown,
+}));
+
+vi.mock('@coderline/alphatab', () => {
+  class AlphaTabApi {
+    settings = { display: { resources: {} as Record<string, unknown> } };
+    midiLoaded = emisor();
+    playerPositionChanged = emisor();
+    playedBeatChanged = emisor();
+    scoreLoaded = emisor();
+    error = emisor();
+    salida = { handler: undefined as Record<string, unknown> | undefined, updatePosition: vi.fn() };
+    conSalida = estado.conSalida;
+    velocidad = 1;
+    play = vi.fn();
+    pause = vi.fn();
+    renderTracks = vi.fn();
+    updateSettings = vi.fn();
+    render = vi.fn();
+    destroy = vi.fn();
+    load = vi.fn(() => {
+      if (estado.alCargar === 'bien') {
+        this.scoreLoaded.dispara(PARTITURA);
+      } else {
+        this.error.dispara(new Error('no es una tablatura'));
+      }
+    });
+
+    constructor(
+      public elemento: HTMLElement,
+      public ajustes: unknown,
+    ) {
+      estado.ultimo = this;
+    }
+
+    get player() {
+      return this.conSalida ? { output: this.salida } : null;
+    }
+
+    get playbackSpeed() {
+      return this.velocidad;
+    }
+
+    // Como el de verdad: cambiar la velocidad se lo dice a quien suena.
+    set playbackSpeed(nueva: number) {
+      this.velocidad = nueva;
+      if (this.salida.handler !== undefined) {
+        this.salida.handler['playbackRate'] = nueva;
+      }
+    }
+  }
+
+  return {
+    AlphaTabApi,
+    Settings: class {},
+    model: { Color: { fromJson: (color: string) => `color(${color})` } },
+    importer: {
+      ScoreLoader: {
+        loadScoreFromBytes: (bytes: Uint8Array) => {
+          if (bytes.length === 0) {
+            throw new Error('vacío');
+          }
+          return { ...PARTITURA, tracks: PARTITURA.tracks.map((pista) => ({ ...pista })) };
+        },
+      },
+    },
+    exporter: {
+      Gp7Exporter: class {
+        export(partitura: unknown) {
+          estado.exportado = partitura;
+          return new Uint8Array([7, 7, 7]);
+        }
+      },
+    },
+  };
+});
+
+const { abrirLaHoja, MARGEN_DE_LA_MARCA, mirarElFichero, quedarseConUnaPista } =
+  await import('./hoja-importada');
+
+const COLORES = { cifras: '#111111', lineas: '#222222', barras: '#333333', apagado: '#444444' };
+const FICHERO = new Uint8Array([1, 2, 3]);
+
+let lienzo: HTMLElement;
+let ventana: HTMLElement;
+const medio = { irA: vi.fn(), ponerVelocidad: vi.fn() };
+
+function doble(): Doble {
+  return estado.ultimo as Doble;
+}
+
+function abrir(pista = 0) {
+  return abrirLaHoja({ lienzo, ventana, fichero: FICHERO, pista, colores: COLORES, medio });
+}
+
+beforeEach(() => {
+  estado.alCargar = 'bien';
+  estado.conSalida = true;
+  estado.exportado = null;
+  medio.irA.mockReset();
+  medio.ponerVelocidad.mockReset();
+  ventana = document.createElement('div');
+  lienzo = document.createElement('div');
+  ventana.append(lienzo);
+});
+
+describe('abrir una tablatura', () => {
+  it('la pide como una tira de tablatura, sin sonido propio y sin hilos', async () => {
+    await abrir();
+    const { ajustes } = doble();
+
+    expect(ajustes['core']?.['useWorkers']).toBe(false);
+    expect(ajustes['display']).toMatchObject({ layoutMode: 'Horizontal', staveProfile: 'Tab' });
+    expect(ajustes['player']).toMatchObject({
+      playerMode: 'EnabledExternalMedia',
+      scrollMode: 'Smooth',
+      scrollElement: ventana,
+      scrollOffsetX: -MARGEN_DE_LA_MARCA,
+    });
+    expect(ajustes['display']?.['resources']).toMatchObject({ mainGlyphColor: '#111111' });
+  });
+
+  it('carga el fichero con la pista pedida y cuenta lo que trae', async () => {
+    const hoja = await abrir(1);
+
+    expect(doble().load).toHaveBeenCalledWith(FICHERO, [1]);
+    expect(hoja.titulo).toBe('La de prueba');
+    expect(hoja.artista).toBe('Nadie');
+    expect(hoja.compases).toBe(32);
+    expect(hoja.pistas).toEqual([
+      { indice: 0, nombre: 'Guitarra' },
+      { indice: 1, nombre: 'Bajo' },
+    ]);
+  });
+
+  it('pinta en una caja suya, y al cerrarse se la lleva', async () => {
+    const hoja = await abrir();
+
+    expect(lienzo.children).toHaveLength(1);
+    expect(doble().elemento).toBe(lienzo.firstElementChild);
+
+    hoja.destruir();
+
+    expect(doble().destroy).toHaveBeenCalled();
+    expect(lienzo.children).toHaveLength(0);
+  });
+
+  it('si el fichero no se deja leer, rechaza y no deja nada puesto', async () => {
+    estado.alCargar = 'mal';
+
+    await expect(abrir()).rejects.toThrow('no es una tablatura');
+    expect(doble().destroy).toHaveBeenCalled();
+    expect(lienzo.children).toHaveLength(0);
+  });
+});
+
+describe('seguir al medio', () => {
+  it('la duración es la que dice alphaTab al leer la música', async () => {
+    const hoja = await abrir();
+    expect(hoja.duracionMs()).toBe(0);
+
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+
+    expect(hoja.duracionMs()).toBe(64_000);
+    expect(doble().salida.handler?.['backingTrackDuration']).toBe(64_000);
+  });
+
+  it('seguir le dice a alphaTab que se mueva o se quede, sin arrancar ni parar a nadie', async () => {
+    const hoja = await abrir();
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+
+    hoja.seguir(true);
+    hoja.seguir(false);
+    const manos = doble().salida.handler as { play: () => void; pause: () => void };
+    manos.play();
+    manos.pause();
+
+    expect(doble().play).toHaveBeenCalledTimes(1);
+    expect(doble().pause).toHaveBeenCalledTimes(1);
+    expect(medio.irA).not.toHaveBeenCalled();
+  });
+
+  it('la posición se le pasa tal cual a velocidad normal', async () => {
+    const hoja = await abrir();
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+
+    hoja.ponerEn(12_000);
+
+    expect(doble().salida.updatePosition).toHaveBeenCalledWith(12_000);
+  });
+
+  it('a media velocidad, alphaTab cuenta el doble y aquí se le traduce', async () => {
+    const hoja = await abrir();
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+
+    hoja.ponerVelocidad(0.5);
+    hoja.ponerEn(12_000);
+
+    expect(medio.ponerVelocidad).toHaveBeenCalledWith(0.5);
+    expect(doble().salida.updatePosition).toHaveBeenCalledWith(24_000);
+    expect(doble().salida.handler?.['playbackRate']).toBe(0.5);
+    expect(doble().salida.handler?.['backingTrackDuration']).toBe(128_000);
+  });
+
+  it('cuando alphaTab pide ir a un sitio —un clic en la tablatura—, se le pide al medio en su tiempo', async () => {
+    const hoja = await abrir();
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+    hoja.ponerVelocidad(0.5);
+
+    (doble().salida.handler as { seekTo: (ms: number) => void }).seekTo(24_000);
+
+    expect(medio.irA).toHaveBeenCalledWith(12_000);
+  });
+
+  it('avisa del compás que suena y de por dónde va', async () => {
+    const hoja = await abrir();
+    const aviso = vi.fn();
+    const dejar = hoja.alMoverse(aviso);
+
+    doble().playerPositionChanged.dispara({ currentTime: 9000 });
+    doble().playedBeatChanged.dispara({ voice: { bar: { index: 4 } } });
+    dejar();
+    doble().playedBeatChanged.dispara({ voice: { bar: { index: 5 } } });
+
+    expect(aviso).toHaveBeenCalledTimes(1);
+    expect(aviso).toHaveBeenCalledWith({ compas: 5, ms: 9000 });
+  });
+
+  it('si alphaTab no tiene reproductor, poner la posición no rompe', async () => {
+    estado.conSalida = false;
+    const hoja = await abrir();
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+
+    expect(() => hoja.ponerEn(5000)).not.toThrow();
+  });
+});
+
+describe('lo demás', () => {
+  it('cambiar de pista repinta con esa, y una que no existe se ignora', async () => {
+    const hoja = await abrir();
+
+    hoja.elegirPista(1);
+    hoja.elegirPista(9);
+
+    expect(doble().renderTracks).toHaveBeenCalledTimes(1);
+    expect(doble().renderTracks).toHaveBeenCalledWith([PARTITURA.tracks[1]]);
+  });
+
+  it('pintar con otros colores los cambia todos y repinta', async () => {
+    const hoja = await abrir();
+
+    hoja.pintarCon({ cifras: '#aaaaaa', lineas: '#bbbbbb', barras: '#cccccc', apagado: '#dddddd' });
+
+    expect((doble() as unknown as { settings: unknown }).settings).toEqual({
+      display: {
+        resources: {
+          mainGlyphColor: 'color(#aaaaaa)',
+          staffLineColor: 'color(#bbbbbb)',
+          barSeparatorColor: 'color(#cccccc)',
+          barNumberColor: 'color(#dddddd)',
+          secondaryGlyphColor: 'color(#dddddd)',
+          scoreInfoColor: 'color(#dddddd)',
+        },
+      },
+    });
+    expect(doble().updateSettings).toHaveBeenCalled();
+    expect(doble().render).toHaveBeenCalled();
+  });
+});
+
+describe('mirar un fichero sin pintarlo', () => {
+  it('dice el título, el artista y las pistas', async () => {
+    expect(await mirarElFichero(FICHERO)).toEqual({
+      titulo: 'La de prueba',
+      artista: 'Nadie',
+      pistas: [
+        { indice: 0, nombre: 'Guitarra' },
+        { indice: 1, nombre: 'Bajo' },
+      ],
+    });
+  });
+
+  it('rechaza lo que no es una tablatura', async () => {
+    await expect(mirarElFichero(new Uint8Array())).rejects.toThrow();
+  });
+});
+
+describe('quedarse con una pista', () => {
+  it('exporta un Guitar Pro con esa sola, puesta la primera', async () => {
+    const bytes = await quedarseConUnaPista(FICHERO, 1);
+
+    expect(bytes).toEqual(new Uint8Array([7, 7, 7]));
+    expect((estado.exportado as typeof PARTITURA).tracks).toEqual([{ index: 0, name: 'Bajo' }]);
+  });
+
+  it('si la pista no existe, devuelve el fichero como vino', async () => {
+    expect(await quedarseConUnaPista(FICHERO, 9)).toBe(FICHERO);
+    expect(estado.exportado).toBeNull();
+  });
+});

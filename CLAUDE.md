@@ -1,6 +1,6 @@
 # Caos ordenado — guía para trabajar aquí
 
-Aplicación web para **aprender música y componer con ayuda**: escucha lo que tocas por el micro, te enseña la teoría por unidades y te propone por dónde puede seguir lo que llevas. Next.js 16 + React 19 + TypeScript, Tailwind v4, Zustand, Vitest. Cuentas con Auth.js y Postgres (Drizzle), opcionales. Node 22+ y pnpm.
+Aplicación web para **aprender música y componer con ayuda**: escucha lo que tocas por el micro, te enseña la teoría por unidades y te propone por dónde puede seguir lo que llevas. **El objetivo, desde el 14 de diciembre de 2026**: que los músicos aprendan como si jugaran y reciban ayuda para componer, con la IA en todo lo que ayude y de la manera más fácil para quien la usa; el punto fuerte es componer —tocas, reconoce lo que tocas y la IA te ayuda a convertirlo en una canción a tu gusto— (`docs/ROADMAP.md`). Next.js 16 + React 19 + TypeScript, Tailwind v4, Zustand, Vitest. Cuentas con Auth.js y Postgres (Drizzle), opcionales. Node 22+ y pnpm.
 
 Hoy corre en un equipo y la usa una persona; **se publicará y se cobrará**, y eso vive aparte en `docs/PARA-PUBLICAR.md`. **Este fichero es el mapa, no la documentación**: el porqué está en `docs/`, en los ADR y en los comentarios.
 
@@ -28,6 +28,7 @@ Una línea cada una; el porqué, las demás trampas y los enlaces, en [docs/TRAM
 - **Tras tocar un `.md`, `pnpm format`.** **Un ejemplo de clase en un comentario es una clase de verdad**: lo caza `pnpm build` (`docs/ESTILO.md`).
 - **Lo que se abre sobre algo que crece flota** (`ui/Disclosure`); desde una fila que se desplaza es un `popover` (`adr/0065`). **Los cortes de la navegación son `barra-arriba` y `ventana-baja`** y los vigila un test (`adr/0122`).
 - **El texto corrido va al cuerpo, sin `text-sm`** (`adr/0122`). **Dieciséis colores y ninguno más**; `@layer components` no admite `hover:` (`adr/0070`). **Un `data-tour` lo busca algún paso** (`adr/0108`).
+- **El vídeo de `/tocar` manda y la tablatura le sigue**; alphaTab va sin hilos y cada hoja pinta en una caja suya (`adr/0207`).
 - **Un `loading` de Next en `(marco)` convierte los 404 en 200**, y la cuenta la lee el layout de `(marco)` (`adr/0120`). **El lienzo va en diferido y Tocando no** (`adr/0058`, `adr/0190`).
 - **El profesor: el modelo elige y la aplicación escribe**; `PROFESOR_MODO=libre` es solo para el examen (`adr/0127`). **Ideas las elige el dominio y la IA solo lee el texto libre**, y solo eso gasta cupo (`adr/0155`). **Las pestañas se avisan por `BroadcastChannel`** (`adr/0118`). **Lo que mide reloj va en `*.reloj.test.ts`** (`adr/0121`).
 - **El micrófono es uno** (`state/use-listening.ts`, `adr/0079`), y **lo que viaja al worklet con `toString()` no nombra nada de fuera** (`adr/0186`). **`docker compose up -d` no reconstruye** y `down` no para un perfil: `pnpm docker:up` y `pnpm docker:down`. Todo escucha en `127.0.0.1` y la aplicación entra como `caos_app` (`adr/0055`, `adr/0117`).
@@ -53,7 +54,7 @@ Cinco reglas, todas menos la cuarta vigiladas por ESLint:
 1. **`core/` es TypeScript puro.** Si un test de `core/` necesita un `window`, la pieza está mal colocada.
 2. **Un `feature` no importa de otro.** Lo compartido sube a `core/`, `ui/` o `state/`.
 3. **`audio/` y `media/` exponen interfaces**: nada de `AudioContext` suelto en un componente.
-4. **El audio no sale del dispositivo.** A la IA viajan símbolos y el texto libre que escribes (hasta 240 caracteres); a la base, correo, nombre, identificadores, números, fechas y nombres de sección.
+4. **El audio no sale del dispositivo.** A la IA viajan símbolos y el texto libre que escribes (hasta 240 caracteres); a la base, correo, nombre, identificadores, números, fechas, nombres de sección y, de una canción para seguir, la pista de tablatura que subes.
 5. **`src/server/` solo lo abre `app/`**, y no importa del navegador.
 
 Alias: `@core/*`, `@audio/*`, `@media/*`, `@server/*`, `@state/*`, `@features/*`, `@ui/*`, `@/*`. Las capas de arriba importan de `@core/music` y `@core/billing` —los índices—, no de los ficheros sueltos.
@@ -76,6 +77,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `state/use-en-linea.ts`                                          |
 | Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)               |
 | Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136)           |
+| Tocar canciones: tablatura de fuera y vídeo            | `features/tocar/`, `media/hoja-importada.ts`, `media/video-de-youtube.ts`, `core/tutorial/` (0207)     |
 | Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                             |
 | La tab del punteo y el capo; la cuerda de una nota     | `core/instrument/tablatura-del-punteo.ts`, `features/arrange/MandoDelCapo.tsx` (0171)                  |
 | La IA: rutas, llamada al modelo, qué cuesta            | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                                           |
@@ -83,7 +85,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | El cobro: contratos, suscripción, reembolso            | `server/contratos.ts`, `server/billing/` (`stripe.ts`, `reembolso.ts`), `api/suscripcion` (0178, 0181) |
 | Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                                         |
 
-**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se ve la hoja y su transporte; lo demás se abre desde «Más» y «Hoja»** ([adr/0202](docs/adr/0202-componer-es-la-hoja-y-su-transporte.md)). **Se entra por `Tocando`, sin pedir tonalidad: sale de lo que toques**, lo que no se pilla se corrige en la misma toma y te dice qué hiciste ([adr/0190](docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md), [adr/0191](docs/adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md), [adr/0192](docs/adr/0192-la-toma-te-dice-que-hiciste.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/afinar`, `/planes` con `/planes/[plan]`, `/contratacion`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
+**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se ve la hoja y su transporte; lo demás se abre desde «Más» y «Hoja»** ([adr/0202](docs/adr/0202-componer-es-la-hoja-y-su-transporte.md)). **Se entra por `Tocando`, sin pedir tonalidad: sale de lo que toques**, lo que no se pilla se corrige en la misma toma y te dice qué hiciste ([adr/0190](docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md), [adr/0191](docs/adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md), [adr/0192](docs/adr/0192-la-toma-te-dice-que-hiciste.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/tocar` (una canción con su tablatura corriendo a la vez que el vídeo, [adr/0207](docs/adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)), `/afinar`, `/planes` con `/planes/[plan]`, `/contratacion`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
 
 ## La documentación, y qué contesta cada fichero
 
@@ -107,7 +109,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún      |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron      |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde               |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos seis      |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos siete     |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 
@@ -119,7 +121,7 @@ Cada una, con su porqué, en [docs/TRAMPAS.md](docs/TRAMPAS.md).
 - **El cobro está escrito, no ejecutado**: Stripe Managed Payments, cancelar al final del periodo, desistimiento y devolución de lo no usado (`adr/0174`, `0178`–`0182`); no se ha probado contra Stripe real ni se ha publicado, y hoy nadie paga (`docs/PARA-PUBLICAR.md`). **No esconde el texto del Grado Profesional**: viaja en el JS; se cobra el camino y la IA (`adr/0116`).
 - **No tiene vidas ni corazones, ni examina a nadie** para colocarle de nivel: el simulacro de acceso puntúa como práctica y no coloca (`adr/0167`).
 - **No exige cuentas**, **no las crea a menores de 14** ni **manda correos sin configurarlo**.
-- **No usa analítica de terceros ni cookies de seguimiento** ([adr/0110](docs/adr/0110-contar-sin-seguir.md)).
+- **No usa analítica de terceros ni cookies de seguimiento** ([adr/0110](docs/adr/0110-contar-sin-seguir.md)). El único tercero en la página es el marco de YouTube de `/tocar`, que no existe hasta que se pulsa «Tocar» y al que se habla sin cargar su guion (`adr/0207`).
 - **No detecta la tonalidad en vivo rasgueando**: el motor de tono es monofónico. Al parar una toma la saca de los acordes leídos, y eso no está medido con guitarras reales (`adr/0190`).
 - **No distingue un power chord de un acorde abierto mirando el croma**: los armónicos de la quinta rellenan la tercera. Se dice antes de tocar, con el papel «Power chords» de la toma, y entonces solo busca quintas ([adr/0205](docs/adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
 - **No acierta siempre con los acordes**: con guitarras acústicas reales escribe bien la tríada un 55–60 % del tiempo, casi todo lo que falla con «?», y en diferido una nota sola sale como su quinta (`C5`); en vivo no se lee como acorde ([adr/0206](docs/adr/0206-una-nota-sola-no-es-un-acorde.md), [adr/0152](docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
