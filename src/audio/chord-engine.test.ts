@@ -277,4 +277,55 @@ describe('lo que faltaba por mirar del motor de acordes', () => {
 
     expect(heard.at(-1)?.best.symbol).toBe('C5');
   });
+
+  /**
+   * **Una nota sola no es un acorde** (adr/0206): un Do con sus armónicos se
+   * leía `C5`, o `C` cuando la tercera de su quinto armónico pasaba el
+   * descuento. Si todo lo que suena cabe en la serie de una cuerda, no se dice
+   * nada.
+   */
+  it('una nota sola, con sus armonicos, no se dice como acorde', async () => {
+    vi.useFakeTimers();
+    const input = new FakeInput();
+    input.peaks = [130.8, 261.6, 392.4, 523.2, 654.0];
+    const engine = new ChromaChordEngine();
+
+    const heard = await listen(input, engine, 12);
+    engine.stop();
+    vi.useRealTimers();
+
+    expect(heard).toEqual([]);
+  });
+
+  it('tras un acorde, la nota sola lo apaga como un silencio', async () => {
+    vi.useFakeTimers();
+    const input = new FakeInput();
+    input.peaks = C_MAJOR;
+    const engine = new ChromaChordEngine();
+    const heard = await listen(input, engine, 12);
+    expect(heard.at(-1)?.best.symbol).toBe('C');
+
+    input.peaks = [130.8, 261.6, 392.4, 523.2, 654.0];
+    await vi.advanceTimersByTimeAsync((1000 / engine.options.rate) * 12);
+    engine.stop();
+    vi.useRealTimers();
+
+    expect(heard.at(-1)).toBeNull();
+  });
+
+  // En una toma de power chords no se mira: con saturación una quinta se parece
+  // a una nota grave, y quien toca ya ha dicho que son acordes.
+  it('y en una toma de power chords esa misma nota se dice como su quinta', async () => {
+    vi.useFakeTimers();
+    const input = new FakeInput();
+    input.peaks = [130.8, 261.6, 392.4, 523.2, 654.0];
+    const engine = new ChromaChordEngine();
+    engine.buscarSolo(['5']);
+
+    const heard = await listen(input, engine, 12);
+    engine.stop();
+    vi.useRealTimers();
+
+    expect(heard.at(-1)?.best.symbol).toBe('C5');
+  });
 });

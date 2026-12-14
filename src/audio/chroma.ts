@@ -254,6 +254,53 @@ function discountHarmonics(peaks: readonly Peak[], maxHz: number): Peak[] {
     .filter((peak) => peak.weight > 0);
 }
 
+/**
+ * Margen para dar un pico por armónico de una nota al contar cuánto cabe en su
+ * serie, en semitonos.
+ *
+ * Más ancho que `HARMONIC_TOLERANCE` porque aquí no se descuenta nada: se
+ * pregunta si lo que suena es una sola cuerda, y los armónicos altos de una
+ * cuerda de verdad se van unas centésimas arriba por su rigidez.
+ */
+const SERIE_TOLERANCE = 0.25;
+
+/**
+ * Cuánto de lo que suena cabe en la serie de armónicos de **una sola nota**, de
+ * 0 a 1 ([adr/0206](../../docs/adr/0206-una-nota-sola-no-es-un-acorde.md)).
+ *
+ * Es lo que el croma no puede decir: olvida la octava y, tras el descuento, una
+ * nota sola y su acorde tienen la misma forma. Los picos sí lo dicen. Una cuerda
+ * pulsada pone todos sus picos en múltiplos de su fundamental; dos cuerdas a
+ * distancia de tercera o de quinta, no, porque la fundamental de la segunda cae
+ * entre dos armónicos de la primera.
+ *
+ * Se prueba con cada pico que pese algo como fundamental y se da la mejor: la
+ * fundamental tiene que estar, que es lo que distingue una nota de un power
+ * chord —sus dos series caben en la de la octava de abajo, pero ahí no suena
+ * nada—.
+ */
+function loQueCabeEnUnaSerie(peaks: readonly Peak[]): number {
+  const total = peaks.reduce((suma, peak) => suma + peak.weight, 0);
+  let mejor = 0;
+  for (const padre of peaks) {
+    if (padre.weight < PADRE_MINIMO) {
+      continue;
+    }
+    let dentro = 0;
+    for (const peak of peaks) {
+      const armonico = Math.round(peak.frequency / padre.frequency);
+      if (
+        armonico >= 1 &&
+        Math.abs(semitonesBetween(armonico * padre.frequency, peak.frequency)) <= SERIE_TOLERANCE
+      ) {
+        dentro += peak.weight;
+      }
+    }
+    mejor = Math.max(mejor, dentro / total);
+  }
+  return mejor;
+}
+
 /** Lo que se lee de un espectro: el croma y la nota más grave que suena. */
 export interface LecturaDelEspectro {
   /** Doce números, uno por nota empezando en C, con el máximo a 1. */
@@ -265,6 +312,12 @@ export interface LecturaDelEspectro {
    * separa dos acordes con las mismas notas: `Am7` y `C6`, `Bm7` y `D6`.
    */
   readonly bajo: PitchClass | null;
+  /**
+   * Cuánto de lo que suena cabe en la serie de una sola nota, de 0 a 1. Cerca de
+   * uno es una cuerda sola; un acorde se queda bastante por debajo. Cero si no
+   * suena nada.
+   */
+  readonly enUnaSerie: number;
 }
 
 /**
@@ -283,7 +336,8 @@ export function leerEspectro(
 ): LecturaDelEspectro {
   const settings: Required<ChromaOptions> = { ...DEFAULTS, ...options };
   const chroma = new Array<number>(SEMITONES).fill(0);
-  const picos = discountHarmonics(findPeaks(spectrumDb, settings), settings.maxHz);
+  const medidos = findPeaks(spectrumDb, settings);
+  const picos = discountHarmonics(medidos, settings.maxHz);
 
   for (const peak of picos) {
     const pitchClass = pitchClassOf(peak.frequency);
@@ -292,7 +346,7 @@ export function leerEspectro(
 
   const top = Math.max(...chroma);
   if (top <= 0) {
-    return { croma: chroma, bajo: null };
+    return { croma: chroma, bajo: null, enUnaSerie: 0 };
   }
 
   const masFuerte = Math.max(...picos.map((peak) => peak.weight));
@@ -300,7 +354,11 @@ export function leerEspectro(
     .filter((peak) => peak.weight >= masFuerte * BAJO_MINIMO)
     .reduce((grave, peak) => (peak.frequency < grave.frequency ? peak : grave));
 
-  return { croma: chroma.map((value) => value / top), bajo: pitchClassOf(bajo.frequency) };
+  return {
+    croma: chroma.map((value) => value / top),
+    bajo: pitchClassOf(bajo.frequency),
+    enUnaSerie: loQueCabeEnUnaSerie(medidos),
+  };
 }
 
 /** Solo el croma de un espectro: `leerEspectro` sin el bajo. */

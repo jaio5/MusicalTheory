@@ -107,7 +107,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún      |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron      |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde               |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos cinco     |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos seis      |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 
@@ -122,4 +122,4 @@ Cada una, con su porqué, en [docs/TRAMPAS.md](docs/TRAMPAS.md).
 - **No usa analítica de terceros ni cookies de seguimiento** ([adr/0110](docs/adr/0110-contar-sin-seguir.md)).
 - **No detecta la tonalidad en vivo rasgueando**: el motor de tono es monofónico. Al parar una toma la saca de los acordes leídos, y eso no está medido con guitarras reales (`adr/0190`).
 - **No distingue un power chord de un acorde abierto mirando el croma**: los armónicos de la quinta rellenan la tercera. Se dice antes de tocar, con el papel «Power chords» de la toma, y entonces solo busca quintas ([adr/0205](docs/adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
-- **No acierta siempre con los acordes**: con guitarras acústicas reales escribe bien la tríada un 55–60 % del tiempo, casi todo lo que falla con «?», y una nota sola sale como su quinta (`C5`) ([adr/0152](docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+- **No acierta siempre con los acordes**: con guitarras acústicas reales escribe bien la tríada un 55–60 % del tiempo, casi todo lo que falla con «?», y en diferido una nota sola sale como su quinta (`C5`); en vivo no se lee como acorde ([adr/0206](docs/adr/0206-una-nota-sola-no-es-un-acorde.md), [adr/0152](docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).

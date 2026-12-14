@@ -83,7 +83,11 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   conjunto ciego, la tríada pasa del 60–75 % al 90–99 %, y el La y el Si menor, de
   casi nunca a casi siempre. Con guitarras de verdad da el 60–69 % de arriba: la
   sintética tiene justo los armónicos que se le pusieron. Y una nota sola sigue sin
-  separarse de un acorde: ahora sale como su quinta (`C5`), a veces sin «?».
+  separarse de un acorde en diferido: sale como su quinta (`C5`), a veces sin «?».
+  En vivo ya no se lee como acorde
+  ([adr/0206](./adr/0206-una-nota-sola-no-es-un-acorde.md)); falta que la toma la
+  escriba como nota, que un punteo rápido de acústica se reconozca (hoy, un 22 %
+  de las ventanas por micro) y llevarlo al diferido.
 - **Los power chords se leen bien solo si la toma lo dice** (papel «Power chords»,
   [adr/0205](./adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)). Falta
   medirlo con tomas tocadas de verdad y con distorsión, y falta en el análisis en

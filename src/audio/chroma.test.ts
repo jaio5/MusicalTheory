@@ -256,3 +256,45 @@ describe('el ruido de una sala', () => {
     );
   });
 });
+
+/**
+ * **Una nota sola no es un acorde, y eso lo dicen los picos** (adr/0206). El
+ * croma olvida la octava y, tras el descuento, una cuerda y su quinta tienen la
+ * misma forma; lo que las separa es si todo lo que suena cabe en una serie.
+ */
+describe('cuánto cabe en una sola serie', () => {
+  function enUnaSerie(peaks: ReadonlyArray<{ hz: number; db: number }>): number {
+    return leerEspectro(spectrumWith(peaks), { sampleRate: SAMPLE_RATE, fftSize: FFT_SIZE })
+      .enUnaSerie;
+  }
+  const serie = (hz: number, hasta: number, db = 0) =>
+    Array.from({ length: hasta }, (_, i) => ({ hz: hz * (i + 1), db: db - 3 * i }));
+
+  it('una cuerda sola cabe entera, aunque su fundamental sea floja', () => {
+    expect(enUnaSerie(serie(196, 6))).toBeCloseTo(1, 2);
+    expect(enUnaSerie(LA_GRAVE)).toBeGreaterThan(0.95);
+  });
+
+  it('un power chord no: su quinta cae entre dos armonicos de la fundamental', () => {
+    expect(enUnaSerie([...serie(110, 5), ...serie(165, 4)])).toBeLessThan(0.8);
+  });
+
+  it('una triada, menos todavia', () => {
+    expect(enUnaSerie([...serie(196, 4), ...serie(246.9, 4), ...serie(293.7, 3)])).toBeLessThan(
+      0.6,
+    );
+  });
+
+  it('un pico flojo no hace de fundamental, y sin nada que mirar es cero', () => {
+    // Un zumbido muy por debajo de todo lo demas, con dos notas encima que no
+    // son armonicos una de otra: ninguno de los dos picos fuertes explica al otro.
+    expect(
+      enUnaSerie([
+        { hz: 100, db: -30 },
+        { hz: 400, db: 0 },
+        { hz: 500, db: 0 },
+      ]),
+    ).toBeLessThan(0.6);
+    expect(enUnaSerie([])).toBe(0);
+  });
+});
