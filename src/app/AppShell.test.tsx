@@ -267,7 +267,7 @@ describe('la navegacion', () => {
       const nombres = within(nav)
         .getAllByRole('link')
         .map((enlace) => enlace.textContent);
-      expect(nombres).toEqual(['Aprender', 'Profesor', 'Componer', 'Tocar', 'Afinar']);
+      expect(nombres).toEqual(['Aprender', 'Profesor', 'Componer', 'Tocar', 'Herramientas']);
     }
   });
 
@@ -295,7 +295,13 @@ describe('la navegacion', () => {
 
     const enlaces = within(menu).getAllByRole('link', { hidden: true });
     const nombres = enlaces.map((enlace) => enlace.getAttribute('aria-label'));
-    expect([...nombres].sort()).toEqual(['Afinar', 'Aprender', 'Componer', 'Profesor', 'Tocar']);
+    expect([...nombres].sort()).toEqual([
+      'Aprender',
+      'Componer',
+      'Herramientas',
+      'Profesor',
+      'Tocar',
+    ]);
     expect(enlaces[nombres.indexOf('Componer')]).toHaveAttribute('aria-current', 'page');
     expect(enlaces[nombres.indexOf('Aprender')]).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('navigation', { name: 'Pantallas, abajo' })).not.toBeInTheDocument();

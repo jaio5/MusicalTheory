@@ -76,8 +76,8 @@ const SCREENS: ReadonlyArray<{ href: string; name: string; linea: string }> = [
   },
   {
     href: '/afinar',
-    name: 'Afinar',
-    linea: 'Ocho afinaciones, de la estándar a open D, y nada más.',
+    name: 'Herramientas',
+    linea: 'Afinador con ocho afinaciones, metrónomo y cejilla.',
   },
 ];
 
@@ -461,7 +461,7 @@ export default function Portada() {
               href="/afinar"
               className="hover:text-text min-h-tap inline-flex items-center px-3 transition-colors"
             >
-              Afinar
+              Herramientas
             </Link>
             <Link
               href="/planes"

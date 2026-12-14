@@ -34,6 +34,10 @@ Hecho de eso:
   dura con cuatro botones
   ([adr/0210](./adr/0210-la-tablatura-se-edita-por-trastes.md)). Sin probar a mano
   en un teléfono.
+- **Las herramientas son una pantalla**: `/afinar` lleva afinador, metrónomo y
+  cejilla en tres pestañas
+  ([adr/0211](./adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), y la
+  pantalla se llama «Herramientas».
 
 Lo que eso pide y todavía no existe:
 

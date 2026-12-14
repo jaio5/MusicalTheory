@@ -1433,7 +1433,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     id: 'afinar',
     title: 'Afinar',
     names: ['afinar', 'afino', 'afinador', 'afinacion', 'afinacion estandar', 'afinar la guitarra'],
-    definition: `En Afinar, toca una cuerda al aire: dice qué nota oye y cuántos cents le sobran o le faltan. La estándar, de la sexta a la primera: ${STANDARD_TUNING.map(
+    definition: `En el afinador de Herramientas, toca una cuerda al aire: dice qué nota oye y cuántos cents le sobran o le faltan. La estándar, de la sexta a la primera: ${STANDARD_TUNING.map(
       (cuerda) => noteName(midiToPitchClass(cuerda.midi)),
     ).join(' ')}.`,
   },

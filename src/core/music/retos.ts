@@ -44,7 +44,7 @@ export const RETOS: readonly Reto[] = [
   {
     id: 'afinar',
     titulo: 'Afina la guitarra',
-    que: 'Toca cada cuerda al aire en Afinar hasta que diga que está afinada.',
+    que: 'Toca cada cuerda al aire en el afinador de Herramientas hasta que diga que está afinada.',
     pista: 'Con la guitarra desafinada, hasta los acordes bien puestos suenan mal.',
   },
   {
