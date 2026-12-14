@@ -256,8 +256,8 @@ const response = await client.messages.create({
   5.5 y Fable, que no dejan apagarlo; y a Haiku 4.5 ni `thinking` ni `effort`, que da
   400 con él. Mandar `disabled` y `effort` a todos, como se hacía, dejaba sin
   contestar ninguna pregunta con cuatro de los modelos vigentes. Comprobado contra
-  la documentación de la API el 7 de octubre de 2026. **`between_tools` lleva un
-  `as`**: el SDK instalado (0.115) no lo conoce todavía y manda el cuerpo tal cual.
+  la documentación de la API el 7 de octubre de 2026. **`between_tools` es un
+  tipo del SDK** desde el 0.131; con el 0.115 iba con un `as`.
 - **`max_tokens` sale del presupuesto de coste**, no de un número escrito aquí:
   `TOKEN_BUDGETS` de `core/billing/cost.ts`, que es el mismo con el que se
   calculan los cupos. Así el tope que impone el servidor **es** el peor caso que

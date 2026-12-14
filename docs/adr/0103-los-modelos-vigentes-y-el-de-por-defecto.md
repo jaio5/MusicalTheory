@@ -95,7 +95,8 @@ pagaría de más no llegaría a quien pregunta.
 
 **El `as` de `between_tools`.** El SDK instalado (0.115) solo conoce `enabled`,
 `disabled` y `adaptive`; el cliente manda el cuerpo tal cual. Va con un `as` y su
-porqué al lado, y sobra cuando el SDK lo conozca.
+porqué al lado, y sobra cuando el SDK lo conozca. _Sobró el 14 de diciembre de
+2026: el SDK 0.131 lo trae como tipo y el `as` se quitó._
 
 ## Alternativas descartadas
 
