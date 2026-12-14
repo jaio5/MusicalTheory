@@ -4,13 +4,40 @@ import { CuerdasDeLaAfinacion, Tuner, TuningPicker } from '@features/tuner';
 import { useSessionStore } from '@state/session-store';
 import { Disclosure } from '@ui/Disclosure';
 import { WorkHeader } from '@ui/Screen';
+import { Segmentado } from '@ui/Segmentado';
 import { TUNINGS } from '@core/instrument';
 
+import { lazy, Suspense, useState } from 'react';
+
+/*
+  **El metrónomo y la cejilla llegan al pedirlos** (adr/0211). Quien abre esta
+  pantalla viene casi siempre a afinar, y la cejilla se trae el almacén de la
+  canción: en diferido, el afinador pesa lo que pesaba.
+*/
+const MetronomoEntero = lazy(() =>
+  import('@features/metronome/MetronomoEntero').then((modulo) => ({
+    default: modulo.MetronomoEntero,
+  })),
+);
+const Cejilla = lazy(() =>
+  import('@features/arrange/Cejilla').then((modulo) => ({ default: modulo.Cejilla })),
+);
+
+type Herramienta = 'afinador' | 'metronomo' | 'cejilla';
+
+const HERRAMIENTAS: ReadonlyArray<{ readonly valor: Herramienta; readonly texto: string }> = [
+  { valor: 'afinador', texto: 'Afinador' },
+  { valor: 'metronomo', texto: 'Metrónomo' },
+  { valor: 'cejilla', texto: 'Cejilla' },
+];
+
 /**
- * Afinar y nada más: las seis cuerdas, la afinación y el botón de escuchar.
+ * Las herramientas de quien toca, una cada vez: afinador, metrónomo y cejilla
+ * ([adr/0211](../../../docs/adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)).
  *
- * Aquí no hay tonalidad, ni acordes, ni sugerencias. Quien viene a afinar viene
- * a eso, y cada cosa de más es una cosa que estorba.
+ * Se entra por el afinador, que sigue siendo las seis cuerdas, la afinación y el
+ * botón de escuchar y nada más: ni tonalidad, ni acordes, ni sugerencias. Lo
+ * demás no se ve hasta que se cambia de pestaña.
  */
 export function TuneScreen() {
   // Desde que se pide el micro, y no desde que llega. El permiso tarda más de
@@ -21,10 +48,17 @@ export function TuneScreen() {
   const estado = useSessionStore((state) => state.listening);
   const escuchando = estado === 'listening' || estado === 'requesting';
   const tuningId = useSessionStore((state) => state.tuningId);
+  const [herramienta, setHerramienta] = useState<Herramienta>('afinador');
 
+  /*
+    **El micro no se cierra al cambiar de pestaña**, como no se cierra al cambiar
+    de pantalla: es uno, y se ve y se apaga en la barra de arriba (adr/0079). El
+    afinador se queda montado y escondido, con las cuerdas que ya iban afinadas
+    apuntadas para cuando se vuelva.
+  */
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <WorkHeader title="Afinar" />
+      <WorkHeader title="Herramientas" />
       {/*
         **Una sola columna, en el centro: el aparato, la afinación y el botón**
         ([adr/0144](../../../docs/adr/0144-afinador-profesor-y-legales.md)).
@@ -56,9 +90,26 @@ export function TuneScreen() {
         cuenta como respuesta a él.
       */}
       <div className="px-margen flex grow flex-col overflow-y-auto py-6">
+        <Segmentado
+          etiqueta="Herramientas"
+          opciones={HERRAMIENTAS}
+          valor={herramienta}
+          onCambiar={setHerramienta}
+          className="mx-auto mb-6 shrink-0"
+        />
+        {herramienta !== 'afinador' && (
+          <div className="mx-auto w-full max-w-2xl">
+            <Suspense fallback={null}>
+              {herramienta === 'metronomo' ? <MetronomoEntero /> : <Cejilla />}
+            </Suspense>
+          </div>
+        )}
         <div
           data-tour="afinar-afinador"
-          className={`mx-auto flex w-full max-w-2xl flex-col gap-4 ${escuchando ? '' : 'my-auto'}`}
+          hidden={herramienta !== 'afinador'}
+          className={`mx-auto w-full max-w-2xl flex-col gap-4 ${
+            herramienta === 'afinador' ? 'flex' : ''
+          } ${escuchando ? '' : 'my-auto'}`}
         >
           <CuerdasDeLaAfinacion />
           <Disclosure

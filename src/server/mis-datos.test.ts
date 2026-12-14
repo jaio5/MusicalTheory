@@ -347,7 +347,10 @@ describe('el modo clase', () => {
     expect(texto).not.toContain('huella-secreta-ana');
     expect(texto).not.toContain('pinHuella');
     expect(texto).not.toContain(otro.id);
-    expect(texto).not.toContain('bea');
+    // La palabra entera y no las tres letras: los identificadores son
+    // hexadecimales al azar, y uno con «bea» dentro tumbaba el test sin que
+    // hubiera nada de Bea en el fichero.
+    expect(texto).not.toMatch(/\bbea\b/);
     expect(sacado!.loQueNoVa.join(' ')).toMatch(/audio/);
   });
 

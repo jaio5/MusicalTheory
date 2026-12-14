@@ -74,7 +74,7 @@ describe('las pantallas de trabajo', () => {
     // que fue —un `ref` en un componente de servidor solo revienta sirviendo la
     // página de verdad—, pero sí que la portada siga montándose.
     ['/', () => import('./page'), 'Caos ordenado'],
-    ['/afinar', () => import('./(marco)/afinar/page'), 'Afinar'],
+    ['/afinar', () => import('./(marco)/afinar/page'), 'Herramientas'],
     ['/tocar', () => import('./(marco)/tocar/page'), 'Tocar canciones'],
     ['/aprender', () => import('./(marco)/aprender/page'), 'Aprender'],
     ['/componer', () => import('./(marco)/componer/page'), 'Componer'],
@@ -345,7 +345,7 @@ describe('la portada', () => {
       [/^Aprender/, '/aprender'],
       [/^Profesor/, '/profesor'],
       [/^Componer/, '/componer'],
-      [/^Afinar/, '/afinar'],
+      [/^Herramientas/, '/afinar'],
     ] as const) {
       const tarjeta = screen
         .getAllByRole('link', { name: nombre })

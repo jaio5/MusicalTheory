@@ -66,9 +66,9 @@ const SCREENS: ReadonlyArray<{
   },
   {
     href: '/afinar',
-    name: 'Afinar',
+    name: 'Herramientas',
     Icono: IconoAfinar,
-    summary: 'La afinación que elijas, cuerda a cuerda.',
+    summary: 'Afinador, metrónomo y cejilla.',
   },
 ];
 

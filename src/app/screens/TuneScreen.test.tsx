@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { useSessionStore } from '@state/session-store';
@@ -21,7 +21,7 @@ describe('La pantalla de afinar', () => {
   it('tiene la afinación y el afinador', () => {
     render(<TuneScreen />);
 
-    expect(screen.getByRole('heading', { name: 'Afinar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Herramientas' })).toBeInTheDocument();
     expect(screen.getAllByLabelText(/afinaci/i).length).toBeGreaterThan(0);
   });
 
@@ -94,5 +94,46 @@ describe('mientras el micro está abierto', () => {
     useSessionStore.getState().actions.setListening('requesting');
     const pidiendo = render(<TuneScreen />);
     expect(pidiendo.container.querySelector('.my-auto')).toBeNull();
+  });
+});
+
+/**
+ * Tres herramientas y una a la vista (adr/0211). El metrónomo y la cejilla llegan
+ * en diferido: por eso se esperan.
+ */
+describe('las pestañas de las herramientas', () => {
+  it('se entra por el afinador, que es la marcada', () => {
+    useSessionStore.getState().actions.reset();
+    render(<TuneScreen />);
+
+    const pestanas = screen.getByRole('group', { name: 'Herramientas' });
+    expect(pestanas.querySelectorAll('button')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Afinador' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByRole('region', { name: 'Metrónomo' })).not.toBeInTheDocument();
+  });
+
+  it('el metronomo sale al pedirlo y el afinador se esconde sin desmontarse', async () => {
+    const { container } = render(<TuneScreen />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Metrónomo' }));
+
+    expect(await screen.findByRole('region', { name: 'Metrónomo' })).toBeInTheDocument();
+    expect(container.querySelector('[data-tour="afinar-afinador"]')).toHaveAttribute('hidden');
+    expect(container.querySelector('[data-tour="afinar-afinador"]')).not.toHaveClass('flex');
+  });
+
+  it('la cejilla tambien, y se vuelve al afinador', async () => {
+    const { container } = render(<TuneScreen />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cejilla' }));
+    expect(await screen.findByRole('region', { name: 'Cejilla' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Afinador' }));
+
+    expect(screen.queryByRole('region', { name: 'Cejilla' })).not.toBeInTheDocument();
+    expect(container.querySelector('[data-tour="afinar-afinador"]')).not.toHaveAttribute('hidden');
   });
 });
