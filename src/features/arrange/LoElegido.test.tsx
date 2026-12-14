@@ -138,3 +138,80 @@ describe('Dónde se toca la nota elegida', () => {
     ).toBeInTheDocument();
   });
 });
+
+const notaGuardada = () => findNote(useArrangementStore.getState().arrangement, 'n')?.note;
+
+/** El traste se escribe, y la nota se queda en su cuerda (adr/0210). */
+describe('El traste de la nota elegida', () => {
+  it('dice la cuerda y el traste, y el más la sube un traste en la misma cuerda', () => {
+    conNota({});
+    const mandos = screen.getByRole('group', { name: 'Traste de C3' });
+    expect(mandos).toHaveTextContent('Cuerda 2, traste 1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Un traste más' }));
+
+    expect(notaGuardada()).toMatchObject({ offset: 1, cuerda: 2 });
+    expect(screen.getByText('Cuerda 2, traste 2')).toBeInTheDocument();
+  });
+
+  it('es un solo paso del deshacer', () => {
+    conNota({});
+    fireEvent.click(screen.getByRole('button', { name: 'Un traste más' }));
+
+    act(() => useArrangementStore.getState().actions.undo());
+
+    expect(notaGuardada()?.offset).toBe(0);
+    expect(notaGuardada()?.cuerda).toBeUndefined();
+  });
+
+  it('el menos baja hasta la cuerda al aire y ahí se apaga', () => {
+    conNota({});
+
+    fireEvent.click(screen.getByRole('button', { name: 'Un traste menos' }));
+
+    expect(notaGuardada()).toMatchObject({ offset: -1, cuerda: 2 });
+    expect(screen.getByRole('button', { name: 'Un traste menos' })).toBeDisabled();
+  });
+
+  it('el teclado de trastes escribe el número de una vez', () => {
+    conNota({});
+    const teclado = screen.getByRole('group', { name: 'Escribir el traste de C3' });
+    expect(teclado.querySelectorAll('button')).toHaveLength(13);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Traste 5' }));
+
+    expect(notaGuardada()).toMatchObject({ offset: 4, cuerda: 2 });
+    expect(screen.getByRole('button', { name: 'Traste 5' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('con el capo arriba el teclado acaba donde acaba el mastil', () => {
+    conNota({ offset: 12 }, 9);
+
+    const teclado = screen.getByRole('group', { name: /^Escribir el traste de/ });
+
+    // Capo en el 9: quedan trece trastes, del 0 al 13, y el teclado llega al 12.
+    expect(teclado.querySelectorAll('button')).toHaveLength(13);
+  });
+});
+
+describe('Lo que dura la nota elegida', () => {
+  it('marca la figura que tiene y otra la cambia', () => {
+    conNota({});
+    expect(screen.getByRole('button', { name: 'Negra' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Blanca' }));
+
+    expect(notaGuardada()?.length).toBe(2);
+    expect(screen.getByRole('button', { name: 'Blanca' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('se ofrece también sin la tab a la vista', () => {
+    conNota({}, 0, DO, false);
+
+    expect(screen.getByRole('group', { name: 'Lo que dura C3' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Traste de C3' })).not.toBeInTheDocument();
+  });
+});

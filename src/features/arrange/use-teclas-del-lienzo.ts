@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, type KeyboardEvent } from 'react';
+import { useCallback, useRef, type KeyboardEvent } from 'react';
 
-import { GRID, findBlock, findNote, offsetMasGrave, type PitchClass } from '@core/music';
+import { notasDelPunteo, tabDelPunteo } from '@core/instrument';
+import { GRID, capoDe, findBlock, findNote, offsetMasGrave, type PitchClass } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 
 import { offsetMasAgudo } from './techo-del-punteo';
+import { offsetEnElTraste, trasteTecleado, ultimoTraste } from './traste';
 import type { FocoPendiente } from './use-foco-pendiente';
 
 export interface TeclasDelLienzo {
@@ -65,16 +67,52 @@ export function useTeclasDelLienzo({
    * cromatismo sin moverla de línea; las flechas la mueven en el tiempo y `Supr`
    * la quita. Sin esto, la partitura solo se podría usar con ratón.
    */
+  /** La nota en la que se tecleó la última cifra: la siguiente puede ser su segunda. */
+  const cifraEn = useRef<string | null>(null);
+
   const teclaEnPunteo = useCallback(
     (event: KeyboardEvent) => {
       if (selectedNoteId === null) {
         return;
       }
-      const sitio = findNote(useArrangementStore.getState().arrangement, selectedNoteId);
+      const montaje = useArrangementStore.getState().arrangement;
+      const sitio = findNote(montaje, selectedNoteId);
       if (sitio === null) {
         return;
       }
       const { note } = sitio;
+      const recienTecleado = cifraEn.current === note.id;
+      cifraEn.current = null;
+
+      // **Una cifra escribe el traste**, en la cuerda donde la tab tiene la nota
+      // (adr/0210). Sin modificadores: `Ctrl` y un número es del navegador.
+      if (/^\d$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const capo = capoDe(montaje);
+        const enLaTab = tabDelPunteo(notasDelPunteo(sitio.part.notes, tonic), { capo }).notas.find(
+          (candidata) => candidata.id === note.id,
+        );
+        if (enLaTab === undefined) {
+          return;
+        }
+        event.preventDefault();
+        const cifra = Number(event.key);
+        const juntas = trasteTecleado(cifra, enLaTab.traste, recienTecleado, ultimoTraste(capo));
+        // Si las dos cifras juntas no dan una nota que quepa, vale la última sola.
+        const offset =
+          offsetEnElTraste(enLaTab.cuerda, juntas, tonic, capo) ??
+          offsetEnElTraste(enLaTab.cuerda, cifra, tonic, capo);
+        /* v8 ignore next 3 -- una cifra sola, del 0 al 9, siempre cae en el mastil: el capo llega al 9 y deja trece trastes */
+        if (offset === null) {
+          return;
+        }
+        cifraEn.current = note.id;
+        apuntarFoco({ que: 'nota', id: note.id });
+        acciones.beginGesture();
+        acciones.moveNote(selectedNoteId, note.start, offset);
+        acciones.setNoteString(selectedNoteId, enLaTab.cuerda);
+        acciones.endGesture();
+        return;
+      }
 
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
