@@ -284,7 +284,7 @@ export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
   // `app/api/cancion/prompt.test.ts` con la canción más cara que deja pasar el
   // lector. La salida es un consejo de hasta 500 letras y tres variantes de una
   // parte con su porqué.
-  cancion: { input: 2200, output: 700 },
+  cancion: { input: 2300, output: 700 },
 };
 
 /**

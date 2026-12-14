@@ -65,6 +65,7 @@ export function sinClave(): unknown {
     tema: 'musica',
     consejo: `${SIN_IA}: aquí no hay modelo conectado, así que nadie ha leído tu canción. Pon ANTHROPIC_API_KEY u OPENAI_API_KEY y vuelve a preguntar.`,
     variantes: [],
+    cambios: [],
   };
 }
 

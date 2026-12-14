@@ -22,11 +22,14 @@ import { aiError, type AiError, type AiErrorCode } from '@core/ai-errors';
 import { MAX_PREGUNTA_POR_LA_CANCION, MAX_VARIANTES } from '@core/billing';
 import { recortarALetras, textoLibre, textoVisible } from '@core/marca';
 import {
+  acordeDudoso,
   degreesFor,
   esEspecieDeBloque,
   MAX_BLOCK_BEATS,
+  MAX_CAPO,
   MAX_PART_BLOCKS,
   referenciaDe,
+  setCapo,
   writtenBlock,
   type Arrangement,
   type CancionParaLaIa,
@@ -59,6 +62,7 @@ export const MAX_PORQUE = 200;
  */
 export const PREGUNTAS_HECHAS: readonly string[] = [
   '¿Qué le falta?',
+  'Arregla lo que se oyó con duda',
   '¿Cómo hago que el estribillo levante?',
   '¿Cómo la acabo?',
 ];
@@ -96,11 +100,39 @@ export interface Variante {
   readonly porque: string;
 }
 
+/** Cuántos cambios a toda la canción pueden volver de una vez. */
+export const MAX_CAMBIOS = 3;
+
+/**
+ * Una corrección **a toda la canción** que pide quien compone —«ponle cejilla en
+ * el 2», «súbela un tono», «cambia todos los F por Fmaj7», «arregla lo dudoso»—
+ * (adr/0209). El modelo dice cuál; la aplicación la comprueba, la cuenta con sus
+ * palabras y la hace solo cuando se pulsa.
+ */
+export type Cambio =
+  /** La cejilla en un traste; cero es quitarla. */
+  | { readonly tipo: 'cejilla'; readonly traste: number }
+  /** La canción entera a otra tonalidad del mismo modo, tantos semitonos arriba o abajo. */
+  | { readonly tipo: 'transportar'; readonly semitonos: number }
+  /** Todos los acordes de un grado por otro, en toda la canción o en una parte. */
+  | {
+      readonly tipo: 'sustituir';
+      readonly de: DegreeSymbol;
+      readonly a: DegreeSymbol;
+      readonly especie?: EspecieDeBloque;
+      /** El `id` de la parte, si es solo en una. */
+      readonly parte?: string;
+    }
+  /** Un acorde que el micro leyó con duda, escrito como lo que es. Por el `id` del bloque. */
+  | { readonly tipo: 'corregir'; readonly acorde: string; readonly grado: DegreeSymbol };
+
 export type MotivoSinModelo = Extract<AiErrorCode, 'model_unavailable' | 'unparseable_response'>;
 
 export interface RespuestaPorLaCancion {
   readonly consejo: string;
   readonly variantes: readonly Variante[];
+  /** Las correcciones a toda la canción. Ausente es ninguna. */
+  readonly cambios?: readonly Cambio[];
   /** Presente cuando **no** lo ha escrito el modelo: es un aviso de la aplicación. */
   readonly fuente?: 'aviso';
   readonly motivo?: MotivoSinModelo;
@@ -243,6 +275,150 @@ function leerVariante(
   return { parte: parte.id, acordes, porque };
 }
 
+function esGrado(crudo: unknown, cancion: CancionParaLaIa): crudo is DegreeSymbol {
+  return (
+    typeof crudo === 'string' && (degreesFor(cancion.modo) as readonly string[]).includes(crudo)
+  );
+}
+
+function entero(crudo: unknown, minimo: number, maximo: number): crudo is number {
+  return typeof crudo === 'number' && Number.isInteger(crudo) && crudo >= minimo && crudo <= maximo;
+}
+
+/** Un cambio comprobado contra la canción que viajó, o nulo si no se puede hacer. */
+function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
+  if (!isRecord(crudo)) {
+    return null;
+  }
+  switch (crudo['tipo']) {
+    case 'cejilla':
+      return entero(crudo['traste'], 0, MAX_CAPO)
+        ? { tipo: 'cejilla', traste: crudo['traste'] }
+        : null;
+    case 'transportar':
+      return entero(crudo['semitonos'], -11, 11) && crudo['semitonos'] !== 0
+        ? { tipo: 'transportar', semitonos: crudo['semitonos'] }
+        : null;
+    case 'sustituir': {
+      const { de, a } = crudo;
+      const especie = esEspecieDeBloque(crudo['especie']) ? crudo['especie'] : undefined;
+      if (!esGrado(de, cancion) || !esGrado(a, cancion)) {
+        return null;
+      }
+      const referencia =
+        typeof crudo['parte'] === 'string' ? referenciaDe(cancion, crudo['parte']) : null;
+      const parte = referencia?.tipo === 'parte' ? referencia.id : undefined;
+      // Una parte que no existe no es «en toda la canción»: sería hacer más de lo pedido.
+      if (crudo['parte'] !== undefined && parte === undefined) {
+        return null;
+      }
+      // Tiene que tocar algún acorde de lo que viajó, y dejarlo distinto.
+      const toca = cancion.partes
+        .filter((suya) => parte === undefined || suya.id === parte)
+        .flatMap((suya) => suya.acordes)
+        .some(
+          (acorde) => acorde.grado === de && (acorde.grado !== a || acorde.especie !== especie),
+        );
+      if (!toca) {
+        return null;
+      }
+      return {
+        tipo: 'sustituir',
+        de,
+        a,
+        ...(especie === undefined ? {} : { especie }),
+        ...(parte === undefined ? {} : { parte }),
+      };
+    }
+    case 'corregir': {
+      const referencia =
+        typeof crudo['acorde'] === 'string' ? referenciaDe(cancion, crudo['acorde']) : null;
+      const grado = crudo['grado'];
+      if (referencia?.tipo !== 'acorde' || !esGrado(grado, cancion)) {
+        return null;
+      }
+      // Solo lo dudoso: lo escrito y lo oído con claridad no los corrige nadie de oficio.
+      const acorde = cancion.partes
+        .flatMap((suya) => suya.acordes)
+        .find((suyo) => suyo.id === referencia.id)!;
+      return acordeDudoso(acorde) ? { tipo: 'corregir', acorde: referencia.id, grado } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+function leerCambios(crudos: unknown, cancion: CancionParaLaIa): Cambio[] {
+  const cambios: Cambio[] = [];
+  for (const crudo of Array.isArray(crudos) ? crudos : []) {
+    const cambio = leerCambio(crudo, cancion);
+    const repetido =
+      cambio !== null &&
+      cambios.some(
+        (otro) =>
+          // Dos cejillas o dos transportes se pisan: vale el primero.
+          (otro.tipo === cambio.tipo &&
+            (cambio.tipo === 'cejilla' || cambio.tipo === 'transportar')) ||
+          JSON.stringify(otro) === JSON.stringify(cambio),
+      );
+    if (cambio !== null && !repetido && cambios.length < MAX_CAMBIOS) {
+      cambios.push(cambio);
+    }
+  }
+  return cambios;
+}
+
+/**
+ * Un cambio hecho en la canción. **Transportar no pasa por aquí**: la tonalidad no
+ * vive en el montaje, y quien pinta lo hace con `cambiarTonalidad`. Devuelve el
+ * mismo montaje si no cambia nada.
+ */
+export function hacerCambio(
+  montaje: Arrangement,
+  cambio: Exclude<Cambio, { tipo: 'transportar' }>,
+): Arrangement {
+  if (cambio.tipo === 'cejilla') {
+    return setCapo(montaje, cambio.traste);
+  }
+  let tocado = false;
+  const parts = montaje.parts.map((parte) => {
+    if (cambio.tipo === 'sustituir' && cambio.parte !== undefined && cambio.parte !== parte.id) {
+      return parte;
+    }
+    const blocks = parte.blocks.map((block) => {
+      const esEste =
+        cambio.tipo === 'corregir'
+          ? block.id === cambio.acorde
+          : block.degree === cambio.de &&
+            (block.degree !== cambio.a || block.especie !== cambio.especie);
+      if (!esEste) {
+        return block;
+      }
+      tocado = true;
+      return cambio.tipo === 'corregir'
+        ? writtenBlock(block.id, cambio.grado, block.beats)
+        : writtenBlock(block.id, cambio.a, block.beats, cambio.especie);
+    });
+    return { ...parte, blocks };
+  });
+  return tocado ? { ...montaje, parts } : montaje;
+}
+
+/** Cuántos acordes de la canción tocaría ese cambio: lo que se dice antes de hacerlo. */
+export function acordesQueToca(
+  montaje: Arrangement,
+  cambio: Extract<Cambio, { tipo: 'sustituir' }>,
+): number {
+  return montaje.parts
+    .filter((parte) => cambio.parte === undefined || cambio.parte === parte.id)
+    .flatMap((parte) => parte.blocks)
+    .filter(
+      (block) =>
+        block.degree === cambio.de &&
+        (block.degree !== cambio.a || block.especie !== cambio.especie),
+    ).length;
+}
+
 /**
  * Comprueba lo que ha contestado el modelo. Nulo es «no vale, pregunta otra vez».
  *
@@ -282,7 +458,8 @@ export function validarRespuesta(
       variantes.push(variante);
     }
   }
-  return { consejo, variantes };
+  const cambios = leerCambios(payload['cambios'], peticion.cancion);
+  return { consejo, variantes, ...(cambios.length > 0 ? { cambios } : {}) };
 }
 
 /** Lo que se contesta cuando el modelo no ha dado nada que valga: un aviso, y que lo es. */

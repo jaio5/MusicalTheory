@@ -454,7 +454,7 @@ Con eso, y los precios de la API a 7 de octubre de 2026 (entrada/salida por mill
 | Una pregunta al profesor | 1,27 cts            | 0,64 cts          | 3,18 cts        | 6,64 cts          | 16,60 cts           |
 | Leer tu texto en Ideas   | 0,19 cts            | 0,10 cts          | 0,48 cts        | 2,43 cts          | 6,08 cts            |
 | Leerlo gasta             | 1 pregunta          | 1                 | 1               | 1                 | 1                   |
-| Preguntar por tu canción | 2,47 cts            | 1,24 cts          | 6,18 cts        | 9,04 cts          | 22,60 cts           |
+| Preguntar por tu canción | 2,51 cts            | 1,26 cts          | 6,28 cts        | 9,12 cts          | 22,80 cts           |
 | Preguntarlo gasta        | 2 preguntas         | 2                 | 2               | 2                 | 2                   |
 | Básico                   | 96/mes · 16/día     | 192 · 31          | 38 · 7          | 18 · 3            | 7 · 2               |
 | Medio                    | 193/mes · 32/día    | 386 · 63          | 77 · 13         | 36 · 6            | 14 · 3              |

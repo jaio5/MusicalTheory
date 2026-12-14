@@ -171,6 +171,28 @@ describe('preguntar', () => {
   });
 });
 
+describe('las correcciones a toda la canción', () => {
+  it('salen debajo del consejo, se hacen al pulsar y otra pregunta trae otra lista', async () => {
+    const { fetchCancion } = pintar(
+      contesta({
+        consejo: 'Con la cejilla en el 2 te queda en tu voz.',
+        variantes: [],
+        cambios: [{ tipo: 'cejilla', traste: 2 }],
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+
+    const lista = await screen.findByRole('list', { name: 'Cambios en toda la canción' });
+    await userEvent.click(within(lista).getByRole('button', { name: 'Hacerlo' }));
+    expect(useArrangementStore.getState().arrangement.capo).toBe(2);
+
+    fetchCancion.mockResolvedValueOnce(contesta({ consejo: 'Nada que cambiar.', variantes: [] }));
+    await userEvent.click(screen.getByRole('button', { name: '¿Cómo la acabo?' }));
+    await screen.findByText('Nada que cambiar.');
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+});
+
 describe('sin nada inyectado', () => {
   it('pregunta a /api/cancion con la canción y la pregunta en el cuerpo', async () => {
     const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>

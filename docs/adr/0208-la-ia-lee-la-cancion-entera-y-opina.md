@@ -62,7 +62,7 @@ una parte**, que se pueden oír y poner en la canción.
    otra quita antes la anterior, y «Quitarla» solo deshace si la canción sigue como
    la dejó.
 5. **Es una función de IA nueva, `cancion`**, con su presupuesto
-   (`TOKEN_BUDGETS.cancion`: 2.200 de entrada y 700 de salida) y dos intentos. Con
+   (`TOKEN_BUDGETS.cancion`: 2.200 de entrada —2.300 desde el [ADR 0209](./0209-la-ia-corrige-la-cancion-entera-y-la-aplicacion-lo-hace.md)— y 700 de salida) y dos intentos. Con
    todos los modelos de la tabla **gasta dos preguntas del cupo** (`unidadesDe`), y
    por pregunta gastada no cuesta más que el profesor: el peor mes de un plan no
    cambia. **La tienen los tres planes**, también Gratis: con quince preguntas al
