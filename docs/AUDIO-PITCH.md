@@ -476,6 +476,15 @@ acorde es contar cuántas suenan a la vez, y eso no lo da el croma: por eso una 
 dice si es rítmica o punteo ([adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)), y
 está en el [ROADMAP](./ROADMAP.md).
 
+**En vivo, la nota sola ya no llega al croma**
+([adr/0206](./adr/0206-una-nota-sola-no-es-un-acorde.md)). Antes de plegar el
+espectro se mide cuánto de lo que suena cabe en la serie de una sola nota
+(`enUnaSerie`, de `leerEspectro`), y con 0,9 o más el motor en vivo no lee acorde.
+Con guitarras de verdad, ventana a ventana: las notas sueltas por línea se dan
+por nota el 96 % de las veces y los acordes por línea ninguna; un acompañamiento
+de acústica por micro, el 2 %, y un punteo de acústica por micro solo el 22 %. El
+diferido no lo usa: ahí la nota sola sigue saliendo como su quinta.
+
 **Un power chord no se separa de un acorde abierto mirando el croma, y por eso lo
 dice la toma** ([adr/0205](./adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
 Son dos notas, y sus armónicos ponen encima la tercera mayor y las séptimas: con

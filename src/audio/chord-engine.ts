@@ -85,6 +85,19 @@ const DEFAULT_CHORD_ENGINE_OPTIONS: ChordEngineOptions = {
 export const PARECIDO_MINIMO_DE_UNA_ESPECIE = 0.6;
 
 /**
+ * Desde cuánto de lo que suena cabe en la serie de una sola nota se da por
+ * **una nota sola, y no un acorde**
+ * ([adr/0206](../../docs/adr/0206-una-nota-sola-no-es-un-acorde.md)).
+ *
+ * Medido con guitarras de verdad, ventana a ventana: por línea, una nota suelta
+ * pasa de 0,9 el 96 % de las veces y un acorde ninguna (Guitar-TECHS); con una
+ * acústica por micro, un acompañamiento lo pasa el 2 % (GuitarSet, que además
+ * lleva bajos sueltos de verdad). Con 0,8 el acompañamiento por pastilla subía
+ * al 15 %.
+ */
+export const UNA_NOTA_SOLA = 0.9;
+
+/**
  * Qué acorde es, a efectos de confirmarlo: la fundamental y la tríada de dentro.
  *
  * Se confirmaba por el cifrado, y con una guitarra el cifrado **parpadea entre
@@ -191,7 +204,11 @@ export class ChromaChordEngine implements ChordEngine {
       return;
     }
 
-    const { croma: chroma, bajo } = leerEspectro(spectrum, {
+    const {
+      croma: chroma,
+      bajo,
+      enUnaSerie,
+    } = leerEspectro(spectrum, {
       sampleRate: input.sampleRate,
       fftSize: input.spectrumSize,
       maxHz: this.options.maxHz,
@@ -206,15 +223,24 @@ export class ChromaChordEngine implements ChordEngine {
 
     // El bajo es el del análisis de ahora, no uno suavizado: solo desempata
     // acordes con las mismas notas, y la nota más grave no se promedia.
-    const reading = readChord(this.#smoothed, {
-      accidental: this.#accidental,
-      minScore:
-        this.#especies === null
-          ? this.options.minScore
-          : Math.min(this.options.minScore, PARECIDO_MINIMO_DE_UNA_ESPECIE),
-      bajo,
-      ...(this.#especies === null ? {} : { suffixes: this.#especies }),
-    });
+    //
+    // **Una nota sola no es un acorde**: si casi todo lo que suena cabe en la
+    // serie de una cuerda, no se lee nada, como en un silencio. El croma no lo
+    // sabe —una nota y su quinta tienen la misma forma— y los picos sí. En una
+    // toma de power chords no se mira: con saturación, una quinta se parece a
+    // una nota grave, y ahí quien toca ya ha dicho que son acordes.
+    const unaNota = this.#especies === null && enUnaSerie >= UNA_NOTA_SOLA;
+    const reading = unaNota
+      ? null
+      : readChord(this.#smoothed, {
+          accidental: this.#accidental,
+          minScore:
+            this.#especies === null
+              ? this.options.minScore
+              : Math.min(this.options.minScore, PARECIDO_MINIMO_DE_UNA_ESPECIE),
+          bajo,
+          ...(this.#especies === null ? {} : { suffixes: this.#especies }),
+        });
     const identidad = identidadDe(reading);
 
     if (identidad !== this.#candidate) {

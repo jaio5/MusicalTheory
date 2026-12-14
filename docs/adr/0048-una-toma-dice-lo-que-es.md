@@ -14,6 +14,8 @@ Fecha: 2026-09-24 · Estado: aceptada, con su reversión **pendiente** (nota de 
 > **Y hay un papel más desde el 14 de diciembre de 2026:** «Power chords», que hace
 > que el motor solo busque quintas
 > ([ADR 0205](./0205-una-toma-de-power-chords-solo-busca-quintas.md)).
+> Y la nota suelta dentro de una rítmica ya no se lee como acorde
+> ([ADR 0206](./0206-una-nota-sola-no-es-un-acorde.md)).
 
 ## Contexto
 
