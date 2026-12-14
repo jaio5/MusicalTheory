@@ -210,12 +210,14 @@ function PlanCard({
         </span>
       )}
       <header>
-        <h3
+        {/* Un `h2`: cuelga del título de la pantalla, y con `h3` se saltaba un
+            nivel (lo marcaba axe en las cuatro combinaciones de tema y ancho). */}
+        <h2
           id={`plan-${plan.id}`}
           className={`text-lg font-semibold ${tuyo ? 'text-brass-bright' : 'text-text'}`}
         >
           {plan.name}
-        </h3>
+        </h2>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <span className="titular text-text text-4xl tabular-nums">{gratis ? '0 €' : cifra}</span>{' '}
           <span className="text-text-muted">

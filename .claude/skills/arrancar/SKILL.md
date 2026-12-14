@@ -337,6 +337,35 @@ de 425 a 353 KB, el repaso de 471 a 459 y la práctica de 450 a 438, que además
 dejan de traerse las presentaciones. El guion lo vigila con una pregunta de la
 forma sonata en la unidad de los grados.
 
+## Si se puede usar sin ver o sin ratón
+
+`auditar-accesibilidad.mjs` pasa axe (WCAG 2.2 A y AA) por las dieciocho rutas,
+en teléfono y portátil y en los dos temas, **también con cada cosa abierta y cada
+conmutador en cada posición**, y recorre cada pantalla con el tabulador apuntando
+lo que recibe el foco sin anillo, fuera de la ventana o midiendo cero.
+
+```bash
+pnpm build
+PORT=3210 DATABASE_URL= pnpm start &
+CHROMIUM=~/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell \
+  node .claude/skills/arrancar/auditar-accesibilidad.mjs
+```
+
+Sale con código 1 si hay algo. Tarda unos cuatro minutos.
+
+**Medido el 15 de diciembre de 2026: dos fallos, los dos arreglados.** Un `h3`
+colgando del `h1` en `/planes`, y un gris a 4,42:1 sobre el tinte del primer
+acorde propuesto en «Escribir», solo en el tema claro. Ninguno lo veía un test:
+jsdom no pinta colores.
+
+Tres cosas sobre lo que un cero **no** dice:
+
+- No es un lector de pantalla. Dice que hay nombre, no que el nombre se entienda.
+- Es Chromium. Safari y Firefox no están mirados.
+- Solo abre lo que se abre con un clic desde la pantalla recién cargada. Componer
+  con una canción dentro y los pasos de una lección se miraron a mano ese día, con
+  guiones que no se guardaron, y salieron limpios.
+
 ## Antes de dar nada por terminado
 
 ```bash
