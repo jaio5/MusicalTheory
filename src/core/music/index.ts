@@ -40,6 +40,7 @@ export * from './song';
 export * from './melody';
 export * from './melody-suggestions';
 export * from './arrangement';
+export * from './cancion-para-la-ia';
 export * from './ensayo';
 export * from './capture';
 export * from './tonalidad-de-lo-oido';

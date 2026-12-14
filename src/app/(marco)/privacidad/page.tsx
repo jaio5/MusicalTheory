@@ -249,12 +249,15 @@ export default function Privacidad() {
       <Section id="si-preguntas-a-la-ia" title={APARTADOS['si-preguntas-a-la-ia']}>
         <p className={TEXTO}>
           <strong className="text-text">
-            Al preguntar al profesor o pedir salidas en componer, hablas con una IA
+            Al preguntar al profesor, pedir salidas o preguntar por tu canción en componer, hablas
+            con una IA
           </strong>
           , no con una persona, y puede equivocarse. Lo que se le manda es lo que escribes en la
           pregunta y símbolos de música: la tonalidad, la escala, los grados de tu canción y, con el
-          plan Medio, qué unidades llevas hechas. Nunca audio, ni tu correo ni tu nombre. No
-          escribas en la pregunta nada personal: no hace falta para contestarte. Se manda para
+          plan Medio, qué unidades llevas hechas. Si preguntas por tu canción viaja entera, también
+          en símbolos: sus acordes, las notas del punteo con su sitio en el mástil y los nombres que
+          hayas puesto a sus partes. Nunca audio, ni tu correo ni tu nombre. No escribas en la
+          pregunta ni en esos nombres nada personal: no hace falta para contestarte. Se manda para
           contestarte, que es lo que pides (RGPD art. 6.1.b), y aquí no se guarda la pregunta: solo
           que la hiciste, para el cupo.
         </p>

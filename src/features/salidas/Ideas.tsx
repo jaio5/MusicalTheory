@@ -50,6 +50,7 @@ import type { RespuestaDeSalidas, SalidaPropuesta, SalidasErrorCode } from './co
 import { ConsejoDeMusico } from './ConsejoDeMusico';
 import { Idea, type CompasTuyo } from './Idea';
 import { pasosDeLaParte, pasosDeLoGrabado } from './lo-que-se-manda';
+import { PreguntarPorLaCancion, type PreguntarPorLaCancionProps } from './PreguntarPorLaCancion';
 import type { SalidasRequest } from './peticion';
 import {
   cabeceraDeLasIdeas,
@@ -118,6 +119,8 @@ export interface IdeasProps {
   readonly fetchSalidas?: (request: SalidasRequest) => Promise<Response>;
   /** Se inyecta en los tests: jsdom no tiene `AudioContext`. */
   readonly createPlayer?: () => ProgressionPlayer;
+  /** Se inyecta en los tests para no llamar a `/api/cancion` de verdad. */
+  readonly fetchCancion?: PreguntarPorLaCancionProps['fetchCancion'];
   /** Se inyecta en los tests para no traer el dominio entero en cada uno. */
   readonly cargarEjemplo?: () => Promise<ModuloDelEjemplo>;
 }
@@ -174,6 +177,7 @@ export function Ideas({
   origenes = SOLO_LO_ESCRITO,
   fetchSalidas = defaultFetch,
   createPlayer,
+  fetchCancion,
   cargarEjemplo = cargarIdeaDeEjemplo,
 }: IdeasProps = {}) {
   const { account, signedIn, accounts } = useAccount();
@@ -921,10 +925,27 @@ export function Ideas({
         </section>
       )}
 
+      {/*
+        **La IA lee la canción entera** (adr/0208): va aparte de pedir ideas porque
+        tiene sus propias puertas —es de los tres planes— y su propia respuesta.
+      */}
+      {signedIn &&
+        account.correo !== 'por-confirmar' &&
+        account.correo !== 'sin-envio' &&
+        enLinea && (
+          <PreguntarPorLaCancion
+            {...(createPlayer === undefined ? {} : { createPlayer })}
+            {...(fetchCancion === undefined ? {} : { fetchCancion })}
+          />
+        )}
+
       <ConsejoDeMusico estilo={estiloDeLaBarra} />
 
       <Disclosure summary="¿Qué se manda?">
-        <p className="text-text-muted pt-2">Los acordes y lo que escribas aquí. Nunca el sonido.</p>
+        <p className="text-text-muted pt-2">
+          Los acordes y lo que escribas aquí. Si preguntas por tu canción, también el punteo en
+          notas y los nombres de las partes. Nunca el sonido.
+        </p>
       </Disclosure>
     </div>
   );

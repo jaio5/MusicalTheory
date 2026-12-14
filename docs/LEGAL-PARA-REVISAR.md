@@ -646,6 +646,24 @@ incrustado. Para revisar, sin revisar aún:
   carga al pulsar «Tocar», desde `youtube-nocookie.com`, y que YouTube ve la
   dirección IP y aplica su política.
 
+### 1.13. La canción entera viaja a la IA, y llega a la pantalla texto de un modelo
+
+Desde el 14 de diciembre de 2026 «Pregúntale por tu canción» manda al proveedor del
+modelo la canción entera en símbolos —acordes, notas del punteo y **los nombres que
+la persona haya puesto a sus partes**, que son texto libre— y enseña un consejo
+escrito por el modelo ([adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md)).
+La política de privacidad ya lo dice. Para el abogado:
+
+- Si los nombres de las partes (hasta doce, de 30 letras) cambian algo del análisis
+  de qué datos personales se mandan al encargado: hoy se pide no escribir nada
+  personal en ellos, como en la pregunta.
+- Si el aviso que acompaña al consejo —«Es la opinión de una IA y puede
+  equivocarse»— basta para el art. 50 del Reglamento de IA y para la
+  responsabilidad por lo que aconseje, o hace falta decirlo también en las
+  condiciones.
+- La función está en el plan gratuito: si eso toca a lo dicho sobre menores de 14,
+  que no pueden crear cuenta y por tanto no llegan a ella.
+
 ## 2. Lo que dicen hoy los textos, y lo que no cuadra con el código
 
 Las tres páginas son de servidor y leen el entorno al pintarse

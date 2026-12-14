@@ -17,19 +17,36 @@ fuerte es componer: tocas, la aplicación reconoce lo que tocas y la IA te ayuda
 convertirlo en una canción y a moldearla a tu gusto —seguirla, aconsejarte,
 enseñarte variantes, una banda que se suma—, siempre con tu criterio por delante.
 
-Lo que eso pide y hoy no existe:
+Hecho de eso:
 
-- **Que la IA lea la canción y no solo un texto.** Hoy Ideas las elige el dominio
-  y el modelo solo lee lo que escribes ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)),
-  y el profesor elige entre frases escritas ([adr/0127](./adr/0127-el-profesor-elige-y-la-aplicacion-escribe.md)).
-  Son decisiones de antes de este objetivo y se pueden cambiar.
+- **La IA lee la canción entera y opina**: «Pregúntale por tu canción», en Ideas,
+  manda la canción en símbolos y una pregunta y devuelve un consejo y hasta tres
+  variantes de una parte, que se oyen y se ponen
+  ([adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md)). **Sin examinar
+  contra un modelo de verdad**: está probado con el modelo simulado.
+
+Lo que eso pide y todavía no existe:
+
+- **Examinar lo que aconseja.** Un examen como el del profesor, con canciones y
+  preguntas de verdad contra la API, que diga cuántas veces el consejo afirma algo
+  falso de la canción y cuántas variantes pasan el validador. Hasta entonces la
+  pantalla dice que es una opinión y que puede equivocarse.
+- **Que siga la conversación.** Cada pregunta va sola: no recuerda la anterior ni
+  qué variante se puso.
+- **Que proponga partes nuevas y la forma**, no solo otra manera de tocar una parte
+  que ya existe; y que el profesor también lea la canción.
 - **Una banda que toque contigo en el momento.** La de hoy (`core/music/banda.ts`)
-  acompaña la canción escrita, con reglas; no escucha ni improvisa.
+  acompaña la canción escrita, con reglas; no escucha ni improvisa. Mirado el 14 de
+  diciembre de 2026 qué hay fuera, con búsquedas y sin probar nada: casi todo lo que
+  se anuncia como «jam con IA» genera una pista de acompañamiento fija a partir de
+  estilo, tonalidad y tempo, que es lo que ya hace la banda de aquí; lo que escucha
+  y sigue en directo son modelos de audio que piden un equipo potente y trabajan con
+  el sonido, no con símbolos. Antes de decidir nada hay que probarlos.
 - **Revisar lo que se promete y ya no cuadra**, empezando por «el audio no sale del
   dispositivo» si una ayuda que valga la pena necesita oírte.
-- **Mirar qué hacen bien otras aplicaciones de música** y traerlo.
-
-Nada de esa lista está empezado.
+- **Mirar con calma qué hacen bien otras aplicaciones de música** y traerlo: la
+  búsqueda de ese día dio sobre todo listas de recomendaciones sin detalle, y no
+  sirve para decidir pantallas.
 
 ## 1. Que acierte con la guitarra delante
 
