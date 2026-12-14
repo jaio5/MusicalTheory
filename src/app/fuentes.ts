@@ -2,24 +2,21 @@ import localFont from 'next/font/local';
 
 /**
  * Las tres letras de la aplicación, **servidas desde aquí** y no desde un CDN
- * ([adr/0070](../../docs/adr/0070-la-sala-encendida.md)).
+ * ([adr/0070](../../docs/adr/0070-la-sala-encendida.md)): una identidad que
+ * cambia según las letras que tenga instaladas el equipo no es una identidad.
  *
- * Antes eran las del sistema —Georgia, `system-ui` y una JetBrains Mono que nadie
- * descargaba—, y eso quería decir que **la letra dependía del equipo**: en un
- * Linux sin Georgia los títulos salían en DejaVu Serif y el cuerpo en DejaVu Sans,
- * que es lo que se veía en todas las capturas de este repositorio. Una identidad
- * que cambia según el ordenador no es una identidad.
+ * Cambiaron con el aspecto de juego
+ * ([adr/0201](../../docs/adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md)):
  *
- * - **Archivo ancha** para los títulos. Instanciada a un ancho fijo de 116 % y
- *   pesos de 500 a 800: es la rotulación de un flight case o del frontal de un
- *   ampli, la letra del local de ensayo, y a ese ancho se lee de lejos. Fijar el
- *   ancho la deja en 27 kB en vez de 90.
- * - **Atkinson Hyperlegible Next** para todo lo demás. Está dibujada para leerse
- *   con poca vista —la «I», la «l» y el «1» no se confunden, ni la «b» con la «d»—,
- *   y esta aplicación se lee **a un metro y con las dos manos ocupadas**.
+ * - **Fredoka** para los títulos y los rótulos de los botones. Es redonda y
+ *   gruesa, la letra de una ficha de juego, y a 500–700 se lee de lejos sin
+ *   gritar.
+ * - **Nunito** para todo lo demás: la misma familia de formas, con los remates
+ *   redondos, para que un párrafo al lado de un título no parezca de otra casa.
  * - **Atkinson Hyperlegible Mono** para lo que se alinea en columna
- *   ([adr/0024](../../docs/adr/0024-la-interfaz-se-lee-primero.md)): la misma
- *   familia, así que un cifrado dentro de una frase no desentona.
+ *   ([adr/0024](../../docs/adr/0024-la-interfaz-se-lee-primero.md)): se queda,
+ *   porque una cifra de traste o de cents tiene que distinguir el «1» de la «l»
+ *   y el «0» de la «O», y eso no lo da una letra redonda.
  *
  * Las dos primeras se precargan porque salen en cada pantalla; la monoespaciada
  * no, que solo la usan algunas y llega a tiempo con `swap`.
@@ -29,16 +26,16 @@ import localFont from 'next/font/local';
  * entera de cómo se cargan.
  */
 export const titulos = localFont({
-  src: './_fuentes/archivo-ancha.woff2',
+  src: './_fuentes/fredoka.woff2',
   variable: '--fuente-titulos',
-  weight: '500 800',
+  weight: '500 700',
   display: 'swap',
 });
 
 export const cuerpo = localFont({
-  src: './_fuentes/atkinson-next.woff2',
+  src: './_fuentes/nunito.woff2',
   variable: '--fuente-cuerpo',
-  weight: '200 800',
+  weight: '200 900',
   display: 'swap',
 });
 

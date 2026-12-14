@@ -183,22 +183,22 @@
  * La sala es de noche, así que lo que se escribe encima va con los colores del
  * tema oscuro también cuando la página es clara. En vez de pintar cada texto con
  * `bulb` a mano, se vuelven a declarar aquí las variables crudas del oscuro: los
- * `text-text`, `bg-brass` y el foco de dentro las heredan solos, y el foco de
- * latón vivo se sigue viendo —el del tema claro es un marrón que sobre la sala no
- * llega a 3:1—. `escena.test.ts` vigila que sean las mismas que las de
+ * `text-text`, `bg-brass` y el foco de dentro las heredan solos, y el foco del
+ * acento vivo se sigue viendo —el del tema claro es un azul hondo que sobre la
+ * sala no llega a 3:1—. `escena.test.ts` vigila que sean las mismas que las de
  * `globals.css`.
  */
 .escenario-oscuro {
-  --fondo: #0a0e19;
-  --superficie: #131824;
-  --superficie-alta: #1e2432;
-  --borde: #303747;
-  --borde-fuerte: #788093;
-  --texto: #f4f0e7;
-  --texto-suave: #a6aec0;
-  --laton: #e3a04b;
-  --laton-vivo: #f4c87e;
-  --laton-suave: #533a1e;
+  --fondo: #0e1324;
+  --superficie: #171e36;
+  --superficie-alta: #212a49;
+  --borde: #2f3a5e;
+  --borde-fuerte: #7884a8;
+  --texto: #eef2ff;
+  --texto-suave: #a4aecb;
+  --laton: #8ba6ff;
+  --laton-vivo: #b4c6ff;
+  --laton-suave: #23305f;
   /* Y los nombres de la paleta otra vez. Una variable que apunta a otra se
      resuelve donde se declara —`:root`, con los valores del claro—, y lo que
      hereda el hijo ya es el color hecho. Las utilidades no lo notan, porque

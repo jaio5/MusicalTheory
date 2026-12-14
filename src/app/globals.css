@@ -1,8 +1,10 @@
 @import 'tailwindcss';
 
 /*
- * La paleta, en dos temas: **la sala de ensayo de noche y la misma sala de día**
- * (docs/adr/0070-la-sala-encendida.md).
+ * La paleta, en dos temas: «Recreo», fondos fríos y un acento azul cobalto
+ * (docs/adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md). Los nombres de las
+ * variables —`--laton`, `--bombilla`— son los de la sala de la que salió la
+ * anterior (docs/adr/0070-la-sala-encendida.md) y nombran un papel, no un color.
  *
  * **El del sistema hasta que se elige** (docs/adr/0147): el guion del `<head>`
  * pone `data-tema` antes de pintar, y sin él —en el servidor, sin JavaScript—
@@ -12,10 +14,9 @@
  * `@theme` no habría forma de cambiarlos en caliente, que es justo lo que pide un
  * conmutador de tema.
  *
- * **Dieciséis colores y ninguno más.** Son los que pinta la escena de la portada,
- * y todo lo que sale en pantalla tiene que poder pintarse con ellos: un tono de
- * Tailwind o un hexadecimal escrito en un componente lo caza
- * `screens/coherencia.test.ts`. Para un matiz, `color-mix` sobre uno de estos.
+ * **Dieciséis colores y ninguno más.** Todo lo que sale en pantalla tiene que
+ * poder pintarse con ellos: un tono de Tailwind o un hexadecimal escrito en un
+ * componente lo caza `screens/coherencia.test.ts`. Para un matiz, `color-mix` sobre uno de estos.
  *
  * Espejo de src/ui/tokens.ts, y hay un test que lo vigila.
  */
@@ -46,7 +47,7 @@
   --color-night: var(--noche);
   --color-bulb: var(--bombilla);
 
-  --font-display: var(--fuente-titulos), 'Arial Black', system-ui, sans-serif;
+  --font-display: var(--fuente-titulos), 'Arial Rounded MT Bold', system-ui, sans-serif;
   --font-sans: var(--fuente-cuerpo), system-ui, -apple-system, sans-serif;
   --font-mono: var(--fuente-cifras), ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
@@ -84,10 +85,10 @@
    */
   --container-pantalla: 160rem;
 
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 14px;
-  --radius-xl: 22px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 26px;
 
   /*
    * La curva de la casa: sale deprisa y se posa despacio, como un fader que se
@@ -139,21 +140,21 @@
 :root[data-tema='claro'] {
   color-scheme: light;
 
-  --fondo: #edf0f7;
-  --superficie: #f5f7fc;
+  --fondo: #f1f4fb;
+  --superficie: #f8fafe;
   --superficie-alta: #ffffff;
   /* El campo de escribir, blanco: sobre una tarjeta blanca, un campo del color
      del fondo se leía como desactivado. */
   --campo: var(--superficie-alta);
-  --borde: #d5d9e3;
-  --borde-fuerte: #737a8a;
+  --borde: #d5dcec;
+  --borde-fuerte: #6b7693;
 
-  --texto: #101624;
-  --texto-suave: #535b6c;
+  --texto: #131a2e;
+  --texto-suave: #56607a;
 
-  --laton: #97570d;
-  --laton-vivo: #7a420a;
-  --laton-suave: #e7cda5;
+  --laton: #2450e8;
+  --laton-vivo: #1837a8;
+  --laton-suave: #c7d4ff;
 
   --rojo: #b32130;
   --rojo-vivo: #9d1137;
@@ -162,8 +163,8 @@
   --verde-vivo: #166238;
 
   /* La sala no cambia con el tema: la escena va en su marco oscuro también de día. */
-  --noche: #0a0e19;
-  --bombilla: #f4f0e7;
+  --noche: #0e1324;
+  --bombilla: #eef2ff;
 
   /* El relieve, en claro, es una sombra fría y ancha teñida de tinta, no una
      línea negra: sobre hielo, una sombra parda ensucia y una dura recorta. */
@@ -202,31 +203,31 @@
 :root[data-tema='oscuro'] {
   color-scheme: dark;
 
-  --fondo: #0a0e19;
-  --superficie: #131824;
-  --superficie-alta: #1e2432;
+  --fondo: #0e1324;
+  --superficie: #171e36;
+  --superficie-alta: #212a49;
   /* En oscuro, más hondo que la tarjeta: un hueco donde escribir. */
   --campo: var(--fondo);
-  --borde: #303747;
-  --borde-fuerte: #788093;
+  --borde: #2f3a5e;
+  --borde-fuerte: #7884a8;
 
-  --texto: #f4f0e7;
-  --texto-suave: #a6aec0;
+  --texto: #eef2ff;
+  --texto-suave: #a4aecb;
 
-  --laton: #e3a04b;
-  --laton-vivo: #f4c87e;
-  --laton-suave: #533a1e;
+  --laton: #8ba6ff;
+  --laton-vivo: #b4c6ff;
+  --laton-suave: #23305f;
 
   /* El granate es relleno —la alfombra, el botón de grabar— y el vivo es el que
      llevan los mensajes de error. */
   --rojo: #5e1927;
   --rojo-vivo: #fb9494;
 
-  --verde: #3d7e5d;
+  --verde: #458b67;
   --verde-vivo: #85d5ab;
 
-  --noche: #0a0e19;
-  --bombilla: #f4f0e7;
+  --noche: #0e1324;
+  --bombilla: #eef2ff;
 
   /* Sombras largas y suaves en vez de cortas y duras: sobre tinta, una sombra de
      cuatro píxeles no separa nada, y lo que hace que una tarjeta flote es la caída
@@ -464,17 +465,16 @@
   }
 
   /*
-   * El titular: la letra del flight case.
+   * El titular: la letra redonda de una ficha de juego.
    *
-   * La Archivo ancha a peso de rótulo, apretada lo justo para que a tamaño grande
-   * las letras no se separen —una ancha sin apretar se lee como espaciada a
-   * propósito— y con el reparto de renglones equilibrado, que es lo que evita una
-   * palabra sola en la última línea de un título de dos.
+   * La Fredoka a 600 y sin apretar: es gruesa de por sí, y a 700 con las letras
+   * juntas un titular se empasta. El reparto de renglones va equilibrado, que es
+   * lo que evita una palabra sola en la última línea de un título de dos.
    */
   .titular {
     font-family: var(--font-display);
-    font-weight: 720;
-    letter-spacing: -0.018em;
+    font-weight: 600;
+    letter-spacing: 0;
     line-height: 1.04;
     text-wrap: balance;
   }
@@ -487,8 +487,8 @@
   .titulo-apartado {
     font-family: var(--font-display);
     font-size: 1.0625rem;
-    font-weight: 640;
-    letter-spacing: -0.005em;
+    font-weight: 600;
+    letter-spacing: 0;
     line-height: 1.3;
     color: var(--color-text);
   }
@@ -827,6 +827,29 @@
     inset 0 1px 0 color-mix(in srgb, var(--color-bulb) 35%, transparent),
     inset 0 -1px 0 color-mix(in srgb, var(--color-night) 18%, transparent),
     var(--sombra-suave);
+}
+
+/*
+ * El canto: lo que hace que un botón parezca una tecla que se hunde
+ * (docs/adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md).
+ *
+ * Es una sombra dura de tres o cuatro píxeles por debajo, sin desenfoque, y al
+ * pulsar se queda en uno: con el `translate` del botón, la tecla baja hasta el
+ * fondo. El del acento sale del propio acento oscurecido con la noche, así vale
+ * en los dos temas sin un color más.
+ */
+@utility canto {
+  box-shadow: 0 3px 0 var(--color-border);
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    box-shadow: 0 1px 0 var(--color-border);
+  }
+}
+
+@utility canto-acento {
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--color-brass) 55%, var(--color-night));
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--color-brass) 55%, var(--color-night));
+  }
 }
 
 @utility filo-luz-alto {

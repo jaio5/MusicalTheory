@@ -83,11 +83,12 @@ function Ruedecilla() {
  * Cuatro cosas que no se ven por separado y juntas hacen que parezca un aparato
  * y no una página:
  *
- * - **Se hunde al pulsarlo** (`active:translate-y-px`). Un botón que no se mueve
- *   deja dudando de si se ha pulsado, y aquí se pulsa mirando de reojo.
- * - **Tiene un filo de luz arriba** (`inset` en la sombra). Es lo que hace que el
- *   latón parezca metal y no un rectángulo de color, y es la misma idea que el
- *   resto de la interfaz: un amplificador, no un formulario.
+ * - **Se hunde al pulsarlo** (`active:translate-y-[3px]`). Un botón que no se
+ *   mueve deja dudando de si se ha pulsado, y aquí se pulsa mirando de reojo.
+ * - **Tiene canto** (`canto` y `canto-acento`): una sombra dura por debajo que
+ *   se acorta al pulsar, así que la tecla baja hasta el fondo. Es lo que lo hace
+ *   pieza de juego y no rectángulo de color
+ *   ([adr/0201](../../docs/adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md)).
  * - **La transición es de 150 ms**, con la curva de la casa (`ease-salida`), y el
  *   hundido de 75: por debajo no se percibe y por encima se nota lenta al
  *   encadenar acordes. El paso del ratón solo cambia lo que **se puede** pulsar
@@ -101,7 +102,7 @@ function Ruedecilla() {
  * texto**, y ese hueco escrito a mano quince veces acaba siendo quince huecos.
  */
 const BASE =
-  'inline-flex min-h-tap cursor-pointer items-center justify-center gap-2 rounded-md py-2.5 font-semibold tracking-[0.005em] transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-salida active:translate-y-px active:duration-75 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 aria-disabled:cursor-progress aria-disabled:active:translate-y-0';
+  'inline-flex min-h-tap cursor-pointer items-center justify-center gap-2 rounded-md py-2.5 font-semibold tracking-[0.005em] transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-salida active:translate-y-[3px] active:duration-75 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 aria-disabled:cursor-progress aria-disabled:active:translate-y-0';
 
 // La letra y el relleno de los lados van aparte de la base: con los dos en ella,
 // un `className` que quisiera otra medida dependía del orden en que Tailwind
@@ -113,7 +114,7 @@ const TAMANOS: Record<ButtonSize, string> = {
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-brass text-background filo-luz not-disabled:not-aria-disabled:hover:bg-brass-bright not-disabled:not-aria-disabled:hover:filo-luz-alto',
+    'bg-brass text-background canto-acento font-display not-disabled:not-aria-disabled:hover:brightness-110',
   /**
    * Lo secundario: la otra salida, la que no es la de la pantalla.
    *
@@ -122,7 +123,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
    * «esto es una pieza» y el borde se enciende al pasar.
    */
   quiet:
-    'border border-border bg-surface text-text filo-luz not-disabled:not-aria-disabled:hover:border-brass-dim not-disabled:not-aria-disabled:hover:text-brass-bright not-disabled:not-aria-disabled:hover:bg-surface-raised',
+    'border border-border bg-surface-raised text-text canto not-disabled:not-aria-disabled:hover:border-brass-dim not-disabled:not-aria-disabled:hover:text-brass-bright not-disabled:not-aria-disabled:hover:bg-surface-raised',
   /**
    * Lo que borra, lo que descarta y lo que cierra una cuenta.
    *
@@ -131,7 +132,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
    * principal. Se enciende al pasar por encima, que es cuando ya hay intención.
    */
   danger:
-    'border border-border bg-surface text-oxblood-bright not-disabled:not-aria-disabled:hover:border-oxblood-bright not-disabled:not-aria-disabled:hover:bg-oxblood/20',
+    'border border-border bg-surface-raised text-oxblood-bright canto not-disabled:not-aria-disabled:hover:border-oxblood-bright not-disabled:not-aria-disabled:hover:bg-oxblood/20',
 };
 
 /**
