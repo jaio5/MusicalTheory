@@ -10,6 +10,7 @@ import { CLAVE_NOTACION } from '@state/notacion';
 import { CLAVE_NUMERACION } from '@state/numeracion';
 import { CLAVE_RECORRIDO, SIN_EMPEZAR, estadoDelRecorrido } from '@state/recorrido';
 
+import { AjustesDeAprender } from './AjustesDeAprender';
 import { HojaDelDia } from './HojaDelDia';
 
 /** Un jueves: la semana va del lunes 26 al domingo 1. */
@@ -26,15 +27,17 @@ function pintar(
   const onElegirMeta = vi.fn();
   const onChooseStart = vi.fn();
   render(
-    <HojaDelDia
-      progress={progress}
-      day={day}
-      plan="basico"
-      onReview={onReview}
-      onPractica={onPractica}
-      onElegirMeta={onElegirMeta}
-      onChooseStart={onChooseStart}
-    />,
+    <>
+      <HojaDelDia
+        progress={progress}
+        day={day}
+        onReview={onReview}
+        onPractica={onPractica}
+        onElegirMeta={onElegirMeta}
+      />
+      {/* Los ajustes van en su hoja, aparte (adr/0203); aquí se pintan juntas. */}
+      <AjustesDeAprender progress={progress} plan="basico" onChooseStart={onChooseStart} />
+    </>,
   );
   return { onElegirMeta, onChooseStart };
 }

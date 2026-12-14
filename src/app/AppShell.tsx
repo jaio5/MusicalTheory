@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { AccountMenu } from '@features/account';
 import { MicButton } from '@features/workspace';
 import { useHayPasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
-import { IconoAfinar, IconoCamino, IconoComponer, IconoProfesor } from '@ui/icons';
+import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
+import { IconoAfinar, IconoCamino, IconoComponer, IconoMenu, IconoProfesor } from '@ui/icons';
 import { Mascota } from '@ui/Mascota';
 
 /**
@@ -121,6 +122,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
   const pasoQueEscucha = useHayPasoQueEscucha();
   const conMicro = abierto || seEscuchaAqui(pathname, pasoQueEscucha);
+  /**
+   * **En componer, las pantallas van en un menú** (adr/0202): la hoja pide la
+   * pantalla entera, y cuatro enlaces arriba y una barra abajo son dos franjas
+   * que no escriben la canción. El botón abre la misma lista, con su línea de
+   * qué es cada una, y la barra de abajo deja su sitio al transporte.
+   */
+  const enMenu = pathname === '/componer';
+  const idPantallas = useId();
 
   // La configuración guardada se recupera después de pintar: leerla durante el
   // render daría un HTML distinto en servidor y en cliente. Una vez por carga, y
@@ -264,26 +273,75 @@ export function AppShell({ children }: { children: ReactNode }) {
             768 la barra pedía 49 px más de los que había y la pastilla de la
             lectura se metía debajo del tema. Son 40 px entre las cuatro, y los
             huecos de la barra a 8 ponen el resto. */}
-        <nav aria-label="Pantallas" className="barra-arriba:flex hidden items-center gap-1">
-          {SCREENS.map((screen) => (
-            <EnlaceDePantalla
-              key={screen.href}
-              href={screen.href}
-              aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
-              title={screen.summary}
-              // La pantalla en la que estás lleva su piloto encendido, como una
-              // pastilla marcada: el mismo «esto es lo que hay ahora» en toda la
-              // aplicación, y no un fondo de latón que se confundía con un botón.
-              className={`min-h-tap barra-arriba:max-lg:gap-1.5 barra-arriba:max-lg:px-2 inline-flex items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors duration-150 ${
-                isHere(pathname, screen.href)
-                  ? 'bg-surface-raised text-brass-bright piloto'
-                  : 'text-text-muted hover:bg-surface-raised hover:text-text'
-              }`}
-            >
-              <screen.Icono />
-              {screen.name}
-            </EnlaceDePantalla>
-          ))}
+        <nav
+          aria-label="Pantallas"
+          className={enMenu ? 'flex items-center' : 'barra-arriba:flex hidden items-center gap-1'}
+        >
+          {enMenu ? (
+            <>
+              <button
+                type="button"
+                popoverTarget={idPantallas}
+                aria-label="Ir a otra pantalla"
+                title="Ir a otra pantalla"
+                className="border-border bg-surface-raised text-text canto min-h-tap min-w-tap hover:text-brass-bright inline-flex cursor-pointer items-center justify-center rounded-md border transition-colors active:translate-y-[2px]"
+              >
+                <IconoMenu />
+              </button>
+              <div
+                id={idPantallas}
+                popover="auto"
+                // Lleva velo y parece modal: si el tabulador se sale, se cierra.
+                onBlur={cerrarAlSalirElFoco}
+                className="superficie-alta text-text backdrop:bg-night/50 m-auto w-[min(24rem,calc(100vw-2rem))] p-2"
+              >
+                <ul className="flex flex-col gap-1">
+                  {SCREENS.map((screen) => (
+                    <li key={screen.href}>
+                      <EnlaceDePantalla
+                        href={screen.href}
+                        aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
+                        aria-label={screen.name}
+                        className={`min-h-tap flex items-start gap-3 rounded-md px-3 py-2 transition-colors duration-150 ${
+                          isHere(pathname, screen.href)
+                            ? 'bg-surface text-brass-bright'
+                            : 'text-text hover:bg-surface'
+                        }`}
+                      >
+                        <span className="mt-0.5">
+                          <screen.Icono />
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="font-semibold">{screen.name}</span>
+                          <span className="text-text-muted">{screen.summary}</span>
+                        </span>
+                      </EnlaceDePantalla>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          ) : (
+            SCREENS.map((screen) => (
+              <EnlaceDePantalla
+                key={screen.href}
+                href={screen.href}
+                aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
+                title={screen.summary}
+                // La pantalla en la que estás lleva su piloto encendido, como una
+                // pastilla marcada: el mismo «esto es lo que hay ahora» en toda la
+                // aplicación, y no un fondo de latón que se confundía con un botón.
+                className={`min-h-tap barra-arriba:max-lg:gap-1.5 barra-arriba:max-lg:px-2 inline-flex items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors duration-150 ${
+                  isHere(pathname, screen.href)
+                    ? 'bg-surface-raised text-brass-bright piloto'
+                    : 'text-text-muted hover:bg-surface-raised hover:text-text'
+                }`}
+              >
+                <screen.Icono />
+                {screen.name}
+              </EnlaceDePantalla>
+            ))
+          )}
         </nav>
 
         {/* Reconocer acordes solo donde sirve: en componer. Y anunciar la nota
@@ -335,31 +393,33 @@ export function AppShell({ children }: { children: ReactNode }) {
             se salía por la derecha. Se mide en la barra (`@container`) y no en
             la ventana por lo mismo que la marca de arriba: la consulta de ventana
             no se entera de la letra. */}
-      <nav
-        aria-label="Pantallas, abajo"
-        className="border-border bg-surface/90 barra-arriba:hidden @container flex shrink-0 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
-      >
-        {SCREENS.map((screen) => (
-          <EnlaceDePantalla
-            key={screen.href}
-            href={screen.href}
-            aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
-            className={`min-h-tap ventana-baja:py-0 flex grow basis-0 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors duration-150 ${
-              isHere(pathname, screen.href) ? 'text-brass-bright piloto' : 'text-text-muted'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex min-h-7 items-center rounded-md px-4 transition-colors duration-150 @max-[16rem]:px-2 ${
-                isHere(pathname, screen.href) ? 'bg-surface-raised' : ''
+      {!enMenu && (
+        <nav
+          aria-label="Pantallas, abajo"
+          className="border-border bg-surface/90 barra-arriba:hidden @container flex shrink-0 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+        >
+          {SCREENS.map((screen) => (
+            <EnlaceDePantalla
+              key={screen.href}
+              href={screen.href}
+              aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
+              className={`min-h-tap ventana-baja:py-0 flex grow basis-0 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors duration-150 ${
+                isHere(pathname, screen.href) ? 'text-brass-bright piloto' : 'text-text-muted'
               }`}
             >
-              <screen.Icono />
-            </span>
-            <span className="ventana-baja:sr-only @max-[16rem]:sr-only">{screen.name}</span>
-          </EnlaceDePantalla>
-        ))}
-      </nav>
+              <span
+                aria-hidden="true"
+                className={`flex min-h-7 items-center rounded-md px-4 transition-colors duration-150 @max-[16rem]:px-2 ${
+                  isHere(pathname, screen.href) ? 'bg-surface-raised' : ''
+                }`}
+              >
+                <screen.Icono />
+              </span>
+              <span className="ventana-baja:sr-only @max-[16rem]:sr-only">{screen.name}</span>
+            </EnlaceDePantalla>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

@@ -10,8 +10,12 @@ import { apuntarLogro, olvidarElRecien, retosGuardados } from '@state/retos';
 import { RetoDeAhora } from './RetoDeAhora';
 
 /**
- * La franja del reto de ahora (adr/0195): dice qué hacer, se supera haciéndolo,
- * lo dice al superarlo y no felicita por lo que ya venía hecho.
+ * La píldora del reto de ahora (adr/0195, adr/0202): dice cuál toca y cuántos
+ * van, y al pulsarla qué hacer; se supera haciéndolo, lo dice al superarlo y no
+ * felicita por lo que ya venía hecho.
+ *
+ * El detalle vive en un `popover`, que jsdom da por oculto mientras está
+ * cerrado: lo de dentro se busca con `hidden: true`.
  */
 function cancion(...grados: DegreeSymbol[]): Arrangement {
   return {
@@ -64,25 +68,39 @@ describe('el reto de ahora', () => {
     render(<RetoDeAhora />);
     const reto = screen.getByRole('region', { name: 'El reto de ahora' });
     expect(reto).toHaveAttribute('data-reto', 'afinar');
-    expect(reto).toHaveTextContent('Reto 1 de 8: Afina la guitarra');
+    expect(
+      within(reto).getByRole('button', { name: 'Reto 1 de 8: Afina la guitarra' }),
+    ).toHaveTextContent('Reto 1 de 8');
     expect(within(reto).getByText(/Toca cada cuerda al aire/)).toBeInTheDocument();
-    expect(within(reto).getByRole('link', { name: 'Ir a afinar' })).toHaveAttribute(
+    expect(within(reto).getByRole('link', { hidden: true, name: 'Ir a afinar' })).toHaveAttribute(
       'href',
       '/afinar',
     );
   });
 
+  it('a la vista solo va la píldora: el detalle se abre al pulsarla', () => {
+    render(<RetoDeAhora />);
+    const reto = screen.getByRole('region', { name: 'El reto de ahora' });
+    const pildora = within(reto).getByRole('button', { name: 'Reto 1 de 8: Afina la guitarra' });
+    const detalle = document.getElementById(pildora.getAttribute('popovertarget')!)!;
+    expect(detalle).toHaveAttribute('popover', 'auto');
+    expect(detalle).toContainElement(screen.getByText(/Toca cada cuerda al aire/));
+    expect(within(reto).getAllByRole('button')).toHaveLength(1);
+  });
+
   it('enseña los ocho, con el de ahora marcado y los conseguidos dichos', () => {
     yaAfinado();
     render(<RetoDeAhora />);
-    const lista = screen.getByRole('list', { name: 'Los retos' });
-    const lineas = within(lista).getAllByRole('listitem');
+    const lista = screen.getByRole('list', { hidden: true, name: 'Los retos' });
+    const lineas = within(lista).getAllByRole('listitem', { hidden: true });
     expect(lineas).toHaveLength(8);
     expect(lineas[0]).toHaveTextContent('Afina la guitarra, conseguido');
     expect(lineas[0]).toHaveClass('text-tube-bright');
     expect(lineas[1]).toHaveAttribute('aria-current', 'step');
     expect(lineas[2]).toHaveClass('text-text-muted');
-    expect(screen.queryByRole('link', { name: 'Ir a afinar' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { hidden: true, name: 'Ir a afinar' }),
+    ).not.toBeInTheDocument();
   });
 
   it('al hacer lo que pide lo dice, lo apunta y pasa al siguiente', () => {

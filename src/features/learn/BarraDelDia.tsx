@@ -1,40 +1,82 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 
 import { comoVaLaRacha, dueReview, goalCompletion, xpEarnedOn, type Progress } from '@core/music';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
-import { Chevron } from '@ui/Chevron';
 import { IconoCerrar, IconoGrieta } from '@ui/icons';
 import { ProgressRing } from '@ui/ProgressRing';
 import { ValvulaDeRacha } from '@ui/ValvulaDeRacha';
 
 /**
- * La barra del día, arriba del camino en un teléfono, y la hoja que abre.
+ * **El día, en una píldora de la cabecera de aprender, y las dos hojas que abre**
+ * (adr/0165, adr/0203).
  *
  * **Sustituye a la meta grande.** Encima del primer nodo iban la meta con su
  * anillo, el aviso de repaso, el botón de seguir, «Empiezo por» y el resumen del
- * curso: a 390×844, el primer nodo quedaba por debajo del borde. Ahora es una fila
- * de 56 px —la válvula de la racha con sus días, el anillo de la meta y, si hay,
- * lo que espera repaso— que se toca para abrir la hoja del día (adr/0165).
+ * curso: a 390×844, el primer nodo quedaba por debajo del borde. Se hizo una fila
+ * que se toca para abrir la hoja del día —la válvula de la racha con sus días, el
+ * anillo de la meta y, si hay, lo que espera repaso—.
  *
- * **La hoja es un `popover`** que sube desde abajo, y no un `ui/Disclosure`:
- * - es larga —la racha, la semana, la meta, lo que se ajusta, las medallas— y un
- *   desplegable que flota se queda en lo que deja la pantalla menos su marco, la
- *   mitad de un teléfono; la hoja llega hasta arriba y se desplaza dentro;
- * - y **en ancho es la columna de la izquierda, siempre abierta**. Un `<details>`
- *   cerrado no se deja abrir con una clase, y pintar la hoja dos veces —una en la
- *   barra y otra en la columna— eran dos copias de cada ajuste. Un `popover` sí:
- *   desde `lg` deja de ser capa de arriba (`lg:static lg:block`) y es una sección
- *   más de la columna. El botón que la abre solo existe por debajo de `lg`.
+ * **Y ya no es una columna en ancho.** Desde `lg` la hoja iba siempre abierta a la
+ * izquierda del camino, con la racha, la semana, la meta, los ajustes y las
+ * medallas a la vista: un tercio del portátil para lo que se mira una vez al
+ * día. Ahora en todos los anchos es lo mismo: el progreso en una esquina,
+ * pequeño y siempre, y el detalle al pulsarlo. Los ajustes, que se eligen una
+ * vez, van en su propio botón.
  *
- * Se cierra con Escape, tocando fuera, con su «Cerrar» o saliendo con el
+ * **Las hojas son `popover`** y no un `ui/Disclosure`: son largas, y un
+ * desplegable que flota se queda en lo que deja la pantalla menos su marco. En un
+ * teléfono suben desde abajo; desde `lg` son un panel a la derecha, a todo el
+ * alto, que deja el camino a la vista.
+ *
+ * Se cierran con Escape, tocando fuera, con su «Cerrar» o saliendo con el
  * tabulador (`cerrarAlSalirElFoco`), como los de componer (adr/0065).
  */
+const HOJA =
+  'bg-surface-raised text-text border-border backdrop:bg-night/50 hoja-sube inset-x-0 top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto rounded-t-lg border-t p-0 pb-[env(safe-area-inset-bottom)] shadow-[var(--sombra-alta-arriba)] lg:top-0 lg:left-auto lg:h-dvh lg:max-h-none lg:w-[26rem] lg:animate-none lg:rounded-none lg:border-t-0 lg:border-l';
+
+function Hoja({
+  id,
+  nombre,
+  children,
+}: {
+  readonly id: string;
+  readonly nombre: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      popover="auto"
+      aria-label={nombre}
+      onBlur={cerrarAlSalirElFoco}
+      className={HOJA}
+    >
+      <div className="flex items-center justify-between pt-1 pr-1 pl-3">
+        <p aria-hidden="true" className="titulo-apartado">
+          {nombre}
+        </p>
+        <button
+          type="button"
+          popoverTarget={id}
+          popoverTargetAction="hide"
+          aria-label="Cerrar"
+          className="text-text-muted hover:text-text hover:bg-surface size-tap flex items-center justify-center rounded-full transition-colors"
+        >
+          <IconoCerrar />
+        </button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function BarraDelDia({
   progress,
   day,
   repasa,
+  ajustes,
   children,
 }: {
   readonly progress: Progress;
@@ -42,10 +84,27 @@ export function BarraDelDia({
   readonly day: string | null;
   /** Si el plan incluye el repaso: sin él, lo pendiente no se anuncia. */
   readonly repasa: boolean;
-  /** La hoja: lo que se abre. */
+  /** Lo que se elige una vez: va en su propia hoja, tras el botón «Ajustes». */
+  readonly ajustes?: ReactNode;
+  /** La hoja del día: lo que abre la píldora. */
   readonly children: ReactNode;
 }) {
   const hoja = useId();
+  const hojaDeAjustes = useId();
+
+  /*
+    **Quien llega a `/aprender#ajustes` los encuentra abiertos.** La unidad que
+    aún no está abierta manda aquí a «Cambiar el punto de partida», y eso estaba
+    a la vista en la columna; recogido tras un botón, el enlace dejaría a quien
+    lo pulsa buscando dónde se cambia.
+  */
+  const hayAjustes = ajustes !== undefined;
+  useEffect(() => {
+    if (hayAjustes && window.location.hash === '#ajustes') {
+      document.getElementById(hojaDeAjustes)?.showPopover();
+    }
+  }, [hayAjustes, hojaDeAjustes]);
+
   const racha = day === null ? 0 : comoVaLaRacha(progress, day).dias;
   const hoy = day === null ? 0 : xpEarnedOn(progress, day);
   const parte = day === null ? 0 : goalCompletion(progress, day);
@@ -67,12 +126,12 @@ export function BarraDelDia({
     .join(', ');
 
   return (
-    <div data-tour="aprender-dia" className="flex min-h-0 flex-col">
+    <div data-tour="aprender-dia" className="flex shrink-0 items-center gap-2">
       <button
         type="button"
         popoverTarget={hoja}
         aria-label={nombre}
-        className="border-border hover:bg-surface flex min-h-14 w-full shrink-0 cursor-pointer items-center gap-5 border-b px-3 text-left transition-colors lg:hidden"
+        className="border-border bg-surface-raised canto hover:text-brass-bright min-h-tap flex shrink-0 cursor-pointer items-center gap-4 rounded-md border px-3 text-left transition-colors active:translate-y-[2px] max-sm:gap-3"
       >
         <span aria-hidden="true" className="flex items-center gap-2">
           <ValvulaDeRacha dias={racha} escala={2} />
@@ -81,7 +140,7 @@ export function BarraDelDia({
           </span>
         </span>
         <span aria-hidden="true" className="flex items-center gap-2">
-          <ProgressRing part={parte} size={30} ancho={4} label="" />
+          <ProgressRing part={parte} size={26} ancho={4} label="" />
           <span className={parte >= 1 ? 'text-tube-bright' : 'text-text'}>
             <span className="font-mono tabular-nums">{day === null ? '–' : hoy}</span>
             <span className="text-text-muted">/</span>
@@ -94,32 +153,32 @@ export function BarraDelDia({
             <span className="font-mono tabular-nums">{pendientes}</span>
           </span>
         )}
-        <span aria-hidden="true" className="text-text-muted ml-auto flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="text-text-muted flex items-center gap-1.5 max-sm:hidden"
+        >
           Tu día
-          <Chevron className="size-3 rotate-180" />
         </span>
       </button>
 
-      <section
-        id={hoja}
-        popover="auto"
-        aria-label="Tu día"
-        onBlur={cerrarAlSalirElFoco}
-        className="bg-surface-raised text-text border-border backdrop:bg-night/50 hoja-sube inset-x-0 top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto rounded-t-lg border-t p-0 pb-[env(safe-area-inset-bottom)] shadow-[var(--sombra-alta-arriba)] lg:static lg:block lg:max-h-none lg:animate-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
-      >
-        <div className="flex justify-end px-1 pt-1 lg:hidden">
-          <button
-            type="button"
-            popoverTarget={hoja}
-            popoverTargetAction="hide"
-            aria-label="Cerrar"
-            className="text-text-muted hover:text-text hover:bg-surface size-tap flex items-center justify-center rounded-full transition-colors"
-          >
-            <IconoCerrar />
-          </button>
-        </div>
+      {ajustes !== undefined && (
+        <button
+          type="button"
+          popoverTarget={hojaDeAjustes}
+          className="text-text-muted hover:text-brass-bright min-h-tap shrink-0 cursor-pointer rounded-md px-3 text-sm font-medium transition-colors"
+        >
+          Ajustes
+        </button>
+      )}
+
+      <Hoja id={hoja} nombre="Tu día">
         {children}
-      </section>
+      </Hoja>
+      {ajustes !== undefined && (
+        <Hoja id={hojaDeAjustes} nombre="Ajustes">
+          {ajustes}
+        </Hoja>
+      )}
     </div>
   );
 }

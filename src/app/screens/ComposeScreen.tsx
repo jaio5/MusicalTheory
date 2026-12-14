@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   type ComponentType,
-  type ReactNode,
 } from 'react';
 
 import { keyName, type DegreeSymbol, type EspecieDeBloque } from '@core/music';
@@ -33,6 +32,7 @@ import { selectPlegada, selectReparto, useBancoStore, type EditorDeAbajo } from 
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { TOPES_DEL_BANCO } from '@state/workspace';
 import { Area } from '@ui/Area';
+import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
 import { Divisor } from '@ui/Divisor';
 import { CuatroTonalidades, EmpezarPorTonalidad } from '@ui/EmpezarPorTonalidad';
@@ -171,22 +171,6 @@ const ESPACIOS = [
 ] as const;
 
 /**
- * La raya entre dos grupos de la fila de arriba.
- *
- * Los espacios y el metrónomo eran pastillas grises de la misma altura una
- * detrás de otra, y se leían como una sola fila de mandos iguales.
- */
-function Separador({ className = '' }: { readonly className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-separador
-      className={`bg-border w-px self-stretch ${className}`}
-    />
-  );
-}
-
-/**
  * La hoja del mástil en un teléfono: un `popover` que se abre solo al montarse
  * y que, al cerrarse por su cuenta —Escape, un toque fuera—, lo dice.
  *
@@ -238,58 +222,6 @@ function HojaDelMastil({
   );
 }
 
-/**
- * Un botón del raíl: abre y cierra un área del banco (adr/0150).
- *
- * El icono y **el nombre a la vista**, debajo: un raíl de iconos solos es una
- * fila de dibujos que hay que aprenderse, y lo que hay aquí —«A dónde ir»,
- * «Sesiones»— no tiene un dibujo que lo diga. Lo abierto lleva su piloto, como
- * cualquier pastilla puesta. `nombre` es para cuando lo que se ve no basta: la
- * tonalidad enseña «C mayor» y se llama «Tonalidad, C mayor», que empieza
- * distinto pero contiene lo que se lee (WCAG 2.5.3).
- */
-function BotonDelRail({
-  etiqueta,
-  nombre,
-  icono,
-  abierto,
-  atajo,
-  onClick,
-  clave,
-}: {
-  readonly etiqueta: string;
-  readonly nombre?: string | undefined;
-  readonly icono: ReactNode;
-  readonly abierto: boolean;
-  readonly atajo?: string;
-  readonly onClick: () => void;
-  /** Para devolverle el foco al cerrar lo que abre. */
-  readonly clave: string;
-}) {
-  const llamado = nombre ?? etiqueta;
-  return (
-    <button
-      type="button"
-      data-rail={clave}
-      onClick={onClick}
-      aria-pressed={abierto}
-      aria-label={nombre}
-      title={atajo === undefined ? llamado : `${llamado} · ${atajo}`}
-      aria-keyshortcuts={atajo}
-      className={`min-h-tap flex w-full shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border px-1 pt-2 pb-3 text-center text-sm leading-tight font-medium transition-colors ${
-        abierto
-          ? 'border-brass-dim text-brass-bright bg-surface-raised piloto'
-          : 'text-text-muted hover:bg-surface-raised hover:text-text border-transparent'
-      }`}
-    >
-      <span aria-hidden="true" className="[&_svg]:size-4">
-        {icono}
-      </span>
-      {etiqueta}
-    </button>
-  );
-}
-
 /** Abre un panel de los que se abren con `popover`, desde el código. */
 function abrirPanel(id: string): void {
   const panel = document.getElementById(id) as HTMLElement;
@@ -333,7 +265,7 @@ function cerrarPanel(id: string): void {
  *   está oyendo.
  * - **Abajo: un área con selector de tipo.** Mástil, canciones o sesiones.
  *
- * **Ideas no tiene áreas**: es una columna de lectura, sin raíl (adr/0153).
+ * **Ideas no tiene áreas**: es una columna de lectura (adr/0153).
  *
  * **Y por debajo de `lg` no hay banco de trabajo**, y no se disimula: las áreas
  * se apilan en una columna. Divisores que se arrastran con el dedo es lo que
@@ -510,17 +442,13 @@ export function ComposeScreen() {
    * **Cerrar un área deja el foco en el mando que la abre.** El botón de plegar
    * o de cerrar vive dentro de lo que desaparece, así que, cerrada con el
    * teclado, el foco caía al `body` y el siguiente tabulador empezaba otra vez
-   * por la marca de la barra. Vuelve a su botón del raíl, que es donde se
-   * reabre; en un teléfono no hay raíl y las áreas se abren desde «Más», así
-   * que vuelve ahí. Los dos destinos están siempre montados, así que se enfoca
-   * en el acto: sin esperar a pintar, el foco ya no está en el botón que se va.
+   * por la marca de la barra. Vuelve a «Más», que es desde donde se abren todas
+   * (adr/0202) y está siempre montado, así que se enfoca en el acto: sin esperar
+   * a pintar, el foco ya no está en el botón que se va.
    */
-  const cerrarYVolver = (clave: string, cerrar: () => void) => () => {
+  const cerrarYVolver = (cerrar: () => void) => () => {
     cerrar();
-    const destino = hayBanco
-      ? document.querySelector(`[data-rail="${clave}"]`)
-      : document.querySelector(`[popovertarget="${idMas}"]`);
-    (destino as HTMLElement).focus();
+    (document.querySelector(`[popovertarget="${idMas}"]`) as HTMLElement).focus();
   };
 
   // Pasar por la fila ya trae los cuatro: un panel de abajo es un par de
@@ -548,72 +476,6 @@ export function ComposeScreen() {
   }, [espacio]);
 
   /**
-   * Lo que se abre y se cierra, **en un solo sitio** (adr/0150).
-   *
-   * Eran cuatro: la tira plegada de la tonalidad a la izquierda, la del acorde a
-   * la derecha, la franja de «A dónde ir» debajo de la canción y la bandeja del
-   * mástil, las salidas, las canciones y las sesiones al pie. Siete mandos en
-   * cuatro bordes de la pantalla, y entre la franja y la bandeja, ciento cinco
-   * píxeles de alto que no enseñaban nada. En el banco es un raíl a la
-   * izquierda; en un teléfono, la lista de «Más». Las mismas cosas en los
-   * dos, en el mismo orden: las tres áreas y, debajo de una raya, lo de abajo.
-   */
-  const raíl = (
-    <section
-      aria-label="Qué se ve"
-      className="border-border bg-surface flex w-20 shrink-0 flex-col gap-1 overflow-y-auto border-r p-1 max-lg:hidden"
-    >
-      <BotonDelRail
-        etiqueta={activeKey === null ? 'Tonalidad' : keyName(activeKey.tonic, activeKey.mode)}
-        nombre={
-          activeKey === null ? undefined : `Tonalidad, ${keyName(activeKey.tonic, activeKey.mode)}`
-        }
-        icono={<IconoAfinar />}
-        abierto={!plegadaIzquierda}
-        atajo={ATAJOS.izquierda}
-        onClick={() => accionesDelBanco.plegar('izquierda')}
-        clave="izquierda"
-      />
-      {activeKey !== null && (
-        <>
-          <BotonDelRail
-            etiqueta="A dónde ir"
-            icono={<IconoTocar />}
-            abierto={!plegadoElCamino}
-            onClick={() => accionesDelBanco.plegar('camino')}
-            clave="camino"
-          />
-          <BotonDelRail
-            etiqueta="Acorde"
-            icono={<IconoMastil />}
-            abierto={!plegadaDerecha}
-            atajo={ATAJOS.derecha}
-            onClick={() => accionesDelBanco.plegar('derecha')}
-            clave="derecha"
-          />
-        </>
-      )}
-      <span aria-hidden="true" className="bg-border mx-2 my-1 h-px shrink-0" />
-      <div
-        className={`flex flex-col gap-1 ${cancionEnBlanco && espacio === 'tocando' ? 'invisible' : ''}`}
-        onPointerOver={precargarLaBandeja}
-        onFocus={precargarLaBandeja}
-      >
-        {EDITORES.map((candidato) => (
-          <BotonDelRail
-            key={candidato.id}
-            etiqueta={candidato.name}
-            icono={<candidato.Icono />}
-            abierto={abajo === candidato.id}
-            onClick={() => accionesDelBanco.abrirAbajo(candidato.id)}
-            clave={candidato.id}
-          />
-        ))}
-      </div>
-    </section>
-  );
-
-  /**
    * **Ideas no tiene áreas** (adr/0153): lo que se abre desde «Más» se ve en
    * Escribir, y pedirlo desde Ideas es ir allí. Sin esto, «Acorde» o «Canciones»
    * cambiaban un estado que esa pantalla no pinta, y el toque no hacía nada.
@@ -625,48 +487,68 @@ export function ComposeScreen() {
   };
 
   /**
-   * Lo mismo que el raíl, en un teléfono: la lista de «Más».
+   * **Lo que se abre y se cierra, en un solo sitio: la lista de «Más»**
+   * (adr/0150, adr/0202).
    *
-   * Aquí van además la tonalidad, que en estrecho no tiene columna, y las dos
-   * áreas que antes eran pestañas de la fila de arriba —«A dónde ir» y
-   * «Acorde»—. En la fila tapaban la pestaña marcada: a 390 «Escribir» salía
-   * cortada entre la sombra de «hay más al lado» y la pastilla de la tonalidad.
-   * Elegir una cierra el panel: lo elegido se abre debajo, y el panel encima lo
-   * taparía.
+   * En el banco era un raíl fijo a la izquierda —seis botones siempre a la
+   * vista para áreas que se abren un par de veces por canción— y en el teléfono
+   * ya era esta lista. Ahora es la misma en los dos: la tonalidad, «A dónde ir»,
+   * «Acorde» y, debajo de una raya, el mástil, las canciones y las sesiones. Lo
+   * abierto lleva su piloto. Elegir una cierra el panel: lo elegido se abre
+   * debajo, y el panel encima lo taparía.
    */
-  const listaDelTelefono = (
+  const AREAS_DE_MAS = [
+    ['camino', 'A dónde ir', IconoTocar, 'camino', !plegadoElCamino],
+    ['acorde', 'Acorde', IconoMastil, 'derecha', !plegadaDerecha],
+  ] as const;
+  const listaDeMas = (
     <section aria-label="Qué se ve" className="flex flex-col gap-1.5">
+      {(hayBanco || activeKey !== null) && (
+        <Chip
+          onClick={() => {
+            cerrarPanel(idMas);
+            if (hayBanco) {
+              accionesDelBanco.plegar('izquierda');
+            } else {
+              abrirPanel(idTonalidad);
+            }
+          }}
+          pressed={hayBanco && !plegadaIzquierda}
+          tone="quiet"
+          tamano="compacto"
+          title="Tonalidad"
+          atajo={hayBanco ? ATAJOS.izquierda : undefined}
+          className="justify-start"
+        >
+          <IconoAfinar />
+          Tonalidad
+          {activeKey !== null && (
+            <>
+              :{' '}
+              <span className="text-brass-bright">{keyName(activeKey.tonic, activeKey.mode)}</span>
+            </>
+          )}
+        </Chip>
+      )}
       {activeKey !== null && (
         <>
-          <Chip
-            onClick={() => {
-              cerrarPanel(idMas);
-              abrirPanel(idTonalidad);
-            }}
-            tone="quiet"
-            tamano="compacto"
-            className="justify-start"
-          >
-            <IconoAfinar />
-            Tonalidad:{' '}
-            <span className="text-brass-bright">{keyName(activeKey.tonic, activeKey.mode)}</span>
-          </Chip>
-          {(
-            [
-              ['camino', 'A dónde ir', IconoTocar],
-              ['acorde', 'Acorde', IconoMastil],
-            ] as const
-          ).map(([id, nombre, Icono]) => (
+          {AREAS_DE_MAS.map(([id, nombre, Icono, plegable, abierta]) => (
             <Chip
               key={id}
               onClick={() => {
                 salirDeIdeas();
-                accionesDelBanco.verEnElMovil(id);
+                if (hayBanco) {
+                  accionesDelBanco.plegar(plegable);
+                } else {
+                  accionesDelBanco.verEnElMovil(id);
+                }
                 cerrarPanel(idMas);
               }}
-              pressed={areaMovil === id}
+              pressed={hayBanco ? abierta : areaMovil === id}
               tone="quiet"
               tamano="compacto"
+              title={nombre}
+              atajo={hayBanco && id === 'acorde' ? ATAJOS.derecha : undefined}
               className="justify-start"
             >
               <Icono />
@@ -676,8 +558,14 @@ export function ComposeScreen() {
           <span aria-hidden="true" className="bg-border my-1 h-px" />
         </>
       )}
+      {/* **Con la canción en blanco y sin haber tocado, esperan** (adr/0191): el
+          mástil, las canciones y las sesiones no sirven todavía. Con `hidden` y
+          no con `invisible`, que era lo del raíl: allí guardaban su sitio para
+          que nada se moviera al llegar la canción; en un menú cerrado no hay
+          sitio que guardar, y un hueco de tres botones se leería como un fallo. */}
       <div
         className="flex flex-col gap-1.5"
+        hidden={cancionEnBlanco && espacio === 'tocando'}
         onPointerOver={precargarLaBandeja}
         onFocus={precargarLaBandeja}
       >
@@ -699,16 +587,49 @@ export function ComposeScreen() {
           </Chip>
         ))}
       </div>
+      {hayBanco && (
+        <>
+          <span aria-hidden="true" className="bg-border my-1 h-px" />
+          <Chip
+            onClick={() => {
+              accionesDelBanco.devolverElReparto();
+              cerrarPanel(idMas);
+            }}
+            tone="quiet"
+            tamano="compacto"
+            title="Devolver las áreas a como venían en este espacio"
+            atajo={ATAJOS.devolver}
+            className="justify-start"
+          >
+            {/* **«Áreas como venían»**, y no «Restablecer paneles»: el nombre
+                tiene que decir lo que se pierde al pulsarlo. */}
+            Áreas como venían
+          </Chip>
+        </>
+      )}
     </section>
   );
 
   /**
-   * Los mandos propios del editor de abajo: sus rótulos, si los tiene.
-   *
-   * Cerrar iba también aquí, y quedaba en medio de la fila —delante de bajar y
-   * subir en Canciones, solo en el Mástil— mientras las áreas de los lados lo
-   * llevaban al final. Ahora lo pone el área, el último en todas (`onPlegar`).
+   * **Lo que la pantalla pone en el transporte** (adr/0202): el tempo, que era
+   * una pieza más de la fila de arriba, y «Tocar», la acción principal de
+   * Escribir —coger la guitarra y que lo tocado entre en la canción—. Se lo
+   * pasa al lienzo, que es quien pinta la barra con escuchar y deshacer.
    */
+  const pieDelTransporte = (
+    <>
+      <Metronome />
+      <Button
+        onClick={() => accionesDelBanco.espacio('tocando')}
+        tamano="compacto"
+        className="max-sm:px-3"
+      >
+        <IconoMicro />
+        <span className="max-sm:sr-only">Tocar</span>
+      </Button>
+    </>
+  );
+
   const mandosDelEditor = (cual: Editor) =>
     cual.rotulos === undefined ? undefined : (
       <Suspense fallback={null}>
@@ -716,8 +637,7 @@ export function ComposeScreen() {
       </Suspense>
     );
 
-  const cerrarElEditor = (cual: Editor) =>
-    cerrarYVolver(cual.id, () => accionesDelBanco.abrirAbajo(null));
+  const cerrarElEditor = () => cerrarYVolver(() => accionesDelBanco.abrirAbajo(null));
 
   /**
    * Si el arreglo es **la única área a la vista**, y entonces no se nombra
@@ -758,6 +678,7 @@ export function ComposeScreen() {
       <WorkHeader
         title="Componer"
         lineaSoloEnElBanco
+        tituloRecogidoEnElTelefono
         actions={
           <>
             {/*
@@ -857,11 +778,6 @@ export function ComposeScreen() {
                   })}
                 </span>
 
-                {/* **Una raya entre los espacios y el metrónomo.** Tenían la misma
-                pinta y el metrónomo se leía como otro espacio de trabajo más. */}
-                <Separador />
-                <Metronome />
-
                 {/* Lo que queda de IA, a la vista antes de gastarlo: estaba solo
                 dentro del panel que lo gasta, así que para saberlo había que
                 abrir el que ibas a usar
@@ -885,7 +801,10 @@ export function ComposeScreen() {
                 dentro sí espera a saberlo: cerrado no se ve, y montarlo después
                 no mueve nada.
               */}
-              <div className="flex shrink-0 items-center">
+              <div className="flex shrink-0 items-center gap-2">
+                {/* El reto de ahora, en su píldora: qué hacer, para quien no sabe
+                    por dónde empezar, y cuántos lleva (adr/0195, adr/0202). */}
+                <RetoDeAhora />
                 <button
                   type="button"
                   popoverTarget={idMas}
@@ -903,26 +822,7 @@ export function ComposeScreen() {
                   onBlur={cerrarAlSalirElFoco}
                   className="superficie-alta text-text backdrop:bg-night/50 m-auto w-[min(20rem,calc(100vw-2rem))] p-3"
                 >
-                  {hayBanco ? (
-                    <Chip
-                      onClick={() => {
-                        accionesDelBanco.devolverElReparto();
-                        cerrarPanel(idMas);
-                      }}
-                      tone="quiet"
-                      tamano="compacto"
-                      title="Devolver las áreas a como venían en este espacio"
-                      atajo={ATAJOS.devolver}
-                      className="w-full justify-start"
-                    >
-                      {/* **«Áreas como venían»**, y no «Restablecer paneles»:
-                          «restablecer» es de manual de instrucciones, y el
-                          nombre tiene que decir lo que se pierde al pulsarlo. */}
-                      Áreas como venían
-                    </Chip>
-                  ) : (
-                    listaDelTelefono
-                  )}
+                  {listaDeMas}
                 </div>
                 {/* La tonalidad del teléfono: la rueda y los ajustes, en un
                     panel por encima de todo, como el del metrónomo y por lo
@@ -954,8 +854,6 @@ export function ComposeScreen() {
       <LoQueSeQuito />
       <LoDeOtraPestana />
       <NoSeGuarda />
-      {/* El reto de ahora: qué hacer, para quien no sabe por dónde empezar (adr/0195). */}
-      <RetoDeAhora />
 
       {/* En estrecho la tonalidad se pliega a una línea: la rueda ocupa media
           pantalla de teléfono y es justo lo que se toca una vez al empezar. En
@@ -995,10 +893,10 @@ export function ComposeScreen() {
           del todo, que es lo que haría pensar que hay un fallo. Va con la
           variante `inert:` y no con un ternario: la clase es la misma con y sin
           velo, y la primera pintura no cambia al hidratar (adr/0083). */}
-      {/* El raíl y el banco, uno al lado del otro: el raíl ocupa el alto
-          entero, también el del área de abajo, que también se abre desde él. */}
+      {/* El banco, a todo el ancho: ya no hay raíl a su izquierda (adr/0202), y
+          lo que se abre se elige en «Más». */}
       {espacio === 'ideas' ? (
-        /* **Ideas es una columna de lectura, sin raíl ni áreas** (adr/0153): lo
+        /* **Ideas es una columna de lectura, sin áreas** (adr/0153): lo
            que se pide y lo que vuelve es lo principal, y repartirlo con el lienzo
            lo dejaba en una franja del 28 % debajo de todo. Se desplaza entera; lo
            ganado al usar una idea sale encima, como en los otros espacios. */
@@ -1017,19 +915,18 @@ export function ComposeScreen() {
         </>
       ) : (
         <div className="flex min-h-0 grow">
-          {hayBanco && raíl}
           <div className="flex min-h-0 min-w-0 grow flex-col">
             <div
               className="flex min-h-0 grow flex-col overflow-y-auto inert:opacity-50 inert:saturate-50 lg:flex-row lg:overflow-hidden"
               inert={tapadoPorLaRueda}
             >
-              {/* **Plegada no deja tira**: se vuelve a abrir desde el raíl, que es
+              {/* **Plegada no deja tira**: se vuelve a abrir desde «Más», que es
             el único sitio donde viven las áreas cerradas (adr/0150). */}
               {!plegadaIzquierda && (
                 <Area
                   titulo="Tonalidad"
                   icono={<IconoAfinar />}
-                  onPlegar={cerrarYVolver('izquierda', () => accionesDelBanco.plegar('izquierda'))}
+                  onPlegar={cerrarYVolver(() => accionesDelBanco.plegar('izquierda'))}
                   atajo={ATAJOS.izquierda}
                   medida={medidaDe('izquierda', izquierda, 'ancho')}
                   className="border-border hidden lg:flex lg:w-[var(--banco-izquierda)] lg:shrink-0 lg:border-r"
@@ -1195,8 +1092,24 @@ export function ComposeScreen() {
                             <Abriendo que={espacio === 'ensayar' ? 'el ensayo' : 'el lienzo'} />
                           }
                         >
-                          {espacio === 'ensayar' ? <Ensayo /> : <ArrangeCanvas />}
+                          {espacio === 'ensayar' ? (
+                            <Ensayo />
+                          ) : (
+                            <ArrangeCanvas pie={pieDelTransporte} />
+                          )}
                         </Suspense>
+                      )}
+                      {/* **El tempo, abajo también aquí** (adr/0202): en Escribir va en
+                          el transporte del lienzo; Tocando y Ensayar no tienen esa
+                          barra y el metrónomo se necesita igual, así que llevan la
+                          suya, en el mismo sitio. */}
+                      {espacio !== 'escribir' && (
+                        <div
+                          data-transporte
+                          className="border-border bg-surface flex shrink-0 items-center justify-end border-t px-3 py-2"
+                        >
+                          <Metronome />
+                        </div>
                       )}
                     </div>
                   )}
@@ -1211,9 +1124,7 @@ export function ComposeScreen() {
                     titulo="A dónde ir"
                     icono={<IconoTocar />}
                     onPlegar={
-                      hayBanco
-                        ? cerrarYVolver('camino', () => accionesDelBanco.plegar('camino'))
-                        : undefined
+                      hayBanco ? cerrarYVolver(() => accionesDelBanco.plegar('camino')) : undefined
                     }
                     pliegue="horizontal"
                     sinCabecera={!hayBanco}
@@ -1310,9 +1221,7 @@ export function ComposeScreen() {
                   titulo="Acorde"
                   icono={<IconoMastil />}
                   onPlegar={
-                    hayBanco
-                      ? cerrarYVolver('derecha', () => accionesDelBanco.plegar('derecha'))
-                      : undefined
+                    hayBanco ? cerrarYVolver(() => accionesDelBanco.plegar('derecha')) : undefined
                   }
                   atajo={hayBanco ? ATAJOS.derecha : undefined}
                   medida={hayBanco ? medidaDe('derecha', derecha, 'ancho') : undefined}
@@ -1396,7 +1305,7 @@ export function ComposeScreen() {
                     scroll={false}
                     className="min-h-0"
                     mandos={mandosDelEditor(editor)}
-                    onPlegar={cerrarElEditor(editor)}
+                    onPlegar={cerrarElEditor()}
                   >
                     <div className="flex min-h-0 grow flex-col px-3 pb-2">
                       <Suspense fallback={<Abriendo que={editor.name.toLowerCase()} />}>
@@ -1445,7 +1354,7 @@ export function ComposeScreen() {
                       : 'border-border max-h-[60vh] shrink-0 border-t lg:h-[var(--banco-alto)] lg:max-h-[42vh]'
                   }
                   mandos={mandosDelEditor(editor)}
-                  onPlegar={cerrarElEditor(editor)}
+                  onPlegar={cerrarElEditor()}
                 >
                   {/* El relleno del área, y **parte del reparto**: como bloque suelto se
               quedaba con su alto natural dentro de una caja más baja, y lo que

@@ -208,7 +208,12 @@ export function Metronome({ createMetronome }: MetronomeProps = {}) {
           // pulsos por minuto», que no contiene «100 bpm». Detrás va lo que abre.
           aria-label={`${bpm} bpm, tempo y compás`}
         >
-          <span className="font-mono tabular-nums">{bpm} bpm</span>
+          <span className="font-mono tabular-nums">
+            {bpm}
+            {/* En un teléfono, en el transporte de componer, las unidades no caben
+                y el número al lado del triángulo se sigue leyendo (adr/0202). */}
+            <span className="max-sm:sr-only"> bpm</span>
+          </span>
           {/* La luz del pulso, a la vista y no dentro del panel: quien toca con
               auriculares puestos o con el ampli alto necesita verlo además de
               oírlo, y el panel está cerrado mientras se toca. */}

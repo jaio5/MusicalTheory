@@ -136,16 +136,20 @@ describe('lo que se pulsa nueve de cada diez veces', () => {
     expect(screen.getAllByRole('button').length).toBeGreaterThan(UNIT_ORDER.length / 2);
   });
 
-  // Entre la cabecera y el camino solo va la barra del día: lo demás está en la
-  // hoja, que en un teléfono se abre y en ancho es la columna de la izquierda.
-  it('encima del camino, solo la barra del día', () => {
+  // Encima del camino solo va la cabecera, con el día en una píldora: lo demás
+  // está en sus dos hojas, que se abren al pedirlas en todos los anchos (adr/0203).
+  it('encima del camino, solo la cabecera con la píldora del día', () => {
     pintar();
 
     const barra = screen.getByRole('button', { name: /Tu día$/ });
     const camino = screen.getByRole('region', { name: 'Grado Elemental' });
     expect(barra.compareDocumentPosition(camino) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(barra).toHaveClass('lg:hidden');
+    expect(barra).not.toHaveClass('lg:hidden');
     expect(document.querySelector('[data-tour="aprender-dia"]')).toContainElement(barra);
+    // En la misma franja que el título, no en una propia.
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toContainElement(barra);
+    // Y la hoja ya no es una columna: es un `popover` también en ancho.
+    expect(document.querySelector('section[aria-label="Tu día"]')).not.toHaveClass('lg:static');
   });
 });
 
@@ -279,13 +283,13 @@ describe('lo que se lee y se alcanza con el teclado', () => {
     expect(resumenes[0]!.closest('details')).not.toHaveAttribute('open');
   });
 
-  it('volver a ver el recorrido es un enlace de texto, en la hoja del día', () => {
+  it('volver a ver el recorrido es un enlace de texto, en los ajustes', () => {
     pintar();
 
     const recorrido = screen.getByRole('button', { name: 'Ver otra vez el recorrido', ...OCULTO });
     expect(recorrido).toHaveClass('underline', 'min-h-tap');
     expect(recorrido).not.toHaveClass('border');
-    expect(document.querySelector('section[aria-label="Tu día"]')).toContainElement(recorrido);
+    expect(document.querySelector('section[aria-label="Ajustes"]')).toContainElement(recorrido);
   });
 });
 

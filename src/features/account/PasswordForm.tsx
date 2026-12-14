@@ -153,7 +153,9 @@ export function PasswordForm() {
       />
 
       <div>
-        <Button type="submit" cargando={working}>
+        {/* Discreto: en la cuenta la acción con color es guardar el perfil, que
+            es lo primero; esto es un apartado más abajo (adr/0204). */}
+        <Button type="submit" variant="quiet" cargando={working}>
           {working ? 'Un momento…' : 'Cambiar la contraseña'}
         </Button>
       </div>

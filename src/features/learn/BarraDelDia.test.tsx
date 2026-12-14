@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_PROGRESS, UNIT_ORDER, type Progress } from '@core/music';
 
@@ -59,13 +59,63 @@ describe('la barra del día', () => {
     expect(within(hoja as HTMLElement).getByText('La hoja')).toBeInTheDocument();
   });
 
-  // En ancho, la hoja es la columna: el botón que la abre no existe y la hoja deja
-  // de ser capa de arriba.
-  it('desde lg la barra se va y la hoja se queda en su sitio', () => {
+  // En ancho era una columna siempre abierta; ahora la píldora y la hoja son las
+  // mismas en todos los anchos, y la hoja se pone a la derecha (adr/0203).
+  it('desde lg la píldora sigue y la hoja es un panel a la derecha', () => {
     pintar();
 
-    expect(screen.getByRole('button', { name: /Tu día$/ })).toHaveClass('lg:hidden');
-    expect(document.querySelector('section[popover]')).toHaveClass('lg:static', 'lg:block');
+    expect(screen.getByRole('button', { name: /Tu día$/ })).not.toHaveClass('lg:hidden');
+    const hoja = document.querySelector('section[popover]');
+    expect(hoja).toHaveClass('lg:left-auto', 'lg:h-dvh');
+    expect(hoja).not.toHaveClass('lg:static');
+  });
+
+  /**
+   * Lo que se elige una vez va aparte, tras «Ajustes» (adr/0203): otra hoja, con
+   * su nombre y su «Cerrar». Sin ajustes que pasarle, ni botón ni hoja.
+   */
+  it('los ajustes se abren desde su botón, en su propia hoja', () => {
+    render(
+      <BarraDelDia progress={DIA} day={HOY} repasa ajustes={<p>Lo que se ajusta</p>}>
+        <p>La hoja</p>
+      </BarraDelDia>,
+    );
+
+    const boton = screen.getByRole('button', { name: 'Ajustes' });
+    const hoja = document.getElementById(boton.getAttribute('popovertarget')!)!;
+    expect(hoja).toHaveAttribute('aria-label', 'Ajustes');
+    expect(hoja).toHaveAttribute('popover', 'auto');
+    expect(within(hoja).getByText('Lo que se ajusta')).toBeInTheDocument();
+    expect(within(hoja).queryByText('La hoja')).not.toBeInTheDocument();
+  });
+
+  // La unidad cerrada manda a `/aprender#ajustes` para cambiar el punto de
+  // partida: la hoja de ajustes se abre sola, y sin esa marca no.
+  it('con #ajustes en la dirección, la hoja de ajustes se abre sola', () => {
+    const abrir = vi.fn();
+    HTMLElement.prototype.showPopover = abrir;
+    const conAjustes = () =>
+      render(
+        <BarraDelDia progress={DIA} day={HOY} repasa ajustes={<p>Lo que se ajusta</p>}>
+          <p>La hoja</p>
+        </BarraDelDia>,
+      );
+
+    conAjustes().unmount();
+    expect(abrir).not.toHaveBeenCalled();
+
+    window.location.hash = '#ajustes';
+    conAjustes();
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(abrir.mock.contexts[0]).toHaveAttribute('aria-label', 'Ajustes');
+    window.location.hash = '';
+  });
+
+  it('sin ajustes no hay botón ni segunda hoja', () => {
+    pintar();
+
+    expect(screen.queryByRole('button', { name: 'Ajustes' })).not.toBeInTheDocument();
+    expect(document.querySelectorAll('section[popover]')).toHaveLength(1);
   });
 
   it('sin plan, lo pendiente no se anuncia', () => {

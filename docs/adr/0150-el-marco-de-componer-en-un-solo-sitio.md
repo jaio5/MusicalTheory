@@ -1,5 +1,7 @@
 # ADR 0150 — El marco de componer, en un solo sitio
 
+> **El raíl lo sustituye [ADR 0202](./0202-componer-es-la-hoja-y-su-transporte.md):** lo que se abre se elige en «Más» en todos los anchos. Que viva en un solo sitio no cambia.
+
 Fecha: 2026-10-27 · Estado: aceptada · Matiza:
 [ADR 0031](./0031-componer-es-un-banco-de-trabajo.md) (las áreas plegadas ya no
 dejan tira),

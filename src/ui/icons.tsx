@@ -422,6 +422,15 @@ export function IconoFallo() {
   );
 }
 
+/** El menú de pantallas: tres rayas, que es como se dibuja en todas partes. */
+export function IconoMenu() {
+  return (
+    <Trazo>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </Trazo>
+  );
+}
+
 /** Cerrar lo que se ha abierto: una equis de verdad, no un carácter. */
 export function IconoCerrar() {
   return (

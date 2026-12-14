@@ -128,14 +128,17 @@ describe('La primera pintura de componer', () => {
   });
 
   // Calibrado: si las dos pasadas pintaran lo mismo en cualquier caso, las dos
-  // de arriba no probarían nada. Del servidor al teléfono cambia el árbol
-  // —se va «Áreas como venían», llega la lista de «Más»—, y eso no se ve.
+  // de arriba no probarían nada. Del servidor al teléfono cambia el árbol —se
+  // va «Áreas como venían»—, y eso no se ve; y el mismo HTML leído para los dos
+  // anchos no pinta lo mismo, así que la lectura distingue un ancho de otro.
+  // (Se comparaba el banco del servidor con el del teléfono ya podado, que
+  // diferían por el raíl; sin raíl, adr/0202, esos dos pintan igual.)
   it('aunque el arbol cambie al hidratar', () => {
     const servidor = delServidor();
     const telefono = despuesDeHidratar(false);
 
     expect(servidor.textContent).toContain('Áreas como venían');
     expect(telefono.textContent).not.toContain('Áreas como venían');
-    expect(loQueSePinta(servidor, 'banco')).not.toEqual(loQueSePinta(telefono, 'banco'));
+    expect(loQueSePinta(servidor, 'banco')).not.toEqual(loQueSePinta(servidor, 'telefono'));
   });
 });

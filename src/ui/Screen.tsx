@@ -231,6 +231,7 @@ export function WorkHeader({
   actions,
   accionesCrecen = false,
   lineaSoloEnElBanco = false,
+  tituloRecogidoEnElTelefono = false,
 }: {
   readonly title: string;
   readonly lead?: string;
@@ -270,6 +271,17 @@ export function WorkHeader({
    * `lg` es la cabecera de siempre: la línea crece y las acciones miden lo suyo.
    */
   readonly lineaSoloEnElBanco?: boolean;
+  /**
+   * Que el título **no se pinte por debajo de `sm`**, aunque siga siendo el `h1`
+   * para quien no ve (adr/0202).
+   *
+   * Es para componer: en un teléfono «Componer» se llevaba ochenta píxeles de la
+   * fila de las cuatro pestañas, que se quedaban en una y media con las demás
+   * tras un gesto. Dónde se está ya lo dicen la pestaña marcada y el menú de
+   * pantallas. Por clases, como la línea: lo que se ve al llegar no cambia al
+   * hidratar.
+   */
+  readonly tituloRecogidoEnElTelefono?: boolean;
 }) {
   return (
     // `px-margen`, el mismo borde que el título de `Screen`: con `px-4` fijo, a
@@ -291,7 +303,13 @@ export function WorkHeader({
           teléfono y se salía por la derecha: el marco lo recortaba. Con
           `min-w-0` solo encoge cuando él solo ya no cabe, porque `flex-wrap`
           baja antes a las acciones a su renglón. */}
-      <h1 className="titular text-text min-w-0 text-lg break-words">{title}</h1>
+      <h1
+        className={`titular text-text min-w-0 text-lg break-words ${
+          tituloRecogidoEnElTelefono ? 'max-sm:sr-only' : ''
+        }`}
+      >
+        {title}
+      </h1>
       {/*
         **En un teléfono, la línea va en su renglón y entera; desde `sm`, al lado.**
 

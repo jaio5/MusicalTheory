@@ -177,7 +177,7 @@ describe('cuando no se puede entrar', () => {
     );
     expect(screen.getByRole('link', { name: 'Cambiar el punto de partida' })).toHaveAttribute(
       'href',
-      '/aprender',
+      '/aprender#ajustes',
     );
   });
 

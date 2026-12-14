@@ -272,11 +272,33 @@ describe('la navegacion', () => {
   });
 
   it('marca en cual estas', () => {
-    pintar('/componer');
+    pintar('/aprender');
 
     const arriba = within(screen.getByRole('navigation', { name: 'Pantallas' }));
-    expect(arriba.getByRole('link', { name: 'Componer' })).toHaveAttribute('aria-current', 'page');
-    expect(arriba.getByRole('link', { name: 'Aprender' })).not.toHaveAttribute('aria-current');
+    expect(arriba.getByRole('link', { name: 'Aprender' })).toHaveAttribute('aria-current', 'page');
+    expect(arriba.getByRole('link', { name: 'Componer' })).not.toHaveAttribute('aria-current');
+  });
+
+  /**
+   * **En componer la navegación se recoge en un menú** (adr/0202): la hoja
+   * necesita el alto, y a otra pantalla se va un par de veces por sesión. Las
+   * cuatro siguen ahí, con la de ahora marcada, y la fila de abajo del teléfono
+   * no se pinta: su sitio es del transporte.
+   */
+  it('en componer las pantallas van en un menú, y no hay fila de abajo', () => {
+    pintar('/componer');
+
+    const arriba = screen.getByRole('navigation', { name: 'Pantallas' });
+    const boton = within(arriba).getByRole('button', { name: 'Ir a otra pantalla' });
+    const menu = document.getElementById(boton.getAttribute('popovertarget')!)!;
+    expect(menu).toHaveAttribute('popover', 'auto');
+
+    const enlaces = within(menu).getAllByRole('link', { hidden: true });
+    const nombres = enlaces.map((enlace) => enlace.getAttribute('aria-label'));
+    expect([...nombres].sort()).toEqual(['Afinar', 'Aprender', 'Componer', 'Profesor']);
+    expect(enlaces[nombres.indexOf('Componer')]).toHaveAttribute('aria-current', 'page');
+    expect(enlaces[nombres.indexOf('Aprender')]).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('navigation', { name: 'Pantallas, abajo' })).not.toBeInTheDocument();
   });
 
   it('y sigue marcada dentro de sus partes', () => {

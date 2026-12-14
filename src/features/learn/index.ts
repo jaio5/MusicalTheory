@@ -1,4 +1,5 @@
 export * from './Badges';
+export * from './AjustesDeAprender';
 export * from './BarraDelDia';
 export * from './HojaDelDia';
 export * from './GananciaAlComponer';

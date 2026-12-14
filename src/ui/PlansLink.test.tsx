@@ -40,6 +40,23 @@ describe('La salida de un candado', () => {
 });
 
 describe('El candado', () => {
+  /**
+   * **Una acción principal por pantalla** (adr/0204): donde la pantalla ya tiene
+   * la suya, el candado sigue siendo un apartado con su botón, pero sin el color
+   * de la acción.
+   */
+  it('secundario, su botón no lleva el color de la acción', () => {
+    const { rerender } = render(
+      <PlanLock needed={planOf('medio')} what="Un profesor" signedIn secundario />,
+    );
+    const enlace = () => screen.getByRole('link', { name: 'Ver los planes' });
+    expect(enlace()).not.toHaveClass('bg-brass');
+    expect(enlace()).toHaveClass('canto', 'min-h-tap');
+
+    rerender(<PlanLock needed={planOf('medio')} what="Un profesor" signedIn />);
+    expect(enlace()).toHaveClass('bg-brass');
+  });
+
   it('dice qué plan hace falta y lleva a verlo', () => {
     render(<PlanLock needed={planOf('medio')} what="Las salidas de lo que tocas" signedIn />);
 
