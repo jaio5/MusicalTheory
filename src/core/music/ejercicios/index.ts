@@ -32,8 +32,8 @@ export {
   type Tocar,
   type VerdaderoOFalso,
 } from './tipos';
-export { companeras, intercalar, leccionesDeLaUnidad, NOTAS_POR_TRAMO } from './generar';
-export { fichasBarajadas, TOLERANCIA_AL_CANTAR } from './derivar';
+export { companeras, intercalar, leccionesDeLaUnidad, type EscribirLeccion } from './generar';
+export { fichasBarajadas, NOTAS_POR_TRAMO, TOLERANCIA_AL_CANTAR } from './derivar';
 export {
   cantarLaMelodia,
   dictadoEscrito,

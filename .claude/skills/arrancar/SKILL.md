@@ -318,6 +318,14 @@ monoespaciada, 18, solo se pide donde se pinta algo con ella: por eso `/profesor
 Antes de arreglarlo eran **287 KB en todas**, la misma cifra clavada, que es la
 señal de que no hay división ninguna.
 
+**La unidad pide solo su lección**
+([adr/0199](../../../docs/adr/0199-la-unidad-pide-solo-su-leccion.md)). Hasta
+diciembre se traía los generadores de todas, un trozo de 74 KB comprimidos, también
+a una unidad cerrada. Medido el 14 de diciembre de 2026: `/aprender/e1-grados` baja
+de 425 a 353 KB, el repaso de 471 a 459 y la práctica de 450 a 438, que además
+dejan de traerse las presentaciones. El guion lo vigila con una pregunta de la
+forma sonata en la unidad de los grados.
+
 ## Antes de dar nada por terminado
 
 ```bash

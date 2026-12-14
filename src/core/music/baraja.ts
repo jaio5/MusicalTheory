@@ -8,7 +8,7 @@
  * está para que cualquier sitio que saque preguntas pase por la misma puerta.
  */
 
-import type { Choice } from './lessons';
+import type { Choice, LessonNotes } from './lessons';
 
 /** Lo mínimo que tiene una pregunta para poder repartirla: su enunciado y sus opciones. */
 export interface ConOpciones {
@@ -78,6 +78,21 @@ export function conOpcionesRepartidas<T extends ConOpciones>(pregunta: T, sal = 
   // lecciones siguen repartiendo exactamente como antes de mudarse.
   const semilla = semillaDe(sal === '' ? texto : `${sal}|${texto}`);
   return { ...pregunta, choices: barajada(pregunta.choices, semilla) };
+}
+
+/**
+ * La lección con las opciones de cada pregunta repartidas.
+ *
+ * Es la puerta por la que sale una lección, la pida el temario entero
+ * (`lessonNotes`) o la unidad, que trae solo la suya (`lecciones/a-pedir.ts`):
+ * las dos tienen que repartir igual, o la misma pregunta cambiaría de sitio según
+ * por dónde llegara.
+ */
+export function leccionRepartida(notas: LessonNotes): LessonNotes {
+  return {
+    ...notas,
+    exercises: notas.exercises.map((ejercicio) => conOpcionesRepartidas(ejercicio)),
+  };
 }
 
 function sitioDeLaBuena(pregunta: ConOpciones): number {

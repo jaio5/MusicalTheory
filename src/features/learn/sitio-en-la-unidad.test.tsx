@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { empezarLeccion, findUnit, leccionesDeLaUnidad, seguir } from '@core/music';
+import { empezarLeccion, findUnit, leccionesDeLaUnidad, lessonNotes, seguir } from '@core/music';
 
 import {
   apuntarSitio,
@@ -17,7 +17,7 @@ import {
 const CLAVE = 'caos-ordenado:leccion:e1-notas';
 
 /** La primera lección de la primera unidad: una tarjeta y una pregunta, alternadas. */
-const APRENDE = leccionesDeLaUnidad(findUnit('e1-notas')!.unit, 0, 'major')[0];
+const APRENDE = leccionesDeLaUnidad(findUnit('e1-notas')!.unit, 0, 'major', lessonNotes)[0];
 
 beforeEach(() => {
   sessionStorage.clear();

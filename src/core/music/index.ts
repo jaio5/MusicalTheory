@@ -12,6 +12,7 @@ export * from './pentagrama';
 export * from './acorde-escrito';
 export * from './arpegios';
 export * from './lessons';
+export { leccionYaPedida, pedirLaLeccion } from './lecciones/a-pedir';
 export * from './ear';
 export * from './curriculum';
 export * from './presentaciones';

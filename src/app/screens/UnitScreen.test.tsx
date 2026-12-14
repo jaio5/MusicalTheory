@@ -6,11 +6,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS, type Account } from '@core/billing';
+import type * as Musica from '@core/music';
 import {
   COURSES,
   EMPTY_PROGRESS,
   findUnit,
   leccionesDeLaUnidad,
+  lessonNotes,
   pitchClassFromName,
   UNIT_ORDER,
 } from '@core/music';
@@ -30,6 +32,35 @@ function primeraDelProfesional(): string {
 }
 
 const empujar = vi.fn();
+
+/**
+ * La lección llega aparte (adr/0199), y llega de verdad. Lo que se finge es la
+ * caché: cada test empieza sin ninguna llegada, como una pestaña recién abierta,
+ * y puede hacer que el viaje falle (`fallar`).
+ */
+const lecciones = vi.hoisted(() => ({
+  fallar: false,
+  pedidas: [] as string[],
+  llegadas: new Set<string>(),
+}));
+
+vi.mock('@core/music', async (original) => {
+  const real = await original<typeof Musica>();
+  return {
+    ...real,
+    leccionYaPedida: (id: Parameters<typeof real.leccionYaPedida>[0]) =>
+      lecciones.llegadas.has(id) ? real.leccionYaPedida(id) : undefined,
+    pedirLaLeccion: async (id: Parameters<typeof real.pedirLaLeccion>[0]) => {
+      lecciones.pedidas.push(id);
+      if (lecciones.fallar) {
+        throw new Error('sin red');
+      }
+      const construir = await real.pedirLaLeccion(id);
+      lecciones.llegadas.add(id);
+      return construir;
+    },
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => {}, push: empujar }),
@@ -73,6 +104,36 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   empujar.mockReset();
+  lecciones.fallar = false;
+  lecciones.pedidas = [];
+  lecciones.llegadas.clear();
+});
+
+describe('la lección, que llega aparte', () => {
+  it('mientras llega se dice, y no se enseña una unidad a medias', () => {
+    pintar(PRIMERA);
+    expect(screen.getByRole('status')).toHaveTextContent('Abriendo la unidad');
+    expect(lecciones.pedidas).toEqual(['notas']);
+  });
+
+  it('si no llega lo dice, y se puede volver a pedir', async () => {
+    lecciones.fallar = true;
+    pintar(PRIMERA);
+
+    expect(await screen.findByText('No ha llegado la lección')).toBeInTheDocument();
+
+    lecciones.fallar = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a intentarlo' }));
+    expect(
+      await screen.findByRole('list', { name: 'Lecciones de la unidad' }, LO_DIFERIDO),
+    ).toBeInTheDocument();
+    expect(lecciones.pedidas).toEqual(['notas', 'notas']);
+  });
+
+  it('una unidad cerrada no la pide', () => {
+    pintar(primeraDelProfesional());
+    expect(lecciones.pedidas).toEqual([]);
+  });
 });
 
 describe('cuando no se puede entrar', () => {
@@ -222,7 +283,7 @@ describe('la unidad abierta', () => {
     );
     pintar(PRIMERA);
 
-    const aprende = leccionesDeLaUnidad(findUnit(PRIMERA)!.unit, 0, 'major')[0];
+    const aprende = leccionesDeLaUnidad(findUnit(PRIMERA)!.unit, 0, 'major', lessonNotes)[0];
     expect(await screen.findByRole('listitem', { current: 'step' }, LO_DIFERIDO)).toHaveTextContent(
       'Aprende',
     );

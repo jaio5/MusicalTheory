@@ -5,6 +5,8 @@ import { findUnit } from '../curriculum';
 import { pasoEnElPentagrama } from '../pentagrama';
 
 import { comprobar, loQuePide } from './en-la-leccion';
+import { lessonNotes } from '../lessons';
+
 import { leccionesDeLaUnidad } from './generar';
 import {
   cantarLaMelodia,
@@ -245,7 +247,7 @@ describe('los pasos de ejemplo', () => {
 
     for (const id of ['e1-ritmo', 'e2-oido-melodia', 'e1-claves']) {
       const practicos = practicosDeLaUnidad(id, 2, 'minor');
-      const usalo = leccionesDeLaUnidad(findUnit(id)!.unit, 2, 'minor')[2].pasos;
+      const usalo = leccionesDeLaUnidad(findUnit(id)!.unit, 2, 'minor', lessonNotes)[2].pasos;
       expect(usalo.slice(-practicos.length)).toEqual(practicos);
       expect(practicos.every((paso) => paso.origen === null)).toBe(true);
       expect(new Set(usalo.map((paso) => paso.id)).size).toBe(usalo.length);

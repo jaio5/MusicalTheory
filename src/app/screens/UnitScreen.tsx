@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { can, cheapestPlanWith, nextAllowedUnit, unitAccess } from '@core/billing';
 import {
@@ -12,9 +12,13 @@ import {
   LECCIONES_POR_UNIDAD,
   leccionesDeLaUnidad,
   leccionesHechas,
+  leccionYaPedida,
   MOMENTOS,
   NOMBRE_DEL_MOMENTO,
+  pedirLaLeccion,
   type Course,
+  type EscribirLeccion,
+  type LessonId,
   type Unit,
 } from '@core/music';
 import type { ResumenDeLaLeccion } from '@features/learn/Leccion';
@@ -29,7 +33,7 @@ import {
   TONALIDAD_DE_PARTIDA,
   useSessionStore,
 } from '@state/session-store';
-import { estiloBoton } from '@ui/Button';
+import { Button, estiloBoton } from '@ui/Button';
 import { Chip } from '@ui/Chip';
 import { IconoAcierto, IconoCamino, IconoCandado } from '@ui/icons';
 import { PlanLock } from '@ui/PlanLock';
@@ -70,6 +74,64 @@ function Abriendo({ que }: { readonly que: string }) {
 }
 
 /**
+ * La lección escrita de una unidad de teoría, que llega aparte.
+ *
+ * Con el temario entero en la pantalla, abrir una unidad —o llegar a una cerrada—
+ * descargaba los generadores de todas las lecciones, 74 kB comprimidos. Ahora se
+ * pide solo la suya, y solo si se puede entrar
+ * ([adr/0199](../../../docs/adr/0199-la-unidad-pide-solo-su-leccion.md)).
+ *
+ * Devuelve quién la escribe; `null` si no hace falta ninguna —la unidad no es de
+ * teoría o no se entra—, `'llegando'` mientras viaja y `'sin-red'` si el viaje
+ * falló, con `otraVez` para volver a pedirla.
+ */
+function useLaLeccion(lesson: LessonId | null): {
+  readonly escribir: EscribirLeccion | null | 'llegando' | 'sin-red';
+  readonly otraVez: () => void;
+} {
+  // Lo que se guarda es el porqué de volver a pintar: la lección vive en la caché
+  // de `a-pedir`, que solo crece, y se lee de ahí.
+  const [fallida, setFallida] = useState<LessonId | null>(null);
+  const [intentos, setIntentos] = useState(0);
+  const [, setLlegada] = useState<LessonId | null>(null);
+  const construir = lesson === null ? undefined : leccionYaPedida(lesson);
+
+  useEffect(() => {
+    if (lesson === null || leccionYaPedida(lesson) !== undefined) {
+      return;
+    }
+    let vigente = true;
+    pedirLaLeccion(lesson).then(
+      () => vigente && setLlegada(lesson),
+      () => vigente && setFallida(lesson),
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [lesson, intentos]);
+
+  const escribir = useMemo<EscribirLeccion | undefined>(
+    () => (construir === undefined ? undefined : (_id, tonic, mode) => construir(tonic, mode)),
+    [construir],
+  );
+
+  return {
+    escribir:
+      lesson === null
+        ? null
+        : escribir !== undefined
+          ? escribir
+          : fallida === lesson
+            ? 'sin-red'
+            : 'llegando',
+    otraVez: () => {
+      setFallida(null);
+      setIntentos((cuantos) => cuantos + 1);
+    },
+  };
+}
+
+/**
  * Una unidad, a pantalla completa y con su propia dirección: **sus tres
  * lecciones, una cada vez**
  * ([adr/0161](../../../docs/adr/0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md)).
@@ -87,6 +149,10 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
 
   const found = findUnit(unitId);
   const acceso = unitAccess(progress, account.plan, unitId);
+  const entra = acceso === 'abierta' || acceso === 'hecha';
+  const { escribir, otraVez } = useLaLeccion(
+    entra && found?.unit.kind === 'theory' ? found.unit.lesson : null,
+  );
 
   // La página ya contesta 404 a una unidad que no está en el temario; esto queda
   // para la pantalla montada suelta, que no sabe de dónde le llega el nombre.
@@ -158,14 +224,38 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
 
   // Hasta leer el avance no se sabe qué lección toca: empezar por la primera y
   // saltar a la tercera al hidratar era enseñar una lección que no era.
-  if (!avance.loaded) {
+  if (!avance.loaded || escribir === 'llegando') {
     return <Abriendo que="la unidad" />;
+  }
+
+  if (escribir === 'sin-red') {
+    return (
+      <Marco titulo={found.unit.title}>
+        <Vacio
+          icono={<IconoCamino />}
+          titulo="No ha llegado la lección"
+          accion={
+            <Button variant="primary" onClick={otraVez}>
+              Volver a intentarlo
+            </Button>
+          }
+        >
+          Se pide al abrir la unidad, y no ha llegado. Comprueba la conexión.
+        </Vacio>
+      </Marco>
+    );
   }
 
   // `key`: otra unidad es otra unidad, aunque la pantalla siga montada al ir de
   // una a otra. Sin ella se heredaban la lección y el paso de la anterior.
   return (
-    <UnidadPorLecciones key={unitId} unit={found.unit} course={found.course} avance={avance} />
+    <UnidadPorLecciones
+      key={unitId}
+      unit={found.unit}
+      course={found.course}
+      avance={avance}
+      escribir={escribir}
+    />
   );
 }
 
@@ -197,10 +287,13 @@ function UnidadPorLecciones({
   unit,
   course,
   avance,
+  escribir,
 }: {
   readonly unit: Unit;
   readonly course: Course;
   readonly avance: ReturnType<typeof useProgress>;
+  /** La lección escrita, si la unidad es de teoría (`useLaLeccion`). */
+  readonly escribir: EscribirLeccion | null;
 }) {
   const router = useRouter();
   const { account } = useAccount();
@@ -235,8 +328,8 @@ function UnidadPorLecciones({
   const [tapado, setTapado] = useState(false);
 
   const lecciones = useMemo(
-    () => leccionesDeLaUnidad(unit, tonalidad.tonic, tonalidad.mode),
-    [unit, tonalidad],
+    () => leccionesDeLaUnidad(unit, tonalidad.tonic, tonalidad.mode, escribir),
+    [unit, tonalidad, escribir],
   );
   const leccion = lecciones[numero]!;
 
