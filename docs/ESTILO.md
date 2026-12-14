@@ -218,6 +218,10 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas don
   título como nombre de la región y se ahorra la franja: el afinador vive en una
   pantalla que se llama «Afinar», y encima del aparato ponía otros cuarenta y
   cuatro píxeles con la palabra «Afinador». Eso es chapa, no información.
+- **Un solo botón con el color de la acción por pantalla**, a la vista. Lo demás
+  va en el discreto o en un enlace; la portada lleva uno por tramo. No lo vigila
+  un test: se cuenta en el navegador
+  ([adr/0204](adr/0204-una-accion-principal-por-pantalla.md)).
 - **Un botón que trabaja lo dice, y no solo con el rótulo.** `cargando` en
   `ui/Button` pone la ruedecilla y marca `aria-busy`. Hace falta porque lo que más
   tarda aquí son las llamadas al modelo, que se pasan varios segundos: cambiar el

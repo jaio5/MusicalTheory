@@ -1,5 +1,7 @@
 # ADR 0165 — El camino se recorre, y el día se abre aparte
 
+> **La columna de la izquierda la sustituye [ADR 0203](./0203-aprender-es-el-camino-y-el-dia-va-en-una-esquina.md):** el día es una píldora en la cabecera en todos los anchos, y los ajustes van aparte.
+
 Fecha: 2026-10-30 · Estado: aceptada · Aplica a `/aprender` · Matiza:
 [ADR 0149](./0149-el-camino-pliega-lo-que-se-mira-de-pasada.md) (el botón de seguir
 y la columna de la meta) · Usa: [ADR 0160](./0160-cada-unidad-dice-su-asignatura-y-el-profesional-sigue-al-decreto.md),

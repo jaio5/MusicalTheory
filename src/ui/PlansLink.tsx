@@ -34,7 +34,12 @@ export function PlansLink({
   className = '',
 }: {
   readonly label?: string;
-  readonly tono?: 'boton' | 'enlace';
+  /**
+   * `boton-discreto` es el botón sin el color de la acción: para una pantalla
+   * que ya tiene la suya —el profesor, donde lo principal es preguntar— y en la
+   * que los planes son la salida de un apartado y no de la pantalla (adr/0204).
+   */
+  readonly tono?: 'boton' | 'boton-discreto' | 'enlace';
   readonly className?: string;
 }) {
   if (tono === 'enlace') {
@@ -48,7 +53,10 @@ export function PlansLink({
   return (
     // `primary` y no `quiet`: aquí es **la** salida, y en el repaso sin plan salía
     // más apagada que el aviso que la pide. Es la única acción de esa caja.
-    <Link href="/planes" className={estiloBoton('primary', className, 'compacto')}>
+    <Link
+      href="/planes"
+      className={estiloBoton(tono === 'boton' ? 'primary' : 'quiet', className, 'compacto')}
+    >
       {label}
     </Link>
   );

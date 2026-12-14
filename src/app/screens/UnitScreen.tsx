@@ -210,7 +210,8 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
                   Ir a la que toca
                 </Link>
               )}
-              <Link href="/aprender" className={estiloBoton('quiet')}>
+              {/* Con `#ajustes`: el camino abre la hoja donde se cambia (adr/0203). */}
+              <Link href="/aprender#ajustes" className={estiloBoton('quiet')}>
                 Cambiar el punto de partida
               </Link>
             </div>

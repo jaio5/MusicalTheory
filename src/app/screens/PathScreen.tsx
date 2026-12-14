@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { can, cheapestPlanWith, nextAllowedUnit } from '@core/billing';
 import { COURSES, dueReview } from '@core/music';
 import {
+  AjustesDeAprender,
   BarraDelDia,
   HojaDelDia,
   LearnPath,
@@ -43,65 +44,70 @@ export function PathScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* El número sale del temario: estaba escrito, y el temario crece. */}
+      {/* **El día va en la cabecera, en una píldora** (adr/0203): la racha, la meta
+          y lo que espera repaso, pequeño y siempre a la vista; el detalle y los
+          ajustes se abren al pulsarlos. Debajo, el camino, que es lo que se
+          recorre, con toda la pantalla. */}
       <WorkHeader
         title="Aprender"
         lead={`${enLetraAlEmpezar(COURSES.length)} cursos, y empiezas por donde quieras.`}
-      />
-      {/* En pantalla ancha, dos columnas: a la izquierda el día —la hoja abierta
-          entera, un punto más clara— y a la derecha el camino, que es lo que se
-          recorre. En estrecho, la barra del día arriba y el camino debajo, **cada
-          uno a su alto**: solo se desplaza el camino, así que la barra no se va
-          al bajar y el camino puede colocarse solo en su nodo de «aquí». */}
-      <div className="flex min-h-0 grow flex-col lg:grid lg:grid-cols-[24rem_minmax(0,1fr)] xl:grid-cols-[27rem_minmax(0,1fr)] min-[112rem]:grid-cols-[32rem_minmax(0,1fr)]">
-        <div className="border-border lg:bg-surface flex shrink-0 flex-col lg:min-h-0 lg:overflow-y-auto lg:border-r">
-          <BarraDelDia progress={progress} day={day} repasa={repasa}>
+        actions={
+          <BarraDelDia
+            progress={progress}
+            day={day}
+            repasa={repasa}
+            ajustes={
+              <AjustesDeAprender
+                progress={progress}
+                plan={account.plan}
+                onChooseStart={chooseStart}
+              />
+            }
+          >
             <HojaDelDia
               progress={progress}
               day={day}
-              plan={account.plan}
               onReview={repasa && pendientes > 0 ? () => router.push('/aprender/repaso') : null}
               onPractica={progress.done.length > 0 ? () => router.push('/aprender/practica') : null}
               onElegirMeta={chooseGoal}
-              onChooseStart={chooseStart}
             />
           </BarraDelDia>
-        </div>
-
-        <div className="flex min-h-0 grow flex-col">
-          {/* Sin nada abierto por delante, se dice encima del camino: o está hecho,
+        }
+      />
+      <div className="flex min-h-0 grow flex-col">
+        {/* Sin nada abierto por delante, se dice encima del camino: o está hecho,
               o lo que queda es del plan. */}
-          {siguiente === null && (
-            <div className="border-border border-b px-3 py-3">
-              <p className="text-text">
-                No queda nada abierto por delante.{' '}
-                {can(account.plan, 'grado-profesional')
-                  ? 'Has terminado el temario: puedes volver a cualquier unidad, y en otra tonalidad no es repetir.'
-                  : 'Lo siguiente es el Grado Profesional.'}
-              </p>
-              {!can(account.plan, 'grado-profesional') && (
-                <div className="mt-2">
-                  <PlanLock
-                    needed={cheapestPlanWith('grado-profesional')}
-                    what="El Grado Profesional"
-                    signedIn={signedIn}
-                    compact
-                  />
-                </div>
-              )}
-            </div>
-          )}
-          <LearnPath
-            progress={progress}
-            plan={account.plan}
-            day={day}
-            active={siguiente}
-            onPick={(unitId) => router.push(`/aprender/${unitId}`)}
-            onPracticarCurso={(courseId) =>
-              router.push(`/aprender/practica?curso=${encodeURIComponent(courseId)}`)
-            }
-            onSimulacro={() => router.push('/aprender/simulacro')}
-          />
-        </div>
+        {siguiente === null && (
+          <div className="border-border border-b px-3 py-3">
+            <p className="text-text">
+              No queda nada abierto por delante.{' '}
+              {can(account.plan, 'grado-profesional')
+                ? 'Has terminado el temario: puedes volver a cualquier unidad, y en otra tonalidad no es repetir.'
+                : 'Lo siguiente es el Grado Profesional.'}
+            </p>
+            {!can(account.plan, 'grado-profesional') && (
+              <div className="mt-2">
+                <PlanLock
+                  needed={cheapestPlanWith('grado-profesional')}
+                  what="El Grado Profesional"
+                  signedIn={signedIn}
+                  compact
+                />
+              </div>
+            )}
+          </div>
+        )}
+        <LearnPath
+          progress={progress}
+          plan={account.plan}
+          day={day}
+          active={siguiente}
+          onPick={(unitId) => router.push(`/aprender/${unitId}`)}
+          onPracticarCurso={(courseId) =>
+            router.push(`/aprender/practica?curso=${encodeURIComponent(courseId)}`)
+          }
+          onSimulacro={() => router.push('/aprender/simulacro')}
+        />
       </div>
 
       {/* En el camino no avisa de nada: está por si quieres preguntar algo antes
