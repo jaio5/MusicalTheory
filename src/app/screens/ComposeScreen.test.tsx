@@ -42,6 +42,13 @@ vi.mock('@features/arrange/ArrangeCanvas', async () => {
 
 // Ideas también, por lo mismo: la pantalla de verdad la prueba `Ideas.test.tsx`, y
 // aquí lo que se mira es dónde se monta y qué se quita al entrar (adr/0153).
+// Solo la copia: el aviso de que no se guarda la baja, y en jsdom no hay descargas.
+const descargarLaCopia = vi.hoisted(() => vi.fn(() => true));
+vi.mock('@state/descargar-la-cancion', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  descargarLaCopia,
+}));
+
 vi.mock('./componer/diferidos', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Ideas: ({ origenes = [] }: { origenes?: readonly { nombre: string }[] }) =>
@@ -1949,6 +1956,57 @@ describe('Lo que llega de otra pestaña', () => {
 
     expect(screen.queryByText(aviso)).not.toBeInTheDocument();
     useClaqueta.getState().acciones.marcarToma(false);
+  });
+});
+
+/**
+ * **Que el navegador no deje guardar se dice** (adr/0198), con la copia, que es
+ * lo único que salva la canción.
+ */
+describe('Si el navegador no deja guardar', () => {
+  const aviso = /no deja guardar la canción/;
+
+  beforeEach(() => {
+    descargarLaCopia.mockClear();
+    useSessionStore.getState().actions.pinKey({ tonic: pitchClassFromName('C'), mode: 'major' });
+    useArrangementStore.setState({ noSeGuarda: false });
+  });
+
+  afterEach(() => {
+    useArrangementStore.setState({ noSeGuarda: false });
+    useClaqueta.setState({ enLaToma: false });
+  });
+
+  it('se dice, baja la copia y «Vale» lo cierra', async () => {
+    render(<ComposeScreen />);
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
+
+    act(() => useArrangementStore.setState({ noSeGuarda: true }));
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar una copia' }));
+    expect(descargarLaCopia).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Vale' }));
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
+  });
+
+  it('sin tonalidad no ofrece la copia, que no se podría bajar', () => {
+    useArrangementStore.setState({ noSeGuarda: true });
+    render(<ComposeScreen />);
+    // Después de pintar: al montarse, la pantalla repone la tonalidad guardada.
+    act(() => useSessionStore.setState({ pinnedKey: null, keyCandidates: [] }));
+
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Descargar una copia' })).not.toBeInTheDocument();
+  });
+
+  it('durante una toma se calla', () => {
+    useClaqueta.getState().acciones.marcarToma(true);
+    useArrangementStore.setState({ noSeGuarda: true });
+    render(<ComposeScreen />);
+
+    expect(screen.queryByText(aviso)).not.toBeInTheDocument();
   });
 });
 

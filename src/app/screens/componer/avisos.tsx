@@ -4,6 +4,7 @@ import { enLista } from '@core/cifras';
 import { blockChord, type PitchClass } from '@core/music';
 import { useArrangementStore, type QuitadosAlCambiarDeModo } from '@state/arrangement-store';
 import { useClaqueta } from '@state/claqueta';
+import { descargarLaCopia } from '@state/descargar-la-cancion';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Aviso } from '@ui/Aviso';
 import { Chip } from '@ui/Chip';
@@ -114,6 +115,50 @@ export function LoDeOtraPestana() {
         Volver a la de aquí
       </Chip>
       <Chip onClick={acciones.olvidarOtraPestana} tone="quiet" tamano="compacto">
+        Vale
+      </Chip>
+    </Franja>
+  );
+}
+
+/** Lo que dice el aviso de que este navegador no deja guardar la canción. */
+export const NO_SE_GUARDA =
+  'Este navegador no deja guardar la canción: si recargas o cierras la pestaña, se pierde. Descarga una copia para no perderla.';
+
+/**
+ * **El navegador no deja guardar la canción, y se dice.**
+ *
+ * La canción se guarda sola en este navegador (adr/0118), y si no podía —el
+ * almacenamiento bloqueado, el disco lleno— se callaba: el lienzo seguía en
+ * memoria, todo parecía ir bien y al recargar no había nada. Ahora sale una
+ * franja con lo único que la salva, **la copia**, que se vuelve a abrir aquí
+ * desde Canciones (adr/0198).
+ *
+ * Sin tonalidad no hay copia que bajar, y entonces el botón no se ofrece: la
+ * frase sigue siendo verdad y se puede guardar en cuanto la haya. Durante una
+ * toma se calla, como los demás avisos, y vuelve al acabarla.
+ */
+export function NoSeGuarda() {
+  const noSeGuarda = useArrangementStore((state) => state.noSeGuarda);
+  const olvidar = useArrangementStore((state) => state.actions.olvidarQueNoSeGuarda);
+  const enLaToma = useClaqueta((estado) => estado.enLaToma);
+  const hayTonalidad = useSessionStore((state) => selectActiveKey(state) !== null);
+  const frase = noSeGuarda && !enLaToma ? NO_SE_GUARDA : null;
+
+  return (
+    <Franja frase={frase}>
+      {hayTonalidad && (
+        <Chip
+          onClick={() => {
+            descargarLaCopia();
+          }}
+          tone="quiet"
+          tamano="compacto"
+        >
+          Descargar una copia
+        </Chip>
+      )}
+      <Chip onClick={olvidar} tone="quiet" tamano="compacto">
         Vale
       </Chip>
     </Franja>

@@ -2,11 +2,11 @@
 
 import { useId, useRef, useState, type ChangeEvent } from 'react';
 
-import { escribirCopia, keyName, leerCopia, nombreDeLaCopia } from '@core/music';
-import { descargarBytes } from '@media/descargar';
+import { keyName, leerCopia } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import {
   descargarLaCancion,
+  descargarLaCopia,
   descargarLaTab,
   hayPunteo,
   tituloDeLaCancion,
@@ -15,9 +15,6 @@ import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
 import { IconoDescargar } from '@ui/icons';
-
-/** Lo que dice el fichero de copia que es, para el navegador. */
-const TIPO_DE_LA_COPIA = 'application/json';
 
 const SIN_NADA =
   'Todavía no hay nada que descargar: escribe algún acorde o alguna nota en la canción y vuelve aquí.';
@@ -40,8 +37,6 @@ const SIN_NADA =
  */
 export function EnEsteNavegador() {
   const activeKey = useSessionStore(selectActiveKey);
-  const bpm = useSessionStore((state) => state.bpm);
-  const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
   const arrangement = useArrangementStore((state) => state.arrangement);
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
@@ -80,22 +75,10 @@ export function EnEsteNavegador() {
   }
 
   function descargarCopia(): void {
-    const datos = loQueSeDescarga();
-    if (datos === null) {
-      return;
+    if (loQueSeDescarga() !== null) {
+      // La misma copia que baja el aviso de que aquí no se puede guardar.
+      descargarLaCopia();
     }
-    const texto = escribirCopia({
-      tonic: datos.tonalidad.tonic,
-      mode: datos.tonalidad.mode,
-      bpm,
-      beatsPerBar,
-      arrangement,
-    });
-    descargarBytes(
-      new TextEncoder().encode(texto),
-      nombreDeLaCopia(datos.titulo),
-      TIPO_DE_LA_COPIA,
-    );
   }
 
   /**

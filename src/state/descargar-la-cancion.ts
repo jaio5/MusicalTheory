@@ -2,10 +2,12 @@ import { notasDelPunteo, partituraEnMusicXml, tabDelPunteo, tabEnTexto } from '@
 import {
   arrangementFromSong,
   capoDe,
+  escribirCopia,
   ficheroMidi,
   keyName,
   loQueSuena,
   nombreDeFichero,
+  nombreDeLaCopia,
   notasDeLaCancion,
   repeatsOf,
   type Arrangement,
@@ -90,6 +92,37 @@ export function descargarLaPartitura(): boolean {
     beatsPerBar: sesion.beatsPerBar,
   })!;
   descargarBytes(new TextEncoder().encode(xml), nombreDeFichero(titulo, 'musicxml'), TIPO_MUSICXML);
+  return true;
+}
+
+/** Lo que dice el fichero de copia que es, para el navegador. */
+const TIPO_DE_LA_COPIA = 'application/json';
+
+/**
+ * **La copia de la canción** (`.caos.json`), la que se vuelve a abrir aquí con
+ * todo: partes, grados, punteo, tonalidad y tempo (adr/0118). Devuelve si había
+ * algo que bajar, como el MIDI.
+ *
+ * Aquí y no en Canciones porque se baja desde dos sitios: el panel, y el aviso de
+ * que este navegador no deja guardar, donde es lo único que salva la canción
+ * (adr/0198).
+ */
+export function descargarLaCopia(): boolean {
+  const { arrangement } = useArrangementStore.getState();
+  const sesion = useSessionStore.getState();
+  const tonalidad = selectActiveKey(sesion);
+  const titulo = tituloDeLaCancion(arrangement);
+  if (tonalidad === null || titulo === null) {
+    return false;
+  }
+  const texto = escribirCopia({
+    tonic: tonalidad.tonic,
+    mode: tonalidad.mode,
+    bpm: sesion.bpm,
+    beatsPerBar: sesion.beatsPerBar,
+    arrangement,
+  });
+  descargarBytes(new TextEncoder().encode(texto), nombreDeLaCopia(titulo), TIPO_DE_LA_COPIA);
   return true;
 }
 

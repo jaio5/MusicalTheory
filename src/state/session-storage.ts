@@ -187,6 +187,39 @@ export function createSessionStorage(): SessionStorage {
 }
 
 /**
+ * **Pide al navegador que no borre lo guardado aquí** cuando le falte sitio o
+ * cuando lleve días sin visitarse la página (adr/0198).
+ *
+ * Sin pedirlo, lo que se guarda es «lo que se puede tirar»: Safari lo borra tras
+ * siete días de uso sin pasar por la página, y todos lo tiran antes que nada
+ * cuando el disco se llena. Sin cuenta, la canción solo vive aquí.
+ *
+ * Chrome y Safari contestan solos, por lo que se ha usado la página; **Firefox
+ * enseña un permiso**, y por eso se pide al guardar la primera canción con algo
+ * dentro y no al abrir: entonces quien lo lee sabe qué se le está guardando. Si
+ * ya está concedido no se vuelve a pedir, y lo que conteste no cambia nada más:
+ * guardar funciona igual, solo dura menos.
+ */
+export async function pedirAlNavegadorQueNoLoBorre(
+  almacenamiento: Pick<StorageManager, 'persist' | 'persisted'> | undefined = typeof navigator ===
+  'undefined'
+    ? undefined
+    : navigator.storage,
+): Promise<void> {
+  // Sin `persist` —un navegador viejo, un contexto sin HTTPS— no hay a quién pedirlo.
+  if (almacenamiento?.persist === undefined) {
+    return;
+  }
+  try {
+    if (!(await almacenamiento.persisted())) {
+      await almacenamiento.persist();
+    }
+  } catch {
+    // Que el navegador no conteste no es un fallo de guardar: se sigue igual.
+  }
+}
+
+/**
  * El lienzo de componer, guardado en este navegador.
  *
  * **Existe porque la canción se perdía al recargar.** Sin plan no hay canciones

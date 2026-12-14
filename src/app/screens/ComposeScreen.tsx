@@ -53,7 +53,7 @@ import { useTraerALaVista } from '@ui/use-traer-a-la-vista';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 
 import { ProbarElSonido } from './componer/ProbarElSonido';
-import { LoDeOtraPestana, LoQueSeQuito } from './componer/avisos';
+import { LoDeOtraPestana, LoQueSeQuito, NoSeGuarda } from './componer/avisos';
 import {
   Abriendo,
   Ensayo,
@@ -953,6 +953,7 @@ export function ComposeScreen() {
       <ResumeLast />
       <LoQueSeQuito />
       <LoDeOtraPestana />
+      <NoSeGuarda />
       {/* El reto de ahora: qué hacer, para quien no sabe por dónde empezar (adr/0195). */}
       <RetoDeAhora />
 
