@@ -29,6 +29,11 @@ Hecho de eso:
   con duda; lo que va a hacer se lee antes y se hace al pulsar
   ([adr/0209](./adr/0209-la-ia-corrige-la-cancion-entera-y-la-aplicacion-lo-hace.md)).
   Tampoco está examinado contra un modelo de verdad.
+- **La tablatura se edita por trastes**: el número de la nota elegida se cambia con
+  menos y más, con un teclado de trastes en el teléfono o tecleándolo, y lo que
+  dura con cuatro botones
+  ([adr/0210](./adr/0210-la-tablatura-se-edita-por-trastes.md)). Sin probar a mano
+  en un teléfono.
 
 Lo que eso pide y todavía no existe:
 

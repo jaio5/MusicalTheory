@@ -80,6 +80,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Tocar canciones: tablatura de fuera y vídeo            | `features/tocar/`, `media/hoja-importada.ts`, `media/video-de-youtube.ts`, `core/tutorial/` (0207)      |
 | Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                              |
 | La tab del punteo y el capo; la cuerda de una nota     | `core/instrument/tablatura-del-punteo.ts`, `features/arrange/MandoDelCapo.tsx` (0171)                   |
+| Escribir el traste de una nota; lo que dura            | `features/arrange/traste.ts`, `LoElegido.tsx` (0210)                                                    |
 | La IA: rutas, llamada al modelo, qué cuesta            | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                                            |
 | La IA lee la canción entera y opina                    | `core/music/cancion-para-la-ia.ts`, `features/salidas/pregunta-por-la-cancion.ts`, `api/cancion` (0208) |
 | Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                                       |
@@ -110,7 +111,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún      |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron      |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde               |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos nueve     |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos diez      |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 

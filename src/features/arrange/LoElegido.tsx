@@ -36,6 +36,7 @@ import { Mando, Mandos, ValorDelMando } from '@ui/Mandos';
 
 import { TECLAS_DEL_BLOQUE_DICHAS } from './BlockButton';
 import { ChordEntry } from './ChordEntry';
+import { offsetEnElTraste, ultimoTraste } from './traste';
 
 /**
  * Lo elegido —un acorde o una nota—, con lo que se puede hacer con ello.
@@ -236,6 +237,11 @@ export function LoElegido({
             onSoltar();
           }}
         />
+        <LoQueDura
+          nombre={nombre}
+          length={nota.note.length}
+          onDurar={(length) => acciones.resizeNote(nota.note.id, length)}
+        />
         {conTab && (
           <LaCuerda
             note={nota.note}
@@ -244,7 +250,21 @@ export function LoElegido({
             tonic={tonic}
             capo={capoDe(arrangement)}
             onCuerda={(cuerda) => acciones.setNoteString(nota.note.id, cuerda)}
+            onTraste={(cuerda, offset) => {
+              // Un solo paso del deshacer: la altura y la cuerda cambian juntas,
+              // y deshacer a medias dejaba la nota en otro sitio del mástil.
+              acciones.beginGesture();
+              acciones.moveNote(nota.note.id, nota.note.start, offset);
+              acciones.setNoteString(nota.note.id, cuerda);
+              acciones.endGesture();
+            }}
           />
+        )}
+        {conTab && (
+          <p className="text-text-muted hidden pointer-fine:block">
+            Con el teclado: escribe el traste, más y menos la suben y la bajan medio tono, las
+            flechas la mueven y Supr la quita.
+          </p>
         )}
       </section>
     );
@@ -304,6 +324,7 @@ function LaCuerda({
   tonic,
   capo,
   onCuerda,
+  onTraste,
 }: {
   readonly note: LeadNote;
   readonly part: Part;
@@ -311,6 +332,7 @@ function LaCuerda({
   readonly tonic: PitchClass;
   readonly capo: number;
   readonly onCuerda: (cuerda: number | null) => void;
+  readonly onTraste: (cuerda: number, offset: number) => void;
 }) {
   // La tab de la parte entera y no de la nota sola: dónde la pone la
   // aplicación depende de las de al lado.
@@ -324,50 +346,191 @@ function LaCuerda({
   const conCapo = conElCapo(capo);
 
   return (
-    <div role="group" aria-label={`Dónde se toca ${nombre}`} className="flex flex-col gap-2">
-      <span aria-hidden="true" className="rotulo">
-        Dónde se toca
-      </span>
-      {enLaTab === undefined ? (
-        // Sin sitio no hay nada que elegir: se dice por qué y hacia dónde
-        // llevarla, que es lo único que se puede hacer.
-        <p className="text-text-muted">
-          No cabe en la guitarra{conCapo}:{' '}
-          {tab.graves.includes(note.id)
-            ? 'es más grave que la sexta. Súbela'
-            : `es más aguda que el traste ${TRASTES_DE_LA_GUITARRA}. Bájala`}
-          {' para que salga en la tab.'}
-        </p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-1">
-            {posiciones.map((posicion) => (
-              <Chip
-                key={posicion.cuerda}
-                tamano="compacto"
-                tone="opcion"
-                pressed={posicion.cuerda === enLaTab.cuerda}
-                onClick={() => onCuerda(posicion.cuerda)}
-                ariaLabel={`Cuerda ${posicion.cuerda}, traste ${posicion.traste}`}
-              >
-                Cuerda {posicion.cuerda} · <span className="font-mono">{posicion.traste}</span>
-              </Chip>
-            ))}
-          </div>
-          <p className="text-text-muted">
-            {note.cuerda === undefined
-              ? 'La elige la aplicación, según las notas de al lado.'
-              : enLaTab.pedida
-                ? `La fijaste en la cuerda ${note.cuerda}.`
-                : `Fijaste la cuerda ${note.cuerda}, pero${conCapo} no llega a esta nota: va en la ${enLaTab.cuerda}.`}
-          </p>
-          {note.cuerda !== undefined && (
-            <Chip tamano="compacto" tone="quiet" onClick={() => onCuerda(null)} className="w-fit">
-              Que la elija la aplicación
-            </Chip>
-          )}
-        </>
+    <>
+      {/* El traste va primero y en su grupo: es lo que más se corrige. */}
+      {enLaTab !== undefined && (
+        <ElTraste
+          nombre={nombre}
+          cuerda={enLaTab.cuerda}
+          traste={enLaTab.traste}
+          actual={note.offset}
+          tonic={tonic}
+          capo={capo}
+          onTraste={onTraste}
+        />
       )}
+      <div role="group" aria-label={`Dónde se toca ${nombre}`} className="flex flex-col gap-2">
+        <span aria-hidden="true" className="rotulo">
+          Dónde se toca
+        </span>
+        {enLaTab === undefined ? (
+          // Sin sitio no hay nada que elegir: se dice por qué y hacia dónde
+          // llevarla, que es lo único que se puede hacer.
+          <p className="text-text-muted">
+            No cabe en la guitarra{conCapo}:{' '}
+            {tab.graves.includes(note.id)
+              ? 'es más grave que la sexta. Súbela'
+              : `es más aguda que el traste ${TRASTES_DE_LA_GUITARRA}. Bájala`}
+            {' para que salga en la tab.'}
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-1">
+              {posiciones.map((posicion) => (
+                <Chip
+                  key={posicion.cuerda}
+                  tamano="compacto"
+                  tone="opcion"
+                  pressed={posicion.cuerda === enLaTab.cuerda}
+                  onClick={() => onCuerda(posicion.cuerda)}
+                  ariaLabel={`Cuerda ${posicion.cuerda}, traste ${posicion.traste}`}
+                >
+                  Cuerda {posicion.cuerda} · <span className="font-mono">{posicion.traste}</span>
+                </Chip>
+              ))}
+            </div>
+            <p className="text-text-muted">
+              {note.cuerda === undefined
+                ? 'La elige la aplicación, según las notas de al lado.'
+                : enLaTab.pedida
+                  ? `La fijaste en la cuerda ${note.cuerda}.`
+                  : `Fijaste la cuerda ${note.cuerda}, pero${conCapo} no llega a esta nota: va en la ${enLaTab.cuerda}.`}
+            </p>
+            {note.cuerda !== undefined && (
+              <Chip tamano="compacto" tone="quiet" onClick={() => onCuerda(null)} className="w-fit">
+                Que la elija la aplicación
+              </Chip>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Las duraciones que se ofrecen con un toque; las demás, con `Mayús` y las flechas. */
+const DURACIONES: ReadonlyArray<{ readonly length: number; readonly nombre: string }> = [
+  { length: 4, nombre: 'Redonda' },
+  { length: 2, nombre: 'Blanca' },
+  { length: 1, nombre: 'Negra' },
+  { length: 0.5, nombre: 'Corchea' },
+];
+
+/**
+ * Cuánto dura la nota elegida, con las cuatro figuras que más se escriben.
+ *
+ * Con una nota elegida solo se podía estirar con `Mayús` y las flechas, que en un
+ * teléfono no existen. Son cuatro y no las siete que guarda el punteo: una fila
+ * que cabe en la columna, con nombres que se leen
+ * ([adr/0210](../../../docs/adr/0210-la-tablatura-se-edita-por-trastes.md)).
+ */
+function LoQueDura({
+  nombre,
+  length,
+  onDurar,
+}: {
+  readonly nombre: string;
+  readonly length: number;
+  readonly onDurar: (length: number) => void;
+}) {
+  return (
+    <div role="group" aria-label={`Lo que dura ${nombre}`} className="flex flex-col gap-2">
+      <span aria-hidden="true" className="rotulo">
+        Lo que dura
+      </span>
+      <div className="flex flex-wrap gap-1">
+        {DURACIONES.map((duracion) => (
+          <Chip
+            key={duracion.length}
+            tamano="compacto"
+            tone="opcion"
+            pressed={duracion.length === length}
+            onClick={() => onDurar(duracion.length)}
+          >
+            {duracion.nombre}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Los trastes que salen en el teclado: los de la primera posición y la octava. */
+const TRASTES_DEL_TECLADO = 12;
+
+/**
+ * El traste de la nota elegida, que es lo que se escribe en una tablatura.
+ *
+ * **Se cambia el número y la nota se queda en su cuerda**: es como se corrige una
+ * tab a mano. Con un puntero fino van el menos y el más, y el número se teclea
+ * sobre la nota; sin él sale el teclado de trastes, que es lo que hace un editor
+ * de tablaturas en un teléfono
+ * ([adr/0210](../../../docs/adr/0210-la-tablatura-se-edita-por-trastes.md)).
+ */
+function ElTraste({
+  nombre,
+  cuerda,
+  traste,
+  actual,
+  tonic,
+  capo,
+  onTraste,
+}: {
+  readonly nombre: string;
+  /** La altura que la nota tiene ahora. */
+  readonly actual: number;
+  readonly cuerda: number;
+  readonly traste: number;
+  readonly tonic: PitchClass;
+  readonly capo: number;
+  readonly onTraste: (cuerda: number, offset: number) => void;
+}) {
+  // Lo que hace cada mando se decide **al pintar**: uno que no lleva a ninguna
+  // nota sale apagado, y así no hay pulsación que no haga nada.
+  const hacia = (nuevo: number) => {
+    const offset = offsetEnElTraste(cuerda, nuevo, tonic, capo);
+    // Apagado no se pulsa; el destino de respaldo es quedarse donde está.
+    const destino = offset ?? actual;
+    return { disabled: offset === null, onClick: () => onTraste(cuerda, destino) };
+  };
+  const teclas = Array.from(
+    { length: Math.min(TRASTES_DEL_TECLADO, ultimoTraste(capo)) + 1 },
+    (_, numero) => numero,
+  );
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Mandos etiqueta={`Traste de ${nombre}`} className="w-full">
+        <Mando primero {...hacia(traste - 1)} ariaLabel="Un traste menos">
+          −
+        </Mando>
+        <ValorDelMando>
+          Cuerda {cuerda}, traste {traste}
+        </ValorDelMando>
+        <Mando {...hacia(traste + 1)} ariaLabel="Un traste más">
+          +
+        </Mando>
+      </Mandos>
+      {/* El teclado, **solo sin puntero fino**: con ratón y teclado el número se
+          teclea sobre la nota, y trece botones más eran la mitad del panel. */}
+      <div
+        role="group"
+        aria-label={`Escribir el traste de ${nombre}`}
+        className="grid grid-cols-7 gap-1 pointer-fine:hidden"
+      >
+        {teclas.map((numero) => (
+          <Chip
+            key={numero}
+            tamano="compacto"
+            tone="opcion"
+            pressed={numero === traste}
+            {...hacia(numero)}
+            ariaLabel={`Traste ${numero}`}
+          >
+            <span className="font-mono">{numero}</span>
+          </Chip>
+        ))}
+      </div>
     </div>
   );
 }
