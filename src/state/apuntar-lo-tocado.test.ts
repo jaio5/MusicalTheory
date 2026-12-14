@@ -220,6 +220,47 @@ describe('el papel de la toma', () => {
     baja();
   });
 
+  /**
+   * **La toma de power chords apunta quintas, se haya oído lo que se haya oído**
+   * (adr/0205): un `E5` con saturación llega como `E7`, y lo que vale de esa
+   * lectura es la fundamental.
+   */
+  it('los power chords entran como quintas, y dos lecturas del mismo, como uno', () => {
+    useSessionStore.setState({
+      captured: [
+        { root: pitchClassFromName('C'), notes: [0, 4, 7], at: 0 },
+        { root: pitchClassFromName('C'), notes: [0, 4, 7, 10], at: 1000 },
+        { root: pitchClassFromName('G'), notes: [7, 11, 2], at: 2000 },
+      ],
+      captureStartedAt: 0,
+      captureEndedAt: 4000,
+    });
+
+    const { partId } = apuntarLoTocado({ ...EN_DO, papel: 'power-chords' });
+
+    const bloques = laParte(partId)?.blocks ?? [];
+    expect(bloques.map((bloque) => [bloque.degree, bloque.especie])).toEqual([
+      ['I', 'quinta'],
+      ['V', 'quinta'],
+    ]);
+    expect(laParte(partId)?.notes).toEqual([]);
+  });
+
+  it('y su tonalidad sale de esas quintas', () => {
+    useSessionStore.setState({
+      captured: [
+        { root: pitchClassFromName('C'), notes: [0, 4, 7, 10], at: 0 },
+        { root: pitchClassFromName('F'), notes: [5, 9, 0], at: 2000 },
+        { root: pitchClassFromName('G'), notes: [7, 11, 2], at: 4000 },
+        { root: pitchClassFromName('C'), notes: [0, 4, 7], at: 6000 },
+      ],
+      captureStartedAt: 0,
+      captureEndedAt: 8000,
+    });
+
+    expect(laTonalidadDeLaToma('power-chords')?.clave.tonic).toBe(pitchClassFromName('C'));
+  });
+
   // Y lo que se dice al no leer nada va en los términos del papel: «ni un acorde
   // ni una nota» después de grabar un punteo suena a que se esperaban acordes.
   it('si no se lee nada, lo dice en los terminos de lo que se tocaba', () => {

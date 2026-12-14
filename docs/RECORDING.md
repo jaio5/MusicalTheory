@@ -5,7 +5,7 @@
 Grabar **el sonido** de lo que estás tocando, dejarte oírlo ahí mismo y, si vale,
 descargarlo a tu equipo.
 
-Es opcional y vive donde se compone: es «Solo grabar», el tercer papel de la toma
+Es opcional y vive donde se compone: es «Solo grabar», el cuarto papel de la toma
 de `/componer`, que graba sin escribir en la canción
 ([adr/0056](./adr/0056-grabar-es-un-papel-de-la-toma.md)). Se graba, se oye y se
 descarga. La aplicación funciona entera sin tocarla nunca.

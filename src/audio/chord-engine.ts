@@ -71,6 +71,20 @@ const DEFAULT_CHORD_ENGINE_OPTIONS: ChordEngineOptions = {
 };
 
 /**
+ * El suelo del parecido cuando solo se busca una especie
+ * ([adr/0205](../../docs/adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
+ *
+ * Más bajo que `PARECIDO_MINIMO`, porque ese suelo existe para no escribir un
+ * acorde que le gana por poco a otros doce, y aquí no hay otros: de una toma de
+ * power chords lo que queda por decidir es la fundamental. Con cuerdas reales
+ * por línea y golpes cortos y apagados, la quinta acertada se quedaba por debajo
+ * de 0,78 una ventana de cada cuatro con algo de saturación; con 0,6 entra, y lo
+ * que le saque a `PARECIDO_MINIMO` sigue siendo su confianza al apuntarla, así
+ * que la que entra justa entra con su «?».
+ */
+export const PARECIDO_MINIMO_DE_UNA_ESPECIE = 0.6;
+
+/**
  * Qué acorde es, a efectos de confirmarlo: la fundamental y la tríada de dentro.
  *
  * Se confirmaba por el cifrado, y con una guitarra el cifrado **parpadea entre
@@ -94,6 +108,11 @@ export interface ChordEngine {
   /** Cambia cómo se escriben los cifrados sin cortar el análisis. */
   setAccidental(accidental: Accidental): void;
   /**
+   * Acota las especies que se buscan —`['5']` en una toma de power chords— o
+   * las devuelve todas con nulo, sin cortar el análisis.
+   */
+  buscarSolo(especies: readonly string[] | null): void;
+  /**
    * Lo que se oye, **con su duda**: el acorde, lo que también pudo ser y cuánto
    * se despega del segundo. Antes se emitía solo el elegido, y todo lo que venía
    * después —apuntar, corregir, saber de qué fiarse— se quedaba sin esa mitad.
@@ -113,6 +132,7 @@ export class ChromaChordEngine implements ChordEngine {
   #seen = 0;
   #announced: string | null = null;
   #accidental: Accidental;
+  #especies: readonly string[] | null = null;
 
   constructor(options: Partial<ChordEngineOptions> = {}) {
     this.options = { ...DEFAULT_CHORD_ENGINE_OPTIONS, ...options };
@@ -151,6 +171,15 @@ export class ChromaChordEngine implements ChordEngine {
     this.#accidental = accidental;
   }
 
+  buscarSolo(especies: readonly string[] | null): void {
+    this.#especies = especies;
+    // Lo que se venía confirmando era de otro vocabulario: se empieza de nuevo,
+    // o un `E` a medio confirmar taparía el `E5` que ahora sí se busca.
+    this.#candidate = null;
+    this.#announced = null;
+    this.#seen = 0;
+  }
+
   subscribe(listener: (chord: ChordReading | null) => void): () => void {
     return this.#oidos.suscribir(listener);
   }
@@ -179,8 +208,12 @@ export class ChromaChordEngine implements ChordEngine {
     // acordes con las mismas notas, y la nota más grave no se promedia.
     const reading = readChord(this.#smoothed, {
       accidental: this.#accidental,
-      minScore: this.options.minScore,
+      minScore:
+        this.#especies === null
+          ? this.options.minScore
+          : Math.min(this.options.minScore, PARECIDO_MINIMO_DE_UNA_ESPECIE),
       bajo,
+      ...(this.#especies === null ? {} : { suffixes: this.#especies }),
     });
     const identidad = identidadDe(reading);
 

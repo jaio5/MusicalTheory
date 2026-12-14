@@ -84,6 +84,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   casi nunca a casi siempre. Con guitarras de verdad da el 60–69 % de arriba: la
   sintética tiene justo los armónicos que se le pusieron. Y una nota sola sigue sin
   separarse de un acorde: ahora sale como su quinta (`C5`), a veces sin «?».
+- **Los power chords se leen bien solo si la toma lo dice** (papel «Power chords»,
+  [adr/0205](./adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)). Falta
+  medirlo con tomas tocadas de verdad y con distorsión, y falta en el análisis en
+  diferido, que no tiene ese papel.
 - **Los umbrales del motor de tono** se ajustaron tras una sola tarde de pruebas.
   Hay medidor para afinarlos con datos, y eso sigue sin hacerse.
 - **Las inversiones se leen como el acorde en estado fundamental.** El croma
@@ -422,6 +426,11 @@ No es deuda, son decisiones, y están aquí para no volver a proponerlas:
   ([adr/0017](./adr/0017-escuchar-la-grabacion-entera.md) lo vuelve a confirmar al
   analizar la grabación en local).
 - **No hay vidas ni corazones.** Fallar no bloquea: se explica y se sigue.
+- **La ventana de escritorio se deja parada** (14 de diciembre de 2026): no se
+  trabaja más en ella ni se prueba ahí; se usa y se prueba la web publicada en
+  Vercel. El código de `escritorio/` y la captura nativa
+  ([adr/0157](./adr/0157-el-escritorio-captura-el-sonido-y-la-web-sigue-siendo-la-misma.md))
+  se quedan como están, sin mantener.
 - **No se examina a nadie** para colocarle de nivel
   ([adr/0007](./adr/0007-elegir-por-donde-empezar.md)); el simulacro de acceso puntúa
   como práctica y no coloca

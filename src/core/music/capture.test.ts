@@ -10,6 +10,9 @@ import {
   triadInside,
   triadQuality,
   type CapturedChord,
+  comoPowerChord,
+  escribeAcordes,
+  especiesDeLaToma,
 } from './capture';
 import { blockChord, DUDOSO, writtenBlock } from './arrangement';
 import { CHORD_SHAPES } from './chord-symbols';
@@ -935,5 +938,110 @@ describe('el mismo acorde oído', () => {
   it('C y Cmaj7 son el mismo; C y Am no', () => {
     expect(mismoAcordeOido(oido(0, 0, 4, 7), oido(0, 0, 4, 7, 11))).toBe(true);
     expect(mismoAcordeOido(oido(0, 0, 4, 7), oido(9, 9, 0, 4))).toBe(false);
+  });
+});
+
+/**
+ * **Una toma de power chords solo busca quintas** (adr/0205): es quien toca el
+ * que dice que no hay tercera, porque mirando el croma no se sabe.
+ */
+describe('la toma de power chords', () => {
+  it('apunta acordes, como la ritmica, y el punteo y solo grabar no', () => {
+    expect(escribeAcordes('ritmica')).toBe(true);
+    expect(escribeAcordes('power-chords')).toBe(true);
+    expect(escribeAcordes('punteo')).toBe(false);
+    expect(escribeAcordes('solo-grabar')).toBe(false);
+  });
+
+  it('solo ella acota lo que busca el motor, y a la quinta', () => {
+    expect(especiesDeLaToma('power-chords')).toEqual(['5']);
+    expect(especiesDeLaToma('ritmica')).toBeNull();
+    expect(especiesDeLaToma('punteo')).toBeNull();
+  });
+
+  it('un acorde oido se queda en su fundamental y su quinta', () => {
+    // Un `E7`, que es como el croma lee un `E5` con algo de saturacion.
+    const oido: CapturedChord = { root: 4, notes: [4, 8, 11, 2], at: 120, score: 0.9, margin: 0.1 };
+    expect(comoPowerChord(oido)).toEqual({
+      root: 4,
+      notes: [4, 11],
+      at: 120,
+      score: 0.9,
+      margin: 0.1,
+    });
+  });
+
+  it('de lo que tambien pudo ser quedan las otras fundamentales, una vez cada una', () => {
+    const oido: CapturedChord = {
+      root: 4,
+      notes: [4, 8, 11],
+      at: 0,
+      alternatives: [
+        { root: 4, notes: [4, 7, 11] },
+        { root: 11, notes: [11, 4, 6] },
+        { root: 11, notes: [11, 3, 6] },
+      ],
+    };
+    expect(comoPowerChord(oido).alternatives).toEqual([{ root: 11, notes: [11, 6] }]);
+  });
+
+  /**
+   * Y al escribirla, cada acorde entra por su fundamental: una quinta no tiene
+   * tríada de la que sacar el grado, y sin esto se caía como ilegible.
+   */
+  it('se escribe por la fundamental, con su especie y con las otras fundamentales', () => {
+    const escrito = captureProgression(
+      [
+        {
+          root: 0,
+          notes: [0, 7],
+          at: 0,
+          alternatives: [
+            { root: 7, notes: [7, 2] },
+            { root: 7, notes: [7, 2] },
+            { root: 0, notes: [0, 7] },
+            // Un Fa sostenido no es ningún grado de Do mayor: no se ofrece.
+            { root: 6, notes: [6, 1] },
+          ],
+        },
+        { root: 7, notes: [7, 2], at: 2400 },
+      ],
+      { tonic: C, mode: 'major', bpm: 100, endedAt: 4800, quintas: true },
+    );
+
+    expect(escrito.steps.map((paso) => [paso.degree, paso.especie])).toEqual([
+      ['I', 'quinta'],
+      ['V', 'quinta'],
+    ]);
+    expect(escrito.steps[0]?.alternatives).toEqual(['V']);
+  });
+
+  it('dos lecturas seguidas de la misma fundamental son un solo paso, y sigue siendo quinta', () => {
+    const escrito = captureProgression(
+      [
+        { root: 0, notes: [0, 7], at: 0 },
+        { root: 7, notes: [7, 2], at: 2400 },
+        // La misma fundamental leída con otras notas: en esta toma es la misma quinta.
+        { root: 7, notes: [7, 11, 2], at: 4800 },
+      ],
+      { tonic: C, mode: 'major', bpm: 100, endedAt: 7200, quintas: true },
+    );
+
+    expect(escrito.steps.map((paso) => [paso.degree, paso.especie, paso.beats])).toEqual([
+      ['I', 'quinta', 4],
+      ['V', 'quinta', 8],
+    ]);
+  });
+
+  it('la que no es de la tonalidad se cae con su cifrado, y no como ilegible', () => {
+    const escrito = captureProgression(
+      [
+        { root: 0, notes: [0, 7], at: 0 },
+        { root: 6, notes: [6, 1], at: 2400 },
+      ],
+      { tonic: C, mode: 'major', bpm: 100, endedAt: 4800, quintas: true },
+    );
+
+    expect(escrito.unread).toEqual([expect.objectContaining({ symbol: 'F#5', reason: 'fuera' })]);
   });
 });

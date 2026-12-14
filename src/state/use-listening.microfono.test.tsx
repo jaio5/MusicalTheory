@@ -116,6 +116,7 @@ class Croma implements ChordEngine {
   readonly running = false;
   readonly entradas: AudioInput[] = [];
   setAccidental(): void {}
+  buscarSolo(): void {}
   async start(input: AudioInput): Promise<void> {
     this.entradas.push(input);
   }

@@ -6,6 +6,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   blockChord,
   degreesFor,
+  escribeAcordes,
+  especiesDeLaToma,
   findBlock,
   guionDeEnsayo,
   isDoubtful,
@@ -21,6 +23,7 @@ import type { SessionKey } from '@state/session-store';
 import { useArrangementStore } from '@state/arrangement-store';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { useClaqueta } from '@state/claqueta';
+import { buscarSoloEstasEspecies } from '@state/use-listening';
 import { nombreDeLaEntradaEnUso, useMicrofono } from '@state/microfono';
 import {
   TOPE_DE_LA_TOMA_S,
@@ -246,6 +249,17 @@ export function TocarParaEscribir({
   // (`laTonalidadDeLaToma`): pedirla antes era la puerta cerrada para quien no
   // sabe qué es ([adr/0190](../../../docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)).
   const soloGrabar = papel === 'solo-grabar';
+  /** Si la toma apunta acordes: la rítmica y la de power chords. */
+  const acordes = escribeAcordes(papel);
+
+  // **El motor de acordes busca lo que el papel dice**: solo quintas en una toma
+  // de power chords, todo en las demás (adr/0205). Se dice al elegirlo y no al
+  // empezar, para que lo que se ve antes de «Tocar» ya sea lo que va a entrar; y
+  // al salir se devuelve, que el motor es de toda la aplicación.
+  useEffect(() => {
+    buscarSoloEstasEspecies(especiesDeLaToma(papel));
+    return () => buscarSoloEstasEspecies(null);
+  }, [papel]);
 
   /**
    * Cortar la cuenta atrás.
@@ -298,7 +312,7 @@ export function TocarParaEscribir({
       setAviso(
         soloGrabar
           ? null
-          : papel === 'ritmica'
+          : acordes
             ? 'No he podido leer ni un acorde de lo que has tocado.'
             : 'No he podido leer ni una nota de lo que has tocado.',
       );
@@ -735,16 +749,16 @@ export function TocarParaEscribir({
                 altavoz y el micro lo apuntaría. */}
             {!soloGrabar && (
               <p className="font-display text-brass-bright text-4xl leading-none">
-                {papel === 'ritmica' ? (acordeOido ?? '—') : (notaOida ?? '—')}
+                {acordes ? (acordeOido ?? '—') : (notaOida ?? '—')}
               </p>
             )}
             {/* Y lo que ya ha entrado, en tab: se ve que te escribe antes de parar
                 (adr/0193). */}
-            {!soloGrabar && <TabEnVivo papel={papel} />}
+            {!soloGrabar && <TabEnVivo papel={acordes ? 'ritmica' : 'punteo'} />}
             <p className="text-text-muted tabular-nums">
               {soloGrabar
                 ? 'grabando el sonido'
-                : papel === 'ritmica'
+                : acordes
                   ? apuntados === 1
                     ? '1 acorde apuntado'
                     : `${apuntados} acordes apuntados`

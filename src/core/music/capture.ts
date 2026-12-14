@@ -21,6 +21,7 @@ import {
   chordSymbol,
   especieSimpleDe,
   seventhInside,
+  simboloDeEspecieSimple,
   TRIADS,
   type ChordQuality,
   type EspecieDeBloque,
@@ -63,7 +64,7 @@ const PULSOS_POR_BLOQUE = 16;
  * además pone cada cosa en el motor que sabe hacerla: el croma es bueno con
  * acordes y es el que duda, y el de tono es monofónico y es el que afina.
  */
-export type PapelDeLaToma = 'ritmica' | 'punteo' | 'solo-grabar';
+export type PapelDeLaToma = 'ritmica' | 'power-chords' | 'punteo' | 'solo-grabar';
 
 /** Cómo se llama cada papel y qué se espera de él, para quien lo elige. */
 export const PAPELES_DE_TOMA: Readonly<
@@ -72,6 +73,20 @@ export const PAPELES_DE_TOMA: Readonly<
   ritmica: {
     name: 'Rítmica',
     what: 'Acordes. Se apuntan los cifrados y lo que dura cada uno.',
+  },
+  /**
+   * Una rítmica de quintas, dicha por quien la toca
+   * ([adr/0205](../../../docs/adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
+   *
+   * Un power chord son dos notas, y sus armónicos ponen encima la tercera mayor
+   * y la séptima: con golpes cortos o algo de saturación el croma lee `E7 G A7`
+   * donde se tocó `E5 G5 A5`. Mirando el croma no se separan; sabiendo que la
+   * toma es de quintas, el motor solo busca quintas y lo que queda por decidir
+   * es la fundamental, que es lo que sí se oye.
+   */
+  'power-chords': {
+    name: 'Power chords',
+    what: 'Quintas (E5, A5…). Solo se buscan quintas, y no se confunden con acordes abiertos.',
   },
   punteo: {
     name: 'Punteo',
@@ -97,6 +112,23 @@ export const PAPELES_DE_TOMA: Readonly<
 /** El papel con el que se empieza, que es el que más se toca. */
 export const PAPEL_POR_DEFECTO: PapelDeLaToma = 'ritmica';
 
+/** Si de esta toma se apuntan acordes: la rítmica y la de power chords. */
+export function escribeAcordes(papel: PapelDeLaToma): boolean {
+  return papel === 'ritmica' || papel === 'power-chords';
+}
+
+/**
+ * Las especies que el motor de acordes busca en una toma de ese papel, o nulo
+ * si las busca todas.
+ *
+ * Solo la de power chords lo acota, y a una: la quinta. Es la opción
+ * `suffixes` de `matchChords` —menos especies, menos confusiones— llevada hasta
+ * el final.
+ */
+export function especiesDeLaToma(papel: PapelDeLaToma): readonly string[] | null {
+  return papel === 'power-chords' ? ['5'] : null;
+}
+
 /** Un acorde oído, con el instante en que empezó a sonar. */
 export interface CapturedChord {
   readonly root: PitchClass;
@@ -114,6 +146,29 @@ export interface CapturedChord {
   }[];
 }
 
+/**
+ * Un acorde oído, dejado en su quinta: la fundamental y la quinta justa.
+ *
+ * Es lo que se apunta de una toma de power chords, lo haya leído el motor como
+ * lo haya leído: lo que ya estaba oído con todas las especies —«traer» una toma
+ * después de tocarla— puede venir como `E7`, y de un power chord lo único que
+ * vale de esa lectura es la fundamental. Las alternativas se quedan con las de
+ * otra fundamental, también como quintas: las de la misma ya no dicen nada.
+ */
+export function comoPowerChord(chord: CapturedChord): CapturedChord {
+  const quinta = (root: PitchClass) => [root, normalizePitchClass(root + 7)] as const;
+  const { alternatives, ...resto } = chord;
+  const otras = (alternatives ?? [])
+    .filter((otra) => otra.root !== chord.root)
+    .filter((otra, i, todas) => todas.findIndex((o) => o.root === otra.root) === i)
+    .map((otra) => ({ root: otra.root, notes: quinta(otra.root) }));
+  return {
+    ...resto,
+    notes: quinta(chord.root),
+    ...(alternatives === undefined ? {} : { alternatives: otras }),
+  };
+}
+
 export interface CaptureOptions {
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
@@ -121,6 +176,16 @@ export interface CaptureOptions {
   /** Cuándo se paró de grabar. Es lo que mide el último acorde. */
   readonly endedAt: number;
   readonly beatsPerBar?: number;
+  /**
+   * La toma es de power chords: cada acorde se apunta **por su fundamental y
+   * como quinta** ([adr/0205](../../../docs/adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
+   *
+   * Sin esto, una quinta oída no se escribe: no tiene tríada de la que sacar el
+   * grado, y en una rítmica eso está bien, porque ahí `C5` es casi siempre una
+   * nota sola. Aquí el grado sale de la fundamental (`gradoDeLaFundamental`) y
+   * el paso lleva su especie.
+   */
+  readonly quintas?: boolean;
   /**
    * Lo que tiene que durar un acorde para contar, en pulsos.
    *
@@ -169,6 +234,11 @@ export interface CapturedStep {
   readonly confidence: number;
   /** Los grados que también pudo ser, para poder corregirlo sin volver a tocar. */
   readonly alternatives: readonly DegreeSymbol[];
+  /**
+   * La especie del bloque, si no es la tríada del grado: hoy solo la quinta de
+   * una toma de power chords (`CaptureOptions.quintas`).
+   */
+  readonly especie?: EspecieDeBloque;
 }
 
 /**
@@ -381,6 +451,19 @@ export function mismoAcordeOido(a: CapturedChord, b: CapturedChord): boolean {
   return a.notes.length === b.notes.length && a.notes.every((note) => notas.has(note));
 }
 
+/** Lo mismo que `gradosDe` en una toma de quintas: el grado de cada fundamental. */
+function gradosDeLasFundamentales(
+  alternatives: CapturedChord['alternatives'],
+  tonic: PitchClass,
+  mode: KeyMode,
+  elegido: DegreeSymbol,
+): DegreeSymbol[] {
+  const grados = (alternatives ?? [])
+    .map((otra) => gradoDeLaFundamental(tonic, mode, otra.root))
+    .filter((grado): grado is DegreeSymbol => grado !== null && grado !== elegido);
+  return [...new Set(grados)];
+}
+
 /**
  * Los candidatos que también cabían, traducidos a grados de esta tonalidad.
  *
@@ -483,8 +566,12 @@ export function captureProgression(
   let sinDueno = 0;
 
   for (const { chord, beats } of tramos) {
-    const quality = triadaOida(chord);
-    const degree = gradoOido(options.tonic, options.mode, chord.root, chord.notes);
+    const quintas = options.quintas === true;
+    const quality = quintas ? null : triadaOida(chord);
+    const degree = quintas
+      ? gradoDeLaFundamental(options.tonic, options.mode, chord.root)
+      : gradoOido(options.tonic, options.mode, chord.root, chord.notes);
+    const grafia = accidentalForKey(options.tonic, options.mode);
 
     if (degree === null) {
       dropped += 1;
@@ -501,17 +588,23 @@ export function captureProgression(
       unread.push({
         at: chord.at - desde,
         beats,
-        symbol:
-          quality === null
+        // Una quinta siempre se lee: si no entra es que su fundamental no es de
+        // la tonalidad.
+        symbol: quintas
+          ? simboloDeEspecieSimple(chord.root, 'quinta', grafia)
+          : quality === null
             ? null
-            : chordSymbol(chord.root, quality, accidentalForKey(options.tonic, options.mode)),
-        reason: quality === null ? 'ilegible' : 'fuera',
+            : chordSymbol(chord.root, quality, grafia),
+        reason: quintas || quality !== null ? 'fuera' : 'ilegible',
       });
       continue;
     }
 
     const confidence = confianzaDe(chord);
-    const alternatives = gradosDe(chord.alternatives, options.tonic, options.mode, degree);
+    const alternatives = quintas
+      ? gradosDeLasFundamentales(chord.alternatives, options.tonic, options.mode, degree)
+      : gradosDe(chord.alternatives, options.tonic, options.mode, degree);
+    const especie = quintas ? { especie: 'quinta' as const } : {};
     const anterior = pasos.at(-1);
     const suyos = beats + sinDueno;
     sinDueno = 0;
@@ -527,9 +620,10 @@ export function captureProgression(
         // preguntar.
         confidence: Math.min(anterior.confidence, confidence),
         alternatives: [...new Set([...anterior.alternatives, ...alternatives])],
+        ...especie,
       };
     } else {
-      pasos.push({ degree, beats: suyos, confidence, alternatives });
+      pasos.push({ degree, beats: suyos, confidence, alternatives, ...especie });
     }
   }
 

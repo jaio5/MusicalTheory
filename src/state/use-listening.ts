@@ -363,6 +363,26 @@ async function crearMotorDeCasa(): Promise<PitchEngine> {
   return new AutocorrelationPitchEngine();
 }
 
+/**
+ * Las especies que busca el motor de acordes, o nulo si las busca todas.
+ *
+ * Vive aquí y no en el motor porque **el motor se crea y se suelta con el
+ * micro**, y lo que se va a tocar se dice antes de abrirlo: quien elige «Power
+ * chords» con el micro cerrado tiene que encontrarse el motor ya acotado cuando
+ * arranque.
+ */
+let especiesBuscadas: readonly string[] | null = null;
+
+/**
+ * Acota lo que busca el motor de acordes —`['5']` en una toma de power chords—
+ * o lo devuelve a todas las especies con nulo. Vale con el micro abierto o
+ * cerrado ([adr/0205](../../docs/adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
+ */
+export function buscarSoloEstasEspecies(especies: readonly string[] | null): void {
+  especiesBuscadas = especies;
+  motorDeAcordes?.buscarSolo(especies);
+}
+
 async function crearMotorDeAcordesDeCasa(): Promise<ChordEngine> {
   const { ChromaChordEngine } = await import('@audio/chord-engine');
   return new ChromaChordEngine();
@@ -750,6 +770,7 @@ export function useListening({
         return;
       }
       motorDeAcordes = chordEngine;
+      chordEngine.buscarSolo(especiesBuscadas);
       oirAcordes(chordEngine, actions);
       await chordEngine.start(input);
       if (vuelta !== mia) {

@@ -3,7 +3,9 @@
 import {
   captureMelody,
   captureProgression,
+  comoPowerChord,
   DUDOSO,
+  escribeAcordes,
   keyName,
   MAX_LEAD_NOTES,
   MAX_PART_BLOCKS,
@@ -13,6 +15,7 @@ import {
   tonalidadDeLoOido,
   transcribirPunteo,
   type Capture,
+  type CapturedChord,
   type CapturedStep,
   type FotogramaDeTono,
   type KeyMode,
@@ -41,6 +44,23 @@ export interface TonalidadDeLaToma {
   readonly clave: SessionKey;
   /** Si nadie la eligió y salió de lo tocado: entonces hay que decirlo. */
   readonly deducida: boolean;
+}
+
+/**
+ * Lo oído, como lo apunta ese papel: tal cual en una rítmica y dejado en
+ * quintas en una toma de power chords (`comoPowerChord`). Dos seguidos que
+ * quedan iguales —un `E` y un `E7` son el mismo `E5`— se funden en el primero.
+ */
+function loOidoComo(
+  papel: PapelDeLaToma,
+  oidos: readonly CapturedChord[],
+): readonly CapturedChord[] {
+  if (papel !== 'power-chords') {
+    return oidos;
+  }
+  return oidos
+    .map(comoPowerChord)
+    .filter((acorde, i, todos) => i === 0 || todos[i - 1]!.root !== acorde.root);
 }
 
 /**
@@ -73,10 +93,9 @@ export function laTonalidadDeLaToma(papel: PapelDeLaToma): TonalidadDeLaToma | n
   if (papel === 'solo-grabar') {
     return null;
   }
-  const oida =
-    papel === 'ritmica'
-      ? tonalidadDeLoOido(sesion.captured, sesion.captureEndedAt)
-      : (sesion.keyCandidates[0] ?? null);
+  const oida = escribeAcordes(papel)
+    ? tonalidadDeLoOido(loOidoComo(papel, sesion.captured), sesion.captureEndedAt)
+    : (sesion.keyCandidates[0] ?? null);
   if (oida === null) {
     return null;
   }
@@ -248,17 +267,17 @@ export function apuntarLoTocado({
             ? {}
             : { sonoHasta: sonoHasta(lectura.fotogramas) }),
         };
-  const capture =
-    papel === 'ritmica'
-      ? captureProgression(sesion.captured, {
-          tonic,
-          mode,
-          bpm,
-          endedAt: sesion.captureEndedAt,
-          beatsPerBar,
-          ...enLaRejilla,
-        })
-      : CAPTURA_VACIA;
+  const capture = escribeAcordes(papel)
+    ? captureProgression(loOidoComo(papel, sesion.captured), {
+        tonic,
+        mode,
+        bpm,
+        endedAt: sesion.captureEndedAt,
+        beatsPerBar,
+        ...(papel === 'power-chords' ? { quintas: true } : {}),
+        ...enLaRejilla,
+      })
+    : CAPTURA_VACIA;
 
   /**
    * El punteo se lee del historial de notas, que el motor de tono viene
@@ -292,18 +311,16 @@ export function apuntarLoTocado({
     // nadie los ha pedido.
     return {
       partId: null,
-      aviso:
-        papel === 'ritmica'
-          ? 'No he podido leer ni un acorde de lo que has tocado.'
-          : 'No he podido leer ni una nota de lo que has tocado.',
+      aviso: escribeAcordes(papel)
+        ? 'No he podido leer ni un acorde de lo que has tocado.'
+        : 'No he podido leer ni una nota de lo que has tocado.',
     };
   }
 
   const montaje = useArrangementStore.getState();
-  const trozos: { steps: CapturedStep[]; notes: LeadNote[] }[] =
-    papel === 'ritmica'
-      ? repartirPasos(capture.steps, beatsPerBar).map((steps) => ({ steps, notes: [] }))
-      : repartirNotas(punteo.notes, beatsPerBar).map((notes) => ({ steps: [], notes }));
+  const trozos: { steps: CapturedStep[]; notes: LeadNote[] }[] = escribeAcordes(papel)
+    ? repartirPasos(capture.steps, beatsPerBar).map((steps) => ({ steps, notes: [] }))
+    : repartirNotas(punteo.notes, beatsPerBar).map((notes) => ({ steps: [], notes }));
   const caben = Math.max(0, MAX_PARTS - montaje.arrangement.parts.length);
   const escritos = trozos.slice(0, caben);
 
@@ -325,7 +342,7 @@ export function apuntarLoTocado({
   // **Acordes que te oyó el micro, metidos en la canción**: es lo que pide la
   // medalla «De oído», y la toma no la daba —solo el acorde suelto de «A dónde
   // ir»—. El punteo no: la medalla habla de acordes (adr/0192).
-  if (papel === 'ritmica') {
+  if (escribeAcordes(papel)) {
     apuntarHecho('oido');
   }
 
