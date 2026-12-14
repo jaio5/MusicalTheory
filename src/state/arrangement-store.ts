@@ -520,6 +520,7 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
               source: 'heard',
               confidence: step.confidence,
               alternatives: step.alternatives,
+              ...(step.especie === undefined ? {} : { especie: step.especie }),
             });
           }
           for (const note of notes) {

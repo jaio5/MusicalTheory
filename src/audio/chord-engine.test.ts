@@ -232,4 +232,49 @@ describe('lo que faltaba por mirar del motor de acordes', () => {
     expect(heard[0]?.best.symbol).toBe('C');
     expect(heard.at(-1)).toBeNull();
   });
+
+  /**
+   * **En una toma de power chords solo se buscan quintas** (adr/0205). Un Do
+   * mayor entero sigue saliendo `C5`: es lo que la toma ha dicho que se toca.
+   */
+  it('acotado a la quinta, dice quintas, y al soltarlo vuelve a decir acordes', async () => {
+    vi.useFakeTimers();
+    const input = new FakeInput();
+    input.peaks = C_MAJOR;
+    const engine = new ChromaChordEngine();
+    engine.buscarSolo(['5']);
+
+    const heard = await listen(input, engine, 12);
+    expect(heard.at(-1)?.best.symbol).toBe('C5');
+
+    engine.buscarSolo(null);
+    await vi.advanceTimersByTimeAsync((1000 / engine.options.rate) * 12);
+    engine.stop();
+    vi.useRealTimers();
+
+    expect(heard.at(-1)?.best.symbol).toBe('C');
+  });
+
+  /**
+   * Con una sola especie el suelo baja: no hay otro acorde al que ganarle, y un
+   * power chord con su tercera de armonicos encima no llega al de siempre.
+   */
+  it('acotado, entra una quinta que con el suelo de siempre no entraba', async () => {
+    vi.useFakeTimers();
+    const input = new FakeInput();
+    // Do y Sol, y un Mi, un Si bemol y un Re de la misma fuerza: `C5` se parece 0,63.
+    input.peaks = [130.8, 196.0, 329.6, 466.2, 587.3];
+    const exigente = new ChromaChordEngine({ minScore: 0.99 });
+    const sinAcotar = await listen(input, exigente, 12);
+    exigente.stop();
+    expect(sinAcotar).toEqual([]);
+
+    const engine = new ChromaChordEngine({ minScore: 0.99 });
+    engine.buscarSolo(['5']);
+    const heard = await listen(input, engine, 12);
+    engine.stop();
+    vi.useRealTimers();
+
+    expect(heard.at(-1)?.best.symbol).toBe('C5');
+  });
 });

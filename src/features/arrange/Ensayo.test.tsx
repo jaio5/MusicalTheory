@@ -78,6 +78,7 @@ class CromaFalso implements ChordEngine {
   async start(): Promise<void> {}
   stop(): void {}
   setAccidental(): void {}
+  buscarSolo(): void {}
   subscribe(): () => void {
     return () => {};
   }

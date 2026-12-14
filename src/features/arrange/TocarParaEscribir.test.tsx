@@ -129,10 +129,16 @@ class CromaFalso implements ChordEngine {
   async start(): Promise<void> {}
   stop(): void {}
   setAccidental(): void {}
+  buscarSolo(especies: readonly string[] | null): void {
+    buscados.push(especies);
+  }
   subscribe(): () => void {
     return () => {};
   }
 }
+
+/** Lo que se le ha pedido buscar al motor de acordes, en orden. */
+const buscados: (readonly string[] | null)[] = [];
 
 class MicFalso implements MicInput {
   state: MicState = 'idle';
@@ -914,6 +920,35 @@ describe('Tocar para escribir', () => {
     await waitFor(() => expect(screen.getByText('Punteo')).toBeInTheDocument());
     expect(screen.queryByText('C')).not.toBeInTheDocument();
     expect(screen.getByText(/escuchando el punteo/)).toBeInTheDocument();
+  });
+
+  /**
+   * **Una toma de power chords solo busca quintas** (adr/0205): el motor se
+   * entera al elegirla, lo oído se enseña y lo que entra es una quinta.
+   */
+  it('con power chords el motor busca solo quintas, y lo tocado entra como quinta', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    buscados.length = 0;
+    const { unmount } = render(<TocarParaEscribir deps={DEPS} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Power chords' }));
+    expect(screen.getByText(/Solo se buscan quintas/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    expect(buscados.at(-1)).toEqual(['5']);
+
+    suenaUnAcorde();
+    expect(await screen.findByText('C')).toBeInTheDocument();
+    expect(screen.getByText(/1 acorde apuntado/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    const [parte] = useArrangementStore.getState().arrangement.parts;
+    expect(parte?.blocks.map((bloque) => bloque.especie)).toEqual(['quinta']);
+
+    // Y al irse se devuelve: la toma siguiente, que es una rítmica, lo busca todo.
+    unmount();
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    expect(buscados.at(-1)).toBeNull();
   });
 
   /**

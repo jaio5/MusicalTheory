@@ -82,6 +82,7 @@ class CromaFalso implements ChordEngine {
   async start(): Promise<void> {}
   stop(): void {}
   setAccidental(): void {}
+  buscarSolo(): void {}
   subscribe(): () => void {
     return () => {};
   }
@@ -254,6 +255,7 @@ class CromaQueDice implements ChordEngine {
   async start(): Promise<void> {}
   stop(): void {}
   setAccidental(): void {}
+  buscarSolo(): void {}
   subscribe(oyente: (chord: ChordReading | null) => void): () => void {
     this.#oyente = oyente;
     return () => {

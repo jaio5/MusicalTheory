@@ -476,6 +476,17 @@ acorde es contar cuántas suenan a la vez, y eso no lo da el croma: por eso una 
 dice si es rítmica o punteo ([adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)), y
 está en el [ROADMAP](./ROADMAP.md).
 
+**Un power chord no se separa de un acorde abierto mirando el croma, y por eso lo
+dice la toma** ([adr/0205](./adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
+Son dos notas, y sus armónicos ponen encima la tercera mayor y las séptimas: con
+golpes cortos o algo de saturación el descuento no llega y un `E5 G5 A5 C5` sale
+`E7 G A7 C7`. Con el papel «Power chords» el motor en vivo solo busca quintas
+(`ChordEngine.buscarSolo`), con un suelo de parecido más bajo, 0,6, y cada acorde
+entra en la canción por su fundamental, como quinta. Medido con cuerdas reales por
+línea (las notas sueltas de Guitar-TECHS, sumadas): los riffs escritos enteros y
+bien pasan de 4 a 212 de 216. No está medido con una toma tocada de verdad ni con
+distorsión de ampli.
+
 ### Lo medido: qué acorde es
 
 **Con guitarras de verdad, el diferido escribe bien la tríada un 60–69 % del tiempo

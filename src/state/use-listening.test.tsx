@@ -15,6 +15,7 @@ import {
   motorDeTonoActivo,
   useListening,
   type ListeningDeps,
+  buscarSoloEstasEspecies,
 } from './use-listening';
 
 class FakeInput implements AudioInput {
@@ -71,6 +72,11 @@ class FakeChordEngine implements ChordEngine {
     this.running = false;
   }
   setAccidental(): void {}
+  /** Lo que se le ha pedido buscar, cada vez que se le ha dicho. */
+  buscados: (readonly string[] | null)[] = [];
+  buscarSolo(especies: readonly string[] | null): void {
+    this.buscados.push(especies);
+  }
   subscribe(listener: (chord: ChordReading | null) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -216,6 +222,30 @@ describe('Escuchar', () => {
     await userEvent.click(screen.getByRole('button'));
 
     expect(chordEngine.started).toBe(false);
+  });
+
+  /**
+   * **Lo que se va a tocar se dice antes de abrir el micro** (adr/0205): el motor
+   * que arranca después se lo encuentra dicho, y el que ya escucha se entera.
+   */
+  it('lo que se busca llega al motor, se diga antes o despues de abrir', async () => {
+    const chordEngine = new FakeChordEngine();
+    buscarSoloEstasEspecies(['5']);
+    render(
+      <Escucha
+        chords
+        createInput={() => new FakeInput()}
+        createEngine={() => new SilentPitchEngine()}
+        createChordEngine={() => chordEngine}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(chordEngine.started).toBe(true));
+    expect(chordEngine.buscados).toEqual([['5']]);
+
+    buscarSoloEstasEspecies(null);
+    expect(chordEngine.buscados).toEqual([['5'], null]);
   });
 
   it('en componer sí, y lo que reconoce llega al estado', async () => {

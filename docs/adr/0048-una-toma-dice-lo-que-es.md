@@ -11,6 +11,10 @@ Fecha: 2026-09-24 · Estado: aceptada, con su reversión **pendiente** (nota de 
 > [ROADMAP](../ROADMAP.md), y el orden importa: quitarlo hoy devuelve los acordes
 > inventados encima del punteo, que es justo lo que esto cerró.
 
+> **Y hay un papel más desde el 14 de diciembre de 2026:** «Power chords», que hace
+> que el motor solo busque quintas
+> ([ADR 0205](./0205-una-toma-de-power-chords-solo-busca-quintas.md)).
+
 ## Contexto
 
 De las pruebas con guitarra salió un fallo que parecía del motor y no lo era:
