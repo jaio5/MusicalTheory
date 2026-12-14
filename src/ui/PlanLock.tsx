@@ -27,6 +27,7 @@ export function PlanLock({
   signedIn,
   plural = false,
   compact = false,
+  secundario = false,
 }: {
   /** El plan más barato que lo incluye, o nulo si no lo incluye ninguno. */
   readonly needed: Plan | null;
@@ -36,6 +37,11 @@ export function PlanLock({
   /** Si ese sujeto es plural, para que el verbo concuerde. */
   readonly plural?: boolean;
   readonly compact?: boolean;
+  /**
+   * Que su botón no compita con la acción de la pantalla (adr/0204): el aviso
+   * sigue siendo un apartado entero, pero la pantalla ya tiene su botón principal.
+   */
+  readonly secundario?: boolean;
 }) {
   return (
     <div className={`superficie-viva ${compact ? 'px-2 py-1.5' : 'p-4 md:p-5'}`} role="note">
@@ -43,7 +49,10 @@ export function PlanLock({
       {/* Compacto es una fila estrecha dentro de otra cosa; ahí el botón se come
           la fila y la palabra suelta hace el trabajo. En el resto, esto **es** la
           acción de la pantalla y se ve como tal. */}
-      <PlansLink tono={compact ? 'enlace' : 'boton'} className="mt-2 inline-flex" />
+      <PlansLink
+        tono={compact ? 'enlace' : secundario ? 'boton-discreto' : 'boton'}
+        className="mt-2 inline-flex"
+      />
       {/* Sin cuenta hace falta una, pero no se manda a otra pantalla a por ella:
           se entra desde la misma ventana del plan, sin perder por dónde ibas.
           A la letra del cuerpo, y no en la fila compacta, donde no cabe: a 12 px
