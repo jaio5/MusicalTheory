@@ -23,14 +23,14 @@ afterEach(() => {
 });
 
 describe('la vista de la hoja', () => {
-  it('sin elegir, partitura con su tab', () => {
+  it('sin elegir, la tab sola (adr/0202)', () => {
     const { result } = renderHook(() => useVistaDeLaHoja());
-    expect(VISTA_DE_PARTIDA).toBe('partitura-tab');
-    expect(result.current).toBe('partitura-tab');
+    expect(VISTA_DE_PARTIDA).toBe('tab');
+    expect(result.current).toBe('tab');
   });
 
   it('en el servidor se pinta la de partida, aunque haya otra guardada', () => {
-    localStorage.setItem(CLAVE_VISTA_DE_LA_HOJA, 'tab');
+    localStorage.setItem(CLAVE_VISTA_DE_LA_HOJA, 'partitura');
     function Vista() {
       return <span>{useVistaDeLaHoja()}</span>;
     }
@@ -39,9 +39,9 @@ describe('la vista de la hoja', () => {
 
   it('elegir la guarda y repinta', () => {
     const { result } = renderHook(() => useVistaDeLaHoja());
-    act(() => elegirVistaDeLaHoja('tab'));
-    expect(result.current).toBe('tab');
-    expect(localStorage.getItem(CLAVE_VISTA_DE_LA_HOJA)).toBe('tab');
+    act(() => elegirVistaDeLaHoja('partitura'));
+    expect(result.current).toBe('partitura');
+    expect(localStorage.getItem(CLAVE_VISTA_DE_LA_HOJA)).toBe('partitura');
   });
 
   it('lo guardado que no es una vista no vale', () => {

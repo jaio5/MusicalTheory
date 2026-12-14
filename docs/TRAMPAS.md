@@ -174,8 +174,9 @@ mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, e
   bandeja 61 + cabecera del área 44 + tira 44 + suelo 224 (176 desde `xl`), y de ahí
   salen los topes `100dvh-31rem` y `28rem` del mástil
   ([adr/0102](adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)).
-  Desde que lo que se abre vive en el raíl, la bandeja y la tira ya no están
-  ([adr/0150](adr/0150-el-marco-de-componer-en-un-solo-sitio.md)): los topes dejan
+  Desde que lo que se abre vive en «Más», la bandeja y la tira ya no están
+  ([adr/0150](adr/0150-el-marco-de-componer-en-un-solo-sitio.md),
+  [adr/0202](adr/0202-componer-es-la-hoja-y-su-transporte.md)): los topes dejan
   esos 105 px de holgura hasta que se vuelvan a medir. Lo mide
   `auditar-componer.mjs` del skill `arrancar`.
 - **El grabado se mide en espacios de pentagrama**, y las invariantes de la clave

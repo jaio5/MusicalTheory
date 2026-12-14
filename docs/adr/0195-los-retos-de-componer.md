@@ -1,5 +1,7 @@
 # ADR 0195 — Los retos de componer, y afinar cuerda a cuerda
 
+> **La franja la sustituye [ADR 0202](./0202-componer-es-la-hoja-y-su-transporte.md):** el reto es una píldora en la barra de componer. Los ocho retos no cambian.
+
 Fecha: 2026-12-11 · Estado: aceptada · Sigue a:
 [ADR 0190](./0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) (se entra
 tocando) y [ADR 0192](./0192-la-toma-te-dice-que-hiciste.md) (la toma te dice qué

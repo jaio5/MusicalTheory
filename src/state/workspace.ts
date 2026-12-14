@@ -91,7 +91,7 @@ const MEDIDAS = { izquierda: 22, derecha: 23, alto: 16 } as const;
  */
 export const REPARTOS_DE_FABRICA: Readonly<Record<EspacioDeTrabajo, RepartoDeAreas>> = {
   // Tocando solo hace falta darle al botón: la tonalidad sale de lo que toques
-  // (adr/0190), así que la rueda también viene plegada y se abre desde el raíl o
+  // (adr/0190), así que la rueda también viene plegada y se abre desde «Más» o
   // desde «Cambiar» al acabar la toma. El acorde y a dónde ir son para cuando ya
   // hay algo escrito.
   tocando: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
@@ -109,7 +109,7 @@ export const REPARTOS_DE_FABRICA: Readonly<Record<EspacioDeTrabajo, RepartoDeAre
   escribir: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
   // Ensayando no se decide nada: se toca lo que hay. Todo lo demás estorba.
   ensayar: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },
-  // Ideas no tiene áreas: es una columna de lectura y no pinta el raíl
+  // Ideas no tiene áreas: es una columna de lectura
   // (adr/0153). Lleva su reparto porque cada espacio tiene el suyo, y así un
   // atajo de plegar pulsado ahí no le cambia el reparto a otro.
   ideas: { ...MEDIDAS, abajo: null, plegadas: ['izquierda', 'derecha', 'camino'] },

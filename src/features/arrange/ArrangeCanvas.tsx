@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState, type ReactNode } from 'react';
 
 import {
   HARMONIC_ROLES,
@@ -23,6 +23,7 @@ import { useArrangementStore } from '@state/arrangement-store';
 import { useBancoStore } from '@state/banco';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
 import { elegirVistaDeLaHoja, useVistaDeLaHoja } from '@state/vista-de-la-hoja';
+import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
 import { EmpezarPorTonalidad } from '@ui/EmpezarPorTonalidad';
 import { IconoCanciones } from '@ui/icons';
@@ -92,7 +93,12 @@ const LEYENDA_DE_PAPELES: ReadonlyArray<readonly [string, string]> = Object.valu
  * banco —cada movimiento de un divisor, cada área que se pliega— y el lienzo se
  * entera de lo suyo por los almacenes, no por quien lo monta.
  */
-export const ArrangeCanvas = memo(function ArrangeCanvas() {
+export const ArrangeCanvas = memo(function ArrangeCanvas({
+  pie,
+}: {
+  /** Lo que la pantalla pone a la derecha del transporte: el tempo y «Tocar». */
+  readonly pie?: ReactNode;
+}) {
   const activeKey = useSessionStore(selectActiveKey);
 
   if (activeKey === null) {
@@ -110,7 +116,7 @@ export const ArrangeCanvas = memo(function ArrangeCanvas() {
   // Una pieza aparte para lo que necesita tonalidad: así ninguno de sus ganchos
   // tiene que preguntar si la hay, y lo que mide su caja empieza a medir cuando
   // la caja existe.
-  return <Lienzo tonic={activeKey.tonic} mode={activeKey.mode} />;
+  return <Lienzo tonic={activeKey.tonic} mode={activeKey.mode} pie={pie} />;
 });
 
 /**
@@ -152,7 +158,15 @@ function traerLaCancionALaVista(caja: HTMLElement | null): void {
 /** Con cuántos compases escritos sale «¿Atascado? Pide ideas» (adr/0153). */
 const COMPASES_PARA_PEDIR_IDEAS = 4;
 
-function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: KeyMode }) {
+function Lienzo({
+  tonic,
+  mode,
+  pie,
+}: {
+  readonly tonic: PitchClass;
+  readonly mode: KeyMode;
+  readonly pie: ReactNode;
+}) {
   const bpm = useSessionStore((state) => state.bpm);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
   const scaleId = useSessionStore(selectEscala);
@@ -181,6 +195,7 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
    * arregla. Y con una nota elegida, le cambia la duración.
    */
   const [figura, setFigura] = useState<number>(1);
+  const [pedido, setPedido] = useState(false);
 
   const listaRef = useRef<HTMLDivElement | null>(null);
   const { anchoRef, porPulso } = usePorPulso(arrangement, beatsPerBar);
@@ -356,6 +371,24 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
   const destinoDeSugerencia = sugerencias.soltando?.destino ?? null;
 
   // Los compases de la canción entera, por si toca el empujón a Ideas.
+  /**
+   * **«Qué poner ahora» se abre al pedirlo** (adr/0202).
+   *
+   * Era una columna fija a la derecha, y con ella la hoja se quedaba en dos
+   * tercios del ancho para enseñar seis sugerencias que solo se miran al añadir
+   * un acorde. Ahora sale cuando hace falta: con la canción en blanco —lo único
+   * que hay que hacer es pulsar un acorde de ahí—, al pedir el siguiente acorde y
+   * mientras hay algo elegido, que es cuando «Lo elegido» tiene algo que decir.
+   * Se cierra soltando lo elegido.
+   */
+  const conPanel =
+    arrangement.parts.length === 0 || pedido || selectedBlockId !== null || selectedNoteId !== null;
+  const cerrarElPanel = () => {
+    setPedido(false);
+    soltarTodo();
+  };
+  const porRevisar = cola.length + propuestas.length;
+
   const compases =
     arrangement.parts.reduce(
       (suma, part) => suma + part.blocks.reduce((pulsos, block) => pulsos + block.beats, 0),
@@ -371,19 +404,6 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
     // (`min-h-48`) y lo que no cabe se alcanza desplazando esta caja; con alto
     // de sobra no hay nada que desplazar y no cambia nada.
     <div className="flex min-h-0 grow flex-col overflow-y-auto">
-      <BarraDelLienzo
-        player={player}
-        punteo={punteo}
-        onPunteo={setPunteo}
-        onlyScale={onlyScale}
-        onOnlyScale={setOnlyScale}
-        figura={figura}
-        onFigura={elegirFigura}
-        onAnadirParte={anadirParte}
-        onAviso={setAviso}
-        onTraido={setActivePartId}
-      />
-
       {/*
         La caja de fuera va siempre, aunque no haya nada que contar: un lector
         anuncia lo que **entra** en una región que ya estaba, y no siempre una
@@ -496,7 +516,24 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
             sitio por llenar y no una parte más.
           */}
           {arrangement.parts.length > 0 && (
-            <div className="p-3">
+            <div className="flex flex-col gap-2 p-3">
+              {/* **El siguiente acorde se pide aquí, donde acaba la canción**: abre
+                  «Qué poner ahora» con lo que puede venir después. Y si hay
+                  acordes en duda o propuestas de la teoría, lo dice, que con el
+                  panel cerrado no se verían. */}
+              {!conPanel && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={() => setPedido(true)} tamano="compacto">
+                    <span aria-hidden="true">+</span>
+                    Siguiente acorde
+                  </Button>
+                  {porRevisar > 0 && (
+                    <Chip onClick={() => setPedido(true)} tone="quiet" tamano="compacto">
+                      {porRevisar === 1 ? '1 cosa por revisar' : `${porRevisar} cosas por revisar`}
+                    </Chip>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={anadirParte}
@@ -539,10 +576,19 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
         <section
           aria-label="Qué poner ahora"
           data-tour="componer-que-poner"
-          className={`border-border shrink-0 p-3 lg:w-72 lg:overflow-y-auto lg:border-t-0 lg:border-b-0 lg:border-l ${
+          hidden={!conPanel}
+          className={`border-border bg-surface shrink-0 p-3 lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-b-0 lg:border-l ${
             arrangement.parts.length === 0 ? 'border-b max-lg:order-first' : 'border-t'
           }`}
         >
+          {/* Con la canción en blanco no se cierra: es lo único que hay que usar. */}
+          {arrangement.parts.length > 0 && (
+            <div className="mb-2 flex justify-end">
+              <Chip onClick={cerrarElPanel} tone="quiet" tamano="compacto">
+                Cerrar
+              </Chip>
+            </div>
+          )}
           {/* Lo elegido va arriba del todo: cuando hay algo elegido, lo que se
               quiere hacer es con eso. */}
           <LoElegido
@@ -610,6 +656,21 @@ function Lienzo({ tonic, mode }: { readonly tonic: PitchClass; readonly mode: Ke
           )}
         </section>
       </div>
+
+      {/* El transporte, al pie: la hoja va arriba y entera (adr/0202). */}
+      <BarraDelLienzo
+        player={player}
+        punteo={punteo}
+        onPunteo={setPunteo}
+        onlyScale={onlyScale}
+        onOnlyScale={setOnlyScale}
+        figura={figura}
+        onFigura={elegirFigura}
+        onAnadirParte={anadirParte}
+        onAviso={setAviso}
+        onTraido={setActivePartId}
+        pie={pie}
+      />
 
       {sugerencias.soltando !== null && (
         <FantasmaDeSugerencia

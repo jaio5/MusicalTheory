@@ -21,8 +21,8 @@ export const VISTAS_DE_LA_HOJA = [
 ] as const;
 export type VistaDeLaHoja = (typeof VISTAS_DE_LA_HOJA)[number];
 
-/** La de partida: con las dos, para que quien no sabe cuál quiere vea que hay dos. */
-export const VISTA_DE_PARTIDA: VistaDeLaHoja = 'partitura-tab';
+/** La de partida: la tab sola, que es la que lee un guitarrista sin aprender nada antes (adr/0202). */
+export const VISTA_DE_PARTIDA: VistaDeLaHoja = 'tab';
 
 export const CLAVE_VISTA_DE_LA_HOJA = 'caos-ordenado:vista-de-la-hoja';
 

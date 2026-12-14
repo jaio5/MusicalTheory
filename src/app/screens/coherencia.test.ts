@@ -267,6 +267,16 @@ describe('Los desplegables', () => {
       // El capo, en la misma barra y por lo mismo que la banda (adr/0065,
       // adr/0171).
       'src/features/arrange/MandoDelCapo.tsx',
+      // «Hoja», en el transporte del lienzo: la misma fila que se desplaza de
+      // lado en un teléfono, y dentro van la banda y el capo (adr/0202).
+      'src/features/arrange/BarraDelLienzo.tsx',
+      // La píldora del reto, en la barra de componer: su detalle es más ancho
+      // que ella y la barra lo recortaría (adr/0195, adr/0202).
+      'src/features/learn/RetoDeAhora.tsx',
+      // El menú de pantallas, que en componer sustituye a la navegación: sale
+      // de un botón de 44 px en la barra de arriba, como la lista de micrófonos
+      // (adr/0202).
+      'src/app/AppShell.tsx',
     ]);
     const fuera = FICHEROS.filter(({ codigo }) => /\bpopover=/.test(codigo))
       .map(({ ruta }) => ruta)

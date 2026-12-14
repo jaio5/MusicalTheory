@@ -1,5 +1,7 @@
 'use client';
 
+import { useId, type ReactNode } from 'react';
+
 import {
   NOTE_LENGTHS,
   PAPELES_DE_TOMA,
@@ -18,6 +20,8 @@ import {
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
+import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
+import { IconoParar, IconoSonar } from '@ui/icons';
 import { Segmentado } from '@ui/Segmentado';
 import { useTraerALaVista } from '@ui/use-traer-a-la-vista';
 
@@ -36,7 +40,13 @@ import type { ArrangementPlayback } from './use-arrangement-player';
  * atención que pediría un rótulo por grupo.
  */
 function Separador() {
-  return <span aria-hidden="true" data-separador className="bg-border mx-1 w-px self-stretch" />;
+  return (
+    <span
+      aria-hidden="true"
+      data-separador
+      className="bg-border mx-1 w-px self-stretch max-sm:hidden"
+    />
+  );
 }
 
 export interface BarraDelLienzoProps {
@@ -52,6 +62,8 @@ export interface BarraDelLienzoProps {
   readonly onAviso: (aviso: string | null) => void;
   /** Lo traído de una toma ha caído en esa parte. */
   readonly onTraido: (partId: string) => void;
+  /** Lo que la pantalla pone a la derecha del transporte: el tempo y «Tocar». */
+  readonly pie?: ReactNode;
 }
 
 /**
@@ -84,7 +96,9 @@ export function BarraDelLienzo({
   onAnadirParte,
   onAviso,
   onTraido,
+  pie,
 }: BarraDelLienzoProps) {
+  const idHoja = useId();
   const pulsos = useArrangementStore((state) => arrangementBeats(state.arrangement));
   const hayAlgo = useArrangementStore((state) => state.arrangement.parts.length > 0);
   const conFiguras = punteo !== 'oculto' && punteo !== 'tab' && hayAlgo;
@@ -167,188 +181,222 @@ export function BarraDelLienzo({
     onAviso(aviso);
   }
 
+  const hayQueTraer = listening === 'listening' || hayGrabado;
   return (
     /*
-      En pantalla ancha se envuelve; en estrecha **se desplaza a lo largo**.
+      **El transporte: una fila al pie de la hoja, y lo demás recogido**
+      (adr/0202).
 
-      Envolviéndose siempre, esta barra crecía hacia abajo, y el hueco del lienzo
-      en un teléfono son doscientos y pico píxeles: con las figuras dentro, la
-      barra medía 235 en una caja de 203 y la última fila se metía debajo del
-      cajón de herramientas. Al no envolverse mide una fila y siempre cabe, y lo
-      que no entra se alcanza arrastrando. `shrink-0` para que la fila no ceda su
-      altura.
+      Esta barra iba arriba con todo a la vista —exportar, la banda, el capo, las
+      cinco vistas, las figuras—, y con la del reto y la de los espacios eran
+      seis franjas antes de la primera nota. Ahora lleva lo que se usa mientras se
+      escribe: oír la canción, deshacer y, a la derecha, lo que le ponga la
+      pantalla (el tempo y «Tocar»). Lo que se toca una vez por canción vive en
+      «Hoja», un `popover` como los de la banda y el capo, que van dentro.
+
+      En estrecho **lo de la izquierda se desplaza a lo largo** en vez de
+      envolverse: una fila que crece hacia arriba le quita compases a la hoja.
+      Lo de la pantalla —el tempo y «Tocar»— queda fuera de ese desplazamiento,
+      siempre a la vista: es la acción principal y no puede quedar tras un gesto.
     */
     <div
-      onFocus={traerALaVista}
-      className="border-border hay-mas-al-lado flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 py-2 sm:flex-wrap sm:overflow-x-visible [&>*]:shrink-0 sm:[&>*]:shrink"
+      data-transporte
+      className="border-border bg-surface flex shrink-0 items-center gap-2 border-t px-3 py-2 max-sm:gap-1 max-sm:px-2"
     >
-      {/* **Oír, llevarse y medir la canción, solo cuando hay canción.** Con el
-          lienzo en blanco eran tres cosas sin nada que hacer —«Escuchar», «MIDI»
-          y «sin nada todavía»— delante de lo único que sí se hace, que es poner
-          el primer acorde (adr/0142). Esconderlas no choca con «un botón no nace
-          apagado» (`docs/ESTILO.md`): lo que no se ve no promete nada. */}
-      {pulsos > 0 && (
-        <>
-          <Button onClick={() => player.toggle(null)} className="px-4 py-1.5 text-sm">
-            {player.playing && player.playingPartId === null ? 'Parar' : 'Escuchar la canción'}
-          </Button>
+      <div
+        onFocus={traerALaVista}
+        className="hay-mas-al-lado flex min-w-0 grow items-center gap-2 overflow-x-auto max-sm:gap-1 [&>*]:shrink-0"
+      >
+        <Button variant="quiet" popoverTarget={idHoja} tamano="compacto" className="max-sm:px-3">
+          Hoja
+        </Button>
+        <div
+          id={idHoja}
+          popover="auto"
+          // Lleva velo y parece modal: si el tabulador se sale, se cierra.
+          onBlur={cerrarAlSalirElFoco}
+          role="region"
+          aria-label="La hoja: vista, banda y exportar"
+          className="superficie-alta text-text backdrop:bg-night/50 m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto p-3"
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <h3 className="rotulo">Cómo se ve</h3>
+              <div className="hay-mas-al-lado flex overflow-x-auto">
+                <Segmentado
+                  etiqueta="Cómo llevar el punteo"
+                  opciones={PUNTEOS.map((candidato) => ({
+                    valor: candidato.id,
+                    texto: candidato.name,
+                  }))}
+                  valor={punteo}
+                  onCambiar={onPunteo}
+                />
+              </div>
+              {/* Solo en bloques: en una partitura no hay notas que esconder. */}
+              {punteo === 'bloques' && (
+                <Chip
+                  onClick={() => onOnlyScale(!onlyScale)}
+                  pressed={onlyScale}
+                  tone="quiet"
+                  tamano="compacto"
+                  title="Solo las notas de la escala que tienes puesta"
+                  className="self-start"
+                >
+                  Solo la escala
+                </Chip>
+              )}
+            </div>
 
-          {/* **Lo que saca la canción de aquí**, al lado de «escuchar» porque las
-              dos hacen lo mismo con la canción entera: una para oírla y otra
-              para llevársela a un secuenciador. */}
-          <Button
-            variant="quiet"
-            onClick={() => descargarLaCancion()}
-            title="Guardar la canción como fichero MIDI"
-            className="px-3 py-1.5 text-sm"
-          >
-            MIDI
-          </Button>
+            <div className="flex flex-col gap-2">
+              <h3 className="rotulo">La canción</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <Chip onClick={onAnadirParte} tone="quiet" tamano="compacto">
+                  + Parte
+                </Chip>
+                {pulsos > 0 && <MandoDeLaBanda />}
+                {pulsos > 0 && <MandoDelCapo />}
+              </div>
+            </div>
 
-          {/* **La partitura y la tab, para otro programa** (adr/0197): lo que se
-              ve en la hoja, en MusicXML, que abren MuseScore y Guitar Pro. El
-              MIDI lleva lo que suena; esto, lo que se lee. Con solo acordes
-              también: sale con sus cifrados. */}
-          <Button
-            variant="quiet"
-            onClick={() => descargarLaPartitura()}
-            title="Guardar la partitura y la tab como MusicXML, para MuseScore o Guitar Pro"
-            className="px-3 py-1.5 text-sm"
-          >
-            MusicXML
-          </Button>
-
-          {/* **La tablatura, al lado del MIDI**: las dos se llevan la canción a
-              otro sitio, una al secuenciador y otra al atril. En texto, la de
-              toda la vida, para pegarla donde sea. Solo con punteo, que es lo
-              único que lleva tab. Se llama «Tab en texto» y no «Tab» porque
-              «Tab» es una de las vistas de la hoja, en esta misma barra
+            {/* **Lo que saca la canción de aquí, solo cuando hay canción**
+              (adr/0142): el MIDI lleva lo que suena; el MusicXML, lo que se lee
+              (adr/0197); y la tab en texto, solo con punteo, que es lo único que
+              lleva tab. Se llama «Tab en texto» porque «Tab» es una de las vistas
               (adr/0193). */}
-          {conPunteo && (
-            <Button
-              variant="quiet"
-              onClick={() => descargarLaTab()}
-              title="Guardar la tablatura del punteo como texto"
-              className="px-3 py-1.5 text-sm"
-            >
-              Tab en texto
-            </Button>
-          )}
+            {pulsos > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3 className="rotulo">Llevársela</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="quiet"
+                    tamano="compacto"
+                    onClick={() => descargarLaCancion()}
+                    title="Guardar la canción como fichero MIDI"
+                  >
+                    MIDI
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    tamano="compacto"
+                    onClick={() => descargarLaPartitura()}
+                    title="Guardar la partitura y la tab como MusicXML, para MuseScore o Guitar Pro"
+                  >
+                    MusicXML
+                  </Button>
+                  {conPunteo && (
+                    <Button
+                      variant="quiet"
+                      tamano="compacto"
+                      onClick={() => descargarLaTab()}
+                      title="Guardar la tablatura del punteo como texto"
+                    >
+                      Tab en texto
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
-          {/* **La banda, al lado de escuchar**: es lo que cambia lo que se oye
-              (adr/0170). */}
-          <MandoDeLaBanda />
+            {/* **Lo tocado con el micro abierto, que se trae a la hoja.** Solo sale
+              cuando hay micro o hay algo grabado: sin eso no promete nada. */}
+            {hayQueTraer && (
+              <div className="flex flex-col gap-2">
+                <h3 className="rotulo">Lo que tocas</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  {listening === 'listening' && (
+                    <Chip
+                      onClick={apuntar}
+                      pressed={capturing}
+                      tone="quiet"
+                      tamano="compacto"
+                      title="Apunta los acordes que vayas tocando"
+                    >
+                      {capturing ? 'Parar de apuntar' : 'Apuntar lo que toco'}
+                    </Chip>
+                  )}
+                  {hayGrabado &&
+                    PAPELES_QUE_ESCRIBEN.map((papel) => (
+                      <Chip
+                        key={papel}
+                        onClick={() => traerGrabado(papel)}
+                        tone="quiet"
+                        tamano="compacto"
+                        title={PAPELES_DE_TOMA[papel].what}
+                      >
+                        Traer {PAPELES_DE_TOMA[papel].name.toLowerCase()}
+                      </Chip>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
 
-          {/* El capo, al lado de la banda: los dos son de la canción y se
-              ajustan mirando el resultado. **Siempre que haya canción**, y no
-              solo con punteo: el capo cuenta también las formas de los acordes
-              desde él, así que quien solo escribe acordes lo necesita igual. */}
-          <MandoDelCapo />
-
-          {/* La monoespaciada, porque es un dato que se compara (adr/0024). */}
-          <span className="text-text-muted font-mono text-xs">
-            {barsLabel(pulsos, beatsPerBar)}
-          </span>
-        </>
-      )}
-
-      {/* Sin envolver en estrecho, por lo mismo que la barra; **a la izquierda,
-          no con `ml-auto`**, o la segunda fila salía pegada al otro borde; y
-          **desde `sm`, sin caja** (`contents`), para que las filas se llenen de
-          corrido y «Deshacer» no se quede solo en la tercera. */}
-      <span className="flex gap-1 sm:contents">
-        {/* Un segmentado y no tres pastillas sueltas: son tres maneras de ver
-            lo mismo y se excluyen. */}
-        <Segmentado
-          etiqueta="Cómo llevar el punteo"
-          opciones={PUNTEOS.map((candidato) => ({ valor: candidato.id, texto: candidato.name }))}
-          valor={punteo}
-          onCambiar={onPunteo}
-        />
-        <Separador />
-
-        {/* Apuntar solo tiene sentido con el micro abierto: sin él no llega un
-            acorde y el botón sería una promesa que no se cumple. */}
-        {listening === 'listening' && (
-          <Chip
-            onClick={apuntar}
-            pressed={capturing}
-            tone="quiet"
-            tamano="compacto"
-            title="Apunta los acordes que vayas tocando"
-          >
-            {capturing ? 'Parar de apuntar' : 'Apuntar lo que toco'}
-          </Chip>
-        )}
-        {hayGrabado &&
-          PAPELES_QUE_ESCRIBEN.map((papel) => (
-            <Chip
-              key={papel}
-              onClick={() => traerGrabado(papel)}
-              tone="quiet"
-              tamano="compacto"
-              title={PAPELES_DE_TOMA[papel].what}
-            >
-              Traer {PAPELES_DE_TOMA[papel].name.toLowerCase()}
-            </Chip>
-          ))}
-        <Chip onClick={onAnadirParte} tone="quiet" tamano="compacto">
-          + Parte
-        </Chip>
-
-        {punteo === 'bloques' && (
-          <Chip
-            onClick={() => onOnlyScale(!onlyScale)}
-            pressed={onlyScale}
-            tone="quiet"
-            tamano="compacto"
-            title="Solo las notas de la escala que tienes puesta"
-          >
-            Solo la escala
-          </Chip>
-        )}
-
-        {/* Las figuras que el modelo sabe escribir, que son siete, y no se
-            enseñan hasta que hay canción: sin partes no hay nota que medir. Ni
-            en la tab sola, donde no se escribe a mano (adr/0193). */}
-        {conFiguras && <Separador />}
-        {conFiguras && (
-          <span
-            role="group"
-            aria-label="Duración de la nota"
-            className="border-border flex items-center gap-1 rounded-md border px-1"
-          >
-            {NOTE_LENGTHS.map((length) => (
-              <button
-                key={length}
-                type="button"
-                onClick={() => onFigura(length)}
-                aria-pressed={figura === length}
-                aria-label={nombreDeFigura(length)}
-                title={nombreDeFigura(length)}
-                // **Cuarenta y cuatro de ancho, no treinta**: en una fila de
-                // siete pegadas, estrechas es justo la forma de pulsar la de al
-                // lado. Lo canta la sonda de componer, que mide el rectángulo.
-                className={`focus-visible:outline-brass-bright min-h-tap min-w-tap cursor-pointer rounded-md px-1 focus-visible:outline-2 ${
-                  figura === length ? 'text-brass-bright' : 'text-text-muted hover:text-text'
-                }`}
-              >
-                <Figura length={length} />
-              </button>
-            ))}
-          </span>
-        )}
-
-        {/* Con canción, o con algo que deshacer aunque ya no quede nada: borrar
-            la última parte deja la canción vacía, y es justo cuando más falta
-            hace volver atrás. */}
-        {(hayAlgo || puedeDeshacer) && <Separador />}
         {(hayAlgo || puedeDeshacer) && (
           <Chip onClick={deshacer} tone="quiet" disabled={!puedeDeshacer} tamano="compacto">
             Deshacer
           </Chip>
         )}
-      </span>
+
+        {/* **Oír y medir la canción, solo cuando hay canción** (adr/0142): con el
+          lienzo en blanco no hay nada que escuchar, y lo que no se ve no promete
+          nada. */}
+        {pulsos > 0 && (
+          <>
+            <Separador />
+            <Button
+              onClick={() => player.toggle(null)}
+              tamano="compacto"
+              aria-label={
+                player.playing && player.playingPartId === null ? 'Parar' : 'Escuchar la canción'
+              }
+            >
+              {player.playing && player.playingPartId === null ? <IconoParar /> : <IconoSonar />}
+              <span className="max-sm:sr-only">
+                {player.playing && player.playingPartId === null ? 'Parar' : 'Escuchar'}
+              </span>
+            </Button>
+            <span className="text-text-muted font-mono text-xs max-sm:hidden">
+              {barsLabel(pulsos, beatsPerBar)}
+            </span>
+          </>
+        )}
+
+        {/* **Las figuras, solo donde hay pentagrama**: en la tab y en los bloques
+          la duración se pone de otra manera, y siete botones más eran media
+          barra para quien no los usa. */}
+        {conFiguras && (
+          <>
+            <Separador />
+            <span
+              role="group"
+              aria-label="Duración de la nota"
+              className="border-border flex items-center gap-1 rounded-md border px-1"
+            >
+              {NOTE_LENGTHS.map((length) => (
+                <button
+                  key={length}
+                  type="button"
+                  onClick={() => onFigura(length)}
+                  aria-pressed={figura === length}
+                  aria-label={nombreDeFigura(length)}
+                  title={nombreDeFigura(length)}
+                  className={`focus-visible:outline-brass-bright min-h-tap min-w-tap cursor-pointer rounded-md px-1 focus-visible:outline-2 ${
+                    figura === length ? 'text-brass-bright' : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  <Figura length={length} />
+                </button>
+              ))}
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* Lo que pone la pantalla: el tempo y «Tocar». Va a la derecha, que es
+          donde cae el pulgar. */}
+      {pie !== undefined && <span className="flex shrink-0 items-center gap-2">{pie}</span>}
     </div>
   );
 }
