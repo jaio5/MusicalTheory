@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { COURSES, findUnit, type PracticaUnit, type QuePractica } from '../curriculum';
 import { CELDAS, golpesDe } from '../ear';
 
+import { lessonNotes } from '../lessons';
+
 import { leccionesDeLaUnidad } from './generar';
 import {
   gradosDelNivel,
@@ -193,7 +195,7 @@ describe('las lecciones de cada práctica', () => {
   it.each(PRACTICAS.map((unit) => [unit.id, unit] as const))(
     '%s: tres lecciones de su tipo, sin origen y con ids únicos',
     (_, unit) => {
-      const lecciones = leccionesDeLaUnidad(unit, 0, 'major');
+      const lecciones = leccionesDeLaUnidad(unit, 0, 'major', lessonNotes);
       for (const leccion of lecciones) {
         const pasos = leccion.pasos.filter((paso) => paso.clase === 'ejercicio');
         expect(pasos.length, leccion.momento).toBeGreaterThan(0);
@@ -212,7 +214,9 @@ describe('las lecciones de cada práctica', () => {
 
   it('no dependen de la tonalidad de quien estudia: la pone el curso', () => {
     for (const unit of PRACTICAS) {
-      expect(leccionesDeLaUnidad(unit, 7, 'minor')).toEqual(leccionesDeLaUnidad(unit, 0, 'major'));
+      expect(leccionesDeLaUnidad(unit, 7, 'minor', lessonNotes)).toEqual(
+        leccionesDeLaUnidad(unit, 0, 'major', lessonNotes),
+      );
     }
   });
 
@@ -292,6 +296,6 @@ describe('una práctica fuera de los cursos de Lenguaje', () => {
       asignatura: 'lenguaje',
       destreza: 'entonacion',
     };
-    expect(() => leccionesDeLaUnidad(fuera, 0, 'major')).toThrow(/sin nivel práctico/);
+    expect(() => leccionesDeLaUnidad(fuera, 0, 'major', lessonNotes)).toThrow(/sin nivel práctico/);
   });
 });

@@ -15,8 +15,13 @@
 import { barajada, semillaDe } from './baraja';
 import { COURSES, findUnit, type Unit } from './curriculum';
 import { earExercises } from './ear';
-import { deLaPregunta, escuchar, queDeLaUnidad, tocarUnTramo } from './ejercicios/derivar';
-import { NOTAS_POR_TRAMO } from './ejercicios/generar';
+import {
+  deLaPregunta,
+  escuchar,
+  NOTAS_POR_TRAMO,
+  queDeLaUnidad,
+  tocarUnTramo,
+} from './ejercicios/derivar';
 import type { PasoDeEjercicio } from './ejercicios/tipos';
 import type { KeyMode } from './keys';
 import { lessonNotes } from './lessons';

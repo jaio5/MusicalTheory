@@ -67,12 +67,18 @@ const RUTAS = [
 const RESUMEN = 'El acorde más importante de la armonía tonal';
 const CONTENIDO = 'Quintas y octavas paralelas';
 
+// Una pregunta de la forma sonata, del Profesional. La unidad pide solo el fichero
+// de su lección (`core/music/lecciones/a-pedir.ts`, adr/0199): si la de los grados
+// se la trae, ha vuelto el temario entero.
+const OTRA_LECCION = '¿Qué hace el puente, o transición, en la exposición?';
+
 const NO_DEBERIA_VIAJAR = {
   '/afinar': ['Añadir otra parte', 'Pídeme una idea', RESUMEN, CONTENIDO],
   '/planes': ['Añadir otra parte', RESUMEN, CONTENIDO],
   '/registro': ['Añadir otra parte', RESUMEN, CONTENIDO],
   '/cuenta': ['Añadir otra parte', RESUMEN, CONTENIDO],
   '/aprender': [CONTENIDO],
+  '/aprender/e1-grados': [OTRA_LECCION],
   '/aprender/repaso': [RESUMEN, CONTENIDO],
   '/aprender/practica': [RESUMEN, CONTENIDO],
   '/aprender/simulacro': [RESUMEN, CONTENIDO],

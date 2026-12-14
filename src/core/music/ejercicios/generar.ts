@@ -19,7 +19,7 @@ import type { Unit, UnitKind } from '../curriculum';
 import { UNIT_ORDER, findUnit } from '../curriculum';
 import { earExercises } from '../ear';
 import type { KeyMode } from '../keys';
-import { lessonNotes } from '../lessons';
+import type { LessonId, LessonNotes } from '../lessons';
 import type { PitchClass } from '../notes';
 import { presentacionDe } from '../presentaciones';
 
@@ -30,6 +30,7 @@ import {
   emparejarDeLaLeccion,
   escuchar,
   marcarEnElMastil,
+  NOTAS_POR_TRAMO,
   notasDelEjercicio,
   ordenarLaEscala,
   queDeLaUnidad,
@@ -39,9 +40,6 @@ import {
 import { NIVELES_PRACTICOS, pasosDeLaPractica } from './practica-del-curso';
 import { practicosDeLaUnidad } from './practicos';
 import { MOMENTOS, type Leccion, type Paso, type PasoDeEjercicio, type Tarjeta } from './tipos';
-
-/** Cuántas notas tiene un tramo de tocar: lo que se lee de una vez en el mástil. */
-export const NOTAS_POR_TRAMO = 4;
 
 /** Lo que se oye o se toca en Úsalo como mucho: tres pasos, que es un minuto. */
 const PASOS_DE_USALO = 3;
@@ -136,13 +134,27 @@ function tramos(unit: Unit & { readonly kind: 'play' }, tonic: PitchClass, mode:
   return out;
 }
 
+/**
+ * Quien escribe la lección de teoría de una unidad en una tonalidad.
+ *
+ * Llega de fuera y no se importa aquí: el repaso y los tests pasan `lessonNotes`,
+ * que tiene todo el temario a mano, y la pantalla de la unidad pasa solo la suya,
+ * que ha pedido aparte (`lecciones/a-pedir.ts`, adr/0199). Importarla aquí era
+ * llevarse el temario entero a la unidad.
+ */
+export type EscribirLeccion = (id: LessonId, tonic: PitchClass, mode: KeyMode) => LessonNotes;
+
 /** Una unidad de teoría: la lección escrita, partida en dos, y su práctica. */
 function deTeoria(
   unit: Unit & { readonly kind: 'theory' },
   tonic: PitchClass,
   mode: KeyMode,
+  escribir: EscribirLeccion | null,
 ): readonly Paso[][] {
-  const { points, exercises } = lessonNotes(unit.lesson, tonic, mode);
+  if (escribir === null) {
+    throw new Error(`La unidad «${unit.id}» es de teoría y su lección no ha llegado`);
+  }
+  const { points, exercises } = escribir(unit.lesson, tonic, mode);
   const preguntas = exercises.map((pregunta, index) =>
     deLaPregunta({ unitId: unit.id, index }, pregunta),
   );
@@ -263,15 +275,19 @@ function dePractica(unit: Unit & { readonly kind: 'practica' }): readonly Paso[]
  *
  * Ninguna sale vacía con el temario de hoy, y lo vigila su prueba: una unidad
  * nueva que no diera para tres lecciones se ve allí, no en la pantalla.
+ *
+ * `escribir` solo se llama con una unidad de teoría, y solo con su lección: las
+ * demás pueden recibir `null`, y una de teoría sin ella es un error.
  */
 export function leccionesDeLaUnidad(
   unit: Unit,
   tonic: PitchClass,
   mode: KeyMode,
+  escribir: EscribirLeccion | null,
 ): readonly [Leccion, Leccion, Leccion] {
   const partes =
     unit.kind === 'theory'
-      ? deTeoria(unit, tonic, mode)
+      ? deTeoria(unit, tonic, mode, escribir)
       : unit.kind === 'ear'
         ? deOidoEntera(unit, tonic, mode)
         : unit.kind === 'practica'

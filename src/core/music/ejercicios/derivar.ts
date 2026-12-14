@@ -34,6 +34,15 @@ import type {
   VerdaderoOFalso,
 } from './tipos';
 
+/**
+ * Cuántas notas tiene un tramo de tocar: lo que se lee de una vez en el mástil.
+ *
+ * Vive aquí y no en `generar.ts` porque la práctica del día también parte en
+ * tramos, y pedirlo de allí le llevaba al repaso y a la práctica las
+ * presentaciones de todas las unidades, que solo usa `generar.ts`.
+ */
+export const NOTAS_POR_TRAMO = 4;
+
 /** Un paso con su id, que es único en la lección porque lleva tipo y origen. */
 function paso(origen: Origen | null, ejercicio: Ejercicio, clave: string): PasoDeEjercicio {
   const de = origen === null ? clave : `${origen.unitId}-${origen.index}`;

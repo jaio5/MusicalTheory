@@ -6,6 +6,7 @@ import {
   earExercises,
   findUnit,
   leccionesDeLaUnidad,
+  lessonNotes,
   leerDeprisa,
   leerElRitmo,
   type Ejercicio,
@@ -219,7 +220,7 @@ describe('lo que la lección necesita de cada ejercicio', () => {
   // Que las lecciones de verdad dan títulos que se leen: ninguno vacío.
   it('todos los pasos de una unidad tienen título', () => {
     const unidad = findUnit('e1-notas')!.unit;
-    for (const leccion of leccionesDeLaUnidad(unidad, 0, 'major')) {
+    for (const leccion of leccionesDeLaUnidad(unidad, 0, 'major', lessonNotes)) {
       for (const paso of leccion.pasos) {
         expect(tituloDelPaso(paso).length).toBeGreaterThan(3);
       }
