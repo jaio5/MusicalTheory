@@ -1,21 +1,22 @@
 /**
  * Tokens de diseño: la única fuente de verdad de la paleta y la tipografía.
  *
- * **La paleta sale de la sala de la portada**: un local de ensayo de noche, con
- * paredes de espuma color tinta, una bombilla desnuda, herrajes de latón, una
- * válvula verde encendida y una alfombra granate
- * ([adr/0070](../../docs/adr/0070-la-sala-encendida.md)). Es la misma sala que
- * pinta `arte/portada/build.py` y el mismo muñeco de `arte/mascota/build.py`, y
- * por eso **todo lo que hay en pantalla se puede pintar con estos dieciséis
- * colores**: si algo pide uno que no está aquí, el que está mal es ese algo.
+ * **La paleta es «Recreo»**: fondos fríos —hielo azulado de día, tinta azul de
+ * noche— y un solo acento, azul cobalto
+ * ([adr/0201](../../docs/adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md)).
+ * Sustituye a la de la sala de la portada
+ * ([adr/0070](../../docs/adr/0070-la-sala-encendida.md)), que sigue en el arte de
+ * píxel con su paleta aparte (`paleta-de-la-sala.ts`). **Todo lo que hay en
+ * pantalla se puede pintar con estos dieciséis colores**: si algo pide uno que no
+ * está aquí, el que está mal es ese algo.
  *
- * **Dos temas, y el oscuro es el de casa.** De noche, la sala con la bombilla; de
- * día, la misma sala con la luz de la ventana. Comparten el tono de la pared
- * —un azul tinta, no un gris neutro— y el acento, así que se reconocen como el
- * mismo sitio ([adr/0027](../../docs/adr/0027-grafito-y-ambar.md) puso las bases).
+ * **Dos temas, y el oscuro es el de casa.** Comparten el frío del fondo y el
+ * acento, así que se reconocen como el mismo sitio. Los comentarios de más abajo
+ * que hablan de la sala, el latón o la bombilla cuentan de dónde viene cada
+ * nombre; el color que llevan hoy es el de este fichero.
  *
- * **Los nombres vienen de un amplificador**, y **lo que nombran no es un color
- * sino un papel**: `brass` es «el acento», `oxblood` «lo que va mal» y además el
+ * **Los nombres vienen de un amplificador y de aquella sala**, y **lo que nombran
+ * no es un color sino un papel**: `brass` es «el acento» —hoy azul—, `oxblood` «lo que va mal» y además el
  * granate de la alfombra, y `tube` «lo que va bien» o «está encendido», valga lo
  * que valga en cada tema. Ningún componente sabe qué tema hay puesto: piden
  * `text-brass-bright` y les sale lo que toque.
@@ -100,18 +101,18 @@ export interface Paleta {
  * temperatura en la pantalla, y por eso se ve sin subirle la saturación.
  */
 export const paletaClara: Paleta = {
-  background: '#EDF0F7',
-  surface: '#F5F7FC',
+  background: '#F1F4FB',
+  surface: '#F8FAFE',
   surfaceRaised: '#FFFFFF',
-  border: '#D5D9E3',
-  borderStrong: '#737A8A',
+  border: '#D5DCEC',
+  borderStrong: '#6B7693',
 
-  text: '#101624',
-  textMuted: '#535B6C',
+  text: '#131A2E',
+  textMuted: '#56607A',
 
-  brass: '#97570D',
-  brassBright: '#7A420A',
-  brassDim: '#E7CDA5',
+  brass: '#2450E8',
+  brassBright: '#1837A8',
+  brassDim: '#C7D4FF',
 
   oxblood: '#B32130',
   oxbloodBright: '#9D1137',
@@ -119,8 +120,8 @@ export const paletaClara: Paleta = {
   tube: '#227C45',
   tubeBright: '#166238',
 
-  night: '#0A0E19',
-  bulb: '#F4F0E7',
+  night: '#0E1324',
+  bulb: '#EEF2FF',
 };
 
 /**
@@ -154,27 +155,27 @@ export const paletaClara: Paleta = {
  * puesto.
  */
 export const paletaOscura: Paleta = {
-  background: '#0A0E19',
-  surface: '#131824',
-  surfaceRaised: '#1E2432',
-  border: '#303747',
-  borderStrong: '#788093',
+  background: '#0E1324',
+  surface: '#171E36',
+  surfaceRaised: '#212A49',
+  border: '#2F3A5E',
+  borderStrong: '#7884A8',
 
-  text: '#F4F0E7',
-  textMuted: '#A6AEC0',
+  text: '#EEF2FF',
+  textMuted: '#A4AECB',
 
-  brass: '#E3A04B',
-  brassBright: '#F4C87E',
-  brassDim: '#533A1E',
+  brass: '#8BA6FF',
+  brassBright: '#B4C6FF',
+  brassDim: '#23305F',
 
   oxblood: '#5E1927',
   oxbloodBright: '#FB9494',
 
-  tube: '#3D7E5D',
+  tube: '#458B67',
   tubeBright: '#85D5AB',
 
-  night: '#0A0E19',
-  bulb: '#F4F0E7',
+  night: '#0E1324',
+  bulb: '#EEF2FF',
 };
 
 /**
@@ -211,9 +212,9 @@ export const VARIABLES_CSS: Readonly<Record<keyof Paleta, string>> = {
  * ([adr/0070](../../docs/adr/0070-la-sala-encendida.md)).
  */
 export const fonts = {
-  /** Archivo ancha: los títulos, la rotulación de un flight case. */
-  display: "var(--fuente-titulos), 'Arial Black', system-ui, sans-serif",
-  /** Atkinson Hyperlegible Next: todo lo que se lee. */
+  /** Fredoka: los títulos y los rótulos, redonda como una ficha de juego. */
+  display: "var(--fuente-titulos), 'Arial Rounded MT Bold', system-ui, sans-serif",
+  /** Nunito: todo lo que se lee. */
   sans: 'var(--fuente-cuerpo), system-ui, -apple-system, sans-serif',
   /** Atkinson Hyperlegible Mono: notas, cents, frecuencias y cifrados. */
   mono: "var(--fuente-cifras), ui-monospace, 'SFMono-Regular', Consolas, monospace",
@@ -271,11 +272,11 @@ export const tap = '2.75rem';
  */
 export const radii = {
   /** Lo que se dibuja pequeño dentro de otra cosa: una tecla de atajo, una nota. Nunca un mando. */
-  sm: '4px',
+  sm: '6px',
   /** Un botón, un campo, un desplegable, una pastilla: **todo mando**. */
-  md: '8px',
+  md: '12px',
   /** Una tarjeta, un panel: lo que lleva `.superficie`. */
-  lg: '14px',
+  lg: '18px',
   /**
    * El de una pieza grande: la escena de la portada.
    *
@@ -284,7 +285,7 @@ export const radii = {
    * eso son dos radios y no un `rounded-2xl` suelto de Tailwind, que sería el
    * primer número de esquina fuera de los tokens.
    */
-  xl: '22px',
+  xl: '26px',
 } as const;
 
 /**

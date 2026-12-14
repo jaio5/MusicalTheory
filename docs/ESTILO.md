@@ -125,11 +125,12 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas don
   etiqueta**: un botón que solo lleva dibujo pide `aria-label`, y si además cabe
   el texto al lado, mejor el texto. Se dibuja lo que se reconoce por la forma
   —grabar, parar, cerrar, descargar, tirar— no lo que hay que descifrar.
-- **Los títulos van en la Archivo ancha** (`.titular`, que es `font-display` con
-  su peso y su apretado), la misma de la portada, y el resto en la Atkinson
-  Hyperlegible. Las tres letras se sirven desde el repositorio
-  (`app/fuentes.ts`): antes eran las del sistema, y en un equipo sin Georgia los
-  títulos salían en lo que hubiera ([adr/0070](adr/0070-la-sala-encendida.md)).
+- **Los títulos van en Fredoka** (`.titular`, que es `font-display` con su peso),
+  la misma de la portada y del botón principal, el resto en Nunito y lo que se
+  alinea en columna en la Atkinson Hyperlegible Mono. Las tres letras se sirven
+  desde el repositorio (`app/fuentes.ts`), para que no dependan del equipo
+  ([adr/0070](adr/0070-la-sala-encendida.md),
+  [adr/0201](adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md)).
 - **Los cifrados de la partitura van en la letra de los títulos** (`font-display`, la
   del ensayo y de «A dónde ir»), a 22 px en pantalla, no en la mono: encima de un
   compás se leen, no se comparan dígito a dígito. El cuerpo es `CIFRADO_PX / escala`
@@ -273,10 +274,12 @@ esquina de la barra si no hay cuentas—, se guarda el claro o el oscuro y manda
 El oscuro sigue siendo el de partida: el del servidor y el de sin JavaScript
 ([adr/0147](adr/0147-el-tema-sigue-al-sistema-y-la-barra-se-queda-con-lo-suyo.md)).
 
-**Los dos son la misma sala con la luz encendida y apagada**: la pared tinta, la
-bombilla y el latón de noche, el hielo teñido del mismo azul y el mismo latón de
-día ([adr/0070](adr/0070-la-sala-encendida.md), sobre
-[adr/0027](adr/0027-grafito-y-ambar.md)). Y de ahí sale la regla que hay que
+**Los dos comparten el frío del fondo y el acento**: tinta azul y cobalto claro de
+noche, hielo azulado y cobalto de día
+([adr/0201](adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md), sobre
+[adr/0070](adr/0070-la-sala-encendida.md)). Los tokens conservan los nombres de la
+sala —`brass` es el acento, y ya no es latón—, y el arte de píxel, sus colores
+(`ui/paleta-de-la-sala.ts`). Y de ahí sale la regla que hay que
 tener delante al colocar una caja: **subir es acercarse a la luz en los dos
 temas** —lo vigila `ui/tokens.test.ts`—. El tema claro iba al revés, con blanco
 puro abajo y grises cada vez más sucios encima, o sea que cuanto más importaba una
@@ -388,13 +391,17 @@ lo caza `coherencia.test.ts`. Para un matiz, la opacidad de un token
   con la letra del fondo encima en cualquier cadena, y latón macizo en un
   `<button>` o un `<Link>`; se libra solo el salto al contenido
   ([adr/0142](./adr/0142-menos-chapa.md)).
-- **Un solo sistema de radios**: `rounded-md` (8 px) para todo mando —un botón, un
-  campo, una pastilla—, `rounded-lg` (14 px) para las tarjetas, y `rounded-full`
+- **El botón tiene canto**: `canto-acento` el principal y `canto` los demás, una
+  sombra dura por debajo que se acorta al pulsar
+  ([adr/0201](adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md)). Lo pone
+  `ui/Button`; nadie lo escribe a mano.
+- **Un solo sistema de radios**: `rounded-md` (12 px) para todo mando —un botón, un
+  campo, una pastilla—, `rounded-lg` (18 px) para las tarjetas, y `rounded-full`
   solo para lo que es un círculo: un botón de icono de `size-tap`, un piloto, el
   avatar. `rounded-sm` es para lo que se dibuja pequeño dentro de otra cosa —una
   tecla de atajo, una nota— y `rounded-xl` para la escena de la portada. **Una
   pastilla redonda con texto no existe**: es un mando o un rótulo, y los dos van a
-  8 px. Lo vigila `coherencia.test.ts`.
+  12 px. Lo vigila `coherencia.test.ts`.
 - **Cuatro profundidades y no más**: el fondo, `.superficie` para lo que se
   consulta, `.superficie-alta` para lo que se mira primero o flota, y `.hueco` para
   lo hundido dentro de una tarjeta —un dial, un pentagrama, la caja donde cae lo que

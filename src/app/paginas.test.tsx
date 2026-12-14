@@ -351,7 +351,7 @@ describe('la portada', () => {
         .find((enlace) => enlace.classList.contains('tarjeta-pulsable'));
       expect(tarjeta, String(nombre)).toHaveAttribute('href', destino);
     }
-    expect(screen.getByRole('link', { name: 'Empezar una canción' })).toHaveClass('filo-luz');
+    expect(screen.getByRole('link', { name: 'Empezar una canción' })).toHaveClass('canto-acento');
     expect(screen.getAllByRole('link', { name: 'Empezar una canción' })).toHaveLength(1);
   });
 });

@@ -1,9 +1,9 @@
-Las tres letras de la aplicación, autoalojadas (docs/adr/0070-la-sala-encendida.md).
+Las tres letras de la aplicación, autoalojadas (docs/adr/0070-la-sala-encendida.md, docs/adr/0201-recreo-la-interfaz-se-lee-como-un-juego.md).
 
-- archivo-ancha.woff2: Archivo, instanciada a 116 % de ancho y pesos 500-800, solo latín.
-  Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
-- atkinson-next.woff2: Atkinson Hyperlegible Next, latín, tal cual.
-  Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)
+- fredoka.woff2: Fredoka, latín, variable de peso, tal cual.
+  Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+- nunito.woff2: Nunito, latín, variable de peso, tal cual.
+  Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 - atkinson-mono.woff2: Atkinson Hyperlegible Mono, latín, tal cual.
   Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono)
 

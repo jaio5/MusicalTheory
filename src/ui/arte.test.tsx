@@ -19,7 +19,7 @@ import {
 } from './arte-pixeles';
 import { DURACION_DE_LA_CELEBRACION, EscenaDeCelebracion } from './EscenaDeCelebracion';
 import { Insignia } from './Insignia';
-import { paletaClara, paletaOscura } from './tokens';
+import { PALETA_DE_LA_SALA } from './paleta-de-la-sala';
 import { Viñeta } from './Vineta';
 
 /*
@@ -87,14 +87,13 @@ describe('hay arte para todo', () => {
 
 /**
  * Las imágenes miden lo que dice el módulo, y **cada píxel es un color de
- * `tokens.ts`**: la paleta cerrada vale también para el arte. El índice 0 de cada
+ * `paleta-de-la-sala.ts`**: el arte tiene su paleta cerrada, que fue la de la
+ * interfaz hasta el adr/0201. El índice 0 de cada
  * paleta es el transparente y no cuenta.
  */
 describe('las imágenes', () => {
   const DE_LOS_TOKENS = new Set(
-    [...Object.values(paletaClara), ...Object.values(paletaOscura)].map((color) =>
-      color.toLowerCase(),
-    ),
+    Object.values(PALETA_DE_LA_SALA).map((color) => color.toLowerCase()),
   );
 
   const MEDIDAS: Array<[string, number, number]> = [

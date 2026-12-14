@@ -18,11 +18,12 @@ el JavaScript de `/aprender`. Las tres hojas pesan unos pocos kilobytes. **La
 mascota sí va en SVG**, con sus variables (`arte/mascota/build.py`): la escena de
 la celebración pinta su sala aquí y pone al muñeco encima.
 
-**Solo con los colores de `src/ui/tokens.ts`**, de los dos temas: la sala de noche
-con la luz de la bombilla, el latón, el verde de la válvula y el granate de la
-alfombra. Ni uno más: si algo pide otro color, lo que está mal es ese algo. La
-paleta de aquí abajo es el espejo de esos valores y `ui/arte.test.tsx` comprueba
-que cada píxel de las tres hojas sale de `tokens.ts`.
+**Solo con los colores de `src/ui/paleta-de-la-sala.ts`**: la sala de noche con la
+luz de la bombilla, el latón, el verde de la válvula y el granate de la alfombra.
+Ni uno más: si algo pide otro color, lo que está mal es ese algo. Eran los de la
+interfaz hasta que esta cambió de aspecto (docs/adr/0201); la sala se quedó con
+los suyos. La paleta de aquí abajo es el espejo de ese módulo y `ui/arte.test.tsx`
+comprueba que cada píxel de las tres hojas sale de él.
 
 Lo que escribe:
 
@@ -48,8 +49,8 @@ MODULO = RAIZ / 'src/ui/arte-pixeles.ts'
 
 # ---------------------------------------------------------------- la paleta
 
-# Cada valor es uno de `src/ui/tokens.ts`; el nombre es el del papel que hace en
-# el dibujo, y al lado, el token del que sale.
+# Cada valor es uno de `src/ui/paleta-de-la-sala.ts`; el nombre es el del papel
+# que hace en el dibujo, y al lado, el token de la interfaz del que salió en su día.
 PALETA: dict[str, str] = {
     # La sala, de la sombra a la luz.
     'noche': '#0A0E19',  # night, background (oscuro)
