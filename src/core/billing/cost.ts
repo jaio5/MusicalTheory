@@ -236,14 +236,17 @@ export function reservaParaPensar(modelId: string | undefined): number {
 }
 
 /**
- * Las dos cosas que pueden llamar al modelo. Cada una cuesta distinto.
+ * Las tres cosas que pueden llamar al modelo. Cada una cuesta distinto.
+ *
+ * `cancion` es preguntarle por tu canción entera (adr/0208): viaja la canción en
+ * símbolos con su tope y tu pregunta, y vuelve un consejo y hasta tres variantes.
  *
  * `salidas` es la capacidad de pedir ideas, y **solo llama al modelo para leer tus
  * directrices** cuando el diccionario no las entiende (adr/0155): una petición de
  * ideas sin texto libre, o con uno que el diccionario lee, no cuesta nada ni gasta
  * cupo.
  */
-export type AiFeature = 'profesor' | 'salidas';
+export type AiFeature = 'profesor' | 'salidas' | 'cancion';
 
 /**
  * El peor caso de tokens de cada petición.
@@ -274,6 +277,14 @@ export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
   // peor alfabeto, y `presupuestoDe` le suma además el texto libre a la cuenta del
   // gasto, que es contarlo dos veces a favor del gasto.
   salidas: { input: 400, output: 16 },
+  // **La canción entera y tu pregunta** (adr/0208). La entrada son los 1.200
+  // tokens del peor caso de la canción (`TOPE_DE_LA_CANCION_EN_TOKENS`, en
+  // `core/music`, que este fichero no puede importar sin hacer un ciclo), el
+  // prompt de sistema, la cabecera y el esquema; lo mide
+  // `app/api/cancion/prompt.test.ts` con la canción más cara que deja pasar el
+  // lector. La salida es un consejo de hasta 500 letras y tres variantes de una
+  // parte con su porqué.
+  cancion: { input: 2200, output: 700 },
 };
 
 /**
@@ -309,6 +320,16 @@ export function presupuestoDe(feature: AiFeature, modelId: string | undefined): 
 export const MAX_QUESTION_LENGTH = 240;
 
 /**
+ * Lo más larga que puede ser la pregunta por tu canción, en caracteres. Lo mismo
+ * que las otras dos y por lo mismo: una o dos frases («el estribillo no levanta»),
+ * no un guion.
+ */
+export const MAX_PREGUNTA_POR_LA_CANCION = 240;
+
+/** Cuántas variantes de una parte pueden volver con el consejo. Como las ideas: tres. */
+export const MAX_VARIANTES = 3;
+
+/**
  * Lo más largas que pueden ser las directrices de una salida, en caracteres.
  *
  * Lo mismo que una pregunta al profesor, y por lo mismo: es una o dos frases
@@ -338,9 +359,12 @@ export const MAX_DIRECTRICES_LENGTH = 240;
 export const TOKENS_POR_CARACTER_LIBRE = 2;
 
 /** Cuánto texto libre deja pasar cada petición, en caracteres. */
-export const TEXTO_LIBRE: Readonly<Record<'profesor' | 'salidas', number>> = {
+export const TEXTO_LIBRE: Readonly<Record<AiFeature, number>> = {
   profesor: MAX_QUESTION_LENGTH,
   salidas: MAX_DIRECTRICES_LENGTH,
+  // Los nombres de las partes, que también son texto libre, ya van contados en el
+  // peor caso dentro del tope de la canción (`tokensDeLaCancion`).
+  cancion: MAX_PREGUNTA_POR_LA_CANCION,
 };
 
 /**
@@ -351,7 +375,7 @@ export const TEXTO_LIBRE: Readonly<Record<'profesor' | 'salidas', number>> = {
  * del castellano es error a favor del gasto, y restarlos ataría este número a la
  * medida de un test.
  */
-export function peorTextoLibreEnTokens(feature: 'profesor' | 'salidas'): number {
+export function peorTextoLibreEnTokens(feature: AiFeature): number {
   return TEXTO_LIBRE[feature] * TOKENS_POR_CARACTER_LIBRE;
 }
 
@@ -399,6 +423,8 @@ export const MAX_MODEL_ATTEMPTS = 2;
 export const LLAMADAS_POR_PETICION: Readonly<Record<AiFeature, number>> = {
   profesor: MAX_MODEL_ATTEMPTS,
   salidas: 1,
+  // Como el profesor: se valida lo que vuelve y, si no vale, se pregunta otra vez.
+  cancion: MAX_MODEL_ATTEMPTS,
 };
 
 /**
@@ -662,7 +688,7 @@ export function dailyAiRequests(planId: PlanId, modelId: string | undefined): nu
 
 /** Las clases de petición que un plan puede hacer: las que su plan abre. */
 function featuresOf(plan: Plan): readonly AiFeature[] {
-  return (['profesor', 'salidas'] as const).filter((feature) =>
+  return (['profesor', 'salidas', 'cancion'] as const).filter((feature) =>
     plan.capabilities.includes(feature),
   );
 }

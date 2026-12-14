@@ -489,6 +489,42 @@ describe('lo que falta para pedir', () => {
   });
 });
 
+describe('preguntar por la canción', () => {
+  beforeEach(() => {
+    enDo();
+    cancion(parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV']));
+  });
+
+  it('con cuenta, correo y red está debajo de pedir ideas, también sin el plan Medio', async () => {
+    const fetchCancion = vi.fn(async () =>
+      contesta({ consejo: 'Prueba a cerrarla.', variantes: [] }),
+    );
+    pintar({ fetchCancion }, { account: { ...MEDIO, plan: 'gratis' } });
+
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+
+    expect(await screen.findByText('Prueba a cerrarla.')).toBeInTheDocument();
+  });
+
+  it('sin cuenta, sin correo confirmado o sin red no se pinta: ya lo dice el sitio del botón', () => {
+    const titulo = { name: 'Pregúntale por tu canción' };
+    const { unmount } = pintar({}, { account: ANONIMA });
+    expect(screen.queryByRole('heading', titulo)).not.toBeInTheDocument();
+    unmount();
+
+    for (const correo of ['por-confirmar', 'sin-envio'] as const) {
+      const otra = pintar({}, { account: { ...MEDIO, correo } });
+      expect(screen.queryByRole('heading', titulo)).not.toBeInTheDocument();
+      otra.unmount();
+    }
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    pintar();
+    expect(screen.queryByRole('heading', titulo)).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+});
+
 describe('cuando pedir no sale', () => {
   beforeEach(() => {
     enDo();

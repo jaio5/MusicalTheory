@@ -43,6 +43,13 @@ export type Capability =
    * diccionario no lo entiende: es lo único que llama al modelo (adr/0155).
    */
   | 'salidas'
+  /**
+   * Preguntarle a la IA por tu canción entera, en «Ideas»: la lee en símbolos y
+   * contesta con un consejo y variantes que el dominio comprueba (adr/0208).
+   * **La tienen los tres planes**: componer con ayuda es a lo que viene la gente,
+   * y lo que la acota es el cupo —cada pregunta por la canción gasta más de una—.
+   */
+  | 'cancion'
   /** El profesor sabe qué unidades llevas hechas antes de contestar. */
   | 'profesor-con-progreso';
 
@@ -130,14 +137,21 @@ export const PLANS: readonly Plan[] = [
     name: 'Gratis',
     claim: 'La guitarra entera, el Grado Elemental y unas preguntas para probar el profesor.',
     monthlyCents: 0,
-    capabilities: ['profesor'],
+    capabilities: ['profesor', 'cancion'],
   }),
   conAnual({
     id: 'basico',
     name: 'Básico',
     claim: 'Los diez cursos, el repaso de lo que fallas y tus canciones guardadas en la cuenta.',
     monthlyCents: 499,
-    capabilities: ['profesor', 'grado-profesional', 'sincronizar', 'repaso', 'canciones'],
+    capabilities: [
+      'profesor',
+      'cancion',
+      'grado-profesional',
+      'sincronizar',
+      'repaso',
+      'canciones',
+    ],
   }),
   conAnual({
     id: 'medio',
@@ -147,6 +161,7 @@ export const PLANS: readonly Plan[] = [
     monthlyCents: 999,
     capabilities: [
       'profesor',
+      'cancion',
       'grado-profesional',
       'sincronizar',
       'repaso',

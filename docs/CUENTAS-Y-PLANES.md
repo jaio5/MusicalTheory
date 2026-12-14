@@ -24,21 +24,23 @@ y cuánto**, no funciones de la guitarra.
 Lo que hay aquí escrito sale de `src/core/billing/plans.ts`. Si los dos no
 coinciden, manda el código y este documento está mal.
 
-|                                            | Sin plan | Básico  | Medio   |
-| ------------------------------------------ | -------- | ------- | ------- |
-| Al mes                                     | 0 €      | 4,99 €  | 9,99 €  |
-| O al año (dos meses gratis)                | —        | 49,90 € | 99,90 € |
-| Preguntar al profesor                      | sí       | sí      | sí      |
-| Grado Elemental (4 cursos)                 | sí       | sí      | sí      |
-| Grado Profesional (6 cursos)               | —        | sí      | sí      |
-| Avance guardado en la cuenta               | —        | sí      | sí      |
-| Repaso de lo que fallaste                  | —        | sí      | sí      |
-| Tu canción en este navegador               | sí       | sí      | sí      |
-| Tus canciones en la cuenta                 | —        | sí      | sí      |
-| Ideas para tu canción                      | —        | —       | sí      |
-| El profesor sabe por dónde vas             | —        | —       | sí      |
-| Preguntas al profesor al mes               | 15       | 96      | 193     |
-| Preguntas que gasta leer tu texto en Ideas | —        | —       | 1       |
+|                                              | Sin plan | Básico  | Medio   |
+| -------------------------------------------- | -------- | ------- | ------- |
+| Al mes                                       | 0 €      | 4,99 €  | 9,99 €  |
+| O al año (dos meses gratis)                  | —        | 49,90 € | 99,90 € |
+| Preguntar al profesor                        | sí       | sí      | sí      |
+| Grado Elemental (4 cursos)                   | sí       | sí      | sí      |
+| Grado Profesional (6 cursos)                 | —        | sí      | sí      |
+| Avance guardado en la cuenta                 | —        | sí      | sí      |
+| Repaso de lo que fallaste                    | —        | sí      | sí      |
+| Tu canción en este navegador                 | sí       | sí      | sí      |
+| Tus canciones en la cuenta                   | —        | sí      | sí      |
+| Preguntarle a la IA por tu canción           | sí       | sí      | sí      |
+| Ideas para tu canción                        | —        | —       | sí      |
+| El profesor sabe por dónde vas               | —        | —       | sí      |
+| Preguntas al profesor al mes                 | 15       | 96      | 193     |
+| Preguntas que gasta leer tu texto en Ideas   | —        | —       | 1       |
+| Preguntas que gasta preguntar por tu canción | 2        | 2       | 2       |
 
 **La canción vive en este navegador, con plan o sin él**
 ([adr/0118](./adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)): el lienzo se
@@ -452,6 +454,8 @@ Con eso, y los precios de la API a 7 de octubre de 2026 (entrada/salida por mill
 | Una pregunta al profesor | 1,27 cts            | 0,64 cts          | 3,18 cts        | 6,64 cts          | 16,60 cts           |
 | Leer tu texto en Ideas   | 0,19 cts            | 0,10 cts          | 0,48 cts        | 2,43 cts          | 6,08 cts            |
 | Leerlo gasta             | 1 pregunta          | 1                 | 1               | 1                 | 1                   |
+| Preguntar por tu canción | 2,47 cts            | 1,24 cts          | 6,18 cts        | 9,04 cts          | 22,60 cts           |
+| Preguntarlo gasta        | 2 preguntas         | 2                 | 2               | 2                 | 2                   |
 | Básico                   | 96/mes · 16/día     | 192 · 31          | 38 · 7          | 18 · 3            | 7 · 2               |
 | Medio                    | 193/mes · 32/día    | 386 · 63          | 77 · 13         | 36 · 6            | 14 · 3              |
 

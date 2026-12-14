@@ -20,6 +20,7 @@ import {
   COMISION_PUNTOS_BASICOS,
   costeDeUso,
   MAX_DIRECTRICES_LENGTH,
+  MAX_PREGUNTA_POR_LA_CANCION,
   MAX_QUESTION_LENGTH,
   peorLlamadaMicros,
   peorTextoLibreEnTokens,
@@ -446,7 +447,17 @@ describe('lo que cuesta el plan gratis, multiplicado', () => {
   it('el plan gratis solo puede gastar en lo más barato que hay', () => {
     // Si algún día entrara en el plan gratis algo más caro que el profesor, el
     // coste de captación se multiplicaría sin que nadie tocara este número.
-    expect(planOf('gratis').capabilities).toEqual(['profesor']);
+    // Preguntar por la canción entró en los tres planes (adr/0208) y cuesta más que
+    // el profesor, pero **gasta más de una pregunta del cupo**: por pregunta gastada
+    // no sale más cara, así que el peor mes sigue siendo el del profesor.
+    expect(planOf('gratis').capabilities).toEqual(['profesor', 'cancion']);
+    for (const modelo of Object.keys(MODEL_PRICES)) {
+      expect(unidadesDe('cancion', modelo), modelo).toBeGreaterThan(1);
+      expect(
+        requestCostMicros('cancion', modelo) / unidadesDe('cancion', modelo),
+        modelo,
+      ).toBeLessThanOrEqual(requestCostMicros('profesor', modelo));
+    }
   });
 });
 
@@ -654,8 +665,9 @@ describe('el texto libre, en su peor alfabeto', () => {
     expect(TEXTO_LIBRE).toEqual({
       profesor: MAX_QUESTION_LENGTH,
       salidas: MAX_DIRECTRICES_LENGTH,
+      cancion: MAX_PREGUNTA_POR_LA_CANCION,
     });
-    for (const feature of ['profesor', 'salidas'] as const) {
+    for (const feature of ['profesor', 'salidas', 'cancion'] as const) {
       expect(presupuestoDe(feature, 'claude-sonnet-5-5').input).toBe(
         TOKEN_BUDGETS[feature].input + peorTextoLibreEnTokens(feature),
       );

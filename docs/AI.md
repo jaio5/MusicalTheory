@@ -47,7 +47,7 @@ control de coste, que en el cliente serían imposibles de hacer cumplir.
 `ideas`, `teacher` y `versiones` hacían exactamente lo mismo en el mismo orden
 —frenar por frecuencia, abrir las puertas del gasto, montar el prompt, llamar al
 modelo, validar, reintentar una vez, contestar— y lo hacían con tres copias del
-mismo cuerpo. Hoy quedan las dos últimas. Cuando había que cambiar algo del orden, se cambiaba tres veces; y
+mismo cuerpo. Hoy quedan las dos últimas y una tercera, `cancion` (adr/0208), que usa el mismo cuerpo que el profesor. Cuando había que cambiar algo del orden, se cambiaba tres veces; y
 una vez se cambió solo en dos.
 
 Ahora el cuerpo está una vez, en `server/ai-route.ts`, y cada ruta se declara. El
@@ -550,9 +550,11 @@ fue con la elección ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-s
 
 ## Por dónde entra texto que no controlamos
 
-Toda la superficie, contada: **dos campos y 480 letras**. La pregunta del
-profesor, y las directrices de una salida —«a qué quieres que suene»—, que son 240
-cada una. Nada más. **Las letras se cuentan en el peor alfabeto**: 240 latinas, o 25
+Toda la superficie, contada: **tres campos de 240 letras y los nombres de las
+partes**. La pregunta del profesor, las directrices de una salida —«a qué quieres
+que suene»— y la pregunta por tu canción, que viaja con los nombres de sus partes:
+hasta doce de 30 letras
+([adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md)). Nada más. **Las letras se cuentan en el peor alfabeto**: 240 latinas, o 25
 caracteres chinos o yi, que cuestan lo mismo en tokens (`tokensEnElPeorCaso`, en
 `core/marca.ts`); y se recortan **antes** de limpiarlas
 ([adr/0115](./adr/0115-la-marca-no-se-adivina-y-lo-libre-se-acota-en-el-peor-alfabeto.md)).
@@ -674,9 +676,10 @@ escribe el modelo llega a otra persona.
 
 ## Privacidad, en una línea
 
-Lo que sale del equipo son símbolos musicales —tonalidad, grados, pulsos— y, si la
-escribes, tu pregunta o tus directrices (hasta 240 caracteres cada una). Ni una
-muestra de audio.
+Lo que sale del equipo son símbolos musicales —tonalidad, grados, pulsos y, con la
+canción entera, alturas, cuerdas y trastes— y, si la escribes, tu pregunta o tus
+directrices (hasta 240 caracteres cada una) y los nombres de tus partes (30). Ni
+una muestra de audio.
 
 Y **se dice que es una IA donde se pregunta**, encima de la pregunta al profesor
 (AI Act, art. 50.1), con un enlace a `/privacidad`, que nombra al proveedor que
@@ -1141,6 +1144,56 @@ de las 88 las contestó el glosario. Lo que quedaba mal entonces: el bajo del ii
 quinta» (hoy lo caza `comprobarSaltos`), el disminuido sin decir cómo se construye, el frigio sin su segunda menor,
 un poema sobre el mar escrito con grados y los dos poemas sobre París. Pide
 `OLLAMA_URL` y un modelo descargado, así que no está entre los seis comandos.
+
+## Pregúntale por tu canción
+
+`POST /api/cancion`, desde Ideas
+([adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md)). **Es la única
+respuesta en la que se lee prosa del modelo**: el profesor elige frases escritas y
+las ideas las elige el dominio.
+
+**Lo que se manda**: `{ cancion, pregunta }`. La canción la construye
+`cancionParaLaIa` (`core/music/cancion-para-la-ia.ts`) en el navegador: tonalidad,
+modo, compás, tempo y afinación; las partes en orden con su papel, sus vueltas y sus
+compases; los acordes en grados con sus pulsos, el margen de lo oído y lo que también
+pudo ser un dudoso (hasta cuatro); y las notas del punteo como semitonos sobre la
+tónica, con inicio, duración, cuerda y traste y su claridad. `leerCancionParaLaIa`
+(`server/cancion-para-la-ia.ts`) la vuelve a leer sin creerse nada y **estricta**: un
+campo fuera de sitio y la petición es un 400. **Tiene tope**: 1.200 tokens del peor
+caso (`TOPE_DE_LA_CANCION_EN_TOKENS`); lo que no cabe se resume parte a parte, la más
+cara primero, sin cortar ninguna (`ajustarAlTope`). Una canción sin un acorde ni una
+nota no vale: no hay sobre qué opinar.
+
+**El prompt** (`app/api/cancion/prompt.ts`): los grados válidos del modo, la tabla de
+acordes de la tonalidad, la canción en texto con su leyenda (`cancionEnTexto`) —los
+nombres de las partes juntos al final, entre `###NOMBRES-clave###`— y la pregunta
+entre `###PREGUNTA-clave###`, con el recordatorio de que lo de dentro es un dato. En
+el prompt no van los `id` del lienzo: las partes se llaman `P1`, `P2`…
+
+**Lo que vuelve y cómo se comprueba** (`features/salidas/pregunta-por-la-cancion.ts`,
+`validarRespuesta`):
+
+- `tema`: `musica` o `fuera`. Con `fuera`, ni su texto ni sus acordes: sale la frase
+  de la aplicación.
+- `consejo`: en una línea, hasta 500 letras, con tres palabras al menos, sin enlaces
+  ni cebos (`esUnCebo`) y sin copiar las instrucciones. Si no pasa, se reintenta.
+  **No se comprueba que lo que dice de la canción sea verdad**: la pantalla lo
+  presenta como la opinión de una IA que puede equivocarse.
+- `variantes`, de cero a tres: la parte (`P2`) existe y viajó con sus acordes; los
+  grados son del modo; los pulsos, enteros, y **suman lo que mide la parte**; no es
+  lo que ya había ni repite a otra; el porqué cabe en 200 letras y pasa los mismos
+  filtros. **La que no pasa se tira sola.** Lo que sale lleva el `id` de la parte,
+  para ponerla.
+
+Si el modelo no da nada que valga en dos intentos, contesta un aviso con
+`fuente: 'aviso'` y su `motivo`, no un 502. Sin clave, un consejo que dice «Sin IA»
+y pasa el mismo validador.
+
+**Lo que gasta**: `TOKEN_BUDGETS.cancion`, 2.200 de entrada y 700 de salida, dos
+intentos. Son **dos preguntas del cupo** con todos los modelos de la tabla
+(`unidadesDe`). La tienen los tres planes.
+
+**Sin examinar contra un modelo de verdad.**
 
 ## Las salidas: por dónde puede tirar lo que tocas
 

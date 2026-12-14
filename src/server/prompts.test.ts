@@ -3,15 +3,17 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_QUESTION_LENGTH, TOKEN_BUDGETS } from '@core/billing';
+import { MAX_PREGUNTA_POR_LA_CANCION, MAX_QUESTION_LENGTH, TOKEN_BUDGETS } from '@core/billing';
 import {
   COURSES,
   degreesFor,
   GLOSSARY,
   keyChordTable,
+  MAX_PARTS,
   SHARP_NAMES,
   SCALE_IDS,
   theoryReference,
+  TOPE_DE_LA_CANCION_EN_TOKENS,
   type KeyMode,
   type PitchClass,
 } from '@core/music';
@@ -21,6 +23,9 @@ import { marcaConClave } from '@core/marca';
 import {
   ANSWER_SCHEMA,
   CABECERA_DE_TEORIA,
+  CANCION_SYSTEM_PROMPT,
+  cancionSchema,
+  RECORDATORIO_DE_LA_CANCION,
   cabeceraDePrompt,
   lineaDeEscala,
   lineaDeTema,
@@ -136,6 +141,38 @@ describe('el presupuesto de tokens del profesor', () => {
   });
 });
 
+describe('el presupuesto de tokens de preguntar por la canción', () => {
+  /**
+   * La canción ya viene contada en el peor caso —`TOPE_DE_LA_CANCION_EN_TOKENS`, que
+   * `ajustarAlTope` impone en el cliente y otra vez en el servidor—, así que aquí se
+   * suma tal cual a lo demás: el prompt de sistema, el esquema con todas las partes
+   * que caben, los grados y la tabla de la tonalidad más larga y la pregunta entera.
+   */
+  it('el prompt de sistema, el esquema, la cabecera, la canción más cara y la pregunta caben', () => {
+    const marca = marcaConClave('PREGUNTA', 'ffffff');
+    const fijo = estimatedTokens(
+      CANCION_SYSTEM_PROMPT,
+      schemaText(cancionSchema(MAX_PARTS, degreesFor('minor'))),
+      elMasLargo(
+        (['major', 'minor'] as const).map(
+          (modo) => `Grados válidos: ${degreesFor(modo).join(', ')}.`,
+        ),
+      ),
+      elMasLargo(TONALIDADES.map(({ clase }) => keyChordTable(clase))),
+      `${marca}\n${'x'.repeat(MAX_PREGUNTA_POR_LA_CANCION)}\n${marca}`,
+      RECORDATORIO_DE_LA_CANCION,
+    );
+
+    const estimado = fijo + TOPE_DE_LA_CANCION_EN_TOKENS;
+    console.log(`peor prompt de la canción: ${estimado} tokens de ${TOKEN_BUDGETS.cancion.input}`);
+    expect(estimado).toBeLessThanOrEqual(TOKEN_BUDGETS.cancion.input);
+  });
+
+  it('la salida tiene sitio para el consejo y tres variantes', () => {
+    expect(TOKEN_BUDGETS.cancion.output).toBeGreaterThanOrEqual(600);
+  });
+});
+
 describe('los topes de salida', () => {
   /**
    * El tope de salida no es una estimación: es el `max_tokens` que la ruta impone,
@@ -167,7 +204,7 @@ describe('la puerta del modelo', () => {
    * escriba su propio cuerpo, y que el que hay pasa por la puerta.
    */
   it('ninguna ruta gasta cupo por su cuenta ni habla con el modelo a solas', () => {
-    for (const ruta of ['teacher', 'salidas']) {
+    for (const ruta of ['teacher', 'salidas', 'cancion']) {
       const codigo = readFileSync(
         fileURLToPath(new URL(`../app/api/${ruta}/route.ts`, import.meta.url)),
         'utf8',

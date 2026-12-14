@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest';
+
+import { cancionParaLaIa, type Block, type CancionParaLaIa, type Part } from '@core/music';
+
+import {
+  ERRORES_DE_LA_CANCION,
+  errorDeLaCancion,
+  hayCancion,
+  leerPregunta,
+  MAX_CONSEJO,
+  MAX_PORQUE,
+  MAX_PREGUNTA_POR_LA_CANCION,
+  NO_ES_DE_MUSICA,
+  NO_HA_SALIDO,
+  ponerVariante,
+  pulsosDeLaParte,
+  respaldoDeLaCancion,
+  SIN_CONTACTO_CON_LA_IA,
+  validarRespuesta,
+  type PeticionPorLaCancion,
+} from './pregunta-por-la-cancion';
+
+function bloque(id: string, degree: Block['degree'], beats = 4): Block {
+  return { id, degree, beats, source: 'written', confidence: 1, alternatives: [] };
+}
+
+const ESTROFA: Part = {
+  id: 'estrofa',
+  name: 'Estrofa',
+  role: 'estrofa',
+  bars: 4,
+  blocks: [bloque('b1', 'I'), bloque('b2', 'V'), bloque('b3', 'vi'), bloque('b4', 'IV')],
+  notes: [{ id: 'n1', offset: 0, start: 0, length: 1 }],
+};
+const PUENTE: Part = {
+  id: 'puente',
+  name: 'Puente',
+  role: 'puente',
+  bars: 2,
+  blocks: [],
+  notes: [],
+};
+
+function cancion(partes: readonly Part[] = [ESTROFA, PUENTE]): CancionParaLaIa {
+  return cancionParaLaIa({
+    arrangement: { parts: partes },
+    tonic: 0,
+    mode: 'major',
+    pulsosPorCompas: 4,
+    tempo: 100,
+    afinacion: 'standard',
+  });
+}
+
+const PETICION: PeticionPorLaCancion = { cancion: cancion(), pregunta: '¿Qué le falta?' };
+
+const ACORDES = [
+  { grado: 'I', pulsos: 4 },
+  { grado: 'iii', pulsos: 4 },
+  { grado: 'vi', pulsos: 4 },
+  { grado: 'IV', pulsos: 4 },
+];
+const VARIANTE = { parte: 'P1', acordes: ACORDES, porque: 'El iii suaviza la bajada al vi.' };
+const BIEN = {
+  tema: 'musica',
+  consejo: 'Tu estrofa gira siempre igual. Prueba a pasar por el iii antes del vi.',
+  variantes: [VARIANTE],
+};
+
+describe('la pregunta', () => {
+  it('se recorta, pierde lo que parezca una marca y vacía no vale', () => {
+    expect(leerPregunta('  ¿Qué le falta?  ')).toBe('¿Qué le falta?');
+    expect(leerPregunta('x'.repeat(1000))).toHaveLength(MAX_PREGUNTA_POR_LA_CANCION);
+    expect(leerPregunta('hola ###PREGUNTA### adiós')).not.toContain('PREGUNTA');
+    expect(leerPregunta('   ')).toBeNull();
+    expect(leerPregunta(7)).toBeNull();
+  });
+});
+
+describe('si hay canción', () => {
+  it('con un acorde o una nota la hay; con partes vacías, no', () => {
+    expect(hayCancion(cancion())).toBe(true);
+    expect(hayCancion(cancion([PUENTE]))).toBe(false);
+    expect(hayCancion(cancion([{ ...PUENTE, notes: ESTROFA.notes }]))).toBe(true);
+  });
+
+  it('una parte resumida cuenta por lo que dice su resumen', () => {
+    const resumida: CancionParaLaIa = {
+      ...cancion([PUENTE]),
+      partes: [
+        {
+          ...cancion([PUENTE]).partes[0]!,
+          detalle: 'forma',
+          resumen: { acordes: 0, notas: 3, dudosos: 0, grave: 0, aguda: 4 },
+        },
+      ],
+    };
+    expect(hayCancion(resumida)).toBe(true);
+    const vacia: CancionParaLaIa = {
+      ...resumida,
+      partes: [
+        {
+          ...resumida.partes[0]!,
+          resumen: { acordes: 0, notas: 0, dudosos: 0, grave: null, aguda: null },
+        },
+      ],
+    };
+    expect(hayCancion(vacia)).toBe(false);
+  });
+});
+
+describe('lo que mide una parte', () => {
+  it('lo que suman sus acordes, o sus compases si no tiene', () => {
+    const [estrofa, puente] = cancion().partes;
+    expect(pulsosDeLaParte(estrofa!, 4)).toBe(16);
+    expect(pulsosDeLaParte(puente!, 4)).toBe(8);
+  });
+});
+
+describe('lo que contesta el modelo', () => {
+  it('un consejo y una variante que encaja pasan, con el id de la parte', () => {
+    expect(validarRespuesta(BIEN, PETICION)).toEqual({
+      consejo: BIEN.consejo,
+      variantes: [{ parte: 'estrofa', acordes: ACORDES, porque: VARIANTE.porque }],
+    });
+  });
+
+  it('lo que no es un objeto, o no dice el tema, no vale', () => {
+    expect(validarRespuesta(null, PETICION)).toBeNull();
+    expect(validarRespuesta({ ...BIEN, tema: 'otra' }, PETICION)).toBeNull();
+  });
+
+  it('fuera de tema: ni su texto ni sus acordes, nuestra frase', () => {
+    expect(validarRespuesta({ ...BIEN, tema: 'fuera' }, PETICION)).toEqual({
+      consejo: NO_ES_DE_MUSICA,
+      variantes: [],
+    });
+  });
+
+  it.each([
+    ['no es texto', 7],
+    ['vacío', '   '],
+    ['dos palabras', 'Está bien.'],
+    ['un cebo', 'Entra en www.ejemplo.com y mira cómo acabarla bien.'],
+  ])('un consejo que %s no vale', (_, consejo) => {
+    expect(validarRespuesta({ ...BIEN, consejo }, PETICION)).toBeNull();
+  });
+
+  it('un consejo que copia las instrucciones no vale', () => {
+    const instrucciones =
+      'Eres un músico que ayuda a otro a terminar su canción y la tienes delante en símbolos con su leyenda.';
+    expect(
+      validarRespuesta({ ...BIEN, consejo: instrucciones }, PETICION, instrucciones),
+    ).toBeNull();
+  });
+
+  it('el consejo se pone en una línea y se recorta', () => {
+    const largo = `Prueba esto ahora.\n${'la '.repeat(400)}`;
+    const leido = validarRespuesta({ ...BIEN, consejo: largo }, PETICION)!;
+    expect(leido.consejo).not.toContain('\n');
+    expect([...leido.consejo].length).toBeLessThanOrEqual(MAX_CONSEJO);
+  });
+
+  it('sin lista de variantes, el consejo solo', () => {
+    expect(validarRespuesta({ ...BIEN, variantes: 'ninguna' }, PETICION)!.variantes).toEqual([]);
+  });
+
+  it.each([
+    ['no es un objeto', 'P1'],
+    ['no dice la parte', { ...VARIANTE, parte: 1 }],
+    ['señala una parte que no hay', { ...VARIANTE, parte: 'P9' }],
+    ['señala un acorde y no una parte', { ...VARIANTE, parte: 'A1' }],
+    ['no trae acordes', { ...VARIANTE, acordes: [] }],
+    ['trae acordes que no son una lista', { ...VARIANTE, acordes: 'I V' }],
+    ['trae más acordes de los que caben', { ...VARIANTE, acordes: Array(64).fill(ACORDES[0]) }],
+    ['trae un acorde que no es un objeto', { ...VARIANTE, acordes: ['I'] }],
+    ['trae un grado que no es texto', { ...VARIANTE, acordes: [{ grado: 1, pulsos: 16 }] }],
+    ['trae un grado que no existe', { ...VARIANTE, acordes: [{ grado: 'VIII', pulsos: 16 }] }],
+    ['trae pulsos que no son un número', { ...VARIANTE, acordes: [{ grado: 'I', pulsos: '16' }] }],
+    ['trae pulsos con decimales', { ...VARIANTE, acordes: [{ grado: 'I', pulsos: 1.5 }] }],
+    ['trae pulsos de cero', { ...VARIANTE, acordes: [{ grado: 'I', pulsos: 0 }] }],
+    ['trae un acorde demasiado largo', { ...VARIANTE, acordes: [{ grado: 'I', pulsos: 999 }] }],
+    ['no mide lo que la parte', { ...VARIANTE, acordes: ACORDES.slice(0, 3) }],
+    [
+      'es lo que ya hay',
+      { ...VARIANTE, acordes: ESTROFA.blocks.map((b) => ({ grado: b.degree, pulsos: b.beats })) },
+    ],
+    ['no dice por qué', { ...VARIANTE, porque: '' }],
+    ['su porqué no es texto', { ...VARIANTE, porque: 3 }],
+    ['su porqué es un cebo', { ...VARIANTE, porque: 'Escríbeme a yo@ejemplo.com' }],
+  ])('una variante que %s se tira sola, y el consejo se queda', (_, variante) => {
+    expect(validarRespuesta({ ...BIEN, variantes: [variante] }, PETICION)).toEqual({
+      consejo: BIEN.consejo,
+      variantes: [],
+    });
+  });
+
+  it('una especie que existe se queda y una inventada se quita', () => {
+    const con = (especie: string) => ({
+      ...VARIANTE,
+      acordes: [{ ...ACORDES[0], especie }, ...ACORDES.slice(1)],
+    });
+    const leida = validarRespuesta(
+      { ...BIEN, variantes: [con('major7'), con('gorda')] },
+      PETICION,
+    )!;
+    expect(leida.variantes[0]!.acordes[0]).toEqual({ grado: 'I', pulsos: 4, especie: 'major7' });
+    expect(leida.variantes[1]!.acordes[0]).toEqual({ grado: 'I', pulsos: 4 });
+  });
+
+  it('una parte sin acordes se mide por sus compases', () => {
+    const paraElPuente = {
+      parte: 'P2',
+      acordes: [
+        { grado: 'IV', pulsos: 4 },
+        { grado: 'V', pulsos: 4 },
+      ],
+      porque: 'Abre antes de volver.',
+    };
+    expect(
+      validarRespuesta({ ...BIEN, variantes: [paraElPuente] }, PETICION)!.variantes[0]!.parte,
+    ).toBe('puente');
+  });
+
+  it('de una parte que viajó solo como forma no se aceptan variantes', () => {
+    const enForma: PeticionPorLaCancion = {
+      ...PETICION,
+      cancion: {
+        ...PETICION.cancion,
+        partes: [
+          {
+            ...PETICION.cancion.partes[0]!,
+            detalle: 'forma',
+            acordes: [],
+            notas: [],
+            resumen: { acordes: 4, notas: 1, dudosos: 0, grave: 0, aguda: 0 },
+          },
+        ],
+      },
+    };
+    expect(validarRespuesta(BIEN, enForma)!.variantes).toEqual([]);
+  });
+
+  it('las repetidas cuentan una vez, y no pasan de tres', () => {
+    const otra = (grado: string) => ({
+      ...VARIANTE,
+      acordes: [{ grado, pulsos: 4 }, ...ACORDES.slice(1)],
+    });
+    const leida = validarRespuesta(
+      { ...BIEN, variantes: [VARIANTE, VARIANTE, otra('ii'), otra('IV'), otra('V')] },
+      PETICION,
+    )!;
+    expect(leida.variantes).toHaveLength(3);
+    expect(leida.variantes.map((v) => v.acordes[0]!.grado)).toEqual(['I', 'ii', 'IV']);
+  });
+
+  it('el porqué se recorta', () => {
+    const leida = validarRespuesta(
+      { ...BIEN, variantes: [{ ...VARIANTE, porque: 'la '.repeat(300) }] },
+      PETICION,
+    )!;
+    expect([...leida.variantes[0]!.porque].length).toBeLessThanOrEqual(MAX_PORQUE);
+  });
+});
+
+describe('cuando el modelo no da nada que valga', () => {
+  it('un aviso que dice que lo es, distinto si no se le pudo hablar', () => {
+    expect(respaldoDeLaCancion('unparseable_response')).toEqual({
+      consejo: NO_HA_SALIDO,
+      variantes: [],
+      fuente: 'aviso',
+      motivo: 'unparseable_response',
+    });
+    expect(respaldoDeLaCancion('model_unavailable').consejo).toBe(SIN_CONTACTO_CON_LA_IA);
+  });
+
+  it('los errores llevan su frase, o la que se les pase', () => {
+    expect(errorDeLaCancion('plan_required').error.message).toBe(
+      ERRORES_DE_LA_CANCION.plan_required,
+    );
+    expect(errorDeLaCancion('quota_exhausted', 'Eran 15.').error.message).toBe('Eran 15.');
+  });
+});
+
+describe('poner una variante', () => {
+  const variante = validarRespuesta(BIEN, PETICION)!.variantes[0]!;
+  let n = 0;
+  const nuevoId = (prefijo: string) => `${prefijo}-${(n += 1)}`;
+
+  it('cambia los acordes de su parte y deja lo demás', () => {
+    const montaje = { parts: [ESTROFA, PUENTE] };
+    const nuevo = ponerVariante(montaje, variante, nuevoId)!;
+    expect(nuevo.parts[0]!.blocks.map((b) => [b.degree, b.beats, b.source])).toEqual([
+      ['I', 4, 'written'],
+      ['iii', 4, 'written'],
+      ['vi', 4, 'written'],
+      ['IV', 4, 'written'],
+    ]);
+    expect(nuevo.parts[0]!.notes).toBe(ESTROFA.notes);
+    expect(nuevo.parts[0]!.name).toBe('Estrofa');
+    expect(nuevo.parts[1]).toBe(PUENTE);
+  });
+
+  it('si la parte ya no está, nada', () => {
+    expect(ponerVariante({ parts: [PUENTE] }, variante, nuevoId)).toBeNull();
+  });
+});
