@@ -76,6 +76,9 @@ export function Sugerencias({
           // decía «empieza por aquí». Un matiz de latón y no el relleno, que el
           // latón macizo es de la acción.
           const primeroDeTodos = indice === 0 && enBlanco;
+          // Sobre el tinte del primero, el gris suave da 4,42:1 en el tema claro
+          // (medido con axe): ahí lo que se lee va con el color del texto.
+          const suave = primeroDeTodos ? 'text-text' : 'text-text-muted';
           return (
             <li key={sugerencia.degree}>
               <button
@@ -105,9 +108,9 @@ export function Sugerencias({
                     pequeño: es un rótulo de tres letras, no algo que se lee. */}
                 <span className="flex items-baseline gap-3">
                   <span className="text-brass-bright font-mono text-base">{chord.symbol}</span>
-                  <span className="text-text-muted font-mono text-xs">{sugerencia.degree}</span>
+                  <span className={`${suave} font-mono text-xs`}>{sugerencia.degree}</span>
                 </span>
-                <span className="text-text-muted">{sugerencia.why}</span>
+                <span className={suave}>{sugerencia.why}</span>
               </button>
             </li>
           );
