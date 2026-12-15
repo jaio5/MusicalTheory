@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * La práctica del día, y con `?curso=…` el repaso de ese curso.
+ * La práctica del día; con `?curso=…`, el repaso de ese curso; y con
+ * `?solo=oido`, solo escuchar (adr/0217).
  *
  * Un curso que no está en el temario no es un 404: la dirección existe y la
  * práctica del día también, así que se ignora el parámetro y se ofrece la de
@@ -22,8 +23,8 @@ export default async function Practica({
 }: {
   searchParams: Promise<{ [clave: string]: string | string[] | undefined }>;
 }) {
-  const { curso } = await searchParams;
+  const { curso, solo } = await searchParams;
   const valido =
     typeof curso === 'string' && COURSES.some((uno) => uno.id === curso) ? curso : null;
-  return <PracticaScreen cursoId={valido} />;
+  return <PracticaScreen cursoId={valido} soloOido={solo === 'oido'} />;
 }

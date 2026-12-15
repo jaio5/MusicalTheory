@@ -430,9 +430,10 @@ Lo que queda, en el orden en que se hace:
   posiciones muertas** de lecciones que cambiaron
   (`core/music/posiciones.ts`). El servidor las suelta al guardar, así que quien
   tiene plan las ve hasta volver a entrar con su cuenta.
-- **No se puede practicar el oído sin avanzar en el camino.** Una pantalla de
-  entrenamiento suelto se descartó para no duplicar la meta diaria y la racha; si
-  se hace, lo que tiene que compartir con el camino es exactamente esa racha.
+- **El oído ya se practica suelto**, con lo terminado y la misma racha
+  ([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)).
+  Falta elegir qué se practica —intervalos, acordes, ritmo—, que los dictados se
+  escriban y no solo se elijan, y probarlo con personas.
 
 Las dos mitades del corazón ya se hablan en un sentido: una salida de la IA enlaza
 la unidad que la explica

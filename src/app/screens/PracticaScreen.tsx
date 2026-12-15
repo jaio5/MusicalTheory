@@ -7,6 +7,7 @@ import { can } from '@core/billing';
 import {
   COURSES,
   practicaDelDia,
+  practicaDeOido,
   repasoDeHoy,
   repasoDelCurso,
   REVIEW_XP,
@@ -44,10 +45,20 @@ import { useIrA } from './use-ir-a';
  * una unidad: fallar se explica igual. **El repaso del curso no examina ni coloca
  * a nadie**: no suspende, no abre ni cierra nada, y no lleva la cola.
  *
+ * **Con `?solo=oido`, solo escuchar** (adr/0217): las unidades de oído hechas,
+ * sin la cola, con «Otra distinta» para sacar otra el mismo día. Cuenta igual:
+ * la misma XP de repaso y la misma racha.
+ *
  * Sin nada hecho no hay con qué construirla, y se dice así, con la salida al
  * camino. El porqué de que no lleve `loading` propio, en adr/0120.
  */
-export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string | null }) {
+export function PracticaScreen({
+  cursoId = null,
+  soloOido = false,
+}: {
+  readonly cursoId?: string | null;
+  readonly soloOido?: boolean;
+}) {
   const irA = useIrA();
   const tonalidad = useSessionStore(selectTonalidadParaAprender);
   const { account } = useAccount();
@@ -57,17 +68,30 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
   const [haciendo, setHaciendo] = useState<Practica | null>(null);
   const [fin, setFin] = useState<FinDeLaSesion | null>(null);
   const [tapadoPorLaRueda, setTapadoPorLaRueda] = useState(false);
+  /** Cuántas veces se ha pedido otra práctica de oído: cada una sale distinta. */
+  const [ronda, setRonda] = useState(0);
 
-  const curso = cursoId === null ? undefined : COURSES.find((uno) => uno.id === cursoId);
+  // Solo oído manda sobre el curso: son dos direcciones, y esta no lleva curso.
+  const curso =
+    cursoId === null || soloOido ? undefined : COURSES.find((uno) => uno.id === cursoId);
   const repasa = can(account.plan, 'repaso');
   const { tonic, mode } = tonalidad;
   const volver = () => irA('/aprender');
-  const titulo = curso === undefined ? 'Práctica del día' : 'Repaso del curso';
+  const titulo = soloOido
+    ? 'Práctica de oído'
+    : curso === undefined
+      ? 'Práctica del día'
+      : 'Repaso del curso';
+  const tituloHecho = soloOido
+    ? 'Práctica de oído hecha'
+    : curso === undefined
+      ? 'Práctica hecha'
+      : 'Repaso del curso hecho';
 
   if (fin !== null && celebration !== null && celebration.unitId === 'repaso' && day !== null) {
     return (
       <FinDeLaPractica
-        titulo={curso === undefined ? 'Práctica hecha' : 'Repaso del curso hecho'}
+        titulo={tituloHecho}
         celebration={celebration}
         fin={fin}
         progress={progress}
@@ -112,13 +136,17 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
 
   // La cola va delante solo con plan, y nunca en el repaso de un curso.
   const cola =
-    day !== null && repasa && curso === undefined ? repasoDeHoy(progress.review, day) : [];
+    day !== null && repasa && curso === undefined && !soloOido
+      ? repasoDeHoy(progress.review, day)
+      : [];
   const practica =
     day === null
       ? null
-      : curso === undefined
-        ? practicaDelDia(progress, day, tonic, mode, cola)
-        : repasoDelCurso(progress, curso.id, day, tonic, mode);
+      : soloOido
+        ? practicaDeOido(progress, day, tonic, mode, ronda)
+        : curso === undefined
+          ? practicaDelDia(progress, day, tonic, mode, cola)
+          : repasoDelCurso(progress, curso.id, day, tonic, mode);
   const deLaCola =
     practica === null
       ? 0
@@ -137,9 +165,11 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
       <WorkHeader
         title={titulo}
         lead={
-          curso === undefined
-            ? 'Cinco minutos con lo que ya sabes.'
-            : `Todo lo de ${nombreDelCurso}, mezclado.`
+          soloOido
+            ? 'Solo escuchar, con lo que ya sabes.'
+            : curso === undefined
+              ? 'Cinco minutos con lo que ya sabes.'
+              : `Todo lo de ${nombreDelCurso}, mezclado.`
         }
         back={{ href: '/aprender', label: 'Camino' }}
       />
@@ -164,9 +194,11 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
             <Vacio
               icono={<IconoCamino />}
               titulo={
-                curso === undefined
-                  ? 'Todavía no hay con qué practicar'
-                  : `Nada hecho de ${nombreDelCurso} todavía`
+                soloOido
+                  ? 'Todavía no hay oído con qué practicar'
+                  : curso === undefined
+                    ? 'Todavía no hay con qué practicar'
+                    : `Nada hecho de ${nombreDelCurso} todavía`
               }
               accion={
                 <Link href="/aprender" className={estiloBoton('primary')}>
@@ -174,7 +206,9 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
                 </Link>
               }
             >
-              Se hace con las unidades que termines: en cuanto acabes una, aquí hay práctica.
+              {soloOido
+                ? 'Se hace con las unidades de oído que termines: en cuanto acabes una, aquí se practica.'
+                : 'Se hace con las unidades que termines: en cuanto acabes una, aquí hay práctica.'}
             </Vacio>
           ) : (
             <div className="flex flex-col items-start gap-4">
@@ -189,9 +223,11 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
               <p className="text-text-muted max-w-prose">
                 {deLaCola > 0 &&
                   `Delante, ${deLaCola === 1 ? '1 pregunta' : `${deLaCola} preguntas`} de tu repaso. `}
-                {curso === undefined
-                  ? 'Hoy sale esta; mañana, otra.'
-                  : 'No examina ni coloca: es para volver sobre lo hecho.'}{' '}
+                {soloOido
+                  ? 'Solo escuchar y elegir.'
+                  : curso === undefined
+                    ? 'Hoy sale esta; mañana, otra.'
+                    : 'No examina ni coloca: es para volver sobre lo hecho.'}{' '}
                 Da {REVIEW_XP} XP y cuenta para la racha.
               </p>
               <Button
@@ -200,6 +236,22 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
               >
                 Empezar
               </Button>
+              {soloOido ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="quiet" onClick={() => setRonda(ronda + 1)}>
+                    Otra distinta
+                  </Button>
+                  <Link href="/aprender/practica" className={estiloBoton('quiet')}>
+                    La práctica del día
+                  </Link>
+                </div>
+              ) : (
+                curso === undefined && (
+                  <Link href="/aprender/practica?solo=oido" className={estiloBoton('quiet')}>
+                    Solo oído
+                  </Link>
+                )
+              )}
             </div>
           )}
         </div>

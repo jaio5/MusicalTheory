@@ -146,7 +146,7 @@ porque la composición es trabajo de la capa de arriba.
 
 Cada pantalla tiene su dirección, y **cada cosa que se hace también**: `/aprender` es
 el camino, `/aprender/[unidad]` es una unidad, `/aprender/repaso` una sesión de
-repaso, `/aprender/practica` la práctica del día (y el repaso de un curso con `?curso=`), `/aprender/simulacro` el simulacro de la prueba de acceso, `/profesor`, `/componer`, `/tocar` (una canción de fuera con su tablatura y su vídeo), `/afinar`, `/planes`, `/planes/[plan]` la ventana de
+repaso, `/aprender/practica` la práctica del día (el repaso de un curso con `?curso=` y solo oído con `?solo=oido`), `/aprender/simulacro` el simulacro de la prueba de acceso, `/profesor`, `/componer`, `/tocar` (una canción de fuera con su tablatura y su vídeo), `/afinar`, `/planes`, `/planes/[plan]` la ventana de
 pago de un plan, `/registro` para crear la cuenta, `/cuenta` los ajustes de la tuya, y
 `/` la portada.
 

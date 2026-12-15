@@ -72,10 +72,10 @@ function guardar(done: readonly string[], review: readonly object[] = []) {
   );
 }
 
-function pintar(account: Account = ANONYMOUS, cursoId: string | null = null) {
+function pintar(account: Account = ANONYMOUS, cursoId: string | null = null, soloOido = false) {
   return render(
     <AccountProvider account={account} accounts>
-      <PracticaScreen cursoId={cursoId} />
+      <PracticaScreen cursoId={cursoId} soloOido={soloOido} />
     </AccountProvider>,
   );
 }
@@ -181,6 +181,55 @@ describe('la práctica del día', () => {
     pintar();
 
     expect(screen.getByText('Todavía no hay con qué practicar')).toBeInTheDocument();
+  });
+});
+
+/** Solo escuchar (adr/0217): con las unidades de oído hechas, y cuenta igual. */
+describe('la práctica de oído', () => {
+  const DE_OIDO = UNIT_ORDER.filter((id) => findUnit(id)!.unit.kind === 'ear');
+
+  it('desde la del día se llega con «Solo oído»', () => {
+    guardar(TEORIA_DE_1);
+    pintar();
+
+    expect(screen.getByRole('link', { name: 'Solo oído' })).toHaveAttribute(
+      'href',
+      '/aprender/practica?solo=oido',
+    );
+  });
+
+  it('sin oído hecho lo dice, aunque haya teoría', () => {
+    guardar(TEORIA_DE_1);
+    pintar(ANONYMOUS, null, true);
+
+    expect(screen.getByRole('heading', { name: 'Práctica de oído' })).toBeInTheDocument();
+    expect(screen.getByText('Todavía no hay oído con qué practicar')).toBeInTheDocument();
+    expect(screen.getByText(/unidades de oído que termines/)).toBeInTheDocument();
+  });
+
+  it('solo lleva oído, sin la cola ni el curso, y «Otra distinta» saca otra', async () => {
+    const [unitId, index] = [TEORIA_DE_1[0]!, 0];
+    guardar(
+      [...TEORIA_DE_1, ...DE_OIDO],
+      [{ unitId, index, due: '2000-01-01', interval: 1, streak: 0 }],
+    );
+    pintar(CON_PLAN, PRIMERO.id, true);
+
+    const resumen = () => screen.getByText(/pasos: /).textContent;
+    expect(resumen()).toBe('8 pasos: 8 de oído.');
+    expect(screen.queryByText(/de tu repaso/)).toBeNull();
+    expect(screen.getByText(/Solo escuchar y elegir\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'La práctica del día' })).toHaveAttribute(
+      'href',
+      '/aprender/practica',
+    );
+    expect(screen.queryByRole('link', { name: 'Solo oído' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Otra distinta' }));
+    expect(resumen()).toBe('8 pasos: 8 de oído.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    expect(screen.getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
   });
 });
 

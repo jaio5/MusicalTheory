@@ -421,11 +421,21 @@ describe('la práctica del día', () => {
       Practica({ searchParams: Promise.resolve(curso === undefined ? {} : { curso }) });
 
     expect(metadata.title).toBe('Práctica del día');
-    expect((await conCurso('elemental-1')).props).toEqual({ cursoId: 'elemental-1' });
+    expect((await conCurso('elemental-1')).props).toEqual({
+      cursoId: 'elemental-1',
+      soloOido: false,
+    });
     // Un curso que no existe no es un 404: la práctica del día sí existe.
-    expect((await conCurso('no-existe')).props).toEqual({ cursoId: null });
-    expect((await conCurso(['elemental-1', 'elemental-2'])).props).toEqual({ cursoId: null });
-    expect((await conCurso()).props).toEqual({ cursoId: null });
+    expect((await conCurso('no-existe')).props).toEqual({ cursoId: null, soloOido: false });
+    expect((await conCurso(['elemental-1', 'elemental-2'])).props).toEqual({
+      cursoId: null,
+      soloOido: false,
+    });
+    expect((await conCurso()).props).toEqual({ cursoId: null, soloOido: false });
+    // Y con `?solo=oido`, solo escuchar (adr/0217); otra cosa ahí, la de siempre.
+    const solo = (valor: string) => Practica({ searchParams: Promise.resolve({ solo: valor }) });
+    expect((await solo('oido')).props).toEqual({ cursoId: null, soloOido: true });
+    expect((await solo('otra')).props).toEqual({ cursoId: null, soloOido: false });
 
     pintar(await conCurso());
     expect(document.querySelectorAll('h1').length).toBeGreaterThan(0);
