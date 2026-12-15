@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, writtenBlock, type Part } from '@core/music';
+import { MAX_PARTS, pitchClassFromName, writtenBlock, type Part } from '@core/music';
 import type { ProgressionPlayer } from '@audio/progression-player';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useSessionStore } from '@state/session-store';
@@ -358,6 +358,54 @@ describe('una variante', () => {
 
     expect(within(primera).getByText('Esa parte ya no está en tu canción.')).toBeInTheDocument();
     expect(grados()).toEqual(['I', 'V', 'vi', 'IV']);
+  });
+
+  /** Una parte que la canción no tiene (adr/0215). */
+  describe('nueva', () => {
+    const NUEVA = {
+      parte: '',
+      nueva: { compases: 2 },
+      acordes: [
+        { grado: 'IV', pulsos: 4 },
+        { grado: 'V', pulsos: 4 },
+      ],
+      porque: 'Un puente corto antes de volver.',
+    } as const;
+
+    async function conUnaNueva() {
+      pintar(contesta({ consejo: 'Le falta un puente que suba.', variantes: [NUEVA] }));
+      await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+      return screen.findByRole('listitem');
+    }
+
+    it('se dice que es nueva, se pone al final y «Quitarla» la quita', async () => {
+      const nueva = await conUnaNueva();
+      expect(
+        within(nueva).getByRole('heading', { name: 'Una parte nueva: F · G' }),
+      ).toBeInTheDocument();
+
+      await userEvent.click(within(nueva).getByRole('button', { name: 'Ponerla en la canción' }));
+
+      const partes = () => useArrangementStore.getState().arrangement.parts;
+      expect(partes()).toHaveLength(2);
+      expect(partes()[1]!.blocks.map((b) => b.degree)).toEqual(['IV', 'V']);
+      expect(grados()).toEqual(['I', 'V', 'vi', 'IV']);
+      expect(within(nueva).getByText('Puesta al final de tu canción.')).toBeInTheDocument();
+
+      await userEvent.click(within(nueva).getByRole('button', { name: 'Quitarla' }));
+      expect(partes()).toHaveLength(1);
+    });
+
+    it('si la canción se llenó de partes, se dice y no cambia', async () => {
+      const nueva = await conUnaNueva();
+      const llena = Array.from({ length: MAX_PARTS }, (_, i) => ({ ...ESTROFA, id: `p${i}` }));
+      useArrangementStore.setState({ arrangement: { parts: llena }, past: [] });
+
+      await userEvent.click(within(nueva).getByRole('button', { name: 'Ponerla en la canción' }));
+
+      expect(within(nueva).getByText('En tu canción no cabe otra parte.')).toBeInTheDocument();
+      expect(useArrangementStore.getState().arrangement.parts).toBe(llena);
+    });
   });
 
   it('preguntar otra vez para lo que suena y limpia lo puesto', async () => {

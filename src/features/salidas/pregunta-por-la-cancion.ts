@@ -29,11 +29,13 @@ import {
 import { recortarALetras, textoLibre, textoVisible } from '@core/marca';
 import {
   acordeDudoso,
+  addPart,
   degreesFor,
   esEspecieDeBloque,
   MAX_BLOCK_BEATS,
   MAX_CAPO,
   MAX_PART_BLOCKS,
+  MAX_PARTS,
   referenciaDe,
   setCapo,
   tokensDeLaCancion,
@@ -115,10 +117,21 @@ export interface AcordeDeLaVariante {
   readonly especie?: EspecieDeBloque;
 }
 
-/** Otra manera de tocar una parte, comprobada por el dominio. */
+/** Lo que el modelo escribe en `parte` cuando propone una que la canción no tiene. */
+export const PARTE_NUEVA = 'nueva';
+
+/** Entre cuántos compases mide una parte nueva: una frase corta o una vuelta larga. */
+export const COMPASES_DE_UNA_PARTE_NUEVA = { min: 2, max: 8 } as const;
+
+/** Otra manera de tocar una parte, o una parte nueva, comprobada por el dominio. */
 export interface Variante {
-  /** El `id` de la parte en el lienzo de quien preguntó. */
+  /** El `id` de la parte en el lienzo de quien preguntó; vacío si es nueva. */
   readonly parte: string;
+  /**
+   * Solo en una parte que la canción no tiene (adr/0215): los compases que
+   * llena. Va al final de la canción, y es quien compone quien la mueve.
+   */
+  readonly nueva?: { readonly compases: number };
   readonly acordes: readonly AcordeDeLaVariante[];
   /** Por qué la propone, con sus palabras. */
   readonly porque: string;
@@ -327,11 +340,13 @@ function leerVariante(
   if (!isRecord(crudo) || typeof crudo['parte'] !== 'string') {
     return null;
   }
-  const referencia = referenciaDe(cancion, crudo['parte']);
+  const esNueva = crudo['parte'] === PARTE_NUEVA;
+  const referencia = esNueva ? null : referenciaDe(cancion, crudo['parte']);
   const parte =
     referencia?.tipo === 'parte' ? cancion.partes.find((suya) => suya.id === referencia.id) : null;
-  // De una parte en `forma` no viajaron los acordes: no hay con qué comparar.
-  if (parte === null || parte === undefined || parte.detalle === 'forma') {
+  // De una parte en `forma` no viajaron los acordes: no hay con qué comparar. Y
+  // una nueva no se enseña si en la canción ya no cabe otra parte.
+  if (esNueva ? cancion.partes.length >= MAX_PARTS : !parte || parte.detalle === 'forma') {
     return null;
   }
   const crudos = crudo['acordes'];
@@ -347,17 +362,25 @@ function leerVariante(
     acordes.push(acorde);
   }
   const mide = acordes.reduce((total, acorde) => total + acorde.pulsos, 0);
-  if (
-    mide !== pulsosDeLaParte(parte, cancion.pulsosPorCompas) ||
-    igualQue(acordes, parte.acordes)
-  ) {
+  const compases = mide / cancion.pulsosPorCompas;
+  // Una nueva llena compases enteros, entre los que hacen una parte; y no es
+  // una que ya está: eso sería repetirla, no proponerla.
+  const encaja = parte
+    ? mide === pulsosDeLaParte(parte, cancion.pulsosPorCompas) && !igualQue(acordes, parte.acordes)
+    : Number.isInteger(compases) &&
+      compases >= COMPASES_DE_UNA_PARTE_NUEVA.min &&
+      compases <= COMPASES_DE_UNA_PARTE_NUEVA.max &&
+      !cancion.partes.some((suya) => igualQue(acordes, suya.acordes));
+  if (!encaja) {
     return null;
   }
   const porque = prosa(crudo['porque'], MAX_PORQUE);
   if (porque === null || noSeEnsena(porque, instrucciones)) {
     return null;
   }
-  return { parte: parte.id, acordes, porque };
+  return parte
+    ? { parte: parte.id, acordes, porque }
+    : { parte: '', nueva: { compases }, acordes, porque };
 }
 
 function esGrado(crudo: unknown, cancion: CancionParaLaIa): crudo is DegreeSymbol {
@@ -561,21 +584,28 @@ export function respaldoDeLaCancion(motivo: MotivoSinModelo): RespuestaPorLaCanc
  * La variante puesta en la canción: **solo cambian los acordes de su parte**, y
  * entran escritos. El nombre, el papel, las vueltas, los compases y el punteo se
  * quedan. Nulo si la parte ya no está —se borró mientras se leía la respuesta—.
+ *
+ * Una parte nueva (adr/0215) entra al final con sus compases y el nombre que le
+ * toca; nulo si entre tanto la canción se llenó de partes.
  */
 export function ponerVariante(
   montaje: Arrangement,
   variante: Variante,
   nuevoId: (prefijo: string) => string,
 ): Arrangement | null {
-  if (!montaje.parts.some((parte) => parte.id === variante.parte)) {
+  const { nueva } = variante;
+  const id = nueva ? nuevoId('parte') : variante.parte;
+  const conSitio = nueva ? addPart(montaje, id) : montaje;
+  if (!conSitio.parts.some((parte) => parte.id === id)) {
     return null;
   }
   return {
-    ...montaje,
-    parts: montaje.parts.map((parte) =>
-      parte.id === variante.parte
+    ...conSitio,
+    parts: conSitio.parts.map((parte) =>
+      parte.id === id
         ? {
             ...parte,
+            ...(nueva ? { bars: nueva.compases } : {}),
             blocks: variante.acordes.map((acorde) =>
               writtenBlock(nuevoId('bloque'), acorde.grado, acorde.pulsos, acorde.especie),
             ),

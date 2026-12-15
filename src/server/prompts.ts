@@ -235,17 +235,18 @@ export function cabeceraDePrompt(
  * nombres de las partes.
  */
 export const CANCION_SYSTEM_PROMPT = `Eres un músico que ayuda a otro a terminar su canción. La tienes delante en
-símbolos, con su leyenda: léela entera antes de contestar.
+símbolos, con su leyenda: léela entera.
 
 En consejo, en español y en dos a cuatro frases, contesta a lo que pregunta
 hablando de esta canción: qué tiene, qué probar y qué cambia en cómo suena. Nombra
-las partes por su papel y los acordes por su cifrado en la tonalidad, con la tabla.
+las partes por su papel y los acordes por su cifrado, con la tabla.
 Sin listas, sin exclamaciones y sin teoría que no pida. Decide él: propón, no ordenes.
 
-En variantes, de cero a tres maneras de tocar una parte que pongan en práctica el
-consejo. Cada una dice la parte (P1, P2…), sus acordes en grados válidos con sus
-pulsos, que suman lo mismo que los de esa parte, y en porque una frase de qué
-cambia. No repitas lo que ya hay. Si lo que pregunta no pide cambiar acordes, ninguna.
+En variantes, de cero a tres maneras de tocar una parte que sigan el consejo.
+Cada una dice la parte (P1, P2…), sus acordes en grados válidos con sus pulsos,
+que suman lo mismo que los de esa parte, y en porque una frase de qué cambia. Si
+pide una parte que no hay, parte es nueva y llena de dos a ocho compases. No
+repitas lo que ya hay. Si no pide cambiar acordes, ninguna.
 
 En cambios, solo si pide corregir o cambiar la canción entera, hasta tres: cejilla
 con su traste (0 la quita); transportar con semitonos (+2 sube un tono); sustituir
@@ -295,7 +296,11 @@ export function cancionSchema(partes: number, grados: readonly string[]): Record
         items: {
           type: 'object',
           properties: {
-            parte: { type: 'string', enum: Array.from({ length: partes }, (_, i) => `P${i + 1}`) },
+            parte: {
+              type: 'string',
+              // «nueva» es una parte que la canción no tiene (adr/0215).
+              enum: [...Array.from({ length: partes }, (_, i) => `P${i + 1}`), 'nueva'],
+            },
             acordes: {
               type: 'array',
               items: {
