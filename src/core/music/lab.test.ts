@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CABECERA_DE_ETIQUETAS } from './guitarset';
-import { acordesDelLab, conjuntoDeUnaCancion, filaDeUnaCancion } from './lab';
+import { acordesDelLab, conjuntoDeUnaCancion, filaDeUnaCancion, segmentosDelLab } from './lab';
 import { leerEtiquetas } from './medir-tomas';
 
 /** Como los de Isophonics: silencio, acordes de Harte con tensiones y bajo, y un final sin acorde. */
@@ -33,6 +33,16 @@ describe('los acordes de un .lab', () => {
     ['empieza antes de cero', '-1 2 C'],
   ])('una línea a la que %s es un error con su número', (_, linea) => {
     expect(() => acordesDelLab(`0 1 C\n${linea}`)).toThrow(/línea 2/);
+  });
+});
+
+describe('un .lab como lo que escribió otro programa', () => {
+  it('cada acorde con su fundamental, sus notas, su principio y su final en milisegundos', () => {
+    expect(segmentosDelLab(LAB)).toEqual([
+      { root: 0, notes: [0, 4, 7], at: 500, hasta: 4000 },
+      { root: 9, notes: [9, 0, 4, 7], at: 4000, hasta: 6500 },
+      { root: 7, notes: [7, 11, 2, 5], at: 8000, hasta: 10250 },
+    ]);
   });
 });
 

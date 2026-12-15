@@ -270,11 +270,10 @@ for (const ruta of ficheros) {
   // Con bemoles si lo tocado se escribió con bemoles: es solo cómo se pinta.
   const accidental = toma.acordes.some((a) => /^[A-G]b/.test(a.symbol)) ? 'flat' : 'sharp';
   const empieza = performance.now();
-  const oidos = await motor(
-    senal.samples,
-    senal.sampleRate,
-    toma.tonalidad === undefined ? {} : { tonalidad: toma.tonalidad },
-  );
+  const oidos = await motor(senal.samples, senal.sampleRate, {
+    ruta,
+    ...(toma.tonalidad === undefined ? {} : { tonalidad: toma.tonalidad }),
+  });
   const msDeAnalisis = performance.now() - empieza;
   const duracion = senal.samples.length / senal.sampleRate;
   const medida = medirToma(toma.acordes, oidos, accidental);

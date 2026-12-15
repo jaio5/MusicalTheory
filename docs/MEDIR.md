@@ -274,9 +274,21 @@ pnpm medir:tomas ~/tomas-de-guitarra/canciones --json canciones-linea-base.json
   sonaban con acorde, cuántos estaban bien escritos.
 
 **Compararse con otro programa es pasarle las mismas canciones.** Ninguno de los
-que se han mirado publica su acierto (buscado el 15 de diciembre de 2026): la
-comparación limpia es exportar sus acordes de las canciones del conjunto ciego y
-medirlos con este mismo banco, contra las mismas anotaciones. Eso no está hecho.
+que se han mirado publica su acierto (buscado el 15 de diciembre de 2026). Lo que
+escriba se deja al lado de cada canción, en el mismo formato y con su nombre en
+medio —`let-it-be.otro.lab`—, y se mide con el motor que no escucha
+(`scripts/motores/de-fichero.ts`):
+
+```bash
+ACORDES_DE=otro pnpm medir:tomas ~/tomas-de-guitarra/canciones \
+  --motor scripts/motores/de-fichero.ts --ciego
+```
+
+Mismas canciones, mismas anotaciones y la misma cuenta que para el motor de aquí.
+Una canción sin su fichero para el script: no hay cifra a medias. Comprobado
+devolviéndole las propias anotaciones de Winterreise como si fueran de otro
+programa: 100 % exacto y por tríada. **Con los acordes de otro programa de verdad,
+sin pasar.**
 
 Comprobado con dos tomas de GuitarSet pasadas a `.lab`: el CSV sale, el banco lo
 lee y aparta la ciega. **Con canciones de pop o rock, sin pasar.**

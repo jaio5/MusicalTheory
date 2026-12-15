@@ -86,7 +86,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   quien las tiene; la línea base del motor de hoy con ellas, que está hecho para una
   guitarra sola y con voz y piano de verdad escribe bien la tríada el 37 % del
   tiempo (Winterreise, conjunto de ajuste; con pop o rock no hay cifra); los acordes que escribe el programa de
-  referencia para las mismas canciones, porque ninguno publica su acierto; y, según
+  referencia para las mismas canciones, porque ninguno publica su acierto —el banco
+  ya los mide si se dejan en `.lab` (`scripts/motores/de-fichero.ts`)—; y, según
   lo que salga, otro motor que pasar por el mismo banco con `--motor`.
 - **Medir con cinco guitarras y tres micros: el script está, faltan las tomas.**
   `pnpm medir:tomas` pasa una carpeta de grabaciones por el motor en diferido y da

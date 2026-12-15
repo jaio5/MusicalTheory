@@ -11,7 +11,9 @@
  * **El audio no viene con las anotaciones**: las canciones son de quien las tiene.
  * Esto solo lee texto.
  */
+import { parseChordSymbol } from './chord-symbols';
 import { cifradoDeHarte } from './guitarset';
+import type { SegmentoDeAcorde } from './medir-por-tiempo';
 import type { Conjunto } from './medir-tomas';
 
 /** Con qué se nombra, en las columnas del banco, lo que no es una guitarra sola. */
@@ -22,17 +24,22 @@ function segundos(valor: number): string {
   return String(Math.round(valor * 1000) / 1000);
 }
 
+interface Tramo {
+  cifrado: string;
+  desde: number;
+  hasta: number;
+}
+
 /**
- * Los acordes de un `.lab` en el formato de la columna `acordes`:
- * `C@0.5-2.61 G@2.61-5`.
+ * Los tramos de un `.lab`, ya traducidos.
  *
  * Una línea que no es `inicio fin etiqueta` es un error con su número: un fichero
  * a medio leer daría una cifra que parece una medida. Los tramos sin acorde
  * traducible (`N`, `X`, lo que la aplicación no escribe) no se escriben, y dos
  * seguidos del mismo acorde se juntan en uno.
  */
-export function acordesDelLab(texto: string): string {
-  const tramos: { cifrado: string; desde: number; hasta: number }[] = [];
+function tramosDelLab(texto: string): Tramo[] {
+  const tramos: Tramo[] = [];
   texto.split(/\r?\n/).forEach((cruda, i) => {
     const linea = cruda.trim();
     if (linea === '' || linea.startsWith('#')) {
@@ -62,7 +69,39 @@ export function acordesDelLab(texto: string): string {
       tramos.push({ cifrado, desde, hasta });
     }
   });
-  return tramos.map((t) => `${t.cifrado}@${segundos(t.desde)}-${segundos(t.hasta)}`).join(' ');
+  return tramos;
+}
+
+/**
+ * Los acordes de un `.lab` en el formato de la columna `acordes`:
+ * `C@0.5-2.61 G@2.61-5`.
+ */
+export function acordesDelLab(texto: string): string {
+  return tramosDelLab(texto)
+    .map((t) => `${t.cifrado}@${segundos(t.desde)}-${segundos(t.hasta)}`)
+    .join(' ');
+}
+
+/**
+ * Un `.lab` leído como **lo que escribió un motor**: los acordes de otro programa
+ * para esa canción, exportados o copiados a ese formato, medidos con la misma
+ * regla que el de aquí (`scripts/motores/de-fichero.ts`).
+ *
+ * Cada tramo lleva su final, así que los silencios no se rellenan con el acorde
+ * de antes; y sin `score` cuentan como seguros, que es lo que afirma un programa
+ * que no marca sus dudas.
+ */
+export function segmentosDelLab(texto: string): SegmentoDeAcorde[] {
+  return tramosDelLab(texto).map((tramo) => {
+    // `cifradoDeHarte` solo devuelve lo que `parseChordSymbol` lee.
+    const acorde = parseChordSymbol(tramo.cifrado)!;
+    return {
+      root: acorde.root,
+      notes: acorde.notes,
+      at: Math.round(tramo.desde * 1000),
+      hasta: Math.round(tramo.hasta * 1000),
+    };
+  });
 }
 
 /**

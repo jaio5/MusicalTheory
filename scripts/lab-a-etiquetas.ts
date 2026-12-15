@@ -29,15 +29,21 @@ if (carpeta === undefined || !existsSync(carpeta) || !statSync(carpeta).isDirect
 }
 
 const ficheros = readdirSync(carpeta).sort();
-const labs = ficheros.filter((f) => f.endsWith('.lab'));
+const conAudio = new Set(
+  ficheros.filter((f) => !/\.(lab|csv|txt|json)$/u.test(f)).map(nombreSinExtension),
+);
+// `cancion.otro.lab` no es la anotación de una canción: son los acordes que otro
+// programa escribió para `cancion` (`scripts/motores/de-fichero.ts`).
+const deOtroPrograma = (lab: string) => {
+  const nombre = nombreSinExtension(lab);
+  const cancion = nombreSinExtension(nombre);
+  return cancion !== nombre && conAudio.has(cancion);
+};
+const labs = ficheros.filter((f) => f.endsWith('.lab') && !deOtroPrograma(f));
 if (labs.length === 0) {
   console.error(`No hay ficheros .lab en ${carpeta}.`);
   process.exit(1);
 }
-const conAudio = new Set(
-  ficheros.filter((f) => !/\.(lab|csv|txt|json)$/u.test(f)).map(nombreSinExtension),
-);
-
 const filas = [
   '# Canciones con sus acordes anotados (.lab). Generado por pnpm canciones:etiquetas.',
   CABECERA_DE_ETIQUETAS,
