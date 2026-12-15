@@ -604,7 +604,9 @@ final de la lección hasta acertarlo
 ([adr/0161](./adr/0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md)). La cola
 espera 1, 3, 7, 16 y 35 días tras cada acierto, con un tope de diez al día, y la
 práctica del día se construye gratis con lo hecho
-([adr/0162](./adr/0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md)).
+([adr/0162](./adr/0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md)),
+y con «Solo oído» son hasta ocho pasos de escuchar
+([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)).
 Las notas se escriben con letra en el dominio y se pintan en Do-Re-Mi o C-D-E, como
 elija cada uno (`notacion.ts`,
 [adr/0163](./adr/0163-las-notas-se-nombran-como-elija-cada-uno.md)).

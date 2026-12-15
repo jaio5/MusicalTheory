@@ -178,6 +178,46 @@ export function practicaDelDia(
 }
 
 /**
+ * La práctica de oído (adr/0217): lo mismo que la del día, pero **solo
+ * escuchar**, con las unidades de oído hechas. Hasta ocho pasos; con pocas
+ * unidades, cada una da más de un ejercicio, sin repetir ninguno.
+ *
+ * `ronda` saca otra distinta el mismo día: el oído se practica a demanda, y la
+ * del día sale igual cada vez que se abre.
+ */
+export function practicaDeOido(
+  progress: Progress,
+  dia: string,
+  tonic: PitchClass,
+  mode: KeyMode,
+  ronda = 0,
+): Practica | null {
+  const hechas = progress.done
+    .map((id) => findUnit(id)?.unit)
+    .filter((unit): unit is Extract<Unit, { kind: 'ear' }> => unit?.kind === 'ear');
+  const unidades = barajada(
+    hechas,
+    semillaDe(`oido|${ronda}|${dia}|${hechas.map((unit) => unit.id).join(',')}`),
+  );
+  const pasos: PasoDeEjercicio[] = [];
+  // Por vueltas: primero uno de cada unidad, luego otro de cada una, hasta ocho.
+  for (let vuelta = 0; pasos.length < COMO_MUCHO; vuelta += 1) {
+    const antes = pasos.length;
+    for (const unit of unidades) {
+      const ejercicios = earExercises(unit.ear, tonic, mode);
+      if (vuelta < ejercicios.length && pasos.length < COMO_MUCHO) {
+        const index = (semillaDe(`${dia}|oido|${ronda}|${unit.id}`) + vuelta) % ejercicios.length;
+        pasos.push(escuchar({ unitId: unit.id, index }, ejercicios[index]!));
+      }
+    }
+    if (pasos.length === antes) {
+      break;
+    }
+  }
+  return pasos.length === 0 ? null : { dia, pasos };
+}
+
+/**
  * El repaso de un curso, el hito que lo cierra: lo mismo, pero solo con lo hecho
  * de ese curso. No examina ni coloca: no suspende ni bloquea nada.
  */

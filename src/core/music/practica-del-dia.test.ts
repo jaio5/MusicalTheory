@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { COURSES, UNIT_ORDER } from './curriculum';
-import { pasosDeLaCola, practicaCon, practicaDelDia, repasoDelCurso } from './practica-del-dia';
+import { COURSES, findUnit, UNIT_ORDER } from './curriculum';
+import {
+  pasosDeLaCola,
+  practicaCon,
+  practicaDelDia,
+  practicaDeOido,
+  repasoDelCurso,
+} from './practica-del-dia';
 import { EMPTY_PROGRESS, type Progress } from './progress';
 import type { ReviewItem } from './review';
 
@@ -74,6 +80,42 @@ describe('la práctica del día', () => {
 
   it('una unidad que no existe en lo hecho se ignora', () => {
     expect(practicaCon(['no-existe'], HOY, 0, 'major')).toBeNull();
+  });
+});
+
+/** Solo escuchar (adr/0217): las unidades de oído hechas, hasta ocho pasos. */
+describe('la práctica de oído', () => {
+  const DE_OIDO = UNIT_ORDER.filter((id) => findUnit(id)!.unit.kind === 'ear');
+  const ids = (done: readonly string[], ronda = 0, dia = HOY) =>
+    practicaDeOido(conHecho(done), dia, 0, 'major', ronda)?.pasos.map((paso) => paso.id);
+
+  it('sin oído hecho no se ofrece, aunque haya otras unidades', () => {
+    const sinOido = ELEMENTAL.filter((id) => !DE_OIDO.includes(id));
+    expect(practicaDeOido(conHecho(sinOido), HOY, 0, 'major')).toBeNull();
+    expect(practicaDeOido(conHecho(['no-existe']), HOY, 0, 'major')).toBeNull();
+  });
+
+  it('con mucho oído hecho, ocho pasos, todos de escuchar y de unidades distintas', () => {
+    const practica = practicaDeOido(conHecho(UNIT_ORDER), HOY, 0, 'major')!;
+    expect(practica.pasos).toHaveLength(8);
+    expect(new Set(practica.pasos.map((paso) => paso.origen!.unitId)).size).toBe(8);
+    for (const paso of practica.pasos) {
+      expect(paso.ejercicio.tipo).toBe('escuchar-y-elegir');
+      expect(DE_OIDO).toContain(paso.origen!.unitId);
+    }
+  });
+
+  it('con una sola unidad, da varios ejercicios suyos sin repetir ninguno', () => {
+    const una = ids([DE_OIDO[0]!])!;
+    expect(una.length).toBeGreaterThan(1);
+    expect(una.length).toBeLessThanOrEqual(8);
+    expect(new Set(una).size).toBe(una.length);
+  });
+
+  it('hoy sale igual cada vez; otra ronda y otro día sacan otra', () => {
+    expect(ids(UNIT_ORDER)).toEqual(ids(UNIT_ORDER));
+    expect(ids(UNIT_ORDER, 1)).not.toEqual(ids(UNIT_ORDER));
+    expect(ids(UNIT_ORDER, 0, '2026-10-31')).not.toEqual(ids(UNIT_ORDER));
   });
 });
 
