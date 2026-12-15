@@ -361,6 +361,50 @@ Lo que esas cifras **no** dicen:
   Las tomas por el micro siguen con el de serie.
 - La grabación de 1933 puede no estar afinada a 440 Hz, y no se ha mirado.
 
+### La primera cifra con una banda: tinyAAM, sintetizada y sin voz
+
+[tinyAAM](https://zenodo.org/records/6771120) (CC BY 4.0) son las 20 canciones de
+demostración de _AAM: Artificial Audio Multitracks_, de Fabian Ostermann, Igor
+Vatolkin y Martin Ebeling ([artículo](https://doi.org/10.1186/s13636-023-00278-7)).
+**No son grabaciones de una banda**: las compone un algoritmo y suenan con muestras
+de instrumentos reales —batería, bajo, guitarras, teclados—, sin voz. Los acordes
+salen del mismo MIDI que el audio, así que están alineados al milisegundo, y solo
+hay mayores y menores.
+
+Lo que hay en la carpeta —la mezcla de cada canción en WAV mono y un `.lab` hecho
+juntando los pulsos seguidos con el mismo acorde— lo cuenta su `LEEME-ORIGEN.txt`.
+
+```bash
+pnpm canciones:etiquetas <carpeta>
+pnpm medir:tomas <carpeta> --motor scripts/motores/para-una-mezcla.ts
+```
+
+Medido el 15 de diciembre de 2026. El ajuste son 13 canciones y 34 minutos; el
+ciego, 7 y 18, pasado **una vez** con los dos motores tal como están publicados:
+
+| Motor               | Conjunto | Tríada por tiempo | Exacto por tiempo | Acordes escritos | Con ? | Seguro y falso/min |
+| ------------------- | -------- | ----------------- | ----------------- | ---------------- | ----- | ------------------ |
+| Serie               | Ajuste   | 57 %              | 35 %              | 1.377            | 95 %  | 1,26               |
+| **Para una mezcla** | Ajuste   | 78 %              | 78 %              | 1.321            | 99 %  | 0,12               |
+| Serie               | Ciego    | 79 %              | 52 %              | 705              | 94 %  | 1,04               |
+| **Para una mezcla** | Ciego    | 90 %              | 90 %              | 577              | 99 %  | 0,16               |
+
+Lo que esas cifras no dicen:
+
+- **No es «acierta un 90 % con pop o rock».** Es una banda sintetizada, sin voz, con
+  acordes solo mayores y menores y alineados sin error: el caso más fácil que hay
+  para un motor que solo escribe mayores y menores. Con voz y piano de verdad el
+  mismo motor da un 64 %.
+- **El ciego sale doce puntos por encima del ajuste**, y con el motor de serie,
+  veintidós. No se ha ajustado nada con estas canciones, así que no es
+  sobreajuste: es que siete canciones son pocas y unas son más fáciles que otras.
+  La cifra hay que leerla con ese margen.
+- **Casi todo lo escrito lleva «?»**: el motor acierta, pero no lo da por seguro.
+- **No hay comparación con otro programa**: faltan sus acordes de estas mismas
+  canciones (`cancion.moises.lab`, con `scripts/motores/de-fichero.ts`).
+- El conjunto ciego de estas veinte **ya está gastado**. El AAM completo son tres
+  mil canciones con la misma licencia: de ahí sale otro si hace falta.
+
 ## 2. La IA contra el modelo de pago
 
 Hoy todo lo medido de la IA es contra `qwen3:8b`. Lo que no se sabe es si un
