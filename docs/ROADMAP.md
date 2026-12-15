@@ -508,9 +508,6 @@ Safari. El trozo que se repite ya se elige por compases
 - **Puntos de coincidencia en medio de la canción**, para grabaciones que cambian
   de tempo: hoy es un principio y un ritmo.
 - **Cambiar de pista** una vez guardada: se guarda solo la que se eligió.
-- **Un MusicXML sin tablatura no pinta nada y no avisa**: la tira pide tablatura y
-  una pista de solo pentagrama no tiene cuerdas. alphaTab lo deja en un error de
-  consola y la pantalla se queda en blanco.
 
 ## Lo que se decidió no hacer
 

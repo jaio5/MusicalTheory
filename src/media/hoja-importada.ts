@@ -88,7 +88,7 @@ export interface ParaAbrirLaHoja {
   readonly medio: MedioQueSuena;
 }
 
-function ajustes(para: ParaAbrirLaHoja): json.SettingsJson {
+function ajustes(para: ParaAbrirLaHoja, conTablatura: boolean): json.SettingsJson {
   return {
     core: {
       useWorkers: false,
@@ -96,7 +96,7 @@ function ajustes(para: ParaAbrirLaHoja): json.SettingsJson {
     },
     display: {
       layoutMode: 'Horizontal',
-      staveProfile: 'Tab',
+      staveProfile: conTablatura ? 'Tab' : 'Score',
       scale: 1.25,
       resources: {
         mainGlyphColor: para.colores.cifras,
@@ -150,9 +150,18 @@ export async function abrirLaHoja(para: ParaAbrirLaHoja): Promise<HojaImportada>
     veces en desarrollo, o quien cambia de pista deprisa—, la que se cierra se
     llevaba por delante lo pintado por la otra. Cada una pinta en una caja suya.
   */
+  /*
+    Una pista sin cuerdas —un MusicXML de solo pentagrama, una batería— no tiene
+    tablatura que pintar: pedírsela a alphaTab deja la tira en blanco y un error
+    en la consola. Se mira antes, y a esa pista se le pinta su pentagrama. Leer el
+    fichero dos veces cuesta poco al lado de pintarlo.
+  */
+  const pista = alphaTab.importer.ScoreLoader.loadScoreFromBytes(para.fichero).tracks[para.pista];
+  const conTablatura =
+    pista === undefined || pista.staves.some((pauta) => pauta.stringTuning.tunings.length > 0);
   const caja = document.createElement('div');
   para.lienzo.append(caja);
-  const api: AlphaTabApi = new alphaTab.AlphaTabApi(caja, ajustes(para));
+  const api: AlphaTabApi = new alphaTab.AlphaTabApi(caja, ajustes(para, conTablatura));
   const cerrar = (): void => {
     api.destroy();
     caja.remove();

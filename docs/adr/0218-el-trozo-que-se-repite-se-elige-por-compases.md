@@ -54,6 +54,6 @@ de corregirlo sin volver a marcarlo. Quien ensaya piensa en compases —«del 5 
   cuenta, el trozo del 2 al 3 vuelve del 0:06 al 0:02 dos veces seguidas y la
   barra del vídeo obedece. No está probado con un Guitar Pro de los que circulan,
   con repeticiones de verdad, en un teléfono ni en Safari.
-- **Un MusicXML sin tablatura —solo pentagrama— no pinta nada** y no lo dice: la
-  tira pide tablatura y esa pista no tiene cuerdas. Estaba así y sigue así; queda
-  apuntado en `ROADMAP.md`.
+- **Un MusicXML sin tablatura —solo pentagrama— no pintaba nada** y no lo decía:
+  la tira pide tablatura y esa pista no tiene cuerdas. A una pista sin cuerdas se
+  le pinta ahora su pentagrama (`abrirLaHoja` lo mira antes de pintar).

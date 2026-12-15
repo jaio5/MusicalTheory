@@ -29,8 +29,14 @@ const PARTITURA = {
   title: 'La de prueba',
   artist: 'Nadie',
   tracks: [
-    { index: 0, name: 'Guitarra' },
-    { index: 1, name: 'Bajo' },
+    {
+      index: 0,
+      name: 'Guitarra',
+      staves: [{ stringTuning: { tunings: [64, 59, 55, 50, 45, 40] } }],
+    },
+    { index: 1, name: 'Bajo', staves: [{ stringTuning: { tunings: [43, 38, 33, 28] } }] },
+    // Como llega un MusicXML de solo pentagrama: una pauta sin cuerdas.
+    { index: 2, name: 'Flauta', staves: [{ stringTuning: { tunings: [] } }] },
   ],
   masterBars: new Array(32).fill(null),
 };
@@ -197,7 +203,21 @@ describe('abrir una tablatura', () => {
     expect(hoja.pistas).toEqual([
       { indice: 0, nombre: 'Guitarra' },
       { indice: 1, nombre: 'Bajo' },
+      { indice: 2, nombre: 'Flauta' },
     ]);
+  });
+
+  it('a una pista sin cuerdas se le pinta su pentagrama, que tablatura no tiene', async () => {
+    await abrir(2);
+
+    expect(doble().ajustes['display']).toMatchObject({ staveProfile: 'Score' });
+  });
+
+  it('una pista que no existe se deja a alphaTab, que es quien lo dice', async () => {
+    await abrir(9);
+
+    expect(doble().ajustes['display']).toMatchObject({ staveProfile: 'Tab' });
+    expect(doble().load).toHaveBeenCalledWith(FICHERO, [9]);
   });
 
   it('pinta en una caja suya, y al cerrarse se la lleva', async () => {
@@ -385,6 +405,7 @@ describe('mirar un fichero sin pintarlo', () => {
       pistas: [
         { indice: 0, nombre: 'Guitarra' },
         { indice: 1, nombre: 'Bajo' },
+        { indice: 2, nombre: 'Flauta' },
       ],
     });
   });
@@ -399,7 +420,10 @@ describe('quedarse con una pista', () => {
     const bytes = await quedarseConUnaPista(FICHERO, 1);
 
     expect(bytes).toEqual(new Uint8Array([7, 7, 7]));
-    expect((estado.exportado as typeof PARTITURA).tracks).toEqual([{ index: 0, name: 'Bajo' }]);
+    expect((estado.exportado as typeof PARTITURA).tracks).toMatchObject([
+      { index: 0, name: 'Bajo' },
+    ]);
+    expect((estado.exportado as typeof PARTITURA).tracks).toHaveLength(1);
   });
 
   it('si la pista no existe, devuelve el fichero como vino', async () => {
