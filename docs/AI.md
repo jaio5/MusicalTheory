@@ -1206,7 +1206,13 @@ de la aplicación o un fuera de tema no se manda.
   `cejilla` con su traste (0 a `MAX_CAPO`); `transportar` con semitonos (−11 a 11,
   nunca cero); `sustituir` un grado por otro, con especie y parte opcionales, si
   toca algún acorde de lo que viajó; `corregir` un acorde que viajó como dudoso
-  (`?A4`) con el grado que es. Dos cejillas o dos transportes se pisan. **La frase
+  (`?A4`) con el grado que es. Y la forma
+  ([adr/0216](./adr/0216-la-forma-son-dos-cambios-mas-ordenar-y-vueltas.md)):
+  `ordenar` con `orden`, todas las partes una vez y en otro orden que el que
+  tienen; `vueltas` con `parte` y `veces` (1 a `MAX_REPEATS`), distintas de las que
+  ya tiene. Los grados de un cambio no van enumerados en el esquema: los comprueba
+  el contrato. Dos cejillas, dos transportes, dos órdenes o dos vueltas de la misma
+  parte se pisan. **La frase
   que se lee de cada uno la escribe la aplicación** con la canción de ahora
   (`features/salidas/CambiosEnLaCancion.tsx`), y nada cambia hasta pulsar «Hacerlo».
 

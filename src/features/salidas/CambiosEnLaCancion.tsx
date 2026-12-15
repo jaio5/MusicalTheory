@@ -7,6 +7,7 @@ import {
   capoDe,
   keyName,
   normalizePitchClass,
+  repeatsOf,
   writtenBlock,
   type DegreeSymbol,
   type EspecieDeBloque,
@@ -23,7 +24,8 @@ export interface CambiosEnLaCancionProps {
 
 /**
  * **Las correcciones a toda la canción que ha entendido la IA** (adr/0209): la
- * cejilla, transportarla, cambiar un acorde en todas partes o escribir uno dudoso.
+ * cejilla, transportarla, cambiar un acorde en todas partes, escribir uno dudoso y,
+ * de la forma (adr/0216), ordenar las partes y cambiar sus vueltas.
  *
  * El modelo dice cuál; **la frase la escribe la aplicación** mirando la canción de
  * ahora —cuántos acordes toca, de qué tonalidad a cuál—, y nada cambia hasta que
@@ -91,6 +93,29 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
           : {
               frase: `Escribir ${cifrar(cambio.grado)} donde se oyó ${cifrar(bloque.degree, bloque.especie)} con duda`,
               sePuede: bloque.source === 'heard',
+            };
+      }
+      case 'ordenar': {
+        const nombres = cambio.orden.flatMap((id) => nombreDe(id) ?? []);
+        const lasMismas =
+          cambio.orden.length === montaje.parts.length && nombres.length === cambio.orden.length;
+        return lasMismas
+          ? {
+              frase: `Poner las partes en este orden: ${nombres.join(', ')}`,
+              sePuede: montaje.parts.some((parte, i) => parte.id !== cambio.orden[i]),
+            }
+          : { frase: 'Ordenar unas partes que ya no son las de tu canción', sePuede: false };
+      }
+      case 'vueltas': {
+        const parte = montaje.parts.find((suya) => suya.id === cambio.parte);
+        return parte === undefined
+          ? { frase: 'Cambiar las vueltas de una parte que ya no está', sePuede: false }
+          : {
+              frase:
+                cambio.veces === 1
+                  ? `Tocar «${parte.name}» una sola vez`
+                  : `Tocar «${parte.name}» ${cambio.veces} veces seguidas`,
+              sePuede: repeatsOf(parte) !== cambio.veces,
             };
       }
     }

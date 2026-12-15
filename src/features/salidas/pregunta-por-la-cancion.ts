@@ -36,8 +36,11 @@ import {
   MAX_CAPO,
   MAX_PART_BLOCKS,
   MAX_PARTS,
+  MAX_REPEATS,
+  movePart,
   referenciaDe,
   setCapo,
+  setRepeats,
   tokensDeLaCancion,
   TOPE_DE_LA_CANCION_EN_TOKENS,
   writtenBlock,
@@ -161,7 +164,11 @@ export type Cambio =
       readonly parte?: string;
     }
   /** Un acorde que el micro leyó con duda, escrito como lo que es. Por el `id` del bloque. */
-  | { readonly tipo: 'corregir'; readonly acorde: string; readonly grado: DegreeSymbol };
+  | { readonly tipo: 'corregir'; readonly acorde: string; readonly grado: DegreeSymbol }
+  /** La forma (adr/0216): todas las partes, por su `id`, en el orden nuevo. */
+  | { readonly tipo: 'ordenar'; readonly orden: readonly string[] }
+  /** La forma: cuántas veces seguidas se toca una parte. */
+  | { readonly tipo: 'vueltas'; readonly parte: string; readonly veces: number };
 
 export type MotivoSinModelo = Extract<AiErrorCode, 'model_unavailable' | 'unparseable_response'>;
 
@@ -451,6 +458,31 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
         .find((suyo) => suyo.id === referencia.id)!;
       return acordeDudoso(acorde) ? { tipo: 'corregir', acorde: referencia.id, grado } : null;
     }
+    case 'ordenar': {
+      const crudos = Array.isArray(crudo['orden']) ? crudo['orden'] : [];
+      const orden = crudos.flatMap((una) => {
+        const referencia = typeof una === 'string' ? referenciaDe(cancion, una) : null;
+        return referencia?.tipo === 'parte' ? [referencia.id] : [];
+      });
+      // Todas, una vez cada una, y en otro orden que el que ya tienen: ordenar
+      // no quita partes ni las repite.
+      const todas =
+        crudos.length === cancion.partes.length &&
+        cancion.partes.every((suya) => orden.includes(suya.id));
+      const yaEstaAsi = cancion.partes.every((suya, i) => suya.id === orden[i]);
+      return todas && !yaEstaAsi ? { tipo: 'ordenar', orden } : null;
+    }
+    case 'vueltas': {
+      const referencia =
+        typeof crudo['parte'] === 'string' ? referenciaDe(cancion, crudo['parte']) : null;
+      const parte = cancion.partes.find(
+        (suya) => referencia?.tipo === 'parte' && suya.id === referencia.id,
+      );
+      const veces = crudo['veces'];
+      return parte !== undefined && entero(veces, 1, MAX_REPEATS) && veces !== parte.vueltas
+        ? { tipo: 'vueltas', parte: parte.id, veces }
+        : null;
+    }
     default:
       return null;
   }
@@ -464,9 +496,15 @@ function leerCambios(crudos: unknown, cancion: CancionParaLaIa): Cambio[] {
       cambio !== null &&
       cambios.some(
         (otro) =>
-          // Dos cejillas o dos transportes se pisan: vale el primero.
+          // Dos cejillas, dos transportes, dos órdenes o dos vueltas de la misma
+          // parte se pisan: vale el primero.
           (otro.tipo === cambio.tipo &&
-            (cambio.tipo === 'cejilla' || cambio.tipo === 'transportar')) ||
+            (cambio.tipo === 'cejilla' ||
+              cambio.tipo === 'transportar' ||
+              cambio.tipo === 'ordenar' ||
+              (cambio.tipo === 'vueltas' &&
+                otro.tipo === 'vueltas' &&
+                otro.parte === cambio.parte))) ||
           JSON.stringify(otro) === JSON.stringify(cambio),
       );
     if (cambio !== null && !repetido && cambios.length < MAX_CAMBIOS) {
@@ -487,6 +525,19 @@ export function hacerCambio(
 ): Arrangement {
   if (cambio.tipo === 'cejilla') {
     return setCapo(montaje, cambio.traste);
+  }
+  if (cambio.tipo === 'vueltas') {
+    return setRepeats(montaje, cambio.parte, cambio.veces);
+  }
+  if (cambio.tipo === 'ordenar') {
+    // Solo si las partes siguen siendo las que se ordenaron: con una de más o
+    // de menos, el orden pedido ya no es el de esta canción.
+    const lasMismas =
+      cambio.orden.length === montaje.parts.length &&
+      montaje.parts.every((parte) => cambio.orden.includes(parte.id));
+    return lasMismas
+      ? cambio.orden.reduce((ordenado, id, i) => movePart(ordenado, id, i), montaje)
+      : montaje;
   }
   let tocado = false;
   const parts = montaje.parts.map((parte) => {

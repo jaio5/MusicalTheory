@@ -539,6 +539,71 @@ describe('los cambios a toda la canción', () => {
     ]);
   });
 
+  /** La forma (adr/0216): el orden de las partes y sus vueltas. */
+  describe('la forma', () => {
+    it('ordenar pasa con todas las partes en otro orden, y vueltas con otras veces', () => {
+      expect(
+        con([
+          { tipo: 'ordenar', orden: ['P2', 'P1'] },
+          { tipo: 'vueltas', parte: 'P2', veces: 2 },
+        ]).cambios,
+      ).toEqual([
+        { tipo: 'ordenar', orden: ['coro', 'estrofa'] },
+        { tipo: 'vueltas', parte: 'coro', veces: 2 },
+      ]);
+    });
+
+    it.each([
+      ['el orden que ya tienen', { tipo: 'ordenar', orden: ['P1', 'P2'] }],
+      ['un orden al que le falta una parte', { tipo: 'ordenar', orden: ['P2'] }],
+      ['un orden que repite una parte', { tipo: 'ordenar', orden: ['P2', 'P2'] }],
+      ['un orden con una parte que no hay', { tipo: 'ordenar', orden: ['P2', 'P9'] }],
+      ['un orden con algo que no es una parte', { tipo: 'ordenar', orden: ['P2', 7] }],
+      ['un orden que no es una lista', { tipo: 'ordenar', orden: 'P2, P1' }],
+      ['las vueltas que ya tiene', { tipo: 'vueltas', parte: 'P2', veces: 1 }],
+      ['más vueltas de las que caben', { tipo: 'vueltas', parte: 'P2', veces: 9 }],
+      ['vueltas de una parte que no hay', { tipo: 'vueltas', parte: 'P9', veces: 2 }],
+      ['vueltas sin parte', { tipo: 'vueltas', veces: 2 }],
+    ])('%s no pasa', (_caso, cambio) => {
+      expect(con([cambio])).not.toHaveProperty('cambios');
+    });
+
+    it('dos órdenes se pisan, y dos vueltas de la misma parte también', () => {
+      expect(
+        con([
+          { tipo: 'vueltas', parte: 'P1', veces: 2 },
+          { tipo: 'vueltas', parte: 'P1', veces: 3 },
+          { tipo: 'vueltas', parte: 'P2', veces: 3 },
+          { tipo: 'ordenar', orden: ['P2', 'P1'] },
+          { tipo: 'ordenar', orden: ['P2', 'P1'] },
+        ]).cambios,
+      ).toEqual([
+        { tipo: 'vueltas', parte: 'estrofa', veces: 2 },
+        { tipo: 'vueltas', parte: 'coro', veces: 3 },
+        { tipo: 'ordenar', orden: ['coro', 'estrofa'] },
+      ]);
+    });
+
+    it('hechos: las partes cambian de sitio enteras y las vueltas se ponen', () => {
+      const montaje = { parts: [DUDOSA, CORO] };
+      const ordenado = hacerCambio(montaje, { tipo: 'ordenar', orden: ['coro', 'estrofa'] });
+      expect(ordenado.parts).toEqual([CORO, DUDOSA]);
+      expect(hacerCambio(ordenado, { tipo: 'ordenar', orden: ['coro', 'estrofa'] })).toBe(ordenado);
+
+      const conVueltas = hacerCambio(montaje, { tipo: 'vueltas', parte: 'coro', veces: 3 });
+      expect(conVueltas.parts[1]!.repeats).toBe(3);
+      expect(conVueltas.parts[0]).toBe(DUDOSA);
+    });
+
+    it('si las partes ya no son las que se ordenaron, la canción se queda como está', () => {
+      const conOtra = { parts: [DUDOSA, CORO, { ...CORO, id: 'otra' }] };
+      const cambio = { tipo: 'ordenar', orden: ['coro', 'estrofa'] } as const;
+      expect(hacerCambio(conOtra, cambio)).toBe(conOtra);
+      const cambiada = { parts: [DUDOSA, { ...CORO, id: 'otra' }] };
+      expect(hacerCambio(cambiada, cambio)).toBe(cambiada);
+    });
+  });
+
   describe('hechos en la canción', () => {
     const montaje = { parts: [DUDOSA, CORO] };
 
