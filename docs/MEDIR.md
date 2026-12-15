@@ -243,6 +243,116 @@ más alto que GuitarSet porque cada acorde suena solo y limpio cuatro segundos: 
 si el motor lee un acorde que se le pone delante, no si sigue una canción. **No se
 ha usado para ajustar nada**: cada candidato se pasa una vez, ya congelado.
 
+### Con canciones grabadas: la mezcla entera, anotada por otros
+
+Lo de arriba mide **una guitarra sola**, que es lo que la aplicación escucha. Lo que
+hacen los programas que sacan los acordes de una canción —una mezcla con voz, bajo
+y batería— es otro problema, y **no hay ninguna cifra medida del motor de aquí con
+canciones**. El banco ya las admite:
+
+```bash
+mkdir -p ~/tomas-de-guitarra/canciones
+# Cada canción con su anotación al lado y el mismo nombre:
+#   let-it-be.mp3   let-it-be.lab
+pnpm canciones:etiquetas ~/tomas-de-guitarra/canciones   # escribe etiquetas.csv
+pnpm medir:tomas ~/tomas-de-guitarra/canciones --json canciones-linea-base.json
+```
+
+- **Las anotaciones** son los `.lab` de la comunidad: una línea por acorde,
+  `inicio fin etiqueta`, con la etiqueta en la sintaxis de Harte. Es el formato de
+  las de referencia de [Isophonics](http://isophonics.net/datasets) y de
+  [McGill Billboard](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_%28Chord_Analysis_Dataset%29).
+  Las traduce `core/music/lab.ts` igual que las de GuitarSet: sin tensiones ni
+  bajo, y `N` o lo que la aplicación no escribe queda como hueco.
+- **El audio no viene con ellas y este repositorio no lo baja**: esos conjuntos
+  publican las anotaciones y no las grabaciones, que tienen dueño. Las pone quien
+  las tiene, en su equipo, y de ahí no salen.
+- **Una de cada tres canciones va al conjunto ciego y lo decide su nombre**
+  (`conjuntoDeUnaCancion`), no quien mide. Sin `--ciego` no se analizan; con él se
+  mide solo eso, una vez, al final de ajustar.
+- La cifra que vale es `tiempo tríada` y `tiempo exacto`: de los segundos que
+  sonaban con acorde, cuántos estaban bien escritos.
+
+**Compararse con otro programa es pasarle las mismas canciones.** Ninguno de los
+que se han mirado publica su acierto (buscado el 15 de diciembre de 2026). Lo que
+escriba se deja al lado de cada canción, en el mismo formato y con su nombre en
+medio —`let-it-be.otro.lab`—, y se mide con el motor que no escucha
+(`scripts/motores/de-fichero.ts`):
+
+```bash
+ACORDES_DE=otro pnpm medir:tomas ~/tomas-de-guitarra/canciones \
+  --motor scripts/motores/de-fichero.ts --ciego
+```
+
+Mismas canciones, mismas anotaciones y la misma cuenta que para el motor de aquí.
+Una canción sin su fichero para el script: no hay cifra a medias. Comprobado
+devolviéndole las propias anotaciones de Winterreise como si fueran de otro
+programa: 100 % exacto y por tríada. **Con los acordes de otro programa de verdad,
+sin pasar.**
+
+Comprobado con dos tomas de GuitarSet pasadas a `.lab`: el CSV sale, el banco lo
+lee y aparta la ciega. **Con canciones de pop o rock, sin pasar.**
+
+#### La primera cifra con una mezcla: voz y piano
+
+El [Schubert Winterreise Dataset](https://zenodo.org/records/10839767) (CC BY 3.0)
+es el único conjunto encontrado con **grabaciones de verdad, audio de licencia
+abierta y acordes anotados con sus tiempos**: las 24 canciones del ciclo en dos
+interpretaciones (`HU33`, de 1933, y `SC06`), voz y piano. No es una canción con
+banda, pero tampoco es una guitarra sola.
+
+```bash
+mkdir -p ~/tomas-de-guitarra/winterreise && cd ~/tomas-de-guitarra/winterreise
+# Schubert_Winterreise_Dataset_v2-1.zip, 517 MB, descomprimido aquí
+mkdir banco
+# Por cada 01_RawData/audio_wav/X.wav: un enlace banco/X.wav y un banco/X.lab con
+# las columnas start, end y shorthand de 02_Annotations/ann_audio_chord/X.csv
+pnpm canciones:etiquetas banco
+pnpm medir:tomas banco --json winterreise-ajuste.json
+```
+
+Medido el 15 de diciembre de 2026. El ajuste son 32 grabaciones y 93 minutos; el
+ciego, 16 y 42, pasado **una vez** con el candidato ya congelado:
+
+| Motor               | Conjunto | Tríada por tiempo | Exacto por tiempo | Acordes escritos | Con ? | Seguro y falso/min |
+| ------------------- | -------- | ----------------- | ----------------- | ---------------- | ----- | ------------------ |
+| Serie               | Ajuste   | 37 %              | 14 %              | 843              | 100 % | 0                  |
+| **Para una mezcla** | Ajuste   | 65 %              | 55 %              | 2.074            | 100 % | 0                  |
+| Serie               | Ciego    | 38 %              | 19 %              | 405              | 99 %  | 0,05               |
+| **Para una mezcla** | Ciego    | 64 %              | 56 %              | 943              | 100 % | 0                  |
+
+**El motor de serie, con una voz encima, falla por dos sitios**: de 2.469 acordes
+anotados en el ajuste escribe 843 —el parecido mínimo de 0,7, que con una guitarra
+separa el acorde del ruido, deja sin escribir la mayor parte—, y lo que escribe lo
+adorna con séptimas que no están, porque la melodía pasa por notas de fuera del
+acorde (`Dmaj7` por `D`).
+
+**«Para una mezcla»** (`PARA_UNA_MEZCLA`, en `audio/offline-chords.ts`) es el mismo
+motor eligiendo solo entre mayores y menores y con el parecido mínimo en 0,5:
+
+```bash
+pnpm medir:tomas banco --motor scripts/motores/para-una-mezcla.ts
+```
+
+Cómo se llegó, todo con el ajuste: bajar solo el umbral (0,6, 0,5 y 0,4) da 45 % de
+tríada y 15 % exacto, igual en los tres; solo mayores y menores con el umbral de
+serie, 36 y 32 %; las dos cosas juntas, 65 y 55 %, igual con 0,5, 0,4 y 0,3;
+añadiendo disminuidos y aumentados, 62 y 53 %.
+
+Lo que esas cifras **no** dicen:
+
+- **No es pop ni rock**, que es lo que se quiere medir: es voz y piano.
+- **El ciego lo es de grabación, no de canción**: las 16 son otra interpretación de
+  canciones que también están en el ajuste. Se ajustaron dos números, no un modelo.
+- **Todo sale con «?»**: la duda de la aplicación, pensada para una guitarra, aquí
+  no separa lo bueno de lo malo.
+- **No es para una toma de guitarra.** En GuitarSet (ajuste, U-87) da 63 % de
+  tríada frente al 59 % de serie, pero escribe 70 acordes por minuto en los
+  punteos, donde el de serie escribe 18. La aplicación sigue con el de serie.
+- **Ninguna pantalla lo usa**: la aplicación escucha una guitarra por el micro y no
+  tiene dónde subir una canción.
+- La grabación de 1933 puede no estar afinada a 440 Hz, y no se ha mirado.
+
 ## 2. La IA contra el modelo de pago
 
 Hoy todo lo medido de la IA es contra `qwen3:8b`. Lo que no se sabe es si un
