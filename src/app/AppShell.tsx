@@ -2,12 +2,21 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 
 import { AccountMenu } from '@features/account';
 import { MicButton } from '@features/workspace';
 import { useHayPasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
+import { pararSiNoHayRed, useParadoSinRed } from '@state/sin-red';
+import { Aviso } from '@ui/Aviso';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 import {
   IconoAfinar,
@@ -143,6 +152,38 @@ export function AppShell({ children }: { children: ReactNode }) {
    */
   const enMenu = pathname === '/componer';
   const idPantallas = useId();
+  /**
+   * **Sin red, un enlace no te saca de la aplicación.** Las pantallas se generan
+   * en cada petición, así que ir a otra pide al servidor; sin él, Next cae a una
+   * navegación entera y el navegador enseña su página de error, con lo que
+   * hubiera en pantalla perdido —una toma a medias, una pregunta escrita—.
+   * Medido con el servidor de producción y la red cortada: pasaba con las cinco
+   * pantallas, con la portada y con una unidad del camino. Se para el clic y se
+   * dice aquí, que es donde sigue estando lo tuyo.
+   *
+   * **Se mira en el marco y al bajar el clic**, no enlace a enlace: los enlaces
+   * los escribe cada pantalla, y uno nuevo se olvidaría. Al bajar (`capture`)
+   * porque el `Link` de Next navega en su propio `onClick` salvo que alguien lo
+   * haya parado antes. Lo que navega por código pregunta por su cuenta
+   * (`screens/use-ir-a.ts`), y los dos acaban en el mismo aviso
+   * (`state/sin-red.ts`).
+   */
+  const sinRed = useParadoSinRed();
+  const pararSinRed = (evento: MouseEvent<HTMLElement>) => {
+    const enlace = (evento.target as Element).closest('a[href]');
+    if (!(enlace instanceof HTMLAnchorElement) || !cambiaDePantalla(enlace)) {
+      return;
+    }
+    if (!pararSiNoHayRed()) {
+      return;
+    }
+    evento.preventDefault();
+    // Lo abierto con velo —el menú de componer— taparía el aviso.
+    const abierto = enlace.closest('[popover]');
+    if (abierto instanceof HTMLElement && typeof abierto.hidePopover === 'function') {
+      abierto.hidePopover();
+    }
+  };
 
   // La configuración guardada se recupera después de pintar: leerla durante el
   // render daría un HTML distinto en servidor y en cliente. Una vez por carga, y
@@ -174,7 +215,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     // se iba 183 px, la cabecera y la barra de pantallas desaparecían por arriba
     // y debajo quedaba una franja negra. `clip` no es un contenedor de
     // desplazamiento, así que no hay nada que subir.
-    <div className="fondo-sala relative flex h-dvh flex-col overflow-clip pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+    <div
+      onClickCapture={pararSinRed}
+      className="fondo-sala relative flex h-dvh flex-col overflow-clip pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+    >
       {/* Lo primero que se tabula, y no se ve hasta que hace falta.
 
           Antes de esto, llegar al contenido con el teclado costaba ocho paradas
@@ -376,6 +420,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      {/* Se va solo al volver la red: ya no es verdad. */}
+      <Aviso
+        mensaje={
+          sinRed
+            ? 'Sin red no se puede abrir otra pantalla. Lo que tienes en esta sigue aquí.'
+            : null
+        }
+        className="border-border bg-surface shrink-0 border-b px-4 py-2 text-center"
+      />
+
       {/* **Por debajo de 500 px de alto, el contenido se deja desplazar.** Cada
           pantalla reparte su alto por dentro y aquí no hace falta, salvo en una
           ventana tan baja que lo que flota no cabe: el panel de la tonalidad
@@ -479,4 +533,22 @@ function EnlaceDePantalla(props: ComponentProps<typeof Link>) {
  */
 function isHere(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Si pulsar ese enlace cambia la pantalla de esta pestaña pidiéndosela al
+ * servidor. No lo hacen: el que salta dentro de la página (`#contenido`), el que
+ * descarga —una copia de la canción es un `blob:` y no necesita red—, el que abre
+ * otra pestaña y el que va a otro sitio, que sin red falla allí y no aquí.
+ */
+function cambiaDePantalla(enlace: HTMLAnchorElement): boolean {
+  if (enlace.hasAttribute('download') || (enlace.target !== '' && enlace.target !== '_self')) {
+    return false;
+  }
+  if (enlace.origin !== window.location.origin) {
+    return false;
+  }
+  const mismaPagina =
+    enlace.pathname === window.location.pathname && enlace.search === window.location.search;
+  return !(mismaPagina && enlace.hash !== '');
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { can, cheapestPlanWith, needsPlanMessage } from '@core/billing';
@@ -24,6 +23,8 @@ import { PlansLink } from '@ui/PlansLink';
 import { Screen, WorkHeader } from '@ui/Screen';
 import { Vacio } from '@ui/Vacio';
 
+import { useIrA } from './use-ir-a';
+
 /**
  * El repaso, en su propia pantalla, hecho como una lección más.
  *
@@ -40,7 +41,7 @@ import { Vacio } from '@ui/Vacio';
  * gratis: la práctica del día.
  */
 export function ReviewScreen() {
-  const router = useRouter();
+  const irA = useIrA();
   const tonalidad = useSessionStore(selectTonalidadParaAprender);
   const { account } = useAccount();
   const { progress, day, celebration, dismissCelebration, hit, miss, finishReview } = useProgress();
@@ -54,7 +55,7 @@ export function ReviewScreen() {
     return <SinPlan progress={progress} day={day} />;
   }
 
-  const volver = () => router.push('/aprender');
+  const volver = () => irA('/aprender');
   const { tonic, mode } = tonalidad;
 
   if (fin !== null && celebration !== null && celebration.unitId === 'repaso' && day !== null) {

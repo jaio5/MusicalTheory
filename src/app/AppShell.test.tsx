@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS } from '@core/billing';
 import { AccountProvider } from '@state/account';
 import { usePasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
+import { pararSiNoHayRed } from '@state/sin-red';
 
 import { AppShell } from './AppShell';
 
@@ -329,5 +331,150 @@ describe('la navegacion', () => {
     for (const enlace of screen.getAllByRole('link')) {
       expect(enlace).not.toHaveAttribute('aria-current');
     }
+  });
+});
+
+/**
+ * Sin red, ir a otra pantalla acababa en la página de error del navegador: las
+ * pantallas se piden al servidor, y sin él Next navega entero. Lo que hubiera en
+ * pantalla se perdía. La barra para el clic y lo dice.
+ */
+describe('sin red', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // El aviso vive fuera del marco (`state/sin-red.ts`): con red, preguntar lo quita.
+    act(() => {
+      pararSiNoHayRed();
+    });
+  });
+
+  const AVISO = 'Sin red no se puede abrir otra pantalla. Lo que tienes en esta sigue aquí.';
+
+  function quedarseSinRed() {
+    const red = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    return red;
+  }
+
+  it('con red, el enlace navega y no se dice nada', () => {
+    pintar('/afinar');
+    const abajo = within(screen.getByRole('navigation', { name: 'Pantallas, abajo' }));
+
+    expect(fireEvent.click(abajo.getByRole('link', { name: 'Profesor' }))).toBe(true);
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+  });
+
+  it('para el clic y dice que lo de la pantalla sigue ahí', () => {
+    pintar('/afinar');
+    quedarseSinRed();
+    const abajo = within(screen.getByRole('navigation', { name: 'Pantallas, abajo' }));
+
+    // `false`: alguien llamó a `preventDefault`, y Next no navega.
+    expect(fireEvent.click(abajo.getByRole('link', { name: 'Profesor' }))).toBe(false);
+    expect(screen.getByText(AVISO)).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('la región del aviso está antes de que haya nada que decir', () => {
+    const { container } = pintar('/afinar');
+    expect(container.querySelector('header + p[aria-live="polite"]')).toBeEmptyDOMElement();
+  });
+
+  it('tampoco deja ir a la portada', () => {
+    pintar('/afinar');
+    quedarseSinRed();
+
+    expect(fireEvent.click(screen.getByTitle('Volver a la portada'))).toBe(false);
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
+  });
+
+  it('vale para los enlaces que trae cada pantalla, se pulse donde se pulse de ellos', () => {
+    pintar(
+      '/aprender',
+      <Link href="/aprender/intervalos">
+        <span>Los intervalos</span>
+      </Link>,
+    );
+    quedarseSinRed();
+
+    expect(fireEvent.click(screen.getByText('Los intervalos'))).toBe(false);
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
+  });
+
+  it('lo que no es un enlace no se toca', () => {
+    pintar('/aprender', <button type="button">Comprobar</button>);
+    quedarseSinRed();
+
+    expect(fireEvent.click(screen.getByRole('button', { name: 'Comprobar' }))).toBe(true);
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['salta dentro de la página', { href: '#abajo' }],
+    ['descarga', { href: '/copia.json', download: 'copia.json' }],
+    ['abre otra pestaña', { href: '/copia.json', target: '_blank', rel: 'noreferrer' }],
+    ['va a otro sitio', { href: 'https://example.org/' }],
+  ])('no para el que %s', (_caso, atributos) => {
+    pintar('/aprender', <a {...atributos}>Enlace</a>);
+    quedarseSinRed();
+
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Enlace' }))).toBe(true);
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+  });
+
+  it('sí para el que va a la misma pantalla con otra consulta, y el que lleva `_self`', () => {
+    pintar(
+      '/aprender',
+      <>
+        <a href="?curso=2#arriba">Otro curso</a>
+        <a href="/copia.json" target="_self">
+          Planes
+        </a>
+      </>,
+    );
+    quedarseSinRed();
+
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Otro curso' }))).toBe(false);
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Planes' }))).toBe(false);
+  });
+
+  it('al volver la red el aviso se va, y el siguiente clic navega', () => {
+    pintar('/afinar');
+    const red = quedarseSinRed();
+    const arriba = within(screen.getByRole('navigation', { name: 'Pantallas' }));
+    fireEvent.click(arriba.getByRole('link', { name: 'Profesor' }));
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
+
+    red.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(fireEvent.click(arriba.getByRole('link', { name: 'Profesor' }))).toBe(true);
+  });
+
+  it('en componer cierra el menú, que con su velo taparía el aviso', () => {
+    pintar('/componer');
+    quedarseSinRed();
+    const menu = document.querySelector('[popover]') as HTMLElement;
+    const cerrar = vi.fn();
+    Object.assign(menu, { hidePopover: cerrar });
+
+    expect(
+      fireEvent.click(within(menu).getByRole('link', { name: 'Profesor', hidden: true })),
+    ).toBe(false);
+    expect(cerrar).toHaveBeenCalledOnce();
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
+  });
+
+  it('y donde el navegador no sabe cerrarlo, el aviso sale igual', () => {
+    pintar('/componer');
+    quedarseSinRed();
+    const menu = document.querySelector('[popover]') as HTMLElement;
+
+    fireEvent.click(within(menu).getByRole('link', { name: 'Profesor', hidden: true }));
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
   });
 });

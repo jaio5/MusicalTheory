@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import {
@@ -17,6 +16,8 @@ import { today } from '@state/hoy';
 import { useNotacion } from '@state/notacion';
 import { Button } from '@ui/Button';
 import { WorkHeader } from '@ui/Screen';
+
+import { useIrA } from './use-ir-a';
 
 /** Dónde se está: la portada, una de las cuatro partes, o el final. */
 type Momento =
@@ -54,11 +55,11 @@ type Momento =
  * propio, en adr/0120.
  */
 export function SimulacroScreen() {
-  const router = useRouter();
+  const irA = useIrA();
   const notacion = useNotacion();
   const [momento, setMomento] = useState<Momento>({ en: 'portada' });
   const [hechos, setHechos] = useState(0);
-  const volver = () => router.push('/aprender');
+  const volver = () => irA('/aprender');
 
   function empezar(): void {
     setMomento({

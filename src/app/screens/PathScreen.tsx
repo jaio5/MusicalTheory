@@ -1,7 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-
 import { can, cheapestPlanWith, nextAllowedUnit } from '@core/billing';
 import { COURSES, dueReview } from '@core/music';
 import {
@@ -16,6 +14,8 @@ import {
 import { useAccount } from '@state/account';
 import { PlanLock } from '@ui/PlanLock';
 import { WorkHeader } from '@ui/Screen';
+
+import { useIrA } from './use-ir-a';
 
 /**
  * Aprender: el camino, y nada más.
@@ -33,7 +33,7 @@ import { WorkHeader } from '@ui/Screen';
  * empiezas, las medallas, los ajustes— está en la hoja del día.
  */
 export function PathScreen() {
-  const router = useRouter();
+  const irA = useIrA();
   const { account, signedIn } = useAccount();
   const { progress, day, chooseStart, chooseGoal } = useProgress();
 
@@ -67,8 +67,8 @@ export function PathScreen() {
             <HojaDelDia
               progress={progress}
               day={day}
-              onReview={repasa && pendientes > 0 ? () => router.push('/aprender/repaso') : null}
-              onPractica={progress.done.length > 0 ? () => router.push('/aprender/practica') : null}
+              onReview={repasa && pendientes > 0 ? () => irA('/aprender/repaso') : null}
+              onPractica={progress.done.length > 0 ? () => irA('/aprender/practica') : null}
               onElegirMeta={chooseGoal}
             />
           </BarraDelDia>
@@ -102,11 +102,11 @@ export function PathScreen() {
           plan={account.plan}
           day={day}
           active={siguiente}
-          onPick={(unitId) => router.push(`/aprender/${unitId}`)}
+          onPick={(unitId) => irA(`/aprender/${unitId}`)}
           onPracticarCurso={(courseId) =>
-            router.push(`/aprender/practica?curso=${encodeURIComponent(courseId)}`)
+            irA(`/aprender/practica?curso=${encodeURIComponent(courseId)}`)
           }
-          onSimulacro={() => router.push('/aprender/simulacro')}
+          onSimulacro={() => irA('/aprender/simulacro')}
         />
       </div>
 
