@@ -563,6 +563,14 @@ export function ComposeScreen() {
           no con `invisible`, que era lo del raíl: allí guardaban su sitio para
           que nada se moviera al llegar la canción; en un menú cerrado no hay
           sitio que guardar, y un hueco de tres botones se leería como un fallo. */}
+      {/* **Y entonces, en un teléfono sin tonalidad, la lista se quedaba sin
+          nada**: «Más» abría una caja vacía de un dedo de alto sobre el velo. Se
+          dice qué saldrá aquí, que es lo que el menú tiene que contar ahora. */}
+      {!hayBanco && activeKey === null && cancionEnBlanco && espacio === 'tocando' && (
+        <p className="text-text-muted px-1">
+          Cuando toques o escribas algo, aquí salen el mástil, tus canciones y las sesiones.
+        </p>
+      )}
       <div
         className="flex flex-col gap-1.5"
         hidden={cancionEnBlanco && espacio === 'tocando'}
