@@ -106,6 +106,17 @@ describe('la vez anterior', () => {
     }
   });
 
+  it('con una canción que llena su tope se deja fuera: recordar no gasta más cupo', () => {
+    const larga = Array.from({ length: 12 }, (_, p) => ({
+      ...ESTROFA,
+      id: `p${p}`,
+      blocks: Array.from({ length: 32 }, (__, b) => ({ ...bloque(`p${p}b${b}`, 'i'), beats: 1 })),
+    }));
+    const leida = leerPeticion({ ...cuerpo(larga), anterior: ANTERIOR })!;
+    expect(leida.pregunta).toBe('¿Cómo la acabo?');
+    expect(leida.anterior).toBeUndefined();
+  });
+
   it('va entre marcas, detrás de la canción y delante de la pregunta de ahora', () => {
     const prompt = promptDeLaCancion(
       leerPeticion({ ...cuerpo(), anterior: ANTERIOR })!,

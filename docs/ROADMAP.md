@@ -47,8 +47,11 @@ Lo que eso pide y todavía no existe:
   preguntas de verdad contra la API, que diga cuántas veces el consejo afirma algo
   falso de la canción y cuántas variantes pasan el validador. Hasta entonces la
   pantalla dice que es una opinión y que puede equivocarse.
-- **Que siga la conversación.** Cada pregunta va sola: no recuerda la anterior ni
-  qué variante se puso.
+- **Que la conversación siga más de una vez.** La pregunta siguiente ya lleva la
+  anterior, lo que se contestó y si se puso una variante
+  ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), pero
+  una sola vez hacia atrás y solo con canciones que le dejan sitio en su tope. Sin
+  examinar contra un modelo de verdad.
 - **Que proponga partes nuevas y la forma**, no solo otra manera de tocar una parte
   que ya existe; y que el profesor también lea la canción.
 - **Una banda que toque contigo en el momento.** La de hoy (`core/music/banda.ts`)
