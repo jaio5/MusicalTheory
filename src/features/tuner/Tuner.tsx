@@ -12,7 +12,7 @@ import { useSessionStore, type ListeningState } from '@state/session-store';
 import { useListening, type ListeningDeps } from '@state/use-listening';
 import { useNumeracion } from '@state/numeracion';
 
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 
 import { LevelMeter } from './LevelMeter';
 import { TuningMeter } from './TuningMeter';
@@ -37,6 +37,19 @@ export type TunerProps = ListeningDeps & {
    * afinador va solo en su franja, y ahí la tarjeta sí es la pieza.
    */
   readonly suelto?: boolean;
+  /**
+   * Lo que se mira además de la nota: en la pantalla de afinar, las seis cuerdas.
+   *
+   * Parado va encima del botón; **escuchando va debajo de la nota**, que es lo
+   * que se lee a un metro y sube arriba del todo
+   * ([adr/0212](../../../docs/adr/0212-escuchando-la-nota-va-arriba-y-las-cuerdas-debajo.md)).
+   * Lo coloca el afinador y no la pantalla porque cambiar de sitio no puede ser
+   * desmontar: las cuerdas guardan cuáles van ya afinadas, y solo se conserva lo
+   * que se reordena con su clave dentro del mismo padre.
+   */
+  readonly aparato?: ReactNode;
+  /** Lo que se toca una vez —la afinación—: parado, sobre el botón; escuchando, al final. */
+  readonly ajustes?: ReactNode;
 };
 
 /**
@@ -48,7 +61,7 @@ export type TunerProps = ListeningDeps & {
  */
 const SUCIA_SEGUIDA_MS = 600;
 
-export function Tuner({ suelto = false, ...deps }: TunerProps = {}) {
+export function Tuner({ suelto = false, aparato, ajustes, ...deps }: TunerProps = {}) {
   /*
     **Aquí solo lo que cambia cuando se pulsa algo.** La lectura, la claridad y
     el nivel llegan veinte veces por segundo, y leídas aquí repintaban el panel
@@ -106,40 +119,47 @@ export function Tuner({ suelto = false, ...deps }: TunerProps = {}) {
    * Los controles no desaparecen: bajan. Se tocan una vez al empezar, como el
    * selector de afinación, y desde ahí solo estorban.
    */
+  const elAparato = <Fragment key="aparato">{aparato}</Fragment>;
+  const losAjustes = <Fragment key="ajustes">{ajustes}</Fragment>;
   const contenido = (
     <>
-      {listening === 'listening' ? (
-        <>
-          <Listening />
-
-          <div
-            className={`mt-6 flex flex-wrap items-end gap-4 ${
-              suelto ? 'justify-center' : 'border-border border-t pt-4'
-            }`}
-          >
-            <Button
-              variant="quiet"
-              data-mando-del-afinador
-              onClick={() => {
-                devolverElFoco.current = true;
-                void stop();
-              }}
+      {listening === 'listening'
+        ? [
+            <Listening key="nota" arriba={suelto} />,
+            elAparato,
+            <div
+              key="parar"
+              className={`flex flex-wrap items-end gap-4 ${
+                suelto ? 'mt-2 justify-center' : 'border-border mt-6 border-t pt-4'
+              }`}
             >
-              Dejar de escuchar
-            </Button>
-          </div>
-        </>
-      ) : (
-        <Stopped
-          listening={listening}
-          message={message}
-          suelto={suelto}
-          onStart={() => {
-            devolverElFoco.current = true;
-            void start();
-          }}
-        />
-      )}
+              <Button
+                variant="quiet"
+                data-mando-del-afinador
+                onClick={() => {
+                  devolverElFoco.current = true;
+                  void stop();
+                }}
+              >
+                Dejar de escuchar
+              </Button>
+            </div>,
+            losAjustes,
+          ]
+        : [
+            elAparato,
+            losAjustes,
+            <Stopped
+              key="parado"
+              listening={listening}
+              message={message}
+              suelto={suelto}
+              onStart={() => {
+                devolverElFoco.current = true;
+                void start();
+              }}
+            />,
+          ]}
 
       <AvisoEnVivo />
     </>
@@ -148,7 +168,9 @@ export function Tuner({ suelto = false, ...deps }: TunerProps = {}) {
   // Suelto, la región se nombra igual, pero sin `id`: el de la portada ya lo
   // lleva su `Panel`, y dos `#afinador` en un documento es HTML inválido.
   return suelto ? (
-    <section aria-label="Afinador">{contenido}</section>
+    <section aria-label="Afinador" className="flex min-w-0 flex-col gap-4">
+      {contenido}
+    </section>
   ) : (
     <Panel id="afinador" title="Afinador" rotuloOculto>
       {contenido}
@@ -209,7 +231,7 @@ function Stopped({
     // para que no fuera una tarjeta suelta en medio del negro, y a 1920 acabó en
     // 1300 × 740 para tres líneas. Lo que evita el hueco es que la pantalla lo
     // centre, no que crezca.
-    <div className={`flex flex-col justify-center ${suelto ? 'items-center' : ''}`}>
+    <div className={`flex flex-col justify-center ${suelto ? 'mt-2 items-center' : ''}`}>
       {/* Suelto, el botón y nada más: lo que se va a hacer ya lo dicen las
           cuerdas de encima. Que el sonido no sale del equipo **no lo dice
           ninguno de los dos**: en la portada ya lo cuentan la entradilla y la
@@ -232,7 +254,7 @@ function Stopped({
 }
 
 /** Lo que se mira mientras se escucha. Es lo único que se repinta con el motor. */
-function Listening() {
+function Listening({ arriba }: { readonly arriba: boolean }) {
   const reading = useSessionStore((state) => state.reading);
   const hasSignal = useSessionStore((state) => state.hasSignal);
   const clarity = useSessionStore((state) => state.clarity);
@@ -269,7 +291,9 @@ function Listening() {
     // a mano —que se queda corto en un teléfono y largo en un monitor— se pinta
     // **la misma nota con huecos** debajo de la espera, invisible y fuera del
     // árbol de accesibilidad: mide lo que va a medir porque es lo mismo.
-    <div className="mt-4 grid md:min-h-[min(40rem,calc(100dvh-30rem))]">
+    // Suelto es lo primero de la pantalla y no lleva margen encima: con él, en un
+    // teléfono de 844 la fila de cuerdas de debajo quedaba cortada por la barra.
+    <div className={`grid md:min-h-[min(40rem,calc(100dvh-30rem))] ${arriba ? '' : 'mt-4'}`}>
       <NotaYAguja
         reading={reading}
         tuningId={tuningId}

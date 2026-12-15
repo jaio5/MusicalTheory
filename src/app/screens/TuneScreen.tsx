@@ -69,9 +69,8 @@ export function TuneScreen() {
         una caja dentro de la columna para decir lo que las cuerdas ya decían.
         Ahora las seis cuerdas son el aparato, la afinación es una línea que se
         abre si hay que cambiarla —se elige una vez, como la tonalidad en
-        componer— y debajo va «Escuchar la guitarra». Escuchando, la nota sale
-        debajo de todo eso, en el mismo sitio del árbol y con el mismo ancho: lo
-        de arriba no se mueve al empezar.
+        componer— y debajo va «Escuchar la guitarra». Escuchando, el orden
+        cambia: la nota sube arriba del todo, con las cuerdas debajo (adr/0212).
 
         **Las cuerdas fuera de lo que se pliega**: es lo que se mira mientras se
         afina, y plegadas con la afinación no se veía cuáles iban ya.
@@ -107,25 +106,31 @@ export function TuneScreen() {
         <div
           data-tour="afinar-afinador"
           hidden={herramienta !== 'afinador'}
-          className={`mx-auto w-full max-w-2xl flex-col gap-4 ${
-            herramienta === 'afinador' ? 'flex' : ''
-          } ${escuchando ? '' : 'my-auto'}`}
+          className={`mx-auto w-full max-w-2xl ${escuchando ? '' : 'my-auto'}`}
         >
-          <CuerdasDeLaAfinacion />
-          <Disclosure
-            summary={
-              <>
-                Afinación: <span className="text-brass-bright">{TUNINGS[tuningId].name}</span>
-              </>
+          {/*
+            **Escuchando, la nota va arriba y las cuerdas debajo de ella**
+            (adr/0212). Parado, el orden de siempre: cuerdas, afinación y botón.
+            Las coloca el afinador, que las reordena sin desmontarlas: las
+            cuerdas recuerdan cuáles van ya afinadas.
+          */}
+          <Tuner
+            suelto
+            aparato={<CuerdasDeLaAfinacion />}
+            ajustes={
+              <Disclosure
+                summary={
+                  <>
+                    Afinación: <span className="text-brass-bright">{TUNINGS[tuningId].name}</span>
+                  </>
+                }
+              >
+                <div className="pt-3 pb-1">
+                  <TuningPicker />
+                </div>
+              </Disclosure>
             }
-          >
-            <div className="pt-3 pb-1">
-              <TuningPicker />
-            </div>
-          </Disclosure>
-          <div className="mt-2 min-w-0">
-            <Tuner suelto />
-          </div>
+          />
         </div>
       </div>
     </div>

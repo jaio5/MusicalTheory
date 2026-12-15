@@ -37,7 +37,9 @@ Hecho de eso:
 - **Las herramientas son una pantalla**: `/afinar` lleva afinador, metrónomo y
   cejilla en tres pestañas
   ([adr/0211](./adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), y la
-  pantalla se llama «Herramientas».
+  pantalla se llama «Herramientas». **Escuchando, la nota va arriba y las cuerdas
+  debajo** ([adr/0212](./adr/0212-escuchando-la-nota-va-arriba-y-las-cuerdas-debajo.md)):
+  medido con un tono sintético en Chromium, no con una guitarra.
 
 Lo que eso pide y todavía no existe:
 
@@ -45,8 +47,11 @@ Lo que eso pide y todavía no existe:
   preguntas de verdad contra la API, que diga cuántas veces el consejo afirma algo
   falso de la canción y cuántas variantes pasan el validador. Hasta entonces la
   pantalla dice que es una opinión y que puede equivocarse.
-- **Que siga la conversación.** Cada pregunta va sola: no recuerda la anterior ni
-  qué variante se puso.
+- **Que la conversación siga más de una vez.** La pregunta siguiente ya lleva la
+  anterior, lo que se contestó y si se puso una variante
+  ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), pero
+  una sola vez hacia atrás y solo con canciones que le dejan sitio en su tope. Sin
+  examinar contra un modelo de verdad.
 - **Que proponga partes nuevas y la forma**, no solo otra manera de tocar una parte
   que ya existe; y que el profesor también lea la canción.
 - **Una banda que toque contigo en el momento.** La de hoy (`core/music/banda.ts`)

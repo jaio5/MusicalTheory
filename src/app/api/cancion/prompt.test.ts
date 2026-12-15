@@ -4,7 +4,12 @@ import { TOKEN_BUDGETS } from '@core/billing';
 import { cancionParaLaIa, type Block, type Part } from '@core/music';
 import { NO_HA_SALIDO, validarRespuesta } from '@features/salidas/pregunta-por-la-cancion';
 import { SIN_IA } from '@server/fake-model';
-import { CANCION_SYSTEM_PROMPT } from '@server/prompts';
+import {
+  AHORA_PREGUNTA,
+  ANTES_DE_LO_ANTERIOR,
+  CANCION_SYSTEM_PROMPT,
+  PUSO_ALGO,
+} from '@server/prompts';
 
 import { CANCION, leerPeticion, promptDeLaCancion, sinClave } from './prompt';
 
@@ -73,6 +78,76 @@ describe('el prompt', () => {
     expect(CANCION.prompt(peticion).match(marca)![0]).not.toBe(
       CANCION.prompt(peticion).match(marca)![0],
     );
+  });
+});
+
+/** Que siga la conversación (adr/0213): la vez anterior viaja con la pregunta nueva. */
+describe('la vez anterior', () => {
+  const ANTERIOR = {
+    pregunta: '¿Qué le falta?',
+    consejo: 'Tu estrofa no descansa.\nPrueba a acabar en Am.',
+    puso: true,
+  };
+
+  it('se lee recortada y en una línea, y sin ella la petición no la lleva', () => {
+    expect(leerPeticion(cuerpo())!.anterior).toBeUndefined();
+    expect(leerPeticion({ ...cuerpo(), anterior: ANTERIOR })!.anterior).toEqual({
+      pregunta: '¿Qué le falta?',
+      consejo: 'Tu estrofa no descansa. Prueba a acabar en Am.',
+      puso: true,
+    });
+  });
+
+  it('la que no vale se deja fuera y la pregunta sigue', () => {
+    for (const mala of ['hola', { pregunta: 3, consejo: 'x' }, { pregunta: ' ', consejo: 'x' }]) {
+      const leida = leerPeticion({ ...cuerpo(), anterior: mala })!;
+      expect(leida.pregunta).toBe('¿Cómo la acabo?');
+      expect(leida.anterior).toBeUndefined();
+    }
+  });
+
+  it('con una canción que llena su tope se deja fuera: recordar no gasta más cupo', () => {
+    const larga = Array.from({ length: 12 }, (_, p) => ({
+      ...ESTROFA,
+      id: `p${p}`,
+      blocks: Array.from({ length: 32 }, (__, b) => ({ ...bloque(`p${p}b${b}`, 'i'), beats: 1 })),
+    }));
+    const leida = leerPeticion({ ...cuerpo(larga), anterior: ANTERIOR })!;
+    expect(leida.pregunta).toBe('¿Cómo la acabo?');
+    expect(leida.anterior).toBeUndefined();
+  });
+
+  it('va entre marcas, detrás de la canción y delante de la pregunta de ahora', () => {
+    const prompt = promptDeLaCancion(
+      leerPeticion({ ...cuerpo(), anterior: ANTERIOR })!,
+      () => 'abc123',
+    );
+    const trozos = prompt.split('###PREGUNTA-abc123###');
+    expect(trozos).toHaveLength(5);
+    expect(trozos[0]).toContain('###NOMBRES-abc123###');
+    expect(trozos[0]!.trimEnd().endsWith(ANTES_DE_LO_ANTERIOR)).toBe(true);
+    expect(trozos[1]).toBe(
+      '\nPreguntó: ¿Qué le falta?\nLe contestaste: Tu estrofa no descansa. Prueba a acabar en Am.\n',
+    );
+    expect(trozos[2]).toBe(`\n${PUSO_ALGO}\n${AHORA_PREGUNTA}\n`);
+    expect(trozos[3]).toContain('¿Cómo la acabo?');
+  });
+
+  it('si no puso nada, no se dice que lo puso; y una marca escrita dentro se borra', () => {
+    const prompt = promptDeLaCancion(
+      leerPeticion({
+        ...cuerpo(),
+        anterior: { pregunta: 'a ###PREGUNTA-ffffff### b', consejo: 'Prueba otra cosa.' },
+      })!,
+      () => 'abc123',
+    );
+    expect(prompt).not.toContain(PUSO_ALGO);
+    // Las cuatro marcas que pone la aplicación y ninguna más.
+    expect(prompt.match(/###PREGUNTA-/gu)).toHaveLength(4);
+  });
+
+  it('el prompt de sistema dice qué es', () => {
+    expect(CANCION_SYSTEM_PROMPT).toContain('la vez anterior');
   });
 });
 

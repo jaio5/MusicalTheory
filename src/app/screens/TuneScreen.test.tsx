@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { useSessionStore } from '@state/session-store';
@@ -94,6 +94,43 @@ describe('mientras el micro está abierto', () => {
     useSessionStore.getState().actions.setListening('requesting');
     const pidiendo = render(<TuneScreen />);
     expect(pidiendo.container.querySelector('.my-auto')).toBeNull();
+  });
+
+  it('escuchando la nota va arriba, las cuerdas debajo y la afinacion al final', () => {
+    const antesDe = (a: Element, b: Element) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const piezas = (container: HTMLElement) => ({
+      mando: container.querySelector('[data-mando-del-afinador]')!,
+      cuerdas: container.querySelector('[aria-label="Cuerdas de la afinación"]')!,
+      afinacion: container.querySelector('details')!,
+    });
+
+    const parada = render(<TuneScreen />);
+    const quieta = piezas(parada.container);
+    expect(antesDe(quieta.cuerdas, quieta.afinacion)).toBe(true);
+    expect(antesDe(quieta.afinacion, quieta.mando)).toBe(true);
+    parada.unmount();
+
+    useSessionStore.getState().actions.setListening('listening');
+    const { container } = render(<TuneScreen />);
+    const sonando = piezas(container);
+    const nota = container.querySelector('section[aria-label="Afinador"] > .grid')!;
+    expect(antesDe(nota, sonando.cuerdas)).toBe(true);
+    expect(antesDe(sonando.cuerdas, sonando.mando)).toBe(true);
+    expect(antesDe(sonando.mando, sonando.afinacion)).toBe(true);
+    expect(container.querySelectorAll('[aria-label="Cuerdas de la afinación"]')).toHaveLength(1);
+  });
+
+  it('al cambiar de orden no se desmonta nada: ni las cuerdas ni la afinacion abierta', () => {
+    const { container } = render(<TuneScreen />);
+    const cuerdas = container.querySelector('[aria-label="Cuerdas de la afinación"]');
+    const afinacion = container.querySelector('details')!;
+    fireEvent.click(afinacion.querySelector('summary')!);
+    act(() => useSessionStore.getState().actions.setListening('listening'));
+    expect(container.querySelector('[aria-label="Cuerdas de la afinación"]')).toBe(cuerdas);
+    expect(container.querySelector('details')).toBe(afinacion);
+    act(() => useSessionStore.getState().actions.setListening('idle'));
+    expect(container.querySelector('[aria-label="Cuerdas de la afinación"]')).toBe(cuerdas);
   });
 });
 
