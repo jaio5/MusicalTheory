@@ -279,7 +279,38 @@ comparación limpia es exportar sus acordes de las canciones del conjunto ciego 
 medirlos con este mismo banco, contra las mismas anotaciones. Eso no está hecho.
 
 Comprobado con dos tomas de GuitarSet pasadas a `.lab`: el CSV sale, el banco lo
-lee y aparta la ciega. Con canciones de verdad, sin pasar.
+lee y aparta la ciega. **Con canciones de pop o rock, sin pasar.**
+
+#### La primera cifra con una mezcla: voz y piano
+
+El [Schubert Winterreise Dataset](https://zenodo.org/records/10839767) (CC BY 3.0)
+es el único conjunto encontrado con **grabaciones de verdad, audio de licencia
+abierta y acordes anotados con sus tiempos**: las 24 canciones del ciclo en dos
+interpretaciones (`HU33`, de 1933, y `SC06`), voz y piano. No es una canción con
+banda, pero tampoco es una guitarra sola.
+
+```bash
+mkdir -p ~/tomas-de-guitarra/winterreise && cd ~/tomas-de-guitarra/winterreise
+# Schubert_Winterreise_Dataset_v2-1.zip, 517 MB, descomprimido aquí
+mkdir banco
+# Por cada 01_RawData/audio_wav/X.wav: un enlace banco/X.wav y un banco/X.lab con
+# las columnas start, end y shorthand de 02_Annotations/ann_audio_chord/X.csv
+pnpm canciones:etiquetas banco
+pnpm medir:tomas banco --json winterreise-ajuste.json
+```
+
+Medido el 15 de diciembre de 2026 con el motor de serie, **solo el conjunto de
+ajuste** (32 grabaciones, 93 minutos; las 16 ciegas no se han analizado):
+
+| Motor | Tríada por tiempo | Exacto por tiempo | Escrito con ? | Seguro y falso/min | ms/s |
+| ----- | ----------------- | ----------------- | ------------- | ------------------ | ---- |
+| Serie | 37 %              | 14 %              | 100 %         | 0                  | 6,3  |
+
+De 2.469 acordes anotados escribe 843: **la mayor parte del tiempo no escribe
+nada**. Lo que escribe lo marca todo como dudoso. Tres cosas que esa cifra no
+dice: no es pop ni rock, que es lo que se quiere medir; la grabación de 1933 puede
+no estar afinada a 440 Hz, y no se ha mirado; y los acordes de un lied cambian más
+deprisa y con más cromatismo que los de una canción de cuatro acordes.
 
 ## 2. La IA contra el modelo de pago
 
