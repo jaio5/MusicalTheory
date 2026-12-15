@@ -19,6 +19,8 @@
 
 import type { AlphaTabApi, json, synth } from '@coderline/alphatab';
 
+import { tiemposDeLosCompases, type TiempoDeCompas } from '@core/tutorial';
+
 /** Dónde está la fuente de los signos, servida desde aquí (`public/`). */
 const FUENTE_DE_SIGNOS = '/alphatab/font/Bravura.woff2';
 
@@ -56,6 +58,11 @@ export interface HojaImportada {
   readonly compases: number;
   /** Lo que dura la tablatura a su tempo, en milisegundos. */
   duracionMs(): number;
+  /**
+   * Cuándo empieza y acaba cada compás, en milisegundos de la tablatura. Vacío
+   * hasta que alphaTab ha leído la música, y nulo el compás que no suena nunca.
+   */
+  compasesEnMs(): readonly (TiempoDeCompas | null)[];
   elegirPista(indice: number): void;
   /**
    * Que la marca siga al medio, o deje de seguirlo. **No arranca ni para nada**:
@@ -160,6 +167,14 @@ export async function abrirLaHoja(para: ParaAbrirLaHoja): Promise<HojaImportada>
     dos direcciones, y fuera de esta pieza todo es tiempo de la tablatura.
   */
   let velocidad = 1;
+  /*
+    Al pararse, alphaTab se recoloca en el golpe que sonaba y **le pide al medio
+    que vaya ahí**. Con un vídeo eso deshace cualquier salto: YouTube se para un
+    instante a cargar después de cada uno, alphaTab lo oye como una pausa y lo
+    devuelve a donde estaba —repetir un trozo no volvía nunca al principio—. Lo
+    que pide mientras se le para no se le pasa a nadie: manda el vídeo.
+  */
+  let parando = false;
 
   const salida = (): synth.IExternalMediaSynthOutput | null =>
     (api.player?.output as synth.IExternalMediaSynthOutput | undefined) ?? null;
@@ -182,7 +197,11 @@ export async function abrirLaHoja(para: ParaAbrirLaHoja): Promise<HojaImportada>
       },
       // El volumen lo lleva el propio vídeo, con su mando.
       masterVolume: 1,
-      seekTo: (hasta: number) => para.medio.irA(hasta * velocidad),
+      seekTo: (hasta: number) => {
+        if (!parando) {
+          para.medio.irA(hasta * velocidad);
+        }
+      },
       /*
         alphaTab pide arrancar y parar por su cuenta —al llegar al final de la
         tablatura, por ejemplo— y aquí no se le hace caso: el vídeo tiene su
@@ -226,6 +245,16 @@ export async function abrirLaHoja(para: ParaAbrirLaHoja): Promise<HojaImportada>
     pistas: partitura.tracks.map((pista) => ({ indice: pista.index, nombre: pista.name })),
     compases: partitura.masterBars.length,
     duracionMs: () => duracion,
+    compasesEnMs: () =>
+      tiemposDeLosCompases(
+        (api.tickCache?.masterBars ?? []).map((paso) => ({
+          compas: paso.masterBar.index,
+          inicioTick: paso.start,
+          finTick: paso.end,
+          tempos: paso.tempoChanges.map((cambio) => ({ tick: cambio.tick, bpm: cambio.tempo })),
+        })),
+        api.tickCache === null ? 0 : partitura.masterBars.length,
+      ),
     elegirPista: (indice) => {
       const pista = partitura.tracks[indice];
       if (pista !== undefined) {
@@ -236,7 +265,9 @@ export async function abrirLaHoja(para: ParaAbrirLaHoja): Promise<HojaImportada>
       if (suena) {
         api.play();
       } else {
+        parando = true;
         api.pause();
+        parando = false;
       }
     },
     ponerEn: (hasta) => salida()?.updatePosition(hasta / velocidad),

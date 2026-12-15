@@ -500,14 +500,17 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 
 Está hecho lo primero ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
 y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni en
-Safari. Falta:
+Safari. El trozo que se repite ya se elige por compases
+([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)). Falta:
 
 - **Sacar la tablatura del vídeo.** Hoy hay que traer el fichero hecho.
 - **Un fichero de vídeo o de sonido propio**, para quien no quiera YouTube.
 - **Puntos de coincidencia en medio de la canción**, para grabaciones que cambian
   de tempo: hoy es un principio y un ritmo.
-- **Elegir el trozo que se repite por compases** y no por «desde aquí, hasta aquí».
 - **Cambiar de pista** una vez guardada: se guarda solo la que se eligió.
+- **Un MusicXML sin tablatura no pinta nada y no avisa**: la tira pide tablatura y
+  una pista de solo pentagrama no tiene cuerdas. alphaTab lo deja en un error de
+  consola y la pantalla se queda en blanco.
 
 ## Lo que se decidió no hacer
 

@@ -20,6 +20,12 @@ const hoja = {
   pistas: [{ indice: 0, nombre: 'Guitarra' }],
   compases: 32,
   duracionMs: () => 64_000,
+  // Dos segundos por compás, y el último no suena nunca.
+  compasesEnMs: vi.fn(() =>
+    Array.from({ length: 32 }, (_, i) =>
+      i === 31 ? null : { inicioMs: i * 2000, finMs: (i + 1) * 2000 },
+    ),
+  ),
   elegirPista: vi.fn(),
   seguir: vi.fn(),
   ponerEn: vi.fn(),
@@ -465,81 +471,143 @@ describe('que coincidan', () => {
 });
 
 describe('repetir un trozo', () => {
-  async function sonandoEn(ms: number) {
+  /** Suena, y la tablatura va por ese compás. La sincronía empieza en el 0:10. */
+  async function sonandoEnElCompas(compas: number) {
     await abierto();
     fireEvent.click(screen.getByRole('button', { name: 'Tocar' }));
     elVideoDice({ listo: true, sonando: true });
-    estado.ahoraMs = ms;
+    enElCompas(compas);
   }
 
-  it('se marca el principio, luego el final, y al llegar vuelve', async () => {
-    await sonandoEn(20_000);
+  function enElCompas(compas: number) {
+    act(() => (estado.alMoverse as (d: unknown) => void)({ compas, ms: 0 }));
+  }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Desde aquí' }));
-    expect(screen.getByText(/Marcado el principio/)).toBeInTheDocument();
+  const pulsar = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
-    estado.ahoraMs = 28_000;
-    fireEvent.click(screen.getByRole('button', { name: 'Hasta aquí' }));
-    expect(screen.getByText('Se repite el trozo marcado.')).toBeInTheDocument();
+  it('se marca el compás del principio, luego el del final, y al acabar ese vuelve', async () => {
+    await sonandoEnElCompas(5);
 
-    estado.ahoraMs = 24_000;
+    pulsar('Desde este compás');
+    expect(screen.getByText('Se repite el compás 5.')).toBeInTheDocument();
+
+    enElCompas(8);
+    pulsar('Hasta este compás');
+    expect(screen.getByText('Se repiten los compases 5 a 8.')).toBeInTheDocument();
+
+    // El 8 acaba a los 16 s de la tablatura: 0:26 del vídeo.
+    estado.ahoraMs = 25_900;
     fotograma(1000);
     expect(video.irA).not.toHaveBeenCalled();
 
-    estado.ahoraMs = 28_100;
+    estado.ahoraMs = 26_000;
     fotograma(1100);
-    expect(video.irA).toHaveBeenCalledWith(20_000);
+    expect(video.irA).toHaveBeenCalledWith(18_000);
   });
 
-  it('con solo el principio marcado no vuelve', async () => {
-    await sonandoEn(20_000);
-    fireEvent.click(screen.getByRole('button', { name: 'Desde aquí' }));
+  it('«Hasta este compás» sin principio repite ese compás solo', async () => {
+    await sonandoEnElCompas(3);
 
-    estado.ahoraMs = 90_000;
-    fotograma(1000);
+    pulsar('Hasta este compás');
 
-    expect(video.irA).not.toHaveBeenCalled();
+    expect(screen.getByText('Se repite el compás 3.')).toBeInTheDocument();
   });
 
-  it('un final antes del principio no vale', async () => {
-    await sonandoEn(20_000);
-    fireEvent.click(screen.getByRole('button', { name: 'Desde aquí' }));
+  it('un final antes del principio se lleva el principio consigo', async () => {
+    await sonandoEnElCompas(5);
+    pulsar('Desde este compás');
 
-    estado.ahoraMs = 15_000;
-    fireEvent.click(screen.getByRole('button', { name: 'Hasta aquí' }));
+    enElCompas(2);
+    pulsar('Hasta este compás');
 
-    expect(screen.getByText(/Marcado el principio/)).toBeInTheDocument();
+    expect(screen.getByText('Se repite el compás 2.')).toBeInTheDocument();
   });
 
-  it('antes de que empiece la tablatura, el principio es el principio', async () => {
-    await sonandoEn(2000);
-    fireEvent.click(screen.getByRole('button', { name: 'Desde aquí' }));
-    estado.ahoraMs = 30_000;
-    fireEvent.click(screen.getByRole('button', { name: 'Hasta aquí' }));
+  it('un principio después del final se lleva el final consigo', async () => {
+    await sonandoEnElCompas(2);
+    pulsar('Hasta este compás');
 
-    estado.ahoraMs = 30_500;
-    fotograma(1000);
+    enElCompas(6);
+    pulsar('Desde este compás');
 
-    expect(video.irA).toHaveBeenCalledWith(10_000);
+    expect(screen.getByText('Se repite el compás 6.')).toBeInTheDocument();
+  });
+
+  it('los dos extremos se corrigen de compás en compás, sin cruzarse ni salirse', async () => {
+    await sonandoEnElCompas(1);
+    pulsar('Desde este compás');
+    expect(screen.getByRole('button', { name: 'Empezar un compás antes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Empezar un compás después' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Acabar un compás antes' })).toBeDisabled();
+
+    pulsar('Acabar un compás después');
+    pulsar('Acabar un compás después');
+    expect(screen.getByText('Se repiten los compases 1 a 3.')).toBeInTheDocument();
+    expect(screen.getByText('Empieza en el 1')).toBeInTheDocument();
+    expect(screen.getByText('Acaba en el 3')).toBeInTheDocument();
+
+    pulsar('Empezar un compás después');
+    pulsar('Acabar un compás antes');
+    expect(screen.getByText('Se repite el compás 2.')).toBeInTheDocument();
+
+    pulsar('Empezar un compás antes');
+    expect(screen.getByText('Se repiten los compases 1 a 2.')).toBeInTheDocument();
+  });
+
+  it('un compás que no suena nunca no entra en el trozo', async () => {
+    await sonandoEnElCompas(31);
+    pulsar('Desde este compás');
+
+    pulsar('Acabar un compás después');
+    expect(screen.getByText('Se repite el compás 31.')).toBeInTheDocument();
+
+    enElCompas(32);
+    pulsar('Desde este compás');
+    expect(screen.getByText('Se repite el compás 31.')).toBeInTheDocument();
+  });
+
+  it('en el último compás no se puede acabar más tarde', async () => {
+    hoja.compasesEnMs.mockReturnValueOnce(
+      Array.from({ length: 32 }, (_, i) => ({ inicioMs: i * 2000, finMs: (i + 1) * 2000 })),
+    );
+    await sonandoEnElCompas(32);
+
+    pulsar('Desde este compás');
+
+    expect(screen.getByRole('button', { name: 'Acabar un compás después' })).toBeDisabled();
+  });
+
+  it('un trozo que acabaría antes de empezar se deja como estaba', async () => {
+    await sonandoEnElCompas(4);
+    pulsar('Desde este compás');
+    // Un fichero con saltos: el 5 suena antes que el 4.
+    hoja.compasesEnMs.mockReturnValueOnce(
+      Array.from({ length: 32 }, (_, i) => ({ inicioMs: (31 - i) * 2000, finMs: (32 - i) * 2000 })),
+    );
+
+    pulsar('Acabar un compás después');
+
+    expect(screen.getByText('Se repite el compás 4.')).toBeInTheDocument();
+  });
+
+  it('se puede marcar antes de pedir el vídeo', async () => {
+    await abierto();
+
+    pulsar('Desde este compás');
+
+    expect(screen.getByText('Se repite el compás 1.')).toBeInTheDocument();
   });
 
   it('«Dejar de repetir» lo quita', async () => {
-    await sonandoEn(20_000);
-    fireEvent.click(screen.getByRole('button', { name: 'Desde aquí' }));
+    await sonandoEnElCompas(5);
+    pulsar('Desde este compás');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dejar de repetir' }));
+    pulsar('Dejar de repetir');
 
-    expect(screen.queryByText(/Marcado el principio/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Se repite el compás 5.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Dejar de repetir' })).not.toBeInTheDocument();
-  });
-
-  it('sin principio marcado, «Hasta aquí» repite desde donde empieza la tablatura', async () => {
-    await sonandoEn(30_000);
-    fireEvent.click(screen.getByRole('button', { name: 'Hasta aquí' }));
-
-    estado.ahoraMs = 30_200;
+    estado.ahoraMs = 90_000;
     fotograma(1000);
-
-    expect(video.irA).toHaveBeenCalledWith(10_000);
+    expect(video.irA).not.toHaveBeenCalled();
   });
 });

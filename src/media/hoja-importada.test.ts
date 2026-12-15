@@ -63,6 +63,7 @@ const estado = vi.hoisted(() => ({
   alCargar: 'bien' as 'bien' | 'mal',
   conSalida: true,
   exportado: null as unknown,
+  pasos: null as unknown,
 }));
 
 vi.mock('@coderline/alphatab', () => {
@@ -75,6 +76,7 @@ vi.mock('@coderline/alphatab', () => {
     error = emisor();
     salida = { handler: undefined as Record<string, unknown> | undefined, updatePosition: vi.fn() };
     conSalida = estado.conSalida;
+    tickCache = estado.pasos;
     velocidad = 1;
     play = vi.fn();
     pause = vi.fn();
@@ -161,6 +163,7 @@ beforeEach(() => {
   estado.alCargar = 'bien';
   estado.conSalida = true;
   estado.exportado = null;
+  estado.pasos = null;
   medio.irA.mockReset();
   medio.ponerVelocidad.mockReset();
   ventana = document.createElement('div');
@@ -329,6 +332,48 @@ describe('lo demás', () => {
     });
     expect(doble().updateSettings).toHaveBeenCalled();
     expect(doble().render).toHaveBeenCalled();
+  });
+});
+
+describe('lo que alphaTab pide al medio', () => {
+  it('el que pide al pararse, para volver al golpe que sonaba, no llega', async () => {
+    const hoja = await abrir();
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+    const manos = doble().salida.handler as { seekTo: (ms: number) => void };
+    doble().pause.mockImplementation(() => manos.seekTo(3500));
+
+    hoja.seguir(false);
+
+    expect(medio.irA).not.toHaveBeenCalled();
+    manos.seekTo(9000);
+    expect(medio.irA).toHaveBeenCalledWith(9000);
+  });
+});
+
+describe('cuándo suena cada compás', () => {
+  it('antes de que alphaTab lea la música no hay ninguno', async () => {
+    const hoja = await abrir();
+
+    expect(hoja.compasesEnMs()).toEqual([]);
+  });
+
+  it('salen de las pasadas que cuenta alphaTab, con su tempo', async () => {
+    estado.pasos = {
+      masterBars: [
+        { masterBar: { index: 0 }, start: 0, end: 3840, tempoChanges: [{ tick: 0, tempo: 120 }] },
+        { masterBar: { index: 1 }, start: 3840, end: 7680, tempoChanges: [] },
+      ],
+    };
+    const hoja = await abrir();
+
+    const tiempos = hoja.compasesEnMs();
+
+    expect(tiempos).toHaveLength(32);
+    expect(tiempos.slice(0, 3)).toEqual([
+      { inicioMs: 0, finMs: 2000 },
+      { inicioMs: 2000, finMs: 4000 },
+      null,
+    ]);
   });
 });
 
