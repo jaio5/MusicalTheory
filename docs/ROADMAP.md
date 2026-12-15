@@ -37,7 +37,9 @@ Hecho de eso:
 - **Las herramientas son una pantalla**: `/afinar` lleva afinador, metrónomo y
   cejilla en tres pestañas
   ([adr/0211](./adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), y la
-  pantalla se llama «Herramientas».
+  pantalla se llama «Herramientas». **Escuchando, la nota va arriba y las cuerdas
+  debajo** ([adr/0212](./adr/0212-escuchando-la-nota-va-arriba-y-las-cuerdas-debajo.md)):
+  medido con un tono sintético en Chromium, no con una guitarra.
 
 Lo que eso pide y todavía no existe:
 
@@ -45,8 +47,11 @@ Lo que eso pide y todavía no existe:
   preguntas de verdad contra la API, que diga cuántas veces el consejo afirma algo
   falso de la canción y cuántas variantes pasan el validador. Hasta entonces la
   pantalla dice que es una opinión y que puede equivocarse.
-- **Que siga la conversación.** Cada pregunta va sola: no recuerda la anterior ni
-  qué variante se puso.
+- **Que la conversación siga más de una vez.** La pregunta siguiente ya lleva la
+  anterior, lo que se contestó y si se puso una variante
+  ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), pero
+  una sola vez hacia atrás y solo con canciones que le dejan sitio en su tope. Sin
+  examinar contra un modelo de verdad.
 - **Que proponga partes nuevas y la forma**, no solo otra manera de tocar una parte
   que ya existe; y que el profesor también lea la canción.
 - **Una banda que toque contigo en el momento.** La de hoy (`core/music/banda.ts`)
@@ -78,6 +83,19 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
   **Subir de ahí pide otra manera de oír, no otro ajuste**, y el conjunto ciego de
   GuitarSet ya se gastó: la próxima medida limpia es con tomas propias.
+- **Acertar como los programas que sacan los acordes de una canción** (pedido el
+  15 de diciembre de 2026). La vara es otra: canciones grabadas, con la mezcla
+  entera, y sus acordes anotados por la comunidad. El banco ya las lee
+  (`pnpm canciones:etiquetas`, [MEDIR.md](./MEDIR.md)) y aparta un conjunto ciego
+  por el nombre de cada canción. **Falta todo lo demás**: las canciones, que pone
+  quien las tiene; la línea base del motor de hoy con ellas, que está hecho para una
+  guitarra sola y con voz y piano de verdad escribe bien la tríada el 37 % del
+  tiempo; eligiendo solo entre mayores y menores y con el umbral más bajo
+  (`PARA_UNA_MEZCLA`) llega al 64 % en el ciego (Winterreise; con pop o rock no hay
+  cifra, y ninguna pantalla lo usa); los acordes que escribe el programa de
+  referencia para las mismas canciones, porque ninguno publica su acierto —el banco
+  ya los mide si se dejan en `.lab` (`scripts/motores/de-fichero.ts`)—; y, según
+  lo que salga, otro motor que pasar por el mismo banco con `--motor`.
 - **Medir con cinco guitarras y tres micros: el script está, faltan las tomas.**
   `pnpm medir:tomas` pasa una carpeta de grabaciones por el motor en diferido y da
   acierto, dudas y «seguro y falso» por acorde, guitarra y micro; el protocolo y el

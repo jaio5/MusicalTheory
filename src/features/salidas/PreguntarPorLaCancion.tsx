@@ -23,10 +23,12 @@ import { CambiosEnLaCancion } from './CambiosEnLaCancion';
 import {
   ERRORES_DE_LA_CANCION,
   hayCancion,
+  loAnteriorDe,
   MAX_PREGUNTA_POR_LA_CANCION,
   ponerVariante,
   PREGUNTAS_HECHAS,
   type AcordeDeLaVariante,
+  type LoAnterior,
   type RespuestaPorLaCancion,
   type Variante,
 } from './pregunta-por-la-cancion';
@@ -35,20 +37,25 @@ import {
 export const ES_UNA_OPINION =
   'Es la opinión de una IA y puede equivocarse. Los acordes de las variantes sí están comprobados.';
 
+/** Lo que se dice bajo una respuesta del modelo: que la siguiente pregunta parte de ella. */
+export const LA_SIGUIENTE_LA_RECUERDA =
+  'Si sigues preguntando, la IA recordará esta pregunta y lo que te ha contestado.';
+
+/** Lo que sube: la canción, la pregunta y, si la conversación viene de antes, la vez anterior. */
+export interface CuerpoDeLaPregunta {
+  readonly cancion: CancionParaLaIa;
+  readonly pregunta: string;
+  readonly anterior?: LoAnterior;
+}
+
 export interface PreguntarPorLaCancionProps {
   /** Se inyecta en los tests para no llamar al servidor de verdad. */
-  readonly fetchCancion?: (cuerpo: {
-    cancion: CancionParaLaIa;
-    pregunta: string;
-  }) => Promise<Response>;
+  readonly fetchCancion?: (cuerpo: CuerpoDeLaPregunta) => Promise<Response>;
   /** Se inyecta en los tests: jsdom no tiene `AudioContext`. */
   readonly createPlayer?: () => ProgressionPlayer;
 }
 
-async function defaultFetch(cuerpo: {
-  cancion: CancionParaLaIa;
-  pregunta: string;
-}): Promise<Response> {
+async function defaultFetch(cuerpo: CuerpoDeLaPregunta): Promise<Response> {
   return fetch('/api/cancion', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -118,6 +125,10 @@ export function PreguntarPorLaCancion({
     if (cancion === null) {
       return;
     }
+    // **Que siga la conversación** (adr/0213): lo que hay delante viaja con la
+    // pregunta nueva. Se lee antes de limpiar, que es cuando aún se sabe si se puso
+    // una variante.
+    const anterior = loAnteriorDe(llegado, puesta !== null, cancion);
     parar();
     setSonando(null);
     setError(null);
@@ -125,7 +136,11 @@ export function PreguntarPorLaCancion({
     setYaNoEsta(null);
     setPreguntando(true);
     try {
-      const response = await fetchCancion({ cancion, pregunta });
+      const response = await fetchCancion({
+        cancion,
+        pregunta,
+        ...(anterior === null ? {} : { anterior }),
+      });
       const payload: unknown = await response.json();
       if (!response.ok) {
         const { code, message } = apiErrorOf<AiErrorCode>(payload, '');
@@ -272,6 +287,9 @@ export function PreguntarPorLaCancion({
             <p className="text-text">{llegado.respuesta.consejo}</p>
             {llegado.respuesta.fuente === undefined && (
               <p className="text-text-muted">{ES_UNA_OPINION}</p>
+            )}
+            {loAnteriorDe(llegado, false, cancion) !== null && (
+              <p className="text-text-muted">{LA_SIGUIENTE_LA_RECUERDA}</p>
             )}
           </>
         )}

@@ -19,7 +19,13 @@
  */
 
 import { aiError, type AiError, type AiErrorCode } from '@core/ai-errors';
-import { MAX_PREGUNTA_POR_LA_CANCION, MAX_VARIANTES } from '@core/billing';
+import {
+  MAX_CONSEJO_ANTERIOR,
+  MAX_PREGUNTA_ANTERIOR,
+  MAX_PREGUNTA_POR_LA_CANCION,
+  MAX_VARIANTES,
+  RESERVA_DE_LO_ANTERIOR_EN_TOKENS,
+} from '@core/billing';
 import { recortarALetras, textoLibre, textoVisible } from '@core/marca';
 import {
   acordeDudoso,
@@ -30,6 +36,8 @@ import {
   MAX_PART_BLOCKS,
   referenciaDe,
   setCapo,
+  tokensDeLaCancion,
+  TOPE_DE_LA_CANCION_EN_TOKENS,
   writtenBlock,
   type Arrangement,
   type CancionParaLaIa,
@@ -40,7 +48,7 @@ import {
 import { isRecord } from '@core/parse';
 import { copiaLasInstrucciones, esUnCebo } from '@core/prosa-del-modelo';
 
-export { MAX_PREGUNTA_POR_LA_CANCION, MAX_VARIANTES };
+export { MAX_CONSEJO_ANTERIOR, MAX_PREGUNTA_ANTERIOR, MAX_PREGUNTA_POR_LA_CANCION, MAX_VARIANTES };
 
 /**
  * La palabra de la marca que encierra la pregunta en el prompt. **La misma que la
@@ -79,9 +87,25 @@ export const NO_HA_SALIDO =
 export const SIN_CONTACTO_CON_LA_IA =
   'No hemos podido hablar con la IA. Espera un minuto y vuelve a preguntar.';
 
+/**
+ * La vez anterior de la misma conversación (adr/0213): lo que se preguntó, lo que
+ * se contestó y si se puso en la canción alguna de sus variantes.
+ *
+ * **La recuerda el navegador, no el servidor**, que no guarda preguntas: vuelve
+ * en el cuerpo de la siguiente, y por eso se lee como texto ajeno —recortada,
+ * sin marcas y entre las suyas—, aunque el consejo lo escribiera el modelo.
+ */
+export interface LoAnterior {
+  readonly pregunta: string;
+  readonly consejo: string;
+  readonly puso: boolean;
+}
+
 export interface PeticionPorLaCancion {
   readonly cancion: CancionParaLaIa;
   readonly pregunta: string;
+  /** Ausente en la primera pregunta, y cuando lo anterior fue un aviso de la aplicación. */
+  readonly anterior?: LoAnterior;
 }
 
 /** Un acorde de una variante: el grado, lo que dura y, si la lleva, su especie. */
@@ -165,6 +189,67 @@ export function leerPregunta(crudo: unknown): string | null {
   }
   const limpia = textoLibre(crudo, PALABRA_DE_LA_PREGUNTA, MAX_PREGUNTA_POR_LA_CANCION);
   return limpia === '' ? null : limpia;
+}
+
+/**
+ * Si la vez anterior cabe con esa canción **sin pasar de lo que ya se paga**.
+ *
+ * El presupuesto de una pregunta cuenta la canción en su tope. Una canción que no
+ * lo llena deja un hueco, y la conversación viaja en él; una que lo llena pregunta
+ * sola, como antes. Así recordar no gasta más cupo (adr/0213): medido, sumarlo al
+ * presupuesto subía cada pregunta de dos unidades a tres.
+ */
+export function cabeLoAnterior(cancion: CancionParaLaIa): boolean {
+  return (
+    tokensDeLaCancion(cancion) <= TOPE_DE_LA_CANCION_EN_TOKENS - RESERVA_DE_LO_ANTERIOR_EN_TOKENS
+  );
+}
+
+/** En una línea y dentro de su tope: se recorta antes de pasarle la regex (adr/0115). */
+function deAntes(crudo: string, letras: number): string {
+  const enUnaLinea = crudo.slice(0, letras * 4).replace(/\s+/gu, ' ');
+  return textoLibre(enUnaLinea, PALABRA_DE_LA_PREGUNTA, letras);
+}
+
+/**
+ * La vez anterior, leída sin creerse nada. Nula si no tiene las dos frases: una
+ * pregunta que sigue a nada es una primera pregunta, no un error.
+ */
+export function leerLoAnterior(crudo: unknown): LoAnterior | null {
+  if (
+    !isRecord(crudo) ||
+    typeof crudo['pregunta'] !== 'string' ||
+    typeof crudo['consejo'] !== 'string'
+  ) {
+    return null;
+  }
+  const pregunta = deAntes(crudo['pregunta'], MAX_PREGUNTA_ANTERIOR);
+  const consejo = deAntes(crudo['consejo'], MAX_CONSEJO_ANTERIOR);
+  return pregunta === '' || consejo === ''
+    ? null
+    : { pregunta, consejo, puso: crudo['puso'] === true };
+}
+
+/**
+ * Lo que el panel manda de la respuesta que tiene delante al preguntar otra vez.
+ * **Solo lo que dijo el modelo sobre la canción**: un aviso de la aplicación o un
+ * «eso no es de tu canción» no son conversación que seguir. Y solo si cabe con la
+ * canción que va a viajar.
+ */
+export function loAnteriorDe(
+  llegado: { readonly pregunta: string; readonly respuesta: RespuestaPorLaCancion } | null,
+  puso: boolean,
+  cancion: CancionParaLaIa,
+): LoAnterior | null {
+  if (
+    llegado === null ||
+    !cabeLoAnterior(cancion) ||
+    llegado.respuesta.fuente !== undefined ||
+    llegado.respuesta.consejo === NO_ES_DE_MUSICA
+  ) {
+    return null;
+  }
+  return leerLoAnterior({ pregunta: llegado.pregunta, consejo: llegado.respuesta.consejo, puso });
 }
 
 /** Si la canción tiene algo sobre lo que opinar: al menos un acorde o una nota. */

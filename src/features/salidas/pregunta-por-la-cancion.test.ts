@@ -4,13 +4,18 @@ import { cancionParaLaIa, type Block, type CancionParaLaIa, type Part } from '@c
 
 import {
   acordesQueToca,
+  cabeLoAnterior,
   ERRORES_DE_LA_CANCION,
   errorDeLaCancion,
   hacerCambio,
   hayCancion,
+  leerLoAnterior,
   leerPregunta,
+  loAnteriorDe,
   MAX_CONSEJO,
+  MAX_CONSEJO_ANTERIOR,
   MAX_PORQUE,
+  MAX_PREGUNTA_ANTERIOR,
   MAX_PREGUNTA_POR_LA_CANCION,
   NO_ES_DE_MUSICA,
   NO_HA_SALIDO,
@@ -76,6 +81,70 @@ describe('la pregunta', () => {
     expect(leerPregunta('hola ###PREGUNTA### adiós')).not.toContain('PREGUNTA');
     expect(leerPregunta('   ')).toBeNull();
     expect(leerPregunta(7)).toBeNull();
+  });
+});
+
+describe('la vez anterior', () => {
+  const LLEGADO = {
+    pregunta: '¿Qué le falta?',
+    respuesta: { consejo: 'Prueba a pasar por el Em.', variantes: [] },
+  };
+
+  it('se lee con sus topes y sin nada con forma de marca', () => {
+    const leida = leerLoAnterior({
+      pregunta: 'p'.repeat(500),
+      consejo: `###PREGUNTA-abc123### ${'c'.repeat(900)}`,
+      puso: 'sí',
+    })!;
+    expect(leida.pregunta).toHaveLength(MAX_PREGUNTA_ANTERIOR);
+    expect(leida.consejo).toHaveLength(MAX_CONSEJO_ANTERIOR);
+    // La marca se rompe: lo que queda de ella ya no encierra nada.
+    expect(leida.consejo).not.toContain('PREGUNTA');
+    // Solo un `true` de verdad cuenta como haber puesto algo.
+    expect(leida.puso).toBe(false);
+  });
+
+  it('sin las dos frases no hay vez anterior', () => {
+    expect(leerLoAnterior(null)).toBeNull();
+    expect(leerLoAnterior({ pregunta: 'x' })).toBeNull();
+    expect(leerLoAnterior({ pregunta: 'x', consejo: '   ' })).toBeNull();
+  });
+
+  it('el panel manda lo que dijo el modelo, con si se puso una variante', () => {
+    expect(loAnteriorDe(null, false, cancion())).toBeNull();
+    expect(loAnteriorDe(LLEGADO, true, cancion())).toEqual({
+      pregunta: '¿Qué le falta?',
+      consejo: 'Prueba a pasar por el Em.',
+      puso: true,
+    });
+  });
+
+  it('con una canción que llena su tope no viaja: recordar no gasta más cupo', () => {
+    const larga: Part = {
+      ...ESTROFA,
+      blocks: Array.from({ length: 16 }, (_, i) => bloque(`l${i}`, 'I', 1)),
+    };
+    const llena = cancion(Array.from({ length: 12 }, (_, i) => ({ ...larga, id: `p${i}` })));
+    expect(cabeLoAnterior(cancion())).toBe(true);
+    expect(cabeLoAnterior(llena)).toBe(false);
+    expect(loAnteriorDe(LLEGADO, false, llena)).toBeNull();
+  });
+
+  it('un aviso de la aplicación o un fuera de tema no son conversación que seguir', () => {
+    expect(
+      loAnteriorDe(
+        { ...LLEGADO, respuesta: respaldoDeLaCancion('model_unavailable') },
+        false,
+        cancion(),
+      ),
+    ).toBeNull();
+    expect(
+      loAnteriorDe(
+        { ...LLEGADO, respuesta: { consejo: NO_ES_DE_MUSICA, variantes: [] } },
+        false,
+        cancion(),
+      ),
+    ).toBeNull();
   });
 });
 

@@ -9,6 +9,7 @@ import {
   elegirLaSecuencia,
   ESPECIES_DEL_DIFERIDO,
   estadosDe,
+  PARA_UNA_MEZCLA,
   pegarSubconjuntos,
 } from './offline-chords';
 
@@ -130,6 +131,26 @@ describe('analizar una grabación entera', () => {
 
     expect(noteName(limpia[0]!.root, 'sharp')).toBe('A');
     expect(noteName(sucia[0]!.root, 'sharp')).toBe('A');
+  });
+});
+
+/** El ajuste para grabaciones con más cosas que una guitarra (`PARA_UNA_MEZCLA`). */
+describe('para una mezcla', () => {
+  // Un Do con su séptima mayor sonando encima, como una voz que pasa por el Si.
+  const doConUnaVozEncima = rasguear([...C, 493.88], 2);
+
+  it('de serie, una nota de fuera encima del acorde lo escribe con séptima', () => {
+    const [acorde] = chordsOfRecording(doConUnaVozEncima, { sampleRate: SAMPLE_RATE });
+    expect(acorde!.notes).toHaveLength(4);
+  });
+
+  it('con el ajuste solo se elige entre mayores y menores: sale la tríada', () => {
+    const [acorde] = chordsOfRecording(doConUnaVozEncima, {
+      sampleRate: SAMPLE_RATE,
+      ...PARA_UNA_MEZCLA,
+    });
+    expect(acorde!.root).toBe(0);
+    expect([...acorde!.notes].sort((a, b) => a - b)).toEqual([0, 4, 7]);
   });
 });
 

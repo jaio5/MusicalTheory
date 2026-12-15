@@ -52,6 +52,11 @@ export interface SegmentoDeAcorde extends CapturedChord {
 export interface PistasDelMotor {
   /** La tonalidad anotada, que la aplicación también pasa cuando la sabe. */
   readonly tonalidad?: { readonly tonic: PitchClass; readonly mode: KeyMode };
+  /**
+   * El fichero de la toma. Para el motor que no escucha: el que lee los acordes
+   * que otro programa escribió para esa misma grabación.
+   */
+  readonly ruta?: string;
 }
 
 /**
