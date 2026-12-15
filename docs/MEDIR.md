@@ -422,6 +422,32 @@ acordes falsos. Y aunque escribe la mitad más de acordes de los anotados, pedir
 que duren más no acierta más. La revisión de «Subir un audio» lo dice tal cual:
 de una canción entera acierta menos, y hay que mirarlo.
 
+**Y cinco mandos del motor, movidos después de saber que va por detrás de
+Chordino y de madmom** (15 de diciembre de 2026, los mismos dos conjuntos de
+ajuste; de partida, 78,2 % de tríada por tiempo con la banda y 65,1 % con voz y
+piano). Ninguno mejora los dos a la vez, y el motor se queda como estaba:
+
+| Mando                                         | Probado                         | Banda (tinyAAM)             | Voz y piano (Winterreise)   |
+| --------------------------------------------- | ------------------------------- | --------------------------- | --------------------------- |
+| Lo que cuesta cambiar de acorde (0,3)         | 0,6 · 1,0 · 1,5 · 2,5           | 80,7 · 79,4 · 77,0 · 71,9 % | 63,1 · 59,2 · 54,9 · 48,5 % |
+| Hasta qué frecuencia se mira (1.000 Hz)       | 700 · 1.500 · 2.000 · 3.000     | 78,4 · 77,1 · 76,5 · 75,8 % | 65,4 · 64,6 · 64,0 · 62,9 % |
+| La ventana (16.384 muestras, salto de 4.096)  | 8.192 · 32.768 · salto de 2.048 | 77,5 · 74,5 · 75,7 %        | 64,7 · 59,4 % · sin medir   |
+| Suavizar el croma con las ventanas de al lado | 1 · 2 · 3 · 5 a cada lado       | 77,6 · 77,4 · 77,0 · 75,6 % | 64,5 · 63,4 · 62,2 · 60,5 % |
+| Elevar el croma a un exponente (1)            | 0,5 · 0,7 · 1,5 · 2             | 80,0 · 79,2 · 76,3 · 75,0 % | 62,9 · 64,0 · 64,2 · 63,6 % |
+
+Lo que falla se ve en el detalle (`--detalle`): confunde mayor con menor —`A#m` por
+`A#`, `Fm` por `F`— y mete un acorde de paso entre dos buenos. Lo que quita los
+de paso en la banda —subir el coste de cambiar, comprimir el croma— se come
+cambios de verdad en voz y piano: **es un mismo compromiso visto por cinco
+sitios, y el motor ya está en el punto que no perjudica a ninguno de los dos.**
+
+**Con plantillas sobre este croma no queda margen que rascar con un umbral.** El
+croma ya descuenta armónicos pico a pico (`chroma.ts`), así que tampoco es eso lo
+que falta. Lo que separa de madmom es que su croma lo aprende una red con
+canciones anotadas, y eso aquí no se ha intentado: pide datos, un modelo que corra
+en el navegador —el audio no sale del dispositivo— y un conjunto ciego nuevo para
+medirlo, que los dos de aquí están gastados.
+
 #### Contra dos programas libres: Chordino y madmom
 
 **Moises no sirve para compararse**: su detección de acordes solo se ve dentro de
