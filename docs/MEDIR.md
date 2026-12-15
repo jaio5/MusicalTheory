@@ -287,8 +287,8 @@ ACORDES_DE=otro pnpm medir:tomas ~/tomas-de-guitarra/canciones \
 Mismas canciones, mismas anotaciones y la misma cuenta que para el motor de aquí.
 Una canción sin su fichero para el script: no hay cifra a medias. Comprobado
 devolviéndole las propias anotaciones de Winterreise como si fueran de otro
-programa: 100 % exacto y por tríada. **Con los acordes de otro programa de verdad,
-sin pasar.**
+programa: 100 % exacto y por tríada. **Con otros programas de verdad**, Chordino y
+madmom con tinyAAM: más abajo, en «Contra dos programas libres».
 
 Comprobado con dos tomas de GuitarSet pasadas a `.lab`: el CSV sale, el banco lo
 lee y aparta la ciega. **Con canciones de pop o rock, sin pasar.**
@@ -400,8 +400,8 @@ Lo que esas cifras no dicen:
   sobreajuste: es que siete canciones son pocas y unas son más fáciles que otras.
   La cifra hay que leerla con ese margen.
 - **Casi todo lo escrito lleva «?»**: el motor acierta, pero no lo da por seguro.
-- **No hay comparación con otro programa**: faltan sus acordes de estas mismas
-  canciones (`cancion.moises.lab`, con `scripts/motores/de-fichero.ts`).
+- **La comparación con otros programas** está justo debajo, en «Contra dos
+  programas libres».
 - El conjunto ciego de estas veinte **ya está gastado**. El AAM completo son tres
   mil canciones con la misma licencia: de ahí sale otro si hace falta.
 
@@ -421,6 +421,59 @@ mirando la mediana las quita de donde no toca: da por seguros cuatro veces más
 acordes falsos. Y aunque escribe la mitad más de acordes de los anotados, pedirles
 que duren más no acierta más. La revisión de «Subir un audio» lo dice tal cual:
 de una canción entera acierta menos, y hay que mirarlo.
+
+#### Contra dos programas libres: Chordino y madmom
+
+**Moises no sirve para compararse**: su detección de acordes solo se ve dentro de
+la aplicación y no se puede exportar (lo dice su ayuda, mirado el 15 de diciembre
+de 2026), y en el plan gratis solo lee el primer minuto. Así que la comparación es
+con los dos programas libres de referencia:
+
+- **Chordino** (Mauch y Dixon, 2010), el plugin Vamp de NNLS Chroma con su HMM:
+  el clásico, sin aprendizaje. Escribe séptimas, sextas y disminuidos.
+- **madmom** (Korzeniowski y Widmer, 2016), su reconocedor de una red convolucional
+  y un CRF (`CNNChordFeatureProcessor` y `CRFChordRecognitionProcessor`), entrenado
+  con canciones de pop reales que no son estas. Solo escribe mayores y menores.
+
+Ninguno entra en el repositorio ni en la aplicación: se instalan aparte, solo para
+medir (Chordino es GPL y los modelos de madmom, CC BY-NC-SA). Lo que escribe cada
+uno se deja al lado de cada canción como `aam-0001.chordino.lab` y
+`aam-0001.madmom.lab`, en sintaxis de Harte —las etiquetas de Chordino se pasan
+tal cual: `Fmaj7` a `F:maj7`, `Bb6` a `Bb:maj6`, y el bajo, fuera—, y se mide con el
+motor que no escucha:
+
+```bash
+ACORDES_DE=chordino pnpm medir:tomas <carpeta> --motor scripts/motores/de-fichero.ts
+ACORDES_DE=madmom pnpm medir:tomas <carpeta> --motor scripts/motores/de-fichero.ts
+```
+
+Medido el 15 de diciembre de 2026, con los cuatro tal como están, sin tocar nada.
+Tiempo con la tríada bien / con el acorde exacto:
+
+| Motor                     | Ajuste (13 canciones, 34 min) | Ciego (7 canciones, 18 min) | Con ? | Seguro y falso/min (ajuste / ciego) |
+| ------------------------- | ----------------------------- | --------------------------- | ----- | ----------------------------------- |
+| Aquí, de serie            | 57 % / 35 %                   | 79 % / 52 %                 | 95 %  | 1,3 / 1,0                           |
+| **Aquí, para una mezcla** | **78 % / 78 %**               | **90 % / 90 %**             | 99 %  | 0,1 / 0,2                           |
+| Chordino                  | 81 % / 68 %                   | 92 % / 84 %                 | —     | 9,0 / 2,7                           |
+| madmom (red neuronal)     | 87 % / 87 %                   | 92 % / 92 %                 | —     | 2,8 / 0,2                           |
+
+Cómo leerla:
+
+- **Por tríada, el ajuste para mezclas va tres puntos por detrás de Chordino y
+  nueve de madmom en el ajuste**, y dos de los dos en el ciego. No va por delante
+  de ninguno.
+- **El exacto de Chordino está castigado por las anotaciones**: aquí solo hay
+  mayores y menores, así que cada séptima o sexta que escribe cuenta como fallo
+  aunque la tríada esté bien. El de aquí y madmom solo escriben mayores y menores y
+  no pagan eso.
+- **La columna de la duda no se compara**: ni Chordino ni madmom dicen cuándo
+  dudan, así que todo lo que fallan lo dan por seguro. El de aquí marca casi todo
+  con «?», que es lo que deja su «seguro y falso» casi a cero.
+- Las salvedades de tinyAAM valen igual: banda sintetizada, sin voz, solo mayores y
+  menores. Y el ciego ya estaba gastado: estas cifras no han ajustado nada, pero
+  siete canciones siguen siendo pocas.
+- **Contra Moises sigue sin haber cifra**, y no se puede decir que se acierte más
+  ni menos que él.
 
 ## 2. La IA contra el modelo de pago
 
