@@ -91,8 +91,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   quien las tiene; la línea base del motor de hoy con ellas, que está hecho para una
   guitarra sola y con voz y piano de verdad escribe bien la tríada el 37 % del
   tiempo; eligiendo solo entre mayores y menores y con el umbral más bajo
-  (`PARA_UNA_MEZCLA`) llega al 64 % en el ciego (Winterreise; con pop o rock no hay
-  cifra). **«Subir un audio» ya lo usa** cuando se dice que suena una canción entera
+  (`PARA_UNA_MEZCLA`) llega al 64 % en el ciego (Winterreise) y **al 90 % con una banda sintetizada y sin voz** (tinyAAM, siete
+  canciones ciegas: es el caso fácil, no una cifra de pop o rock). **«Subir un audio» ya lo usa** cuando se dice que suena una canción entera
   ([adr/0214](./adr/0214-quien-sube-un-audio-dice-si-es-una-cancion-entera.md)); los acordes que escribe el programa de
   referencia para las mismas canciones, porque ninguno publica su acierto —el banco
   ya los mide si se dejan en `.lab` (`scripts/motores/de-fichero.ts`)—; y, según
