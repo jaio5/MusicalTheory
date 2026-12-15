@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { cancionParaLaIa, type Block, type CancionParaLaIa, type Part } from '@core/music';
+import {
+  cancionParaLaIa,
+  MAX_PARTS,
+  type Block,
+  type CancionParaLaIa,
+  type Part,
+} from '@core/music';
 
 import {
   acordesQueToca,
@@ -19,6 +25,7 @@ import {
   MAX_PREGUNTA_POR_LA_CANCION,
   NO_ES_DE_MUSICA,
   NO_HA_SALIDO,
+  PARTE_NUEVA,
   ponerVariante,
   pulsosDeLaParte,
   respaldoDeLaCancion,
@@ -374,6 +381,71 @@ describe('poner una variante', () => {
 
   it('si la parte ya no está, nada', () => {
     expect(ponerVariante({ parts: [PUENTE] }, variante, nuevoId)).toBeNull();
+  });
+});
+
+/** Una parte que la canción no tiene (adr/0215): `parte` es «nueva». */
+describe('una parte nueva', () => {
+  const PUENTE_NUEVO = [
+    { grado: 'IV', pulsos: 4 },
+    { grado: 'V', pulsos: 4 },
+    { grado: 'vi', pulsos: 8 },
+  ];
+  const conNueva = (acordes: unknown, porque = 'Un puente que sube antes de volver.') => ({
+    ...BIEN,
+    variantes: [{ parte: PARTE_NUEVA, acordes, porque }],
+  });
+  const llenaDePartes = Array.from({ length: MAX_PARTS }, (_, i) => ({
+    ...ESTROFA,
+    id: `p${i}`,
+  }));
+  let n = 0;
+  const nuevoId = (prefijo: string) => `${prefijo}-${(n += 1)}`;
+
+  it('pasa con los compases que llena y sin parte a la que cambiarle nada', () => {
+    expect(validarRespuesta(conNueva(PUENTE_NUEVO), PETICION)!.variantes).toEqual([
+      { parte: '', nueva: { compases: 4 }, acordes: PUENTE_NUEVO, porque: expect.any(String) },
+    ]);
+  });
+
+  it.each([
+    [
+      'no llena compases enteros',
+      [
+        { grado: 'IV', pulsos: 4 },
+        { grado: 'V', pulsos: 6 },
+      ],
+    ],
+    ['se queda en un compás', [{ grado: 'IV', pulsos: 4 }]],
+    ['pasa de ocho', Array.from({ length: 9 }, () => ({ grado: 'IV', pulsos: 4 }))],
+    ['es una que ya está', ESTROFA.blocks.map((b) => ({ grado: b.degree, pulsos: b.beats }))],
+    ['lleva un grado que no existe', [{ grado: 'H', pulsos: 8 }]],
+  ])('si %s, no se enseña', (_caso, acordes) => {
+    expect(validarRespuesta(conNueva(acordes), PETICION)!.variantes).toEqual([]);
+  });
+
+  it('si en la canción no cabe otra parte, tampoco', () => {
+    const peticion = { ...PETICION, cancion: cancion(llenaDePartes) };
+    expect(validarRespuesta(conNueva(PUENTE_NUEVO), peticion)!.variantes).toEqual([]);
+  });
+
+  it('se pone al final, escrita, con sus compases, y lo demás se queda', () => {
+    const variante = validarRespuesta(conNueva(PUENTE_NUEVO), PETICION)!.variantes[0]!;
+    const nuevo = ponerVariante({ parts: [ESTROFA, PUENTE] }, variante, nuevoId)!;
+    expect(nuevo.parts.slice(0, 2)).toEqual([ESTROFA, PUENTE]);
+    const puesta = nuevo.parts[2]!;
+    expect(puesta.bars).toBe(4);
+    expect(puesta.name).not.toBe('');
+    expect(puesta.blocks.map((b) => [b.degree, b.beats, b.source])).toEqual([
+      ['IV', 4, 'written'],
+      ['V', 4, 'written'],
+      ['vi', 8, 'written'],
+    ]);
+  });
+
+  it('si la canción se llenó mientras se leía, nada', () => {
+    const variante = validarRespuesta(conNueva(PUENTE_NUEVO), PETICION)!.variantes[0]!;
+    expect(ponerVariante({ parts: llenaDePartes }, variante, nuevoId)).toBeNull();
   });
 });
 

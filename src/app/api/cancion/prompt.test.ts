@@ -156,7 +156,7 @@ describe('lo que se le pregunta al modelo', () => {
 
   it('el esquema ata las partes que viajaron y los grados del modo', () => {
     const esquema = JSON.stringify(CANCION.schema(peticion));
-    expect(esquema).toContain('"enum":["P1"]');
+    expect(esquema).toContain('"enum":["P1","nueva"]');
     expect(esquema).toContain('"enum":["cejilla","transportar","sustituir","corregir"]');
     expect(esquema).toContain('VII');
     expect(CANCION.system).toBe(CANCION_SYSTEM_PROMPT);

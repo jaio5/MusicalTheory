@@ -305,7 +305,8 @@ export function PreguntarPorLaCancion({
           {llegado.respuesta.variantes.map((variante, i) => (
             <li key={i} className="border-border flex flex-col gap-2 border-t pt-3">
               <h3 className="text-text font-semibold">
-                {nombreDe(variante.parte)}: {variante.acordes.map(cifrar).join(' · ')}
+                {variante.nueva ? 'Una parte nueva' : nombreDe(variante.parte)}:{' '}
+                {variante.acordes.map(cifrar).join(' · ')}
               </h3>
               <p className="text-text-muted">{variante.porque}</p>
               <div className="flex flex-wrap gap-2">
@@ -323,10 +324,18 @@ export function PreguntarPorLaCancion({
                 )}
               </div>
               {puesta === variante && (
-                <p className="text-text-muted">Puesta en «{nombreDe(variante.parte)}».</p>
+                <p className="text-text-muted">
+                  {variante.nueva
+                    ? 'Puesta al final de tu canción.'
+                    : `Puesta en «${nombreDe(variante.parte)}».`}
+                </p>
               )}
               {yaNoEsta === variante && (
-                <p className="text-text">Esa parte ya no está en tu canción.</p>
+                <p className="text-text">
+                  {variante.nueva
+                    ? 'En tu canción no cabe otra parte.'
+                    : 'Esa parte ya no está en tu canción.'}
+                </p>
               )}
             </li>
           ))}
