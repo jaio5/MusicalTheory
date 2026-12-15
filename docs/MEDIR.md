@@ -321,6 +321,13 @@ ciego, 16 y 42, pasado **una vez** con el candidato ya congelado:
 | Serie               | Ciego    | 38 %              | 19 %              | 405              | 99 %  | 0,05               |
 | **Para una mezcla** | Ciego    | 64 %              | 56 %              | 943              | 100 % | 0                  |
 
+**Con la tonalidad como pista no cambia**: la aplicación siempre la tiene, así que
+se midió el ajuste para mezclas pasándole la tonalidad anotada de cada grabación
+(`02_Annotations/ann_audio_globalkey.csv`), solo en el conjunto de ajuste: 65,8 %
+de tríada y 55,8 % de exacto, frente a 65,1 % y 55,4 % sin ella. Es como lo usa
+«Subir un audio» cuando se dice que suena una canción entera
+([adr/0214](./adr/0214-quien-sube-un-audio-dice-si-es-una-cancion-entera.md)).
+
 **El motor de serie, con una voz encima, falla por dos sitios**: de 2.469 acordes
 anotados en el ajuste escribe 843 —el parecido mínimo de 0,7, que con una guitarra
 separa el acorde del ruido, deja sin escribir la mayor parte—, y lo que escribe lo
@@ -349,8 +356,9 @@ Lo que esas cifras **no** dicen:
 - **No es para una toma de guitarra.** En GuitarSet (ajuste, U-87) da 63 % de
   tríada frente al 59 % de serie, pero escribe 70 acordes por minuto en los
   punteos, donde el de serie escribe 18. La aplicación sigue con el de serie.
-- **Ninguna pantalla lo usa**: la aplicación escucha una guitarra por el micro y no
-  tiene dónde subir una canción.
+- **Lo usa una sola pantalla**: «Subir un audio», en Ideas, cuando se dice que suena
+  una canción entera ([adr/0214](./adr/0214-quien-sube-un-audio-dice-si-es-una-cancion-entera.md)).
+  Las tomas por el micro siguen con el de serie.
 - La grabación de 1933 puede no estar afinada a 440 Hz, y no se ha mirado.
 
 ## 2. La IA contra el modelo de pago

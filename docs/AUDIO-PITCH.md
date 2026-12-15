@@ -251,7 +251,10 @@ El mismo diferido lee lo que se graba o se sube para pedir ideas
 ([adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)), y por eso
 lo leído **se revisa antes de pedir**: con guitarras reales acierta entre un 60 y
 un 69 % por tiempo, y eso con una guitarra sola. Una canción con voz y batería se
-lee peor, y la pantalla lo dice. Si el audio está en otra tonalidad que la
+lee peor, y la pantalla lo dice; quien sube el audio dice si es una canción
+entera, y entonces se lee con el ajuste para mezclas —64 % de tríada medido con
+voz y piano, sin cifra con banda—
+([adr/0214](./adr/0214-quien-sube-un-audio-dice-si-es-una-cancion-entera.md)). Si el audio está en otra tonalidad que la
 canción, `tonalidadDeLoOido` lo nota por lo que no cabe y lo propone.
 
 ## La toma: el clic suena, y se transcribe todo

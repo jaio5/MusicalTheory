@@ -92,7 +92,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   guitarra sola y con voz y piano de verdad escribe bien la tríada el 37 % del
   tiempo; eligiendo solo entre mayores y menores y con el umbral más bajo
   (`PARA_UNA_MEZCLA`) llega al 64 % en el ciego (Winterreise; con pop o rock no hay
-  cifra, y ninguna pantalla lo usa); los acordes que escribe el programa de
+  cifra). **«Subir un audio» ya lo usa** cuando se dice que suena una canción entera
+  ([adr/0214](./adr/0214-quien-sube-un-audio-dice-si-es-una-cancion-entera.md)); los acordes que escribe el programa de
   referencia para las mismas canciones, porque ninguno publica su acierto —el banco
   ya los mide si se dejan en `.lab` (`scripts/motores/de-fichero.ts`)—; y, según
   lo que salga, otro motor que pasar por el mismo banco con `--motor`.
