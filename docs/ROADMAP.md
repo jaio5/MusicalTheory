@@ -52,11 +52,13 @@ Lo que eso pide y todavía no existe:
   ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), pero
   una sola vez hacia atrás y solo con canciones que le dejan sitio en su tope. Sin
   examinar contra un modelo de verdad.
-- **Que proponga la forma**, y que el profesor también lea la canción. Una parte
-  nueva ya la propone, como una variante más que se pone al final
-  ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)):
-  solo acordes, sin papel ni sitio en la forma, y sin examinar contra un modelo de
-  verdad.
+- **Que el profesor también lea la canción**, y que la forma dé más de sí. Una
+  parte nueva ya la propone, como una variante más que se pone al final
+  ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)), y
+  la forma también: ordenar las partes y cambiar sus vueltas
+  ([adr/0216](./adr/0216-la-forma-son-dos-cambios-mas-ordenar-y-vueltas.md)). No
+  repite una parte en dos sitios ni le cambia el papel, la parte nueva solo trae
+  acordes, y nada de esto está examinado contra un modelo de verdad.
 - **Una banda que toque contigo en el momento.** La de hoy (`core/music/banda.ts`)
   acompaña la canción escrita, con reglas; no escucha ni improvisa. Mirado el 14 de
   diciembre de 2026 qué hay fuera, con búsquedas y sin probar nada: casi todo lo que

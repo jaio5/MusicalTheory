@@ -114,6 +114,64 @@ describe('lo que dice cada cambio', () => {
   });
 });
 
+/** La forma (adr/0216): el orden de las partes y sus vueltas. */
+describe('la forma', () => {
+  it('ordenar dice el orden con los nombres, lo hace y se deshace', async () => {
+    render(<CambiosEnLaCancion cambios={[{ tipo: 'ordenar', orden: ['coro', 'estrofa'] }]} />);
+
+    expect(screen.getByText('Poner las partes en este orden: Coro, Estrofa.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hacerlo' }));
+    expect(estado().arrangement.parts.map((parte) => parte.id)).toEqual(['coro', 'estrofa']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(estado().arrangement.parts.map((parte) => parte.id)).toEqual(['estrofa', 'coro']);
+  });
+
+  it('las vueltas se dicen en veces, y una sola con sus palabras', async () => {
+    useArrangementStore.setState({
+      arrangement: { parts: [ESTROFA, { ...CORO, repeats: 2 }] },
+      past: [],
+    });
+    render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'vueltas', parte: 'estrofa', veces: 2 },
+          { tipo: 'vueltas', parte: 'coro', veces: 1 },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Tocar «Coro» una sola vez.')).toBeInTheDocument();
+    await userEvent.click(
+      within(fila('Tocar «Estrofa» 2 veces seguidas.')).getByRole('button', { name: 'Hacerlo' }),
+    );
+    expect(estado().arrangement.parts[0]!.repeats).toBe(2);
+  });
+
+  it('lo que ya está así, o ya no es de esta canción, no lleva botón', () => {
+    render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'ordenar', orden: ['estrofa', 'coro'] },
+          { tipo: 'ordenar', orden: ['coro', 'no-esta'] },
+          { tipo: 'ordenar', orden: ['coro'] },
+          { tipo: 'vueltas', parte: 'coro', veces: 1 },
+          { tipo: 'vueltas', parte: 'no-esta', veces: 2 },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Poner las partes en este orden: Estrofa, Coro.')).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Ordenar unas partes que ya no son las de tu canción.'),
+    ).toHaveLength(2);
+    expect(
+      screen.getByText('Cambiar las vueltas de una parte que ya no está.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
 describe('hacerlos', () => {
   it('la cejilla se pone en un paso, y «Deshacer» la quita', async () => {
     render(<CambiosEnLaCancion cambios={[{ tipo: 'cejilla', traste: 2 }]} />);
