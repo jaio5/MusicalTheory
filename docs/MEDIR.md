@@ -311,23 +311,47 @@ pnpm canciones:etiquetas banco
 pnpm medir:tomas banco --json winterreise-ajuste.json
 ```
 
-Medido el 15 de diciembre de 2026 con el motor de serie, **solo el conjunto de
-ajuste** (32 grabaciones, 93 minutos; las 16 ciegas no se han analizado):
+Medido el 15 de diciembre de 2026. El ajuste son 32 grabaciones y 93 minutos; el
+ciego, 16 y 42, pasado **una vez** con el candidato ya congelado:
 
-| Motor | Tríada por tiempo | Exacto por tiempo | Escrito con ? | Seguro y falso/min | ms/s |
-| ----- | ----------------- | ----------------- | ------------- | ------------------ | ---- |
-| Serie | 37 %              | 14 %              | 100 %         | 0                  | 6,3  |
+| Motor               | Conjunto | Tríada por tiempo | Exacto por tiempo | Acordes escritos | Con ? | Seguro y falso/min |
+| ------------------- | -------- | ----------------- | ----------------- | ---------------- | ----- | ------------------ |
+| Serie               | Ajuste   | 37 %              | 14 %              | 843              | 100 % | 0                  |
+| **Para una mezcla** | Ajuste   | 65 %              | 55 %              | 2.074            | 100 % | 0                  |
+| Serie               | Ciego    | 38 %              | 19 %              | 405              | 99 %  | 0,05               |
+| **Para una mezcla** | Ciego    | 64 %              | 56 %              | 943              | 100 % | 0                  |
 
-**Bajar el umbral de parecido no lo arregla.** Con `minScore` en 0,6, 0,5 y 0,4
-(en vez del 0,7 de serie) escribe 2.240 acordes y la tríada sube a **45 %**, igual
-en los tres; el exacto, a 15 %. Ese es el techo de este motor con voz y piano, y
-el umbral de serie no se toca: está medido con guitarras.
+**El motor de serie, con una voz encima, falla por dos sitios**: de 2.469 acordes
+anotados en el ajuste escribe 843 —el parecido mínimo de 0,7, que con una guitarra
+separa el acorde del ruido, deja sin escribir la mayor parte—, y lo que escribe lo
+adorna con séptimas que no están, porque la melodía pasa por notas de fuera del
+acorde (`Dmaj7` por `D`).
 
-De 2.469 acordes anotados escribe 843: **la mayor parte del tiempo no escribe
-nada**. Lo que escribe lo marca todo como dudoso. Tres cosas que esa cifra no
-dice: no es pop ni rock, que es lo que se quiere medir; la grabación de 1933 puede
-no estar afinada a 440 Hz, y no se ha mirado; y los acordes de un lied cambian más
-deprisa y con más cromatismo que los de una canción de cuatro acordes.
+**«Para una mezcla»** (`PARA_UNA_MEZCLA`, en `audio/offline-chords.ts`) es el mismo
+motor eligiendo solo entre mayores y menores y con el parecido mínimo en 0,5:
+
+```bash
+pnpm medir:tomas banco --motor scripts/motores/para-una-mezcla.ts
+```
+
+Cómo se llegó, todo con el ajuste: bajar solo el umbral (0,6, 0,5 y 0,4) da 45 % de
+tríada y 15 % exacto, igual en los tres; solo mayores y menores con el umbral de
+serie, 36 y 32 %; las dos cosas juntas, 65 y 55 %, igual con 0,5, 0,4 y 0,3;
+añadiendo disminuidos y aumentados, 62 y 53 %.
+
+Lo que esas cifras **no** dicen:
+
+- **No es pop ni rock**, que es lo que se quiere medir: es voz y piano.
+- **El ciego lo es de grabación, no de canción**: las 16 son otra interpretación de
+  canciones que también están en el ajuste. Se ajustaron dos números, no un modelo.
+- **Todo sale con «?»**: la duda de la aplicación, pensada para una guitarra, aquí
+  no separa lo bueno de lo malo.
+- **No es para una toma de guitarra.** En GuitarSet (ajuste, U-87) da 63 % de
+  tríada frente al 59 % de serie, pero escribe 70 acordes por minuto en los
+  punteos, donde el de serie escribe 18. La aplicación sigue con el de serie.
+- **Ninguna pantalla lo usa**: la aplicación escucha una guitarra por el micro y no
+  tiene dónde subir una canción.
+- La grabación de 1933 puede no estar afinada a 440 Hz, y no se ha mirado.
 
 ## 2. La IA contra el modelo de pago
 

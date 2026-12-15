@@ -94,6 +94,11 @@ export interface AnalysisOptions {
    * ventana no es un acorde, es un borde.
    */
   readonly minFrames?: number;
+  /**
+   * Entre qué especies de acorde se elige. Sin decir nada, las del diferido
+   * (`ESPECIES_DEL_DIFERIDO`), que son las medidas con una guitarra sola.
+   */
+  readonly especies?: readonly string[];
 }
 
 const DEFAULTS = {
@@ -129,6 +134,25 @@ export const ESPECIES_DEL_DIFERIDO: readonly string[] = [
   'dim',
   'aug',
 ];
+
+/**
+ * El ajuste para **una grabación con más cosas que una guitarra** —una voz, un
+ * piano, una mezcla—: solo mayores y menores, y un parecido mínimo más bajo.
+ *
+ * Con una voz encima, las especies de cuatro notas ganan las ventanas en que la
+ * melodía pasa por una nota de fuera del acorde: un Re salía `Dmaj7`. Y el 0,7 de
+ * serie, que con una guitarra separa el acorde del ruido, dejaba sin escribir dos
+ * tercios de la grabación. Medido con voz y piano de verdad (Winterreise,
+ * `docs/MEDIR.md`): la tríada por tiempo pasa de 37 a 65 % y el exacto de 14 a
+ * 55 % en el conjunto de ajuste.
+ *
+ * **No es para una toma de guitarra**: en GuitarSet acierta parecido, pero escribe
+ * setenta acordes por minuto en un punteo, donde el de serie escribe dieciocho.
+ */
+export const PARA_UNA_MEZCLA = {
+  especies: ['', 'm'],
+  minScore: 0.5,
+} as const satisfies Pick<AnalysisOptions, 'especies' | 'minScore'>;
 
 /**
  * Lo que cuesta cambiar de acorde de una ventana a la siguiente, en unidades de
@@ -279,7 +303,8 @@ export function chordsOfRecording(
 
   // --- 2. Una ventana por salto: espectro, croma, cuánto se parece a cada
   // acorde y el que más.
-  const estados = estadosDe(ESPECIES_DEL_DIFERIDO);
+  const especies = options.especies ?? ESPECIES_DEL_DIFERIDO;
+  const estados = estadosDe(especies);
   const indiceDe = new Map(estados.map((estado, i) => [claveDe(estado), i]));
   const frames: Frame[] = [];
   const parecidos: (Float64Array | null)[] = [];
@@ -308,7 +333,7 @@ export function chordsOfRecording(
       accidental,
       minScore,
       bajo,
-      suffixes: ESPECIES_DEL_DIFERIDO,
+      suffixes: especies,
     });
     const match = reading?.best ?? null;
 
@@ -318,7 +343,7 @@ export function chordsOfRecording(
       score: match?.score ?? 0,
       margin: reading?.margin ?? 0,
     });
-    parecidos.push(parecidoConCadaUno(croma, indiceDe, minScore));
+    parecidos.push(parecidoConCadaUno(croma, indiceDe, minScore, especies));
   }
 
   // --- 3 y 4. La secuencia entera de una vez, y de ventanas a tramos.
@@ -564,10 +589,11 @@ function parecidoConCadaUno(
   croma: readonly number[],
   indiceDe: ReadonlyMap<string, number>,
   minScore: number,
+  especies: readonly string[],
 ): Float64Array {
   const fila = new Float64Array(indiceDe.size + 1);
   for (const match of matchChords(croma, {
-    suffixes: ESPECIES_DEL_DIFERIDO,
+    suffixes: especies,
     limit: Infinity,
   })) {
     fila[indiceDe.get(claveDe(match))!] = match.score;
