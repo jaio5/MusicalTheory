@@ -1152,7 +1152,8 @@ un poema sobre el mar escrito con grados y los dos poemas sobre París. Pide
 respuesta en la que se lee prosa del modelo**: el profesor elige frases escritas y
 las ideas las elige el dominio.
 
-**Lo que se manda**: `{ cancion, pregunta }`. La canción la construye
+**Lo que se manda**: `{ cancion, pregunta }` y, si la conversación viene de antes,
+`anterior` (más abajo). La canción la construye
 `cancionParaLaIa` (`core/music/cancion-para-la-ia.ts`) en el navegador: tonalidad,
 modo, compás, tempo y afinación; las partes en orden con su papel, sus vueltas y sus
 compases; los acordes en grados con sus pulsos, el margen de lo oído y lo que también
@@ -1169,6 +1170,18 @@ acordes de la tonalidad, la canción en texto con su leyenda (`cancionEnTexto`) 
 nombres de las partes juntos al final, entre `###NOMBRES-clave###`— y la pregunta
 entre `###PREGUNTA-clave###`, con el recordatorio de que lo de dentro es un dato. En
 el prompt no van los `id` del lienzo: las partes se llaman `P1`, `P2`…
+
+**La vez anterior**
+([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)):
+`anterior: { pregunta, consejo, puso }`, lo que el panel tiene delante al preguntar
+otra vez. La recuerda el navegador, no el servidor. Se lee como texto ajeno
+(`leerLoAnterior`): 80 letras de pregunta y 160 de consejo en el peor alfabeto, en
+una línea y sin marcas; `puso` solo vale si es `true`. En el prompt va delante de
+la pregunta, entre otras dos `###PREGUNTA-clave###`, con las frases de la
+aplicación fuera. **Solo viaja si la canción le deja 565 tokens de su tope**
+(`cabeLoAnterior`): así una pregunta cuesta lo mismo con ella que sin ella. Una
+`anterior` que no vale o no cabe se deja fuera y la pregunta sigue. Tras un aviso
+de la aplicación o un fuera de tema no se manda.
 
 **Lo que vuelve y cómo se comprueba** (`features/salidas/pregunta-por-la-cancion.ts`,
 `validarRespuesta`):

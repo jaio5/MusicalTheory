@@ -30,7 +30,7 @@ Una línea cada una; el porqué, las demás trampas y los enlaces, en [docs/TRAM
 - **El texto corrido va al cuerpo, sin `text-sm`** (`adr/0122`). **Dieciséis colores y ninguno más**; `@layer components` no admite `hover:` (`adr/0070`). **Un `data-tour` lo busca algún paso** (`adr/0108`).
 - **El vídeo de `/tocar` manda y la tablatura le sigue**; alphaTab va sin hilos y cada hoja pinta en una caja suya (`adr/0207`).
 - **Un `loading` de Next en `(marco)` convierte los 404 en 200**, y la cuenta la lee el layout de `(marco)` (`adr/0120`). **El lienzo va en diferido y Tocando no** (`adr/0058`, `adr/0190`).
-- **El profesor: el modelo elige y la aplicación escribe**; `PROFESOR_MODO=libre` es solo para el examen (`adr/0127`). **Ideas las elige el dominio y la IA solo lee el texto libre** (`adr/0155`); **«Pregúntale por tu canción» sí enseña prosa del modelo, dicha como opinión, y sus variantes las comprueba el dominio** (`adr/0208`); **las correcciones a toda la canción son cuatro operaciones cerradas que escribe y hace la aplicación** (`adr/0209`). **Las pestañas se avisan por `BroadcastChannel`** (`adr/0118`). **Lo que mide reloj va en `*.reloj.test.ts`** (`adr/0121`).
+- **El profesor: el modelo elige y la aplicación escribe**; `PROFESOR_MODO=libre` es solo para el examen (`adr/0127`). **Ideas las elige el dominio y la IA solo lee el texto libre** (`adr/0155`); **«Pregúntale por tu canción» sí enseña prosa del modelo, dicha como opinión, y sus variantes las comprueba el dominio** (`adr/0208`), y **recuerda la pregunta anterior solo si cabe en lo que ya se paga** (`cabeLoAnterior`, `adr/0213`); **las correcciones a toda la canción son cuatro operaciones cerradas que escribe y hace la aplicación** (`adr/0209`). **Las pestañas se avisan por `BroadcastChannel`** (`adr/0118`). **Lo que mide reloj va en `*.reloj.test.ts`** (`adr/0121`).
 - **El micrófono es uno** (`state/use-listening.ts`, `adr/0079`), y **lo que viaja al worklet con `toString()` no nombra nada de fuera** (`adr/0186`). **`docker compose up -d` no reconstruye** y `down` no para un perfil: `pnpm docker:up` y `pnpm docker:down`. Todo escucha en `127.0.0.1` y la aplicación entra como `caos_app` (`adr/0055`, `adr/0117`).
 - **Un modelo nuevo va a `MODEL_PRICES`** antes de ponerlo en `ANTHROPIC_MODEL` u `OPENAI_MODEL` (`adr/0103`, `adr/0126`). **`planOf` traduce los nombres viejos** (`adr/0104`); **las variables de Stripe van juntas** (`adr/0105`).
 - **Mover una pregunta del repaso lo frena un candado**: `pnpm repaso:huellas` (`adr/0173`). **Una octava que se enseña pasa por `conOctava` u `octavasEn`** (`adr/0177`).
@@ -54,7 +54,7 @@ Cinco reglas, todas menos la cuarta vigiladas por ESLint:
 1. **`core/` es TypeScript puro.** Si un test de `core/` necesita un `window`, la pieza está mal colocada.
 2. **Un `feature` no importa de otro.** Lo compartido sube a `core/`, `ui/` o `state/`.
 3. **`audio/` y `media/` exponen interfaces**: nada de `AudioContext` suelto en un componente.
-4. **El audio no sale del dispositivo.** A la IA viajan símbolos —con la canción entera, también el punteo en notas— y el texto libre que escribes (hasta 240 caracteres, y los nombres de tus partes); a la base, correo, nombre, identificadores, números, fechas, nombres de sección y, de una canción para seguir, la pista de tablatura que subes.
+4. **El audio no sale del dispositivo.** A la IA viajan símbolos —con la canción entera, también el punteo en notas— y el texto libre que escribes (hasta 240 caracteres, y los nombres de tus partes) y, al seguir preguntando por tu canción, tu pregunta anterior y lo que contestó la IA, recortadas (`adr/0213`); a la base, correo, nombre, identificadores, números, fechas, nombres de sección y, de una canción para seguir, la pista de tablatura que subes.
 5. **`src/server/` solo lo abre `app/`**, y no importa del navegador.
 
 Alias: `@core/*`, `@audio/*`, `@media/*`, `@server/*`, `@state/*`, `@features/*`, `@ui/*`, `@/*`. Las capas de arriba importan de `@core/music` y `@core/billing` —los índices—, no de los ficheros sueltos.
@@ -111,7 +111,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún      |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron      |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde               |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos doce      |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos trece     |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 

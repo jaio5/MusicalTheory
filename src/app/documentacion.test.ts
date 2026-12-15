@@ -224,6 +224,7 @@ const EN_LETRA: Readonly<Record<number, string>> = {
   210: 'doscientos diez',
   211: 'doscientos once',
   212: 'doscientos doce',
+  213: 'doscientos trece',
 };
 
 describe('lo que la documentación cuenta', () => {

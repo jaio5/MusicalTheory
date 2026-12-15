@@ -3,7 +3,15 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { MAX_PREGUNTA_POR_LA_CANCION, MAX_QUESTION_LENGTH, TOKEN_BUDGETS } from '@core/billing';
+import {
+  ARMAZON_DE_LO_ANTERIOR_EN_TOKENS,
+  MAX_CONSEJO_ANTERIOR,
+  MAX_PREGUNTA_ANTERIOR,
+  RESERVA_DE_LO_ANTERIOR_EN_TOKENS,
+  MAX_PREGUNTA_POR_LA_CANCION,
+  MAX_QUESTION_LENGTH,
+  TOKEN_BUDGETS,
+} from '@core/billing';
 import {
   COURSES,
   degreesFor,
@@ -25,6 +33,9 @@ import {
   CABECERA_DE_TEORIA,
   CANCION_SYSTEM_PROMPT,
   cancionSchema,
+  AHORA_PREGUNTA,
+  ANTES_DE_LO_ANTERIOR,
+  PUSO_ALGO,
   RECORDATORIO_DE_LA_CANCION,
   cabeceraDePrompt,
   lineaDeEscala,
@@ -166,6 +177,28 @@ describe('el presupuesto de tokens de preguntar por la canción', () => {
     const estimado = fijo + TOPE_DE_LA_CANCION_EN_TOKENS;
     console.log(`peor prompt de la canción: ${estimado} tokens de ${TOKEN_BUDGETS.cancion.input}`);
     expect(estimado).toBeLessThanOrEqual(TOKEN_BUDGETS.cancion.input);
+  });
+
+  /**
+   * La vez anterior (adr/0213) no está en la cuenta de arriba **porque no suma**:
+   * solo viaja cuando la canción deja libre su reserva. Aquí se comprueba que la
+   * reserva cubre de verdad lo que ocupa: el armazón que pone la aplicación, medido,
+   * y las letras a dos tokens.
+   */
+  it('lo que la aplicación pone alrededor de la vez anterior cabe en su armazón', () => {
+    const marca = marcaConClave('PREGUNTA', 'ffffff');
+    const armazon = estimatedTokens(
+      ANTES_DE_LO_ANTERIOR,
+      `${marca}\nPreguntó: \nLe contestaste: \n${marca}`,
+      PUSO_ALGO,
+      AHORA_PREGUNTA,
+      '\n\n\n',
+    );
+    expect(armazon).toBeLessThanOrEqual(ARMAZON_DE_LO_ANTERIOR_EN_TOKENS);
+    expect(RESERVA_DE_LO_ANTERIOR_EN_TOKENS).toBe(
+      (MAX_PREGUNTA_ANTERIOR + MAX_CONSEJO_ANTERIOR) * 2 + ARMAZON_DE_LO_ANTERIOR_EN_TOKENS,
+    );
+    expect(RESERVA_DE_LO_ANTERIOR_EN_TOKENS).toBeLessThan(TOPE_DE_LA_CANCION_EN_TOKENS / 2);
   });
 
   it('la salida tiene sitio para el consejo y tres variantes', () => {
