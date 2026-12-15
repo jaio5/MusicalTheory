@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { can, cheapestPlanWith, nextAllowedUnit, unitAccess } from '@core/billing';
@@ -39,6 +38,8 @@ import { IconoAcierto, IconoCamino, IconoCandado } from '@ui/icons';
 import { PlanLock } from '@ui/PlanLock';
 import { Screen } from '@ui/Screen';
 import { Vacio } from '@ui/Vacio';
+
+import { useIrA } from './use-ir-a';
 
 /**
  * **La lección llega aparte, y su final también.** Traen las piezas de los diez
@@ -296,7 +297,7 @@ function UnidadPorLecciones({
   /** La lección escrita, si la unidad es de teoría (`useLaLeccion`). */
   readonly escribir: EscribirLeccion | null;
 }) {
-  const router = useRouter();
+  const irA = useIrA();
   const { account } = useAccount();
   const { progress, day, completarLeccion, miss } = avance;
   const avisos = useAvisosSonoros();
@@ -379,7 +380,7 @@ function UnidadPorLecciones({
                 return;
               }
               const siguiente = nextAllowedUnit(progress, account.plan);
-              router.push(siguiente === null ? '/aprender' : `/aprender/${siguiente}`);
+              irA(siguiente === null ? '/aprender' : `/aprender/${siguiente}`);
             }}
             onRepetir={() => abrir(numero)}
           />

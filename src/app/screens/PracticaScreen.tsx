@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { can } from '@core/billing';
@@ -28,6 +27,8 @@ import { IconoCamino } from '@ui/icons';
 import { WorkHeader } from '@ui/Screen';
 import { Vacio } from '@ui/Vacio';
 
+import { useIrA } from './use-ir-a';
+
 /**
  * La práctica del día, y el repaso de un curso con `?curso=…`: **gratis**, con lo
  * que ya has hecho (adr/0162).
@@ -47,7 +48,7 @@ import { Vacio } from '@ui/Vacio';
  * camino. El porqué de que no lleve `loading` propio, en adr/0120.
  */
 export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string | null }) {
-  const router = useRouter();
+  const irA = useIrA();
   const tonalidad = useSessionStore(selectTonalidadParaAprender);
   const { account } = useAccount();
   const { progress, day, celebration, dismissCelebration, hit, miss, finishReview } = useProgress();
@@ -60,7 +61,7 @@ export function PracticaScreen({ cursoId = null }: { readonly cursoId?: string |
   const curso = cursoId === null ? undefined : COURSES.find((uno) => uno.id === cursoId);
   const repasa = can(account.plan, 'repaso');
   const { tonic, mode } = tonalidad;
-  const volver = () => router.push('/aprender');
+  const volver = () => irA('/aprender');
   const titulo = curso === undefined ? 'Práctica del día' : 'Repaso del curso';
 
   if (fin !== null && celebration !== null && celebration.unitId === 'repaso' && day !== null) {

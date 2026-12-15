@@ -15,7 +15,7 @@ import { AccountMenu } from '@features/account';
 import { MicButton } from '@features/workspace';
 import { useHayPasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
-import { useEnLinea } from '@state/use-en-linea';
+import { pararSiNoHayRed, useParadoSinRed } from '@state/sin-red';
 import { Aviso } from '@ui/Aviso';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 import {
@@ -153,29 +153,36 @@ export function AppShell({ children }: { children: ReactNode }) {
   const enMenu = pathname === '/componer';
   const idPantallas = useId();
   /**
-   * **Sin red, la barra no te saca de la aplicación.** Las pantallas se generan
+   * **Sin red, un enlace no te saca de la aplicación.** Las pantallas se generan
    * en cada petición, así que ir a otra pide al servidor; sin él, Next cae a una
    * navegación entera y el navegador enseña su página de error, con lo que
    * hubiera en pantalla perdido —una toma a medias, una pregunta escrita—.
    * Medido con el servidor de producción y la red cortada: pasaba con las cinco
-   * pantallas y con la portada. Se para el clic y se dice aquí, que es donde
-   * sigue estando lo tuyo. `navigator.onLine` solo es seguro cuando dice que no
-   * (`state/use-en-linea.ts`), y es justo el caso que se para.
+   * pantallas, con la portada y con una unidad del camino. Se para el clic y se
+   * dice aquí, que es donde sigue estando lo tuyo.
+   *
+   * **Se mira en el marco y al bajar el clic**, no enlace a enlace: los enlaces
+   * los escribe cada pantalla, y uno nuevo se olvidaría. Al bajar (`capture`)
+   * porque el `Link` de Next navega en su propio `onClick` salvo que alguien lo
+   * haya parado antes. Lo que navega por código pregunta por su cuenta
+   * (`screens/use-ir-a.ts`), y los dos acaban en el mismo aviso
+   * (`state/sin-red.ts`).
    */
-  const enLinea = useEnLinea();
-  const [sinRedPara, setSinRedPara] = useState<string | null>(null);
-  const irA = (nombre: string) => (evento: MouseEvent<HTMLAnchorElement>) => {
-    if (navigator.onLine) {
-      setSinRedPara(null);
+  const sinRed = useParadoSinRed();
+  const pararSinRed = (evento: MouseEvent<HTMLElement>) => {
+    const enlace = (evento.target as Element).closest('a[href]');
+    if (!(enlace instanceof HTMLAnchorElement) || !cambiaDePantalla(enlace)) {
+      return;
+    }
+    if (!pararSiNoHayRed()) {
       return;
     }
     evento.preventDefault();
-    // El menú de componer lleva velo: abierto, taparía el aviso.
-    const menu = document.getElementById(idPantallas);
-    if (typeof menu?.hidePopover === 'function') {
-      menu.hidePopover();
+    // Lo abierto con velo —el menú de componer— taparía el aviso.
+    const abierto = enlace.closest('[popover]');
+    if (abierto instanceof HTMLElement && typeof abierto.hidePopover === 'function') {
+      abierto.hidePopover();
     }
-    setSinRedPara(nombre);
   };
 
   // La configuración guardada se recupera después de pintar: leerla durante el
@@ -208,7 +215,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     // se iba 183 px, la cabecera y la barra de pantallas desaparecían por arriba
     // y debajo quedaba una franja negra. `clip` no es un contenedor de
     // desplazamiento, así que no hay nada que subir.
-    <div className="fondo-sala relative flex h-dvh flex-col overflow-clip pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+    <div
+      onClickCapture={pararSinRed}
+      className="fondo-sala relative flex h-dvh flex-col overflow-clip pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+    >
       {/* Lo primero que se tabula, y no se ve hasta que hace falta.
 
           Antes de esto, llegar al contenido con el teclado costaba ocho paradas
@@ -292,7 +302,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             vista no cambia nada, que ya pasa de 44. */}
         <Link
           href="/"
-          onClick={irA('la portada')}
           className="group text-text hover:text-brass-bright min-h-tap min-w-tap barra-arriba:max-lg:mr-0 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap transition-colors sm:mr-1 sm:gap-2 @max-[20.75rem]:group-has-data-lectura/barra:hidden"
           title="Volver a la portada"
         >
@@ -348,7 +357,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <li key={screen.href}>
                       <EnlaceDePantalla
                         href={screen.href}
-                        onClick={irA(screen.name)}
                         aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
                         aria-label={screen.name}
                         className={`min-h-tap flex items-start gap-3 rounded-md px-3 py-2 transition-colors duration-150 ${
@@ -375,7 +383,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <EnlaceDePantalla
                 key={screen.href}
                 href={screen.href}
-                onClick={irA(screen.name)}
                 aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
                 title={screen.summary}
                 // La pantalla en la que estás lleva su piloto encendido, como una
@@ -416,8 +423,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Se va solo al volver la red: ya no es verdad. */}
       <Aviso
         mensaje={
-          !enLinea && sinRedPara !== null
-            ? `Sin red no se puede abrir ${sinRedPara}. Lo que tienes en esta pantalla sigue aquí.`
+          sinRed
+            ? 'Sin red no se puede abrir otra pantalla. Lo que tienes en esta sigue aquí.'
             : null
         }
         className="border-border bg-surface shrink-0 border-b px-4 py-2 text-center"
@@ -462,7 +469,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <EnlaceDePantalla
               key={screen.href}
               href={screen.href}
-              onClick={irA(screen.name)}
               aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
               className={`min-h-tap ventana-baja:py-0 flex grow basis-0 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors duration-150 ${
                 isHere(pathname, screen.href) ? 'text-brass-bright piloto' : 'text-text-muted'
@@ -527,4 +533,22 @@ function EnlaceDePantalla(props: ComponentProps<typeof Link>) {
  */
 function isHere(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Si pulsar ese enlace cambia la pantalla de esta pestaña pidiéndosela al
+ * servidor. No lo hacen: el que salta dentro de la página (`#contenido`), el que
+ * descarga —una copia de la canción es un `blob:` y no necesita red—, el que abre
+ * otra pestaña y el que va a otro sitio, que sin red falla allí y no aquí.
+ */
+function cambiaDePantalla(enlace: HTMLAnchorElement): boolean {
+  if (enlace.hasAttribute('download') || (enlace.target !== '' && enlace.target !== '_self')) {
+    return false;
+  }
+  if (enlace.origin !== window.location.origin) {
+    return false;
+  }
+  const mismaPagina =
+    enlace.pathname === window.location.pathname && enlace.search === window.location.search;
+  return !(mismaPagina && enlace.hash !== '');
 }
