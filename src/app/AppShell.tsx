@@ -2,12 +2,21 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  type ComponentProps,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 
 import { AccountMenu } from '@features/account';
 import { MicButton } from '@features/workspace';
 import { useHayPasoQueEscucha } from '@state/micro-de-la-unidad';
 import { useSessionStore } from '@state/session-store';
+import { useEnLinea } from '@state/use-en-linea';
+import { Aviso } from '@ui/Aviso';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 import {
   IconoAfinar,
@@ -143,6 +152,31 @@ export function AppShell({ children }: { children: ReactNode }) {
    */
   const enMenu = pathname === '/componer';
   const idPantallas = useId();
+  /**
+   * **Sin red, la barra no te saca de la aplicación.** Las pantallas se generan
+   * en cada petición, así que ir a otra pide al servidor; sin él, Next cae a una
+   * navegación entera y el navegador enseña su página de error, con lo que
+   * hubiera en pantalla perdido —una toma a medias, una pregunta escrita—.
+   * Medido con el servidor de producción y la red cortada: pasaba con las cinco
+   * pantallas y con la portada. Se para el clic y se dice aquí, que es donde
+   * sigue estando lo tuyo. `navigator.onLine` solo es seguro cuando dice que no
+   * (`state/use-en-linea.ts`), y es justo el caso que se para.
+   */
+  const enLinea = useEnLinea();
+  const [sinRedPara, setSinRedPara] = useState<string | null>(null);
+  const irA = (nombre: string) => (evento: MouseEvent<HTMLAnchorElement>) => {
+    if (navigator.onLine) {
+      setSinRedPara(null);
+      return;
+    }
+    evento.preventDefault();
+    // El menú de componer lleva velo: abierto, taparía el aviso.
+    const menu = document.getElementById(idPantallas);
+    if (typeof menu?.hidePopover === 'function') {
+      menu.hidePopover();
+    }
+    setSinRedPara(nombre);
+  };
 
   // La configuración guardada se recupera después de pintar: leerla durante el
   // render daría un HTML distinto en servidor y en cliente. Una vez por carga, y
@@ -258,6 +292,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             vista no cambia nada, que ya pasa de 44. */}
         <Link
           href="/"
+          onClick={irA('la portada')}
           className="group text-text hover:text-brass-bright min-h-tap min-w-tap barra-arriba:max-lg:mr-0 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap transition-colors sm:mr-1 sm:gap-2 @max-[20.75rem]:group-has-data-lectura/barra:hidden"
           title="Volver a la portada"
         >
@@ -313,6 +348,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <li key={screen.href}>
                       <EnlaceDePantalla
                         href={screen.href}
+                        onClick={irA(screen.name)}
                         aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
                         aria-label={screen.name}
                         className={`min-h-tap flex items-start gap-3 rounded-md px-3 py-2 transition-colors duration-150 ${
@@ -339,6 +375,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <EnlaceDePantalla
                 key={screen.href}
                 href={screen.href}
+                onClick={irA(screen.name)}
                 aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
                 title={screen.summary}
                 // La pantalla en la que estás lleva su piloto encendido, como una
@@ -375,6 +412,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AccountMenu />
         </div>
       </header>
+
+      {/* Se va solo al volver la red: ya no es verdad. */}
+      <Aviso
+        mensaje={
+          !enLinea && sinRedPara !== null
+            ? `Sin red no se puede abrir ${sinRedPara}. Lo que tienes en esta pantalla sigue aquí.`
+            : null
+        }
+        className="border-border bg-surface shrink-0 border-b px-4 py-2 text-center"
+      />
 
       {/* **Por debajo de 500 px de alto, el contenido se deja desplazar.** Cada
           pantalla reparte su alto por dentro y aquí no hace falta, salvo en una
@@ -415,6 +462,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <EnlaceDePantalla
               key={screen.href}
               href={screen.href}
+              onClick={irA(screen.name)}
               aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
               className={`min-h-tap ventana-baja:py-0 flex grow basis-0 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors duration-150 ${
                 isHere(pathname, screen.href) ? 'text-brass-bright piloto' : 'text-text-muted'

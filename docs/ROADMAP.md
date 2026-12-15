@@ -466,11 +466,11 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 - **Regenerar la escena y la mascota con la paleta del
   [adr/0070](./adr/0070-la-sala-encendida.md)**: `arte/portada/build.py` y
   `arte/mascota/build.py`.
-- **Sin red, pulsar «Profesor» en la barra lleva a la página de error del navegador**
-  en vez de a una pantalla de la aplicación que lo diga. Por qué pasa no está
-  investigado (la precarga de las pantallas es de
-  [adr/0120](./adr/0120-la-primera-visita-no-se-mueve-y-cada-pantalla-trae-lo-suyo.md));
-  `state/use-en-linea.ts` ya sabe si hay red.
+- **Sin red, los enlaces de dentro de una pantalla siguen sacándote de la
+  aplicación.** La barra ya para el clic y lo dice (`app/AppShell.tsx`): las
+  pantallas se piden al servidor y, sin él, Next navega entero y el navegador
+  enseña su página de error. Lo mismo les pasa a los demás enlaces —una unidad
+  del camino, «Planes», los del pie—, que no se han tocado.
 - **Texto a 12 px que no es rótulo**: la regla ya lo vigila
   ([adr/0142](./adr/0142-menos-chapa.md)), y la lista de excepciones de
   `screens/coherencia.test.ts` está vacía: no hay ninguna y un fichero nuevo con
