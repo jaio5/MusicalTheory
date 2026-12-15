@@ -85,7 +85,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   por el nombre de cada canción. **Falta todo lo demás**: las canciones, que pone
   quien las tiene; la línea base del motor de hoy con ellas, que está hecho para una
   guitarra sola y con voz y piano de verdad escribe bien la tríada el 37 % del
-  tiempo (Winterreise, conjunto de ajuste; con pop o rock no hay cifra); los acordes que escribe el programa de
+  tiempo, y el 45 % sin su umbral de parecido (Winterreise, conjunto de ajuste;
+  con pop o rock no hay cifra); los acordes que escribe el programa de
   referencia para las mismas canciones, porque ninguno publica su acierto —el banco
   ya los mide si se dejan en `.lab` (`scripts/motores/de-fichero.ts`)—; y, según
   lo que salga, otro motor que pasar por el mismo banco con `--motor`.

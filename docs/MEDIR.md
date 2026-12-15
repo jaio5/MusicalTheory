@@ -318,6 +318,11 @@ ajuste** (32 grabaciones, 93 minutos; las 16 ciegas no se han analizado):
 | ----- | ----------------- | ----------------- | ------------- | ------------------ | ---- |
 | Serie | 37 %              | 14 %              | 100 %         | 0                  | 6,3  |
 
+**Bajar el umbral de parecido no lo arregla.** Con `minScore` en 0,6, 0,5 y 0,4
+(en vez del 0,7 de serie) escribe 2.240 acordes y la tríada sube a **45 %**, igual
+en los tres; el exacto, a 15 %. Ese es el techo de este motor con voz y piano, y
+el umbral de serie no se toca: está medido con guitarras.
+
 De 2.469 acordes anotados escribe 843: **la mayor parte del tiempo no escribe
 nada**. Lo que escribe lo marca todo como dudoso. Tres cosas que esa cifra no
 dice: no es pop ni rock, que es lo que se quiere medir; la grabación de 1933 puede
