@@ -471,10 +471,6 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 - **`lectura` entre 768 y 1023** deja el `aside` en unos 200 px
   ([adr/0073](./adr/0073-las-pantallas-llenan-el-ancho.md)), y `WorkHeader` sigue con
   16 px de margen frente al `px-margen` del cuerpo.
-- **Nada vigila que los tres cortes de la navegación se muevan juntos**: `AppShell`
-  en `md`, el tope del panel flotante de `ui/Disclosure` y el corte de 500 px de alto.
-  Lo caza la sonda del skill `arrancar`, que no corre sola
-  ([adr/0084](./adr/0084-lo-que-trabaja-no-se-apaga-y-el-foco-se-mueve-a-mano.md)).
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a
