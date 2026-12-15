@@ -5,13 +5,18 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, writtenBlock, type CancionParaLaIa, type Part } from '@core/music';
+import { pitchClassFromName, writtenBlock, type Part } from '@core/music';
 import type { ProgressionPlayer } from '@audio/progression-player';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useSessionStore } from '@state/session-store';
 
 import { ERRORES_DE_LA_CANCION, type RespuestaPorLaCancion } from './pregunta-por-la-cancion';
-import { ES_UNA_OPINION, PreguntarPorLaCancion } from './PreguntarPorLaCancion';
+import {
+  ES_UNA_OPINION,
+  LA_SIGUIENTE_LA_RECUERDA,
+  PreguntarPorLaCancion,
+  type CuerpoDeLaPregunta,
+} from './PreguntarPorLaCancion';
 
 /**
  * «Pregúntale por tu canción» (adr/0208): qué se manda, qué se enseña de lo que
@@ -72,9 +77,7 @@ function reproductor() {
 }
 
 function pintar(respuesta: Response | Error = contesta(RESPUESTA)) {
-  const fetchCancion = vi.fn<
-    (cuerpo: { cancion: CancionParaLaIa; pregunta: string }) => Promise<Response>
-  >(async () => {
+  const fetchCancion = vi.fn<(cuerpo: CuerpoDeLaPregunta) => Promise<Response>>(async () => {
     if (respuesta instanceof Error) {
       throw respuesta;
     }
@@ -168,6 +171,53 @@ describe('preguntar', () => {
     expect(await screen.findByText('No ha salido.')).toBeInTheDocument();
     expect(screen.queryByText(ES_UNA_OPINION)).not.toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+});
+
+/** Que siga la conversación (adr/0213). */
+describe('la pregunta siguiente', () => {
+  it('la primera va sola; la segunda lleva la anterior y lo que se contestó, y se dice', async () => {
+    const { fetchCancion } = pintar();
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+    expect(fetchCancion.mock.calls[0]![0].anterior).toBeUndefined();
+    expect(await screen.findByText(LA_SIGUIENTE_LA_RECUERDA)).toBeInTheDocument();
+
+    fetchCancion.mockResolvedValueOnce(contesta({ consejo: 'Acaba en Do mayor.', variantes: [] }));
+    await userEvent.click(screen.getByRole('button', { name: '¿Cómo la acabo?' }));
+    await screen.findByText('Acaba en Do mayor.');
+
+    expect(fetchCancion.mock.calls[1]![0].anterior).toEqual({
+      pregunta: '¿Qué le falta?',
+      consejo: RESPUESTA.consejo,
+      puso: false,
+    });
+  });
+
+  it('si se puso una variante, la siguiente lo cuenta', async () => {
+    const { fetchCancion } = pintar();
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+    const [primera] = await screen.findAllByRole('listitem');
+    await userEvent.click(within(primera!).getByRole('button', { name: 'Ponerla en la canción' }));
+
+    fetchCancion.mockResolvedValueOnce(contesta({ consejo: 'Acaba en Do mayor.', variantes: [] }));
+    await userEvent.click(screen.getByRole('button', { name: '¿Cómo la acabo?' }));
+    await screen.findByText('Acaba en Do mayor.');
+
+    expect(fetchCancion.mock.calls[1]![0].anterior!.puso).toBe(true);
+  });
+
+  it('tras un aviso de la aplicación no hay nada que recordar, ni se dice', async () => {
+    const { fetchCancion } = pintar(
+      contesta({ consejo: 'No ha salido.', variantes: [], fuente: 'aviso' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+    await screen.findByText('No ha salido.');
+    expect(screen.queryByText(LA_SIGUIENTE_LA_RECUERDA)).not.toBeInTheDocument();
+
+    fetchCancion.mockResolvedValueOnce(contesta(RESPUESTA));
+    await userEvent.click(screen.getByRole('button', { name: '¿Cómo la acabo?' }));
+    await screen.findByText(RESPUESTA.consejo);
+    expect(fetchCancion.mock.calls[1]![0].anterior).toBeUndefined();
   });
 });
 

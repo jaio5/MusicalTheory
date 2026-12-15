@@ -283,7 +283,8 @@ export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
   // prompt de sistema, la cabecera y el esquema; lo mide
   // `app/api/cancion/prompt.test.ts` con la canción más cara que deja pasar el
   // lector. La salida es un consejo de hasta 500 letras y tres variantes de una
-  // parte con su porqué.
+  // parte con su porqué. La vez anterior de la conversación (adr/0213) no suma:
+  // viaja en el sitio que la canción deja libre de sus 1.200.
   cancion: { input: 2300, output: 700 },
 };
 
@@ -326,6 +327,16 @@ export const MAX_QUESTION_LENGTH = 240;
  */
 export const MAX_PREGUNTA_POR_LA_CANCION = 240;
 
+/**
+ * Lo que viaja de **la vez anterior** al seguir preguntando por la canción
+ * (adr/0213): la pregunta de antes y lo que se contestó, recortadas. Un tercio de
+ * una pregunta y un tercio de un consejo: bastan para entender «otra» o «¿y por
+ * qué?». **No suben el gasto**: solo viajan cuando la canción les deja sitio
+ * dentro de su tope (`cabeLoAnterior`), y por eso no están en `TEXTO_LIBRE`.
+ */
+export const MAX_PREGUNTA_ANTERIOR = 80;
+export const MAX_CONSEJO_ANTERIOR = 160;
+
 /** Cuántas variantes de una parte pueden volver con el consejo. Como las ideas: tres. */
 export const MAX_VARIANTES = 3;
 
@@ -363,9 +374,24 @@ export const TEXTO_LIBRE: Readonly<Record<AiFeature, number>> = {
   profesor: MAX_QUESTION_LENGTH,
   salidas: MAX_DIRECTRICES_LENGTH,
   // Los nombres de las partes, que también son texto libre, ya van contados en el
-  // peor caso dentro del tope de la canción (`tokensDeLaCancion`).
+  // peor caso dentro del tope de la canción (`tokensDeLaCancion`). Y la vez
+  // anterior de la conversación ocupa sitio de ese mismo tope (adr/0213).
   cancion: MAX_PREGUNTA_POR_LA_CANCION,
 };
+
+/**
+ * Lo que ocupan, como mucho, las frases y las marcas que la aplicación pone
+ * alrededor de la vez anterior. Lo mide `server/prompts.test.ts` con las de verdad.
+ */
+export const ARMAZON_DE_LO_ANTERIOR_EN_TOKENS = 85;
+
+/**
+ * El sitio que hay que guardarle a la vez anterior, en tokens del peor caso: sus
+ * letras a dos tokens cada una, como todo el texto libre, y su armazón.
+ */
+export const RESERVA_DE_LO_ANTERIOR_EN_TOKENS =
+  (MAX_PREGUNTA_ANTERIOR + MAX_CONSEJO_ANTERIOR) * TOKENS_POR_CARACTER_LIBRE +
+  ARMAZON_DE_LO_ANTERIOR_EN_TOKENS;
 
 /**
  * Lo que el texto libre puede pesar **de más** sobre lo que ya cuenta
