@@ -286,11 +286,16 @@ describe('Las areas del banco', () => {
       'hidden',
     );
     expect(screen.getByRole('button', { name: 'Probar el sonido' })).toBeInTheDocument();
+    // En ancho la lista no se queda vacía: tiene la tonalidad y «Áreas como venían».
+    const loQueSaldra = () => within(rail).queryByText(/aquí salen el mástil/);
+    expect(loQueSaldra()).not.toBeInTheDocument();
 
     act(() => {
       const acciones = useArrangementStore.getState().actions;
       acciones.addBlock(acciones.addPart('Estrofa'), 'I', 4, null);
     });
+
+    expect(loQueSaldra()).not.toBeInTheDocument();
 
     expect(espacio('Ideas')).not.toHaveClass('invisible');
     expect(espacio('Ensayar')).not.toHaveClass('invisible');
@@ -474,6 +479,27 @@ describe('Las pestañas de una pantalla estrecha', () => {
         name: nombre,
       }),
     );
+
+  /**
+   * En un teléfono, sin tonalidad y con la canción en blanco, la lista de «Más»
+   * no tenía nada: se abría una caja vacía sobre el velo.
+   */
+  it('«Mas» no se abre vacio: sin nada que ensenar, dice que saldra', () => {
+    enEstrecho();
+    useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
+    useBancoStore.getState().actions.espacio('tocando');
+    render(<ComposeScreen />);
+
+    const lista = screen.getByRole('region', { hidden: true, name: 'Qué se ve' });
+    const loQueSaldra = () => within(lista).queryByText(/aquí salen el mástil/);
+    expect(loQueSaldra()).toBeInTheDocument();
+
+    act(() => {
+      const acciones = useArrangementStore.getState().actions;
+      acciones.addBlock(acciones.addPart('Estrofa'), 'I', 4, null);
+    });
+    expect(loQueSaldra()).not.toBeInTheDocument();
+  });
 
   it('la de «a donde ir» ensena lo suyo, y no una pantalla vacia', () => {
     enEstrecho();
