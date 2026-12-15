@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Decodificador } from '@audio/leer-un-audio';
+import { PARA_UNA_MEZCLA } from '@audio/offline-chords';
 import { pitchClassFromName, type CapturedChord } from '@core/music';
 import { useSessionStore } from '@state/session-store';
 
 import type { CancionAnalizada } from './Ideas';
 import { OIDO_EN_DO } from './oido-de-prueba';
+import { LO_QUE_SE_PUEDE_ESPERAR_DE_UNA_CANCION } from './RevisarLaCancion';
 import { SubirUnAudio } from './SubirUnAudio';
 import { NO_SE_LEYO } from './cancion-de-un-audio';
 
@@ -88,6 +90,29 @@ describe('al elegir un fichero', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Usar estos acordes' }));
     expect(onLista).toHaveBeenLastCalledWith(expect.objectContaining({ nombre: 'mi-cancion.wav' }));
+  });
+
+  it('una canción entera se lee con el ajuste para mezclas', async () => {
+    const { campo, analizar } = pintar();
+    const opciones = within(screen.getByRole('group', { name: 'Qué suena en el audio' }));
+    expect(opciones.getByRole('button', { name: 'Una guitarra sola' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await userEvent.click(opciones.getByRole('button', { name: 'Una canción entera' }));
+    await userEvent.upload(campo, audio());
+
+    expect(analizar).toHaveBeenCalledWith(expect.anything(), {
+      key: { tonic: pitchClassFromName('C'), mode: 'major' },
+      ...PARA_UNA_MEZCLA,
+    });
+    // Y la revisión dice cómo se leyó, aunque el mando se mueva después.
+    expect(
+      await screen.findByText(new RegExp(LO_QUE_SE_PUEDE_ESPERAR_DE_UNA_CANCION)),
+    ).toBeVisible();
+    await userEvent.click(opciones.getByRole('button', { name: 'Una guitarra sola' }));
+    expect(screen.getByText(new RegExp(LO_QUE_SE_PUEDE_ESPERAR_DE_UNA_CANCION))).toBeVisible();
   });
 
   it('un formato que no se lee lo dice, y propone otro', async () => {

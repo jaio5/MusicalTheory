@@ -31,11 +31,22 @@ import type { CancionAnalizada } from './Ideas';
 export const LO_QUE_SE_PUEDE_ESPERAR =
   'Funciona con una guitarra sola. Una canción con voz y batería se leerá mal.';
 
+/**
+ * Lo mismo, cuando quien sube el audio dice que es una canción entera (adr/0214):
+ * se ha leído con el ajuste para mezclas, que solo escribe mayores y menores y
+ * está medido con voz y piano, un 64 % por tiempo. Con banda no hay cifra, así
+ * que no se promete ninguna.
+ */
+export const LO_QUE_SE_PUEDE_ESPERAR_DE_UNA_CANCION =
+  'De una canción entera solo leo acordes mayores y menores, y acierto menos que con una guitarra sola.';
+
 export interface RevisarLaCancionProps {
   readonly oido: LoOido;
   /** «Lo grabado», el nombre del fichero… No viaja. */
   readonly nombre: string;
   readonly onLista: (cancion: CancionAnalizada | null) => void;
+  /** Si se leyó como una canción entera y no como una guitarra sola. */
+  readonly cancionEntera?: boolean;
 }
 
 /**
@@ -51,7 +62,12 @@ export interface RevisarLaCancionProps {
  * al oír: si el audio está en otra tonalidad, cambiarla los vuelve a escribir sin
  * volver a analizar nada.
  */
-export function RevisarLaCancion({ oido, nombre, onLista }: RevisarLaCancionProps) {
+export function RevisarLaCancion({
+  oido,
+  nombre,
+  onLista,
+  cancionEntera = false,
+}: RevisarLaCancionProps) {
   const activeKey = useSessionStore(selectActiveKey);
   const bpm = useSessionStore((state) => state.bpm);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
@@ -165,6 +181,7 @@ export function RevisarLaCancion({ oido, nombre, onLista }: RevisarLaCancionProp
         key={`${activeKey.tonic}-${activeKey.mode}-${bpm}-${beatsPerBar}`}
         pasos={escrito.steps}
         nombre={nombre}
+        cancionEntera={cancionEntera}
         tonic={activeKey.tonic}
         mode={activeKey.mode}
         beatsPerBar={beatsPerBar}
@@ -229,6 +246,7 @@ interface ListaDeAcordesProps {
   readonly mode: KeyMode;
   readonly beatsPerBar: number;
   readonly onLista: (cancion: CancionAnalizada | null) => void;
+  readonly cancionEntera: boolean;
 }
 
 function ListaDeAcordes({
@@ -238,6 +256,7 @@ function ListaDeAcordes({
   mode,
   beatsPerBar,
   onLista,
+  cancionEntera,
 }: ListaDeAcordesProps) {
   const [pasos, setPasos] = useState<readonly CapturedStep[]>(leidos);
   // Se empieza por el primero que hay que mirar: es a lo que se viene.
@@ -346,7 +365,7 @@ function ListaDeAcordes({
         Revisa lo que he oído
       </h3>
       <p className="text-text-muted">
-        {LO_QUE_SE_PUEDE_ESPERAR}{' '}
+        {cancionEntera ? LO_QUE_SE_PUEDE_ESPERAR_DE_UNA_CANCION : LO_QUE_SE_PUEDE_ESPERAR}{' '}
         {quedan === 0
           ? 'Toca un acorde para cambiarlo o quitarlo.'
           : `Los «?» son los que no oí claros: ${quedan === 1 ? 'queda uno' : `quedan ${quedan}`}.`}

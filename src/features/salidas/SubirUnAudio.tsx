@@ -7,8 +7,15 @@ import { leerUnAudio, type Decodificador } from '@audio/leer-un-audio';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
+import { Segmentado } from '@ui/Segmentado';
 
-import { NO_SE_LEYO, oirLaGrabacion, porQueNoSeLee, type LoOido } from './cancion-de-un-audio';
+import {
+  NO_SE_LEYO,
+  oirLaGrabacion,
+  porQueNoSeLee,
+  type LoOido,
+  type QueSuena,
+} from './cancion-de-un-audio';
 import type { CancionAnalizada } from './Ideas';
 import { RevisarLaCancion } from './RevisarLaCancion';
 
@@ -30,6 +37,11 @@ export interface SubirUnAudioProps {
  *
  * Los topes —cinco minutos y 50 MB— se dicen antes de elegir, y si se pasan, el
  * porqué y qué hacer.
+ *
+ * **Qué suena se dice antes de elegir el fichero**, porque el análisis empieza al
+ * elegirlo: una guitarra sola va con el motor de siempre y una canción entera con
+ * el ajuste para mezclas (`QueSuena`). De partida, la guitarra: es lo que este
+ * origen leía y lo que el motor tiene medido con más tomas.
  */
 export function SubirUnAudio({
   onLista,
@@ -40,10 +52,13 @@ export function SubirUnAudio({
   const campo = useRef<HTMLInputElement>(null);
   const explicacion = useId();
   const [leyendo, setLeyendo] = useState(false);
+  const [queSuena, setQueSuena] = useState<QueSuena>('guitarra');
   const [error, setError] = useState<string | null>(null);
-  const [subido, setSubido] = useState<{ readonly nombre: string; readonly oido: LoOido } | null>(
-    null,
-  );
+  const [subido, setSubido] = useState<{
+    readonly nombre: string;
+    readonly oido: LoOido;
+    readonly queSuena: QueSuena;
+  } | null>(null);
 
   async function elegir(evento: ChangeEvent<HTMLInputElement>): Promise<void> {
     const fichero = evento.target.files?.[0];
@@ -68,6 +83,7 @@ export function SubirUnAudio({
         leido.recording,
         { tonic: activeKey.tonic, mode: activeKey.mode },
         analizar,
+        queSuena,
       );
       if (oido === 'no-se-leyo') {
         setError(NO_SE_LEYO);
@@ -77,7 +93,7 @@ export function SubirUnAudio({
         setError(`No he oído ningún acorde en «${fichero.name}».`);
         return;
       }
-      setSubido({ nombre: fichero.name, oido });
+      setSubido({ nombre: fichero.name, oido, queSuena });
     } finally {
       setLeyendo(false);
     }
@@ -91,6 +107,19 @@ export function SubirUnAudio({
           se sube a ningún sitio.
         </p>
       )}
+      <Segmentado
+        etiqueta="Qué suena en el audio"
+        valor={queSuena}
+        onCambiar={setQueSuena}
+        opciones={[
+          { valor: 'guitarra', texto: 'Una guitarra sola' },
+          {
+            valor: 'cancion',
+            texto: 'Una canción entera',
+            title: 'Con voz, banda u otros instrumentos',
+          },
+        ]}
+      />
       <div>
         <Button
           variant={subido === null ? 'primary' : 'quiet'}
@@ -121,6 +150,8 @@ export function SubirUnAudio({
           key={`${subido.nombre}-${subido.oido.acabaEn}`}
           oido={subido.oido}
           nombre={subido.nombre}
+          // Como se leyó, no como esté ahora el mando: se puede haber movido después.
+          cancionEntera={subido.queSuena === 'cancion'}
           onLista={onLista}
         />
       )}
