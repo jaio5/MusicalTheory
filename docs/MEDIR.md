@@ -405,6 +405,23 @@ Lo que esas cifras no dicen:
 - El conjunto ciego de estas veinte **ya está gastado**. El AAM completo son tres
   mil canciones con la misma licencia: de ahí sale otro si hace falta.
 
+**Dos cosas probadas con los conjuntos de ajuste —este y el de Winterreise— que no
+han mejorado nada**, para no repetirlas (15 de diciembre de 2026; nada de esto se
+pasó por un ciego ni entró en el motor):
+
+| Prueba                                                          | Banda (tinyAAM)                                             | Voz y piano (Winterreise)               |
+| --------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------- |
+| Medir la duda contra el suelo del ajuste (0,5) y no contra 0,78 | 92 % con «?»                                                | 96 % con «?»                            |
+| Juzgar el acorde por su ventana mediana y no por la peor        | 41 % con «?», y los seguros y falsos pasan de 1,1 a 4,5/min | 69 % con «?», y de 0,2 a 1,6/min        |
+| Exigir 4, 6 u 8 ventanas seguidas en vez de 2                   | tríada por tiempo 78,6 %, 79,0 % y 78,6 % (con 2, 78,2 %)   | 64,8 %, 62,5 % y 59,3 % (con 2, 65,1 %) |
+
+En una mezcla **casi todo sale con «?»** porque la duda mira la peor ventana de
+cada acorde, y con más instrumentos siempre hay una mala. Quitar interrogaciones
+mirando la mediana las quita de donde no toca: da por seguros cuatro veces más
+acordes falsos. Y aunque escribe la mitad más de acordes de los anotados, pedirles
+que duren más no acierta más. La revisión de «Subir un audio» lo dice tal cual:
+de una canción entera acierta menos, y hay que mirarlo.
+
 ## 2. La IA contra el modelo de pago
 
 Hoy todo lo medido de la IA es contra `qwen3:8b`. Lo que no se sabe es si un
