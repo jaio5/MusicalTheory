@@ -78,6 +78,15 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
   **Subir de ahí pide otra manera de oír, no otro ajuste**, y el conjunto ciego de
   GuitarSet ya se gastó: la próxima medida limpia es con tomas propias.
+- **Acertar como los programas que sacan los acordes de una canción** (pedido el
+  15 de diciembre de 2026). La vara es otra: canciones grabadas, con la mezcla
+  entera, y sus acordes anotados por la comunidad. El banco ya las lee
+  (`pnpm canciones:etiquetas`, [MEDIR.md](./MEDIR.md)) y aparta un conjunto ciego
+  por el nombre de cada canción. **Falta todo lo demás**: las canciones, que pone
+  quien las tiene; la línea base del motor de hoy con ellas, que está hecho para una
+  guitarra sola y no tiene cifra con mezclas; los acordes que escribe el programa de
+  referencia para las mismas canciones, porque ninguno publica su acierto; y, según
+  lo que salga, otro motor que pasar por el mismo banco con `--motor`.
 - **Medir con cinco guitarras y tres micros: el script está, faltan las tomas.**
   `pnpm medir:tomas` pasa una carpeta de grabaciones por el motor en diferido y da
   acierto, dudas y «seguro y falso» por acorde, guitarra y micro; el protocolo y el

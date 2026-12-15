@@ -243,6 +243,44 @@ más alto que GuitarSet porque cada acorde suena solo y limpio cuatro segundos: 
 si el motor lee un acorde que se le pone delante, no si sigue una canción. **No se
 ha usado para ajustar nada**: cada candidato se pasa una vez, ya congelado.
 
+### Con canciones grabadas: la mezcla entera, anotada por otros
+
+Lo de arriba mide **una guitarra sola**, que es lo que la aplicación escucha. Lo que
+hacen los programas que sacan los acordes de una canción —una mezcla con voz, bajo
+y batería— es otro problema, y **no hay ninguna cifra medida del motor de aquí con
+canciones**. El banco ya las admite:
+
+```bash
+mkdir -p ~/tomas-de-guitarra/canciones
+# Cada canción con su anotación al lado y el mismo nombre:
+#   let-it-be.mp3   let-it-be.lab
+pnpm canciones:etiquetas ~/tomas-de-guitarra/canciones   # escribe etiquetas.csv
+pnpm medir:tomas ~/tomas-de-guitarra/canciones --json canciones-linea-base.json
+```
+
+- **Las anotaciones** son los `.lab` de la comunidad: una línea por acorde,
+  `inicio fin etiqueta`, con la etiqueta en la sintaxis de Harte. Es el formato de
+  las de referencia de [Isophonics](http://isophonics.net/datasets) y de
+  [McGill Billboard](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_%28Chord_Analysis_Dataset%29).
+  Las traduce `core/music/lab.ts` igual que las de GuitarSet: sin tensiones ni
+  bajo, y `N` o lo que la aplicación no escribe queda como hueco.
+- **El audio no viene con ellas y este repositorio no lo baja**: esos conjuntos
+  publican las anotaciones y no las grabaciones, que tienen dueño. Las pone quien
+  las tiene, en su equipo, y de ahí no salen.
+- **Una de cada tres canciones va al conjunto ciego y lo decide su nombre**
+  (`conjuntoDeUnaCancion`), no quien mide. Sin `--ciego` no se analizan; con él se
+  mide solo eso, una vez, al final de ajustar.
+- La cifra que vale es `tiempo tríada` y `tiempo exacto`: de los segundos que
+  sonaban con acorde, cuántos estaban bien escritos.
+
+**Compararse con otro programa es pasarle las mismas canciones.** Ninguno de los
+que se han mirado publica su acierto (buscado el 15 de diciembre de 2026): la
+comparación limpia es exportar sus acordes de las canciones del conjunto ciego y
+medirlos con este mismo banco, contra las mismas anotaciones. Eso no está hecho.
+
+Comprobado con dos tomas de GuitarSet pasadas a `.lab`: el CSV sale, el banco lo
+lee y aparta la ciega. Con canciones de verdad, sin pasar.
+
 ## 2. La IA contra el modelo de pago
 
 Hoy todo lo medido de la IA es contra `qwen3:8b`. Lo que no se sabe es si un
