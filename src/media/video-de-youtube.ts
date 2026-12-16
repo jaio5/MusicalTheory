@@ -33,6 +33,11 @@ export interface EstadoDelVideo {
   readonly sonando: boolean;
   /** Lo que dura, en milisegundos. Cero hasta que lo dice. */
   readonly duracionMs: number;
+  /**
+   * Si el medio no se deja reproducir. Solo lo dice un fichero del equipo: el
+   * marco de YouTube enseña su propio aviso dentro y aquí no llega.
+   */
+  readonly fallo?: boolean;
 }
 
 export interface VideoIncrustado {

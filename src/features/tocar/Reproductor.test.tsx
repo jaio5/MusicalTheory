@@ -525,6 +525,20 @@ describe('con un vídeo o un sonido del equipo', () => {
     expect(container.querySelector('video')!.parentElement!.parentElement).toHaveClass('hidden');
   });
 
+  it('si el navegador no sabe reproducirlo, lo dice; y si luego sí, lo quita', async () => {
+    const { container } = pintarCon(new Blob([], { type: 'video/x-raro' }));
+    await act(async () => {});
+    const hueco = container.querySelector('video')!.parentElement!.parentElement;
+    expect(hueco).not.toHaveClass('hidden');
+
+    elVideoDice({ fallo: true });
+    expect(screen.getByText(/no sabe reproducir ese fichero/)).toBeInTheDocument();
+    expect(hueco).toHaveClass('hidden');
+
+    elVideoDice({ fallo: false });
+    expect(screen.queryByText(/no sabe reproducir ese fichero/)).not.toBeInTheDocument();
+  });
+
   it('al irse suelta la dirección del fichero y deja de mandarlo', async () => {
     const { unmount } = pintarCon(new Blob([], { type: 'video/mp4' }));
     await act(async () => {});
