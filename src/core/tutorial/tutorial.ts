@@ -42,6 +42,22 @@ export const PASO_DEL_RITMO = 0.002;
 const RITMO_MINIMO = 0.5;
 const RITMO_MAXIMO = 2;
 
+/** Cuántos puntos de coincidencia caben en una canción. */
+export const MAX_PUNTOS = 16;
+
+/**
+ * Un compás clavado a un momento del vídeo: «el compás diecisiete empieza
+ * aquí». Para las grabaciones que no llevan un tempo solo (adr/0221).
+ */
+export interface PuntoDeCoincidencia {
+  /** El compás, contando desde uno. Solo para decirlo: quien manda es `tabMs`. */
+  readonly compas: number;
+  /** Cuándo empieza ese compás en la tablatura. */
+  readonly tabMs: number;
+  /** Y cuándo suena en el vídeo. */
+  readonly videoMs: number;
+}
+
 /**
  * Cómo coinciden la tablatura y el vídeo.
  *
@@ -50,27 +66,75 @@ const RITMO_MAXIMO = 2;
  * del vídeo en que suena lo primero de la tablatura. Y la grabación no va
  * exactamente al tempo que dice el fichero: eso es `ritmo`, cuántos
  * milisegundos de vídeo dura un milisegundo de tablatura.
+ *
+ * Y, cuando con eso no basta porque la grabación cambia de tempo, **puntos**:
+ * compases clavados a su momento del vídeo, en orden. Entre el principio y un
+ * punto, y entre dos puntos, el tiempo se reparte por igual; del último en
+ * adelante vuelve a mandar `ritmo`.
  */
 export interface Sincronia {
   readonly inicioMs: number;
   readonly ritmo: number;
+  readonly puntos?: readonly PuntoDeCoincidencia[];
 }
 
 export const SIN_AJUSTAR: Sincronia = { inicioMs: 0, ritmo: 1 };
 
+interface Ancla {
+  readonly tabMs: number;
+  readonly videoMs: number;
+}
+
+/** El principio y los puntos, en orden: los sitios donde se sabe dónde va cada cosa. */
+function anclasDe(sincronia: Sincronia): readonly Ancla[] {
+  return [{ tabMs: 0, videoMs: sincronia.inicioMs }, ...(sincronia.puntos ?? [])];
+}
+
+/**
+ * El tramo en que cae un momento: el ancla de antes y cuánto vídeo dura ahí un
+ * milisegundo de tablatura. `de` dice por cuál de los dos relojes se busca.
+ */
+function tramoDe(
+  sincronia: Sincronia,
+  ms: number,
+  de: 'tabMs' | 'videoMs',
+): { readonly ancla: Ancla; readonly ritmo: number } {
+  const anclas = anclasDe(sincronia);
+  let i = 0;
+  while (i + 1 < anclas.length && anclas[i + 1]![de] <= ms) {
+    i += 1;
+  }
+  const ancla = anclas[i]!;
+  const siguiente = anclas[i + 1];
+  return {
+    ancla,
+    ritmo:
+      siguiente === undefined
+        ? sincronia.ritmo
+        : (siguiente.videoMs - ancla.videoMs) / (siguiente.tabMs - ancla.tabMs),
+  };
+}
+
 /** A qué momento de la tablatura corresponde uno del vídeo. */
 export function enLaTablatura(videoMs: number, sincronia: Sincronia): number {
-  return (videoMs - sincronia.inicioMs) / sincronia.ritmo;
+  const { ancla, ritmo } = tramoDe(sincronia, videoMs, 'videoMs');
+  return ancla.tabMs + (videoMs - ancla.videoMs) / ritmo;
 }
 
 /** A qué momento del vídeo corresponde uno de la tablatura. */
 export function enElVideo(tabMs: number, sincronia: Sincronia): number {
-  return sincronia.inicioMs + tabMs * sincronia.ritmo;
+  const { ancla, ritmo } = tramoDe(sincronia, tabMs, 'tabMs');
+  return ancla.videoMs + (tabMs - ancla.tabMs) * ritmo;
 }
 
-/** La tablatura empieza `pasos` pulsaciones más tarde (o antes, en negativo). */
+/**
+ * La tablatura empieza `pasos` pulsaciones más tarde (o antes, en negativo).
+ * Con puntos, no pasa del primero: el principio va antes que todo lo demás.
+ */
 export function moverElInicio(sincronia: Sincronia, pasos: number): Sincronia {
-  return { ...sincronia, inicioMs: Math.max(0, sincronia.inicioMs + pasos * PASO_DEL_INICIO_MS) };
+  const tope = (sincronia.puntos?.[0]?.videoMs ?? Infinity) - 1;
+  const inicioMs = Math.min(tope, sincronia.inicioMs + pasos * PASO_DEL_INICIO_MS);
+  return { ...sincronia, inicioMs: Math.max(0, inicioMs) };
 }
 
 /** La tablatura va `pasos` pulsaciones más lenta (o más rápida, en negativo). */
@@ -80,6 +144,71 @@ export function estirar(sincronia: Sincronia, pasos: number): Sincronia {
     ...sincronia,
     // Redondeado a la milésima: sumar 0,002 veinte veces no da 0,04 exacto.
     ritmo: Math.round(Math.min(RITMO_MAXIMO, Math.max(RITMO_MINIMO, ritmo)) * 1000) / 1000,
+  };
+}
+
+/**
+ * Clava un compás al momento del vídeo en que suena.
+ *
+ * El primer compás es el principio, y mueve `inicioMs`. Los puntos que dejan
+ * de tener sentido con el nuevo —uno de un compás anterior que sonaría después,
+ * o al revés— se quitan: manda lo último que se ha dicho. Lo que no se puede
+ * clavar —antes del principio, o cuando ya no cabe otro— deja todo como estaba.
+ */
+export function fijarPunto(
+  sincronia: Sincronia,
+  compas: { readonly compas: number; readonly tabMs: number },
+  videoMs: number,
+): Sincronia {
+  const video = Math.max(0, Math.round(videoMs));
+  const tab = Math.round(compas.tabMs);
+  const antes = sincronia.puntos ?? [];
+  if (tab <= 0) {
+    return {
+      ...sincronia,
+      inicioMs: video,
+      // Sin puntos no se inventa el campo: la coincidencia de dos números sigue siéndolo.
+      ...(sincronia.puntos !== undefined && { puntos: antes.filter((uno) => uno.videoMs > video) }),
+    };
+  }
+  if (video <= sincronia.inicioMs) {
+    return sincronia;
+  }
+  const quedan = antes.filter(
+    (uno) => (uno.tabMs < tab && uno.videoMs < video) || (uno.tabMs > tab && uno.videoMs > video),
+  );
+  if (quedan.length >= MAX_PUNTOS) {
+    return sincronia;
+  }
+  const puntos = [...quedan, { compas: compas.compas, tabMs: tab, videoMs: video }];
+  return { ...sincronia, puntos: puntos.sort((a, b) => a.tabMs - b.tabMs) };
+}
+
+/** Quita el punto de un compás. */
+export function quitarPunto(sincronia: Sincronia, compas: number): Sincronia {
+  return {
+    ...sincronia,
+    puntos: (sincronia.puntos ?? []).filter((uno) => uno.compas !== compas),
+  };
+}
+
+/**
+ * El punto de un compás suena `pasos` pulsaciones más tarde (o antes), sin
+ * cruzarse con el principio ni con los puntos de al lado.
+ */
+export function moverPunto(sincronia: Sincronia, compas: number, pasos: number): Sincronia {
+  const antes = sincronia.puntos ?? [];
+  const i = antes.findIndex((uno) => uno.compas === compas);
+  const punto = antes[i];
+  if (punto === undefined) {
+    return sincronia;
+  }
+  const suelo = (antes[i - 1]?.videoMs ?? sincronia.inicioMs) + 1;
+  const techo = (antes[i + 1]?.videoMs ?? Infinity) - 1;
+  const videoMs = Math.max(suelo, Math.min(techo, punto.videoMs + pasos * PASO_DEL_INICIO_MS));
+  return {
+    ...sincronia,
+    puntos: antes.map((uno) => (uno === punto ? { ...punto, videoMs } : uno)),
   };
 }
 
@@ -188,7 +317,45 @@ export function parseResumen(
   ) {
     return null;
   }
-  return { id, titulo, video, inicioMs, ritmo, updatedAt };
+  const puntos = leerPuntos(record['puntos'], inicioMs);
+  if (puntos === null) {
+    return null;
+  }
+  // Sin puntos no va el campo: es lo que hay en casi todas, y lo que había antes.
+  return { id, titulo, video, inicioMs, ritmo, updatedAt, ...(puntos.length > 0 && { puntos }) };
+}
+
+/** Ningún fichero trae más compases que estos. */
+const MAX_COMPAS = 10_000;
+
+/**
+ * Los puntos de coincidencia, leídos sin creerse nada. Sin el campo no hay
+ * ninguno; con algo que no sean puntos en orden —cada uno más tarde que el
+ * anterior en los dos relojes—, nulo.
+ */
+function leerPuntos(dato: unknown, inicioMs: number): readonly PuntoDeCoincidencia[] | null {
+  if (dato === undefined) {
+    return [];
+  }
+  if (!Array.isArray(dato) || dato.length > MAX_PUNTOS) {
+    return null;
+  }
+  const puntos: PuntoDeCoincidencia[] = [];
+  let tabAntes = 0;
+  let videoAntes = inicioMs;
+  for (const uno of dato) {
+    const record = isRecordOrEmpty(uno);
+    const compas = numeroEntre(record['compas'], 2, MAX_COMPAS);
+    const tabMs = numeroEntre(record['tabMs'], tabAntes + 1, MAX_INICIO_MS);
+    const videoMs = numeroEntre(record['videoMs'], videoAntes + 1, MAX_INICIO_MS);
+    if (compas === null || !Number.isInteger(compas) || tabMs === null || videoMs === null) {
+      return null;
+    }
+    puntos.push({ compas, tabMs, videoMs });
+    tabAntes = tabMs;
+    videoAntes = videoMs;
+  }
+  return puntos;
 }
 
 /** Lo mismo con su tablatura. Nulo si falta, si no es base64 o si pesa de más. */

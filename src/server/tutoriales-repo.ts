@@ -12,7 +12,12 @@
 
 import { and, count, desc, eq } from 'drizzle-orm';
 
-import { MAX_TUTORIALES, type ResumenDeTutorial, type Tutorial } from '@core/tutorial';
+import {
+  MAX_TUTORIALES,
+  type PuntoDeCoincidencia,
+  type ResumenDeTutorial,
+  type Tutorial,
+} from '@core/tutorial';
 
 import { db } from './db/client';
 import { tutoriales, users } from './db/schema';
@@ -30,6 +35,7 @@ const RESUMEN = {
   video: tutoriales.video,
   inicioMs: tutoriales.inicioMs,
   ritmoMilesimas: tutoriales.ritmoMilesimas,
+  puntos: tutoriales.puntos,
   updatedAt: tutoriales.updatedAt,
 } as const;
 
@@ -39,6 +45,7 @@ interface FilaDeResumen {
   readonly video: string;
   readonly inicioMs: number;
   readonly ritmoMilesimas: number;
+  readonly puntos: readonly PuntoDeCoincidencia[];
   readonly updatedAt: Date;
 }
 
@@ -50,6 +57,7 @@ function resumenDe(fila: FilaDeResumen): ResumenDeTutorial {
     inicioMs: fila.inicioMs,
     ritmo: fila.ritmoMilesimas / 1000,
     updatedAt: fila.updatedAt.getTime(),
+    ...(fila.puntos.length > 0 && { puntos: fila.puntos }),
   };
 }
 
@@ -59,6 +67,7 @@ function columnasDe(tutorial: ResumenDeTutorial) {
     video: tutorial.video,
     inicioMs: Math.round(tutorial.inicioMs),
     ritmoMilesimas: Math.round(tutorial.ritmo * 1000),
+    puntos: tutorial.puntos ?? [],
   };
 }
 

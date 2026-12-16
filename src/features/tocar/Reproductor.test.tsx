@@ -427,6 +427,28 @@ describe('que coincidan', () => {
     expect(alAjustar).toHaveBeenCalledWith({ inicioMs: 12_346, ritmo: 1 });
   });
 
+  it('«Aquí empieza» se lleva los puntos que quedarían antes del principio', async () => {
+    await abierto({
+      inicioMs: 0,
+      ritmo: 1,
+      puntos: [
+        { compas: 3, tabMs: 4000, videoMs: 5000 },
+        { compas: 9, tabMs: 16_000, videoMs: 20_000 },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tocar' }));
+    elVideoDice({ listo: true, sonando: true });
+    estado.ahoraMs = 6000;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aquí empieza' }));
+
+    expect(alAjustar).toHaveBeenCalledWith({
+      inicioMs: 6000,
+      ritmo: 1,
+      puntos: [{ compas: 9, tabMs: 16_000, videoMs: 20_000 }],
+    });
+  });
+
   it('sin vídeo, «Aquí empieza» espera', async () => {
     await abierto();
 
@@ -689,5 +711,125 @@ describe('repetir un trozo', () => {
     estado.ahoraMs = 90_000;
     fotograma(1000);
     expect(video.irA).not.toHaveBeenCalled();
+  });
+});
+
+describe('si más adelante se descoloca', () => {
+  /** Abierta, con el vídeo sonando en `ahoraMs` y la marca en el compás que se diga. */
+  async function sonando(sincronia: Sincronia, ahoraMs: number, compas: number) {
+    await abierto(sincronia);
+    fireEvent.click(screen.getByRole('button', { name: 'Tocar' }));
+    elVideoDice({ listo: true, sonando: true });
+    estado.ahoraMs = ahoraMs;
+    act(() => (estado.alMoverse as (d: { compas: number }) => void)({ compas }));
+  }
+
+  it('clava el compás que suena al momento del vídeo', async () => {
+    await sonando(SINCRONIA, 21_000.4, 9);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aquí empieza el compás 9' }));
+
+    expect(alAjustar).toHaveBeenCalledWith({
+      ...SINCRONIA,
+      puntos: [{ compas: 9, tabMs: 16_000, videoMs: 21_000 }],
+    });
+  });
+
+  it('se puede elegir otro compás antes de clavarlo, y luego vuelve al que suena', async () => {
+    await sonando(SINCRONIA, 21_000, 9);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir el compás de después' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir el compás de después' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir el compás de antes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aquí empieza el compás 10' }));
+
+    expect(alAjustar).toHaveBeenCalledWith({
+      ...SINCRONIA,
+      puntos: [{ compas: 10, tabMs: 18_000, videoMs: 21_000 }],
+    });
+    expect(screen.getByRole('button', { name: 'Aquí empieza el compás 9' })).toBeInTheDocument();
+  });
+
+  it('no se elige antes del primero ni después del último', async () => {
+    await sonando(SINCRONIA, 21_000, 1);
+    expect(screen.getByRole('button', { name: 'Elegir el compás de antes' })).toBeDisabled();
+
+    act(() => (estado.alMoverse as (d: { compas: number }) => void)({ compas: 32 }));
+    expect(screen.getByRole('button', { name: 'Elegir el compás de después' })).toBeDisabled();
+  });
+
+  it('antes del principio no se clava, y lo dice', async () => {
+    await sonando({ inicioMs: 30_000, ritmo: 1 }, 21_000, 9);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aquí empieza el compás 9' }));
+
+    expect(alAjustar).not.toHaveBeenCalled();
+    expect(screen.getByText(/Ahí no se puede fijar/)).toBeInTheDocument();
+  });
+
+  it('un compás que no suena nunca tampoco', async () => {
+    await sonando(SINCRONIA, 21_000, 32);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aquí empieza el compás 32' }));
+
+    expect(alAjustar).not.toHaveBeenCalled();
+    expect(screen.getByText(/Ahí no se puede fijar/)).toBeInTheDocument();
+  });
+
+  it('sin vídeo, espera', async () => {
+    await abierto();
+
+    expect(screen.getByRole('button', { name: 'Aquí empieza el compás 1' })).toBeDisabled();
+  });
+
+  it('sin tablatura abierta no hay compás que clavar', async () => {
+    estado.abre = 'mal';
+    await abierto();
+
+    expect(screen.getByRole('button', { name: /^Aquí empieza el compás/ })).toBeDisabled();
+  });
+
+  it('cada punto se ve, se retoca y se quita', async () => {
+    const conPuntos: Sincronia = {
+      ...SINCRONIA,
+      puntos: [
+        { compas: 9, tabMs: 16_000, videoMs: 21_350 },
+        { compas: 17, tabMs: 32_000, videoMs: 40_000 },
+      ],
+    };
+    await abierto(conPuntos);
+
+    expect(screen.getByText('Compás 9 en 0:21,35')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'El compás 9, un poco antes' }));
+    expect(alAjustar).toHaveBeenLastCalledWith({
+      ...conPuntos,
+      puntos: [{ compas: 9, tabMs: 16_000, videoMs: 21_300 }, conPuntos.puntos![1]],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'El compás 17, un poco después' }));
+    expect(alAjustar).toHaveBeenLastCalledWith({
+      ...conPuntos,
+      puntos: [conPuntos.puntos![0], { compas: 17, tabMs: 32_000, videoMs: 40_050 }],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar el punto del compás 9' }));
+    expect(alAjustar).toHaveBeenLastCalledWith({ ...conPuntos, puntos: [conPuntos.puntos![1]] });
+  });
+
+  it('con todos los que caben, lo dice y no deja clavar otro', async () => {
+    await abierto({
+      inicioMs: 0,
+      ritmo: 1,
+      puntos: Array.from({ length: 16 }, (_, i) => ({
+        compas: i + 2,
+        tabMs: (i + 1) * 2000,
+        videoMs: (i + 1) * 2000,
+      })),
+    });
+    elVideoDice({ listo: true });
+
+    expect(screen.getByText('Caben 16 puntos: quita alguno.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Aquí empieza el compás/ })).toBeDisabled();
   });
 });

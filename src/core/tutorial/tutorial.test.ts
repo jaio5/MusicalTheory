@@ -7,12 +7,16 @@ import {
   enElVideo,
   enLaTablatura,
   estirar,
+  fijarPunto,
   idDeYouTube,
   MAX_FICHERO,
+  MAX_PUNTOS,
   MAX_TITULO,
   moverElInicio,
+  moverPunto,
   parseResumen,
   parseTutorial,
+  quitarPunto,
   SIN_AJUSTAR,
   SIN_VIDEO,
   tiemposDeLosCompases,
@@ -97,6 +101,113 @@ describe('hacer que coincidan', () => {
   });
 });
 
+describe('los puntos de coincidencia', () => {
+  // Empieza en el segundo 10 y el compás 9 (16 s de tablatura) suena en el 30.
+  const conUno = fijarPunto({ inicioMs: 10_000, ritmo: 1 }, { compas: 9, tabMs: 16_000 }, 30_000);
+
+  it('un compás clavado suena donde se dijo', () => {
+    expect(conUno.puntos).toEqual([{ compas: 9, tabMs: 16_000, videoMs: 30_000 }]);
+    expect(enElVideo(16_000, conUno)).toBe(30_000);
+    expect(enLaTablatura(30_000, conUno)).toBe(16_000);
+  });
+
+  it('hasta él se reparte el tiempo, y el principio no se mueve', () => {
+    expect(enElVideo(0, conUno)).toBe(10_000);
+    expect(enElVideo(8_000, conUno)).toBe(20_000);
+    expect(enLaTablatura(20_000, conUno)).toBe(8_000);
+    // Antes del principio sigue la misma cuesta, en negativo.
+    expect(enLaTablatura(0, conUno)).toBe(-8_000);
+  });
+
+  it('del último en adelante vuelve a mandar el ritmo', () => {
+    expect(enElVideo(17_000, conUno)).toBe(31_000);
+    expect(enLaTablatura(32_000, estirar(conUno, 500))).toBe(17_000);
+  });
+
+  it('entre dos puntos se reparte entre los dos', () => {
+    const conDos = fijarPunto(conUno, { compas: 17, tabMs: 32_000 }, 40_000);
+
+    expect(conDos.puntos?.map((uno) => uno.compas)).toEqual([9, 17]);
+    expect(enElVideo(24_000, conDos)).toBe(35_000);
+    expect(enLaTablatura(35_000, conDos)).toBe(24_000);
+  });
+
+  it('se guardan en orden aunque se claven al revés, y redondeados', () => {
+    const conDos = fijarPunto(conUno, { compas: 5, tabMs: 8_000.4 }, 15_000.6);
+
+    expect(conDos.puntos).toEqual([
+      { compas: 5, tabMs: 8_000, videoMs: 15_001 },
+      { compas: 9, tabMs: 16_000, videoMs: 30_000 },
+    ]);
+  });
+
+  it('clavar otra vez el mismo compás lo cambia', () => {
+    expect(fijarPunto(conUno, { compas: 9, tabMs: 16_000 }, 28_000).puntos).toEqual([
+      { compas: 9, tabMs: 16_000, videoMs: 28_000 },
+    ]);
+  });
+
+  it('el que deja de tener sentido con el nuevo se quita', () => {
+    // El compás 5 sonando después que el 9: manda lo último que se ha dicho.
+    expect(fijarPunto(conUno, { compas: 5, tabMs: 8_000 }, 31_000).puntos).toEqual([
+      { compas: 5, tabMs: 8_000, videoMs: 31_000 },
+    ]);
+    expect(fijarPunto(conUno, { compas: 17, tabMs: 32_000 }, 29_000).puntos).toEqual([
+      { compas: 17, tabMs: 32_000, videoMs: 29_000 },
+    ]);
+  });
+
+  it('antes del principio no se clava nada', () => {
+    expect(fijarPunto(conUno, { compas: 5, tabMs: 8_000 }, 10_000)).toBe(conUno);
+  });
+
+  it('el primer compás es el principio, y se lleva los puntos que quedan antes', () => {
+    expect(fijarPunto(conUno, { compas: 1, tabMs: 0 }, 12_000.4)).toEqual({
+      inicioMs: 12_000,
+      ritmo: 1,
+      puntos: conUno.puntos,
+    });
+    expect(fijarPunto(conUno, { compas: 1, tabMs: 0 }, 30_000).puntos).toEqual([]);
+    expect(fijarPunto(conUno, { compas: 1, tabMs: 0 }, -5).inicioMs).toBe(0);
+  });
+
+  it('no cabe uno más de los que caben', () => {
+    let llena: ReturnType<typeof fijarPunto> = { inicioMs: 0, ritmo: 1 };
+    for (let i = 1; i <= MAX_PUNTOS; i += 1) {
+      llena = fijarPunto(llena, { compas: i + 1, tabMs: i * 1000 }, i * 1000);
+    }
+    expect(llena.puntos).toHaveLength(MAX_PUNTOS);
+
+    expect(fijarPunto(llena, { compas: 99, tabMs: 99_000 }, 99_000)).toBe(llena);
+    // Cambiar uno que ya está sí se puede.
+    expect(fijarPunto(llena, { compas: 2, tabMs: 1000 }, 500).puntos?.[0]?.videoMs).toBe(500);
+  });
+
+  it('quitar uno deja los demás', () => {
+    const conDos = fijarPunto(conUno, { compas: 17, tabMs: 32_000 }, 40_000);
+
+    expect(quitarPunto(conDos, 9).puntos?.map((uno) => uno.compas)).toEqual([17]);
+    expect(quitarPunto({ inicioMs: 0, ritmo: 1 }, 9).puntos).toEqual([]);
+  });
+
+  it('un punto se mueve a pasos, sin cruzarse con el principio ni con los de al lado', () => {
+    const conDos = fijarPunto(conUno, { compas: 17, tabMs: 32_000 }, 30_080);
+
+    expect(moverPunto(conDos, 9, -1).puntos?.[0]?.videoMs).toBe(29_950);
+    expect(moverPunto(conDos, 9, 5).puntos?.[0]?.videoMs).toBe(30_079);
+    expect(moverPunto(conDos, 9, -10_000).puntos?.[0]?.videoMs).toBe(10_001);
+    expect(moverPunto(conDos, 17, 1).puntos?.[1]?.videoMs).toBe(30_130);
+    expect(moverPunto(conDos, 17, -10).puntos?.[1]?.videoMs).toBe(30_001);
+    expect(moverPunto(conDos, 3, 1)).toBe(conDos);
+    expect(moverPunto({ inicioMs: 0, ritmo: 1 }, 3, 1).puntos).toBeUndefined();
+  });
+
+  it('con puntos, el principio no pasa del primero', () => {
+    expect(moverElInicio(conUno, 10_000).inicioMs).toBe(29_999);
+    expect(moverElInicio(conUno, 1).puntos).toBe(conUno.puntos);
+  });
+});
+
 describe('leer una canción para seguir', () => {
   const buena = { titulo: ' Mi canción ', video: VIDEO, inicioMs: 1500, ritmo: 1, fichero: 'QUJD' };
 
@@ -125,6 +236,49 @@ describe('leer una canción para seguir', () => {
 
   it('sin vídeo es una que se toca con un fichero del equipo, y se lee', () => {
     expect(parseResumen({ ...buena, video: SIN_VIDEO }, 'abc')?.video).toBe(SIN_VIDEO);
+  });
+
+  it('lee sus puntos de coincidencia, y sin ninguno no lleva el campo', () => {
+    const puntos = [
+      { compas: 9, tabMs: 16_000, videoMs: 30_000 },
+      { compas: 17, tabMs: 32_000, videoMs: 40_000 },
+    ];
+
+    expect(parseResumen({ ...buena, puntos }, 'abc')?.puntos).toEqual(puntos);
+    expect(parseResumen({ ...buena, puntos: [] }, 'abc')).not.toHaveProperty('puntos');
+  });
+
+  it.each([
+    ['que no son una lista', { compas: 9 }],
+    [
+      'de más',
+      Array.from({ length: MAX_PUNTOS + 1 }, (_, i) => ({
+        compas: i + 2,
+        tabMs: (i + 1) * 1000,
+        videoMs: 10_000 + i * 1000,
+      })),
+    ],
+    ['con uno que no es un punto', ['hola']],
+    ['con un compás a medias', [{ compas: 9.5, tabMs: 16_000, videoMs: 30_000 }]],
+    ['con el primer compás, que es el principio', [{ compas: 1, tabMs: 16_000, videoMs: 30_000 }]],
+    ['con uno antes del principio', [{ compas: 9, tabMs: 16_000, videoMs: 1500 }]],
+    ['con uno sin momento en la tablatura', [{ compas: 9, tabMs: 0, videoMs: 30_000 }]],
+    [
+      'desordenados',
+      [
+        { compas: 17, tabMs: 32_000, videoMs: 40_000 },
+        { compas: 9, tabMs: 16_000, videoMs: 30_000 },
+      ],
+    ],
+    [
+      'que van hacia atrás en el vídeo',
+      [
+        { compas: 9, tabMs: 16_000, videoMs: 30_000 },
+        { compas: 17, tabMs: 32_000, videoMs: 30_000 },
+      ],
+    ],
+  ])('no lee una con puntos %s', (_, puntos) => {
+    expect(parseResumen({ ...buena, puntos }, 'x')).toBeNull();
   });
 
   it('recorta un título largo', () => {

@@ -40,6 +40,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import type { PuntoDeCoincidencia } from '@core/tutorial';
+
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   /** Siempre en minúsculas: se normaliza antes de escribir. */
@@ -501,6 +503,11 @@ export const tutoriales = pgTable(
     inicioMs: integer('inicio_ms').notNull().default(0),
     /** Milésimas: 1000 es «al mismo tempo». Entero, para que no baile al ir y venir. */
     ritmoMilesimas: integer('ritmo_milesimas').notNull().default(1000),
+    /**
+     * Los compases clavados a su momento del vídeo, para las grabaciones que
+     * cambian de tempo (adr/0221): números, dieciséis como mucho.
+     */
+    puntos: jsonb('puntos').$type<readonly PuntoDeCoincidencia[]>().notNull().default([]),
     fichero: text('fichero').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

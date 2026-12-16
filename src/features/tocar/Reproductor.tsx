@@ -15,7 +15,17 @@
 import { useCallback, useId, useState, type ReactNode } from 'react';
 
 import { cifra } from '@core/cifras';
-import { comoReloj, estirar, moverElInicio, VELOCIDADES, type Sincronia } from '@core/tutorial';
+import {
+  comoReloj,
+  estirar,
+  fijarPunto,
+  MAX_PUNTOS,
+  moverElInicio,
+  moverPunto,
+  quitarPunto,
+  VELOCIDADES,
+  type Sincronia,
+} from '@core/tutorial';
 import { direccionDelMarco } from '@media/video-de-youtube';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
@@ -43,6 +53,11 @@ function siguienteVelocidad(actual: number): number {
   return VELOCIDADES[(i + 1) % VELOCIDADES.length]!;
 }
 
+/** `1:04,35`: el reloj con centésimas, para lo que se ajusta a oído. */
+function conCentesimas(ms: number): string {
+  return `${comoReloj(ms)},${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`;
+}
+
 export function Reproductor({
   titulo,
   video,
@@ -67,6 +82,7 @@ export function Reproductor({
     compases,
     duracionMs,
     fase,
+    inicioDelCompas,
     irAlVideo,
     listo,
     noSuena,
@@ -81,6 +97,24 @@ export function Reproductor({
     videoMs,
   } = useReproductor({ lienzo, ventana, fichero, pista, sincronia });
   const mas = useId();
+  // El compás que se va a clavar: el que suena, hasta que se elige otro.
+  const [elegido, setElegido] = useState<number | null>(null);
+  const [noSeFijo, setNoSeFijo] = useState(false);
+  const paraFijar = elegido ?? compas;
+  const puntos = sincronia.puntos ?? [];
+
+  function fijarElCompas(): void {
+    const tabMs = inicioDelCompas(paraFijar);
+    const nueva =
+      tabMs === null
+        ? sincronia
+        : fijarPunto(sincronia, { compas: paraFijar, tabMs }, ahoraEnElVideo());
+    setNoSeFijo(nueva === sincronia);
+    if (nueva !== sincronia) {
+      setElegido(null);
+      alAjustar(nueva);
+    }
+  }
   /*
     La dirección del fichero se hace al montar el elemento y se suelta con él: en
     el mismo sitio, para que no quede ninguna apuntando a un fichero que ya nadie
@@ -227,7 +261,9 @@ export function Reproductor({
               <Button
                 variant="quiet"
                 disabled={!listo}
-                onClick={() => alAjustar({ ...sincronia, inicioMs: Math.round(ahoraEnElVideo()) })}
+                onClick={() =>
+                  alAjustar(fijarPunto(sincronia, { compas: 1, tabMs: 0 }, ahoraEnElVideo()))
+                }
               >
                 Aquí empieza
               </Button>
@@ -246,10 +282,81 @@ export function Reproductor({
                 </Button>
               </div>
               <p role="status" className="text-text-muted font-mono">
-                Empieza en {comoReloj(sincronia.inicioMs)},
-                {String(Math.floor((sincronia.inicioMs % 1000) / 10)).padStart(2, '0')} · va al{' '}
+                Empieza en {conCentesimas(sincronia.inicioMs)} · va al{' '}
                 {cifra(100 / sincronia.ritmo, 1)} %
               </p>
+            </fieldset>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="font-display pb-1">Si más adelante se descoloca</legend>
+              <p className="text-text-muted">
+                Pon el vídeo donde empiece un compás, di cuál es y púlsalo. Hasta ahí se reparte el
+                tiempo.
+              </p>
+              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
+                <span>Compás {paraFijar}</span>
+                <Button
+                  variant="quiet"
+                  aria-label="Elegir el compás de antes"
+                  disabled={paraFijar <= 1}
+                  onClick={() => setElegido(paraFijar - 1)}
+                >
+                  −
+                </Button>
+                <Button
+                  variant="quiet"
+                  aria-label="Elegir el compás de después"
+                  disabled={paraFijar >= compases}
+                  onClick={() => setElegido(paraFijar + 1)}
+                >
+                  +
+                </Button>
+              </div>
+              <Button
+                variant="quiet"
+                disabled={!listo || fase !== 'abierta' || puntos.length >= MAX_PUNTOS}
+                onClick={fijarElCompas}
+              >
+                Aquí empieza el compás {paraFijar}
+              </Button>
+              {noSeFijo && (
+                <p role="status" className="text-text-muted">
+                  Ahí no se puede fijar: es antes de donde empieza la tablatura, o ese compás no
+                  suena nunca.
+                </p>
+              )}
+              {puntos.length >= MAX_PUNTOS && (
+                <p className="text-text-muted">Caben {MAX_PUNTOS} puntos: quita alguno.</p>
+              )}
+              {puntos.map((punto) => (
+                <div key={punto.compas} className="flex flex-col gap-2">
+                  <p className="font-mono">
+                    Compás {punto.compas} en {conCentesimas(punto.videoMs)}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button
+                      variant="quiet"
+                      aria-label={`El compás ${punto.compas}, un poco antes`}
+                      onClick={() => alAjustar(moverPunto(sincronia, punto.compas, -1))}
+                    >
+                      Antes
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      aria-label={`El compás ${punto.compas}, un poco después`}
+                      onClick={() => alAjustar(moverPunto(sincronia, punto.compas, 1))}
+                    >
+                      Después
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      aria-label={`Quitar el punto del compás ${punto.compas}`}
+                      onClick={() => alAjustar(quitarPunto(sincronia, punto.compas))}
+                    >
+                      Quitar
+                    </Button>
+                  </div>
+                </div>
+              ))}
             </fieldset>
             <fieldset className="flex flex-col gap-2">
               <legend className="font-display pb-1">Repetir un trozo</legend>
