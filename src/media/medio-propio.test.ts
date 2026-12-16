@@ -12,6 +12,7 @@ let elemento: HTMLVideoElement;
 let pausado: boolean;
 let acabado: boolean;
 let duracion: number;
+let roto: MediaError | null;
 const play = vi.fn(() => Promise.resolve());
 const pause = vi.fn();
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   pausado = true;
   acabado = false;
   duracion = Number.NaN;
+  roto = null;
   play.mockClear();
   play.mockImplementation(() => Promise.resolve());
   pause.mockClear();
@@ -31,6 +33,7 @@ beforeEach(() => {
     paused: { get: () => pausado },
     ended: { get: () => acabado },
     duration: { get: () => duracion },
+    error: { get: () => roto },
     play: { value: play },
     pause: { value: pause },
   });
@@ -39,10 +42,15 @@ beforeEach(() => {
 describe('un vídeo o un sonido del propio equipo', () => {
   it('no está listo ni dura nada hasta que el navegador sabe lo que es', () => {
     const medio = mandarElMedio(elemento);
-    expect(medio.estado()).toEqual({ listo: false, sonando: false, duracionMs: 0 });
+    expect(medio.estado()).toEqual({ listo: false, sonando: false, duracionMs: 0, fallo: false });
 
     duracion = 180;
-    expect(medio.estado()).toEqual({ listo: true, sonando: false, duracionMs: 180_000 });
+    expect(medio.estado()).toEqual({
+      listo: true,
+      sonando: false,
+      duracionMs: 180_000,
+      fallo: false,
+    });
   });
 
   it('avisa de cada cambio, y deja de avisar a quien se va', () => {
@@ -52,11 +60,21 @@ describe('un vídeo o un sonido del propio equipo', () => {
 
     duracion = 60;
     dispara('loadedmetadata');
-    expect(aviso).toHaveBeenLastCalledWith({ listo: true, sonando: false, duracionMs: 60_000 });
+    expect(aviso).toHaveBeenLastCalledWith({
+      listo: true,
+      sonando: false,
+      duracionMs: 60_000,
+      fallo: false,
+    });
 
     pausado = false;
     dispara('playing');
-    expect(aviso).toHaveBeenLastCalledWith({ listo: true, sonando: true, duracionMs: 60_000 });
+    expect(aviso).toHaveBeenLastCalledWith({
+      listo: true,
+      sonando: true,
+      duracionMs: 60_000,
+      fallo: false,
+    });
 
     dejar();
     dispara('pause');
@@ -117,6 +135,17 @@ describe('un vídeo o un sonido del propio equipo', () => {
     await Promise.resolve();
 
     expect(medio.estado().sonando).toBe(false);
+  });
+
+  it('si el navegador no sabe reproducirlo, lo dice', () => {
+    const medio = mandarElMedio(elemento);
+    const aviso = vi.fn();
+    medio.alCambiar(aviso);
+
+    roto = { code: 4 } as MediaError;
+    dispara('error');
+
+    expect(aviso).toHaveBeenLastCalledWith(expect.objectContaining({ fallo: true, listo: false }));
   });
 
   it('al destruirse lo para y deja de escucharle', () => {

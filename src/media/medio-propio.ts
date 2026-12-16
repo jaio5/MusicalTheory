@@ -22,6 +22,7 @@ const AVISOS_DEL_ELEMENTO = [
   'pause',
   'waiting',
   'ended',
+  'error',
 ] as const;
 
 /** Se hace cargo de un `<video>` o un `<audio>` que ya tiene su fichero puesto. */
@@ -35,6 +36,8 @@ export function mandarElMedio(elemento: HTMLMediaElement): VideoIncrustado {
     listo: Number.isFinite(elemento.duration),
     sonando: !elemento.paused && !elemento.ended && !cargando,
     duracionMs: Number.isFinite(elemento.duration) ? elemento.duration * 1000 : 0,
+    // Un códec que este navegador no trae, o un fichero que no era lo que decía.
+    fallo: elemento.error !== null,
   });
 
   const alCambiar = (evento: Event): void => {

@@ -89,6 +89,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
   const [pedido, setPedido] = useState(false);
   const [listo, setListo] = useState(false);
   const [sonando, setSonando] = useState(false);
+  const [noSuena, setNoSuena] = useState(false);
   const [duracionMs, setDuracionMs] = useState(0);
   const [videoMs, setVideoMs] = useState(0);
   const [velocidad, setVelocidad] = useState(1);
@@ -163,6 +164,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
         setListo(estado.listo);
         setDuracionMs(estado.duracionMs);
         setSonando(estado.sonando);
+        setNoSuena(estado.fallo === true);
         conLaHoja((abierta) => abierta.seguir(estado.sonando));
         if (estado.sonando) {
           haSonado.current = true;
@@ -299,6 +301,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
     pedido,
     listo,
     sonando,
+    noSuena,
     duracionMs,
     videoMs,
     velocidad,

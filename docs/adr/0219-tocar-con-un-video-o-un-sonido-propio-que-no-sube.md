@@ -47,8 +47,8 @@ del propio equipo.**
 - Al recargar la página, una canción con fichero propio hay que montarla otra
   vez, y la coincidencia ajustada se pierde.
 - El tope es medio giga: por encima no se abre y se dice.
-- Lo que el navegador no sepa reproducir —un códec raro— se queda sin sonar, y
-  la pantalla no dice por qué.
+- Lo que el navegador no sepa reproducir —un códec raro, o un fichero que no era
+  lo que decía— se dice en pantalla, y el hueco del vídeo se quita.
 - Comprobado en un navegador con un WAV de veinticuatro segundos y un MusicXML de
   ocho compases, a 1280, 390 y 320 de ancho: suena, los compases avanzan, repetir
   un compás vuelve, parar para, y la página no pide nada fuera del equipo. No está

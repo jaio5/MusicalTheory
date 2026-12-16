@@ -69,6 +69,7 @@ export function Reproductor({
     fase,
     irAlVideo,
     listo,
+    noSuena,
     parar,
     pedido,
     quitarRepeticion,
@@ -116,11 +117,12 @@ export function Reproductor({
         {acciones}
       </header>
 
-      {/* Un sonido no tiene nada que enseñar: el elemento sigue ahí, que es quien
-          suena, y su hueco se lo queda la tablatura. */}
+      {/* Un sonido no tiene nada que enseñar, y un fichero que no se deja
+          reproducir tampoco: el elemento sigue ahí, que es quien suena, y su
+          hueco se lo queda la tablatura. */}
       <div
         className={
-          propio?.type.startsWith('audio/') === true
+          noSuena || propio?.type.startsWith('audio/') === true
             ? 'hidden'
             : 'px-margen flex shrink-0 justify-center pb-3'
         }
@@ -151,6 +153,12 @@ export function Reproductor({
           )}
         </div>
       </div>
+
+      {noSuena && (
+        <div className="px-margen shrink-0 pb-3">
+          <Aviso mensaje="Este navegador no sabe reproducir ese fichero. Prueba con un MP4 o un MP3." />
+        </div>
+      )}
 
       <div
         ref={setVentana}
