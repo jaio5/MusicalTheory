@@ -157,8 +157,10 @@ export async function abrirLaHoja(para: ParaAbrirLaHoja): Promise<HojaImportada>
     fichero dos veces cuesta poco al lado de pintarlo.
   */
   const pista = alphaTab.importer.ScoreLoader.loadScoreFromBytes(para.fichero).tracks[para.pista];
+  // La batería de un Guitar Pro trae afinación y no por eso tiene tablatura.
   const conTablatura =
-    pista === undefined || pista.staves.some((pauta) => pauta.stringTuning.tunings.length > 0);
+    pista === undefined ||
+    pista.staves.some((pauta) => !pauta.isPercussion && pauta.stringTuning.tunings.length > 0);
   const caja = document.createElement('div');
   para.lienzo.append(caja);
   const api: AlphaTabApi = new alphaTab.AlphaTabApi(caja, ajustes(para, conTablatura));
