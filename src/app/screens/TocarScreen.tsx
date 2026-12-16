@@ -21,10 +21,17 @@ import {
   deBase64,
   MAX_FICHERO,
   SIN_AJUSTAR,
+  SIN_VIDEO,
   type ResumenDeTutorial,
   type Sincronia,
 } from '@core/tutorial';
-import { ListaDeCanciones, MontarCancion, Reproductor, type CancionMontada } from '@features/tocar';
+import {
+  ElegirPropio,
+  ListaDeCanciones,
+  MontarCancion,
+  Reproductor,
+  type CancionMontada,
+} from '@features/tocar';
 import { quedarseConUnaPista } from '@media/hoja-importada';
 import { useAccount } from '@state/account';
 import {
@@ -150,6 +157,33 @@ export function TocarScreen() {
     }
   }, []);
 
+  // Una guardada sin vídeo se toca con un fichero del equipo, que no se guardó
+  // con ella: antes de sonar hay que volver a elegirlo (adr/0220).
+  if (abierta !== null && abierta.video === SIN_VIDEO && abierta.propio === undefined) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <WorkHeader title={abierta.titulo} />
+        <div className="px-margen flex grow flex-col gap-4 overflow-y-auto py-6">
+          <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
+            <ElegirPropio
+              rotulo="El vídeo o el sonido de esta canción"
+              alElegir={(propio) => {
+                if (propio !== null) {
+                  setAbierta({ ...abierta, propio });
+                }
+              }}
+            />
+            <div>
+              <Button variant="quiet" onClick={() => setAbierta(null)}>
+                Canciones
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (abierta !== null) {
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -171,7 +205,7 @@ export function TocarScreen() {
             alAjustar={(sincronia) => setAbierta({ ...abierta, ...sincronia, sinGuardar: true })}
             acciones={
               <>
-                {abierta.sinGuardar && abierta.propio === undefined && (
+                {abierta.sinGuardar && (
                   <Button cargando={ocupada} onClick={() => void guardar(abierta)}>
                     Guardar
                   </Button>

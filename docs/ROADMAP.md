@@ -504,9 +504,6 @@ Safari. El trozo que se repite ya se elige por compases
 ([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)). Falta:
 
 - **Sacar la tablatura del vídeo.** Hoy hay que traer el fichero hecho.
-- **Guardar una canción montada con un fichero propio.** Se toca
-  ([adr/0219](./adr/0219-tocar-con-un-video-o-un-sonido-propio-que-no-sube.md)),
-  pero no se guarda: al recargar hay que montarla otra vez.
 - **Puntos de coincidencia en medio de la canción**, para grabaciones que cambian
   de tempo: hoy es un principio y un ritmo.
 - **Cambiar de pista** una vez guardada: se guarda solo la que se eligió.

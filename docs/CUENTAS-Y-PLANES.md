@@ -624,7 +624,9 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
   la canción y, en cada nota del punteo, la **cuerda** si quien toca eligió una:
   son números y no cambian lo que se guarda de ti.
 - **`tutoriales`**: las canciones para seguir de `/tocar`, una fila por canción. El
-  título, **el identificador del vídeo de YouTube** —once caracteres, no el vídeo—,
+  título, **el identificador del vídeo de YouTube** —once caracteres, no el vídeo; vacío si
+  la canción se toca con un fichero del equipo, del que no se guarda nada
+  ([adr/0220](./adr/0220-una-cancion-con-fichero-propio-se-guarda-sin-el.md))—,
   los dos números que hacen coincidir la tablatura con él y **la pista de
   tablatura que se toca**, como Guitar Pro en base64. La puerta es la de las
   canciones, caben treinta y guardarlas lleva su tope, veinte por minuto

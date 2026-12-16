@@ -2,7 +2,9 @@
 
 Fecha: 2026-12-16 · Estado: aceptada · Amplía:
 [ADR 0207](./0207-tocar-canciones-la-tablatura-corre-con-el-video.md) · Se apoya
-en: [ADR 0023](./0023-grabar-solo-el-sonido.md)
+en: [ADR 0023](./0023-grabar-solo-el-sonido.md) · Ajustada por:
+[ADR 0220](./0220-una-cancion-con-fichero-propio-se-guarda-sin-el.md) (ya se
+guarda, sin el fichero)
 
 ## Contexto
 

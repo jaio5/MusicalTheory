@@ -485,7 +485,9 @@ export const songs = pgTable(
  * se pinta sin leerla, y solo se pide al abrir una canción.
  *
  * **El vídeo no está aquí**: `video` son los once caracteres de su
- * identificador. Y sonido tampoco, como en el resto de la base.
+ * identificador, o nada si la canción se toca con un fichero del equipo, del que
+ * no se guarda ni el nombre (adr/0220). Y sonido tampoco, como en el resto de
+ * la base.
  */
 export const tutoriales = pgTable(
   'tutoriales',

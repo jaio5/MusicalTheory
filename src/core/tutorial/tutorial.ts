@@ -87,7 +87,7 @@ export function estirar(sincronia: Sincronia, pasos: number): Sincronia {
 export interface ResumenDeTutorial extends Sincronia {
   readonly id: string;
   readonly titulo: string;
-  /** El identificador del vídeo en YouTube. */
+  /** El identificador del vídeo en YouTube, o `SIN_VIDEO`. */
   readonly video: string;
   readonly updatedAt: number;
 }
@@ -98,6 +98,13 @@ export interface Tutorial extends ResumenDeTutorial {
 }
 
 const ID_DE_VIDEO = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * Lo que lleva `video` cuando la canción se toca con un vídeo o un sonido del
+ * equipo: nada. Ese fichero no se guarda en ningún sitio, y al abrir la canción
+ * se vuelve a pedir (adr/0220).
+ */
+export const SIN_VIDEO = '';
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** Lo más largo que se mira de lo que alguien pega: una dirección cabe de sobra. */
@@ -167,10 +174,18 @@ export function parseResumen(
 ): ResumenDeTutorial | null {
   const record = isRecordOrEmpty(dato);
   const titulo = texto(record['titulo'], MAX_TITULO);
-  const video = typeof record['video'] === 'string' ? record['video'] : '';
+  // Sin el campo no es «sin vídeo»: es un dato roto, y no se lee.
+  const video = typeof record['video'] === 'string' ? record['video'] : null;
   const inicioMs = numeroEntre(record['inicioMs'], 0, MAX_INICIO_MS);
   const ritmo = numeroEntre(record['ritmo'], RITMO_MINIMO, RITMO_MAXIMO);
-  if (titulo === null || !ID_DE_VIDEO.test(video) || inicioMs === null || ritmo === null) {
+  // Sin vídeo es una canción que se toca con un fichero del equipo (adr/0220).
+  if (
+    titulo === null ||
+    video === null ||
+    (video !== SIN_VIDEO && !ID_DE_VIDEO.test(video)) ||
+    inicioMs === null ||
+    ritmo === null
+  ) {
     return null;
   }
   return { id, titulo, video, inicioMs, ritmo, updatedAt };
