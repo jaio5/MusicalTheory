@@ -9,6 +9,7 @@
  *
  * Una acción a la vista —«Tocar»— y lo demás recogido en «Más»: corregir la
  * coincidencia y repetir un trozo se hacen de vez en cuando, y tocar, siempre.
+ * El trozo son compases enteros (adr/0218).
  */
 
 import { useId, useState, type ReactNode } from 'react';
@@ -67,8 +68,7 @@ export function Reproductor({
     parar,
     pedido,
     quitarRepeticion,
-    repetirDesdeAqui,
-    repetirHastaAqui,
+    repetirCompases,
     sonando,
     tocar,
     trozo,
@@ -205,20 +205,64 @@ export function Reproductor({
             <fieldset className="flex flex-col gap-2">
               <legend className="font-display pb-1">Repetir un trozo</legend>
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="quiet" disabled={!listo} onClick={repetirDesdeAqui}>
-                  Desde aquí
+                <Button
+                  variant="quiet"
+                  disabled={fase !== 'abierta'}
+                  onClick={() => repetirCompases(compas, Math.max(compas, trozo?.hasta ?? compas))}
+                >
+                  Desde este compás
                 </Button>
-                <Button variant="quiet" disabled={!listo} onClick={repetirHastaAqui}>
-                  Hasta aquí
+                <Button
+                  variant="quiet"
+                  disabled={fase !== 'abierta'}
+                  onClick={() => repetirCompases(Math.min(compas, trozo?.desde ?? compas), compas)}
+                >
+                  Hasta este compás
                 </Button>
               </div>
               {trozo !== null && (
                 <>
                   <p role="status" className="text-text-muted">
-                    {trozo.hastaMs === null
-                      ? 'Marcado el principio. Deja sonar y pulsa «Hasta aquí».'
-                      : 'Se repite el trozo marcado.'}
+                    {trozo.desde === trozo.hasta
+                      ? `Se repite el compás ${trozo.desde}.`
+                      : `Se repiten los compases ${trozo.desde} a ${trozo.hasta}.`}
                   </p>
+                  <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
+                    <span>Empieza en el {trozo.desde}</span>
+                    <Button
+                      variant="quiet"
+                      aria-label="Empezar un compás antes"
+                      disabled={trozo.desde <= 1}
+                      onClick={() => repetirCompases(trozo.desde - 1, trozo.hasta)}
+                    >
+                      −
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      aria-label="Empezar un compás después"
+                      disabled={trozo.desde >= trozo.hasta}
+                      onClick={() => repetirCompases(trozo.desde + 1, trozo.hasta)}
+                    >
+                      +
+                    </Button>
+                    <span>Acaba en el {trozo.hasta}</span>
+                    <Button
+                      variant="quiet"
+                      aria-label="Acabar un compás antes"
+                      disabled={trozo.hasta <= trozo.desde}
+                      onClick={() => repetirCompases(trozo.desde, trozo.hasta - 1)}
+                    >
+                      −
+                    </Button>
+                    <Button
+                      variant="quiet"
+                      aria-label="Acabar un compás después"
+                      disabled={trozo.hasta >= compases}
+                      onClick={() => repetirCompases(trozo.desde, trozo.hasta + 1)}
+                    >
+                      +
+                    </Button>
+                  </div>
                   <Button variant="quiet" onClick={quitarRepeticion}>
                     Dejar de repetir
                   </Button>

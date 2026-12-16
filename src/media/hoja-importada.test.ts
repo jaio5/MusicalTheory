@@ -29,8 +29,20 @@ const PARTITURA = {
   title: 'La de prueba',
   artist: 'Nadie',
   tracks: [
-    { index: 0, name: 'Guitarra' },
-    { index: 1, name: 'Bajo' },
+    {
+      index: 0,
+      name: 'Guitarra',
+      staves: [{ stringTuning: { tunings: [64, 59, 55, 50, 45, 40] } }],
+    },
+    { index: 1, name: 'Bajo', staves: [{ stringTuning: { tunings: [43, 38, 33, 28] } }] },
+    // Como llega un MusicXML de solo pentagrama: una pauta sin cuerdas.
+    { index: 2, name: 'Flauta', staves: [{ stringTuning: { tunings: [] } }] },
+    // Como llega la batería de un Guitar Pro: con afinación y sin tablatura.
+    {
+      index: 3,
+      name: 'Batería',
+      staves: [{ isPercussion: true, stringTuning: { tunings: [64, 59, 55, 50, 45, 40] } }],
+    },
   ],
   masterBars: new Array(32).fill(null),
 };
@@ -63,6 +75,7 @@ const estado = vi.hoisted(() => ({
   alCargar: 'bien' as 'bien' | 'mal',
   conSalida: true,
   exportado: null as unknown,
+  pasos: null as unknown,
 }));
 
 vi.mock('@coderline/alphatab', () => {
@@ -75,6 +88,7 @@ vi.mock('@coderline/alphatab', () => {
     error = emisor();
     salida = { handler: undefined as Record<string, unknown> | undefined, updatePosition: vi.fn() };
     conSalida = estado.conSalida;
+    tickCache = estado.pasos;
     velocidad = 1;
     play = vi.fn();
     pause = vi.fn();
@@ -161,6 +175,7 @@ beforeEach(() => {
   estado.alCargar = 'bien';
   estado.conSalida = true;
   estado.exportado = null;
+  estado.pasos = null;
   medio.irA.mockReset();
   medio.ponerVelocidad.mockReset();
   ventana = document.createElement('div');
@@ -194,7 +209,28 @@ describe('abrir una tablatura', () => {
     expect(hoja.pistas).toEqual([
       { indice: 0, nombre: 'Guitarra' },
       { indice: 1, nombre: 'Bajo' },
+      { indice: 2, nombre: 'Flauta' },
+      { indice: 3, nombre: 'Batería' },
     ]);
+  });
+
+  it('a una pista sin cuerdas se le pinta su pentagrama, que tablatura no tiene', async () => {
+    await abrir(2);
+
+    expect(doble().ajustes['display']).toMatchObject({ staveProfile: 'Score' });
+  });
+
+  it('a la batería también: trae afinación, pero tablatura no', async () => {
+    await abrir(3);
+
+    expect(doble().ajustes['display']).toMatchObject({ staveProfile: 'Score' });
+  });
+
+  it('una pista que no existe se deja a alphaTab, que es quien lo dice', async () => {
+    await abrir(9);
+
+    expect(doble().ajustes['display']).toMatchObject({ staveProfile: 'Tab' });
+    expect(doble().load).toHaveBeenCalledWith(FICHERO, [9]);
   });
 
   it('pinta en una caja suya, y al cerrarse se la lleva', async () => {
@@ -332,6 +368,48 @@ describe('lo demás', () => {
   });
 });
 
+describe('lo que alphaTab pide al medio', () => {
+  it('el que pide al pararse, para volver al golpe que sonaba, no llega', async () => {
+    const hoja = await abrir();
+    doble().midiLoaded.dispara({ endTime: 64_000 });
+    const manos = doble().salida.handler as { seekTo: (ms: number) => void };
+    doble().pause.mockImplementation(() => manos.seekTo(3500));
+
+    hoja.seguir(false);
+
+    expect(medio.irA).not.toHaveBeenCalled();
+    manos.seekTo(9000);
+    expect(medio.irA).toHaveBeenCalledWith(9000);
+  });
+});
+
+describe('cuándo suena cada compás', () => {
+  it('antes de que alphaTab lea la música no hay ninguno', async () => {
+    const hoja = await abrir();
+
+    expect(hoja.compasesEnMs()).toEqual([]);
+  });
+
+  it('salen de las pasadas que cuenta alphaTab, con su tempo', async () => {
+    estado.pasos = {
+      masterBars: [
+        { masterBar: { index: 0 }, start: 0, end: 3840, tempoChanges: [{ tick: 0, tempo: 120 }] },
+        { masterBar: { index: 1 }, start: 3840, end: 7680, tempoChanges: [] },
+      ],
+    };
+    const hoja = await abrir();
+
+    const tiempos = hoja.compasesEnMs();
+
+    expect(tiempos).toHaveLength(32);
+    expect(tiempos.slice(0, 3)).toEqual([
+      { inicioMs: 0, finMs: 2000 },
+      { inicioMs: 2000, finMs: 4000 },
+      null,
+    ]);
+  });
+});
+
 describe('mirar un fichero sin pintarlo', () => {
   it('dice el título, el artista y las pistas', async () => {
     expect(await mirarElFichero(FICHERO)).toEqual({
@@ -340,6 +418,8 @@ describe('mirar un fichero sin pintarlo', () => {
       pistas: [
         { indice: 0, nombre: 'Guitarra' },
         { indice: 1, nombre: 'Bajo' },
+        { indice: 2, nombre: 'Flauta' },
+        { indice: 3, nombre: 'Batería' },
       ],
     });
   });
@@ -354,7 +434,10 @@ describe('quedarse con una pista', () => {
     const bytes = await quedarseConUnaPista(FICHERO, 1);
 
     expect(bytes).toEqual(new Uint8Array([7, 7, 7]));
-    expect((estado.exportado as typeof PARTITURA).tracks).toEqual([{ index: 0, name: 'Bajo' }]);
+    expect((estado.exportado as typeof PARTITURA).tracks).toMatchObject([
+      { index: 0, name: 'Bajo' },
+    ]);
+    expect((estado.exportado as typeof PARTITURA).tracks).toHaveLength(1);
   });
 
   it('si la pista no existe, devuelve el fichero como vino', async () => {

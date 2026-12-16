@@ -23,11 +23,16 @@ import { suscribirseAlTema } from '@state/theme';
 /** Cada cuánto se pone al día el reloj que se lee: cuatro veces por segundo sobra. */
 const REFRESCO_DEL_RELOJ_MS = 250;
 
-/** El trozo que se repite, en milisegundos de la tablatura. */
+/** El trozo que se repite, en compases contando desde uno. Los dos entran. */
 export interface Trozo {
+  readonly desde: number;
+  readonly hasta: number;
+}
+
+/** Lo mismo en milisegundos de la tablatura, que es lo que mira cada fotograma. */
+interface Vuelta {
   readonly desdeMs: number;
-  /** Nulo mientras solo se ha marcado el principio. */
-  readonly hastaMs: number | null;
+  readonly hastaMs: number;
 }
 
 export type FaseDeLaHoja = 'abriendo' | 'abierta' | 'no-se-lee';
@@ -62,7 +67,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
   const haSonado = useRef(false);
   const quiereSonar = useRef(false);
   const coincide = useRef(sincronia);
-  const repite = useRef<Trozo | null>(null);
+  const repite = useRef<Vuelta | null>(null);
 
   // Las dos piezas van y vienen —la tablatura tarda en abrirse, el marco no
   // existe hasta que se pide—, así que todo lo que se les dice pasa por aquí.
@@ -177,7 +182,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
         }
         const tab = enLaTablatura(mandado.ahoraMs(), coincide.current);
         const vuelta = repite.current;
-        if (vuelta !== null && vuelta.hastaMs !== null && tab >= vuelta.hastaMs) {
+        if (vuelta !== null && tab >= vuelta.hastaMs) {
           mandado.irA(enElVideo(vuelta.desdeMs, coincide.current));
           return;
         }
@@ -238,29 +243,31 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
     return ms;
   }, [conElVideo]);
 
-  const ponerTrozo = useCallback((nuevo: Trozo | null) => {
-    repite.current = nuevo;
-    setTrozo(nuevo);
+  /**
+   * Repite de un compás a otro, los dos dentro. Lo que no es un trozo —un compás
+   * que no existe, que no suena nunca, o un final antes del principio— se deja
+   * como estaba.
+   */
+  const repetirCompases = useCallback(
+    (desde: number, hasta: number) => {
+      conLaHoja((abierta) => {
+        const tiempos = abierta.compasesEnMs();
+        const primero = tiempos[desde - 1] ?? null;
+        const ultimo = tiempos[hasta - 1] ?? null;
+        if (primero === null || ultimo === null || ultimo.finMs <= primero.inicioMs) {
+          return;
+        }
+        repite.current = { desdeMs: primero.inicioMs, hastaMs: ultimo.finMs };
+        setTrozo({ desde, hasta });
+      });
+    },
+    [conLaHoja],
+  );
+
+  const quitarRepeticion = useCallback(() => {
+    repite.current = null;
+    setTrozo(null);
   }, []);
-
-  const repetirDesdeAqui = useCallback(() => {
-    ponerTrozo({
-      desdeMs: Math.max(0, enLaTablatura(ahoraEnElVideo(), coincide.current)),
-      hastaMs: null,
-    });
-  }, [ahoraEnElVideo, ponerTrozo]);
-
-  const repetirHastaAqui = useCallback(() => {
-    const hasta = enLaTablatura(ahoraEnElVideo(), coincide.current);
-    // Sin principio marcado, el trozo empieza donde empieza la tablatura.
-    const desde = repite.current === null ? 0 : repite.current.desdeMs;
-    // Un trozo que acaba antes de empezar no es un trozo: se deja como estaba.
-    if (hasta > desde) {
-      ponerTrozo({ desdeMs: desde, hastaMs: hasta });
-    }
-  }, [ahoraEnElVideo, ponerTrozo]);
-
-  const quitarRepeticion = useCallback(() => ponerTrozo(null), [ponerTrozo]);
 
   return {
     alMontarElMarco,
@@ -279,8 +286,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
     irAlVideo,
     cambiarVelocidad,
     ahoraEnElVideo,
-    repetirDesdeAqui,
-    repetirHastaAqui,
+    repetirCompases,
     quitarRepeticion,
   };
 }

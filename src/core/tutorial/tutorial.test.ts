@@ -14,6 +14,7 @@ import {
   parseResumen,
   parseTutorial,
   SIN_AJUSTAR,
+  tiemposDeLosCompases,
 } from './index';
 
 const VIDEO = 'aqz-KE-bpKQ';
@@ -164,5 +165,76 @@ describe('un momento como reloj', () => {
     [-500, '0:00'],
   ])('%i ms es %s', (ms, reloj) => {
     expect(comoReloj(ms)).toBe(reloj);
+  });
+});
+
+describe('cuándo suena cada compás', () => {
+  // Un 4/4 son 3840 divisiones: a 120 dura dos segundos, y a 60, cuatro.
+  const paso = (compas: number, n: number, tempos: { tick: number; bpm: number }[] = []) => ({
+    compas,
+    inicioTick: n * 3840,
+    finTick: (n + 1) * 3840,
+    tempos,
+  });
+
+  it('a tempo fijo, cada compás dura lo mismo', () => {
+    const tiempos = tiemposDeLosCompases(
+      [paso(0, 0, [{ tick: 0, bpm: 120 }]), paso(1, 1), paso(2, 2)],
+      3,
+    );
+
+    expect(tiempos).toEqual([
+      { inicioMs: 0, finMs: 2000 },
+      { inicioMs: 2000, finMs: 4000 },
+      { inicioMs: 4000, finMs: 6000 },
+    ]);
+  });
+
+  it('sin tempo escrito va a 120', () => {
+    expect(tiemposDeLosCompases([paso(0, 0)], 1)).toEqual([{ inicioMs: 0, finMs: 2000 }]);
+    expect(tiemposDeLosCompases([], 2)).toEqual([null, null]);
+  });
+
+  it('un cambio de tempo a mitad de compás cuenta desde donde cae', () => {
+    const tiempos = tiemposDeLosCompases(
+      [
+        paso(0, 0, [{ tick: 0, bpm: 120 }]),
+        paso(1, 1, [{ tick: 3840 + 1920, bpm: 60 }]),
+        paso(2, 2),
+      ],
+      3,
+    );
+
+    expect(tiempos[1]).toEqual({ inicioMs: 2000, finMs: 5000 });
+    expect(tiempos[2]).toEqual({ inicioMs: 5000, finMs: 9000 });
+  });
+
+  it('un cambio apuntado fuera del compás se cuenta dentro', () => {
+    const tiempos = tiemposDeLosCompases(
+      [
+        paso(0, 0, [{ tick: 0, bpm: 120 }]),
+        paso(1, 1, [
+          { tick: 0, bpm: 60 },
+          { tick: 99_999, bpm: 120 },
+        ]),
+      ],
+      2,
+    );
+
+    expect(tiempos[1]).toEqual({ inicioMs: 2000, finMs: 6000 });
+  });
+
+  it('de un compás que se repite vale la primera pasada, y el que se salta queda nulo', () => {
+    const tiempos = tiemposDeLosCompases(
+      [paso(0, 0, [{ tick: 0, bpm: 120 }]), paso(1, 1), paso(0, 2), paso(3, 3), paso(9, 4)],
+      4,
+    );
+
+    expect(tiempos).toEqual([
+      { inicioMs: 0, finMs: 2000 },
+      { inicioMs: 2000, finMs: 4000 },
+      null,
+      { inicioMs: 6000, finMs: 8000 },
+    ]);
   });
 });

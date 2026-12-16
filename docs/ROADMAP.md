@@ -471,10 +471,6 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 - **`lectura` entre 768 y 1023** deja el `aside` en unos 200 px
   ([adr/0073](./adr/0073-las-pantallas-llenan-el-ancho.md)), y `WorkHeader` sigue con
   16 px de margen frente al `px-margen` del cuerpo.
-- **Nada vigila que los tres cortes de la navegación se muevan juntos**: `AppShell`
-  en `md`, el tope del panel flotante de `ui/Disclosure` y el corte de 500 px de alto.
-  Lo caza la sonda del skill `arrancar`, que no corre sola
-  ([adr/0084](./adr/0084-lo-que-trabaja-no-se-apaga-y-el-foco-se-mueve-a-mano.md)).
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a
@@ -500,13 +496,13 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 
 Está hecho lo primero ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
 y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni en
-Safari. Falta:
+Safari. El trozo que se repite ya se elige por compases
+([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)). Falta:
 
 - **Sacar la tablatura del vídeo.** Hoy hay que traer el fichero hecho.
 - **Un fichero de vídeo o de sonido propio**, para quien no quiera YouTube.
 - **Puntos de coincidencia en medio de la canción**, para grabaciones que cambian
   de tempo: hoy es un principio y un ritmo.
-- **Elegir el trozo que se repite por compases** y no por «desde aquí, hasta aquí».
 - **Cambiar de pista** una vez guardada: se guarda solo la que se eligió.
 
 ## Lo que se decidió no hacer

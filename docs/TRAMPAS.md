@@ -266,6 +266,13 @@ mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, e
   el navegador. Lo que necesiten, dentro o por parámetro. Lo vigila
   `audio/procesador-de-tono.test.ts`, que evalúa el texto solo
   ([adr/0186](adr/0186-el-tono-se-calcula-en-el-worklet.md)).
+- **alphaTab, al pararse, le pide al medio que vuelva al golpe que sonaba.** En
+  `/tocar` el medio es el vídeo, y YouTube se para un instante a cargar después de
+  cada salto: alphaTab lo oía como una pausa y deshacía el salto. Repetir un trozo
+  no volvía nunca al principio y la barra del vídeo se iba atrás, con todos los
+  tests en verde, porque los dobles no se paran a cargar. `media/hoja-importada.ts`
+  no le pasa al medio lo que alphaTab pide mientras se le para (`parando`): manda
+  el vídeo ([adr/0218](adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)).
 
 ## Modelos, planes y dinero
 

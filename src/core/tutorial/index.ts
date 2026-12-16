@@ -17,8 +17,11 @@ export {
   parseResumen,
   parseTutorial,
   SIN_AJUSTAR,
+  tiemposDeLosCompases,
   VELOCIDADES,
+  type PasoDeCompas,
   type ResumenDeTutorial,
   type Sincronia,
+  type TiempoDeCompas,
   type Tutorial,
 } from './tutorial';

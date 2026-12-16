@@ -222,3 +222,53 @@ export function comoReloj(ms: number): string {
   const segundos = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;
 }
+
+/** Las divisiones de una negra en el reloj de un fichero de tablatura. */
+export const TICKS_POR_NEGRA = 960;
+
+/** Una pasada por un compás, en el orden en que suena y en el reloj del fichero. */
+export interface PasoDeCompas {
+  /** El compás, contando desde cero. */
+  readonly compas: number;
+  readonly inicioTick: number;
+  readonly finTick: number;
+  /** Los cambios de tempo que caen dentro, en negras por minuto. */
+  readonly tempos: readonly { readonly tick: number; readonly bpm: number }[];
+}
+
+export interface TiempoDeCompas {
+  readonly inicioMs: number;
+  readonly finMs: number;
+}
+
+/**
+ * Cuándo empieza y acaba cada compás, en milisegundos de la tablatura.
+ *
+ * Un fichero con repeticiones pasa dos veces por el mismo compás: vale **la
+ * primera**, que es la que se oye antes y la que se quiere ensayar. Un compás
+ * por el que no se pasa nunca —lo salta una casilla de repetición— queda nulo.
+ */
+export function tiemposDeLosCompases(
+  pasos: readonly PasoDeCompas[],
+  compases: number,
+): readonly (TiempoDeCompas | null)[] {
+  const tiempos = new Array<TiempoDeCompas | null>(compases).fill(null);
+  // Un fichero sin tempo escrito va a 120, que es lo que suponen todos los programas.
+  let bpm = pasos[0]?.tempos[0]?.bpm ?? 120;
+  let ms = 0;
+  for (const paso of pasos) {
+    const inicioMs = ms;
+    let tick = paso.inicioTick;
+    for (const cambio of paso.tempos) {
+      const hasta = Math.min(Math.max(cambio.tick, tick), paso.finTick);
+      ms += ((hasta - tick) * 60_000) / (bpm * TICKS_POR_NEGRA);
+      tick = hasta;
+      bpm = cambio.bpm;
+    }
+    ms += ((paso.finTick - tick) * 60_000) / (bpm * TICKS_POR_NEGRA);
+    if (paso.compas < compases && tiempos[paso.compas] === null) {
+      tiempos[paso.compas] = { inicioMs, finMs: ms };
+    }
+  }
+  return tiempos;
+}
