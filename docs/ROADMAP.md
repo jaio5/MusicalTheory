@@ -45,8 +45,12 @@ Lo que eso pide y todavía no existe:
 
 - **Examinar lo que aconseja.** Un examen como el del profesor, con canciones y
   preguntas de verdad contra la API, que diga cuántas veces el consejo afirma algo
-  falso de la canción y cuántas variantes pasan el validador. Hasta entonces la
-  pantalla dice que es una opinión y que puede equivocarse.
+  falso de la canción y cuántas variantes pasan el validador. **El examen está
+  escrito y sin pasar** (`pnpm examen:cancion`, [MEDIR.md](./MEDIR.md), «4 bis»):
+  diecinueve preguntas sobre cinco canciones, que cuentan cómo acaba cada una,
+  cuánto pasa el dominio y si hizo lo pedido; lo falso del consejo se lee con
+  `--detalle`. Falta pasarlo con `--api` y leerlo. Hasta entonces la pantalla dice
+  que es una opinión y que puede equivocarse.
 - **Que la conversación siga más de una vez.** La pregunta siguiente ya lleva la
   anterior, lo que se contestó y si se puso una variante
   ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), pero

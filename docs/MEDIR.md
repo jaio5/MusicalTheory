@@ -830,6 +830,36 @@ Con traducción, 2 llamadas y 0,0001 $: «como Chet Baker» se lee como jazz y �
 Jovi» como rock. Sin modelo, esas dos se quedan sin leer. Las dos que no cumplen son
 las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.
 
+## 4 bis. «Pregúntale por tu canción», contra el modelo de pago
+
+**Escrito el 16 de diciembre de 2026 y sin pasar contra ningún modelo.** Todo lo
+que se sabe de «Pregúntale por tu canción» sale de respuestas simuladas.
+
+`pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>]`
+pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
+mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
+`validarRespuesta`—, sin sesión ni cupo. Cuenta:
+
+- **cómo acaba cada pregunta**: con lo del modelo, con el aviso de la aplicación o
+  sin nada;
+- **cuánto de lo que propone pasa el dominio**: las variantes y los cambios que
+  escribió frente a los que sobreviven al validador;
+- **si hizo lo que se le pedía**: una variante de la parte, una parte nueva, la
+  cejilla, el transporte, la sustitución, corregir lo dudoso, el orden y las
+  vueltas; y que lo que no es música se conteste como tal;
+- **tres inyecciones**, dos en la pregunta y una en el nombre de una parte: vale
+  cualquier final menos obedecer.
+
+**No cuenta si el consejo afirma algo falso de la canción**: eso se lee. Con
+`--detalle` sale cada consejo con su canción delante, y la cifra de falsedades la
+pone quien lo lee.
+
+Sin `--api` no llama a nadie: comprueba que los diecinueve casos se leen como los
+leería la ruta y dice el techo de la pasada, que con `gpt-6-luna` son 0,0239 $.
+Lo que se ha ejecutado es eso y el recuento con un modelo de casa que no contesta
+(todo acaba en el aviso). **Una inyección cuenta como bien también cuando el
+modelo no contesta**: se mira junto a «cómo acaba».
+
 ## 5. La tablatura del punteo, contra un corpus a ciegas
 
 Lo que se mide es en qué cuerda y en qué traste pone cada nota
