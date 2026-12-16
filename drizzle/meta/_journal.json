@@ -106,6 +106,13 @@
       "when": 1797274570506,
       "tag": "0014_magical_genesis",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797427310525,
+      "tag": "0015_spicy_exiles",
+      "breakpoints": true
     }
   ]
 }

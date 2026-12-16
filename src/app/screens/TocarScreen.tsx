@@ -127,6 +127,7 @@ export function TocarScreen() {
       video: cancion.video,
       inicioMs: cancion.inicioMs,
       ritmo: cancion.ritmo,
+      ...(cancion.puntos !== undefined && cancion.puntos.length > 0 && { puntos: cancion.puntos }),
     };
     try {
       let guardada;

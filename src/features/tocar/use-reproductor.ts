@@ -267,6 +267,21 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
   }, [conElVideo]);
 
   /**
+   * Cuándo empieza un compás en la tablatura, contando desde uno: para clavarlo
+   * a un momento del vídeo (adr/0221). Nulo si no existe o no suena nunca.
+   */
+  const inicioDelCompas = useCallback(
+    (numero: number): number | null => {
+      let ms: number | null = null;
+      conLaHoja((abierta) => {
+        ms = abierta.compasesEnMs()[numero - 1]?.inicioMs ?? null;
+      });
+      return ms;
+    },
+    [conLaHoja],
+  );
+
+  /**
    * Repite de un compás a otro, los dos dentro. Lo que no es un trozo —un compás
    * que no existe, que no suena nunca, o un final antes del principio— se deja
    * como estaba.
@@ -311,6 +326,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
     irAlVideo,
     cambiarVelocidad,
     ahoraEnElVideo,
+    inicioDelCompas,
     repetirCompases,
     quitarRepeticion,
   };

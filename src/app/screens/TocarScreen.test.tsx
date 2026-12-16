@@ -103,6 +103,21 @@ vi.mock('@features/tocar', () => ({
       <button type="button" onClick={() => props.alAjustar({ inicioMs: 5000, ritmo: 1 })}>
         Ajustar
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.alAjustar({
+            inicioMs: 0,
+            ritmo: 1,
+            puntos: [{ compas: 9, tabMs: 16_000, videoMs: 21_000 }],
+          })
+        }
+      >
+        Clavar un punto
+      </button>
+      <button type="button" onClick={() => props.alAjustar({ inicioMs: 0, ritmo: 1, puntos: [] })}>
+        Quitar el punto
+      </button>
       {props.acciones}
     </div>
   ),
@@ -403,6 +418,25 @@ describe('montar una', () => {
 
     expect(crearTutorial).toHaveBeenCalledTimes(1);
     expect(retocarTutorial).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }));
+  });
+
+  it('los puntos de coincidencia se guardan con ella, y sin ninguno no viajan', async () => {
+    const guardada = { ok: true, valor: { ...GUARDADA, id: 'n1', titulo: 'La montada' } };
+    crearTutorial.mockResolvedValue(guardada);
+    retocarTutorial.mockResolvedValue(guardada);
+    await montada();
+
+    await pulsar('Clavar un punto');
+    await pulsar('Guardar');
+
+    expect(crearTutorial).toHaveBeenCalledWith(
+      expect.objectContaining({ puntos: [{ compas: 9, tabMs: 16_000, videoMs: 21_000 }] }),
+    );
+
+    await pulsar('Quitar el punto');
+    await pulsar('Guardar');
+
+    expect(retocarTutorial.mock.calls[0]?.[0]).not.toHaveProperty('puntos');
   });
 
   it('si el servidor dice que no —sin cuenta—, enseña su frase y se puede seguir tocando', async () => {

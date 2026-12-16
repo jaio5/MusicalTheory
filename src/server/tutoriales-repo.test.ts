@@ -90,6 +90,22 @@ describe('guardar y leer', () => {
     expect(leida.kind === 'ok' && leida.tutorial.fichero).toBe('QUJD');
   });
 
+  it('los puntos de coincidencia van y vuelven, y sin ninguno no hay campo', async () => {
+    const userId = await cuenta();
+    const puntos = [{ compas: 9, tabMs: 16_000, videoMs: 21_000 }];
+
+    const creada = await repo.crearTutorial(userId, { ...CANCION, puntos });
+    if (creada.kind !== 'ok') {
+      throw new Error(creada.kind);
+    }
+    expect(creada.tutorial.puntos).toEqual(puntos);
+    const leida = await repo.leerTutorial(userId, creada.tutorial.id);
+    expect(leida.kind === 'ok' && leida.tutorial.puntos).toEqual(puntos);
+
+    const retocada = await repo.retocarTutorial(userId, { ...CANCION, id: creada.tutorial.id });
+    expect(retocada.kind === 'ok' && retocada.tutorial).not.toHaveProperty('puntos');
+  });
+
   it('borrar la quita', async () => {
     const userId = await cuenta();
     const id = await crear(userId);

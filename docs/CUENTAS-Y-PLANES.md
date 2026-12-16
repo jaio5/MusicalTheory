@@ -627,7 +627,9 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
   título, **el identificador del vídeo de YouTube** —once caracteres, no el vídeo; vacío si
   la canción se toca con un fichero del equipo, del que no se guarda nada
   ([adr/0220](./adr/0220-una-cancion-con-fichero-propio-se-guarda-sin-el.md))—,
-  los dos números que hacen coincidir la tablatura con él y **la pista de
+  los dos números que hacen coincidir la tablatura con él, los compases clavados a
+  su momento del vídeo si los hay
+  ([adr/0221](./adr/0221-puntos-de-coincidencia-en-medio-de-la-cancion.md)) y **la pista de
   tablatura que se toca**, como Guitar Pro en base64. La puerta es la de las
   canciones, caben treinta y guardarlas lleva su tope, veinte por minuto
   ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)).

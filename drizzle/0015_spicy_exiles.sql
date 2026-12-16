@@ -1,0 +1,1 @@
+ALTER TABLE "tutoriales" ADD COLUMN "puntos" jsonb DEFAULT '[]'::jsonb NOT NULL;
