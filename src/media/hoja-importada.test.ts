@@ -37,6 +37,12 @@ const PARTITURA = {
     { index: 1, name: 'Bajo', staves: [{ stringTuning: { tunings: [43, 38, 33, 28] } }] },
     // Como llega un MusicXML de solo pentagrama: una pauta sin cuerdas.
     { index: 2, name: 'Flauta', staves: [{ stringTuning: { tunings: [] } }] },
+    // Como llega la batería de un Guitar Pro: con afinación y sin tablatura.
+    {
+      index: 3,
+      name: 'Batería',
+      staves: [{ isPercussion: true, stringTuning: { tunings: [64, 59, 55, 50, 45, 40] } }],
+    },
   ],
   masterBars: new Array(32).fill(null),
 };
@@ -204,11 +210,18 @@ describe('abrir una tablatura', () => {
       { indice: 0, nombre: 'Guitarra' },
       { indice: 1, nombre: 'Bajo' },
       { indice: 2, nombre: 'Flauta' },
+      { indice: 3, nombre: 'Batería' },
     ]);
   });
 
   it('a una pista sin cuerdas se le pinta su pentagrama, que tablatura no tiene', async () => {
     await abrir(2);
+
+    expect(doble().ajustes['display']).toMatchObject({ staveProfile: 'Score' });
+  });
+
+  it('a la batería también: trae afinación, pero tablatura no', async () => {
+    await abrir(3);
 
     expect(doble().ajustes['display']).toMatchObject({ staveProfile: 'Score' });
   });
@@ -406,6 +419,7 @@ describe('mirar un fichero sin pintarlo', () => {
         { indice: 0, nombre: 'Guitarra' },
         { indice: 1, nombre: 'Bajo' },
         { indice: 2, nombre: 'Flauta' },
+        { indice: 3, nombre: 'Batería' },
       ],
     });
   });

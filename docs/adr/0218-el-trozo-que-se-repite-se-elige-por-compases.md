@@ -52,8 +52,12 @@ de corregirlo sin volver a marcarlo. Quien ensaya piensa en compases —«del 5 
 - Comprobado en un navegador, con YouTube sonando y un MusicXML de ocho compases
   con un cambio de tempo a mitad del tercero: los compases caen donde dice la
   cuenta, el trozo del 2 al 3 vuelve del 0:06 al 0:02 dos veces seguidas y la
-  barra del vídeo obedece. No está probado con un Guitar Pro de los que circulan,
-  con repeticiones de verdad, en un teléfono ni en Safari.
+  barra del vídeo obedece. Y con un Guitar Pro hecho aquí, de cuatro compases con
+  los dos primeros repetidos: suenan 1, 2, 1, 2, 3 y 4, y el tercero empieza en el
+  0:08, que es lo que da la cuenta. No está probado con un Guitar Pro de los que
+  circulan, en un teléfono ni en Safari.
 - **Un MusicXML sin tablatura —solo pentagrama— no pintaba nada** y no lo decía:
   la tira pide tablatura y esa pista no tiene cuerdas. A una pista sin cuerdas se
-  le pinta ahora su pentagrama (`abrirLaHoja` lo mira antes de pintar).
+  le pinta ahora su pentagrama (`abrirLaHoja` lo mira antes de pintar). A la
+  batería de un Guitar Pro también, que trae afinación y no por eso tiene
+  tablatura: comprobado con ese mismo fichero.
