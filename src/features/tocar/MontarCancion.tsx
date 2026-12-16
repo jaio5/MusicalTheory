@@ -19,9 +19,15 @@ import { TextField } from '@ui/TextField';
 /** Diez megas: ningún Guitar Pro pesa eso, y un vídeo arrastrado por error sí. */
 const MAX_FICHERO_ELEGIDO = 10 * 1024 * 1024;
 
+/** Medio giga: una canción grabada en vídeo cabe, y una película no. */
+const MAX_PROPIO = 512 * 1024 * 1024;
+
 export interface CancionMontada {
   readonly titulo: string;
+  /** El identificador de YouTube. Vacío si suena un fichero propio. */
   readonly video: string;
+  /** Un vídeo o un sonido del equipo: se toca desde aquí y no sube (adr/0219). */
+  readonly propio?: File;
   readonly fichero: Uint8Array;
   readonly pista: number;
 }
@@ -40,11 +46,14 @@ export function MontarCancion({
   readonly alCancelar: () => void;
 }) {
   const idDelFichero = useId();
+  const idDelPropio = useId();
   const [fichero, setFichero] = useState<Uint8Array | null>(null);
   const [trae, setTrae] = useState<LoQueTraeElFichero | null>(null);
   const [pista, setPista] = useState(0);
   const [titulo, setTitulo] = useState('');
   const [enlace, setEnlace] = useState('');
+  const [propio, setPropio] = useState<File | null>(null);
+  const [propioMalo, setPropioMalo] = useState<string | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
   const [leyendo, setLeyendo] = useState(false);
 
@@ -79,15 +88,31 @@ export function MontarCancion({
     }
   }
 
-  const listo = fichero !== null && video !== null && titulo.trim() !== '';
+  function elegirPropio(elegido: File | undefined): void {
+    setPropioMalo(null);
+    if (elegido === undefined) {
+      setPropio(null);
+      return;
+    }
+    if (elegido.size > MAX_PROPIO) {
+      setPropio(null);
+      setPropioMalo('Ese fichero pesa demasiado para tocar con él.');
+      return;
+    }
+    setPropio(elegido);
+  }
+
+  // Con un fichero propio elegido, el enlace no cuenta: suena el fichero.
+  const medio = propio !== null ? { video: '', propio } : video !== null ? { video } : null;
+  const listo = fichero !== null && medio !== null && titulo.trim() !== '';
 
   return (
     <form
       className="mx-auto flex w-full max-w-xl flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
-        if (fichero !== null && video !== null && titulo.trim() !== '') {
-          alMontar({ titulo: titulo.trim(), video, fichero, pista });
+        if (fichero !== null && medio !== null && titulo.trim() !== '') {
+          alMontar({ titulo: titulo.trim(), ...medio, fichero, pista });
         }
       }}
     >
@@ -141,8 +166,27 @@ export function MontarCancion({
             inputMode="url"
             value={enlace}
             onChange={(e) => setEnlace(e.target.value)}
-            {...(enlaceMalo ? { error: 'Eso no parece un enlace de YouTube.' } : {})}
+            {...(enlaceMalo && propio === null
+              ? { error: 'Eso no parece un enlace de YouTube.' }
+              : {})}
           />
+          <div className="flex flex-col gap-2">
+            <label htmlFor={idDelPropio} className="font-display">
+              O un vídeo o un sonido tuyo
+            </label>
+            <input
+              id={idDelPropio}
+              type="file"
+              accept="video/*,audio/*"
+              className="file:bg-surface-raised file:text-text file:border-border file:h-tap file:mr-3 file:cursor-pointer file:rounded-md file:border file:px-5 file:font-semibold"
+              onChange={(e) => elegirPropio(e.target.files?.[0])}
+            />
+            <p className="text-text-muted">
+              Suena desde este aparato y no sube a ningún sitio. Por eso una canción así no se
+              guarda en la cuenta.
+            </p>
+            {propioMalo !== null && <Aviso mensaje={propioMalo} />}
+          </div>
         </>
       )}
 

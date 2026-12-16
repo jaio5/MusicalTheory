@@ -12,7 +12,7 @@
  * El trozo son compases enteros (adr/0218).
  */
 
-import { useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 
 import { cifra } from '@core/cifras';
 import { comoReloj, estirar, moverElInicio, VELOCIDADES, type Sincronia } from '@core/tutorial';
@@ -25,8 +25,10 @@ import { useReproductor } from './use-reproductor';
 
 export interface ReproductorProps {
   readonly titulo: string;
-  /** El identificador del vídeo en YouTube. */
+  /** El identificador del vídeo en YouTube. Vacío si suena un fichero propio. */
   readonly video: string;
+  /** Un vídeo o un sonido del equipo, en vez del de YouTube. No sale de aquí (adr/0219). */
+  readonly propio?: Blob;
   readonly fichero: Uint8Array;
   readonly pista: number;
   readonly sincronia: Sincronia;
@@ -44,6 +46,7 @@ function siguienteVelocidad(actual: number): number {
 export function Reproductor({
   titulo,
   video,
+  propio,
   fichero,
   pista,
   sincronia,
@@ -58,6 +61,7 @@ export function Reproductor({
   const {
     ahoraEnElVideo,
     alMontarElMarco,
+    alMontarElPropio,
     cambiarVelocidad,
     compas,
     compases,
@@ -76,6 +80,27 @@ export function Reproductor({
     videoMs,
   } = useReproductor({ lienzo, ventana, fichero, pista, sincronia });
   const mas = useId();
+  /*
+    La dirección del fichero se hace al montar el elemento y se suelta con él: en
+    el mismo sitio, para que no quede ninguna apuntando a un fichero que ya nadie
+    toca. Es un `blob:` de esta pestaña; el fichero no viaja (adr/0219).
+  */
+  const montarElPropio = useCallback(
+    (elemento: HTMLVideoElement | null) => {
+      /* v8 ignore next 3 -- con una limpieza devuelta, React 19 no llama a la referencia con nulo */
+      if (elemento === null || propio === undefined) {
+        return;
+      }
+      const direccion = URL.createObjectURL(propio);
+      elemento.src = direccion;
+      const dejar = alMontarElPropio(elemento);
+      return () => {
+        dejar?.();
+        URL.revokeObjectURL(direccion);
+      };
+    },
+    [propio, alMontarElPropio],
+  );
 
   return (
     <section aria-label={titulo} className="flex h-full min-h-0 flex-col">
@@ -91,9 +116,25 @@ export function Reproductor({
         {acciones}
       </header>
 
-      <div className="px-margen flex shrink-0 justify-center pb-3">
+      {/* Un sonido no tiene nada que enseñar: el elemento sigue ahí, que es quien
+          suena, y su hueco se lo queda la tablatura. */}
+      <div
+        className={
+          propio?.type.startsWith('audio/') === true
+            ? 'hidden'
+            : 'px-margen flex shrink-0 justify-center pb-3'
+        }
+      >
         <div className="bg-night text-bulb relative aspect-video w-full max-w-2xl overflow-hidden rounded-md">
-          {pedido ? (
+          {propio !== undefined ? (
+            <video
+              ref={montarElPropio}
+              aria-label={`Vídeo de ${titulo}`}
+              playsInline
+              preload="metadata"
+              className="absolute inset-0 h-full w-full"
+            />
+          ) : pedido ? (
             <iframe
               ref={alMontarElMarco}
               src={direccionDelMarco(video, window.location.origin)}
