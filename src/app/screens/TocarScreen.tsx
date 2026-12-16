@@ -44,6 +44,8 @@ interface Abierta extends Sincronia {
   readonly id: string | null;
   readonly titulo: string;
   readonly video: string;
+  /** El vídeo o el sonido del equipo con el que se toca: no se guarda (adr/0219). */
+  readonly propio?: File;
   readonly fichero: Uint8Array;
   readonly pista: number;
   readonly sinGuardar: boolean;
@@ -162,13 +164,14 @@ export function TocarScreen() {
             key={abierta.id ?? 'sin-guardar'}
             titulo={abierta.titulo}
             video={abierta.video}
+            {...(abierta.propio === undefined ? {} : { propio: abierta.propio })}
             fichero={abierta.fichero}
             pista={abierta.pista}
             sincronia={abierta}
             alAjustar={(sincronia) => setAbierta({ ...abierta, ...sincronia, sinGuardar: true })}
             acciones={
               <>
-                {abierta.sinGuardar && (
+                {abierta.sinGuardar && abierta.propio === undefined && (
                   <Button cargando={ocupada} onClick={() => void guardar(abierta)}>
                     Guardar
                   </Button>

@@ -39,6 +39,8 @@ const MONTADA = {
   pista: 2,
 };
 
+const PROPIO = new File([new Uint8Array([9])], 'ensayo.mp3', { type: 'audio/mpeg' });
+
 vi.mock('@features/tocar', () => ({
   ListaDeCanciones: (props: {
     canciones: readonly { id: string; titulo: string }[];
@@ -63,6 +65,12 @@ vi.mock('@features/tocar', () => ({
       <button type="button" onClick={() => props.alMontar(MONTADA)}>
         Montada
       </button>
+      <button
+        type="button"
+        onClick={() => props.alMontar({ ...MONTADA, video: '', propio: PROPIO })}
+      >
+        Montada con lo mío
+      </button>
       <button type="button" onClick={props.alCancelar}>
         Cancelar
       </button>
@@ -70,6 +78,7 @@ vi.mock('@features/tocar', () => ({
   ),
   Reproductor: (props: {
     titulo: string;
+    propio?: Blob;
     pista: number;
     sincronia: { inicioMs: number; ritmo: number };
     alAjustar: (s: unknown) => void;
@@ -78,6 +87,7 @@ vi.mock('@features/tocar', () => ({
     <div>
       <p>
         Suena {props.titulo}, pista {props.pista}, desde {props.sincronia.inicioMs}
+        {props.propio === undefined ? '' : ', con un fichero del equipo'}
       </p>
       <button type="button" onClick={() => props.alAjustar({ inicioMs: 5000, ritmo: 1 })}>
         Ajustar
@@ -276,6 +286,17 @@ describe('montar una', () => {
 
     expect(screen.getByText('Suena La montada, pista 2, desde 0')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument();
+  });
+
+  it('con un fichero del equipo suena igual, y no ofrece guardarla: el sonido no sube', async () => {
+    await pintar();
+    await pulsar('Montar una canción');
+    await pulsar('Montada con lo mío');
+
+    expect(
+      screen.getByText(/Suena La montada, pista 2, desde 0, con un fichero del equipo/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
   });
 
   it('guardar sube solo la pista que se toca, y luego ya está en la lista', async () => {

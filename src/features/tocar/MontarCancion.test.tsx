@@ -86,6 +86,63 @@ describe('montar una canción', () => {
     });
   });
 
+  it('con un vídeo o un sonido tuyo se abre sin enlace, y el fichero viaja tal cual', async () => {
+    await elegir(fichero());
+    const propio = new File([new Uint8Array([9])], 'ensayo.mp3', { type: 'audio/mpeg' });
+
+    fireEvent.change(screen.getByLabelText('O un vídeo o un sonido tuyo'), {
+      target: { files: [propio] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrirla' }));
+
+    expect(alMontar).toHaveBeenCalledWith({
+      titulo: 'La de prueba · Nadie',
+      video: '',
+      propio,
+      fichero: new Uint8Array([1, 2, 3]),
+      pista: 0,
+    });
+  });
+
+  it('con un fichero tuyo elegido, el enlace no cuenta ni estorba', async () => {
+    await elegir(fichero());
+    fireEvent.change(screen.getByLabelText(/El vídeo de YouTube/), {
+      target: { value: 'https://vimeo.com/1' },
+    });
+    const propio = new File([new Uint8Array([9])], 'ensayo.mp4', { type: 'video/mp4' });
+
+    fireEvent.change(screen.getByLabelText('O un vídeo o un sonido tuyo'), {
+      target: { files: [propio] },
+    });
+
+    expect(screen.queryByText('Eso no parece un enlace de YouTube.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrirla' })).toBeEnabled();
+  });
+
+  it('uno tuyo que pesa demasiado lo dice y no deja seguir', async () => {
+    await elegir(fichero());
+    const enorme = new File([], 'pelicula.mp4', { type: 'video/mp4' });
+    Object.defineProperty(enorme, 'size', { value: 600 * 1024 * 1024 });
+
+    fireEvent.change(screen.getByLabelText('O un vídeo o un sonido tuyo'), {
+      target: { files: [enorme] },
+    });
+
+    expect(screen.getByText('Ese fichero pesa demasiado para tocar con él.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrirla' })).toBeDisabled();
+  });
+
+  it('quitar el tuyo vuelve a pedir el enlace', async () => {
+    await elegir(fichero());
+    const propio = new File([new Uint8Array([9])], 'ensayo.mp3', { type: 'audio/mpeg' });
+    const campo = screen.getByLabelText('O un vídeo o un sonido tuyo');
+    fireEvent.change(campo, { target: { files: [propio] } });
+
+    fireEvent.change(campo, { target: { files: [] } });
+
+    expect(screen.getByRole('button', { name: 'Abrirla' })).toBeDisabled();
+  });
+
   it('un enlace que no es de YouTube lo dice y no deja seguir', async () => {
     await elegir(fichero());
     fireEvent.change(screen.getByLabelText(/El vídeo de YouTube/), {

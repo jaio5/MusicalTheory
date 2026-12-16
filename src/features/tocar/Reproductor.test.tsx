@@ -77,6 +77,10 @@ vi.mock('@media/video-de-youtube', () => ({
   direccionDelMarco: (id: string, origen: string) => `https://marco.example/${id}?de=${origen}`,
   mandarElVideo: () => mandarElVideo(),
 }));
+const mandarElMedio = vi.fn((_elemento: HTMLMediaElement) => video);
+vi.mock('@media/medio-propio', () => ({
+  mandarElMedio: (elemento: HTMLMediaElement) => mandarElMedio(elemento),
+}));
 vi.mock('@state/theme', () => ({
   suscribirseAlTema: (oyente: () => void) => {
     estado.alTema = oyente;
@@ -467,6 +471,68 @@ describe('que coincidan', () => {
     fotograma(1000);
 
     expect(hoja.ponerEn).toHaveBeenLastCalledWith(5000);
+  });
+});
+
+describe('con un vídeo o un sonido del equipo', () => {
+  const soltar = vi.fn();
+
+  function pintarCon(propio: Blob) {
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:del-equipo', revokeObjectURL: soltar });
+    return render(
+      <Reproductor
+        titulo="La de prueba"
+        video=""
+        propio={propio}
+        fichero={FICHERO}
+        pista={0}
+        sincronia={SINCRONIA}
+        alAjustar={alAjustar}
+      />,
+    );
+  }
+
+  it('está en la página desde el principio, sin marco y sin pedirle nada a nadie', async () => {
+    const { container } = pintarCon(new Blob([], { type: 'video/mp4' }));
+    await act(async () => {});
+
+    const elemento = container.querySelector('video')!;
+    expect(elemento.getAttribute('src')).toBe('blob:del-equipo');
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(screen.queryByText(/YouTube/)).not.toBeInTheDocument();
+    expect(mandarElMedio).toHaveBeenCalledWith(elemento);
+    expect(mandarElVideo).not.toHaveBeenCalled();
+  });
+
+  it('«Tocar» lo arranca, y la tablatura le sigue como al de YouTube', async () => {
+    pintarCon(new Blob([], { type: 'video/mp4' }));
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tocar' }));
+    expect(video.play).toHaveBeenCalledTimes(1);
+
+    elVideoDice({ listo: true, sonando: true });
+    estado.ahoraMs = 14_000;
+    fotograma(1000);
+
+    expect(hoja.ponerEn).toHaveBeenLastCalledWith(4000);
+  });
+
+  it('un sonido no deja el hueco del vídeo, y sigue sonando el elemento', async () => {
+    const { container } = pintarCon(new Blob([], { type: 'audio/mpeg' }));
+    await act(async () => {});
+
+    expect(container.querySelector('video')!.parentElement!.parentElement).toHaveClass('hidden');
+  });
+
+  it('al irse suelta la dirección del fichero y deja de mandarlo', async () => {
+    const { unmount } = pintarCon(new Blob([], { type: 'video/mp4' }));
+    await act(async () => {});
+
+    unmount();
+
+    expect(soltar).toHaveBeenCalledWith('blob:del-equipo');
+    expect(video.destruir).toHaveBeenCalled();
   });
 });
 

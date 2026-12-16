@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { enElVideo, enLaTablatura, type Sincronia } from '@core/tutorial';
 import { abrirLaHoja, type ColoresDeLaHoja, type HojaImportada } from '@media/hoja-importada';
+import { mandarElMedio } from '@media/medio-propio';
 import { mandarElVideo, type VideoIncrustado } from '@media/video-de-youtube';
 import { suscribirseAlTema } from '@state/theme';
 
@@ -150,14 +151,10 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
     };
   }, [lienzo, ventana, fichero, pista, conElVideo]);
 
-  // El vídeo: quien monta el marco llama a esto con él, y con nulo al quitarlo.
-  const alMontarElMarco = useCallback(
-    (marco: HTMLIFrameElement | null) => {
-      /* v8 ignore next 3 -- con una limpieza devuelta, React 19 no llama a la referencia con nulo */
-      if (marco === null) {
-        return;
-      }
-      const mandado = mandarElVideo(marco);
+  // Lo que suena, sea el marco de YouTube o un fichero del equipo: los dos hablan
+  // igual, y de aquí para abajo nadie sabe cuál es.
+  const seguirAlMedio = useCallback(
+    (mandado: VideoIncrustado) => {
       video.current = mandado;
       let cuadro = 0;
       let ultimoRefresco = 0;
@@ -203,6 +200,30 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
       };
     },
     [conLaHoja],
+  );
+
+  // El vídeo: quien monta el marco llama a esto con él.
+  const alMontarElMarco = useCallback(
+    (marco: HTMLIFrameElement | null) => {
+      /* v8 ignore next 3 -- con una limpieza devuelta, React 19 no llama a la referencia con nulo */
+      if (marco === null) {
+        return;
+      }
+      return seguirAlMedio(mandarElVideo(marco));
+    },
+    [seguirAlMedio],
+  );
+
+  // Y el fichero propio, que está en la página desde el principio (adr/0219).
+  const alMontarElPropio = useCallback(
+    (elemento: HTMLVideoElement | null) => {
+      /* v8 ignore next 3 -- con una limpieza devuelta, React 19 no llama a la referencia con nulo */
+      if (elemento === null) {
+        return;
+      }
+      return seguirAlMedio(mandarElMedio(elemento));
+    },
+    [seguirAlMedio],
   );
 
   const tocar = useCallback(() => {
@@ -271,6 +292,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
 
   return {
     alMontarElMarco,
+    alMontarElPropio,
     fase,
     compas,
     compases,
