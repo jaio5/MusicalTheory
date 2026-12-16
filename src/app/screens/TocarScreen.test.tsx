@@ -42,6 +42,17 @@ const MONTADA = {
 const PROPIO = new File([new Uint8Array([9])], 'ensayo.mp3', { type: 'audio/mpeg' });
 
 vi.mock('@features/tocar', () => ({
+  ElegirPropio: (props: { rotulo: string; alElegir: (propio: File | null) => void }) => (
+    <div>
+      <p>{props.rotulo}</p>
+      <button type="button" onClick={() => props.alElegir(PROPIO)}>
+        Elegir el mío
+      </button>
+      <button type="button" onClick={() => props.alElegir(null)}>
+        Elegir uno que no vale
+      </button>
+    </div>
+  ),
   ListaDeCanciones: (props: {
     canciones: readonly { id: string; titulo: string }[];
     alAbrir: (c: unknown) => void;
@@ -217,6 +228,42 @@ describe('abrir una guardada', () => {
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
   });
 
+  it('una guardada sin vídeo pide antes el fichero con el que se toca', async () => {
+    traerTutorial.mockResolvedValue({
+      ok: true,
+      valor: { ...GUARDADA, video: '', fichero: 'QUJD' },
+    });
+    await pintar();
+
+    await pulsar('Abrir La guardada');
+
+    expect(screen.getByText('El vídeo o el sonido de esta canción')).toBeInTheDocument();
+    expect(screen.queryByText(/Suena La guardada/)).not.toBeInTheDocument();
+
+    await pulsar('Elegir uno que no vale');
+    expect(screen.queryByText(/Suena La guardada/)).not.toBeInTheDocument();
+
+    await pulsar('Elegir el mío');
+    expect(
+      screen.getByText('Suena La guardada, pista 0, desde 1200, con un fichero del equipo'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+  });
+
+  it('de la que pide su fichero se vuelve a las canciones sin elegirlo', async () => {
+    traerTutorial.mockResolvedValue({
+      ok: true,
+      valor: { ...GUARDADA, video: '', fichero: 'QUJD' },
+    });
+    await pintar();
+    await pulsar('Abrir La guardada');
+
+    await pulsar('Canciones');
+
+    expect(screen.getByRole('button', { name: 'Abrir La guardada' })).toBeInTheDocument();
+    expect(screen.queryByText('El vídeo o el sonido de esta canción')).not.toBeInTheDocument();
+  });
+
   it('si no llega, lo dice y sigue en la lista', async () => {
     traerTutorial.mockResolvedValue({ ok: false, code: 'no-existe', message: 'Ya no está.' });
     await pintar();
@@ -288,15 +335,29 @@ describe('montar una', () => {
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument();
   });
 
-  it('con un fichero del equipo suena igual, y no ofrece guardarla: el sonido no sube', async () => {
+  it('con un fichero del equipo suena igual, y se guarda sin él: el sonido no sube', async () => {
+    crearTutorial.mockResolvedValue({
+      ok: true,
+      valor: { ...GUARDADA, id: 'n1', titulo: 'La montada', video: '' },
+    });
     await pintar();
     await pulsar('Montar una canción');
     await pulsar('Montada con lo mío');
-
     expect(
       screen.getByText(/Suena La montada, pista 2, desde 0, con un fichero del equipo/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+
+    await pulsar('Guardar');
+
+    expect(crearTutorial).toHaveBeenCalledWith({
+      titulo: 'La montada',
+      video: '',
+      inicioMs: 0,
+      ritmo: 1,
+      fichero: 'QUJD',
+    });
+    // Guardada, sigue sonando con el fichero que ya estaba elegido.
+    expect(screen.getByText(/con un fichero del equipo/)).toBeInTheDocument();
   });
 
   it('guardar sube solo la pista que se toca, y luego ya está en la lista', async () => {

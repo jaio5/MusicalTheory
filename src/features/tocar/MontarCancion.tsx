@@ -16,11 +16,10 @@ import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
 import { TextField } from '@ui/TextField';
 
+import { ElegirPropio } from './ElegirPropio';
+
 /** Diez megas: ningún Guitar Pro pesa eso, y un vídeo arrastrado por error sí. */
 const MAX_FICHERO_ELEGIDO = 10 * 1024 * 1024;
-
-/** Medio giga: una canción grabada en vídeo cabe, y una película no. */
-const MAX_PROPIO = 512 * 1024 * 1024;
 
 export interface CancionMontada {
   readonly titulo: string;
@@ -46,14 +45,12 @@ export function MontarCancion({
   readonly alCancelar: () => void;
 }) {
   const idDelFichero = useId();
-  const idDelPropio = useId();
   const [fichero, setFichero] = useState<Uint8Array | null>(null);
   const [trae, setTrae] = useState<LoQueTraeElFichero | null>(null);
   const [pista, setPista] = useState(0);
   const [titulo, setTitulo] = useState('');
   const [enlace, setEnlace] = useState('');
   const [propio, setPropio] = useState<File | null>(null);
-  const [propioMalo, setPropioMalo] = useState<string | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
   const [leyendo, setLeyendo] = useState(false);
 
@@ -86,20 +83,6 @@ export function MontarCancion({
     } finally {
       setLeyendo(false);
     }
-  }
-
-  function elegirPropio(elegido: File | undefined): void {
-    setPropioMalo(null);
-    if (elegido === undefined) {
-      setPropio(null);
-      return;
-    }
-    if (elegido.size > MAX_PROPIO) {
-      setPropio(null);
-      setPropioMalo('Ese fichero pesa demasiado para tocar con él.');
-      return;
-    }
-    setPropio(elegido);
   }
 
   // Con un fichero propio elegido, el enlace no cuenta: suena el fichero.
@@ -170,23 +153,7 @@ export function MontarCancion({
               ? { error: 'Eso no parece un enlace de YouTube.' }
               : {})}
           />
-          <div className="flex flex-col gap-2">
-            <label htmlFor={idDelPropio} className="font-display">
-              O un vídeo o un sonido tuyo
-            </label>
-            <input
-              id={idDelPropio}
-              type="file"
-              accept="video/*,audio/*"
-              className="file:bg-surface-raised file:text-text file:border-border file:h-tap file:mr-3 file:cursor-pointer file:rounded-md file:border file:px-5 file:font-semibold"
-              onChange={(e) => elegirPropio(e.target.files?.[0])}
-            />
-            <p className="text-text-muted">
-              Suena desde este aparato y no sube a ningún sitio. Por eso una canción así no se
-              guarda en la cuenta.
-            </p>
-            {propioMalo !== null && <Aviso mensaje={propioMalo} />}
-          </div>
+          <ElegirPropio rotulo="O un vídeo o un sonido tuyo" alElegir={setPropio} />
         </>
       )}
 

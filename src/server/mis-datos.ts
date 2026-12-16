@@ -133,7 +133,7 @@ export const CADA_TABLA = {
     se: 'exporta',
     como: 'cancionesParaSeguir',
     queEs:
-      'Las canciones que has montado para seguir: el título, el identificador del vídeo de YouTube, cómo coincide con la tablatura y la pista de tablatura que subiste.',
+      'Las canciones que has montado para seguir: el título, el identificador del vídeo de YouTube si la tocas con uno —de un vídeo o un sonido tuyo no se guarda nada—, cómo coincide con la tablatura y la pista de tablatura que subiste.',
     sin: [],
     leer: (base, { userId }) =>
       base

@@ -77,7 +77,7 @@ vi.mock('@media/video-de-youtube', () => ({
   direccionDelMarco: (id: string, origen: string) => `https://marco.example/${id}?de=${origen}`,
   mandarElVideo: () => mandarElVideo(),
 }));
-const mandarElMedio = vi.fn((_elemento: HTMLMediaElement) => video);
+const mandarElMedio = vi.fn<(elemento: HTMLMediaElement) => typeof video>(() => video);
 vi.mock('@media/medio-propio', () => ({
   mandarElMedio: (elemento: HTMLMediaElement) => mandarElMedio(elemento),
 }));

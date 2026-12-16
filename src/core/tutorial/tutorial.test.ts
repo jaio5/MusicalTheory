@@ -14,6 +14,7 @@ import {
   parseResumen,
   parseTutorial,
   SIN_AJUSTAR,
+  SIN_VIDEO,
   tiemposDeLosCompases,
 } from './index';
 
@@ -122,6 +123,10 @@ describe('leer una canción para seguir', () => {
     });
   });
 
+  it('sin vídeo es una que se toca con un fichero del equipo, y se lee', () => {
+    expect(parseResumen({ ...buena, video: SIN_VIDEO }, 'abc')?.video).toBe(SIN_VIDEO);
+  });
+
   it('recorta un título largo', () => {
     expect(parseResumen({ ...buena, titulo: 'a'.repeat(200) }, 'x')?.titulo).toHaveLength(
       MAX_TITULO,
@@ -132,7 +137,8 @@ describe('leer una canción para seguir', () => {
     ['sin título', { ...buena, titulo: '   ' }],
     ['con un título que no es texto', { ...buena, titulo: 3 }],
     ['con un vídeo que no lo es', { ...buena, video: 'https://example.com' }],
-    ['sin vídeo', { ...buena, video: undefined }],
+    ['con un vídeo que no es texto', { ...buena, video: 7 }],
+    ['sin el campo del vídeo', { ...buena, video: undefined }],
     ['con el inicio en negativo', { ...buena, inicioMs: -1 }],
     ['con el inicio sin número', { ...buena, inicioMs: Number.NaN }],
     ['con un ritmo imposible', { ...buena, ritmo: 9 }],

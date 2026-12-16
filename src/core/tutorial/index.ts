@@ -17,6 +17,7 @@ export {
   parseResumen,
   parseTutorial,
   SIN_AJUSTAR,
+  SIN_VIDEO,
   tiemposDeLosCompases,
   VELOCIDADES,
   type PasoDeCompas,
