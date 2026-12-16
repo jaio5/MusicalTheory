@@ -456,10 +456,10 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 
 ## 6. Que no estorbe
 
-- **Renombrar `versiones` a `salidas` por dentro.** La ruta, la carpeta y la
-  capacidad del plan siguen con el nombre viejo, que ya no es el que se ve en
-  pantalla. Cuarenta ficheros, mecánico
-  —[adr/0016](./adr/0016-salidas-en-vez-de-versiones.md)—.
+- **La respuesta de las salidas sigue llamándose `versions`.** La ruta, la carpeta
+  y la capacidad del plan ya llevan el nombre que se ve en pantalla
+  ([adr/0016](./adr/0016-salidas-en-vez-de-versiones.md), adr/0124); queda la clave
+  del JSON que contesta `/api/salidas`, que leen la pantalla y sus pruebas.
 - **El camino con base de datos pide Docker.** Las rutas de IA exigen cuenta,
   así que probar la IA de punta a punta pide levantar Postgres. Se hizo una vez
   con un Postgres embebido y funcionó, pero no está montado como opción.
@@ -473,8 +473,7 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 - **Sin plan, el repaso no apunta lo fallado**, y el texto ya lo dice. Falta que
   decida el usuario si debería apuntarse.
 - **`lectura` entre 768 y 1023** deja el `aside` en unos 200 px
-  ([adr/0073](./adr/0073-las-pantallas-llenan-el-ancho.md)), y `WorkHeader` sigue con
-  16 px de margen frente al `px-margen` del cuerpo.
+  ([adr/0073](./adr/0073-las-pantallas-llenan-el-ancho.md)).
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a
