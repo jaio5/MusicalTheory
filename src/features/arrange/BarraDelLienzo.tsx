@@ -10,6 +10,8 @@ import {
   type PapelDeLaToma,
 } from '@core/music';
 import { apuntarLoTocado } from '@state/apuntar-lo-tocado';
+import { dejarDeOirLoApuntado, empezarAOirLoApuntado } from '@state/oir-lo-apuntado';
+import { motorDeTonoActivo } from '@state/use-listening';
 import { selectCanUndo, useArrangementStore } from '@state/arrangement-store';
 import {
   descargarLaCancion,
@@ -144,8 +146,12 @@ export function BarraDelLienzo({
     const acciones = useSessionStore.getState().actions;
     if (capturing) {
       acciones.stopCapture(performance.now());
+      dejarDeOirLoApuntado();
     } else {
       onAviso(null);
+      // Cada análisis, y no solo las notas de la sesión: de ahí salen los
+      // ataques y los silencios al traer el punteo.
+      empezarAOirLoApuntado(motorDeTonoActivo());
       acciones.startCapture(performance.now());
     }
   }

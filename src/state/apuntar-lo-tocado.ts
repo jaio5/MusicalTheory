@@ -27,6 +27,7 @@ import {
 
 import { useArrangementStore } from './arrangement-store';
 import { apuntarHecho } from './hechos-de-componer';
+import { fotogramasDeLoApuntado } from './oir-lo-apuntado';
 
 /**
  * Lo que sale del papel que no se estaba tocando.
@@ -280,23 +281,31 @@ export function apuntarLoTocado({
     : CAPTURA_VACIA;
 
   /**
-   * El punteo se lee de las notas que la sesión guardó mientras se apuntaba
-   * (`capturedNotes`), todas: el historial de la pantalla solo lleva las
-   * veinticuatro últimas, y un punteo largo se quedaba en su final.
+   * **El punteo se lee de cada análisis**, que es lo único que sabe de ataques y
+   * de silencios: los de la toma, si viene de una, o los que guardó la hoja
+   * mientras apuntaba (`oir-lo-apuntado.ts`), contados desde que se pulsó.
+   *
+   * Si no hay análisis —un motor que no los da, o un micro que cambió a mitad—,
+   * las notas que guardó la sesión (`capturedNotes`): todas, pero la misma cada
+   * cuarto de segundo y sin saber cuándo calló cada una.
    */
-  //
-  // **Con la toma delante, se lee cada análisis** y no esas notas, que no saben
-  // de ataques ni de silencios. Si el motor no dio análisis —uno que no sabe—,
-  // las notas apuntadas.
+  const analisis =
+    lectura !== undefined
+      ? { fotogramas: lectura.fotogramas, startedAt: lectura.empiezaEn, endedAt: lectura.acabaEn }
+      : {
+          fotogramas: fotogramasDeLoApuntado(sesion.captureStartedAt, sesion.captureEndedAt),
+          startedAt: sesion.captureStartedAt,
+          endedAt: sesion.captureEndedAt,
+        };
   const punteo =
     papel !== 'punteo'
       ? PUNTEO_VACIO
-      : lectura !== undefined && lectura.fotogramas.length > 0
-        ? transcribirPunteo(lectura.fotogramas, {
+      : analisis.fotogramas.length > 0
+        ? transcribirPunteo(analisis.fotogramas, {
             tonic,
             bpm,
-            startedAt: lectura.empiezaEn,
-            endedAt: lectura.acabaEn,
+            startedAt: analisis.startedAt,
+            endedAt: analisis.endedAt,
           })
         : captureMelody(sesion.capturedNotes, {
             tonic,

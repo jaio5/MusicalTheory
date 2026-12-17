@@ -17,6 +17,7 @@ import {
 import { apuntarLoTocado, avisoDeLaCaptura, laTonalidadDeLaToma } from './apuntar-lo-tocado';
 import { useArrangementStore } from './arrangement-store';
 import { hechosDeComponer } from './hechos-de-componer';
+import { empezarAOirLoApuntado } from './oir-lo-apuntado';
 import { useSessionStore } from './session-store';
 
 /**
@@ -184,6 +185,7 @@ describe('el papel de la toma', () => {
 
   beforeEach(() => {
     useSessionStore.getState().actions.reset();
+    empezarAOirLoApuntado(null);
     useArrangementStore.getState().actions.replace(EMPTY_ARRANGEMENT);
   });
 
@@ -306,7 +308,72 @@ describe('lo que trae la toma', () => {
 
   beforeEach(() => {
     useSessionStore.getState().actions.reset();
+    empezarAOirLoApuntado(null);
     useArrangementStore.getState().actions.replace(EMPTY_ARRANGEMENT);
+  });
+
+  /**
+   * El botón de la hoja no tiene toma, pero guarda cada análisis mientras apunta
+   * (`oir-lo-apuntado.ts`): tres negras iguales salen tres, y no una larga como
+   * con las notas de la sesión, que no saben de ataques.
+   */
+  it('sin toma, el punteo sale de los analisis que guardo la hoja', () => {
+    let oyente:
+      ((f: { at: number; frequency: number | null; clarity: number; rms: number }) => void) | null =
+      null;
+    empezarAOirLoApuntado({
+      subscribeFrames(nuevo) {
+        oyente = nuevo;
+        return () => undefined;
+      },
+    });
+    for (let nota = 0; nota < 3; nota += 1) {
+      for (let k = 0; k < 4; k += 1) {
+        oyente!({
+          at: 1040 + nota * 1000 + k * 200,
+          frequency: 261.63,
+          clarity: 0.98,
+          rms: 0.1 - k * 0.02,
+        });
+      }
+    }
+    useSessionStore.setState({
+      capturedNotes: [{ pitchClass: pitchClassFromName('C'), midi: 60, at: 1040, clarity: 0.98 }],
+      captureStartedAt: 1000,
+      captureEndedAt: 4200,
+    });
+
+    const { partId } = apuntarLoTocado({ ...EN_DO, papel: 'punteo' });
+
+    const notas = partes().find((parte) => parte.id === partId)!.notes;
+    expect(notas.map((n) => n.offset)).toEqual([0, 0, 0]);
+    expect(notas.map((n) => n.start)).toEqual([0, 1, 2]);
+  });
+
+  it('y lo guardado de otra vez no cuenta: se leen las notas de la sesion', () => {
+    let oyente:
+      ((f: { at: number; frequency: number | null; clarity: number; rms: number }) => void) | null =
+      null;
+    empezarAOirLoApuntado({
+      subscribeFrames(nuevo) {
+        oyente = nuevo;
+        return () => undefined;
+      },
+    });
+    oyente!({ at: 100, frequency: 440, clarity: 0.98, rms: 0.1 });
+    useSessionStore.setState({
+      capturedNotes: [{ pitchClass: pitchClassFromName('D'), midi: 62, at: 5000, clarity: 0.98 }],
+      captureStartedAt: 5000,
+      captureEndedAt: 6000,
+    });
+
+    const { partId } = apuntarLoTocado({ ...EN_DO, papel: 'punteo' });
+
+    expect(
+      partes()
+        .find((parte) => parte.id === partId)!
+        .notes.map((n) => n.offset),
+    ).toEqual([2]);
   });
 
   it('el punteo sale de cada analisis, y no del historial', () => {
@@ -542,6 +609,7 @@ describe('la tonalidad de la toma', () => {
 
   beforeEach(() => {
     useSessionStore.getState().actions.reset();
+    empezarAOirLoApuntado(null);
   });
 
   it('la fijada manda, y no se dice que se ha deducido', () => {
