@@ -3,10 +3,13 @@
 import { enPulsos } from '@core/cifras';
 import {
   conElCapo,
+  digitarLosBloques,
+  formasParaElegir,
   notasDelPunteo,
   posicionesDeUnaNota,
   tabDelPunteo,
   TRASTES_DE_LA_GUITARRA,
+  voicingToText,
 } from '@core/instrument';
 import { useMemo } from 'react';
 
@@ -20,8 +23,10 @@ import {
   findNote,
   midiOf,
   writeNote,
+  type Block,
   type DegreeSymbol,
   type EspecieDeBloque,
+  type FormaFijada,
   type KeyMode,
   type LeadNote,
   type Part,
@@ -186,6 +191,21 @@ export function LoElegido({
             />
           </div>
         </Disclosure>
+
+        {/* Solo donde se ve: con punteo, la tab enseña las notas y no la forma
+            del acorde, y sin tab a la vista nadie pregunta por trastes. */}
+        {conTab && part.notes.length === 0 && (
+          <LaForma
+            block={block}
+            part={part}
+            nombre={nombre}
+            tonic={tonic}
+            mode={mode}
+            capo={capoDe(arrangement)}
+            beatsPerBar={beatsPerBar}
+            onForma={(forma) => acciones.setBlockShape(block.id, forma)}
+          />
+        )}
 
         {/* A otra parte, solo si hay otra: con una sola no hay adónde. */}
         {arrangement.parts.length > 1 && (
@@ -405,6 +425,94 @@ function LaCuerda({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * Con qué forma se coge el acorde elegido (adr/0222).
+ *
+ * La aplicación oye el acorde, no los dedos: pone la forma que menos mueve la
+ * mano, y aquí se cambia por otra de las que entran en esa cuenta. Los acordes
+ * de al lado se recolocan alrededor de la que se fija.
+ */
+function LaForma({
+  block,
+  part,
+  nombre,
+  tonic,
+  mode,
+  capo,
+  beatsPerBar,
+  onForma,
+}: {
+  readonly block: Block;
+  readonly part: Part;
+  readonly nombre: string;
+  readonly tonic: PitchClass;
+  readonly mode: KeyMode;
+  readonly capo: number;
+  readonly beatsPerBar: number;
+  readonly onForma: (forma: FormaFijada | null) => void;
+}) {
+  const formas = useMemo(
+    () => formasParaElegir(block, tonic, mode, { capo }),
+    [block, capo, mode, tonic],
+  );
+  // La de la parte entera y no la del acorde solo: cuál sale depende de los de
+  // al lado, igual que en la hoja.
+  const enLaHoja = useMemo(
+    () =>
+      digitarLosBloques(part.blocks, tonic, mode, { capo, pulsosPorCompas: beatsPerBar }).find(
+        (digitado) => digitado.blockId === block.id,
+      )?.trastes ?? null,
+    [beatsPerBar, block.id, capo, mode, part.blocks, tonic],
+  );
+  const puesta = enLaHoja === null ? null : voicingToText({ frets: enLaHoja });
+  const fijada = block.forma === undefined ? null : voicingToText({ frets: block.forma });
+
+  return (
+    <div role="group" aria-label={`Cómo se coge ${nombre}`} className="flex flex-col gap-2">
+      <span aria-hidden="true" className="rotulo">
+        Cómo se coge
+      </span>
+      {formas.length === 0 ? (
+        <p className="text-text-muted">
+          No queda mástil para este acorde{conElCapo(capo)}. Baja el capo para que salga en la tab.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1">
+            {formas.map((forma) => {
+              const texto = voicingToText(forma);
+              return (
+                <Chip
+                  key={texto}
+                  tamano="compacto"
+                  tone="opcion"
+                  pressed={texto === puesta}
+                  onClick={() => onForma(forma.frets)}
+                  ariaLabel={`${forma.name}: ${texto}`}
+                >
+                  <span className="font-mono">{texto}</span>
+                </Chip>
+              );
+            })}
+          </div>
+          <p className="text-text-muted">
+            {fijada === null
+              ? 'La elige la aplicación, para mover la mano lo menos posible.'
+              : fijada === puesta
+                ? 'La fijaste tú. Los acordes de al lado se colocan a su alrededor.'
+                : 'La que fijaste ya no da este acorde: la elige la aplicación.'}
+          </p>
+          {fijada !== null && (
+            <Chip tamano="compacto" tone="quiet" onClick={() => onForma(null)} className="w-fit">
+              Que la elija la aplicación
+            </Chip>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

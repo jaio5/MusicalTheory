@@ -68,8 +68,10 @@ import {
   MAX_SECTION_DEGREES,
   MAX_SECTION_NAME,
   defaultSectionName,
+  esFormaFijada,
   nameForRole,
   tieneAlgo,
+  type FormaFijada,
   type SectionRole,
   type Song,
   type SongSection,
@@ -109,6 +111,11 @@ export interface Block {
    * bloque sin especie sigue siendo exactamente lo que era, una tríada.
    */
   readonly especie?: EspecieDeBloque;
+  /**
+   * La forma con que se coge en el mástil, si quien toca la eligió (adr/0222).
+   * Sin ella, la tablatura elige la que menos mueve la mano.
+   */
+  readonly forma?: FormaFijada;
   /** Pulsos. Siempre uno o más. */
   readonly beats: number;
   readonly source: BlockSource;
@@ -1216,6 +1223,47 @@ export function setNoteString(
   });
 }
 
+/**
+ * Fija la forma con que se coge un acorde en el mástil, o la suelta con `null`
+ * para que la elija la tablatura (adr/0222).
+ *
+ * Lo que no es una forma no cambia nada, como una cuerda que no existe. Si el
+ * acorde luego cambia, la forma no le estorba: la tablatura solo le hace caso
+ * mientras dé ese acorde.
+ */
+export function setBlockShape(
+  arrangement: Arrangement,
+  blockId: string,
+  forma: FormaFijada | null,
+): Arrangement {
+  if (forma !== null && !esFormaFijada(forma)) {
+    return arrangement;
+  }
+  return mapParts(arrangement, (part) => {
+    const block = part.blocks.find((candidato) => candidato.id === blockId);
+    if (block === undefined || mismaForma(block.forma ?? null, forma)) {
+      return part;
+    }
+    // Como `sinCuerda`: el bloque sin el campo, no con el campo vacío.
+    const nuevo: { -readonly [K in keyof Block]: Block[K] } = { ...block };
+    delete nuevo.forma;
+    if (forma !== null) {
+      nuevo.forma = [...forma];
+    }
+    return {
+      ...part,
+      blocks: part.blocks.map((candidato) => (candidato.id === blockId ? nuevo : candidato)),
+    };
+  });
+}
+
+function mismaForma(una: FormaFijada | null, otra: FormaFijada | null): boolean {
+  if (una === null || otra === null) {
+    return una === otra;
+  }
+  return una.every((traste, cuerda) => traste === otra[cuerda]);
+}
+
 export function resizeNote(arrangement: Arrangement, noteId: string, length: number): Arrangement {
   const pulsos = snapLength(length);
   return mapParts(arrangement, (part) =>
@@ -1347,6 +1395,7 @@ export function arrangementFromSong(
         // Del primer compás del bloque, que es de donde salió: los dos compases
         // de un bloque de dos se guardaron con la misma procedencia.
         source: section.sources?.[desde] ?? 'written',
+        ...(esFormaFijada(section.formas?.[desde]) ? { forma: section.formas[desde] } : {}),
       })),
       notes: (section.lead ?? [])
         .map(([offset, start, length, cuerda], nota) => ({
@@ -1395,6 +1444,7 @@ export function sectionsFromArrangement(
         const degrees: DegreeSymbol[] = [];
         const sources: BlockSource[] = [];
         const especies: (EspecieDeBloque | null)[] = [];
+        const formas: (FormaFijada | null)[] = [];
         const compasesPorBloque: number[] = [];
         for (const block of part.blocks) {
           // Al menos una vez: un bloque más corto que el compás sigue siendo un
@@ -1412,6 +1462,8 @@ export function sectionsFromArrangement(
             // Y la séptima igual. Sin esto, un `Fmaj7` se guardaba como `IV` y
             // volvía como un `F`: escribías un acorde y te devolvían otro.
             especies.push(block.especie ?? null);
+            // Y la forma elegida, con el acorde: es de los dos compases.
+            formas.push(block.forma ?? null);
           }
           if (degrees.length > antes) {
             compasesPorBloque.push(degrees.length - antes);
@@ -1443,6 +1495,7 @@ export function sectionsFromArrangement(
           ...(lead.length > 0 ? { lead } : {}),
           ...(sources.some((source) => source !== 'written') ? { sources } : {}),
           ...(especies.some((especie) => especie !== null) ? { especies } : {}),
+          ...(formas.some((forma) => forma !== null) ? { formas } : {}),
           // Solo si agrupa: con todos los bloques de un compás no diría nada y
           // haría crecer el documento.
           ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
@@ -1756,11 +1809,13 @@ function leerBloque(raw: unknown): Block | null {
   }
   const source = raw['source'];
   const especie = raw['especie'];
+  const forma = raw['forma'];
   const recuerdo = leerRecuerdo(raw['delOtroModo']);
   return {
     id: raw['id'],
     degree: raw['degree'],
     ...(esEspecieDeBloque(especie) ? { especie } : {}),
+    ...(esFormaFijada(forma) ? { forma } : {}),
     beats: clampBeats(esNumero(raw['beats']) ? raw['beats'] : MIN_BLOCK_BEATS),
     // Lo que no se reconoce se lee como escrito a mano, igual que en una canción
     // guardada: es lo único que no inventa una duda que nadie tuvo.

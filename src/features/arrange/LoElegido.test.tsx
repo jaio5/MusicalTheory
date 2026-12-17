@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findNote, pitchClassFromName, type LeadNote, type PitchClass } from '@core/music';
@@ -213,5 +213,120 @@ describe('Lo que dura la nota elegida', () => {
 
     expect(screen.getByRole('group', { name: 'Lo que dura C3' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Traste de C3' })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Cómo se coge el acorde elegido (adr/0222): las formas entre las que se elige,
+ * cuál está puesta y cómo se fija o se devuelve a la aplicación.
+ */
+describe('Cómo se coge el acorde elegido', () => {
+  type Bloque = { id: string; degree: 'I' | 'IV' | 'V'; forma?: (number | null)[] };
+
+  function conAcordes(
+    bloques: Bloque[],
+    {
+      capo = 0,
+      conTab = true,
+      punteo = false,
+    }: { capo?: number; conTab?: boolean; punteo?: boolean } = {},
+  ) {
+    const { actions } = useArrangementStore.getState();
+    actions.replace({
+      parts: [
+        {
+          id: 'p',
+          name: 'Estrofa',
+          bars: 4,
+          blocks: bloques.map((bloque) => ({
+            ...bloque,
+            beats: 4,
+            source: 'written' as const,
+            confidence: 1,
+            alternatives: [],
+          })),
+          notes: punteo ? [{ id: 'n', offset: 0, start: 0, length: 1 }] : [],
+        },
+      ],
+    });
+    actions.setCapo(capo);
+    actions.elegirBloque(bloques[0]!.id);
+    return render(
+      <LoElegido
+        tonic={DO}
+        mode="major"
+        beatsPerBar={4}
+        selectedNoteId={null}
+        conTab={conTab}
+        onSoltar={vi.fn()}
+        onLlevado={vi.fn()}
+      />,
+    );
+  }
+
+  const formaGuardada = () => useArrangementStore.getState().arrangement.parts[0]!.blocks[0]!.forma;
+
+  it('enseña las formas, con la que pone la aplicación marcada', () => {
+    conAcordes([{ id: 'a', degree: 'I' }]);
+
+    const grupo = screen.getByRole('group', { name: 'Cómo se coge C' });
+    expect(grupo).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Al aire: x32010' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: '3.ª posición con cejilla: x35553' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText(/La elige la aplicación/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Que la elija la aplicación' })).toBeNull();
+  });
+
+  it('pulsar otra la fija, y se puede devolver a la aplicación', () => {
+    conAcordes([{ id: 'a', degree: 'I' }]);
+
+    fireEvent.click(screen.getByRole('button', { name: '3.ª posición con cejilla: x35553' }));
+
+    expect(formaGuardada()).toEqual([null, 3, 5, 5, 5, 3]);
+    expect(
+      screen.getByRole('button', { name: '3.ª posición con cejilla: x35553' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/La fijaste tú/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Que la elija la aplicación' }));
+
+    expect(formaGuardada()).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Al aire: x32010' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('una fijada que ya no da el acorde lo dice, y se puede soltar', () => {
+    // La forma de Sol guardada en un bloque que ahora es Do.
+    conAcordes([{ id: 'a', degree: 'I', forma: [3, 2, 0, 0, 0, 3] }]);
+
+    expect(screen.getByText(/ya no da este acorde/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Al aire: x32010' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Que la elija la aplicación' })).toBeInTheDocument();
+  });
+
+  it('sin mástil para el acorde no hay entre qué elegir, y dice qué hacer', () => {
+    conAcordes([{ id: 'a', degree: 'IV' }], { capo: 9 });
+
+    expect(screen.getByText(/No queda mástil para este acorde/)).toBeInTheDocument();
+    expect(screen.getByText(/Baja el capo/)).toBeInTheDocument();
+  });
+
+  it('sin la tab a la vista no se ofrece, ni en una parte con punteo', () => {
+    conAcordes([{ id: 'a', degree: 'I' }], { conTab: false });
+    expect(screen.queryByRole('group', { name: 'Cómo se coge C' })).toBeNull();
+    cleanup();
+
+    conAcordes([{ id: 'a', degree: 'I' }], { punteo: true });
+    expect(screen.queryByRole('group', { name: 'Cómo se coge C' })).toBeNull();
   });
 });

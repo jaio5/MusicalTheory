@@ -48,6 +48,7 @@ import {
   resizeNote,
   setBars,
   setCapo,
+  setBlockShape,
   setNoteString,
   type Arrangement,
   type Block,
@@ -55,6 +56,7 @@ import {
   type CopiaDeLaCancion,
   type DegreeSymbol,
   type EspecieDeBloque,
+  type FormaFijada,
   type LeadNote,
   type KeyMode,
   type PitchClass,
@@ -131,6 +133,11 @@ export interface ArrangementActions {
    * lo asegura), y pedir la parte obligaría a la interfaz a buscarla para nada.
    */
   setNoteString(noteId: string, cuerda: number | null): void;
+  /**
+   * Fija la forma con que se coge un acorde en el mástil, o la suelta con
+   * `null` para que la elija la tablatura (adr/0222).
+   */
+  setBlockShape(blockId: string, forma: FormaFijada | null): void;
   /** Pone el capo de la canción en un traste, de 0 (sin capo) a `MAX_CAPO`. */
   setCapo(capo: number): void;
 
@@ -496,6 +503,9 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
       },
       setNoteString(noteId, cuerda) {
         cambiar((actual) => setNoteString(actual, noteId, cuerda));
+      },
+      setBlockShape(blockId, forma) {
+        cambiar((actual) => setBlockShape(actual, blockId, forma));
       },
       setCapo(capo) {
         // Con deshacer, como cualquier cambio de la canción: mover el capo cambia

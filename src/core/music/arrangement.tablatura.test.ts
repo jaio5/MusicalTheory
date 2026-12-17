@@ -25,6 +25,7 @@ import {
   renamePart,
   resizeNote,
   sectionsFromArrangement,
+  setBlockShape,
   setCapo,
   setNoteString,
   translateToMode,
@@ -286,5 +287,116 @@ describe('una parte con punteo y sin acordes', () => {
       [-20, undefined],
       [-17, 6],
     ]);
+  });
+});
+
+describe('la forma de un acorde', () => {
+  const FORMA = [null, 3, 5, 5, 5, 3];
+
+  function conAcordes(): Arrangement {
+    let a = addPart(EMPTY_ARRANGEMENT, 'p');
+    a = addBlock(a, 'p', writtenBlock('b', 'I', 8));
+    return addBlock(a, 'p', writtenBlock('c', 'V', 4));
+  }
+  const elBloque = (a: Arrangement, i = 0) => a.parts[0]!.blocks[i]!;
+
+  it('se fija en su bloque y no toca a los demás', () => {
+    const a = conAcordes();
+    const b = setBlockShape(a, 'b', FORMA);
+
+    expect(elBloque(b).forma).toEqual(FORMA);
+    expect(elBloque(b, 1)).toBe(elBloque(a, 1));
+    // Una copia: lo que venga de fuera no se queda enganchado al montaje.
+    expect(elBloque(b).forma).not.toBe(FORMA);
+  });
+
+  it('se suelta, y el bloque queda sin el campo', () => {
+    const suelta = setBlockShape(setBlockShape(conAcordes(), 'b', FORMA), 'b', null);
+
+    expect(elBloque(suelta)).not.toHaveProperty('forma');
+  });
+
+  it('lo que no cambia nada devuelve el mismo montaje', () => {
+    const a = conAcordes();
+    const fijada = setBlockShape(a, 'b', FORMA);
+
+    expect(setBlockShape(a, 'b', null)).toBe(a);
+    expect(setBlockShape(a, 'no-existe', FORMA)).toBe(a);
+    expect(setBlockShape(fijada, 'b', [...FORMA])).toBe(fijada);
+  });
+
+  it('lo que no es una forma no entra', () => {
+    const a = conAcordes();
+
+    for (const rara of [
+      [3, 2, 0],
+      [0, 0, 0, 0, 0, 2.5],
+      [0, 0, 0, 0, 0, 99],
+      [0, 0, 0, 0, 0, -1],
+    ]) {
+      expect(setBlockShape(a, 'b', rara)).toBe(a);
+    }
+    expect(setBlockShape(a, 'b', [null, null, null, null, null, null])).toBe(a);
+  });
+
+  it('se guarda con la canción, en paralelo a los grados, y vuelve al abrirla', () => {
+    const a = setBlockShape(conAcordes(), 'b', FORMA);
+
+    const [seccion] = sectionsFromArrangement(a, 4);
+    // El bloque de dos compases la lleva en los dos.
+    expect(seccion?.formas).toEqual([FORMA, FORMA, null]);
+
+    const song = parseSong(
+      { title: 'x', tonic: 0, mode: 'major', bpm: 100, sections: [seccion] },
+      's',
+    );
+    const vuelta = arrangementFromSong(song!, 4);
+    expect(elBloque(vuelta).forma).toEqual(FORMA);
+    expect(elBloque(vuelta).beats).toBe(8);
+    expect(elBloque(vuelta, 1)).not.toHaveProperty('forma');
+  });
+
+  it('una canción sin formas se guarda sin el campo, y una forma rara se lee como ninguna', () => {
+    expect(sectionsFromArrangement(conAcordes(), 4)[0]).not.toHaveProperty('formas');
+
+    const rara = parseSong(
+      {
+        title: 'x',
+        tonic: 0,
+        mode: 'major',
+        bpm: 100,
+        sections: [{ name: 'Estrofa', degrees: ['I', 'V'], formas: [[1, 2], 'x32010'] }],
+      },
+      's',
+    );
+    expect(rara?.sections[0]).not.toHaveProperty('formas');
+    const sinLista = parseSong(
+      {
+        title: 'x',
+        tonic: 0,
+        mode: 'major',
+        bpm: 100,
+        sections: [{ name: 'Estrofa', degrees: ['I'], formas: 'no' }],
+      },
+      's',
+    );
+    expect(sinLista?.sections[0]).not.toHaveProperty('formas');
+  });
+
+  it('lo guardado en el navegador la conserva, y descarta la que no lo es', () => {
+    const a = setBlockShape(conAcordes(), 'b', FORMA);
+    expect(elBloque(leerMontaje(JSON.parse(JSON.stringify(a)))!).forma).toEqual(FORMA);
+
+    const crudo = JSON.parse(JSON.stringify(a)) as { parts: { blocks: { forma: unknown }[] }[] };
+    crudo.parts[0]!.blocks[0]!.forma = [1, 2, 3];
+    expect(elBloque(leerMontaje(crudo)!)).not.toHaveProperty('forma');
+  });
+
+  it('se va con el acorde al moverlo a otra parte', () => {
+    let a = setBlockShape(conAcordes(), 'b', FORMA);
+    a = addPart(a, 'q');
+    a = moveBlock(a, 'b', 'q', 0);
+
+    expect(a.parts[1]!.blocks[0]!.forma).toEqual(FORMA);
   });
 });

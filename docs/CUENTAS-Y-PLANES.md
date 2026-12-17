@@ -622,7 +622,9 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
   guardada se puede abrir en otro tono sin traducir nada. Desde el
   [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md) también el **capo** de
   la canción y, en cada nota del punteo, la **cuerda** si quien toca eligió una:
-  son números y no cambian lo que se guarda de ti.
+  son números y no cambian lo que se guarda de ti. Igual que la **forma** de un
+  acorde, si se eligió: seis trastes
+  ([adr/0222](./adr/0222-la-forma-de-un-acorde-se-elige-en-la-hoja.md)).
 - **`tutoriales`**: las canciones para seguir de `/tocar`, una fila por canción. El
   título, **el identificador del vídeo de YouTube** —once caracteres, no el vídeo; vacío si
   la canción se toca con un fichero del equipo, del que no se guarda nada

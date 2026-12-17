@@ -363,6 +363,19 @@ describe('un gesto entero es un paso atrás', () => {
 });
 
 describe('la tablatura', () => {
+  it('fijar la forma de un acorde se deshace en un paso', () => {
+    const parte = acciones().addPart();
+    const bloque = acciones().addBlock(parte, 'I', 4);
+    const antes = useArrangementStore.getState().past.length;
+
+    acciones().setBlockShape(bloque, [null, 3, 5, 5, 5, 3]);
+    expect(findBlock(montaje(), bloque)?.block.forma).toEqual([null, 3, 5, 5, 5, 3]);
+    expect(useArrangementStore.getState().past.length).toBe(antes + 1);
+
+    acciones().undo();
+    expect(findBlock(montaje(), bloque)?.block).not.toHaveProperty('forma');
+  });
+
   it('fijar la cuerda de una nota se deshace en un paso', () => {
     const parte = acciones().addPart();
     const nota = acciones().addNote(parte, 7, 0, 1);
