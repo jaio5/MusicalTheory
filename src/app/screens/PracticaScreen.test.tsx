@@ -231,6 +231,39 @@ describe('la práctica de oído', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
     expect(screen.getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
   });
+  it('con oído de dos familias deja elegir, y lo elegido cambia la práctica', async () => {
+    guardar([...TEORIA_DE_1, 'e1-oido-ritmo', 'e2-repaso']);
+    pintar(ANONYMOUS, null, true);
+
+    const grupo = screen.getByRole('group', { name: 'Qué practicar' });
+    expect(
+      within(grupo)
+        .getAllByRole('button')
+        .map((boton) => boton.textContent),
+    ).toEqual(['Todo', 'Ritmo', 'Acordes']);
+    expect(within(grupo).getByRole('button', { name: 'Todo' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const todo = screen.getByText(/pasos: /).textContent;
+
+    await userEvent.click(within(grupo).getByRole('button', { name: 'Ritmo' }));
+    expect(within(grupo).getByRole('button', { name: 'Ritmo' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText(/pasos: /).textContent).not.toBe(todo);
+
+    await userEvent.click(within(grupo).getByRole('button', { name: 'Todo' }));
+    expect(screen.getByText(/pasos: /).textContent).toBe(todo);
+  });
+
+  it('con oído de una sola familia no hay qué elegir', () => {
+    guardar([...TEORIA_DE_1, 'e1-oido-ritmo']);
+    pintar(ANONYMOUS, null, true);
+
+    expect(screen.queryByRole('group', { name: 'Qué practicar' })).toBeNull();
+  });
 });
 
 describe('el repaso del curso', () => {

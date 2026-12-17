@@ -6,11 +6,14 @@ import { useState } from 'react';
 import { can } from '@core/billing';
 import {
   COURSES,
+  FAMILIAS_DE_OIDO,
+  familiasDeOidoHechas,
   practicaDelDia,
   practicaDeOido,
   repasoDeHoy,
   repasoDelCurso,
   REVIEW_XP,
+  type FamiliaDeOido,
   type Practica,
 } from '@core/music';
 import { FinDeLaPractica } from '@features/learn/FinDeLaPractica';
@@ -24,6 +27,7 @@ import {
   useSessionStore,
 } from '@state/session-store';
 import { Button, estiloBoton } from '@ui/Button';
+import { Chip } from '@ui/Chip';
 import { IconoCamino } from '@ui/icons';
 import { WorkHeader } from '@ui/Screen';
 import { Vacio } from '@ui/Vacio';
@@ -70,6 +74,8 @@ export function PracticaScreen({
   const [tapadoPorLaRueda, setTapadoPorLaRueda] = useState(false);
   /** Cuántas veces se ha pedido otra práctica de oído: cada una sale distinta. */
   const [ronda, setRonda] = useState(0);
+  /** De qué se practica el oído: nulo es mezclado, que es como sale sin elegir (adr/0223). */
+  const [familia, setFamilia] = useState<FamiliaDeOido | null>(null);
 
   // Solo oído manda sobre el curso: son dos direcciones, y esta no lleva curso.
   const curso =
@@ -139,11 +145,12 @@ export function PracticaScreen({
     day !== null && repasa && curso === undefined && !soloOido
       ? repasoDeHoy(progress.review, day)
       : [];
+  const familias = familiasDeOidoHechas(progress);
   const practica =
     day === null
       ? null
       : soloOido
-        ? practicaDeOido(progress, day, tonic, mode, ronda)
+        ? practicaDeOido(progress, day, tonic, mode, ronda, familia)
         : curso === undefined
           ? practicaDelDia(progress, day, tonic, mode, cola)
           : repasoDelCurso(progress, curso.id, day, tonic, mode);
@@ -230,6 +237,26 @@ export function PracticaScreen({
                     : 'No examina ni coloca: es para volver sobre lo hecho.'}{' '}
                 Da {REVIEW_XP} XP y cuenta para la racha.
               </p>
+              {/*
+                **Solo con dos familias hechas o más** (adr/0223): con una sola,
+                elegirla es lo mismo que no elegir, y sería un mando que no hace nada.
+              */}
+              {soloOido && familias.length > 1 && (
+                <div role="group" aria-label="Qué practicar" className="flex flex-wrap gap-2">
+                  <Chip pressed={familia === null} onClick={() => setFamilia(null)}>
+                    Todo
+                  </Chip>
+                  {FAMILIAS_DE_OIDO.filter((una) => familias.includes(una.id)).map((una) => (
+                    <Chip
+                      key={una.id}
+                      pressed={familia === una.id}
+                      onClick={() => setFamilia(una.id)}
+                    >
+                      {una.nombre}
+                    </Chip>
+                  ))}
+                </div>
+              )}
               <Button
                 className="w-full sm:w-auto sm:min-w-48"
                 onClick={() => setHaciendo(practica)}

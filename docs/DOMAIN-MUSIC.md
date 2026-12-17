@@ -606,7 +606,9 @@ espera 1, 3, 7, 16 y 35 días tras cada acierto, con un tope de diez al día, y 
 práctica del día se construye gratis con lo hecho
 ([adr/0162](./adr/0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md)),
 y con «Solo oído» son hasta ocho pasos de escuchar
-([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)).
+([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)),
+de todo o de una familia: intervalos y melodías, ritmo, escalas o acordes
+([adr/0223](./adr/0223-el-oido-suelto-se-elige-por-familias.md)).
 Las notas se escriben con letra en el dominio y se pintan en Do-Re-Mi o C-D-E, como
 elija cada uno (`notacion.ts`,
 [adr/0163](./adr/0163-las-notas-se-nombran-como-elija-cada-uno.md)).
