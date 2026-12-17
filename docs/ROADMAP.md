@@ -129,8 +129,6 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   notas apuntadas (`capturedNotes`, en `state/session-store.ts`) y no las
   veinticuatro del historial, pero las lee como la sesión las guarda: la misma
   nota cada cuarto de segundo. La toma de `Tocando` lee cada análisis.
-- **`VersionsPanel` mezcla instantes relativos a la grabación con un `endedAt` de
-  `performance.now`.**
 - **Quitar el selector de rítmica o punteo: tiene que transcribirse solo.** Decidido
   el 26 de septiembre de 2026 por quien la usa, y **revertirá
   [adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)**, que sigue en pie mientras tanto
