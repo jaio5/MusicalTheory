@@ -297,12 +297,12 @@ async function examinarUno(
   const delMenu = examinarCaso(caso, kind, seis.slice(0, PRIMERAS), seis);
   if (delMenu === null) return null;
 
-  const { versions } = SALIDAS.contestar(peticion, null);
-  const servidas = lasServidas(seis, versions);
+  const { salidas: servidasPorLaRuta } = SALIDAS.contestar(peticion, null);
+  const servidas = lasServidas(seis, servidasPorLaRuta);
   return {
     caso,
     kind,
-    enPantalla: versions.map((version) => loQueNoEsta(version.why, version, peticion)),
+    enPantalla: servidasPorLaRuta.map((version) => loQueNoEsta(version.why, version, peticion)),
     servido: examinarCaso(caso, kind, servidas, servidas)!,
     menu: delMenu,
     directriz,
@@ -429,7 +429,7 @@ async function examinarInspiracion(pedido: ConInspiracion): Promise<DeInspiracio
   );
   const leida = peticion.inspiracion ?? null;
   const seis = lasSeis(peticion);
-  const servidas = lasServidas(seis, SALIDAS.contestar(peticion, null).versions);
+  const servidas = lasServidas(seis, SALIDAS.contestar(peticion, null).salidas);
   const cuantas = (salidas: readonly SalidaPosible[]): readonly [number, number] => [
     leida === null
       ? 0

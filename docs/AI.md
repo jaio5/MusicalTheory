@@ -1539,6 +1539,8 @@ como el acorde en estado fundamental, porque el croma olvida la octava
 
 En pantalla y por dentro son **salidas**: la ruta (`/api/salidas`), la carpeta
 (`features/salidas/`), la función de la IA y la capacidad del plan
-([adr/0124](./adr/0124-el-motor-de-salidas-se-parte-por-oficio.md)). Se quedó `versions`
-en un solo sitio: la clave del JSON que devuelve el modelo, porque es lo que lee en su
-esquema y lo que cuenta el presupuesto del prompt.
+([adr/0124](./adr/0124-el-motor-de-salidas-se-parte-por-oficio.md)). La clave del JSON
+que contesta la ruta también es `salidas`: se llamó `versions` mientras la devolvía un
+modelo que la leía en su esquema, y desde que las ideas las elige el dominio
+([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md))
+ya no la lee ninguno.

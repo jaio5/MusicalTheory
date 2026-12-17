@@ -588,7 +588,7 @@ describe('de dónde salió cada compás', () => {
  */
 describe('validateSalidas', () => {
   it('la salida elegida es la del menú, con sus cifrados recalculados', () => {
-    const [salida] = validateSalidas({ versions: [eleccion(1)] }, EN_DO);
+    const [salida] = validateSalidas({ salidas: [eleccion(1)] }, EN_DO);
     const [primera] = menu(EN_DO);
 
     expect(salida?.path).toBe(primera?.path);
@@ -624,7 +624,7 @@ describe('validateSalidas', () => {
       ],
     };
     const partida = opcionQue(conElPartido, (s) => s.secciones[0]!.steps.length === 5);
-    const [salida] = validateSalidas({ versions: [eleccion(partida)] }, conElPartido);
+    const [salida] = validateSalidas({ salidas: [eleccion(partida)] }, conElPartido);
 
     expect(salida?.steps.map((paso) => [paso.degree, paso.from, paso.move])).toEqual([
       ['I', 'I', null],
@@ -648,30 +648,27 @@ describe('validateSalidas', () => {
     const conSeptima = opcionQue(EN_DO, (s) =>
       s.secciones.some((seccion) => seccion.steps.some((paso) => paso.especie === 'dominant7')),
     );
-    const [salida] = validateSalidas({ versions: [eleccion(conSeptima)] }, EN_DO);
+    const [salida] = validateSalidas({ salidas: [eleccion(conSeptima)] }, EN_DO);
     const paso = salida?.steps.find((p) => p.especie === 'dominant7');
 
     expect(paso?.symbol).toMatch(/7$/u);
   });
 
   it('un número que no está en el menú se salta, y las buenas se sirven', () => {
-    const versiones = validateSalidas(
-      { versions: [eleccion(0), eleccion(99), eleccion(3)] },
-      EN_DO,
-    );
+    const versiones = validateSalidas({ salidas: [eleccion(0), eleccion(99), eleccion(3)] }, EN_DO);
 
     expect(versiones).toHaveLength(1);
     expect(versiones[0]?.path).toBe(menu(EN_DO)[2]?.path);
     // Ni medio número ni un número escrito como texto.
-    expect(validateSalidas({ versions: [eleccion(1.5), eleccion('2')] }, EN_DO)).toEqual([]);
+    expect(validateSalidas({ salidas: [eleccion(1.5), eleccion('2')] }, EN_DO)).toEqual([]);
   });
 
   it('elegir dos veces la misma no son dos salidas', () => {
-    expect(validateSalidas({ versions: [eleccion(2), eleccion(2)] }, EN_DO)).toHaveLength(1);
+    expect(validateSalidas({ salidas: [eleccion(2), eleccion(2)] }, EN_DO)).toHaveLength(1);
   });
 
   it('como mucho tres, aunque elija más', () => {
-    const cuatro = { versions: [1, 2, 3, 4].map((n) => eleccion(n)) };
+    const cuatro = { salidas: [1, 2, 3, 4].map((n) => eleccion(n)) };
 
     expect(validateSalidas(cuatro, EN_DO)).toHaveLength(3);
   });
@@ -684,18 +681,18 @@ describe('validateSalidas', () => {
       eleccion(4, 'Bien', null),
     ];
 
-    expect(validateSalidas({ versions: malas }, EN_DO)).toEqual([]);
+    expect(validateSalidas({ salidas: malas }, EN_DO)).toEqual([]);
   });
 
   it('una respuesta que no es lo que se pidió da una lista vacía, no un error', () => {
-    for (const payload of [null, 'texto', {}, { versions: 'nada' }, { versions: [null, 5] }]) {
+    for (const payload of [null, 'texto', {}, { salidas: 'nada' }, { salidas: [null, 5] }]) {
       expect(validateSalidas(payload, EN_DO)).toEqual([]);
     }
   });
 
   it('al continuar, tu parte va delante y lo que se añade es nuevo', () => {
     const continuar: SalidasRequest = { ...EN_DO, kind: 'continuar' };
-    const [salida] = validateSalidas({ versions: [eleccion(1)] }, continuar);
+    const [salida] = validateSalidas({ salidas: [eleccion(1)] }, continuar);
 
     const [tuya, ...nuevas] = salida!.sections;
     expect(tuya).toMatchObject({ name: 'Lo que llevas', yours: true });
@@ -709,7 +706,7 @@ describe('validateSalidas', () => {
 
   it('el título y el porqué se recortan a su tope, y la salida se queda', () => {
     const [salida] = validateSalidas(
-      { versions: [eleccion(3, 't'.repeat(200), 'p'.repeat(900))] },
+      { salidas: [eleccion(3, 't'.repeat(200), 'p'.repeat(900))] },
       EN_DO,
     );
 
@@ -1094,7 +1091,7 @@ describe('el porqué tiene que ser verdad', () => {
 
   it('lo que miente se cambia por lo que dice el dominio, y la salida se queda', () => {
     const [salida] = validateSalidas(
-      { versions: [eleccion(1, 'C - Dm - Em - Fm', 'Cierra en la tónica con un ii.')] },
+      { salidas: [eleccion(1, 'C - Dm - Em - Fm', 'Cierra en la tónica con un ii.')] },
       EN_DO,
     );
     const [primera] = menu(EN_DO);
@@ -1258,7 +1255,7 @@ describe('el rumbo y la inspiración en la petición', () => {
 describe('lo que escribe el dominio de cada idea', () => {
   it('el consejo con acordes, los colores y si cumple', () => {
     const pedida: SalidasRequest = { ...EN_DO, inspiracion: 'mas-triste' };
-    const del = validateSalidas({ versions: [eleccion(1)] }, pedida)[0]!;
+    const del = validateSalidas({ salidas: [eleccion(1)] }, pedida)[0]!;
     expect(del.colores).toEqual(menu(pedida)[0]!.colores);
     expect(del.cumple).toBe(del.colores.includes('oscurece'));
     expect(del.consejo.prueba).not.toMatch(/\b(?:vi|IV|V|I)\b/u);
@@ -1274,7 +1271,7 @@ describe('lo que escribe el dominio de cada idea', () => {
         beats: 4,
       })),
     };
-    const [idea] = validateSalidas({ versions: [eleccion(1)] }, vaiven);
+    const [idea] = validateSalidas({ salidas: [eleccion(1)] }, vaiven);
     expect(idea!.consejo.diagnostico).toBe('Tu idea va y viene entre Dm y G.');
   });
 });
