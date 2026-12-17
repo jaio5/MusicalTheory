@@ -125,10 +125,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   grabaciones ajenas, no tocando con la claqueta; los retrasos de 40 y 520 ms están calibrados con una guitarra sintética; la latencia
   de entrada del micro no se descuenta; y no hay tresillos ni ligaduras
   (`LeadNote`, `Staff` y el reproductor no los tienen).
-- **«Traer punteo» del lienzo sigue sin ataques ni silencios.** Ya trae todas las
-  notas apuntadas (`capturedNotes`, en `state/session-store.ts`) y no las
-  veinticuatro del historial, pero las lee como la sesión las guarda: la misma
-  nota cada cuarto de segundo. La toma de `Tocando` lee cada análisis.
+- **«Traer punteo» de la hoja ya lee cada análisis**, como la toma de `Tocando`
+  (`state/oir-lo-apuntado.ts`): salen los ataques y los silencios. **Sin probar
+  con un micro**, y sigue sin cuenta ni claqueta: el compás uno es el instante en
+  que se pulsa «Apuntar lo que toco».
 - **Quitar el selector de rítmica o punteo: tiene que transcribirse solo.** Decidido
   el 26 de septiembre de 2026 por quien la usa, y **revertirá
   [adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)**, que sigue en pie mientras tanto
