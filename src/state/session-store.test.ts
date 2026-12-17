@@ -10,6 +10,7 @@ import {
 } from '@core/music';
 
 import {
+  CAPTURED_NOTES_LIMIT,
   clasesDeLaMascara,
   NIVEL_QUE_SUENA,
   selectActiveKey,
@@ -95,6 +96,68 @@ describe('store de sesión', () => {
     useSessionStore.getState().actions.setPitch(A4_FREQUENCY);
 
     expect(useSessionStore.getState().actions).toBe(before);
+  });
+});
+
+describe('las notas que se apuntan', () => {
+  /**
+   * «Traer punteo» leía el historial de veinticuatro, y un punteo largo se
+   * quedaba en su final. Lo apuntado se guarda entero, y solo mientras se apunta.
+   */
+  it('se guardan todas, y solo mientras se apunta', () => {
+    const { actions } = useSessionStore.getState();
+    actions.reset();
+    actions.setPitch(440, 0.9, 0);
+    expect(useSessionStore.getState().capturedNotes).toEqual([]);
+
+    actions.startCapture(100);
+    for (let i = 0; i < 40; i += 1) {
+      actions.setPitch(i % 2 === 0 ? 440 : 329.6, 0.9, 200 + i * 300);
+    }
+    actions.stopCapture(20_000);
+    actions.setPitch(261.6, 0.9, 21_000);
+
+    const estado = useSessionStore.getState();
+    expect(estado.capturedNotes).toHaveLength(40);
+    expect(estado.noteHistory).toHaveLength(24);
+    expect(estado.capturedNotes[0]!.at).toBe(200);
+  });
+
+  it('una nota sostenida no entra veinte veces por segundo', () => {
+    const { actions } = useSessionStore.getState();
+    actions.reset();
+    actions.startCapture(0);
+    actions.setPitch(440, 0.9, 10);
+    actions.setPitch(440, 0.9, 60);
+    actions.setPitch(440, 0.9, 110);
+
+    expect(useSessionStore.getState().capturedNotes).toHaveLength(1);
+  });
+
+  it('empezar a apuntar otra vez, o tirar lo apuntado, las vacia', () => {
+    const { actions } = useSessionStore.getState();
+    actions.reset();
+    actions.startCapture(0);
+    actions.setPitch(440, 0.9, 10);
+    actions.startCapture(1000);
+    expect(useSessionStore.getState().capturedNotes).toEqual([]);
+
+    actions.setPitch(440, 0.9, 1010);
+    actions.clearCapture();
+    expect(useSessionStore.getState().capturedNotes).toEqual([]);
+  });
+
+  it('tienen un tope, para que la memoria no crezca sin fin', () => {
+    const { actions } = useSessionStore.getState();
+    actions.reset();
+    actions.startCapture(0);
+    for (let i = 0; i <= CAPTURED_NOTES_LIMIT; i += 1) {
+      actions.setPitch(i % 2 === 0 ? 440 : 329.6, 0.9, 10 + i * 300);
+    }
+
+    const { capturedNotes } = useSessionStore.getState();
+    expect(capturedNotes).toHaveLength(CAPTURED_NOTES_LIMIT);
+    expect(capturedNotes[0]!.at).toBe(310);
   });
 });
 

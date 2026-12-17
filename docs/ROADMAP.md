@@ -125,9 +125,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   grabaciones ajenas, no tocando con la claqueta; los retrasos de 40 y 520 ms están calibrados con una guitarra sintética; la latencia
   de entrada del micro no se descuenta; y no hay tresillos ni ligaduras
   (`LeadNote`, `Staff` y el reproductor no los tienen).
-- **«Traer punteo» del lienzo sigue leyendo el historial de 24 entradas**
-  (`state/session-store.ts`): un punteo largo se queda en sus últimas notas. La
-  toma ya no depende de él, pero esa vía sí.
+- **«Traer punteo» del lienzo sigue sin ataques ni silencios.** Ya trae todas las
+  notas apuntadas (`capturedNotes`, en `state/session-store.ts`) y no las
+  veinticuatro del historial, pero las lee como la sesión las guarda: la misma
+  nota cada cuarto de segundo. La toma de `Tocando` lee cada análisis.
 - **`VersionsPanel` mezcla instantes relativos a la grabación con un `endedAt` de
   `performance.now`.**
 - **Quitar el selector de rítmica o punteo: tiene que transcribirse solo.** Decidido

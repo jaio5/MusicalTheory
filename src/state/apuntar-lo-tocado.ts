@@ -280,14 +280,14 @@ export function apuntarLoTocado({
     : CAPTURA_VACIA;
 
   /**
-   * El punteo se lee del historial de notas, que el motor de tono viene
-   * llenando desde que se abre el micro. Se recorta al tramo apuntado: lo que
-   * sonó antes de darle a apuntar no es parte de esta grabación.
+   * El punteo se lee de las notas que la sesión guardó mientras se apuntaba
+   * (`capturedNotes`), todas: el historial de la pantalla solo lleva las
+   * veinticuatro últimas, y un punteo largo se quedaba en su final.
    */
   //
-  // **Con la toma delante, se lee cada análisis** y no el historial: el historial
-  // guarda veinticuatro notas y no sabe de ataques ni de silencios. Si el motor
-  // no dio análisis —uno que no sabe—, el historial de siempre.
+  // **Con la toma delante, se lee cada análisis** y no esas notas, que no saben
+  // de ataques ni de silencios. Si el motor no dio análisis —uno que no sabe—,
+  // las notas apuntadas.
   const punteo =
     papel !== 'punteo'
       ? PUNTEO_VACIO
@@ -298,7 +298,7 @@ export function apuntarLoTocado({
             startedAt: lectura.empiezaEn,
             endedAt: lectura.acabaEn,
           })
-        : captureMelody(sesion.noteHistory, {
+        : captureMelody(sesion.capturedNotes, {
             tonic,
             bpm,
             startedAt: sesion.captureStartedAt,

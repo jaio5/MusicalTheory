@@ -108,6 +108,13 @@ const NOTE_HISTORY_LIMIT = 24;
 export const NOTE_REPEAT_MS = 250;
 
 /**
+ * Cuántas notas se guardan de lo que se apunta. Entran cuatro por segundo como
+ * mucho (`NOTE_REPEAT_MS`), así que esto son veinticinco minutos de punteo sin
+ * parar: un tope para que la memoria no crezca sin fin, no un límite que se note.
+ */
+export const CAPTURED_NOTES_LIMIT = 6000;
+
+/**
  * Por debajo de este nivel no suena nada: es el mismo suelo con el que el motor
  * de tono deja de buscar nota y con el que la toma mide hasta dónde llegó el
  * último acorde (`apuntar-lo-tocado.ts`).
@@ -240,6 +247,14 @@ export interface SessionState {
   readonly tuningId: TuningId;
   /** Las últimas notas tocadas, de la más antigua a la más reciente. */
   readonly noteHistory: readonly PlayedNote[];
+  /**
+   * Las notas que sonaron **mientras se apuntaba**, todas.
+   *
+   * «Traer punteo» leía `noteHistory`, que guarda veinticuatro: un punteo largo
+   * se quedaba en sus últimas notas. El historial es para ver por dónde va la
+   * frase; lo que se va a escribir en la canción se guarda aparte y entero.
+   */
+  readonly capturedNotes: readonly PlayedNote[];
   /** Grado que el usuario dice estar tocando, o null. */
   readonly currentDegree: DegreeSymbol | null;
   /** La progresión que se está armando, del primero al último. */
@@ -302,6 +317,7 @@ const EMPTY = {
   banda: DEFAULT_PREFERENCES.banda,
   tuningId: DEFAULT_PREFERENCES.tuningId,
   noteHistory: [],
+  capturedNotes: [],
   currentDegree: null,
   path: [],
   heardChord: null,
@@ -409,12 +425,21 @@ export const useSessionStore = create<SessionState>()((set) => ({
         const last = state.noteHistory.at(-1);
         const isNew =
           last === undefined || last.midi !== reading.midi || at - last.at >= NOTE_REPEAT_MS;
+        const nota = { pitchClass: reading.pitchClass, midi: reading.midi, at, clarity };
         const noteHistory = isNew
-          ? [
-              ...state.noteHistory,
-              { pitchClass: reading.pitchClass, midi: reading.midi, at, clarity },
-            ].slice(-NOTE_HISTORY_LIMIT)
+          ? [...state.noteHistory, nota].slice(-NOTE_HISTORY_LIMIT)
           : state.noteHistory;
+        // Lo apuntado se compara con lo apuntado: la nota que ya sonaba al
+        // empezar es la primera de la toma, aunque para el historial sea la misma.
+        const apuntada = state.capturedNotes.at(-1);
+        const seApunta =
+          state.capturing &&
+          (apuntada === undefined ||
+            apuntada.midi !== reading.midi ||
+            at - apuntada.at >= NOTE_REPEAT_MS);
+        const capturedNotes = seApunta
+          ? [...state.capturedNotes, nota].slice(-CAPTURED_NOTES_LIMIT)
+          : state.capturedNotes;
 
         return {
           reading,
@@ -424,6 +449,7 @@ export const useSessionStore = create<SessionState>()((set) => ({
           ...(rms === undefined ? {} : { level: rms }),
           histogram,
           noteHistory,
+          capturedNotes,
           ...(stale ? { keyCandidates: detectKey(histogram, 3), keyComputedAt: at } : {}),
         };
       }),
@@ -528,6 +554,7 @@ export const useSessionStore = create<SessionState>()((set) => ({
         return {
           capturing: true,
           captured: yaSuena === null ? [] : [comoApuntado(yaSuena, at + RETARDO_DEL_ACORDE_MS)],
+          capturedNotes: [],
           primeroYaSonaba: yaSuena !== null,
           captureStartedAt: at,
           captureEndedAt: 0,
@@ -535,7 +562,13 @@ export const useSessionStore = create<SessionState>()((set) => ({
       }),
     stopCapture: (at) => set({ capturing: false, captureEndedAt: at }),
     clearCapture: () =>
-      set({ captured: [], captureStartedAt: 0, captureEndedAt: 0, primeroYaSonaba: false }),
+      set({
+        captured: [],
+        capturedNotes: [],
+        captureStartedAt: 0,
+        captureEndedAt: 0,
+        primeroYaSonaba: false,
+      }),
     replaceCapture: (chords) => set({ captured: [...chords], primeroYaSonaba: false }),
     clearHistory: () =>
       set({
@@ -549,6 +582,7 @@ export const useSessionStore = create<SessionState>()((set) => ({
         ...EMPTY,
         histogram: createPitchHistogram(),
         noteHistory: [],
+        capturedNotes: [],
         path: [],
         heardChord: null,
         lastHeardChord: null,

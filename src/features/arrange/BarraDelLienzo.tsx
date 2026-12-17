@@ -115,7 +115,7 @@ export function BarraDelLienzo({
    * Miraba solo los acordes, y eso dejaba fuera el caso de puntear sin rasguear
    * —que es la mitad de lo que se hace con una guitarra—.
    *
-   * **Y se pide el sí o el no, no las listas.** El historial de notas crece con
+   * **Y se pide el sí o el no, no las listas.** Las notas apuntadas crecen con
    * cada nota que oye el motor: suscrito a la lista, con el micro abierto todo se
    * repintaba veinte veces por segundo sin que cambiara nada de lo que enseña.
    */
@@ -123,10 +123,7 @@ export function BarraDelLienzo({
     (state) =>
       !state.capturing &&
       state.captureEndedAt > 0 &&
-      (state.captured.length > 0 ||
-        state.noteHistory.some(
-          (nota) => nota.at >= state.captureStartedAt && nota.at <= state.captureEndedAt,
-        )),
+      (state.captured.length > 0 || state.capturedNotes.length > 0),
   );
   /** La barra se desplaza de lado en un teléfono: lo enfocado se trae entero. */
   const traerALaVista = useTraerALaVista();
