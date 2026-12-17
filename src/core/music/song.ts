@@ -166,6 +166,14 @@ export interface SongSection {
    */
   readonly especies?: readonly (EspecieDeBloque | null)[];
   /**
+   * La forma con que se coge cada acorde en el mástil, si quien toca la eligió,
+   * en el mismo orden que `degrees`, o nula (adr/0222).
+   *
+   * Opcional y ausente cuando no hay ninguna, como `especies`: casi ninguna
+   * canción las lleva, y la tablatura elige sola la de los demás.
+   */
+  readonly formas?: readonly (FormaFijada | null)[];
+  /**
    * Cuántos compases ocupa cada bloque, en orden.
    *
    * **Es lo único que se perdía de un lienzo al guardarlo.** Un grado es un
@@ -514,6 +522,45 @@ function asCompasesPorBloque(value: unknown, compases: number): number[] {
   return suma === compases ? leidos : [];
 }
 
+/** El último traste que una forma puede nombrar: no hay guitarra con más. */
+const ULTIMO_TRASTE_DE_UNA_FORMA = 24;
+
+/**
+ * La forma de un acorde elegida a mano: el traste de cada cuerda, de la sexta a
+ * la primera y **contado desde el capo**, con nulo en las que no suenan.
+ *
+ * Es lo mismo que dibuja la tablatura. No dice qué acorde es: si el acorde
+ * cambia —otra tonalidad, otro capo— y la forma ya no lo da, la tablatura no le
+ * hace caso y vuelve a elegir sola (`digitarAcordes`).
+ */
+export type FormaFijada = readonly (number | null)[];
+
+/** Seis cuerdas, trastes enteros o nulos, y alguna que suene. */
+export function esFormaFijada(value: unknown): value is FormaFijada {
+  return (
+    Array.isArray(value) &&
+    value.length === 6 &&
+    value.every(
+      (traste) =>
+        traste === null ||
+        (typeof traste === 'number' &&
+          Number.isInteger(traste) &&
+          traste >= 0 &&
+          traste <= ULTIMO_TRASTE_DE_UNA_FORMA),
+    ) &&
+    value.some((traste) => traste !== null)
+  );
+}
+
+/** Las formas guardadas, una por grado. Lo que no sea una forma, ninguna. */
+function asFormas(value: unknown, cuantos: number): (FormaFijada | null)[] {
+  const crudas: unknown[] = Array.isArray(value) ? value : [];
+  return Array.from({ length: cuantos }, (_, indice) => {
+    const cruda = crudas[indice];
+    return esFormaFijada(cruda) ? cruda : null;
+  });
+}
+
 /** Las especies guardadas, una por grado. Lo que no reconozca, ninguna. */
 function asEspecies(value: unknown, cuantos: number): (EspecieDeBloque | null)[] {
   const crudas = Array.isArray(value) ? value : [];
@@ -540,6 +587,7 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
         const lead = asLead(record['lead']);
         const sources = asSources(record['sources'], degrees.length);
         const especies = asEspecies(record['especies'], degrees.length);
+        const formas = asFormas(record['formas'], degrees.length);
         const compasesPorBloque = asCompasesPorBloque(record['compasesPorBloque'], degrees.length);
         const bars = record['bars'];
 
@@ -558,6 +606,7 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
           ...(lead.length > 0 ? { lead } : {}),
           ...(sources.some((source) => source !== 'written') ? { sources } : {}),
           ...(especies.some((especie) => especie !== null) ? { especies } : {}),
+          ...(formas.some((forma) => forma !== null) ? { formas } : {}),
           // Solo si agrupa de verdad: con un bloque por compás no dice nada.
           ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
         };

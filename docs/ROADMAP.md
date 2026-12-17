@@ -361,7 +361,8 @@ Lo que queda, en el orden en que se hace:
 - **La tablatura de las capas.** La hoja ya se lee en tablatura —el punteo, y los
   acordes con su forma más probable— y se rellena durante la toma
   ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)); falta que lo
-  hagan las tomas de las capas. Y la forma de un acorde no se cambia desde la hoja.
+  hagan las tomas de las capas. La forma de un acorde ya se elige desde «Lo elegido»
+  ([adr/0222](./adr/0222-la-forma-de-un-acorde-se-elige-en-la-hoja.md)).
 
 - **Fundir `path` con el arreglo, lo que le queda.** Ya no se ven dos listas de
   lo mismo —«a dónde ir» viene plegada y, abierta, **escribe en la canción**: lo

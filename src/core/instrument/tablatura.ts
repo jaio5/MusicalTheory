@@ -34,7 +34,7 @@ import type { EspecieDeBloque } from '../music/chords';
 import type { KeyMode } from '../music/keys';
 import type { Accidental, PitchClass } from '../music/notes';
 import type { DegreeSymbol } from '../music/progressions';
-import { capoEnSuSitio } from '../music/song';
+import { capoEnSuSitio, type FormaFijada } from '../music/song';
 import { STANDARD_TUNING, type GuitarString } from './guitar';
 import {
   cejillaDe,
@@ -54,6 +54,11 @@ export interface AcordeATocar {
   readonly notes: readonly PitchClass[];
   /** En pulsos; más de cero. */
   readonly pulsos: number;
+  /**
+   * La forma que eligió quien toca, si eligió alguna (adr/0222). Vale mientras
+   * sea una de las candidatas de este acorde; si no, se elige como siempre.
+   */
+  readonly forma?: FormaFijada | null;
 }
 
 /**
@@ -83,13 +88,20 @@ export function acordeDeGrado(
     readonly degree: DegreeSymbol;
     readonly especie?: EspecieDeBloque | null;
     readonly beats: number;
+    readonly forma?: FormaFijada | null;
   },
 ): AcordeATocar {
   const acorde = blockChord(tonic, mode, {
     degree: paso.degree,
     ...(paso.especie ? { especie: paso.especie } : {}),
   });
-  return { cifrado: acorde.symbol, root: acorde.root, notes: acorde.notes, pulsos: paso.beats };
+  return {
+    cifrado: acorde.symbol,
+    root: acorde.root,
+    notes: acorde.notes,
+    pulsos: paso.beats,
+    ...(paso.forma ? { forma: paso.forma } : {}),
+  };
 }
 
 /** Un acorde ya colocado en el tiempo y en el mástil. */
@@ -274,6 +286,17 @@ export function elegirFormas(listas: readonly (readonly Voicing[])[]): number[] 
   return elegidas;
 }
 
+function mismosTrastes(
+  trastes: readonly (number | null)[],
+  forma: FormaFijada | null | undefined,
+): boolean {
+  return (
+    forma != null &&
+    forma.length === trastes.length &&
+    trastes.every((traste, cuerda) => traste === forma[cuerda])
+  );
+}
+
 /**
  * Coloca los acordes en el tiempo y en el mástil.
  *
@@ -287,7 +310,14 @@ export function digitarAcordes(
   const { pulsosPorCompas = 4, afinacion = STANDARD_TUNING, candidatas = CANDIDATAS } = opciones;
   const capo = capoEnSuSitio(opciones.capo);
   const busqueda = { tuning: afinacion, capo, limit: candidatas };
-  const listas = acordes.map((acorde) => formasDe(acorde, busqueda));
+  // Un acorde con la forma elegida a mano entra con esa sola, y los de al lado
+  // se colocan alrededor de ella. Solo si sigue siendo una forma suya: con otro
+  // capo u otra tonalidad los mismos trastes son otro acorde.
+  const listas = acordes.map((acorde) => {
+    const formas = formasDe(acorde, busqueda);
+    const fijada = formas.find((forma) => mismosTrastes(forma.frets, acorde.forma));
+    return fijada === undefined ? formas : [fijada];
+  });
   const elegidas = elegirFormas(listas);
 
   let inicio = 0;
@@ -327,6 +357,7 @@ export interface BloqueADigitar {
   readonly degree: DegreeSymbol;
   readonly especie?: EspecieDeBloque | null;
   readonly beats: number;
+  readonly forma?: FormaFijada | null;
 }
 
 /** Un bloque digitado: el acorde colocado, con el bloque del que sale. */
@@ -355,6 +386,23 @@ export function digitarLosBloques(
     opciones,
   );
   return tablatura.acordes.map((acorde, indice) => ({ ...acorde, blockId: bloques[indice]!.id }));
+}
+
+/**
+ * Las formas entre las que se puede elegir la de un bloque: las mismas que
+ * entran en la búsqueda de `digitarLosBloques`, la mejor primero (adr/0222).
+ */
+export function formasParaElegir(
+  bloque: BloqueADigitar,
+  tonic: PitchClass,
+  mode: KeyMode,
+  opciones: Pick<OpcionesDeTablatura, 'afinacion' | 'candidatas' | 'capo'> = {},
+): Voicing[] {
+  return formasDe(acordeDeGrado(tonic, mode, bloque), {
+    tuning: opciones.afinacion ?? STANDARD_TUNING,
+    capo: capoEnSuSitio(opciones.capo),
+    limit: opciones.candidatas ?? CANDIDATAS,
+  });
 }
 
 /** La digitación en texto, x32010, o «sin forma» si no cabe en una mano. */

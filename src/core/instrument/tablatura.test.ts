@@ -14,6 +14,7 @@ import {
   digitarAcordes,
   digitarLosBloques,
   elegirFormas,
+  formasParaElegir,
   posicionDeLaMano,
   trastesEnTexto,
   type AcordeATocar,
@@ -322,5 +323,89 @@ describe('digitar los bloques de una parte', () => {
 
   it('sin bloques, nada', () => {
     expect(digitarLosBloques([], pitchClassFromName('C'), 'major')).toEqual([]);
+  });
+});
+
+/** La forma de un acorde elegida a mano (adr/0222). */
+describe('la forma que elige quien toca', () => {
+  const DO = pitchClassFromName('C');
+  const BLOQUES = [
+    { id: 'a', degree: 'I', beats: 4 },
+    { id: 'b', degree: 'IV', beats: 4 },
+    { id: 'c', degree: 'V', beats: 4 },
+  ] as const;
+
+  it('se elige entre las mismas que mira la búsqueda, la mejor primero', () => {
+    const formas = formasParaElegir(BLOQUES[0], DO, 'major');
+
+    expect(formas.length).toBeGreaterThan(1);
+    expect(formas.length).toBeLessThanOrEqual(6);
+    expect(trastesEnTexto(formas[0]!.frets)).toBe('x32010');
+    expect(formasParaElegir(BLOQUES[0], DO, 'major', { candidatas: 2 })).toHaveLength(2);
+  });
+
+  it('la que se fija es la que sale en la hoja', () => {
+    const [, otra] = formasParaElegir(BLOQUES[0], DO, 'major');
+    const [suelto] = digitarLosBloques(BLOQUES, DO, 'major');
+    expect(suelto!.trastes).not.toEqual(otra!.frets);
+
+    const [fijado] = digitarLosBloques(
+      [{ ...BLOQUES[0], forma: otra!.frets }, ...BLOQUES.slice(1)],
+      DO,
+      'major',
+    );
+
+    expect(fijado!.trastes).toEqual(otra!.frets);
+    expect(fijado!.forma).toBe(otra!.name);
+  });
+
+  it('los de al lado se colocan alrededor de la fijada', () => {
+    // El Fa arriba del mástil: el Do y el Sol dejan de ir al aire para no saltar.
+    const arriba = formasParaElegir(BLOQUES[1], DO, 'major', { candidatas: 6 }).reduce(
+      (una, otra) => (posicionDeLaMano(otra) > posicionDeLaMano(una) ? otra : una),
+    );
+    expect(posicionDeLaMano(arriba)).toBeGreaterThan(4);
+
+    const sueltos = digitarLosBloques(BLOQUES, DO, 'major');
+    const fijados = digitarLosBloques(
+      [BLOQUES[0], { ...BLOQUES[1], forma: arriba.frets }, BLOQUES[2]],
+      DO,
+      'major',
+    );
+
+    expect(fijados[1]!.trastes).toEqual(arriba.frets);
+    expect(fijados[0]!.posicion + fijados[2]!.posicion).toBeGreaterThan(
+      sueltos[0]!.posicion + sueltos[2]!.posicion,
+    );
+  });
+
+  it('una que ya no da el acorde no cuenta: se elige como siempre', () => {
+    const [suelto] = digitarLosBloques(BLOQUES, DO, 'major');
+    // La forma de Sol, fijada en un bloque que es Do; y una con menos cuerdas.
+    for (const forma of [[3, 2, 0, 0, 0, 3], [3, 2, 0], null]) {
+      const [fijado] = digitarLosBloques(
+        [{ ...BLOQUES[0], forma }, ...BLOQUES.slice(1)],
+        DO,
+        'major',
+      );
+      expect(fijado!.trastes).toEqual(suelto!.trastes);
+    }
+  });
+
+  it('con otro capo la misma forma es otro acorde, y deja de contar', () => {
+    const [, otra] = formasParaElegir(BLOQUES[0], DO, 'major');
+    const bloque = { ...BLOQUES[0], forma: otra!.frets };
+
+    const [sinFijar] = digitarLosBloques([BLOQUES[0]], DO, 'major', { capo: 3 });
+    const [conCapo] = digitarLosBloques([bloque], DO, 'major', { capo: 3 });
+
+    expect(conCapo!.trastes).toEqual(sinFijar!.trastes);
+  });
+
+  it('con capo se elige entre las formas contadas desde él, y sin mástil no hay ninguna', () => {
+    expect(trastesEnTexto(formasParaElegir(BLOQUES[0], DO, 'major', { capo: 3 })[0]!.frets)).toBe(
+      'x02220',
+    );
+    expect(formasParaElegir(BLOQUES[1], DO, 'major', { capo: 9 })).toEqual([]);
   });
 });
