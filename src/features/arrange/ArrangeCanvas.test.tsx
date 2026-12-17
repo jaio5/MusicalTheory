@@ -1577,7 +1577,7 @@ describe('El aviso de lo que acaba de pasar', () => {
   it('se puede cerrar', async () => {
     conTonalidad();
     useSessionStore.setState({
-      noteHistory: [{ pitchClass: C, midi: 60, at: 0, clarity: 0.9 }],
+      capturedNotes: [{ pitchClass: C, midi: 60, at: 0, clarity: 0.9 }],
       captureStartedAt: 0,
       captureEndedAt: 1000,
     });
@@ -2327,7 +2327,7 @@ describe('Traer lo grabado cuando no habia nada legible', () => {
     // Una nota suelta en el tramo, pero de cien milisegundos: a 120 bpm eso es
     // un quinto de pulso, y el punteo no escribe nada por debajo de un cuarto.
     useSessionStore.setState({
-      noteHistory: [{ pitchClass: C, midi: 60, at: 900, clarity: 0.9 }],
+      capturedNotes: [{ pitchClass: C, midi: 60, at: 900, clarity: 0.9 }],
     });
     render(<ArrangeCanvas />);
 

@@ -277,7 +277,10 @@ vuelve a la mitad de su golpe inicial —un clic o un hueco del sonido no llegan
 
 **El punteo se transcribe de cada análisis** (`transcribirPunteo`, en
 `core/music/melody.ts`), no del historial de la sesión, que guarda veinticuatro
-entradas y apunta la misma nota cada cuarto de segundo. Con cada análisis hay
+entradas y apunta la misma nota cada cuarto de segundo. «Traer punteo», en la
+hoja, no tiene la toma delante: lee las notas que la sesión guardó mientras se
+apuntaba (`capturedNotes`), todas y no las veinticuatro del historial, con esa
+misma regla del cuarto de segundo. Con cada análisis hay
 ataques —la misma altura que vuelve a sonar fuerte es otra nota—, finales —una
 nota acaba cuando deja de oírse, y si se apagó sola, se dejó sonar hasta la
 siguiente—, silencios, y fuera las fantasmas: un análisis suelto con otra altura

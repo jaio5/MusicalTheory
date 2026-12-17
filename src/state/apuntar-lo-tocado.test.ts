@@ -162,7 +162,7 @@ describe('el papel de la toma', () => {
         { root: pitchClassFromName('C'), notes: [0, 4, 7], at: 0 },
         { root: pitchClassFromName('G'), notes: [7, 11, 2], at: 2000 },
       ],
-      noteHistory: [
+      capturedNotes: [
         { pitchClass: pitchClassFromName('C'), midi: 60, at: 0, clarity: 0.99 },
         { pitchClass: pitchClassFromName('E'), midi: 64, at: 500, clarity: 0.99 },
       ],
@@ -426,9 +426,32 @@ describe('lo que trae la toma', () => {
     expect(lleno.aviso).toMatch(/todas las partes que caben/);
   });
 
-  it('un motor sin analisis deja el historial de siempre', () => {
+  it('un punteo largo se trae entero, no sus ultimas veinticuatro notas', () => {
+    const acciones = useSessionStore.getState().actions;
+    acciones.startCapture(0);
+    // Cuarenta negras a 120: Do y Mi alternados, una cada medio segundo.
+    for (let i = 0; i < 40; i += 1) {
+      acciones.setPitch(i % 2 === 0 ? 261.63 : 329.63, 0.99, i * 500);
+    }
+    acciones.stopCapture(20_000);
+
+    const { partId } = apuntarLoTocado({
+      tonic: pitchClassFromName('C'),
+      mode: 'major',
+      bpm: 120,
+      beatsPerBar: 4,
+      papel: 'punteo',
+    });
+
+    const parte = useArrangementStore
+      .getState()
+      .arrangement.parts.find((una) => una.id === partId)!;
+    expect(parte.notes).toHaveLength(40);
+  });
+
+  it('un motor sin analisis deja las notas apuntadas', () => {
     useSessionStore.setState({
-      noteHistory: [{ pitchClass: pitchClassFromName('C'), midi: 60, at: 0, clarity: 0.99 }],
+      capturedNotes: [{ pitchClass: pitchClassFromName('C'), midi: 60, at: 0, clarity: 0.99 }],
       captureStartedAt: 0,
       captureEndedAt: 2000,
     });
