@@ -27,8 +27,9 @@ const PISTAS: ReadonlyArray<{ id: keyof PistasDeLaBanda; nombre: string }> = [
  * Las pistas se apagan sueltas; sin acompañamiento queda la batería y el bajo,
  * que es lo que se quiere para tocar uno mismo la guitarra encima.
  *
- * Lo que se cambia **se oye al volver a escuchar**, no a mitad: la canción se
- * programa entera al pulsar (`use-arrangement-player.ts`).
+ * **Las pistas se oyen al momento**, también a mitad de canción: se programan
+ * las tres y el interruptor mueve su volumen (adr/0227). Encender la banda o
+ * cambiar de estilo se oye al volver a escuchar, porque cambia lo programado.
  */
 export function MandoDeLaBanda() {
   const banda = useSessionStore((state) => state.banda);
@@ -109,7 +110,8 @@ export function MandoDeLaBanda() {
             ))}
           </div>
           <p className="text-text-muted">
-            Sin acompañamiento, la guitarra la pones tú. Los cambios se oyen al volver a escuchar.
+            Sin acompañamiento, la guitarra la pones tú. Las pistas se oyen al momento; el estilo,
+            al volver a escuchar.
           </p>
         </div>
       </div>

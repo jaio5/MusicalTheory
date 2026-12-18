@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { writtenBlock, type Arrangement, type ScheduledStep } from '@core/music';
-import type { ProgressionPlayer } from '@audio/progression-player';
+import type { NivelesDeLaMezcla, ProgressionPlayer } from '@audio/progression-player';
 
 import { useSessionStore } from '@state/session-store';
 
-import { useArrangementPlayer } from './use-arrangement-player';
+import { mezclaDe, useArrangementPlayer } from './use-arrangement-player';
 
 /**
  * Oír el montaje, y saber por qué bloque va.
@@ -21,6 +21,11 @@ class ReproductorFalso implements ProgressionPlayer {
   pasos: readonly ScheduledStep[] = [];
   avisar: ((index: number | null) => void) | undefined;
   parado = 0;
+  mezclas: NivelesDeLaMezcla[] = [];
+
+  mezclar(niveles: NivelesDeLaMezcla) {
+    this.mezclas.push(niveles);
+  }
 
   async play(steps: readonly ScheduledStep[], onStep?: (index: number | null) => void) {
     this.pasos = steps;
@@ -320,5 +325,90 @@ describe('con la banda', () => {
     act(() => player.avisar?.(delSegundo));
 
     expect(vista.result.current.cabezal.valor).toBe('b');
+  });
+
+  it('programa las tres pistas aunque alguna esté apagada, y la calla con la mezcla', () => {
+    useSessionStore.setState({
+      banda: { encendida: true, pistas: { bateria: true, bajo: false, acompanamiento: true } },
+    });
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+
+    expect(player.pasos.some((paso) => paso.instrumento === 'bajo')).toBe(true);
+    expect(player.mezclas.at(-1)).toEqual({ acordes: 1, bajo: 0, bateria: 1 });
+  });
+
+  it('mover una pista mientras suena se oye al momento, sin volver a programar', () => {
+    useSessionStore.setState({
+      banda: { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+    const { player, vista } = montar();
+    act(() => vista.result.current.toggle(null));
+    const programado = player.pasos;
+
+    act(() =>
+      useSessionStore.setState({
+        banda: { encendida: true, pistas: { bateria: false, bajo: true, acompanamiento: true } },
+      }),
+    );
+
+    expect(player.mezclas.at(-1)).toEqual({ acordes: 1, bajo: 1, bateria: 0 });
+    expect(player.pasos).toBe(programado);
+    expect(player.parado).toBe(0);
+  });
+
+  it('parada, mover una pista no toca el reproductor', () => {
+    const { player } = montar();
+
+    act(() =>
+      useSessionStore.setState({
+        banda: { encendida: true, pistas: { bateria: false, bajo: true, acompanamiento: true } },
+      }),
+    );
+
+    expect(player.mezclas).toEqual([]);
+  });
+
+  it('un reproductor que no mezcla suena igual', () => {
+    useSessionStore.setState({
+      banda: { encendida: true, pistas: { bateria: true, bajo: true, acompanamiento: true } },
+    });
+    const sinMezcla = { play: vi.fn(async () => undefined), stop: vi.fn(), dispose: vi.fn() };
+    const vista = renderHook(() =>
+      useArrangementPlayer(MONTAJE, 0, 'major', 100, true, () => sinMezcla as never),
+    );
+
+    act(() => vista.result.current.toggle(null));
+
+    expect(sinMezcla.play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('cuánto suena cada instrumento', () => {
+  const pistas = { bateria: true, bajo: false, acompanamiento: false };
+
+  it('sin banda programada, todo suena', () => {
+    expect(mezclaDe({ encendida: true, pistas }, false)).toEqual({
+      acordes: 1,
+      bajo: 1,
+      bateria: 1,
+    });
+  });
+
+  it('con ella, cada pista sigue a su interruptor', () => {
+    expect(mezclaDe({ encendida: true, pistas }, true)).toEqual({
+      acordes: 0,
+      bajo: 0,
+      bateria: 1,
+    });
+  });
+
+  it('apagarla a mitad calla la batería y el bajo, y deja el acompañamiento', () => {
+    expect(mezclaDe({ encendida: false, pistas }, true)).toEqual({
+      acordes: 1,
+      bajo: 0,
+      bateria: 0,
+    });
   });
 });
