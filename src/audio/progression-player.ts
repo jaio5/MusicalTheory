@@ -17,7 +17,7 @@
  * convierten en sonido, que es lo que no se puede probar sin oírlo.
  */
 
-import { GOLPES, midiToFrequency, type ScheduledStep } from '@core/music';
+import { GOLPES, midiToFrequency, type Instrumento, type ScheduledStep } from '@core/music';
 
 import { cerrarContexto, contextoDespierto, pararOscilador } from './audio-context';
 
@@ -29,9 +29,22 @@ export interface ProgressionPlayer {
    * y recibe nulo al terminar.
    */
   play(steps: readonly ScheduledStep[], onStep?: (index: number | null) => void): Promise<void>;
+  /**
+   * El volumen de cada instrumento, de 0 a 1; el que no se nombra se queda como
+   * estaba. **Se oye al momento**, también sobre lo que ya está programado: es lo
+   * que deja apagar el bajo a mitad de canción (adr/0227). Quien no lo tenga
+   * suena todo a su volumen.
+   */
+  mezclar?(niveles: NivelesDeLaMezcla): void;
   stop(): void;
   dispose(): Promise<void>;
 }
+
+/** Cuánto suena cada instrumento, de 0 a 1. */
+export type NivelesDeLaMezcla = Readonly<Partial<Record<Instrumento, number>>>;
+
+/** Lo que tarda una pista en subir o bajar al mezclar: sin rampa, chasca. */
+const MEZCLA_S = 0.03;
 
 /** Cuánto tarda cada nota en llegar a su volumen y en apagarse. */
 const ATTACK_S = 0.01;
@@ -113,6 +126,39 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
    * Se suelta con el contexto en `dispose`, que es el único sitio donde cambia.
    */
   #ruido: AudioBuffer | null = null;
+  /**
+   * Una salida por instrumento, entre sus sonidos y el altavoz: todo lo de un
+   * instrumento pasa por la suya, y moverla mueve también lo ya programado. Son
+   * del contexto, y se sueltan con él.
+   */
+  #salidas = new Map<Instrumento, GainNode>();
+  #niveles: Partial<Record<Instrumento, number>> = {};
+
+  mezclar(niveles: NivelesDeLaMezcla): void {
+    this.#niveles = { ...this.#niveles, ...niveles };
+    const context = this.#context;
+    if (context === null) {
+      return;
+    }
+    for (const [instrumento, salida] of this.#salidas) {
+      const nivel = this.#niveles[instrumento] ?? 1;
+      const ahora = context.currentTime;
+      salida.gain.setValueAtTime(salida.gain.value, ahora);
+      salida.gain.linearRampToValueAtTime(nivel, ahora + MEZCLA_S);
+    }
+  }
+
+  /** La salida de un instrumento, hecha la primera vez que suena. */
+  #salidaDe(context: AudioContext, instrumento: Instrumento): GainNode {
+    let salida = this.#salidas.get(instrumento);
+    if (salida === undefined) {
+      salida = context.createGain();
+      salida.gain.value = this.#niveles[instrumento] ?? 1;
+      salida.connect(context.destination);
+      this.#salidas.set(instrumento, salida);
+    }
+    return salida;
+  }
 
   async play(
     steps: readonly ScheduledStep[],
@@ -127,6 +173,10 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     // Se crea en el primer uso, que siempre viene de una pulsación: creado
     // antes, la política de autoreproducción lo deja suspendido.
     const context = await contextoDespierto(this.#context);
+    if (context !== this.#context) {
+      // Las salidas eran del contexto anterior.
+      this.#salidas.clear();
+    }
     this.#context = context;
 
     const empieza = context.currentTime;
@@ -144,7 +194,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
           this.#bajo(context, midi, desde, dura);
         }
       } else {
-        this.#acorde(context, step.midis, desde, dura);
+        this.#acorde(context, step.midis, desde, dura, step.instrumento ?? 'acordes');
       }
 
       // El aviso a la pantalla sí va con temporizador: si llega un fotograma
@@ -168,7 +218,13 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
   }
 
   /** Las notas de un acorde o del punteo: un triángulo con su envolvente. */
-  #acorde(context: AudioContext, midis: readonly number[], desde: number, dura: number): void {
+  #acorde(
+    context: AudioContext,
+    midis: readonly number[],
+    desde: number,
+    dura: number,
+    instrumento: Instrumento,
+  ): void {
     // Un poco menos de lo que dura el compás: sin ese hueco, el final de un
     // acorde y el principio del siguiente se solapan y suena a barrido.
     const suena = Math.max(ATTACK_S + RELEASE_S, dura * 0.92);
@@ -185,7 +241,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       gain.gain.setValueAtTime(porNota, desde + suena - RELEASE_S);
       gain.gain.linearRampToValueAtTime(0, desde + suena);
 
-      oscillator.connect(gain).connect(context.destination);
+      oscillator.connect(gain).connect(this.#salidaDe(context, instrumento));
       oscillator.start(desde);
       oscillator.stop(desde + suena);
       this.#oscillators.push(oscillator);
@@ -210,7 +266,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     gain.gain.setValueAtTime(BASS_GAIN, desde + suena - RELEASE_S);
     gain.gain.linearRampToValueAtTime(0, desde + suena);
 
-    oscillator.connect(filtro).connect(gain).connect(context.destination);
+    oscillator.connect(filtro).connect(gain).connect(this.#salidaDe(context, 'bajo'));
     oscillator.start(desde);
     oscillator.stop(desde + suena);
     this.#oscillators.push(oscillator);
@@ -234,7 +290,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       gain.gain.setValueAtTime(parche.cuerpo.volumen * fuerza, desde);
       gain.gain.exponentialRampToValueAtTime(CASI_CERO, hasta);
 
-      oscillator.connect(gain).connect(context.destination);
+      oscillator.connect(gain).connect(this.#salidaDe(context, 'bateria'));
       oscillator.start(desde);
       oscillator.stop(hasta);
       this.#oscillators.push(oscillator);
@@ -252,7 +308,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       gain.gain.setValueAtTime(parche.ruido.volumen * fuerza, desde);
       gain.gain.exponentialRampToValueAtTime(CASI_CERO, hasta);
 
-      fuente.connect(filtro).connect(gain).connect(context.destination);
+      fuente.connect(filtro).connect(gain).connect(this.#salidaDe(context, 'bateria'));
       fuente.start(desde);
       fuente.stop(hasta);
       this.#oscillators.push(fuente);
@@ -292,6 +348,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     const context = this.#context;
     this.#context = null;
     this.#ruido = null;
+    this.#salidas.clear();
     await cerrarContexto(context);
   }
 }

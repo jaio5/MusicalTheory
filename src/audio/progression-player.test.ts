@@ -311,3 +311,58 @@ describe('la banda', () => {
     expect(contexto.buffers).toBe(1);
   });
 });
+
+describe('la mezcla', () => {
+  const BANDA: ScheduledStep[] = [
+    { index: 0, startMs: 0, durationMs: 1000, midis: [60, 64, 67], instrumento: 'acordes' },
+    { index: 1, startMs: 0, durationMs: 1000, midis: [36], instrumento: 'bajo' },
+    { index: 2, startMs: 0, durationMs: 100, midis: [36, 42], instrumento: 'bateria' },
+    { index: 3, startMs: 0, durationMs: 500, midis: [72], instrumento: 'punteo' },
+  ];
+  /** Las salidas de instrumento: las únicas ganancias enchufadas al altavoz. */
+  const salidas = () => contexto.salidas.filter((uno) => uno.destino === contexto.destination);
+
+  it('cada instrumento sale por su salida, una sola, y a su volumen', async () => {
+    await new WebAudioProgressionPlayer().play(BANDA);
+
+    expect(salidas()).toHaveLength(4);
+    expect(salidas().every((uno) => uno.gain.value === 1)).toBe(true);
+  });
+
+  it('lo mezclado antes de sonar vale al empezar', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.mezclar({ bajo: 0 });
+    await reproductor.play(BANDA);
+
+    // Acordes, bajo, batería y punteo, en el orden en que suenan.
+    expect(salidas().map((uno) => uno.gain.value)).toEqual([1, 0, 1, 1]);
+  });
+
+  it('mezclar mientras suena mueve la salida con una rampa corta, sin reprogramar', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    await reproductor.play(BANDA);
+    const sonidos = contexto.osciladores.length;
+    contexto.currentTime = 2;
+
+    reproductor.mezclar({ bateria: 0 });
+
+    expect(contexto.osciladores).toHaveLength(sonidos);
+    const [acordes, , bateria] = salidas();
+    expect(bateria!.gain.cambios.at(-1)).toEqual({ clase: 'rampa', valor: 0, cuando: 2.03 });
+    // Lo que no se nombra se queda en lo suyo.
+    expect(acordes!.gain.cambios.at(-1)).toMatchObject({ clase: 'rampa', valor: 1 });
+  });
+
+  it('las salidas se rehacen con otro contexto, y recuerdan la mezcla', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.mezclar({ acordes: 0 });
+    await reproductor.play(BANDA);
+    await reproductor.dispose();
+    const otro = ponerAudioFalso();
+    await reproductor.play(BANDA);
+
+    const nuevas = otro.salidas.filter((uno) => uno.destino === otro.destination);
+    expect(nuevas).toHaveLength(4);
+    expect(nuevas[0]!.gain.value).toBe(0);
+  });
+});

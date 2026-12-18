@@ -107,8 +107,11 @@ export class OsciladorFalso {
 
 export class GananciaFalsa {
   readonly gain = new ParametroFalso();
+  /** A qué está enchufada: el altavoz, en las salidas de instrumento. */
+  destino: unknown = null;
 
   connect<T>(destino: T): T {
+    this.destino = destino;
     return destino;
   }
 }

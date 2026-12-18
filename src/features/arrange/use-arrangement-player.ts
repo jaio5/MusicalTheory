@@ -1,20 +1,22 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useProgressionPlayer } from '@state/use-progression-player';
 import { useSessionStore } from '@state/session-store';
+import type { BandaGuardada } from '@state/workspace';
 
 import {
   clampBpm,
   loQueSuena,
   msPerBeat,
   scheduleEvents,
+  TODAS_LAS_PISTAS,
   tramosDe,
   type Arrangement,
   type KeyMode,
   type PitchClass,
 } from '@core/music';
-import type { ProgressionPlayer } from '@audio/progression-player';
+import type { NivelesDeLaMezcla, ProgressionPlayer } from '@audio/progression-player';
 
 import { crearCabezal, crearReloj, type Cabezal, type Reloj } from './cabezal';
 
@@ -33,8 +35,10 @@ import { crearCabezal, crearReloj, type Cabezal, type Reloj } from './cabezal';
  * de apagarse, que es lo que haría parpadear el cabezal en cada corchea.
  *
  * Y la banda (adr/0170): si está encendida, suena debajo con el estilo de la
- * canción. Se lee al pulsar y no se sigue mientras suena: encender una pista a
- * mitad se oye en la vuelta siguiente, que es como responde un aparato.
+ * canción. **Se programan sus tres pistas, también las apagadas**, y lo que las
+ * apaga es el volumen de su salida: así encender o apagar una a mitad se oye al
+ * momento (adr/0227). Encender la banda entera o cambiar de estilo sí pide volver
+ * a escuchar: lo programado es otra cosa.
  *
  * El `AudioContext` se crea al primer play y no antes: un contexto abierto sin
  * pulsar nada lo bloquea el navegador, y además gasta batería en una pantalla
@@ -56,6 +60,30 @@ export interface ArrangementPlayback {
   stop(): void;
 }
 
+const TODO_SUENA: NivelesDeLaMezcla = { acordes: 1, bajo: 1, bateria: 1 };
+
+/**
+ * Cuánto suena cada instrumento de lo que hay programado.
+ *
+ * Sin banda programada no hay nada que apagar: los acordes son los de la canción.
+ * Con ella, cada pista sigue a su interruptor; y si la banda se apaga a mitad, se
+ * callan la batería y el bajo y el acompañamiento sigue, que es lo que queda de
+ * la canción hasta volver a escuchar.
+ */
+export function mezclaDe(banda: BandaGuardada, conBanda: boolean): NivelesDeLaMezcla {
+  if (!conBanda) {
+    return TODO_SUENA;
+  }
+  if (!banda.encendida) {
+    return { acordes: 1, bajo: 0, bateria: 0 };
+  }
+  return {
+    acordes: banda.pistas.acompanamiento ? 1 : 0,
+    bajo: banda.pistas.bajo ? 1 : 0,
+    bateria: banda.pistas.bateria ? 1 : 0,
+  };
+}
+
 export function useArrangementPlayer(
   arrangement: Arrangement,
   tonic: PitchClass | null,
@@ -74,6 +102,15 @@ export function useArrangementPlayer(
   const banda = useSessionStore((state) => state.banda);
   const estilo = useSessionStore((state) => state.styleId);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
+  /** Si lo que suena se programó con la banda: decide qué mueve cada interruptor. */
+  const conBanda = useRef(false);
+
+  // Mover un interruptor de la banda mientras suena se oye al momento.
+  useEffect(() => {
+    if (playing) {
+      pedir().mezclar?.(mezclaDe(banda, conBanda.current));
+    }
+  }, [banda, pedir, playing]);
 
   const stop = useCallback(() => {
     parar();
@@ -101,7 +138,7 @@ export function useArrangementPlayer(
         arrangement,
         tonic,
         mode,
-        banda.encendida ? { estilo, beatsPerBar, pistas: banda.pistas } : null,
+        banda.encendida ? { estilo, beatsPerBar, pistas: TODAS_LAS_PISTAS } : null,
         partId,
         withMelody,
       );
@@ -110,6 +147,8 @@ export function useArrangementPlayer(
       }
 
       const player = pedir();
+      conBanda.current = banda.encendida;
+      player.mezclar?.(mezclaDe(banda, banda.encendida));
 
       setPlaying(true);
       setPlayingPartId(partId);
