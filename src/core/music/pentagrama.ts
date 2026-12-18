@@ -21,9 +21,11 @@ import { LETTERS, type Letter, type SpelledNote } from './spelling';
  * Las claves que se leen: sol en segunda, fa en cuarta y las dos de do que pide
  * el Elemental de 3.º y 4.º y la prueba de acceso al Profesional, en tercera
  * (`do3`, la de la viola) y en cuarta (`do4`, la del violonchelo agudo y el
- * fagot). Las dos de do ponen el Do central, C4, en su línea.
+ * fagot). Y las tres que completan las siete, que se leen en 2.º del Profesional:
+ * do en primera (`do1`), do en segunda (`do2`) y fa en tercera (`fa3`). Las de do
+ * ponen el Do central, C4, en su línea; las de fa, el Fa de debajo, F3.
  */
-export type Clave = 'sol' | 'fa' | 'do3' | 'do4';
+export type Clave = 'sol' | 'fa' | 'do3' | 'do4' | 'do1' | 'do2' | 'fa3';
 
 /** Cómo se dice cada clave, para el lector de pantalla y los enunciados. */
 export const NOMBRE_DE_LA_CLAVE: Readonly<Record<Clave, string>> = {
@@ -31,6 +33,9 @@ export const NOMBRE_DE_LA_CLAVE: Readonly<Record<Clave, string>> = {
   fa: 'clave de fa',
   do3: 'clave de do en tercera',
   do4: 'clave de do en cuarta',
+  do1: 'clave de do en primera',
+  do2: 'clave de do en segunda',
+  fa3: 'clave de fa en tercera',
 };
 
 /** La línea en la que se planta cada clave, contando como `pasoEnElPentagrama`. */
@@ -39,6 +44,9 @@ export const LINEA_DE_LA_CLAVE: Readonly<Record<Clave, number>> = {
   fa: 6,
   do3: 4,
   do4: 6,
+  do1: 0,
+  do2: 2,
+  fa3: 4,
 };
 
 /**
@@ -72,6 +80,11 @@ const PRIMERA_LINEA: Readonly<Record<Clave, number>> = {
   fa: 2 * 7 + LETTERS.indexOf('G'),
   do3: 3 * 7 + LETTERS.indexOf('F'),
   do4: 3 * 7 + LETTERS.indexOf('D'),
+  // Do en primera: la primera línea es el propio C4. En segunda, A3. Y la de fa
+  // en tercera pone F3 en la tercera línea: la primera es B2.
+  do1: 4 * 7 + LETTERS.indexOf('C'),
+  do2: 3 * 7 + LETTERS.indexOf('A'),
+  fa3: 2 * 7 + LETTERS.indexOf('B'),
 };
 
 /**
@@ -195,8 +208,19 @@ export function pasoDeLaArmadura(
   if (sostenidosDo4) {
     return paso;
   }
-  const desplazamiento: Readonly<Record<Clave, number>> = { sol: 0, fa: -2, do3: -1, do4: 1 };
-  return paso + desplazamiento[clave];
+  // Las tres del Profesional se leen sin armadura: dónde cae cada alteración en
+  // ellas no está escrito aquí, y antes que inventarlo, no se dibuja.
+  const desplazamiento: Readonly<Partial<Record<Clave, number>>> = {
+    sol: 0,
+    fa: -2,
+    do3: -1,
+    do4: 1,
+  };
+  const mueve = desplazamiento[clave];
+  if (mueve === undefined) {
+    throw new RangeError(`La ${NOMBRE_DE_LA_CLAVE[clave]} no lleva armadura aquí.`);
+  }
+  return paso + mueve;
 }
 
 const LUGARES = [

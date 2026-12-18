@@ -185,6 +185,27 @@ describe('las claves de do', () => {
     expect(pasoEnElPentagrama(nota('D', 4), 'do3')).toBe(5);
   });
 
+  it('do en primera y en segunda ponen el Do central en su línea, y fa en tercera, el Fa', () => {
+    expect(pasoEnElPentagrama(nota('C', 4), 'do1')).toBe(0);
+    expect(pasoEnElPentagrama(nota('C', 4), 'do2')).toBe(2);
+    expect(pasoEnElPentagrama(nota('A', 3), 'do2')).toBe(0);
+    expect(pasoEnElPentagrama(nota('F', 3), 'fa3')).toBe(4);
+    expect(pasoEnElPentagrama(nota('B', 2), 'fa3')).toBe(0);
+    for (const clave of ['do1', 'do2'] as const) {
+      expect(notaDelPaso(LINEA_DE_LA_CLAVE[clave], clave)).toEqual(nota('C', 4));
+    }
+    expect(notaDelPaso(LINEA_DE_LA_CLAVE.fa3, 'fa3')).toEqual(nota('F', 3));
+    expect(describirPentagrama({ clave: 'fa3', notas: [] })).toBe(
+      'Pentagrama en clave de fa en tercera.',
+    );
+  });
+
+  it('las tres claves del Profesional no llevan armadura: no se inventa dónde cae', () => {
+    for (const clave of ['do1', 'do2', 'fa3'] as const) {
+      expect(() => pasoDeLaArmadura('F', 'sharp', clave)).toThrow(RangeError);
+    }
+  });
+
   it('en do en cuarta el Do central está en la cuarta línea, y la primera es D3', () => {
     expect(pasoEnElPentagrama(nota('C', 4), 'do4')).toBe(6);
     expect(pasoEnElPentagrama(nota('D', 3), 'do4')).toBe(0);

@@ -31,7 +31,15 @@ const ESCALA_CLAVE = (2 * PASO) / ESPACIO_CLAVE;
   ensanchan hacia la izquierda: la de sol 24 unidades (14,6 px a esta escala), la
   de fa 15,4 (9,2 px) y las de do nueve píxeles hasta su barra gruesa.
 */
-const X_CLAVE: Readonly<Record<Clave, number>> = { sol: 19, fa: 14, do3: 16, do4: 16 };
+const X_CLAVE: Readonly<Record<Clave, number>> = {
+  sol: 19,
+  fa: 14,
+  do3: 16,
+  do4: 16,
+  do1: 16,
+  do2: 16,
+  fa3: 14,
+};
 
 const MARGEN = 4;
 const CLAVE_HASTA = 44;
@@ -289,10 +297,10 @@ export function Pentagrama({
           <path d={CLAVE_DE_SOL} />
           <circle cx={BOLITA.x} cy={BOLITA.y} r={BOLITA.r} />
         </g>
-      ) : clave === 'fa' ? (
+      ) : clave === 'fa' || clave === 'fa3' ? (
         <g
-          data-clave="fa"
-          transform={`translate(${X_CLAVE.fa} ${y(LINEA_DE_LA_CLAVE.fa)}) scale(${ESCALA_CLAVE})`}
+          data-clave={clave}
+          transform={`translate(${X_CLAVE[clave]} ${y(LINEA_DE_LA_CLAVE[clave])}) scale(${ESCALA_CLAVE})`}
           fill="currentColor"
           fillOpacity={0.85}
         >

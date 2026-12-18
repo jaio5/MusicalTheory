@@ -166,7 +166,7 @@ export const RESUMENES_DE_UNIDAD: Readonly<Record<string, string>> = {
   'p2-leer-ritmo':
     'Cuatro compases a la negra a 100: la lectura rítmica más larga y más rápida de la aplicación.',
   'p2-leer-notas':
-    'Dieciséis notas por clave y segundo y medio para cada una: leer como se lee a primera vista.',
+    'Las siete claves, con dieciséis notas por clave y segundo y medio para cada una: leer como se lee a primera vista.',
   'p2-cantar':
     'Cantar en cualquiera de las veinticuatro tonalidades, con más de una octava de ámbito.',
   'p2-dictado':

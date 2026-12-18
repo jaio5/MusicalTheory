@@ -160,6 +160,28 @@ describe('lo que piden cantar, escribir y las claves de do', () => {
     expect(screen.getByRole('img')).toHaveAccessibleName('Pentagrama en clave de do en cuarta.');
   });
 
+  it('do en primera y en segunda bajan la misma clave, y fa en tercera, la de fa', () => {
+    const { container, rerender } = render(<Pentagrama pentagrama={{ clave: 'do3', notas: [] }} />);
+    const y = (clave: string) =>
+      Number(
+        /translate\(\S+ (\S+)\)/.exec(
+          container.querySelector(`[data-clave="${clave}"]`)!.getAttribute('transform')!,
+        )![1],
+      );
+    const enTercera = y('do3');
+    rerender(<Pentagrama pentagrama={{ clave: 'do2', notas: [] }} />);
+    expect(y('do2') - enTercera).toBe(12);
+    rerender(<Pentagrama pentagrama={{ clave: 'do1', notas: [] }} />);
+    expect(y('do1') - enTercera).toBe(24);
+    rerender(<Pentagrama pentagrama={{ clave: 'fa', notas: [] }} />);
+    const enCuarta = y('fa');
+    rerender(<Pentagrama pentagrama={{ clave: 'fa3', notas: [] }} />);
+    // La misma clave de fa, con sus dos puntos, una línea más abajo.
+    expect(y('fa3') - enCuarta).toBe(12);
+    expect(container.querySelectorAll('[data-clave="fa3"] circle')).toHaveLength(3);
+    expect(screen.getByRole('img')).toHaveAccessibleName('Pentagrama en clave de fa en tercera.');
+  });
+
   it('lo que dice la armadura no se repite, y lo que la deshace lleva becuadro', () => {
     const armadura = keySignature(pitchClassFromName('G'), 'major');
     const { container } = render(
