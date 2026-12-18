@@ -329,8 +329,9 @@ con la canción en blanco Ideas y Ensayar esperan
   un WAV como micro: no se sabe si la tonalidad deducida acierta con una guitarra,
   si quien empieza entiende la tarjeta ni si da ganas de seguir. Es lo primero que
   pide [VALIDAR.md](./VALIDAR.md), que ya incluye a quien empieza de cero.
-- **En el portátil hay 16 mandos a la vista** en la primera carga, y bajar de ahí es
-  lo siguiente (ADR 0191).
+- **Al abrir `/componer` hay diez mandos a la vista** en un portátil (1024×600 y
+  1440×900) y once en un teléfono de 390, sin contar la navegación: medido el 18
+  de diciembre de 2026 con la canción en blanco. Eran dieciséis (ADR 0191).
 - **Los consejos de músicos y el MusicXML están hechos** (adr/0196, adr/0197): catorce
   frases curadas con su fuente en Ideas, y la partitura con la tab sale para MuseScore
   o Guitar Pro. **Falta** la revisión legal de las frases, consultar la obra
@@ -438,8 +439,10 @@ Lo que queda, en el orden en que se hace:
 - **El oído ya se practica suelto**, con lo terminado y la misma racha
   ([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)).
   Ya se elige de qué, entre cuatro familias
-  ([adr/0223](./adr/0223-el-oido-suelto-se-elige-por-familias.md)). Falta que los
-  dictados se escriban y no solo se elijan, y probarlo con personas.
+  ([adr/0223](./adr/0223-el-oido-suelto-se-elige-por-familias.md)). Uno de cada
+  dos dictados se escribe
+  ([adr/0224](./adr/0224-los-dictados-de-la-practica-de-oido-tambien-se-escriben.md)).
+  Falta probarlo con personas.
 
 Las dos mitades del corazón ya se hablan en un sentido: una salida de la IA enlaza
 la unidad que la explica

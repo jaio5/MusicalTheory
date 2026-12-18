@@ -14,15 +14,17 @@
 
 import { barajada, semillaDe } from './baraja';
 import { COURSES, findUnit, type Unit } from './curriculum';
-import { earExercises, type EarKind } from './ear';
+import { earExercises, type EarExercise, type EarKind } from './ear';
 import {
   deLaPregunta,
+  dictadoConstruido,
   escuchar,
   NOTAS_POR_TRAMO,
   queDeLaUnidad,
   tocarUnTramo,
 } from './ejercicios/derivar';
 import { NIVELES_PRACTICOS, pasosDeLaPractica } from './ejercicios/practica-del-curso';
+import { dictadoEscrito } from './ejercicios/practicos';
 import { MOMENTOS, type PasoDeEjercicio } from './ejercicios/tipos';
 import type { KeyMode } from './keys';
 import { lessonNotes } from './lessons';
@@ -253,6 +255,30 @@ export function familiasDeOidoHechas(progress: Progress): readonly FamiliaDeOido
 }
 
 /**
+ * Un dictado de oído, por escrito: el ritmo con fichas y la melodía en el
+ * pentagrama. Suena lo mismo y guarda el mismo origen, así que acertarlo o
+ * fallarlo se apunta en la misma pregunta. Nulo si el ejercicio no es un dictado.
+ */
+function dictadoPorEscrito(
+  clase: EarKind,
+  origen: { readonly unitId: string; readonly index: number },
+  oido: EarExercise,
+  tonic: PitchClass,
+  mode: KeyMode,
+): PasoDeEjercicio | null {
+  if (clase !== 'melody') {
+    return dictadoConstruido(origen, oido);
+  }
+  const ejercicio = dictadoEscrito(oido, tonic, mode);
+  return {
+    clase: 'ejercicio',
+    id: `${ejercicio.tipo}:${origen.unitId}-${origen.index}`,
+    origen,
+    ejercicio,
+  };
+}
+
+/**
  * La práctica de oído (adr/0217): lo mismo que la del día, pero **solo
  * escuchar**, con las unidades de oído hechas. Hasta ocho pasos; con pocas
  * unidades, cada una da más de un ejercicio, sin repetir ninguno.
@@ -284,7 +310,14 @@ export function practicaDeOido(
       const ejercicios = earExercises(unit.ear, tonic, mode);
       if (vuelta < ejercicios.length && pasos.length < COMO_MUCHO) {
         const index = (semillaDe(`${dia}|oido|${ronda}|${unit.id}`) + vuelta) % ejercicios.length;
-        pasos.push(escuchar({ unitId: unit.id, index }, ejercicios[index]!));
+        // Uno de cada dos dictados se escribe (adr/0224): la vuelta alterna, y el
+        // día decide por cuál se empieza.
+        const escrito = (semillaDe(`${dia}|escrito|${ronda}|${unit.id}`) + vuelta) % 2 === 0;
+        const origen = { unitId: unit.id, index };
+        pasos.push(
+          (escrito ? dictadoPorEscrito(unit.ear, origen, ejercicios[index]!, tonic, mode) : null) ??
+            escuchar(origen, ejercicios[index]!),
+        );
       }
     }
     if (pasos.length === antes) {

@@ -231,7 +231,7 @@ export function PracticaScreen({
                 {deLaCola > 0 &&
                   `Delante, ${deLaCola === 1 ? '1 pregunta' : `${deLaCola} preguntas`} de tu repaso. `}
                 {soloOido
-                  ? 'Solo escuchar y elegir.'
+                  ? 'Solo de oído: elegir o escribir lo que suena.'
                   : curso === undefined
                     ? 'Hoy sale esta; mañana, otra.'
                     : 'No examina ni coloca: es para volver sobre lo hecho.'}{' '}
