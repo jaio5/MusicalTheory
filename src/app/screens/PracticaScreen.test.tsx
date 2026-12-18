@@ -218,7 +218,7 @@ describe('la práctica de oído', () => {
     const resumen = () => screen.getByText(/pasos: /).textContent;
     expect(resumen()).toBe('8 pasos: 8 de oído.');
     expect(screen.queryByText(/de tu repaso/)).toBeNull();
-    expect(screen.getByText(/Solo escuchar y elegir\./)).toBeInTheDocument();
+    expect(screen.getByText(/Solo de oído: elegir o escribir lo que suena\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'La práctica del día' })).toHaveAttribute(
       'href',
       '/aprender/practica',

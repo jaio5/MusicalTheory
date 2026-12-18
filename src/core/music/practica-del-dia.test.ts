@@ -145,7 +145,9 @@ describe('la práctica de oído', () => {
     expect(practica.pasos).toHaveLength(8);
     expect(new Set(practica.pasos.map((paso) => paso.origen!.unitId)).size).toBe(8);
     for (const paso of practica.pasos) {
-      expect(paso.ejercicio.tipo).toBe('escuchar-y-elegir');
+      expect(['escuchar-y-elegir', 'dictado-ritmico', 'dictado-melodico']).toContain(
+        paso.ejercicio.tipo,
+      );
       expect(DE_OIDO).toContain(paso.origen!.unitId);
     }
   });
@@ -161,6 +163,40 @@ describe('la práctica de oído', () => {
     expect(ids(UNIT_ORDER)).toEqual(ids(UNIT_ORDER));
     expect(ids(UNIT_ORDER, 1)).not.toEqual(ids(UNIT_ORDER));
     expect(ids(UNIT_ORDER, 0, '2026-10-31')).not.toEqual(ids(UNIT_ORDER));
+  });
+});
+
+/** Los dictados también se escriben (adr/0224): uno de cada dos, con su origen. */
+describe('los dictados de la práctica de oído', () => {
+  const tipos = (unidad: string, ronda = 0) =>
+    practicaDeOido(conHecho([unidad]), HOY, 0, 'major', ronda)!.pasos.map(
+      (paso) => paso.ejercicio.tipo,
+    );
+
+  it('el de ritmo sale para elegir y para escribir con fichas, alternando', () => {
+    const suyos = tipos('e1-oido-ritmo');
+    expect(new Set(suyos)).toEqual(new Set(['escuchar-y-elegir', 'dictado-ritmico']));
+    for (let i = 1; i < suyos.length; i += 1) {
+      expect(suyos[i]).not.toBe(suyos[i - 1]);
+    }
+  });
+
+  it('el de melodía se escribe en el pentagrama, con la primera nota dada', () => {
+    const practica = practicaDeOido(conHecho(['e2-oido-melodia']), HOY, 0, 'major')!;
+    const escritos = practica.pasos.filter((paso) => paso.ejercicio.tipo === 'dictado-melodico');
+    expect(escritos.length).toBeGreaterThan(0);
+    for (const paso of escritos) {
+      expect(paso.origen!.unitId).toBe('e2-oido-melodia');
+      expect(
+        paso.ejercicio.tipo === 'dictado-melodico' && paso.ejercicio.notas.length,
+      ).toBeGreaterThan(1);
+    }
+    expect(new Set(practica.pasos.map((paso) => paso.id)).size).toBe(practica.pasos.length);
+  });
+
+  it('lo que no es un dictado sigue saliendo para elegir', () => {
+    expect(new Set(tipos('e2-oido-intervalos'))).toEqual(new Set(['escuchar-y-elegir']));
+    expect(new Set(tipos('e2-repaso'))).toEqual(new Set(['escuchar-y-elegir']));
   });
 });
 
