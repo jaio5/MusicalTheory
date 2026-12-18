@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { COURSES, findUnit, UNIT_ORDER } from './curriculum';
+import type { PasoDeEjercicio } from './ejercicios/tipos';
 import {
   pasosDeLaCola,
   practicaCon,
@@ -17,6 +18,10 @@ const ELEMENTAL = COURSES.filter((course) => course.grade === 'elemental').flatM
 );
 const conHecho = (done: readonly string[]): Progress => ({ ...EMPTY_PROGRESS, done });
 
+/** De qué unidad sale un paso: la de su origen o, en lo práctico, la de su nombre. */
+const unidadDe = (paso: PasoDeEjercicio): string =>
+  paso.origen?.unitId ?? /^[^:]+:(.+)-(?:aprende|practica|usalo)-\d+$/.exec(paso.id)![1]!;
+
 describe('la práctica del día', () => {
   it('sin nada hecho no se ofrece', () => {
     expect(practicaDelDia(EMPTY_PROGRESS, HOY, 0, 'major')).toBeNull();
@@ -31,10 +36,48 @@ describe('la práctica del día', () => {
     expect(tipos).toContain('escuchar-y-elegir');
     expect(tipos).toContain('tocar');
     expect(tipos).toContain('leer-pentagrama');
-    // Todo sale de unidades hechas y conserva su origen.
+    // Todo sale de unidades hechas: lo guardado conserva su origen, y lo
+    // práctico, que no lo tiene, lleva su unidad en el nombre del paso.
     for (const paso of practica.pasos) {
-      expect(ELEMENTAL).toContain(paso.origen!.unitId);
+      expect(ELEMENTAL).toContain(unidadDe(paso));
     }
+  });
+
+  /**
+   * Lo práctico —leer un ritmo, cantar, un dictado, leer notas— también vuelve:
+   * uno, en el sitio de uno de oído, y otro cada día.
+   */
+  describe('con una unidad práctica hecha', () => {
+    const OIDO = ['e1-oido-ritmo', 'e2-oido-intervalos', 'e2-repaso', 'e1-oido'];
+    const practicos = (done: readonly string[], dia = HOY) =>
+      practicaDelDia(conHecho(done), dia, 0, 'major')!.pasos.filter((paso) => paso.origen === null);
+    const deOido = (done: readonly string[]) =>
+      practicaDelDia(conHecho(done), HOY, 0, 'major')!.pasos.filter(
+        (paso) => paso.ejercicio.tipo === 'escuchar-y-elegir',
+      );
+
+    it('trae un ejercicio suyo, sin origen, y quita uno de oído', () => {
+      expect(practicos(OIDO)).toEqual([]);
+      expect(deOido(OIDO)).toHaveLength(3);
+
+      const suyos = practicos([...OIDO, 'e1-leer-ritmo']);
+      expect(suyos.map((paso) => paso.ejercicio.tipo)).toEqual(['leer-ritmo']);
+      expect(unidadDe(suyos[0]!)).toBe('e1-leer-ritmo');
+      expect(deOido([...OIDO, 'e1-leer-ritmo'])).toHaveLength(2);
+    });
+
+    it('con varias hechas, sigue siendo uno', () => {
+      expect(practicos([...OIDO, 'e1-leer-ritmo', 'e1-cantar', 'e1-dictado'])).toHaveLength(1);
+    });
+
+    it('no sale el mismo todos los días', () => {
+      const dias = Array.from(
+        { length: 12 },
+        (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`,
+      );
+      const vistos = new Set(dias.map((dia) => practicos(['e1-leer-ritmo'], dia)[0]!.id));
+      expect(vistos.size).toBeGreaterThan(1);
+    });
   });
 
   it('hoy sale igual cada vez, y otro día sale otra', () => {
@@ -153,7 +196,7 @@ describe('el repaso del curso', () => {
     const repaso = repasoDelCurso(todo, 'elemental-2', HOY, 0, 'major')!;
     const delCurso = COURSES.find((course) => course.id === 'elemental-2')!.units.map((u) => u.id);
     for (const paso of repaso.pasos) {
-      expect(delCurso).toContain(paso.origen!.unitId);
+      expect(delCurso).toContain(unidadDe(paso));
     }
     expect(repaso.dia).toBe(HOY);
   });

@@ -22,7 +22,8 @@ import {
   queDeLaUnidad,
   tocarUnTramo,
 } from './ejercicios/derivar';
-import type { PasoDeEjercicio } from './ejercicios/tipos';
+import { NIVELES_PRACTICOS, pasosDeLaPractica } from './ejercicios/practica-del-curso';
+import { MOMENTOS, type PasoDeEjercicio } from './ejercicios/tipos';
 import type { KeyMode } from './keys';
 import { lessonNotes } from './lessons';
 import type { PitchClass } from './notes';
@@ -39,6 +40,8 @@ export interface Practica {
 /** Cuánto de cada cosa lleva una práctica: unos ocho pasos, cinco minutos. */
 const DE_LA_COLA = 3;
 const DE_OIDO = 3;
+/** De lo práctico —leer un ritmo, cantar, un dictado, leer notas—, uno, en el sitio de uno de oído. */
+const DE_PRACTICA = 1;
 const DE_TOCAR = 1;
 const DE_LEER = 2;
 const COMO_MUCHO = 8;
@@ -112,9 +115,23 @@ export function practicaCon(
 
   const deLaCola = pasosDeLaCola(cola.slice(0, DE_LA_COLA), tonic, mode);
 
+  // **Lo práctico también vuelve**: un ejercicio de una unidad práctica hecha, en
+  // el nivel de su curso. Otro cada día —la lección y el ejercicio salen del
+  // día—, y sin origen: no es una pregunta guardada, así que no va a la cola.
+  // Ocupa el sitio de uno de oído, para que la práctica siga en ocho pasos.
+  const dePractica = unidades
+    .filter((unit) => unit.kind === 'practica')
+    .slice(0, DE_PRACTICA)
+    .flatMap((unit) => {
+      const nivel = NIVELES_PRACTICOS[findUnit(unit.id)!.course.id]!;
+      const numero = deLaUnidad(unit);
+      const pasos = pasosDeLaPractica(unit, nivel, MOMENTOS[numero % MOMENTOS.length]!);
+      return [pasos[numero % pasos.length]!];
+    });
+
   const deOido = unidades
     .filter((unit) => unit.kind === 'ear')
-    .slice(0, DE_OIDO)
+    .slice(0, DE_OIDO - dePractica.length)
     .map((unit) => {
       const ejercicios = earExercises(unit.ear, tonic, mode);
       const index = deLaUnidad(unit) % ejercicios.length;
@@ -158,7 +175,7 @@ export function practicaCon(
 
   // Sin repetir un paso: lo que viene de la cola puede ser lo mismo que se eligió.
   const vistos = new Set<string>();
-  const pasos = [...deLaCola, ...deOido, ...deTocar, ...deLeer].filter((paso) => {
+  const pasos = [...deLaCola, ...deOido, ...dePractica, ...deTocar, ...deLeer].filter((paso) => {
     const repetido = vistos.has(paso.id);
     vistos.add(paso.id);
     return !repetido;
