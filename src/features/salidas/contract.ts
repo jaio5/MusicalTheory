@@ -214,7 +214,7 @@ export type PorQueNoLoLeyoLaIA = 'sin-modelo' | 'sin-cupo' | 'tope';
  * dominio** (adr/0155).
  */
 export interface RespuestaDeSalidas {
-  readonly versions: readonly SalidaPropuesta[];
+  readonly salidas: readonly SalidaPropuesta[];
   /**
    * Presente solo si escribiste algo que el diccionario no entiende y la IA no lo
    * pudo leer, con el porqué. Las ideas son las mismas: lo que se pierde es la
@@ -1101,14 +1101,14 @@ export function seSostiene(texto: string, salida: SalidaPosible, request: Salida
  * Los cifrados no se creen: se recalculan desde los grados, como siempre.
  */
 export function validateSalidas(payload: unknown, request: SalidasRequest): SalidaPropuesta[] {
-  if (!isRecord(payload) || !Array.isArray(payload['versions'])) {
+  if (!isRecord(payload) || !Array.isArray(payload['salidas'])) {
     return [];
   }
   const posibles = salidasDe(request);
   const elegidas = new Set<number>();
   const propuestas: SalidaPropuesta[] = [];
 
-  for (const raw of payload['versions'].slice(0, MAX_SALIDAS)) {
+  for (const raw of payload['salidas'].slice(0, MAX_SALIDAS)) {
     if (!isRecord(raw)) {
       continue;
     }

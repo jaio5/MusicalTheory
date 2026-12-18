@@ -25,7 +25,7 @@ export function ideaDeEjemplo(peticion: SalidasRequest): SalidaPropuesta | null 
   // Por el mismo validador que lo que contesta la ruta: así el ejemplo lleva el
   // título, el consejo y los colores que llevaría una idea pedida.
   const [idea] = validateSalidas(
-    { versions: [{ opcion: 1, title: tituloDe(mejor, peticion), why: mejor.que }] },
+    { salidas: [{ opcion: 1, title: tituloDe(mejor, peticion), why: mejor.que }] },
     peticion,
   );
   /* v8 ignore next -- lo que sale del menú pasa el validador por construcción */

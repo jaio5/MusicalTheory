@@ -92,7 +92,7 @@ afterEach(() => {
 describe('las direcciones que se usan de verdad', () => {
   it('las ideas van a /api/salidas', async () => {
     componiendo();
-    fetchFalso.mockResolvedValue(contesta({ versions: [] }));
+    fetchFalso.mockResolvedValue(contesta({ salidas: [] }));
     conCuenta(<Ideas />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Pedir ideas' }));

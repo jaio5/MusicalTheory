@@ -282,7 +282,7 @@ describe('cuando no sale', () => {
   });
 
   it('un 200 con otro cuerpo no se pinta', async () => {
-    pintar(contesta({ versions: [] }));
+    pintar(contesta({ salidas: [] }));
     await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
     expect(await screen.findByText(ERRORES_DE_LA_CANCION.unparseable_response)).toBeInTheDocument();
   });

@@ -51,7 +51,7 @@ describe('las ideas sin IA', () => {
     const respuesta = respuestaDelDominio(EN_DO, null);
     expect(respuesta).not.toHaveProperty('origen');
     expect(respuesta).not.toHaveProperty('motivo');
-    for (const version of respuesta.versions) {
+    for (const version of respuesta.salidas) {
       expect(version.title).not.toContain(SIN_IA);
     }
   });

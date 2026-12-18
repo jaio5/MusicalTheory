@@ -456,10 +456,6 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 
 ## 6. Que no estorbe
 
-- **La respuesta de las salidas sigue llamándose `versions`.** La ruta, la carpeta
-  y la capacidad del plan ya llevan el nombre que se ve en pantalla
-  ([adr/0016](./adr/0016-salidas-en-vez-de-versiones.md), adr/0124); queda la clave
-  del JSON que contesta `/api/salidas`, que leen la pantalla y sus pruebas.
 - **El camino con base de datos pide Docker.** Las rutas de IA exigen cuenta,
   así que probar la IA de punta a punta pide levantar Postgres. Se hizo una vez
   con un Postgres embebido y funcionó, pero no está montado como opción.

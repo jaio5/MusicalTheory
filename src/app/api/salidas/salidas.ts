@@ -62,7 +62,7 @@ export function ideasDelDominio(peticion: SalidasRequest): SalidaPropuesta[] {
     menu.map(({ salida }) => salida),
     peticion,
   );
-  const versions = menu.map(({ salida, motivos }, i) => {
+  const salidas = menu.map(({ salida, motivos }, i) => {
     const porque = porqueDelJuez(motivos.map((motivo) => enAcordes(motivo, peticion)));
     return {
       opcion: i + 1,
@@ -71,7 +71,7 @@ export function ideasDelDominio(peticion: SalidasRequest): SalidaPropuesta[] {
       why: porque === '' ? salida.que : porque,
     };
   });
-  return validateSalidas({ versions }, peticion);
+  return validateSalidas({ salidas }, peticion);
 }
 
 /**
@@ -109,7 +109,7 @@ export function respuestaDelDominio(
   sinModelo: SinModelo | null,
 ): RespuestaDeSalidas {
   return {
-    versions: ideasDelDominio(peticion),
+    salidas: ideasDelDominio(peticion),
     ...(sinModelo === null ? {} : { motivo: sinModelo }),
     ...loQueVaConEllas(peticion),
   };

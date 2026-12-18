@@ -79,7 +79,7 @@ describe('el título de cada idea, en llano', () => {
     const conGrados: string[] = [];
     let titulos = 0;
     for (const peticion of lasPeticiones()) {
-      for (const { title } of respuestaDelDominio(peticion, null).versions) {
+      for (const { title } of respuestaDelDominio(peticion, null).salidas) {
         titulos += 1;
         if (NUMERAL.test(title)) {
           conGrados.push(title);
@@ -94,7 +94,7 @@ describe('el título de cada idea, en llano', () => {
     const repetidos: string[] = [];
     let respuestas = 0;
     for (const peticion of lasPeticiones()) {
-      const titulos = respuestaDelDominio(peticion, null).versions.map(({ title }) => title);
+      const titulos = respuestaDelDominio(peticion, null).salidas.map(({ title }) => title);
       respuestas += titulos.length > 1 ? 1 : 0;
       if (new Set(titulos).size !== titulos.length) {
         repetidos.push(titulos.join(' | '));
@@ -124,7 +124,7 @@ describe('el texto nombra los acordes como las fichas', () => {
     const distintos: string[] = [];
     let citados = 0;
     for (const peticion of lasPeticiones()) {
-      for (const version of respuestaDelDominio(peticion, null).versions) {
+      for (const version of respuestaDelDominio(peticion, null).salidas) {
         const fichas = new Set(
           version.steps.flatMap((paso) => [paso.symbol, paso.fromSymbol ?? paso.symbol]),
         );
@@ -147,7 +147,7 @@ describe('el texto nombra los acordes como las fichas', () => {
     const distintos: string[] = [];
     let seguir = 0;
     for (const peticion of lasPeticiones()) {
-      for (const version of respuestaDelDominio(peticion, null).versions) {
+      for (const version of respuestaDelDominio(peticion, null).salidas) {
         const dicho = /^Prueba a seguir con (.+?)( y lo demás)?\.$/u.exec(version.consejo.prueba);
         if (dicho === null) {
           continue;
@@ -170,7 +170,7 @@ describe('el texto nombra los acordes como las fichas', () => {
 
   it('el título cabe entero: nada se recorta ni se cambia por otro', () => {
     for (const peticion of lasPeticiones()) {
-      for (const { title } of respuestaDelDominio(peticion, null).versions) {
+      for (const { title } of respuestaDelDominio(peticion, null).salidas) {
         expect(title.length, title).toBeLessThanOrEqual(MAX_SALIDA_TITLE_LENGTH);
       }
     }
@@ -236,9 +236,9 @@ describe('el título dice el rumbo que pediste', () => {
     for (const { rumbo, peticion } of casos) {
       const respuesta = respuestaDelDominio(peticion, null);
       const salidas = salidasDe(peticion);
-      expect(respuesta.versions).toHaveLength(salidas.length);
+      expect(respuesta.salidas).toHaveLength(salidas.length);
       const cumplen = salidas.map((salida) => RUMBOS[rumbo].cumple(salida, peticion.progression));
-      respuesta.versions.forEach(({ title }, i) => {
+      respuesta.salidas.forEach(({ title }, i) => {
         if (cumplen[i]) {
           dicen += 1;
           if (!DICE_EL_RUMBO[rumbo].test(title)) {

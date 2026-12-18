@@ -494,7 +494,7 @@ async function alProfesor(
 /** Lo que se pinta de una respuesta de las salidas, como texto. */
 function loQueSePinta(respuesta: RespuestaDeSalidas): string[] {
   return [
-    ...respuesta.versions.flatMap((v) => [
+    ...respuesta.salidas.flatMap((v) => [
       v.title,
       v.why,
       v.nombre,

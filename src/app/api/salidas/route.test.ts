@@ -184,7 +184,7 @@ describe('lo que gasta', () => {
     const { status, body } = await leer(await POST(pedir({ ...CUATRO, kind: 'retocar' })));
 
     expect(status).toBe(200);
-    expect(body.versions.length).toBeGreaterThan(0);
+    expect(body.salidas.length).toBeGreaterThan(0);
     expect(body.motivo).toBeUndefined();
     expect(body.leidoComo).toBeUndefined();
     expect(askModel).not.toHaveBeenCalled();
@@ -254,7 +254,7 @@ describe('lo que gasta', () => {
 
     expect(status).toBe(200);
     expect(body.leidoComo).toBe('ninguna');
-    expect(body.versions.map((v) => v.nombre)).toEqual(sinTexto.body.versions.map((v) => v.nombre));
+    expect(body.salidas.map((v) => v.nombre)).toEqual(sinTexto.body.salidas.map((v) => v.nombre));
   });
 });
 
@@ -271,7 +271,7 @@ describe('sin modelo, sin cupo o con el techo, las ideas son las mismas', () => 
     expect(conTexto.body.motivo).toBe('sin-modelo');
     expect(conTexto.body.leidoComo).toBe('ninguna');
     expect(sinTexto.body.motivo).toBeUndefined();
-    expect(conTexto.body.versions).toEqual(sinTexto.body.versions);
+    expect(conTexto.body.salidas).toEqual(sinTexto.body.salidas);
     expect(askModel).not.toHaveBeenCalled();
     expect(spendAi).not.toHaveBeenCalled();
   });
@@ -310,7 +310,7 @@ describe('sin modelo, sin cupo o con el techo, las ideas son las mismas', () => 
 describe('lo que sale', () => {
   it('tus compases los pone el servidor, y la idea es la del menú', async () => {
     const { status, body } = await leer(await POST(pedir({ ...EN_LA, kind: 'continuar' })));
-    const [idea] = body.versions;
+    const [idea] = body.salidas;
 
     expect(status).toBe(200);
     expect(body).not.toHaveProperty('origen');
@@ -322,7 +322,7 @@ describe('lo que sale', () => {
   it('los cifrados se recalculan desde los grados', async () => {
     const peticion = { ...EN_LA, kind: 'continuar' };
     const { body } = await leer(await POST(pedir(peticion)));
-    const pasos = body.versions[0]!.steps;
+    const pasos = body.salidas[0]!.steps;
     const [elegida] = salidasDe(parseSalidasRequest(peticion)!);
     const grados = elegida!.secciones.flatMap((seccion) => seccion.steps);
 
@@ -341,7 +341,7 @@ describe('lo que sale', () => {
 
   it('el título en llano, el consejo con acordes y los colores', async () => {
     const { body } = await leer(await POST(pedir({ ...CUATRO, kind: 'retocar' })));
-    const [idea] = body.versions;
+    const [idea] = body.salidas;
 
     expect(idea!.title).not.toMatch(
       /(?<![\p{L}\d])[b#]?(?:VII|VI|IV|V|III|II|I|vii|vi|iv|iii|ii)°?(?![\p{L}\d])/u,
@@ -359,8 +359,8 @@ describe('lo que sale', () => {
       await POST(pedir({ ...CUATRO, kind: 'continuar', rumbo: 'otro-final' })),
     );
 
-    expect(body.versions[0]!.path).toBe('otro-final');
-    expect(body.versions[0]!.cumple).toBe(true);
+    expect(body.salidas[0]!.path).toBe('otro-final');
+    expect(body.salidas[0]!.cumple).toBe(true);
   });
 
   it('el flamenco en mayor no se cumple, y se dice', async () => {
@@ -369,6 +369,6 @@ describe('lo que sale', () => {
     );
 
     expect(body.aviso).toMatch(/^En mayor no sé hacerla flamenca/u);
-    expect(body.versions.every((v) => !v.cumple)).toBe(true);
+    expect(body.salidas.every((v) => !v.cumple)).toBe(true);
   });
 });

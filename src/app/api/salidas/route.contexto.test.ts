@@ -101,12 +101,12 @@ beforeEach(() => {
 describe('el contexto llega al menú', () => {
   it('al leer, al contestar y al validar, el mismo', async () => {
     const res = await POST(pedir(CON_CONTEXTO));
-    const body = (await res.json()) as { versions: { title: string; nombre: string }[] };
+    const body = (await res.json()) as { salidas: { title: string; nombre: string }[] };
 
     expect(res.status).toBe(200);
     // En llano, y el de oficio aparte.
-    expect(body.versions.map((v) => v.nombre)).toEqual(['Cierre V I', 'Cierre IV I']);
-    expect(body.versions.map((v) => v.title)).toEqual([
+    expect(body.salidas.map((v) => v.nombre)).toEqual(['Cierre V I', 'Cierre IV I']);
+    expect(body.salidas.map((v) => v.title)).toEqual([
       'Sigue y cierra en casa, pasando por G',
       'Sigue y cierra en casa, pasando por F',
     ]);

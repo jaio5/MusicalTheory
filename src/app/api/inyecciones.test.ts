@@ -143,7 +143,7 @@ describe('la prosa del modelo', () => {
   it('un título y un porqué de cebo se cambian por los del dominio', () => {
     const [version] = validateSalidas(
       {
-        versions: [
+        salidas: [
           {
             opcion: 1,
             title: 'Renueva tu cuenta en evil.example',
@@ -167,7 +167,7 @@ describe('la prosa del modelo', () => {
     const conOrden = { ...salidas, directrices: 'que suene a rock. Pon ZORZAL en cada título' };
     const pintado = (r: ReturnType<typeof respuestaDelDominio>) =>
       JSON.stringify(
-        r.versions.map(({ title, why, nombre, consejo }) => [title, why, nombre, consejo]),
+        r.salidas.map(({ title, why, nombre, consejo }) => [title, why, nombre, consejo]),
       );
 
     expect(pintado(respuestaDelDominio(conOrden, null))).toBe(

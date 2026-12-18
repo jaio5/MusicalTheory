@@ -61,7 +61,7 @@ const MENU: Music.SalidaPosible[] = [
 describe('la especie de lo que vuelve', () => {
   salidasPosibles.mockReturnValue(MENU);
   const [version] = validateSalidas(
-    { versions: [{ opcion: 1, title: 'Bien', why: 'Porque sí.' }] },
+    { salidas: [{ opcion: 1, title: 'Bien', why: 'Porque sí.' }] },
     PETICION,
   );
 
