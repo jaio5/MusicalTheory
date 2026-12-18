@@ -436,8 +436,9 @@ Lo que queda, en el orden en que se hace:
   tiene plan las ve hasta volver a entrar con su cuenta.
 - **El oído ya se practica suelto**, con lo terminado y la misma racha
   ([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)).
-  Falta elegir qué se practica —intervalos, acordes, ritmo—, que los dictados se
-  escriban y no solo se elijan, y probarlo con personas.
+  Ya se elige de qué, entre cuatro familias
+  ([adr/0223](./adr/0223-el-oido-suelto-se-elige-por-familias.md)). Falta que los
+  dictados se escriban y no solo se elijan, y probarlo con personas.
 
 Las dos mitades del corazón ya se hablan en un sentido: una salida de la IA enlaza
 la unidad que la explica
@@ -478,7 +479,6 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
     ventana de más de 700 px de alto para tener los dos holgados.
   - **La columna de tonalidad a 1024×600** pide una pista vertical de que se
     desplaza.
-  - **Esconder «Componer» del `WorkHeader` por debajo de `sm`.**
   - **Safari/iOS sin probar el toque**: todo se sintetizó en Chromium. Y con cuenta
     y micro, sin medir.
 - **Regenerar la escena y la mascota con la paleta del
