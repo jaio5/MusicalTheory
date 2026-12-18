@@ -298,8 +298,15 @@ describe('las lecciones de cada práctica', () => {
               : null;
         expect(lectura.claves).toContain(clave);
       }
-      // Practica: una lectura entera por clave, al tiempo del curso.
-      expect(practica).toHaveLength(lectura.claves.length);
+      // Practica: una lectura entera por clave, al tiempo del curso; cuatro como
+      // mucho, y entonces las últimas.
+      expect(practica).toHaveLength(Math.min(4, lectura.claves.length));
+      expect(practica!.at(-1)).toMatchObject({ clave: lectura.claves.at(-1) });
+      // Aprende: cada clave nueva sale sola antes de leerla seguida.
+      const sueltas = aprende!.flatMap((uno) =>
+        uno.tipo === 'leer-pentagrama' ? [uno.pentagrama.clave] : [],
+      );
+      expect(sueltas).toEqual(lectura.claves.slice(-Math.max(2, lectura.nuevas ?? 1)));
       for (const ejercicio of practica!) {
         expect(ejercicio).toMatchObject({
           tipo: 'lectura-rapida',
@@ -313,6 +320,17 @@ describe('las lecciones de cada práctica', () => {
       expect(usalo![0]).toMatchObject({ clave: lectura.claves.at(-1) });
       expect(usalo!.every((uno) => uno.tipo === 'lectura-rapida')).toBe(true);
     }
+  });
+});
+
+describe('las siete claves', () => {
+  it('solo 2.º del Profesional lee do en 1.ª y 2.ª y fa en 3.ª', () => {
+    const nuevas = ['do1', 'do2', 'fa3'] as const;
+    for (const [curso, nivel] of Object.entries(NIVELES_PRACTICOS)) {
+      const lee = nuevas.filter((clave) => nivel.lectura.claves.includes(clave));
+      expect(lee).toEqual(curso === 'profesional-2' ? nuevas : []);
+    }
+    expect(NIVELES_PRACTICOS['profesional-2']!.lectura.claves).toHaveLength(7);
   });
 });
 

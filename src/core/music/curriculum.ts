@@ -539,7 +539,7 @@ export const COURSES: readonly Course[] = [
         LM_TEORIA,
       ),
       practica('p2-leer-ritmo', 'Leer ritmos de cuatro compases', 'leer-ritmo'),
-      practica('p2-leer-notas', 'Leer a primera vista en las cuatro claves', 'leer-notas'),
+      practica('p2-leer-notas', 'Leer a primera vista en las siete claves', 'leer-notas'),
       practica('p2-cantar', 'Cantar en todas las tonalidades', 'cantar'),
       practica('p2-dictado', 'Dictado melódico en todas las tonalidades', 'dictado'),
     ],

@@ -431,8 +431,8 @@ export const CONTENIDOS_DE_UNIDAD: Readonly<Record<string, readonly string[]>> =
     'Simples y compuestos',
   ],
   'p2-leer-notas': [
-    'Las cuatro claves, con tres líneas adicionales',
-    'Dieciséis notas seguidas',
+    'Las siete claves: también do en 1.ª y 2.ª y fa en 3.ª',
+    'Dieciséis notas seguidas, con tres líneas adicionales',
     'Segundo y medio por nota',
   ],
   'p2-cantar': [

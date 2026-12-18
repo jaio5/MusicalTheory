@@ -20,8 +20,8 @@
  * - **Leer notas.** Sol y fa en 4.ª en 1.º y 2.º; do en 3.ª desde 3.º; do en 4.ª
  *   desde 4.º; más notas, más líneas adicionales y menos tiempo por nota cada
  *   curso. Do en 1.ª y 2.ª y fa en 3.ª, que Elda lee en el Profesional, se
- *   explican en 2.º (`p2-claves-y-transporte`) pero aún no se leen aquí: el
- *   pentagrama no sabe dibujarlas (adr/0176).
+ *   explican en 2.º (`p2-claves-y-transporte`) y se leen en ese curso, sin
+ *   armadura (adr/0226).
  *
  * Lo que se dibuja y se juzga sale de `practicos.ts`; aquí solo se decide **qué**
  * se lee, se canta o se escribe en cada curso. Todo con una semilla, que es la
@@ -83,6 +83,8 @@ export interface NivelPractico {
   readonly lectura: {
     /** Las claves que se leen; la última es la nueva del curso. */
     readonly claves: readonly Clave[];
+    /** Cuántas del final son nuevas, si es más de una. */
+    readonly nuevas?: number;
     readonly notas: number;
     readonly adicionales: number;
     readonly segundosPorNota: number;
@@ -152,9 +154,13 @@ const DE_LOS_ALTOS: readonly Celda[] = [
 ];
 const COMPUESTAS: readonly Celda[] = ['tresCorcheas', 'negraYCorchea', 'negraConPuntillo'];
 
-/** Las claves de cada curso, y en el Profesional las cuatro que se dibujan. */
+/** Las claves de cada curso. */
 const SOL_Y_FA: readonly Clave[] = ['sol', 'fa'];
 const CUATRO_CLAVES: readonly Clave[] = ['sol', 'fa', 'do3', 'do4'];
+/** Las siete: do en 1.ª y 2.ª y fa en 3.ª se leen en 2.º del Profesional (adr/0226). */
+const SIETE_CLAVES: readonly Clave[] = [...CUATRO_CLAVES, 'do1', 'do2', 'fa3'];
+/** Cuántas lecturas lleva Practica como mucho: con las siete serían siete seguidas. */
+const LECTURAS_DE_PRACTICA = 4;
 
 /**
  * Lo que se lee, se canta y se escribe en cada curso de Lenguaje Musical, por el
@@ -232,7 +238,13 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       bpmCompuesto: 72,
     },
     melodia: { tonalidades: TODAS, notas: 7, ambito: 10, salto: 7 },
-    lectura: { claves: CUATRO_CLAVES, notas: 16, adicionales: 3, segundosPorNota: 1.5 },
+    lectura: {
+      claves: SIETE_CLAVES,
+      nuevas: 3,
+      notas: 16,
+      adicionales: 3,
+      segundosPorNota: 1.5,
+    },
   },
 };
 
@@ -398,9 +410,9 @@ function lecturas(nivel: NivelPractico, momento: Momento, sal: string): Ejercici
   const nueva = claves.at(-1)!;
   const como = { adicionales, segundosPorNota };
   if (momento === 'aprende') {
-    // Una nota suelta en cada una de las dos últimas claves, y una lectura corta
-    // y sin prisa en la nueva.
-    const sueltas = claves.slice(-2).map((clave, indice) => {
+    // Una nota suelta en cada una de las dos últimas claves —o en todas las nuevas,
+    // si son más—, y una lectura corta y sin prisa en la última.
+    const sueltas = claves.slice(-Math.max(2, nivel.lectura.nuevas ?? 1)).map((clave, indice) => {
       const paso = barajada(
         Array.from({ length: 9 }, (_, i) => i),
         semillaDe(`${sal}|${clave}|${indice}`),
@@ -413,7 +425,7 @@ function lecturas(nivel: NivelPractico, momento: Momento, sal: string): Ejercici
     ];
   }
   if (momento === 'practica') {
-    return claves.map((clave) => leerDeprisa(clave, sal, notas, como));
+    return claves.slice(-LECTURAS_DE_PRACTICA).map((clave) => leerDeprisa(clave, sal, notas, como));
   }
   // Úsalo: la nueva otra vez y otra de antes, con más notas.
   const otra = claves[semillaDe(sal) % Math.max(1, claves.length - 1)]!;
