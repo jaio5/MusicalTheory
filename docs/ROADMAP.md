@@ -419,8 +419,10 @@ Lo que queda, en el orden en que se hace:
   ([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)).
   Cada curso de Lenguaje tiene ya sus cuatro destrezas, con una unidad de leer un
   ritmo, cantar, dictado y leer notas que sube de curso en curso; pero el ritmo que
-  se pulsa no tiene semicorcheas, grupos artificiales, amalgamas ni cambios de
-  compás, las melodías no llevan alteraciones accidentales (el menor es el
+  se pulsa no tiene grupos artificiales más allá del
+  tresillo, amalgamas ni cambios de compás —las semicorcheas se leen desde 3.º, a
+  72 como mucho y sin medir con dedos ajenos
+  ([adr/0225](./adr/0225-el-ritmo-que-se-lee-lleva-semicorcheas-y-va-mas-despacio.md))—, las melodías no llevan alteraciones accidentales (el menor es el
   natural), el dictado es de alturas y en clave de sol, y las claves de do en 1.ª y
   2.ª y la de fa en 3.ª se explican en 2.º del Profesional pero no se leen deprisa
   ni se dibujan: `pentagrama.ts` solo sabe sol, fa en 4.ª y do en 3.ª y 4.ª. De las

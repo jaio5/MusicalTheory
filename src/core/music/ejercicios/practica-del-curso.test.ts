@@ -9,11 +9,13 @@ import { leccionesDeLaUnidad } from './generar';
 import {
   gradosDelNivel,
   melodiaDelNivel,
+  BPM_CON_SEMICORCHEAS,
   NIVELES_PRACTICOS,
   pasosDeLaPractica,
   ritmoDelNivel,
   type NivelPractico,
 } from './practica-del-curso';
+import { toleranciaDelPulso } from './practicos';
 import { MOMENTOS, type Ejercicio } from './tipos';
 
 /**
@@ -101,7 +103,14 @@ describe('leer un ritmo', () => {
       expect(negras).toBeCloseTo(porCompas * nivel.ritmo.compases);
       // Empieza sonando, y al tempo del curso.
       expect(CELDAS[ejercicio.ritmo[0]!].golpes[0]!.suena).toBe(true);
-      expect(ejercicio.bpm).toBe(ejercicio.compuesto ? nivel.ritmo.bpmCompuesto : nivel.ritmo.bpm);
+      const conSemicorcheas = golpesDe(ejercicio.ritmo).some((golpe) => golpe.negras === 0.25);
+      expect(ejercicio.bpm).toBe(
+        ejercicio.compuesto
+          ? nivel.ritmo.bpmCompuesto
+          : conSemicorcheas
+            ? Math.min(nivel.ritmo.bpm, BPM_CON_SEMICORCHEAS)
+            : nivel.ritmo.bpm,
+      );
       if (ejercicio.compuesto) {
         expect(nivel.ritmo.pulsosCompuestos).toContain(ejercicio.pulsosPorCompas);
       } else {
@@ -121,6 +130,28 @@ describe('leer un ritmo', () => {
     expect(new Set(deSegundo.map((ejercicio) => ejercicio.pulsosPorCompas))).toEqual(new Set([2]));
     expect(new Set(vistos('elemental-3').map((ejercicio) => ejercicio.pulsosPorCompas)).size).toBe(
       3,
+    );
+  });
+
+  it('las semicorcheas se leen desde 3.º, y nunca más deprisa de lo que da un dedo', () => {
+    const conSemicorcheas = (curso: string) =>
+      SALES.map((sal) => ritmoDelNivel(NIVELES_PRACTICOS[curso]!, 2, sal)).filter((ejercicio) =>
+        golpesDe(ejercicio.ritmo).some((golpe) => golpe.negras === 0.25),
+      );
+    expect(conSemicorcheas('elemental-1')).toEqual([]);
+    expect(conSemicorcheas('elemental-2')).toEqual([]);
+    for (const curso of ['elemental-3', 'profesional-2']) {
+      const vistos = conSemicorcheas(curso);
+      expect(vistos.length).toBeGreaterThan(0);
+      for (const ejercicio of vistos) {
+        expect(ejercicio.bpm).toBeLessThanOrEqual(BPM_CON_SEMICORCHEAS);
+        // El hueco más corto deja sitio a la tolerancia sin pisar la nota de al lado.
+        expect(toleranciaDelPulso(ejercicio)).toBeLessThan(0.5 * (60_000 / ejercicio.bpm / 4));
+      }
+    }
+    // En los cursos altos se nota: sin semicorcheas se lee al tempo del curso.
+    expect(conSemicorcheas('profesional-2').some((uno) => uno.bpm === BPM_CON_SEMICORCHEAS)).toBe(
+      true,
     );
   });
 
