@@ -10,7 +10,7 @@
  * - **Ritmo.** 1.º lee negras, corcheas, blancas, el silencio y el puntillo en
  *   2/4, 3/4 y 4/4; 2.º suma la síncopa, el contratiempo, el tresillo y el 6/8;
  *   3.º, el 9/8 y el 12/8, y las semicorcheas (cuatro, corchea y dos, dos y
- *   corchea), que se leen como mucho a 72. Cada curso, un poco más deprisa y más
+ *   corchea, corchea con puntillo y semicorchea), que se leen como mucho a 72. Cada curso, un poco más deprisa y más
  *   compases.
  * - **Melodía** (cantar y dictar). 1.º en Do mayor, por grados y con la tríada;
  *   2.º en Do, Sol y Fa mayor y con saltos hasta la quinta; 3.º hasta dos
@@ -133,7 +133,7 @@ const DE_PRIMERO: readonly Celda[] = [
 /** Lo de 2.º, con lo que se sale del pulso más a menudo cuanto más arriba. */
 const DE_SEGUNDO: readonly Celda[] = [...DE_PRIMERO, 'sincopa', 'contratiempo', 'tresillo'];
 /**
- * Las tres celdas de semicorcheas que llenan una parte. Entran en 3.º: la teoría
+ * Las cuatro celdas de semicorcheas que llenan una parte. Entran en 3.º: la teoría
  * las explica desde 1.º, y que se lean en 3.º y no antes es una elección de aquí,
  * sin contrastar con la programación (adr/0225).
  */
@@ -141,6 +141,7 @@ const SEMICORCHEAS: readonly Celda[] = [
   'cuatroSemicorcheas',
   'corcheaYDosSemicorcheas',
   'dosSemicorcheasYCorchea',
+  'corcheaConPuntilloYSemicorchea',
 ];
 const DE_LOS_ALTOS: readonly Celda[] = [
   ...DE_SEGUNDO,

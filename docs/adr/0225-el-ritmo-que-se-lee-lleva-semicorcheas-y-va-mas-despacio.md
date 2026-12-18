@@ -15,8 +15,11 @@ no tenía semicorcheas. El ADR 0169 descartó inventar celdas nuevas porque toca
 
 **Leer un ritmo lleva semicorcheas desde 3.º del Elemental.**
 
-- **Tres celdas nuevas**, cada una de una parte: cuatro semicorcheas, corchea y
-  dos semicorcheas, y dos semicorcheas y corchea.
+- **Cuatro celdas nuevas**, cada una de una parte: cuatro semicorcheas, corchea y
+  dos semicorcheas, dos semicorcheas y corchea, y corchea con puntillo y
+  semicorchea.
+- **El puntillo de la corchea lo pone el dibujo del ritmo**, no `figuraDe`: tres
+  cuartos de negra no es una duración que la hoja deje escribir.
 - **Solo en leer un ritmo.** El dictado rítmico de oído y sus fichas no cambian.
 - **Un ritmo con semicorcheas se lee como mucho a 72 la negra**, aunque el curso
   vaya más deprisa: a 72 son algo menos de cinco toques por segundo; a 100, casi
@@ -27,8 +30,8 @@ no tenía semicorcheas. El ADR 0169 descartó inventar celdas nuevas porque toca
 ## Alternativas descartadas
 
 - **Leerlas al tempo del curso.** En 2.º del Profesional la negra va a 100.
-- **La corchea con puntillo y semicorchea.** El dibujo no pone puntillo a una
-  figura de tres cuartos de negra; pide tocar `figuraDe`, que también usa la hoja.
+- **Enseñar a `figuraDe` la corchea con puntillo.** La usa también la hoja, que
+  no escribe esa duración; el caso queda en el dibujo del ritmo.
 - **Llevarlas también al dictado rítmico.** Cambia las fichas y las opciones de
   las unidades de oído, que tienen posiciones guardadas en el repaso.
 - **Desde 2.º, o desde 4.º.** Que sea 3.º es una elección de aquí: no está
@@ -38,7 +41,7 @@ no tenía semicorcheas. El ADR 0169 descartó inventar celdas nuevas porque toca
 
 - **El tope de 72 no está medido con dedos ajenos**, ni en un teléfono de verdad.
 - Los ejercicios de leer un ritmo de 3.º en adelante cambian: salen de una semilla
-  y la baraja tiene tres celdas más. No tenían posición guardada.
-- Siguen sin leerse el puntillo de corchea, los grupos artificiales que no son el
+  y la baraja tiene cuatro celdas más. No tenían posición guardada.
+- Siguen sin leerse los grupos artificiales que no son el
   tresillo, las amalgamas y los cambios de compás.
 - Sin mirar en un navegador más que el dibujo de sus pruebas.

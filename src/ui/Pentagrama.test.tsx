@@ -278,11 +278,17 @@ describe('el ritmo en una línea', () => {
             golpes: [suena(0.25), suena(0.25), suena(0.25), suena(0.25)],
             nombre: 'cuatro semicorcheas',
           },
+          { golpes: [suena(0.75), suena(0.25)], nombre: 'corchea con puntillo y semicorchea' },
         ]}
       />,
     );
     const barras = container.querySelectorAll('[data-barra]');
-    expect(barras).toHaveLength(6);
+    expect(barras).toHaveLength(7);
+    // La corchea con puntillo lleva su punto, y la semicorchea, un trozo de barra.
+    expect(container.querySelector('[data-golpe="0.75"]')!.querySelectorAll('circle')).toHaveLength(
+      1,
+    );
+    expect(barras[6]!.querySelectorAll('rect')).toHaveLength(2);
     // Cuatro semicorcheas: las dos barras, de la primera plica a la última.
     const deCuatro = [...barras[5]!.querySelectorAll('rect')];
     expect(deCuatro).toHaveLength(2);

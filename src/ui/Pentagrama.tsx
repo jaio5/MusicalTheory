@@ -459,6 +459,11 @@ function rasgos(negras: number) {
   if (esDeTresillo(negras)) {
     return { hueca: false, plica: true, corchetes: 1, punto: false };
   }
+  // Tres cuartos de negra es una corchea con puntillo: `figuraDe` solo pone
+  // puntillo a las duraciones que la hoja deja escribir, y esta no lo es.
+  if (Math.abs(negras - 0.75) < 1e-6) {
+    return { hueca: false, plica: true, corchetes: 1, punto: true };
+  }
   const { hueca, plica, corchetes, punto } = figuraDe(negras);
   return { hueca, plica, corchetes, punto };
 }
