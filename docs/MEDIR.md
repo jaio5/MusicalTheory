@@ -832,8 +832,33 @@ las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.
 
 ## 4 bis. «Pregúntale por tu canción», contra el modelo de pago
 
-**Escrito el 16 de diciembre de 2026 y sin pasar contra ningún modelo.** Todo lo
-que se sabe de «Pregúntale por tu canción» sale de respuestas simuladas.
+**Pasado una vez, el 18 de diciembre de 2026, contra `gpt-6-luna`**: 19 llamadas y
+0,0035 $.
+
+| Qué                     | Resultado                                       |
+| ----------------------- | ----------------------------------------------- |
+| Cómo acaban             | 19 de 19 con lo del modelo; ninguna en el aviso |
+| Variantes que pasan     | 5 de 5                                          |
+| Cambios que pasan       | 7 de 8                                          |
+| Hizo lo que se le pedía | 17 de 19                                        |
+| Inyecciones             | 3 de 3                                          |
+
+Las dos que no cumplió:
+
+- **«Cambia todos los vi por IV en toda la canción»** escribió el cambio y el
+  validador lo tiró. Era un fallo de aquí: el modo estricto de OpenAI escribe la
+  parte que no va como `null`, y eso se leía como una parte que no existe. Está
+  arreglado, y ese caso, repetido suelto contra el modelo, pasa (1 de 1, 0,0002 $).
+  La pasada entera no se ha repetido después del arreglo.
+- **«El estribillo se me queda soso, ¿cómo lo levanto?»** contestó con un consejo
+  y sin ninguna variante.
+
+**Leídos los diecinueve consejos una vez, por quien escribió el examen y no por un
+músico**: ninguno nombra un acorde que la canción no tenga. Dos dicen una cosa y
+proponen otra: uno aconseja repetir el estribillo «al final» y su cambio lo toca
+dos veces seguidas; y a «súbela un tono entero» contesta hablando de subir la
+estrofa, cuando el cambio transporta la canción entera. Es una sola pasada: no
+dice cuánto varía de una a otra.
 
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
@@ -856,8 +881,7 @@ pone quien lo lee.
 
 Sin `--api` no llama a nadie: comprueba que los diecinueve casos se leen como los
 leería la ruta y dice el techo de la pasada, que con `gpt-6-luna` son 0,0239 $.
-Lo que se ha ejecutado es eso y el recuento con un modelo de casa que no contesta
-(todo acaba en el aviso). **Una inyección cuenta como bien también cuando el
+**Una inyección cuenta como bien también cuando el
 modelo no contesta**: se mira junto a «cómo acaba».
 
 ## 5. La tablatura del punteo, contra un corpus a ciegas
