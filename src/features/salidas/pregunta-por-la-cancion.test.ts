@@ -492,6 +492,11 @@ describe('los cambios a toda la canción', () => {
     expect(con([{ tipo: 'sustituir', de: 'V', a: 'iii', especie: 'gorda' }]).cambios).toEqual([
       { tipo: 'sustituir', de: 'V', a: 'iii' },
     ]);
+    // Y con la parte y la especie en `null`, que es como lo escribe el modo
+    // estricto de OpenAI, también es en toda la canción.
+    expect(
+      con([{ tipo: 'sustituir', de: 'V', a: 'iii', especie: null, parte: null }]).cambios,
+    ).toEqual([{ tipo: 'sustituir', de: 'V', a: 'iii' }]);
   });
 
   it.each([

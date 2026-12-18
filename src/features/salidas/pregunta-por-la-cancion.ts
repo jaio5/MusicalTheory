@@ -424,7 +424,9 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
         typeof crudo['parte'] === 'string' ? referenciaDe(cancion, crudo['parte']) : null;
       const parte = referencia?.tipo === 'parte' ? referencia.id : undefined;
       // Una parte que no existe no es «en toda la canción»: sería hacer más de lo pedido.
-      if (crudo['parte'] !== undefined && parte === undefined) {
+      // Un `null` sí lo es: así dice «opcional» el modo estricto de OpenAI
+      // (`esquemaEstricto`), y tirarlo dejaba sin cambio toda sustitución entera.
+      if (crudo['parte'] !== undefined && crudo['parte'] !== null && parte === undefined) {
         return null;
       }
       // Tiene que tocar algún acorde de lo que viajó, y dejarlo distinto.
