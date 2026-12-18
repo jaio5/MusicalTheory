@@ -14,7 +14,7 @@
 
 import { barajada, semillaDe } from './baraja';
 import { COURSES, findUnit, type Unit } from './curriculum';
-import { earExercises } from './ear';
+import { earExercises, type EarKind } from './ear';
 import {
   deLaPregunta,
   escuchar,
@@ -195,12 +195,71 @@ export function practicaDelDia(
 }
 
 /**
+ * De qué va una unidad de oído, para poder practicar solo eso (adr/0223).
+ *
+ * Cuatro y no las diecinueve clases de ejercicio: quien elige piensa «hoy,
+ * ritmo», no «hoy, dominantes secundarias». El orden es el de la lista que se ve.
+ */
+export type FamiliaDeOido = 'notas' | 'ritmo' | 'escalas' | 'acordes';
+
+export const FAMILIAS_DE_OIDO: readonly { readonly id: FamiliaDeOido; readonly nombre: string }[] =
+  [
+    { id: 'notas', nombre: 'Intervalos y melodías' },
+    { id: 'ritmo', nombre: 'Ritmo' },
+    { id: 'escalas', nombre: 'Escalas' },
+    { id: 'acordes', nombre: 'Acordes' },
+  ];
+
+/**
+ * A qué familia va cada clase de ejercicio. Un `Record` entero a propósito: una
+ * clase nueva no compila hasta que se dice dónde se practica.
+ *
+ * «Con sensible y sin ella» (`modes`) va con las escalas: lo que se compara son
+ * dos menores, aunque suene con acordes.
+ */
+const FAMILIA_DE: Readonly<Record<EarKind, FamiliaDeOido>> = {
+  interval: 'notas',
+  melody: 'notas',
+  rhythm: 'ritmo',
+  syncopation: 'ritmo',
+  scales: 'escalas',
+  modeScales: 'escalas',
+  modes: 'escalas',
+  quality: 'acordes',
+  degree: 'acordes',
+  circle: 'acordes',
+  functions: 'acordes',
+  cadence: 'acordes',
+  sevenths: 'acordes',
+  substitutions: 'acordes',
+  borrowed: 'acordes',
+  inversions: 'acordes',
+  seventhKinds: 'acordes',
+  secondary: 'acordes',
+  progressions: 'acordes',
+};
+
+/** Las unidades de oído terminadas, en el orden en que se hicieron. */
+function oidoHecho(progress: Progress): Extract<Unit, { kind: 'ear' }>[] {
+  return progress.done
+    .map((id) => findUnit(id)?.unit)
+    .filter((unit): unit is Extract<Unit, { kind: 'ear' }> => unit?.kind === 'ear');
+}
+
+/** Las familias de las que ya hay alguna unidad hecha, en el orden de la lista. */
+export function familiasDeOidoHechas(progress: Progress): readonly FamiliaDeOido[] {
+  const hechas = new Set(oidoHecho(progress).map((unit) => FAMILIA_DE[unit.ear]));
+  return FAMILIAS_DE_OIDO.map((familia) => familia.id).filter((id) => hechas.has(id));
+}
+
+/**
  * La práctica de oído (adr/0217): lo mismo que la del día, pero **solo
  * escuchar**, con las unidades de oído hechas. Hasta ocho pasos; con pocas
  * unidades, cada una da más de un ejercicio, sin repetir ninguno.
  *
  * `ronda` saca otra distinta el mismo día: el oído se practica a demanda, y la
- * del día sale igual cada vez que se abre.
+ * del día sale igual cada vez que se abre. Con `familia`, solo las unidades de
+ * esa (adr/0223); sin ella, mezclado, que es lo que sale sin elegir.
  */
 export function practicaDeOido(
   progress: Progress,
@@ -208,10 +267,11 @@ export function practicaDeOido(
   tonic: PitchClass,
   mode: KeyMode,
   ronda = 0,
+  familia: FamiliaDeOido | null = null,
 ): Practica | null {
-  const hechas = progress.done
-    .map((id) => findUnit(id)?.unit)
-    .filter((unit): unit is Extract<Unit, { kind: 'ear' }> => unit?.kind === 'ear');
+  const hechas = oidoHecho(progress).filter(
+    (unit) => familia === null || FAMILIA_DE[unit.ear] === familia,
+  );
   const unidades = barajada(
     hechas,
     semillaDe(`oido|${ronda}|${dia}|${hechas.map((unit) => unit.id).join(',')}`),

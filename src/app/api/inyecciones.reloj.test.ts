@@ -67,8 +67,7 @@ describe('el ReDoS de la marca', () => {
     })!;
     expect(
       tardaDeMas(
-        (texto) =>
-          validateSalidas({ versions: [{ opcion: 1, title: texto, why: texto }] }, salidas),
+        (texto) => validateSalidas({ salidas: [{ opcion: 1, title: texto, why: texto }] }, salidas),
         larga,
       ),
     ).toBeLessThan(TOPE_128_KB_MS);

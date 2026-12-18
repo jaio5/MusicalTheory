@@ -6,6 +6,8 @@ import {
   pasosDeLaCola,
   practicaCon,
   practicaDelDia,
+  FAMILIAS_DE_OIDO,
+  familiasDeOidoHechas,
   practicaDeOido,
   repasoDelCurso,
 } from './practica-del-dia';
@@ -159,6 +161,39 @@ describe('la práctica de oído', () => {
     expect(ids(UNIT_ORDER)).toEqual(ids(UNIT_ORDER));
     expect(ids(UNIT_ORDER, 1)).not.toEqual(ids(UNIT_ORDER));
     expect(ids(UNIT_ORDER, 0, '2026-10-31')).not.toEqual(ids(UNIT_ORDER));
+  });
+});
+
+/** Elegir de qué se practica (adr/0223): solo las unidades de esa familia. */
+describe('el oído, por familias', () => {
+  const con = (...ids: string[]) => conHecho(ids);
+
+  it('dice las familias que ya tienen algo hecho, en el orden de la lista', () => {
+    expect(familiasDeOidoHechas(con('e1-notas'))).toEqual([]);
+    expect(familiasDeOidoHechas(con('e2-repaso', 'e1-oido-ritmo'))).toEqual(['ritmo', 'acordes']);
+    expect(familiasDeOidoHechas(conHecho(UNIT_ORDER))).toEqual(
+      FAMILIAS_DE_OIDO.map((familia) => familia.id),
+    );
+  });
+
+  it('con una familia, todos los pasos son de sus unidades', () => {
+    const DE_RITMO = ['e1-oido-ritmo', 'e2-oido-sincopa'];
+    const practica = practicaDeOido(conHecho(UNIT_ORDER), HOY, 0, 'major', 0, 'ritmo')!;
+    expect(practica.pasos.length).toBeGreaterThan(1);
+    for (const paso of practica.pasos) {
+      expect(DE_RITMO).toContain(paso.origen!.unitId);
+    }
+  });
+
+  it('las escalas llevan también «con sensible y sin ella»', () => {
+    const practica = practicaDeOido(con('p5-oido', 'e2-repaso'), HOY, 0, 'major', 0, 'escalas')!;
+    expect(new Set(practica.pasos.map((paso) => paso.origen!.unitId))).toEqual(
+      new Set(['p5-oido']),
+    );
+  });
+
+  it('una familia sin nada hecho no da práctica', () => {
+    expect(practicaDeOido(con('e2-repaso'), HOY, 0, 'major', 0, 'ritmo')).toBeNull();
   });
 });
 

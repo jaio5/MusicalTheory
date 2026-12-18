@@ -213,7 +213,7 @@ describe('pedir', () => {
   });
 
   it('manda el rumbo, la inspiración y lo escrito, y el rumbo decide qué se pide', async () => {
-    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ versions: [OTRO_FINAL] }));
+    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ salidas: [OTRO_FINAL] }));
     pintar({ fetchSalidas });
 
     // «Seguirla» empieza puesto.
@@ -246,7 +246,7 @@ describe('pedir', () => {
   });
 
   it('una inspiración se quita pulsándola otra vez, y sin escribir nada no viaja texto', async () => {
-    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ versions: [SEGUIR] }));
+    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ salidas: [SEGUIR] }));
     pintar({ fetchSalidas });
 
     const rock = screen.getByRole('button', { name: 'Rock' });
@@ -291,7 +291,7 @@ describe('pedir', () => {
       parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV']),
       parte('b', 'Estribillo', ['IV', 'V', 'I'], { role: 'estribillo' }),
     );
-    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ versions: [OTRO_FINAL] }));
+    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ salidas: [OTRO_FINAL] }));
     pintar({ fetchSalidas });
 
     // Sin elegir nada, la última con acordes.
@@ -320,7 +320,7 @@ describe('pedir', () => {
   it('en el tope solo se cambia lo que hay, y lo que pasa del tope se dice', async () => {
     const treintaYTres = Array.from({ length: 33 }, () => 'I');
     cancion(parte('a', 'Larga', treintaYTres));
-    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ versions: [OTRO_FINAL] }));
+    const fetchSalidas = vi.fn().mockResolvedValue(contesta({ salidas: [OTRO_FINAL] }));
     pintar({ fetchSalidas });
 
     expect(screen.queryByRole('button', { name: 'Seguirla' })).not.toBeInTheDocument();
@@ -613,14 +613,14 @@ describe('las ideas', () => {
     expect(screen.getByRole('heading', { name: 'Buscando ideas para «Estrofa»…' })).toHaveFocus();
     expect(screen.getByText('Buscando ideas…')).toBeInTheDocument();
 
-    await act(async () => soltar(contesta({ versions: [OTRO_FINAL, SEGUIR] })));
+    await act(async () => soltar(contesta({ salidas: [OTRO_FINAL, SEGUIR] })));
     const cabecera = await screen.findByRole('heading', { name: 'Dos ideas para «Estrofa»' });
     expect(cabecera).toHaveFocus();
     expect(screen.getByText('Dos ideas para «Estrofa».')).toHaveAttribute('aria-live', 'polite');
   });
 
   it('cada idea dice su consejo y sus colores, y lo que cambia se resalta', async () => {
-    await llegan({ versions: [OTRO_FINAL] });
+    await llegan({ salidas: [OTRO_FINAL] });
 
     expect(
       screen.getByText(/Tu estrofa se queda sin llegar a casa\. Prueba G en el 4\./),
@@ -644,19 +644,19 @@ describe('las ideas', () => {
   });
 
   it('si la IA no ha podido leer lo que escribiste, se dice una vez arriba, con su motivo', async () => {
-    await llegan({ versions: [OTRO_FINAL], motivo: 'sin-cupo', leidoComo: 'ninguna' });
+    await llegan({ salidas: [OTRO_FINAL], motivo: 'sin-cupo', leidoComo: 'ninguna' });
 
     expect(screen.getByText(/^Hoy ya no te quedan preguntas a la IA/)).toBeInTheDocument();
   });
 
   it('sin motivo no se dice nada de la IA', async () => {
-    await llegan({ versions: [OTRO_FINAL] });
+    await llegan({ salidas: [OTRO_FINAL] });
 
     expect(screen.queryByText(/IA/)).not.toBeInTheDocument();
   });
 
   it('lo leído de tu texto se dice, y «Cambiar» vuelve con esa inspiración puesta', async () => {
-    await llegan({ versions: [OTRO_FINAL], leidoComo: 'pop-luminoso' });
+    await llegan({ salidas: [OTRO_FINAL], leidoComo: 'pop-luminoso' });
 
     expect(screen.getByText(/Lo he leído como pop luminoso\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
@@ -669,7 +669,7 @@ describe('las ideas', () => {
   });
 
   it('si no se supo leer, se dice, y «Cambiar» vuelve sin poner nada', async () => {
-    await llegan({ versions: [OTRO_FINAL], leidoComo: 'ninguna' });
+    await llegan({ salidas: [OTRO_FINAL], leidoComo: 'ninguna' });
 
     expect(screen.getByText(/No he sabido leer cómo quieres que suene\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
@@ -681,7 +681,7 @@ describe('las ideas', () => {
 
   it('cuando ninguna cumple lo pedido, el aviso', async () => {
     await llegan({
-      versions: [OTRO_FINAL],
+      salidas: [OTRO_FINAL],
       aviso: 'Con esta canción no sé hacer «otro final»: estas son las que mejor encajan.',
     });
 
@@ -689,7 +689,7 @@ describe('las ideas', () => {
   });
 
   it('«Cambiar lo que pedí» vuelve con todo como estaba, y «Pedir otras» pide lo mismo', async () => {
-    const { fetchSalidas } = await llegan({ versions: [OTRO_FINAL] });
+    const { fetchSalidas } = await llegan({ salidas: [OTRO_FINAL] });
 
     await userEvent.click(screen.getByRole('button', { name: 'Pedir otras' }));
     await screen.findByRole('heading', { name: 'Una idea para «Estrofa»' });
@@ -705,7 +705,7 @@ describe('las ideas', () => {
 
   it('«Escuchar» y «Oír la mía» suenan, y lo que suena se enciende', async () => {
     const player = reproductor();
-    await llegan({ versions: [OTRO_FINAL, SEGUIR] }, { createPlayer: () => player });
+    await llegan({ salidas: [OTRO_FINAL, SEGUIR] }, { createPlayer: () => player });
     const tarjeta = screen.getByRole('heading', { name: 'Otro final que cierra' }).closest('li')!;
     const otra = screen.getByRole('heading', { name: 'Sigue y cierra en casa' }).closest('li')!;
 
@@ -730,7 +730,7 @@ describe('las ideas', () => {
   });
 
   it('«Usar esta» la pone en la canción, otra la sustituye y «Deshacer» la quita', async () => {
-    await llegan({ versions: [OTRO_FINAL, SEGUIR] });
+    await llegan({ salidas: [OTRO_FINAL, SEGUIR] });
     const antes = useArrangementStore.getState().arrangement;
     const final = screen.getByRole('heading', { name: 'Otro final que cierra' }).closest('li')!;
     const seguir = screen.getByRole('heading', { name: 'Sigue y cierra en casa' }).closest('li')!;
@@ -754,7 +754,7 @@ describe('las ideas', () => {
   });
 
   it('un solo latón: el «Usar esta» de la primera, y ninguno con una ya puesta', async () => {
-    await llegan({ versions: [OTRO_FINAL, SEGUIR] });
+    await llegan({ salidas: [OTRO_FINAL, SEGUIR] });
     // El relleno de latón es la firma de la acción principal (adr/0142, adr/0158).
     const laton = (boton: HTMLElement) => /(^|\s)bg-brass(\s|$)/.test(boton.className);
     const usar = () => screen.getAllByRole('button', { name: 'Usar esta' });
@@ -773,7 +773,7 @@ describe('las ideas', () => {
         notes: [{ id: 'n1', offset: 0, start: 0, length: 1 }],
       }),
     );
-    await llegan({ versions: [OTRO_FINAL] });
+    await llegan({ salidas: [OTRO_FINAL] });
 
     await userEvent.click(screen.getByRole('button', { name: 'Usar esta' }));
 
@@ -783,7 +783,7 @@ describe('las ideas', () => {
   it('si no caben las partes que añade, se dice en la tarjeta y la canción no cambia', async () => {
     const doce = Array.from({ length: 12 }, (_, i) => parte(`p${i}`, `Parte ${i}`, ['I']));
     cancion(...doce.slice(0, 11), parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV']));
-    await llegan({ versions: [SEGUIR] });
+    await llegan({ salidas: [SEGUIR] });
     const antes = useArrangementStore.getState().arrangement;
 
     await userEvent.click(screen.getByRole('button', { name: 'Usar esta' }));
@@ -793,7 +793,7 @@ describe('las ideas', () => {
   });
 
   it('la vista se elige una vez para todas y se recuerda', async () => {
-    await llegan({ versions: [OTRO_FINAL] });
+    await llegan({ salidas: [OTRO_FINAL] });
 
     await userEvent.click(screen.getByRole('button', { name: 'Tablatura' }));
 
@@ -857,7 +857,7 @@ describe('otros orígenes de la canción', () => {
 
   it('se elige de dónde sale, el panel va en su hueco, y se pide sobre lo que entrega', async () => {
     cancion(parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV']));
-    const fetchSalidas = vi.fn(async () => contesta({ versions: [SEGUIR] }));
+    const fetchSalidas = vi.fn(async () => contesta({ salidas: [SEGUIR] }));
     const { container } = pintar({ fetchSalidas, origenes: [grabar(), SUBIR] });
 
     expect(screen.getByRole('button', { name: 'Lo escrito' })).toHaveAttribute(

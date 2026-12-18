@@ -437,8 +437,8 @@ export function Ideas({
       }
       // Se comprueba lo que llega en vez de creérselo: un 200 con otro cuerpo
       // —un proxy, un despliegue a medias— dejaba la pantalla en blanco.
-      const versions = (payload as { versions?: unknown }).versions;
-      if (!Array.isArray(versions) || versions.length === 0) {
+      const lasSalidas = (payload as { salidas?: unknown }).salidas;
+      if (!Array.isArray(lasSalidas) || lasSalidas.length === 0) {
         fallo('unparseable_response', '');
         return;
       }
@@ -524,7 +524,7 @@ export function Ideas({
   const anuncio = pidiendo
     ? 'Buscando ideas…'
     : paso === 'ideas' && llegado !== null
-      ? `${cabeceraDeLasIdeas(llegado.datos.versions.length, llegado.parte)}.`
+      ? `${cabeceraDeLasIdeas(llegado.datos.salidas.length, llegado.parte)}.`
       : '';
   const region = (
     <p aria-live="polite" className="sr-only">
@@ -584,7 +584,7 @@ export function Ideas({
         <h2 ref={cabecera} tabIndex={-1} className="titulo-apartado">
           {pidiendo || llegado === null
             ? `Buscando ideas para «${nombreDeLaCancion}»…`
-            : cabeceraDeLasIdeas(llegado.datos.versions.length, llegado.parte)}
+            : cabeceraDeLasIdeas(llegado.datos.salidas.length, llegado.parte)}
         </h2>
 
         {pidiendo || llegado === null ? (
@@ -636,7 +636,7 @@ export function Ideas({
             )}
             <ul className="flex flex-col gap-4">
               {/* Por su sitio: dos ideas pueden llamarse igual. */}
-              {llegado.datos.versions.map((propuesta, indice) => (
+              {llegado.datos.salidas.map((propuesta, indice) => (
                 <Idea
                   key={indice}
                   propuesta={propuesta}

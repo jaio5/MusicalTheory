@@ -43,7 +43,7 @@ export interface PreguntaAlModelo<Peticion, Respuesta> {
    * cuerpo de la respuesta, o nulo si no vale y hay que reintentar.
    *
    * Devuelve el cuerpo entero y no los datos sueltos porque cada ruta lo envuelve
-   * distinto —`{ versions }`, la respuesta del profesor a pelo— y eso es cosa
+   * distinto —`{ salidas }`, la respuesta del profesor a pelo— y eso es cosa
    * suya, no de aquí.
    */
   readonly validar: (payload: unknown, peticion: Peticion) => Respuesta | null;
