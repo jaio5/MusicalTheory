@@ -422,9 +422,10 @@ Lo que queda, en el orden en que se hace:
   compás, las melodías no llevan alteraciones accidentales (el menor es el
   natural), el dictado es de alturas y en clave de sol, y las claves de do en 1.ª y
   2.ª y la de fa en 3.ª se explican en 2.º del Profesional pero no se leen deprisa
-  ni se dibujan: `pentagrama.ts` solo sabe sol, fa en 4.ª y do en 3.ª y 4.ª. Las
-  prácticas tampoco vuelven en la cola del repaso ni en la práctica del día, y no se
-  han probado con voces ni con dedos ajenos.
+  ni se dibujan: `pentagrama.ts` solo sabe sol, fa en 4.ª y do en 3.ª y 4.ª. De las
+  prácticas hechas vuelve una en la práctica del día, en el sitio de un paso de
+  oído; no vuelven en la cola del repaso, y no se han probado con voces ni con dedos
+  ajenos.
 - **La escala menor mixta no está**, y Elda la pone en 3.º del Elemental con la
   natural, la armónica, la melódica y la dórica
   ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)).

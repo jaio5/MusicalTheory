@@ -603,7 +603,8 @@ guarda su unidad y su posición, la llave de la cola de repaso. Lo fallado vuelv
 final de la lección hasta acertarlo
 ([adr/0161](./adr/0161-la-unidad-se-parte-en-tres-lecciones-de-pasos.md)). La cola
 espera 1, 3, 7, 16 y 35 días tras cada acierto, con un tope de diez al día, y la
-práctica del día se construye gratis con lo hecho
+práctica del día se construye gratis con lo hecho —oído, leer, un tramo de guitarra
+y, si hay alguna unidad práctica terminada, un ejercicio suyo—
 ([adr/0162](./adr/0162-el-repaso-se-espacia-de-verdad-y-la-practica-del-dia-es-gratis.md)),
 y con «Solo oído» son hasta ocho pasos de escuchar
 ([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)),
