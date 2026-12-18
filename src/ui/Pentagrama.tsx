@@ -604,8 +604,13 @@ function CeldaDibujada({
             return [];
           }
           const desdeX = xPlica(colocados[indice]!.x);
-          if (semi(posicion + 1)) {
-            return [[desdeX, xPlica(colocados[grupo[posicion + 1]!]!.x)] as const];
+          // Hasta la última semicorchea seguida: cuatro llevan la barra entera.
+          let fin = posicion;
+          while (semi(fin + 1)) {
+            fin += 1;
+          }
+          if (fin > posicion) {
+            return [[desdeX, xPlica(colocados[grupo[fin]!]!.x)] as const];
           }
           return [[desdeX, desdeX + (posicion + 1 < grupo.length ? 8 : -8)] as const];
         });

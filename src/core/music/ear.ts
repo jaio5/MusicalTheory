@@ -194,6 +194,9 @@ export type Celda =
   | 'sincopa'
   | 'contratiempo'
   | 'tresillo'
+  | 'cuatroSemicorcheas'
+  | 'corcheaYDosSemicorcheas'
+  | 'dosSemicorcheasYCorchea'
   | 'tresCorcheas'
   | 'negraYCorchea'
   | 'negraConPuntillo';
@@ -218,6 +221,20 @@ export const CELDAS: Readonly<
   sincopa: { nombre: 'corchea, negra y corchea', golpes: [suena(0.5), suena(1), suena(0.5)] },
   contratiempo: { nombre: 'silencio de corchea y corchea', golpes: [calla(0.5), suena(0.5)] },
   tresillo: { nombre: 'tresillo de corcheas', golpes: [suena(1 / 3), suena(1 / 3), suena(1 / 3)] },
+  // Las tres de semicorcheas que llenan una parte sin puntillo: la corchea con
+  // puntillo y semicorchea pide un puntillo que `figuraDe` no dibuja a 0,75.
+  cuatroSemicorcheas: {
+    nombre: 'cuatro semicorcheas',
+    golpes: [suena(0.25), suena(0.25), suena(0.25), suena(0.25)],
+  },
+  corcheaYDosSemicorcheas: {
+    nombre: 'corchea y dos semicorcheas',
+    golpes: [suena(0.5), suena(0.25), suena(0.25)],
+  },
+  dosSemicorcheasYCorchea: {
+    nombre: 'dos semicorcheas y corchea',
+    golpes: [suena(0.25), suena(0.25), suena(0.5)],
+  },
   // Las del seis por ocho: el pulso es una negra con puntillo, tres corcheas.
   tresCorcheas: { nombre: 'tres corcheas', golpes: [suena(0.5), suena(0.5), suena(0.5)] },
   negraYCorchea: { nombre: 'negra y corchea', golpes: [suena(1), suena(0.5)] },

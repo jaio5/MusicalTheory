@@ -508,7 +508,7 @@ Guitarra. **Cada curso de Lenguaje tiene las cuatro destrezas**
 | -------------- | -------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------ | ------ |
 | 1º Elemental   | 4: figuras, síncopa, leer un ritmo, leer en sol y en fa              | 1: cantar en Do mayor               | 2: dictado rítmico, dictado escrito              | 4      |
 | 2º Elemental   | 3: compuesto; leer síncopa, tresillo y 6/8; leer con dos adicionales | 1: cantar en Do, Sol y Fa           | 4: intervalos, melodía, síncopa, dictado escrito | 4      |
-| 3º Elemental   | 2: leer hasta el 12/8; leer en do en tercera                         | 1: cantar hasta dos alteraciones    | 2: escalas, dictado escrito                      | 5      |
+| 3º Elemental   | 2: leer hasta el 12/8 y semicorcheas; leer en do en tercera          | 1: cantar hasta dos alteraciones    | 2: escalas, dictado escrito                      | 5      |
 | 4º Elemental   | 2: leer tres compases; leer en las cuatro claves                     | 1: cantar hasta cuatro alteraciones | 4: especies, grados, relativa, dictado escrito   | 6      |
 | 1º Profesional | 2: leer a 92; cuatro claves, tres adicionales                        | 1: cantar hasta cinco alteraciones  | 3: cadencias, modos, dictado escrito             | 3      |
 | 2º Profesional | 2: cuatro compases a 100; dieciséis notas                            | 1: cantar en todas                  | 2: modos enteros, dictado escrito                | 1      |
@@ -520,7 +520,9 @@ dificultad y la tonalidad las pone su curso** (`NIVELES_PRACTICOS`, en
 `ejercicios/practica-del-curso.ts`, sacado de la programación de Elda): de la negra
 a 60 en 2/4 a cuatro compases a 100 con 12/8; de Do mayor a las veinticuatro
 tonalidades; de sol y fa con tres segundos por nota a las cuatro claves con segundo
-y medio. Leer notas cuenta como ritmo, porque en la prueba las claves se leen en la
+y medio. Desde 3.º el ritmo lleva semicorcheas, y entonces se lee a 72 como mucho
+([adr/0225](./adr/0225-el-ritmo-que-se-lee-lleva-semicorcheas-y-va-mas-despacio.md)).
+Leer notas cuenta como ritmo, porque en la prueba las claves se leen en la
 lectura rítmica. No van a la cola del repaso: sus pasos no salen de preguntas
 guardadas.
 

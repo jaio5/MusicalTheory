@@ -9,7 +9,9 @@
  *
  * - **Ritmo.** 1.º lee negras, corcheas, blancas, el silencio y el puntillo en
  *   2/4, 3/4 y 4/4; 2.º suma la síncopa, el contratiempo, el tresillo y el 6/8;
- *   3.º, el 9/8 y el 12/8. Cada curso, un poco más deprisa y más compases.
+ *   3.º, el 9/8 y el 12/8, y las semicorcheas (cuatro, corchea y dos, dos y
+ *   corchea), que se leen como mucho a 72. Cada curso, un poco más deprisa y más
+ *   compases.
  * - **Melodía** (cantar y dictar). 1.º en Do mayor, por grados y con la tríada;
  *   2.º en Do, Sol y Fa mayor y con saltos hasta la quinta; 3.º hasta dos
  *   alteraciones, ya en mayor y en menor; 4.º hasta cuatro, que es lo que pide la
@@ -130,7 +132,23 @@ const DE_PRIMERO: readonly Celda[] = [
 ];
 /** Lo de 2.º, con lo que se sale del pulso más a menudo cuanto más arriba. */
 const DE_SEGUNDO: readonly Celda[] = [...DE_PRIMERO, 'sincopa', 'contratiempo', 'tresillo'];
-const DE_LOS_ALTOS: readonly Celda[] = [...DE_SEGUNDO, 'sincopa', 'contratiempo', 'tresillo'];
+/**
+ * Las tres celdas de semicorcheas que llenan una parte. Entran en 3.º: la teoría
+ * las explica desde 1.º, y que se lean en 3.º y no antes es una elección de aquí,
+ * sin contrastar con la programación (adr/0225).
+ */
+const SEMICORCHEAS: readonly Celda[] = [
+  'cuatroSemicorcheas',
+  'corcheaYDosSemicorcheas',
+  'dosSemicorcheasYCorchea',
+];
+const DE_LOS_ALTOS: readonly Celda[] = [
+  ...DE_SEGUNDO,
+  'sincopa',
+  'contratiempo',
+  'tresillo',
+  ...SEMICORCHEAS,
+];
 const COMPUESTAS: readonly Celda[] = ['tresCorcheas', 'negraYCorchea', 'negraConPuntillo'];
 
 /** Las claves de cada curso, y en el Profesional las cuatro que se dibujan. */
@@ -217,6 +235,20 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
   },
 };
 
+/**
+ * Lo más deprisa que se lee un ritmo con semicorcheas, en negras por minuto.
+ *
+ * A 72 una semicorchea dura 208 ms, algo menos de cinco toques por segundo: lo que
+ * un dedo da sin entrenar. Al tempo de los cursos altos (hasta 100) serían casi
+ * siete, y se suspendería el dedo y no la lectura. No está medido con dedos ajenos.
+ */
+export const BPM_CON_SEMICORCHEAS = 72;
+
+/** Si alguna nota de la celda dura menos que una corchea de tresillo. */
+function tieneSemicorcheas(celda: Celda): boolean {
+  return CELDAS[celda].golpes.some((golpe) => golpe.negras < 0.3);
+}
+
 /** Cuántas negras dura una celda. */
 function negrasDe(celda: Celda): number {
   return CELDAS[celda].golpes.reduce((suma, golpe) => suma + golpe.negras, 0);
@@ -260,7 +292,12 @@ export function ritmoDelNivel(nivel: NivelPractico, compases: number, sal: strin
   const porCompas = Array.from({ length: compases }, (_, indice) =>
     compas(celdas, negras, `${sal}|${indice}`, indice === 0),
   );
-  const bpm = compuesto ? ritmo.bpmCompuesto : ritmo.bpm;
+  const deprisa = porCompas.flat().some(tieneSemicorcheas);
+  const bpm = compuesto
+    ? ritmo.bpmCompuesto
+    : deprisa
+      ? Math.min(ritmo.bpm, BPM_CON_SEMICORCHEAS)
+      : ritmo.bpm;
   const cifra = compuesto ? `${pulsos * 3}/8` : `${pulsos}/4`;
   return {
     tipo: 'leer-ritmo',
