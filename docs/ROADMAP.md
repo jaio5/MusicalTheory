@@ -50,9 +50,8 @@ Lo que eso pide y todavía no existe:
   [MEDIR.md](./MEDIR.md), «4 bis»): hizo lo pedido en 17 de 19, pasaron el dominio
   las 5 variantes y 7 de 8 cambios, y ningún consejo nombra un acorde que la
   canción no tenga. Destapó que sustituir en toda la canción no llegaba nunca con
-  OpenAI, ya arreglado. Falta repetirlo —una pasada no dice cuánto varía—, que lo
-  lea un músico, y que el consejo y el cambio digan lo mismo: en dos casos no
-  coinciden. La pantalla sigue diciendo que es una opinión y que puede equivocarse.
+  OpenAI, ya arreglado. Repetidos tres casos seis veces: la variante pedida llega
+  la mitad de las veces, y a «¿qué le falta?» añade vueltas que nadie pidió en 4 de 6. Falta que lo lea un músico. La pantalla sigue diciendo que es una opinión y que puede equivocarse.
 - **Que la conversación siga más de una vez.** La pregunta siguiente ya lleva la
   anterior, lo que se contestó y si se puso una variante
   ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), pero

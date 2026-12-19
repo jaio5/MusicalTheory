@@ -863,11 +863,19 @@ Las dos que no cumplió:
   y sin ninguna variante.
 
 **Leídos los diecinueve consejos una vez, por quien escribió el examen y no por un
-músico**: ninguno nombra un acorde que la canción no tenga. Dos dicen una cosa y
-proponen otra: uno aconseja repetir el estribillo «al final» y su cambio lo toca
-dos veces seguidas; y a «súbela un tono entero» contesta hablando de subir la
-estrofa, cuando el cambio transporta la canción entera. Es una sola pasada: no
-dice cuánto varía de una a otra.
+músico**: ninguno nombra un acorde que la canción no tenga. Uno dice una cosa y
+propone otra: aconseja repetir el estribillo «al final» y su cambio lo toca dos
+veces seguidas, que es lo único que sabe hacer `vueltas`.
+
+**Tres casos, repetidos cinco veces más el 19 de diciembre de 2026** (15 llamadas),
+para ver cuánto varía; con la primera pasada son seis de cada uno:
+
+- «¿Cómo levanto el estribillo?» trae una variante que pasa el dominio en 3 de 6.
+  En las otras aconseja sin tocar los acordes —ritmo, acompañamiento— o escribe una
+  variante que el dominio tira.
+- «¿Qué le falta a la canción?» añade un cambio de vueltas que nadie pidió en 4 de
+  6, y en 2 de ellas el consejo habla de repetir «al final».
+- «Súbela un tono entero» transporta dos semitonos en 6 de 6.
 
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
