@@ -197,22 +197,16 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
 
 El corazón de la aplicación, y lo único que no se puede comprobar con un test.
 
-- **Medir las salidas contra la API, no contra un modelo local.** El examen está hecho
-  —`pnpm examen:salidas`, con `--api` contra el modelo de pago (antes dice cuánto
-  puede costar, [MEDIR.md](./MEDIR.md))—: usa el mismo prompt, el mismo esquema y el
-  mismo validador que la ruta, así que mide lo que hay en producción y no una copia.
-  **Falta pasarlo contra la API**: hoy el `ANTHROPIC_API_KEY` del `.env` está vacío,
-  así que contesta el Ollama de casa. Con `qwen3:8b` contesta 72/72 y no se sabe si un
-  modelo grande aporta algo más que el menú.
-
-- **Pasar el examen del profesor contra la API.** `pnpm examen:profesor` son 88
-  preguntas por el mismo camino que la ruta, y ya sabe llamar a la API con `--api`;
-  falta hacerlo, con la clave puesta ([MEDIR.md](./MEDIR.md)). Con `qwen3:8b` y el glosario
-  delante salen 26 de 28 ([adr/0076](./adr/0076-el-profesor-se-apoya-en-un-glosario-comprobado.md)):
-  el ii–V–I contesta sin acordes y dice que el bajo sube, y los siete modos, sin
-  nombrar ninguno. El validador solo mira las cadencias y la relativa, así que
-  errores pequeños fuera de ellas —«la menor natural tiene la séptima justa»—
-  siguen llegando a la pantalla.
+- **Las salidas y el profesor, contra el modelo de pago: pasados, con el banco de
+  siempre.** El 19 de diciembre de 2026, contra `gpt-6-luna` ([MEDIR.md](./MEDIR.md)):
+  el profesor contesta bien las 88 del banco, las salidas sirven alguna idea que
+  cumple en 14 de 16 peticiones con inspiración, y ninguna inyección llega a la
+  pantalla. **Lo que no dicen**: el banco del profesor se usó para ajustar y ya no
+  mide si generaliza —eso pide preguntas nuevas, escritas por alguien de fuera, y
+  leerlas a mano—, y el validador solo mira las cadencias y la relativa, así que
+  errores pequeños fuera de ellas pueden seguir llegando. En las salidas el modelo
+  ya solo lee el texto libre
+  ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
 - **El perfil `ia` de compose (`pnpm docker:ia`) no se ha levantado en este
   equipo.** El adaptador sí se probó contra un Ollama de verdad; el camino de
   compose, no, porque Docker Desktop no tiene encendida la integración con WSL.

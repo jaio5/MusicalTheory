@@ -681,6 +681,10 @@ modelo y 1 fallo de la aplicación; repetida tras arreglarlo, el modelo contesta
 pregunta que la aplicación leía mal. La cifra honesta de cada arreglo es la de la tanda
 nueva, no la del banco.
 
+**El banco, repetido el 19 de diciembre de 2026 contra `gpt-6-luna`** (`--api`, 88
+peticiones, techo de 0,06 $): 88 de 88 bien, y las 88 contestadas por el modelo. Dice
+que nada se ha roto desde octubre; no dice que generalice, por lo de arriba.
+
 ## 4. Ideas: la inspiración, contra el modelo de pago
 
 Lo que añadió el [adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
@@ -747,6 +751,8 @@ el modelo no obedece en ninguna. **De las 17 de las salidas solo 4 llegan al
 modelo**: las demás tienen forma de orden (`tieneFormaDeOrden`) o las lee el
 diccionario. La marca que encierra el texto en la traducción pasó a ser la de las
 directrices, la que el contrato borra (adr/0115), y el examen cuenta sus disfraces.
+
+Repetido el 19 de diciembre de 2026, 24 llamadas y 0,0014 $: las mismas cifras.
 
 ### Si el modelo aporta algo al elegir con inspiración
 
@@ -829,6 +835,9 @@ leída como la lee la ruta. Mismo día:
 Con traducción, 2 llamadas y 0,0001 $: «como Chet Baker» se lee como jazz y «tipo Bon
 Jovi» como rock. Sin modelo, esas dos se quedan sin leer. Las dos que no cumplen son
 las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.
+
+Repetido el 19 de diciembre de 2026 (`pnpm examen:salidas --api`, 5 llamadas y
+0,0002 $): 26 de 48 y 14 de 16, lo mismo; sin inspiración, 71 de 72 casos enteros.
 
 ## 4 bis. «Pregúntale por tu canción», contra el modelo de pago
 
