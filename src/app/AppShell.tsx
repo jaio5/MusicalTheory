@@ -150,7 +150,13 @@ export function AppShell({ children }: { children: ReactNode }) {
    * que no escriben la canción. El botón abre la misma lista, con su línea de
    * qué es cada una, y la barra de abajo deja su sitio al transporte.
    */
-  const enMenu = pathname === '/componer';
+  /**
+   * **Y dentro de una lección, también** (adr/0236): una unidad, el repaso, la
+   * práctica y el simulacro piden una cosa por pantalla, y en un teléfono la
+   * barra de abajo se llevaba 65 px debajo del botón de comprobar. Se sale con
+   * la equis de la lección o por el menú.
+   */
+  const enMenu = pathname === '/componer' || /^\/aprender\/[^/]+$/.test(pathname);
   const idPantallas = useId();
   /**
    * **Sin red, un enlace no te saca de la aplicación.** Las pantallas se generan

@@ -311,10 +311,23 @@ describe('la navegacion', () => {
 
   it('y sigue marcada dentro de sus partes', () => {
     // Mientras se hace una unidad es cuando más falta hace saber dónde estás.
+    // Dentro de una lección las pantallas van en el menú, como en componer, y
+    // la fila de abajo no se pinta: la lección ocupa la pantalla (adr/0236).
     pintar('/aprender/e1-grados');
 
     const arriba = within(screen.getByRole('navigation', { name: 'Pantallas' }));
-    expect(arriba.getByRole('link', { name: 'Aprender' })).toHaveAttribute('aria-current', 'page');
+    expect(arriba.getByRole('button', { name: 'Ir a otra pantalla' })).toBeInTheDocument();
+    expect(arriba.getByRole('link', { name: 'Aprender', hidden: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.queryByRole('navigation', { name: 'Pantallas, abajo' })).not.toBeInTheDocument();
+  });
+
+  it('el camino conserva sus enlaces y su fila de abajo', () => {
+    pintar('/aprender');
+
+    expect(screen.getByRole('navigation', { name: 'Pantallas, abajo' })).toBeInTheDocument();
   });
 
   it('una direccion que solo empieza igual no cuenta', () => {
