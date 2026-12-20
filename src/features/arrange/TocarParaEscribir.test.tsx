@@ -827,7 +827,13 @@ describe('solo grabar', () => {
    */
   it('lo que dice mientras graba no promete escribir en la cancion', async () => {
     render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
+    // Con la hoja en blanco, el titular promete escribir (adr/0235)...
+    expect(screen.getByRole('heading', { name: 'Toca algo y sale escrito' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Solo grabar' }));
+    // ... y solo grabar no escribe: se va con su promesa.
+    expect(
+      screen.queryByRole('heading', { name: 'Toca algo y sale escrito' }),
+    ).not.toBeInTheDocument();
 
     expect(screen.getByText(/sin apuntar nada/)).toBeInTheDocument();
     expect(screen.queryByText(/lo tocado entra en la canción/)).not.toBeInTheDocument();
