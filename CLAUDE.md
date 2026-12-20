@@ -87,31 +87,31 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | El cobro: contratos, suscripción, reembolso            | `server/contratos.ts`, `server/billing/` (`stripe.ts`, `reembolso.ts`), `api/suscripcion` (0178, 0181)  |
 | Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                                          |
 
-**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se ve la hoja y su transporte; lo demás se abre desde «Más» y «Hoja»** ([adr/0202](docs/adr/0202-componer-es-la-hoja-y-su-transporte.md)). **Se entra por `Tocando`, sin pedir tonalidad ni si es rasgueo o punteo: sale de lo que toques** ([adr/0228](docs/adr/0228-la-toma-se-lee-sola.md)), lo que no se pilla se corrige en la misma toma y te dice qué hiciste ([adr/0190](docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md), [adr/0191](docs/adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md), [adr/0192](docs/adr/0192-la-toma-te-dice-que-hiciste.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/tocar` (una canción con su tablatura corriendo a la vez que el vídeo, [adr/0207](docs/adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)), `/afinar` («Herramientas»: afinador, metrónomo y cejilla en tres pestañas, [adr/0211](docs/adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), `/planes` con `/planes/[plan]`, `/contratacion`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
+**`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se ve la hoja y su transporte; lo demás se abre desde «Más» y «Hoja»** ([adr/0202](docs/adr/0202-componer-es-la-hoja-y-su-transporte.md)). **Se entra por `Tocando`, sin pedir tonalidad ni si es rasgueo o punteo: sale de lo que toques** ([adr/0228](docs/adr/0228-la-toma-se-lee-sola.md)), o **de una idea, con la hoja en blanco** ([adr/0231](docs/adr/0231-una-cancion-empieza-de-una-idea.md)); lo que no se pilla se corrige en la misma toma y te dice qué hiciste ([adr/0190](docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md), [adr/0191](docs/adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md), [adr/0192](docs/adr/0192-la-toma-te-dice-que-hiciste.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/tocar` (una canción con su tablatura corriendo a la vez que el vídeo, [adr/0207](docs/adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)), `/afinar` («Herramientas»: afinador, metrónomo y cejilla en tres pestañas, [adr/0211](docs/adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), `/planes` con `/planes/[plan]`, `/contratacion`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
 
 ## La documentación, y qué contesta cada fichero
 
 Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqué.**
 
-| Fichero                        | Contesta                                                              |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests          |
-| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»            |
-| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces       |
-| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular             |
-| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico             |
-| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen        |
-| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                         |
-| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                |
-| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti              |
-| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API             |
-| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar   |
-| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                |
-| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar |
-| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún      |
-| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron      |
-| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde               |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos treinta   |
+| Fichero                        | Contesta                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests              |
+| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»                |
+| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces           |
+| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular                 |
+| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico                 |
+| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen            |
+| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                             |
+| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                    |
+| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                  |
+| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API                 |
+| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar       |
+| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                    |
+| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar     |
+| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún          |
+| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron          |
+| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                   |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos treinta y uno |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 

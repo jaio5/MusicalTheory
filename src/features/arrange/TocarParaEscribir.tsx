@@ -39,6 +39,7 @@ import {
   type TocarDeps,
   type Toma,
 } from '@state/use-tocar-y-apuntar';
+import type { ProgressionPlayer } from '@audio/progression-player';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
@@ -60,6 +61,7 @@ import {
 } from '@ui/icons';
 
 import { dondeEsta } from './donde-esta';
+import { EmpezarDeUnaIdea } from './EmpezarDeUnaIdea';
 
 /** Lo que deja escrito una lectura: sus partes y si fijó la tonalidad. */
 interface Escritas {
@@ -102,7 +104,10 @@ export function TocarParaEscribir({
   leerAudio = leerUnAudio,
   oirAudio = oirLaGrabacionEntera,
   onIdeas,
+  crearSonido,
 }: {
+  /** Para los tests: con qué suenan los arranques de una idea. */
+  readonly crearSonido?: () => ProgressionPlayer;
   readonly deps?: TocarDeps;
   /**
    * Llevar a escribir, para ver lo que acaba de entrar.
@@ -136,6 +141,10 @@ export function TocarParaEscribir({
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
   const arrangement = useArrangementStore((state) => state.arrangement);
   const montaje = useArrangementStore((state) => state.actions);
+  /** Si la hoja no tiene ni un acorde ni una nota: es cuando se ofrece empezar de una idea. */
+  const enBlanco = arrangement.parts.every(
+    (parte) => parte.blocks.length === 0 && parte.notes.length === 0,
+  );
   // **Lo que se enseña, y no el objeto entero.** La lectura es nueva veinte
   // veces por segundo aunque la nota no cambie, y suscribirse a ella repintaba
   // la pantalla a ese ritmo para acabar escribiendo la misma letra.
@@ -924,6 +933,10 @@ export function TocarParaEscribir({
                 onChange={(evento) => void subirUnaGrabacion(evento)}
               />
               <Aviso mensaje={errorAlSubir} className="max-w-prose" />
+              {/* **O de una idea, sin tocar nada** (adr/0231). Solo con la hoja en
+                  blanco: con algo escrito, por dónde seguir se pide en Ideas, que
+                  parte de lo tuyo. */}
+              {enBlanco && <EmpezarDeUnaIdea onEmpezado={onEscrito} createPlayer={crearSonido} />}
             </>
           )}
         </div>

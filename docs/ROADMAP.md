@@ -130,6 +130,12 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   (`state/oir-lo-apuntado.ts`): salen los ataques y los silencios. **Sin probar
   con un micro**, y sigue sin cuenta ni claqueta: el compás uno es el instante en
   que se pulsa «Apuntar lo que toco».
+- **Una canción empieza de una idea: hecho el 20 de diciembre de 2026**
+  ([adr/0231](./adr/0231-una-cancion-empieza-de-una-idea.md)). Con la hoja en
+  blanco, «Empezar de una idea» en `Tocando`: una sensación, un estilo o una frase,
+  tres arranques que se oyen y uno que se elige, con su tonalidad y su tempo.
+  **Falta** que los oiga un músico, arranques a tres por cuatro y que una frase que
+  el dominio no entiende la lea el modelo.
 - **Una grabación que ya tienes se escribe en la canción: hecho el 20 de diciembre
   de 2026** ([adr/0229](./adr/0229-una-grabacion-se-escribe-en-la-cancion.md)).
   «Subir una grabación», en `Tocando`: se lee en el navegador, sale sola si es
