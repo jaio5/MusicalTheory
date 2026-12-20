@@ -50,19 +50,25 @@ const FRANJA = 'py-24 sm:py-32 2xl:py-40';
 const BOTON_DE_CARTEL = '2xl:min-h-14 2xl:px-8 2xl:text-lg';
 
 /**
- * Las cuatro pantallas, **sin numerar** y **en una línea cada una**. Un número
+ * Las cinco pantallas, **sin numerar** y **en una línea cada una**. Un número
  * promete un orden que aquí no existe: cada una es un sitio.
  *
- * Llevaban un titular y un párrafo de sesenta a ochenta palabras: lo que se lee
- * de pie en una portada es el nombre y para qué sirve, y lo demás lo cuenta la
- * pantalla al abrirla. La tarjeta entera es el enlace, así que no hace falta un
- * «Abrir X» debajo de cada una.
+ * **Componer va la primera y dice lo de hoy** (adr/0237): decía «Pulsa acordes y
+ * te dice por dónde puede seguir», que es como se componía antes de entrar
+ * tocando, y faltaba «Tocar». La tarjeta entera es el enlace, así que no hace
+ * falta un «Abrir X» debajo de cada una.
  */
 const SCREENS: ReadonlyArray<{ href: string; name: string; linea: string }> = [
   {
+    href: '/componer',
+    name: 'Componer',
+    linea:
+      'Toca, sube una grabación o parte de una idea: sale escrito en acordes y tablatura, y la IA te propone por dónde seguir.',
+  },
+  {
     href: '/aprender',
     name: 'Aprender',
-    linea: 'Diez cursos de unidades cortas, y entras por el que quieras.',
+    linea: 'Diez cursos de lecciones cortas, con racha y meta diaria. Entras por el que quieras.',
   },
   {
     href: '/profesor',
@@ -70,9 +76,9 @@ const SCREENS: ReadonlyArray<{ href: string; name: string; linea: string }> = [
     linea: 'Pregunta la teoría que no entiendes y contesta con tus acordes.',
   },
   {
-    href: '/componer',
-    name: 'Componer',
-    linea: 'Pulsa acordes y te dice por dónde puede seguir la canción.',
+    href: '/tocar',
+    name: 'Tocar',
+    linea: 'Una canción con su tablatura corriendo a la vez que el vídeo.',
   },
   {
     href: '/afinar',
@@ -104,7 +110,7 @@ const QUESTIONS: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: '¿Reconoce acordes?',
-    a: 'Las notas sueltas, bien. Los acordes, a medias: con una guitarra de verdad se equivoca, así que dice cuándo duda.',
+    a: 'Sí, de lo que tocas o de una grabación. Con una guitarra acústica escribe bien el acorde exacto algo más de seis de cada diez veces, marca los que duda y se corrigen en el sitio.',
   },
   {
     q: '¿Mi audio sale de aquí?',
@@ -360,27 +366,40 @@ export default function Portada() {
           franja blanca se quedaría en su borde. */}
         <section id="pantallas">
           <div className={`${MARCO} ${FRANJA} revelar`}>
-            {/* Cuatro, y no tres. Decía «tres pantallas» debajo de cuatro tarjetas
-              desde que afinar se separó de componer: quien las cuenta encuentra
-              una de más, que es la peor manera de empezar a fiarse de algo. */}
+            {/* Sin contar: decía «tres pantallas» debajo de cuatro tarjetas, y
+              después «cuatro» con cinco pantallas en la aplicación. Un titular
+              que no lleva número no se queda viejo. */}
             <h2 className="font-display text-fluid-title tracking-tight">
-              Cuatro pantallas, cuatro cosas
+              Cada cosa en su pantalla
             </h2>
 
-            {/* Cuatro columnas cuando caben, y dos cuando no. En tres, la cuarta
-              tarjeta se quedaba sola en una fila con dos tercios de la pantalla
-              vacíos al lado.
+            {/* **Cinco celdas para cinco pantallas, y las dos primeras más anchas**
+              (adr/0237): componer y aprender son lo que se viene a hacer, y en
+              cuatro columnas iguales pesaban lo que la cejilla. Seis columnas:
+              dos de tres arriba y tres de dos abajo; en dos columnas, componer
+              ocupa su fila y las otras cuatro van de dos en dos.
 
               **La tarjeta entera es el enlace.** Con el «Abrir X» debajo, la
               diana era una línea de texto al pie de una columna que parecía
               pulsable y no lo era; ahora lo es, y lo dice `.tarjeta-pulsable` al
               pasar por encima. La flecha acompaña. */}
-            <ul className="mt-10 grid gap-(--hueco) sm:grid-cols-2 xl:grid-cols-4">
-              {SCREENS.map((screen) => (
-                <li key={screen.href} className="flex">
+            <ul className="mt-10 grid gap-(--hueco) sm:grid-cols-2 xl:grid-cols-6">
+              {SCREENS.map((screen, indice) => (
+                <li
+                  key={screen.href}
+                  className={`flex ${
+                    indice === 0
+                      ? 'sm:col-span-2 xl:col-span-3'
+                      : indice === 1
+                        ? 'xl:col-span-3'
+                        : 'xl:col-span-2'
+                  }`}
+                >
                   <Link
                     href={screen.href}
-                    className="superficie tarjeta-pulsable group min-h-tap flex w-full flex-col gap-2 p-6 2xl:p-8"
+                    className={`superficie tarjeta-pulsable group min-h-tap flex w-full flex-col gap-2 p-6 2xl:p-8 ${
+                      indice === 0 ? 'filo-latón bg-surface-raised' : ''
+                    }`}
                   >
                     <span className="font-display text-fluid-subtitle inline-flex items-center gap-2 tracking-tight">
                       {screen.name}
@@ -391,7 +410,7 @@ export default function Portada() {
                         →
                       </span>
                     </span>
-                    <span className="text-text-muted text-fluid-body leading-relaxed">
+                    <span className="text-text-muted text-fluid-body max-w-[52ch] leading-relaxed">
                       {screen.linea}
                     </span>
                   </Link>

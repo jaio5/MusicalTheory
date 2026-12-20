@@ -336,7 +336,7 @@ describe('la portada', () => {
     expect(respuesta).toContain(`${dailyAiRequests('gratis', undefined)} al día`);
   });
 
-  it('lleva a las cuatro pantallas con la tarjeta entera, y el botón es el de la casa', async () => {
+  it('lleva a las cinco pantallas con la tarjeta entera, y el botón es el de la casa', async () => {
     const { default: Portada } = await import('./page');
 
     pintar(Portada());
@@ -345,6 +345,7 @@ describe('la portada', () => {
       [/^Aprender/, '/aprender'],
       [/^Profesor/, '/profesor'],
       [/^Componer/, '/componer'],
+      [/^Tocar/, '/tocar'],
       [/^Herramientas/, '/afinar'],
     ] as const) {
       const tarjeta = screen
