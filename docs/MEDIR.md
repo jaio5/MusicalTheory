@@ -389,6 +389,24 @@ afirma en falso algo más: de 0,6 a 1,0–1,2 acordes por minuto.
 Con las tandas «Set2» de Guitar-TECHS por el micro: 96 % exacto y 97 % de tríada
 por orden, frente a 93 y 96 % de las plantillas.
 
+**Con otra eléctrica y otro guitarrista**, el mismo día: `P2_chords` de
+Guitar-TECHS, las 28 tandas del segundo guitarrista, que no han entrado en ningún
+entrenamiento ni se han usado para elegir nada. Se bajan y se etiquetan como las
+del primero, cambiando `P1_chords` por `P2_chords`:
+
+| Micro | Motor      | Exacto | Tríada | Tiempo exacto | Tiempo tríada | Con ? | Fallos con ? | Seguro y falso/min |
+| ----- | ---------- | ------ | ------ | ------------- | ------------- | ----- | ------------ | ------------------ |
+| Ampli | Plantillas | 93 %   | 96 %   | 91 %          | 94 %          | 94 %  | 98 %         | 0,1                |
+| Ampli | Modelo     | 97 %   | 97 %   | 94 %          | 95 %          | 28 %  | 64 %         | 0,7                |
+| Línea | Plantillas | 93 %   | 96 %   | 91 %          | 94 %          | 93 %  | 94 %         | 0,2                |
+| Línea | Modelo     | 96 %   | 96 %   | 93 %          | 94 %          | 26 %  | 58 %         | 0,8                |
+
+Acorde a acorde y limpio, las plantillas ya acertaban casi todo; el modelo sube el
+exacto tres puntos y empata en tríada. **Lo que empeora es lo mismo que con la
+acústica**: quita el «?» de tres cuartas partes de lo escrito y afirma en falso
+0,7–0,8 acordes por minuto, donde las plantillas, que dudan de todo, 0,1–0,2.
+`P2_chords` queda gastado como conjunto limpio.
+
 **Lo que no está medido**: una guitarra de quien usa la aplicación, el micro de un
 teléfono, una eléctrica con distorsión. Y ya no queda conjunto ciego anotado para
 el siguiente ajuste: se mide con tomas propias.
