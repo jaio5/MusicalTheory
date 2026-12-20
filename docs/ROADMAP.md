@@ -151,7 +151,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   al parar sale de cuánto de lo que suena lleva nota en el motor de tono, se dice
   como qué se leyó y se cambia con un toque. Con GuitarSet, 116 de 120 tomas a
   ciegas. **Lo que no hace**: una toma que mezcla acordes y punteo se escribe
-  entera como una de las dos cosas; los power chords hay que seguir diciéndolos; y
+  entera como una de las dos cosas, y partirla sola se midió y se descartó
+  ([adr/0232](./adr/0232-una-toma-no-se-parte-sola-entre-rasgueo-y-punteo.md)); los power chords hay que seguir diciéndolos; y
   no está medido con una eléctrica, con el micro de un teléfono ni con arpegios
   que dejan sonar las cuerdas. Queda también cambiar un acorde por una nota y al
   revés, en la partitura. **Lo que sigue pendiente es acertar qué acorde es**, y

@@ -249,6 +249,9 @@ tomas enteras. El 20 de diciembre de 2026:
   toma es entera de una cosa. No hay eléctrica saturada, ni micro de teléfono en
   una sala, ni tomas que mezclen rasgueo y punteo. En ventanas de cuatro segundos
   el mismo corte acierta el 91 % sobre el ajuste: por eso no se decide por tramos.
+  Partir la toma sola está medido y descartado
+  ([adr/0232](./adr/0232-una-toma-no-se-parte-sola-entre-rasgueo-y-punteo.md)):
+  rompe hasta 32 de 240 tomas puras para partir bien 90 de 120 mezclas pegadas.
 - En un navegador, con cuatro de esas tomas puestas como micrófono, las cuatro
   salieron como lo que eran. Con un micrófono de verdad no se ha probado.
 
