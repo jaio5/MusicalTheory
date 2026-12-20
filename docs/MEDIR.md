@@ -211,6 +211,26 @@ pegado había quitado el `C# C#5 C# C#5…` de un acorde largo
 ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
 Las tablas de cada paso, y lo que se descartó, en esos dos ADR.
 
+**Dónde se va lo que falla**, mirado el 20 de diciembre de 2026 décima a décima de
+segundo en los 120 acompañamientos de ajuste con el U-87 (un guion suelto, no un
+`pnpm medir:*`):
+
+| Estilo    | Bien | Fundamental bien, sin tercera | Relativo o mediante | A una quinta | Otra fundamental | Nada escrito |
+| --------- | ---- | ----------------------------- | ------------------- | ------------ | ---------------- | ------------ |
+| Bossa     | 61 % | 6 %                           | 9 %                 | 10 %         | 9 %              | 1 %          |
+| Funk      | 44 % | 3 %                           | 12 %                | 10 %         | 11 %             | 14 %         |
+| Jazz      | 56 % | 4 %                           | 18 %                | 8 %          | 9 %              | 3 %          |
+| Rock      | 71 % | 14 %                          | 4 %                 | 3 %          | 3 %              | 1 %          |
+| Cantautor | 71 % | 10 %                          | 4 %                 | 4 %          | 6 %              | 1 %          |
+
+«Bien» es misma fundamental y misma clase —mayor, menor, o sin tercera—. Se lee
+así: en rock y cantautor lo que más se pierde es escribir `G5` donde sonaba `G`; en
+jazz, leer un acorde con séptima como su relativo (`Cmaj7` como `Em`); en funk, no
+escribir nada. **Cambiar a ciegas cada quinta por la tríada de la tonalidad lo
+empeora** (de 61 a 59 % en el total), porque parte de esas quintas son suspendidos
+bien leídos; acertando siempre cuál es cuál se llegaría al 69 %. Distinguirlo pide
+oír mejor la tercera, que es lo que el croma no da.
+
 **El ciego de GuitarSet no tiene cifra para esto**: se gastó en el ADR 0152 y lo de
 después se ajustó sin mirarlo. La medida limpia del cambio es la de Guitar-TECHS.
 
