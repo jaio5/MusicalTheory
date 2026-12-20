@@ -219,6 +219,39 @@ acordes escritos, la distancia de edición encuentra menos coincidencias de
 casualidad. Es lo que dice el párrafo de arriba sobre las tomas largas. Los
 milisegundos dependen de lo que haga la máquina a la vez: entre 9 y 14.
 
+### Si la toma es rasgueo o punteo
+
+La toma no pide decirlo: sale de cuánto de lo que suena lleva nota en el motor de
+tono (`papelDeLoOido`, [adr/0228](./adr/0228-la-toma-se-lee-sola.md)). GuitarSet
+trae cada pieza acompañada y punteada, así que la forma de cada toma ya está en
+`etiquetas.csv`:
+
+```bash
+pnpm medir:papel ~/tomas-de-guitarra/guitarset            # ajuste, U-87
+pnpm medir:papel ~/tomas-de-guitarra/guitarset --ciego    # guitarristas 04 y 05
+pnpm medir:papel ~/tomas-de-guitarra/guitarset --micro pastilla
+```
+
+El script pasa por cada toma el seguidor de tono como corre en vivo —un bloque de
+2048 muestras cada 50 ms, con sus umbrales de enganche y de seguimiento— y cuenta
+tomas enteras. El 20 de diciembre de 2026:
+
+| Conjunto                   | Tomas bien | Acompañamientos | Punteos    |
+| -------------------------- | ---------- | --------------- | ---------- |
+| Ajuste (00 a 03), U-87     | 231 de 240 | 117 de 120      | 114 de 120 |
+| **Ciego (04 y 05), U-87**  | 116 de 120 | 57 de 60        | 59 de 60   |
+| Ajuste (00 a 03), pastilla | 232 de 240 | 112 de 120      | 120 de 120 |
+
+- **El corte (0,68) se puso mirando solo el ajuste por el U-87** y el ciego se pasó
+  una vez, después. Para esta pregunta los guitarristas 04 y 05 no se habían
+  mirado; ya están gastados también para ella.
+- **Lo que no dice**: es una acústica, con micro de condensador o pastilla, y cada
+  toma es entera de una cosa. No hay eléctrica saturada, ni micro de teléfono en
+  una sala, ni tomas que mezclen rasgueo y punteo. En ventanas de cuatro segundos
+  el mismo corte acierta el 91 % sobre el ajuste: por eso no se decide por tramos.
+- En un navegador, con cuatro de esas tomas puestas como micrófono, las cuatro
+  salieron como lo que eran. Con un micrófono de verdad no se ha probado.
+
 ### Con Guitar-TECHS: una eléctrica, acorde a acorde
 
 [Guitar-TECHS](https://zenodo.org/records/14963133) (CC BY 4.0) graba una eléctrica

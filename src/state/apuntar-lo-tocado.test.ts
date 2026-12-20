@@ -189,6 +189,51 @@ describe('el papel de la toma', () => {
     useArrangementStore.getState().actions.replace(EMPTY_ARRANGEMENT);
   });
 
+  /**
+   * **Sin decir el papel, sale de lo oído** (adr/0228). Sin análisis que mirar se
+   * queda en rítmica; con ellos, lo que digan.
+   */
+  it('sin decir el papel y sin analisis, se lee como ritmica y lo dice', () => {
+    conLasDosCosas();
+
+    const apuntado = apuntarLoTocado(EN_DO);
+
+    expect(apuntado.papel).toBe('ritmica');
+    expect(apuntado.partIds).toEqual([apuntado.partId]);
+    expect(laParte(apuntado.partId)?.blocks.length).toBeGreaterThan(0);
+    expect(laParte(apuntado.partId)?.notes).toEqual([]);
+  });
+
+  it('sin decir el papel, una toma con nota casi todo el rato entra como punteo', () => {
+    conLasDosCosas();
+    // Dos negras a 120, Do y Mi, con un análisis cada 50 ms.
+    const fotogramas = Array.from({ length: 20 }, (_, i) => ({
+      at: 40 + i * 50,
+      midi: i < 10 ? 60 : 64,
+      clarity: 0.98,
+      rms: 0.05,
+    }));
+
+    const apuntado = apuntarLoTocado({
+      ...EN_DO,
+      papel: 'lo-que-toques',
+      lectura: { fotogramas, empiezaEn: 0, acabaEn: 1000 },
+    });
+
+    expect(apuntado.papel).toBe('punteo');
+    expect(laParte(apuntado.partId)?.blocks).toEqual([]);
+    expect(laParte(apuntado.partId)?.notes).toHaveLength(2);
+  });
+
+  it('solo grabar no deja partes, y lo dice con su papel', () => {
+    expect(apuntarLoTocado({ ...EN_DO, papel: 'solo-grabar' })).toEqual({
+      partId: null,
+      partIds: [],
+      papel: 'solo-grabar',
+      aviso: null,
+    });
+  });
+
   it('la ritmica escribe acordes y ni una nota', () => {
     conLasDosCosas();
 

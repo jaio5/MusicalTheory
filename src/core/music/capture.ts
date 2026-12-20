@@ -64,12 +64,28 @@ const PULSOS_POR_BLOQUE = 16;
  * además pone cada cosa en el motor que sabe hacerla: el croma es bueno con
  * acordes y es el que duda, y el de tono es monofónico y es el que afina.
  */
-export type PapelDeLaToma = 'ritmica' | 'power-chords' | 'punteo' | 'solo-grabar';
+export type PapelDeLaToma = 'lo-que-toques' | 'ritmica' | 'power-chords' | 'punteo' | 'solo-grabar';
+
+/** Un papel ya decidido: lo que queda de «Lo que toques» cuando se ha oído la toma. */
+export type PapelLeido = Exclude<PapelDeLaToma, 'lo-que-toques'>;
 
 /** Cómo se llama cada papel y qué se espera de él, para quien lo elige. */
 export const PAPELES_DE_TOMA: Readonly<
   Record<PapelDeLaToma, { readonly name: string; readonly what: string }>
 > = {
+  /**
+   * No decir nada, que es con lo que se empieza
+   * ([adr/0228](../../../docs/adr/0228-la-toma-se-lee-sola.md)).
+   *
+   * El croma sigue sin separar un Do rasgueado de un Do pulsado; lo separa el
+   * motor de tono, que es de una voz: en un punteo oye nota casi todo el rato y
+   * en un rasgueo, a ratos (`papelDeLoOido`). Se decide al parar, con la toma
+   * entera, y lo que salga se cambia con un toque.
+   */
+  'lo-que-toques': {
+    name: 'Lo que toques',
+    what: 'Acordes o notas sueltas: se reconoce al parar, y si no acierta se cambia con un toque.',
+  },
   ritmica: {
     name: 'Rítmica',
     what: 'Acordes. Se apuntan los cifrados y lo que dura cada uno.',
@@ -110,7 +126,67 @@ export const PAPELES_DE_TOMA: Readonly<
 };
 
 /** El papel con el que se empieza, que es el que más se toca. */
-export const PAPEL_POR_DEFECTO: PapelDeLaToma = 'ritmica';
+export const PAPEL_POR_DEFECTO: PapelDeLaToma = 'lo-que-toques';
+
+/**
+ * Desde qué nivel se cuenta que un análisis **suena**: el mismo con el que el
+ * motor de tono engancha una nota (`rmsThreshold`). Por debajo es la sala.
+ */
+export const SUENA_DESDE = 0.006;
+
+/**
+ * Desde qué parte de lo que suena con nota la toma es **un punteo**.
+ *
+ * Medido con GuitarSet, una acústica por un micro de condensador, pasando el
+ * motor de tono como corre en vivo: en un punteo oye nota en el 83 % de lo que
+ * suena (mediana) y en un acompañamiento en el 43 %. Con 0,68 acierta 231 de
+ * 240 tomas de los cuatro guitarristas de ajuste y **116 de 120 de los dos que
+ * no se miraron** (`docs/MEDIR.md`).
+ */
+export const PUNTEO_DESDE = 0.68;
+
+/** Análisis que tienen que sonar para decidir: medio segundo. Con menos no se dice nada. */
+export const ANALISIS_PARA_DECIDIR = 10;
+
+/**
+ * Si lo que se ha tocado es un rasgueo o un punteo, o nulo si no ha sonado lo
+ * bastante para decirlo.
+ *
+ * Solo mira **cuántos análisis de los que suenan llevan nota**: el motor de tono
+ * es de una voz, y con varias cuerdas a la vez pierde la nota. No mira el croma,
+ * que tras el descuento de armónicos da la misma forma a una nota y a su acorde
+ * (adr/0048).
+ */
+export function papelDeLoOido(
+  fotogramas: readonly { readonly midi: number | null; readonly rms: number }[],
+): 'ritmica' | 'punteo' | null {
+  let suenan = 0;
+  let conNota = 0;
+  for (const fotograma of fotogramas) {
+    if (fotograma.rms >= SUENA_DESDE) {
+      suenan += 1;
+      if (fotograma.midi !== null) {
+        conNota += 1;
+      }
+    }
+  }
+  if (suenan < ANALISIS_PARA_DECIDIR) {
+    return null;
+  }
+  return conNota / suenan >= PUNTEO_DESDE ? 'punteo' : 'ritmica';
+}
+
+/**
+ * El papel con el que se escribe una toma: el que se dijo, o el que sale de lo
+ * oído si no se dijo ninguno. Sin nada que oír se queda en rítmica, que es la
+ * que avisa de que no leyó ni un acorde.
+ */
+export function elPapelQueEs(
+  papel: PapelDeLaToma,
+  fotogramas: readonly { readonly midi: number | null; readonly rms: number }[],
+): PapelLeido {
+  return papel === 'lo-que-toques' ? (papelDeLoOido(fotogramas) ?? 'ritmica') : papel;
+}
 
 /** Si de esta toma se apuntan acordes: la rítmica y la de power chords. */
 export function escribeAcordes(papel: PapelDeLaToma): boolean {

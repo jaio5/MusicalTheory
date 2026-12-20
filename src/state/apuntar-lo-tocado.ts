@@ -5,6 +5,7 @@ import {
   captureProgression,
   comoPowerChord,
   DUDOSO,
+  elPapelQueEs,
   escribeAcordes,
   keyName,
   MAX_LEAD_NOTES,
@@ -22,6 +23,7 @@ import {
   type LeadNote,
   type MelodyCapture,
   type PapelDeLaToma,
+  type PapelLeido,
   type PitchClass,
 } from '@core/music';
 
@@ -52,10 +54,7 @@ export interface TonalidadDeLaToma {
  * quintas en una toma de power chords (`comoPowerChord`). Dos seguidos que
  * quedan iguales —un `E` y un `E7` son el mismo `E5`— se funden en el primero.
  */
-function loOidoComo(
-  papel: PapelDeLaToma,
-  oidos: readonly CapturedChord[],
-): readonly CapturedChord[] {
+function loOidoComo(papel: PapelLeido, oidos: readonly CapturedChord[]): readonly CapturedChord[] {
   if (papel !== 'power-chords') {
     return oidos;
   }
@@ -86,7 +85,7 @@ function loOidoComo(
  * Nulo si no hay de dónde sacarla, o si la toma no escribe nada (solo grabar).
  * Se llama **después** de parar: lee lo que se apuntó durante la toma.
  */
-export function laTonalidadDeLaToma(papel: PapelDeLaToma): TonalidadDeLaToma | null {
+export function laTonalidadDeLaToma(papel: PapelLeido): TonalidadDeLaToma | null {
   const sesion = useSessionStore.getState();
   if (sesion.pinnedKey !== null) {
     return { clave: sesion.pinnedKey, deducida: false };
@@ -120,6 +119,10 @@ export function laTonalidadDeLaToma(papel: PapelDeLaToma): TonalidadDeLaToma | n
 export interface LoApuntado {
   /** La parte nueva —la primera, si salieron varias—, o nulo si no se pudo leer nada. */
   readonly partId: string | null;
+  /** Todas las partes que ha escrito, para poder quitarlas si se leyó con el papel que no era. */
+  readonly partIds: readonly string[];
+  /** Con qué papel se ha escrito: el que se dijo, o el que salió de lo oído. */
+  readonly papel: PapelLeido;
   /** Qué contar de lo que salió, o nulo si no hay nada que decir. */
   readonly aviso: string | null;
 }
@@ -225,7 +228,7 @@ export function apuntarLoTocado({
   mode,
   bpm,
   beatsPerBar,
-  papel = PAPEL_POR_DEFECTO,
+  papel: dicho = PAPEL_POR_DEFECTO,
   nombre = 'Lo que has tocado',
   lectura,
 }: {
@@ -234,7 +237,8 @@ export function apuntarLoTocado({
   readonly bpm: number;
   readonly beatsPerBar: number;
   /**
-   * Qué se estaba tocando. **Solo se apunta lo de ese papel.**
+   * Qué se estaba tocando, o «lo que toques» para que salga de lo oído
+   * (`elPapelQueEs`, adr/0228). **Solo se apunta lo de ese papel.**
    *
    * Los dos motores corren a la vez sobre la misma entrada, así que una toma daba
    * acordes y notas siempre, y nadie decía nunca cuál era la buena: un punteo
@@ -250,11 +254,30 @@ export function apuntarLoTocado({
   // toma pasaba por leer los dos motores, no encontraba nada que apuntar —porque
   // no se le ha pedido— y contestaba «no he podido leer ni un acorde», que es
   // culpar al micro de hacer justo lo que se le mandó.
-  if (papel === 'solo-grabar') {
-    return { partId: null, aviso: null };
+  if (dicho === 'solo-grabar') {
+    return { partId: null, partIds: [], papel: dicho, aviso: null };
   }
 
   const sesion = useSessionStore.getState();
+
+  /**
+   * **El punteo se lee de cada análisis**, que es lo único que sabe de ataques y
+   * de silencios: los de la toma, si viene de una, o los que guardó la hoja
+   * mientras apuntaba (`oir-lo-apuntado.ts`), contados desde que se pulsó.
+   *
+   * Si no hay análisis —un motor que no los da, o un micro que cambió a mitad—,
+   * las notas que guardó la sesión (`capturedNotes`): todas, pero la misma cada
+   * cuarto de segundo y sin saber cuándo calló cada una.
+   */
+  const analisis =
+    lectura !== undefined
+      ? { fotogramas: lectura.fotogramas, startedAt: lectura.empiezaEn, endedAt: lectura.acabaEn }
+      : {
+          fotogramas: fotogramasDeLoApuntado(sesion.captureStartedAt, sesion.captureEndedAt),
+          startedAt: sesion.captureStartedAt,
+          endedAt: sesion.captureEndedAt,
+        };
+  const papel = elPapelQueEs(dicho, analisis.fotogramas);
 
   // **Con la toma delante, contra su rejilla.** Los cambios se cuadran desde el
   // compás uno de la cuenta, y el último acorde acaba cuando dejó de sonar.
@@ -280,23 +303,6 @@ export function apuntarLoTocado({
       })
     : CAPTURA_VACIA;
 
-  /**
-   * **El punteo se lee de cada análisis**, que es lo único que sabe de ataques y
-   * de silencios: los de la toma, si viene de una, o los que guardó la hoja
-   * mientras apuntaba (`oir-lo-apuntado.ts`), contados desde que se pulsó.
-   *
-   * Si no hay análisis —un motor que no los da, o un micro que cambió a mitad—,
-   * las notas que guardó la sesión (`capturedNotes`): todas, pero la misma cada
-   * cuarto de segundo y sin saber cuándo calló cada una.
-   */
-  const analisis =
-    lectura !== undefined
-      ? { fotogramas: lectura.fotogramas, startedAt: lectura.empiezaEn, endedAt: lectura.acabaEn }
-      : {
-          fotogramas: fotogramasDeLoApuntado(sesion.captureStartedAt, sesion.captureEndedAt),
-          startedAt: sesion.captureStartedAt,
-          endedAt: sesion.captureEndedAt,
-        };
   const punteo =
     papel !== 'punteo'
       ? PUNTEO_VACIO
@@ -320,6 +326,8 @@ export function apuntarLoTocado({
     // nadie los ha pedido.
     return {
       partId: null,
+      partIds: [],
+      papel,
       aviso: escribeAcordes(papel)
         ? 'No he podido leer ni un acorde de lo que has tocado.'
         : 'No he podido leer ni una nota de lo que has tocado.',
@@ -336,6 +344,8 @@ export function apuntarLoTocado({
   if (escritos.length === 0) {
     return {
       partId: null,
+      partIds: [],
+      papel,
       aviso: 'La canción ya tiene todas las partes que caben: quita alguna y vuelve a tocarlo.',
     };
   }
@@ -369,7 +379,12 @@ export function apuntarLoTocado({
     partes.push(aviso);
   }
 
-  return { partId: ids[0]!, aviso: partes.length === 0 ? null : partes.join(' ') };
+  return {
+    partId: ids[0]!,
+    partIds: ids,
+    papel,
+    aviso: partes.length === 0 ? null : partes.join(' '),
+  };
 }
 
 /**

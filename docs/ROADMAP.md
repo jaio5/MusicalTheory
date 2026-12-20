@@ -130,29 +130,16 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   (`state/oir-lo-apuntado.ts`): salen los ataques y los silencios. **Sin probar
   con un micro**, y sigue sin cuenta ni claqueta: el compás uno es el instante en
   que se pulsa «Apuntar lo que toco».
-- **Quitar el selector de rítmica o punteo: tiene que transcribirse solo.** Decidido
-  el 26 de septiembre de 2026 por quien la usa, y **revertirá
-  [adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)**, que sigue en pie mientras tanto
-  (el selector existe: `PapelDeLaToma`). La pregunta de lo dudoso ya sale sola, una y
-  con la cuenta de las que quedan: es el paso 1 de los tres. La medida de aquel sigue en
-  pie —tras el descuento de armónicos, una nota sola y su acorde mayor tienen casi
-  la misma forma— pero cambia el objetivo: no hay que acertar siempre, hay que
-  transcribir solo **y dejar corregir**. Tres pasos, en este orden: que corregir
-  cueste un gesto —**hecho para el acorde: un toque en la toma, con las opciones del
-  motor y los acordes de la tonalidad y «Deshacer»**
-  ([adr/0191](./adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md)); queda
-  cambiar un acorde por una nota y al revés, en la partitura—;
-  después contar cuántas notas suenan a la vez, que es lo único que separa un
-  punteo de un rasgueo y pide las grabaciones de calibración de abajo; y el
-  selector se cae solo cuando eso acierte. **Quitarlo antes devuelve los acordes
-  inventados encima del punteo**, que es el fallo que 0048 cerró.
-- **Y una clase entera de falso positivo se ha ido sin tocar el motor**: un punteo
-  ya no entra con acordes inventados encima, porque una toma dice si es rítmica o
-  punteo y solo se apunta lo de ese papel
-  ([adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)). No era que el croma fallara:
-  era que se le preguntaba por algo que no era, y los dos motores competían por la
-  misma señal. **Lo que sigue pendiente es acertar qué acorde es**, y eso sí pide
-  las grabaciones.
+- **La toma se lee sola: hecho el 20 de diciembre de 2026**
+  ([adr/0228](./adr/0228-la-toma-se-lee-sola.md)). No se elige rítmica o punteo:
+  al parar sale de cuánto de lo que suena lleva nota en el motor de tono, se dice
+  como qué se leyó y se cambia con un toque. Con GuitarSet, 116 de 120 tomas a
+  ciegas. **Lo que no hace**: una toma que mezcla acordes y punteo se escribe
+  entera como una de las dos cosas; los power chords hay que seguir diciéndolos; y
+  no está medido con una eléctrica, con el micro de un teléfono ni con arpegios
+  que dejan sonar las cuerdas. Queda también cambiar un acorde por una nota y al
+  revés, en la partitura. **Lo que sigue pendiente es acertar qué acorde es**, y
+  eso sí pide las grabaciones.
 - **De eso, lo que ya está arreglado es la honestidad, no el acierto**
   ([adr/0043](./adr/0043-dos-maneras-de-equivocarse.md)): la confianza mira las dos
   maneras de equivocarse —el empate y el mal parecido— en vez de solo la primera, y

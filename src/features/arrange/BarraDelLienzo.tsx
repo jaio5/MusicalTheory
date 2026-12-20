@@ -171,7 +171,11 @@ export function BarraDelLienzo({
     if (activeKey === null) {
       return;
     }
-    const { partId, aviso } = apuntarLoTocado({
+    const {
+      partId,
+      aviso,
+      papel: leido,
+    } = apuntarLoTocado({
       tonic: activeKey.tonic,
       mode: activeKey.mode,
       bpm: sesion.bpm,
@@ -181,7 +185,13 @@ export function BarraDelLienzo({
     if (partId !== null) {
       onTraido(partId);
     }
-    onAviso(aviso);
+    // **Sin papel dicho, se dice cuál salió** (adr/0228): los otros botones siguen
+    // al lado para traerlo como lo que era si no acierta.
+    const comoQue =
+      papel === 'lo-que-toques' && partId !== null
+        ? `Lo he leído como ${leido === 'punteo' ? 'punteo' : 'acordes'}.`
+        : null;
+    onAviso([comoQue, aviso].filter((texto) => texto !== null).join(' ') || null);
   }
 
   const hayQueTraer = listening === 'listening' || hayGrabado;
@@ -327,7 +337,9 @@ export function BarraDelLienzo({
                         tamano="compacto"
                         title={PAPELES_DE_TOMA[papel].what}
                       >
-                        Traer {PAPELES_DE_TOMA[papel].name.toLowerCase()}
+                        {papel === 'lo-que-toques'
+                          ? 'Traer lo tocado'
+                          : `Traer ${PAPELES_DE_TOMA[papel].name.toLowerCase()}`}
                       </Chip>
                     ))}
                 </div>
