@@ -23,9 +23,13 @@ import {
   type PapelLeido,
   type InspiracionId,
 } from '@core/music';
-import { oirLaGrabacionEntera } from '@audio/analyze-recording';
+import { analyzeRecording, oirLaGrabacionEntera } from '@audio/analyze-recording';
 import { leerUnAudio, porQueNoSeLee } from '@audio/leer-un-audio';
-import { apuntarLoTocado, laTonalidadDeLaToma } from '@state/apuntar-lo-tocado';
+import {
+  apuntarLoTocado,
+  laTonalidadDeLaToma,
+  type LecturaParaApuntar,
+} from '@state/apuntar-lo-tocado';
 import { escribirUnaGrabacion } from '@state/escribir-una-grabacion';
 import type { SessionKey } from '@state/session-store';
 import { useArrangementStore } from '@state/arrangement-store';
@@ -63,6 +67,9 @@ import {
 
 import { dondeEsta } from './donde-esta';
 import { EmpezarDeUnaIdea } from './EmpezarDeUnaIdea';
+
+/** La lectura de una toma, con sus acordes releídos del sonido si se pudo (adr/0234). */
+type LecturaParaEscribir = LecturaDeLaToma & Pick<LecturaParaApuntar, 'acordes' | 'delMicro'>;
 
 /** Lo que deja escrito una lectura: sus partes y si fijó la tonalidad. */
 interface Escritas {
@@ -104,6 +111,7 @@ export function TocarParaEscribir({
   probarElSonido,
   leerAudio = leerUnAudio,
   oirAudio = oirLaGrabacionEntera,
+  leerAcordes = analyzeRecording,
   onIdeas,
   crearSonido,
   leerLaIdea,
@@ -140,6 +148,8 @@ export function TocarParaEscribir({
   /** Leer el fichero que se sube y oírlo entero: los tests pasan los suyos, que jsdom no tiene Web Audio. */
   readonly leerAudio?: typeof leerUnAudio;
   readonly oirAudio?: typeof oirLaGrabacionEntera;
+  /** Releer los acordes de la toma al parar (adr/0234). */
+  readonly leerAcordes?: typeof analyzeRecording;
 } = {}) {
   const activeKey = useSessionStore(selectActiveKey);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
@@ -188,6 +198,8 @@ export function TocarParaEscribir({
   } | null>(null);
   /** Si se está leyendo una grabación que se ha subido (adr/0229). */
   const [leyendo, setLeyendo] = useState(false);
+  /** Si se están releyendo los acordes de la toma que se acaba de parar (adr/0234). */
+  const [releyendo, setReleyendo] = useState(false);
   const [errorAlSubir, setErrorAlSubir] = useState<string | null>(null);
   const campoDeAudio = useRef<HTMLInputElement>(null);
   /**
@@ -348,7 +360,7 @@ export function TocarParaEscribir({
     setEscrito(false);
     setCambiando(null);
     setCorregido(false);
-    const { toma: nueva, lectura } = await parar();
+    const { toma: nueva, lectura: enVivo } = await parar();
 
     if (urlRef.current !== null) {
       URL.revokeObjectURL(urlRef.current);
@@ -356,7 +368,13 @@ export function TocarParaEscribir({
     urlRef.current = nueva?.url ?? null;
     setToma(nueva);
 
-    const papelLeido = elPapelQueEs(papel, lectura.fotogramas);
+    const papelLeido = elPapelQueEs(papel, enVivo.fotogramas);
+    // Se relee si va a escribirse como acordes o si puede acabar así: quien deja
+    // que la toma se lea sola la cambia de punteo a rasgueo con un toque.
+    const lectura =
+      nueva !== null && (papelLeido === 'ritmica' || papel === 'lo-que-toques')
+        ? await releer(enVivo, nueva)
+        : enVivo;
     const escritas = escribir(lectura, papelLeido, porTope);
     setLeida(
       papel === 'lo-que-toques' && (papelLeido === 'ritmica' || papelLeido === 'punteo')
@@ -371,6 +389,39 @@ export function TocarParaEscribir({
   }
 
   /**
+   * **Los acordes de la toma, releídos del sonido con calma** (adr/0234): lo que
+   * se grabó pasa por el mismo análisis que una grabación que se sube —el modelo
+   * de acordes, con la toma entera delante— y sus acordes sustituyen a los que el
+   * motor fue apuntando en vivo, puestos en el reloj de la toma.
+   *
+   * Si no se puede —no se decodifica, el análisis falla o no lee nada—, se queda
+   * lo que se oyó en vivo: releer mejora la toma, no la condiciona.
+   */
+  async function releer(enVivo: LecturaDeLaToma, grabada: Toma): Promise<LecturaParaEscribir> {
+    setReleyendo(true);
+    try {
+      const leido = await leerAudio(grabada.recording.blob);
+      if (!leido.ok) {
+        return enVivo;
+      }
+      const fijada = useSessionStore.getState().pinnedKey;
+      const acordes = await leerAcordes(leido.recording, fijada === null ? {} : { key: fijada });
+      if (acordes.length === 0) {
+        return enVivo;
+      }
+      return {
+        ...enVivo,
+        acordes: acordes.map((acorde) => ({ ...acorde, at: acorde.at + grabada.grabadaDesde })),
+        delMicro: true,
+      };
+    } catch {
+      return enVivo;
+    } finally {
+      setReleyendo(false);
+    }
+  }
+
+  /**
    * Escribe la toma con un papel ya decidido, y dice qué partes ha dejado.
    *
    * **Que «solo grabar» no escriba lo decide `apuntarLoTocado`**, no esto: es lo
@@ -378,8 +429,12 @@ export function TocarParaEscribir({
    * digan cosas distintas. Aquí solo se para si no hay tonalidad ni de dónde
    * sacarla, que con acordes o notas es que no se oyó nada.
    */
-  function escribir(lectura: LecturaDeLaToma, papelLeido: PapelLeido, porTope: boolean): Escritas {
-    const tonalidad = laTonalidadDeLaToma(papelLeido);
+  function escribir(
+    lectura: LecturaParaEscribir,
+    papelLeido: PapelLeido,
+    porTope: boolean,
+  ): Escritas {
+    const tonalidad = laTonalidadDeLaToma(papelLeido, lectura);
     setDeducida(null);
     if (tonalidad === null) {
       setEscrito(false);
@@ -594,13 +649,15 @@ export function TocarParaEscribir({
       : cuenta > beatsPerBar
         ? 'Faltan dos compases. El clic sigue sonando mientras tocas.'
         : 'Último compás. Después, grabando.'
-    : tocando
-      ? soloGrabar
-        ? 'Grabando.'
-        : 'Último compás. Después, grabando.'
-      : toma !== null || escrito
-        ? 'Toma parada.'
-        : '';
+    : releyendo
+      ? 'Leyendo los acordes de la toma…'
+      : tocando
+        ? soloGrabar
+          ? 'Grabando.'
+          : 'Último compás. Después, grabando.'
+        : toma !== null || escrito
+          ? 'Toma parada.'
+          : '';
 
   /**
    * Lo que ya hay escrito, para no tocar a ciegas.

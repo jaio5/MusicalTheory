@@ -83,6 +83,12 @@ export interface Toma {
   readonly recording: Recording;
   /** La dirección para oírla. La suelta quien la recibe. */
   readonly url: string;
+  /**
+   * Cuándo empezó a grabarse, en la escala de `performance.now`: lo que hace
+   * falta para poner en la rejilla de la toma lo que se lea después del sonido
+   * (adr/0234).
+   */
+  readonly grabadaDesde: number;
 }
 
 /** Lo que se oyó durante la toma, para transcribirlo al parar. */
@@ -185,6 +191,7 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
   const fotogramasRef = useRef<FotogramaDeTono[]>([]);
   const clicsRef = useRef<number[]>([]);
   const empiezaEnRef = useRef(0);
+  const grabadaDesdeRef = useRef(0);
   const tempoRef = useRef({ bpm: 0, beatsPerBar: 0 });
   const dejarDeOirRef = useRef<(() => void) | null>(null);
   /**
@@ -368,6 +375,7 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
         const grabador = fabricas.current.createRecorder?.() ?? new StreamRecorder();
         grabadorRef.current = grabador;
         await grabador.start({ audio: flujo });
+        grabadaDesdeRef.current = performance.now();
         if (grabador.state !== 'recording') {
           motivo = grabador.errorMessage;
           grabadorRef.current = null;
@@ -468,7 +476,14 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
     setFase('quieto');
 
     return {
-      toma: recording === null ? null : { recording, url: URL.createObjectURL(recording.blob) },
+      toma:
+        recording === null
+          ? null
+          : {
+              recording,
+              url: URL.createObjectURL(recording.blob),
+              grabadaDesde: grabadaDesdeRef.current,
+            },
       lectura,
     };
   }, [acciones, escucha]);

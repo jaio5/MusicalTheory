@@ -190,7 +190,9 @@ tres límites que no son parámetros mal puestos sino consecuencias de decidir e
 el momento: la ventana tiene que ser corta o el retardo se nota, solo puede mirar
 hacia atrás, y decide acorde a acorde.
 
-**Al parar de grabar** se lee el trozo entero, y desde el 20 de diciembre de 2026
+**Al parar de grabar** se lee el trozo entero —también la toma de «Tocar», que se
+relee de lo grabado y se escribe con eso
+([adr/0234](./adr/0234-la-toma-se-relee-al-parar.md))—, y desde el 20 de diciembre de 2026
 lo lee **un modelo entrenado aquí** (`audio/modelo-de-acordes.ts`,
 [adr/0233](./adr/0233-los-acordes-de-una-grabacion-los-lee-un-modelo-propio.md)):
 una red pequeña que mira el espectro plegado a sesenta semitonos —sin fundir

@@ -91,7 +91,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   la pastilla, la tríada del 57 al 70 % y del 63 al 71 %, y en un punteo ya no
   escribe acordes. **Lo que falta**: afirma en falso algo más (de 0,6 a 1,0–1,2
   por minuto); no está medido con una guitarra de quien la usa, con un teléfono
-  ni con distorsión; el motor en vivo es el de antes; y con cuatro guitarristas
+  ni con distorsión; lo que se ve mientras se toca sigue saliendo del motor en
+  vivo, aunque al parar la toma se relee con el modelo y eso es lo que se escribe
+  ([adr/0234](./adr/0234-la-toma-se-relee-al-parar.md)), sin probar con un micro
+  de verdad ni en Safari; y con cuatro guitarristas
   de entrenamiento, lo que más subiría la cifra son más grabaciones anotadas.
 - **Las plantillas, medidas con guitarras de verdad, tenían el techo en un
   60–69 %.** Con GuitarSet
