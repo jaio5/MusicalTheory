@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+import { hechosDeComponer } from '@state/hechos-de-componer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AudioInput, AudioInputState } from '@audio/audio-input';
@@ -1986,5 +1988,171 @@ describe('subir una grabacion', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Subir una grabación' }));
 
     expect(abrir).toHaveBeenCalledOnce();
+  });
+});
+
+/**
+ * **La toma se relee al parar** (adr/0234): lo grabado pasa por el análisis de
+ * una grabación entera —el modelo de acordes— y sus acordes sustituyen a los que
+ * el motor fue apuntando en vivo. Si no se puede, se queda lo de en vivo.
+ *
+ * El reloj de estos tests da un salto de dos segundos cada vez que se le mira: la
+ * toma empieza en 2000, se graba desde 4000 y se para pasado el 6000.
+ */
+describe('la toma se relee al parar', () => {
+  const F = pitchClassFromName('F');
+  const G = pitchClassFromName('G');
+  const D = pitchClassFromName('D');
+  const LEIDO = {
+    ok: true as const,
+    recording: { samples: new Float32Array(8), sampleRate: 44_100 },
+    segundos: 4,
+  };
+  const acorde = (root: number, tercera: number, at: number) =>
+    ({
+      root,
+      notes: [root, (root + tercera) % 12, (root + 7) % 12],
+      at,
+      score: 0.9,
+      margin: 0.5,
+    }) as never;
+
+  async function tomaConUnDoEnVivo(): Promise<void> {
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    suenaUnAcorde();
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+  }
+
+  function grados(): string[] {
+    return useArrangementStore
+      .getState()
+      .arrangement.parts.flatMap((parte) => parte.blocks.map((bloque) => bloque.degree));
+  }
+
+  it('se escriben los acordes releidos, no los que se oyeron en vivo', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    const leerAcordes = vi.fn(async () => [acorde(F, 4, 0), acorde(G, 4, 1000)]);
+    render(
+      <TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} leerAcordes={leerAcordes} />,
+    );
+
+    await tomaConUnDoEnVivo();
+
+    expect(grados()).toEqual(['IV', 'V']);
+    // Con la tonalidad fijada, el análisis la recibe.
+    expect(leerAcordes).toHaveBeenCalledWith(LEIDO.recording, { key: { tonic: C, mode: 'major' } });
+    expect(screen.getByText(/Ya está en la canción/)).toBeInTheDocument();
+  });
+
+  it('sin tonalidad fijada, sale de lo releido', async () => {
+    const leerAcordes = vi.fn(async () => [
+      acorde(G, 4, 0),
+      acorde(C, 4, 400),
+      acorde(D, 4, 800),
+      acorde(G, 4, 1200),
+    ]);
+    render(
+      <TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} leerAcordes={leerAcordes} />,
+    );
+
+    await tomaConUnDoEnVivo();
+
+    expect(leerAcordes).toHaveBeenCalledWith(LEIDO.recording, {});
+    expect(useSessionStore.getState().pinnedKey).toEqual({ tonic: G, mode: 'major' });
+  });
+
+  it('cuenta como oido por el micro: da la medalla', async () => {
+    const hechos: string[] = [];
+    const baja = hechosDeComponer.suscribir((hecho) => hechos.push(hecho));
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    render(
+      <TocarParaEscribir
+        deps={DEPS}
+        leerAudio={async () => LEIDO}
+        leerAcordes={async () => [acorde(F, 4, 0)]}
+      />,
+    );
+
+    await tomaConUnDoEnVivo();
+
+    expect(hechos).toContain('oido');
+    baja();
+  });
+
+  it('mientras relee lo dice, y no escribe hasta acabar', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    let acabar: (acordes: never[]) => void = () => {};
+    const leerAcordes = () => new Promise<never[]>((resolver) => (acabar = resolver));
+    render(
+      <TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} leerAcordes={leerAcordes} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    suenaUnAcorde();
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(await screen.findByText('Leyendo los acordes de la toma…')).toBeInTheDocument();
+    expect(grados()).toEqual([]);
+
+    await act(async () => acabar([acorde(G, 4, 0)]));
+
+    expect(grados()).toEqual(['V']);
+    expect(screen.queryByText('Leyendo los acordes de la toma…')).not.toBeInTheDocument();
+  });
+
+  it('si lo grabado no se puede decodificar, se queda lo de en vivo', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    const leerAcordes = vi.fn();
+    render(
+      <TocarParaEscribir
+        deps={DEPS}
+        leerAudio={async () => ({ ok: false, fallo: 'formato' })}
+        leerAcordes={leerAcordes}
+      />,
+    );
+
+    await tomaConUnDoEnVivo();
+
+    expect(leerAcordes).not.toHaveBeenCalled();
+    expect(grados()).toEqual(['I']);
+  });
+
+  it('si la relectura no lee ningun acorde, se queda lo de en vivo', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    render(
+      <TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} leerAcordes={async () => []} />,
+    );
+
+    await tomaConUnDoEnVivo();
+
+    expect(grados()).toEqual(['I']);
+  });
+
+  it('si el analisis falla, se queda lo de en vivo y no se dice nada raro', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    render(
+      <TocarParaEscribir
+        deps={DEPS}
+        leerAudio={async () => LEIDO}
+        leerAcordes={async () => {
+          throw new Error('el worker no contestó');
+        }}
+      />,
+    );
+
+    await tomaConUnDoEnVivo();
+
+    expect(grados()).toEqual(['I']);
+    expect(screen.getByText(/Ya está en la canción/)).toBeInTheDocument();
+  });
+
+  it('una toma de power chords no se relee: solo busca quintas', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    const leerAudio = vi.fn(async () => LEIDO);
+    render(<TocarParaEscribir deps={DEPS} leerAudio={leerAudio} leerAcordes={async () => []} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Power chords' }));
+
+    await tomaConUnDoEnVivo();
+
+    expect(leerAudio).not.toHaveBeenCalled();
   });
 });

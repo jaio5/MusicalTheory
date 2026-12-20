@@ -85,7 +85,10 @@ function loOidoComo(papel: PapelLeido, oidos: readonly CapturedChord[]): readonl
  * Nulo si no hay de dónde sacarla, o si la toma no escribe nada (solo grabar).
  * Se llama **después** de parar: lee lo que se apuntó durante la toma.
  */
-export function laTonalidadDeLaToma(papel: PapelLeido): TonalidadDeLaToma | null {
+export function laTonalidadDeLaToma(
+  papel: PapelLeido,
+  lectura?: Pick<LecturaParaApuntar, 'acordes' | 'acabaEn'>,
+): TonalidadDeLaToma | null {
   const sesion = useSessionStore.getState();
   if (sesion.pinnedKey !== null) {
     return { clave: sesion.pinnedKey, deducida: false };
@@ -94,7 +97,10 @@ export function laTonalidadDeLaToma(papel: PapelLeido): TonalidadDeLaToma | null
     return null;
   }
   const oida = escribeAcordes(papel)
-    ? tonalidadDeLoOido(loOidoComo(papel, sesion.captured), sesion.captureEndedAt)
+    ? // Releída la toma, de lo releído: es lo que se va a escribir (adr/0234).
+      lectura?.acordes === undefined
+      ? tonalidadDeLoOido(loOidoComo(papel, sesion.captured), sesion.captureEndedAt)
+      : tonalidadDeLoOido(loOidoComo(papel, lectura.acordes), lectura.acabaEn)
     : (sesion.keyCandidates[0] ?? null);
   if (oida === null) {
     return null;
@@ -144,6 +150,11 @@ export interface LecturaParaApuntar {
    * sube, que se oyen en diferido y no pasan por el micro (adr/0229).
    */
   readonly acordes?: readonly CapturedChord[];
+  /**
+   * Si esos acordes salen de **releer la toma del micro** (adr/0234): los oyó el
+   * micro igual, así que cuentan como oídos.
+   */
+  readonly delMicro?: boolean;
 }
 
 /**
@@ -370,7 +381,8 @@ export function apuntarLoTocado({
   // medalla «De oído», y la toma no la daba —solo el acorde suelto de «A dónde
   // ir»—. El punteo no: la medalla habla de acordes (adr/0192).
   // Ni lo de una grabación subida: esos acordes no los oyó el micro (adr/0229).
-  if (escribeAcordes(papel) && lectura?.acordes === undefined) {
+  // Los de una toma releída sí (adr/0234).
+  if (escribeAcordes(papel) && (lectura?.acordes === undefined || lectura.delMicro === true)) {
     apuntarHecho('oido');
   }
 
