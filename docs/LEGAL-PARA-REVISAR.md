@@ -664,6 +664,21 @@ La política de privacidad ya lo dice. Para el abogado:
 - La función está en el plan gratuito: si eso toca a lo dicho sobre menores de 14,
   que no pueden crear cuenta y por tanto no llegan a ella.
 
+### 1.14. El modelo de acordes se entrenó con grabaciones de licencia CC BY
+
+Los pesos que se sirven en `public/modelo-de-acordes.bin` salen de entrenar una red
+con dos conjuntos de grabaciones publicados con licencia **CC BY 4.0**: GuitarSet y
+Guitar-TECHS
+([adr/0233](./adr/0233-los-acordes-de-una-grabacion-los-lee-un-modelo-propio.md)).
+El fichero no lleva ninguna grabación, solo números. El crédito a los dos
+conjuntos, con sus autores y su licencia, se sirve junto a él en
+`public/modelo-de-acordes.txt`; **ninguna pantalla lo enlaza**.
+
+Para revisar: si unos pesos entrenados con obras CC BY son una obra derivada que
+obliga a atribuir; si lo son, si un fichero de texto servido al lado basta o tiene
+que verse desde la aplicación —el aviso legal, por ejemplo—; y si cobrar por un
+servicio que los usa cambia algo. CC BY permite el uso comercial.
+
 ## 2. Lo que dicen hoy los textos, y lo que no cuadra con el código
 
 Las tres páginas son de servidor y leen el entorno al pintarse

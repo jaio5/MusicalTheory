@@ -82,8 +82,20 @@ Lo que eso pide y todavía no existe:
 Es lo primero porque todo lo demás cuelga de aquí: si lo que se oye está mal, las
 lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
 
-- **Medido con guitarras de verdad, y el techo está en un 60–69 %.** Con GuitarSet
-  (una acústica, seis guitarristas, dos micros) el diferido escribe bien la tríada
+- **Los acordes de una grabación los lee un modelo propio: hecho el 20 de
+  diciembre de 2026**
+  ([adr/0233](./adr/0233-los-acordes-de-una-grabacion-los-lee-un-modelo-propio.md)).
+  Una red pequeña, entrenada aquí con GuitarSet y Guitar-TECHS, que corre en el
+  navegador; las plantillas quedan de respaldo. A ciegas, con una acústica, el
+  acorde exacto pasa del 48 al 63 % del tiempo con el micro y del 55 al 64 % con
+  la pastilla, la tríada del 57 al 70 % y del 63 al 71 %, y en un punteo ya no
+  escribe acordes. **Lo que falta**: afirma en falso algo más (de 0,6 a 1,0–1,2
+  por minuto); no está medido con una guitarra de quien la usa, con un teléfono
+  ni con distorsión; el motor en vivo es el de antes; y con cuatro guitarristas
+  de entrenamiento, lo que más subiría la cifra son más grabaciones anotadas.
+- **Las plantillas, medidas con guitarras de verdad, tenían el techo en un
+  60–69 %.** Con GuitarSet
+  (una acústica, seis guitarristas, dos micros) escriben bien la tríada
   el 60 % del tiempo con el U-87 y el 69 % con la pastilla en el ajuste; de lo que
   falla, el 97 % lleva «?». Con Guitar-TECHS (una eléctrica, acorde a acorde, sin
   usar para ajustar) da 94–95 %. Lo subió elegir la secuencia con un Viterbi sobre
@@ -91,8 +103,9 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   ([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)); croma NNLS
   y basic-pitch no ganaban lo que cuestan
   ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
-  **Subir de ahí pide otra manera de oír, no otro ajuste**, y el conjunto ciego de
-  GuitarSet ya se gastó: la próxima medida limpia es con tomas propias.
+  Subir de ahí pedía otra manera de oír, no otro ajuste: es el modelo de arriba.
+  El conjunto ciego de GuitarSet ya se gastó, también para el modelo: la próxima
+  medida limpia es con tomas propias.
 - **Acertar como los programas que sacan los acordes de una canción** (pedido el
   15 de diciembre de 2026). La vara es otra: canciones grabadas, con la mezcla
   entera, y sus acordes anotados por la comunidad. El banco ya las lee
@@ -156,8 +169,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   ([adr/0232](./adr/0232-una-toma-no-se-parte-sola-entre-rasgueo-y-punteo.md)); los power chords hay que seguir diciéndolos; y
   no está medido con una eléctrica, con el micro de un teléfono ni con arpegios
   que dejan sonar las cuerdas. Queda también cambiar un acorde por una nota y al
-  revés, en la partitura. **Lo que sigue pendiente es acertar qué acorde es**, y
-  eso sí pide las grabaciones.
+  revés, en la partitura. **Acertar qué acorde es** ha subido con el modelo de
+  acordes (adr/0233); medirlo con quien la usa sí pide las grabaciones.
 - **De eso, lo que ya está arreglado es la honestidad, no el acierto**
   ([adr/0043](./adr/0043-dos-maneras-de-equivocarse.md)): la confianza mira las dos
   maneras de equivocarse —el empate y el mal parecido— en vez de solo la primera, y

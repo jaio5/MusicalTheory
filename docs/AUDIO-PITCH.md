@@ -190,8 +190,20 @@ tres límites que no son parámetros mal puestos sino consecuencias de decidir e
 el momento: la ventana tiene que ser corta o el retardo se nota, solo puede mirar
 hacia atrás, y decide acorde a acorde.
 
-**Al parar de grabar** entra `audio/offline-chords.ts`, que tiene el trozo entero
-delante:
+**Al parar de grabar** se lee el trozo entero, y desde el 20 de diciembre de 2026
+lo lee **un modelo entrenado aquí** (`audio/modelo-de-acordes.ts`,
+[adr/0233](./adr/0233-los-acordes-de-una-grabacion-los-lee-un-modelo-propio.md)):
+una red pequeña que mira el espectro plegado a sesenta semitonos —sin fundir
+octavas, que es lo que el croma pierde— de cada ventana y de ocho a cada lado, y
+dice fundamental y especie o «nada». La secuencia se elige entera, cobrando cada
+cambio. Los pesos (`public/modelo-de-acordes.bin`, 669 KB) bajan del propio sitio
+la primera vez que se lee una grabación; **el audio no sube**. A ciegas, con una
+acústica, escribe bien el acorde exacto el 63 % del tiempo y la tríada el 70 %
+([MEDIR.md](./MEDIR.md)).
+
+**Si los pesos no llegan**, o la toma acota las especies —power chords, una mezcla
+con voz—, entra el respaldo, `audio/offline-chords.ts`, que es lo que había:
+plantillas sobre el croma, con el trozo entero delante:
 
 |                 | En vivo                   | Al parar                           |
 | --------------- | ------------------------- | ---------------------------------- |

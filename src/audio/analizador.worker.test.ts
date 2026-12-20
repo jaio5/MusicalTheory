@@ -49,6 +49,21 @@ describe('el analizador de fuera del hilo', () => {
     expect(recibir).not.toBeNull();
   });
 
+  it('sin pesos del modelo, lee con las plantillas', () => {
+    recibir!(PETICION);
+
+    expect(chordsOfRecording).toHaveBeenCalledWith(PETICION.data.samples, PETICION.data.options);
+  });
+
+  it('lo que llegue como pesos y no lo sea no le estorba: las plantillas', () => {
+    chordsOfRecording.mockReturnValue([]);
+
+    recibir!({ data: { ...PETICION.data, pesos: new ArrayBuffer(8) } });
+
+    expect(enviados).toEqual([{ ok: true, chords: [] }]);
+    expect(chordsOfRecording).toHaveBeenCalledTimes(1);
+  });
+
   it('contesta los acordes que encuentre', () => {
     const acordes = [{ symbol: 'Am', startMs: 0, durationMs: 500 }];
     chordsOfRecording.mockReturnValue(acordes);

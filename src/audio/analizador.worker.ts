@@ -17,23 +17,26 @@
  * si esto fallara después de arrancar.
  */
 
-import { chordsOfRecording, type AnalysisOptions } from './offline-chords';
+import { acordesDeUnaGrabacion } from './acordes-de-una-grabacion';
+import type { AnalysisOptions } from './offline-chords';
 import { tempoDeUnaGrabacion } from './tempo-de-una-grabacion';
 import { tonoDeUnaGrabacion } from './tono-de-una-grabacion';
 
 export interface AnalysisRequest {
   readonly samples: Float32Array<ArrayBuffer>;
   readonly options: AnalysisOptions;
+  /** Los pesos del modelo de acordes, si han llegado (adr/0233). */
+  readonly pesos?: ArrayBuffer | null;
   /** Si además se quiere cada análisis del motor de tono y el tempo (adr/0229, adr/0230). */
   readonly conTono?: boolean;
 }
 
 self.addEventListener('message', (evento: MessageEvent<AnalysisRequest>) => {
-  const { samples, options, conTono } = evento.data;
+  const { samples, options, pesos, conTono } = evento.data;
   try {
     self.postMessage({
       ok: true,
-      chords: chordsOfRecording(samples, options),
+      chords: acordesDeUnaGrabacion(samples, options, pesos ?? null),
       ...(conTono === true
         ? {
             fotogramas: tonoDeUnaGrabacion(samples, options.sampleRate),
