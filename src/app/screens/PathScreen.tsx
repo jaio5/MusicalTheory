@@ -51,6 +51,12 @@ export function PathScreen() {
       <WorkHeader
         title="Aprender"
         lead={`${enLetraAlEmpezar(COURSES.length)} cursos, y empiezas por donde quieras.`}
+        // En un teléfono la línea bajaba a un tercer renglón de cabecera, encima
+        // del camino: ahí se queda el título con la píldora del día, en una fila.
+        lineaSoloEnElBanco
+        // Y el título se recoge, como en componer: con él, la píldora y «Ajustes»
+        // no cabían en 390 px. Dónde se está lo dice la barra de abajo.
+        tituloRecogidoEnElTelefono
         actions={
           <BarraDelDia
             progress={progress}
