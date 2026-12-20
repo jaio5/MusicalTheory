@@ -1,0 +1,117 @@
+'use client';
+
+import {
+  detectKey,
+  elPapelQueEs,
+  midiToPitchClass,
+  RETARDO_DEL_TONO_MS,
+  SUENA_DESDE,
+  tonalidadDeLoOido,
+  type CapturedChord,
+  type FotogramaDeTono,
+} from '@core/music';
+
+import { apuntarLoTocado, type LoApuntado } from './apuntar-lo-tocado';
+import { useSessionStore, type SessionKey } from './session-store';
+
+/**
+ * **Una grabación entera, escrita en la canción como una toma**
+ * ([adr/0229](../../docs/adr/0229-una-grabacion-se-escribe-en-la-cancion.md)).
+ *
+ * Es el mismo camino que al parar de tocar —`apuntarLoTocado`—, con lo que el
+ * análisis en diferido oyó en el fichero en vez de lo que apuntó el micro: sale
+ * sola si es rasgueo o punteo, y la tonalidad, si nadie la ha fijado.
+ *
+ * **No hay cuenta, así que el compás uno es el primer sonido**, y el tempo es el
+ * que hay puesto: un fichero no dice a qué tempo se tocó.
+ */
+
+/** Lo que se oyó en el fichero. */
+export interface GrabacionParaEscribir {
+  readonly chords: readonly CapturedChord[];
+  readonly fotogramas: readonly FotogramaDeTono[];
+  /** Lo que dura, en milisegundos. */
+  readonly dura: number;
+}
+
+export interface GrabacionEscrita extends LoApuntado {
+  /** La tonalidad que salió de la grabación y se ha fijado, o nulo si ya había una o no entró nada. */
+  readonly deducida: SessionKey | null;
+}
+
+/** La tonalidad de un punteo: la que mejor explica cuánto suena cada nota. */
+function tonalidadDeLasNotas(fotogramas: readonly FotogramaDeTono[]): SessionKey | null {
+  const pesos = new Array<number>(12).fill(0);
+  for (const fotograma of fotogramas) {
+    if (fotograma.midi !== null) {
+      const nota = midiToPitchClass(Math.round(fotograma.midi));
+      pesos[nota] = pesos[nota]! + 1;
+    }
+  }
+  return detectKey(pesos, 1)[0] ?? null;
+}
+
+export function escribirUnaGrabacion(
+  oida: GrabacionParaEscribir,
+  {
+    nombre,
+    papel: dicho = 'lo-que-toques',
+  }: {
+    readonly nombre: string;
+    /** Para leerla como lo otro cuando no acertó; sin decirlo sale de lo oído. */
+    readonly papel?: 'lo-que-toques' | 'ritmica' | 'punteo';
+  },
+): GrabacionEscrita {
+  const sesion = useSessionStore.getState();
+  const papel = elPapelQueEs(dicho, oida.fotogramas) === 'punteo' ? 'punteo' : 'ritmica';
+
+  const fijada = sesion.pinnedKey;
+  const oidaEn =
+    papel === 'punteo'
+      ? tonalidadDeLasNotas(oida.fotogramas)
+      : tonalidadDeLoOido(oida.chords, oida.dura);
+  // Solo la tónica y el modo: la candidata trae además su nombre y su nota.
+  const clave: SessionKey | null =
+    fijada ?? (oidaEn === null ? null : { tonic: oidaEn.tonic, mode: oidaEn.mode });
+  if (clave === null) {
+    return {
+      partId: null,
+      partIds: [],
+      papel,
+      deducida: null,
+      aviso:
+        papel === 'punteo'
+          ? 'No he podido leer ni una nota de la grabación.'
+          : 'No he podido leer ni un acorde de la grabación.',
+    };
+  }
+
+  // El compás uno, donde empieza a sonar: el primer acorde, o el primer análisis
+  // que suena, con el retardo del motor ya descontado.
+  const primerSonido = oida.fotogramas.find((fotograma) => fotograma.rms >= SUENA_DESDE)?.at;
+  const empiezaEn =
+    papel === 'punteo'
+      ? Math.max(0, (primerSonido ?? 0) - RETARDO_DEL_TONO_MS)
+      : (oida.chords[0]?.at ?? 0);
+
+  const apuntado = apuntarLoTocado({
+    tonic: clave.tonic,
+    mode: clave.mode,
+    bpm: sesion.bpm,
+    beatsPerBar: sesion.beatsPerBar,
+    papel,
+    nombre,
+    lectura: {
+      fotogramas: oida.fotogramas,
+      empiezaEn,
+      acabaEn: oida.dura,
+      acordes: oida.chords,
+    },
+  });
+
+  const deducida = fijada === null && apuntado.partId !== null ? clave : null;
+  if (deducida !== null) {
+    sesion.actions.pinKey(deducida);
+  }
+  return { ...apuntado, deducida };
+}

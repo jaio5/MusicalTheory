@@ -17,14 +17,16 @@
  * cargar después de mandárselas.
  */
 
-import type { CapturedChord } from '@core/music';
+import type { CapturedChord, FotogramaDeTono } from '@core/music';
 
 import { chordsOfRecording, type AnalysisOptions } from './offline-chords';
 import type { Recording } from './recorder';
+import { tonoDeUnaGrabacion } from './tono-de-una-grabacion';
 
 interface WorkerAnswer {
   readonly ok: boolean;
   readonly chords: CapturedChord[];
+  readonly fotogramas?: FotogramaDeTono[];
 }
 
 /** El worker arrancó y no ha dado acordes: falló dentro o se le acabó el plazo. */
@@ -58,22 +60,47 @@ export async function analyzeRecording(
 ): Promise<CapturedChord[]> {
   const settings: AnalysisOptions = { ...options, sampleRate: recording.sampleRate };
 
-  const inWorker = await tryInWorker(recording.samples, settings, plazoDelWorker(recording));
+  const inWorker = await tryInWorker(recording.samples, settings, plazoDelWorker(recording), false);
   if (inWorker !== null) {
-    return inWorker;
+    return inWorker.chords;
   }
   return chordsOfRecording(recording.samples, settings);
 }
 
+/** Lo que se oye en una grabación entera: sus acordes y cada análisis del motor de tono. */
+export interface GrabacionOida {
+  readonly chords: CapturedChord[];
+  readonly fotogramas: FotogramaDeTono[];
+}
+
 /**
- * Los acordes del worker, o `null` si no ha llegado a arrancar. Si arrancó y no
- * los da, rechaza con `NoSeLeyo`.
+ * Como `analyzeRecording`, y además el tono: lo que hace falta para leer un
+ * fichero como una toma —saber si es rasgueo o punteo y escribir las notas—
+ * ([adr/0229](../../docs/adr/0229-una-grabacion-se-escribe-en-la-cancion.md)).
+ * Mismo worker, mismo plazo y mismo respaldo en el hilo principal.
  */
+export async function oirLaGrabacionEntera(
+  recording: Recording,
+  options: Omit<AnalysisOptions, 'sampleRate'> = {},
+): Promise<GrabacionOida> {
+  const settings: AnalysisOptions = { ...options, sampleRate: recording.sampleRate };
+
+  const inWorker = await tryInWorker(recording.samples, settings, plazoDelWorker(recording), true);
+  if (inWorker !== null) {
+    return { chords: inWorker.chords, fotogramas: inWorker.fotogramas ?? [] };
+  }
+  return {
+    chords: chordsOfRecording(recording.samples, settings),
+    fotogramas: tonoDeUnaGrabacion(recording.samples, recording.sampleRate),
+  };
+}
+
 async function tryInWorker(
   samples: Float32Array<ArrayBuffer>,
   options: AnalysisOptions,
   plazo: number,
-): Promise<CapturedChord[] | null> {
+  conTono: boolean,
+): Promise<WorkerAnswer | null> {
   if (typeof Worker === 'undefined') {
     return null;
   }
@@ -86,13 +113,13 @@ async function tryInWorker(
   }
 
   try {
-    return await new Promise<CapturedChord[] | null>((resolver, rechazar) => {
+    return await new Promise<WorkerAnswer | null>((resolver, rechazar) => {
       const reloj = setTimeout(() => rechazar(new NoSeLeyo('plazo')), plazo);
 
       worker.addEventListener('message', (evento: MessageEvent<WorkerAnswer>) => {
         clearTimeout(reloj);
         if (evento.data.ok) {
-          resolver(evento.data.chords);
+          resolver(evento.data);
         } else {
           rechazar(new NoSeLeyo('fallo'));
         }
@@ -108,7 +135,7 @@ async function tryInWorker(
       // **Se copia, no se cede.** Ceder el buffer ahorraría copiar 34 MB —unos
       // veinte milisegundos— pero deja el array de aquí vacío, y entonces el
       // respaldo de arriba analizaría silencio si el script fallara al cargar.
-      worker.postMessage({ samples, options });
+      worker.postMessage({ samples, options, ...(conTono ? { conTono } : {}) });
     });
   } finally {
     worker.terminate();

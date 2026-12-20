@@ -139,6 +139,11 @@ export interface LecturaParaApuntar {
   readonly fotogramas: readonly FotogramaDeTono[];
   readonly empiezaEn: number;
   readonly acabaEn: number;
+  /**
+   * Los acordes, si no son los que apuntó la sesión: los de una grabación que se
+   * sube, que se oyen en diferido y no pasan por el micro (adr/0229).
+   */
+  readonly acordes?: readonly CapturedChord[];
 }
 
 /**
@@ -287,16 +292,19 @@ export function apuntarLoTocado({
       : {
           startedAt: lectura.empiezaEn,
           tope: Infinity,
+          // Lo oído en diferido lleva el instante en que suena, no el del aviso
+          // del motor en vivo, que llega medio segundo tarde: no hay que descontarlo.
+          ...(lectura.acordes === undefined ? {} : { retardoMs: 0 }),
           ...(sonoHasta(lectura.fotogramas) === undefined
             ? {}
             : { sonoHasta: sonoHasta(lectura.fotogramas) }),
         };
   const capture = escribeAcordes(papel)
-    ? captureProgression(loOidoComo(papel, sesion.captured), {
+    ? captureProgression(loOidoComo(papel, lectura?.acordes ?? sesion.captured), {
         tonic,
         mode,
         bpm,
-        endedAt: sesion.captureEndedAt,
+        endedAt: lectura?.acordes === undefined ? sesion.captureEndedAt : lectura.acabaEn,
         beatsPerBar,
         ...(papel === 'power-chords' ? { quintas: true } : {}),
         ...enLaRejilla,
@@ -361,7 +369,8 @@ export function apuntarLoTocado({
   // **Acordes que te oyó el micro, metidos en la canción**: es lo que pide la
   // medalla «De oído», y la toma no la daba —solo el acorde suelto de «A dónde
   // ir»—. El punteo no: la medalla habla de acordes (adr/0192).
-  if (escribeAcordes(papel)) {
+  // Ni lo de una grabación subida: esos acordes no los oyó el micro (adr/0229).
+  if (escribeAcordes(papel) && lectura?.acordes === undefined) {
     apuntarHecho('oido');
   }
 

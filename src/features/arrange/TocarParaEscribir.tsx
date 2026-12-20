@@ -1,7 +1,7 @@
 'use client';
 
 import { descargarUrl } from '@media/descargar';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 
 import {
   blockChord,
@@ -20,7 +20,10 @@ import {
   type PapelDeLaToma,
   type PapelLeido,
 } from '@core/music';
+import { oirLaGrabacionEntera } from '@audio/analyze-recording';
+import { leerUnAudio, porQueNoSeLee } from '@audio/leer-un-audio';
 import { apuntarLoTocado, laTonalidadDeLaToma } from '@state/apuntar-lo-tocado';
+import { escribirUnaGrabacion } from '@state/escribir-una-grabacion';
 import type { SessionKey } from '@state/session-store';
 import { useArrangementStore } from '@state/arrangement-store';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
@@ -47,6 +50,7 @@ import {
   IconoComponer,
   IconoDescargar,
   IconoMicro,
+  IconoNota,
   IconoPapelera,
   IconoParar,
   IconoSalidas,
@@ -54,6 +58,12 @@ import {
 } from '@ui/icons';
 
 import { dondeEsta } from './donde-esta';
+
+/** Lo que deja escrito una lectura: sus partes y si fijó la tonalidad. */
+interface Escritas {
+  readonly partIds: readonly string[];
+  readonly fijoLaTonalidad: boolean;
+}
 import { LoQueHasHecho } from './LoQueHasHecho';
 import { TabEnVivo } from './TabEnVivo';
 
@@ -87,6 +97,8 @@ export function TocarParaEscribir({
   onEscrito,
   onCambiarTonalidad,
   probarElSonido,
+  leerAudio = leerUnAudio,
+  oirAudio = oirLaGrabacionEntera,
   onIdeas,
 }: {
   readonly deps?: TocarDeps;
@@ -114,6 +126,9 @@ export function TocarParaEscribir({
   readonly probarElSonido?: ReactNode;
   /** Ir a Ideas a pedir por dónde seguir lo que se acaba de tocar. */
   readonly onIdeas?: () => void;
+  /** Leer el fichero que se sube y oírlo entero: los tests pasan los suyos, que jsdom no tiene Web Audio. */
+  readonly leerAudio?: typeof leerUnAudio;
+  readonly oirAudio?: typeof oirLaGrabacionEntera;
 } = {}) {
   const activeKey = useSessionStore(selectActiveKey);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
@@ -148,11 +163,16 @@ export function TocarParaEscribir({
    * oyó, como qué se escribió y qué partes dejó. Nulo si el papel se dijo.
    */
   const [leida, setLeida] = useState<{
-    readonly lectura: LecturaDeLaToma;
     readonly papel: 'ritmica' | 'punteo';
     readonly partIds: readonly string[];
     readonly fijoLaTonalidad: boolean;
+    /** Vuelve a escribir lo mismo que se oyó, con el papel que se le diga. */
+    readonly escribirComo: (papel: 'ritmica' | 'punteo') => Escritas;
   } | null>(null);
+  /** Si se está leyendo una grabación que se ha subido (adr/0229). */
+  const [leyendo, setLeyendo] = useState(false);
+  const [errorAlSubir, setErrorAlSubir] = useState<string | null>(null);
+  const campoDeAudio = useRef<HTMLInputElement>(null);
   /**
    * La tonalidad que la aplicación sacó de la última toma, para decirlo.
    *
@@ -323,7 +343,11 @@ export function TocarParaEscribir({
     const escritas = escribir(lectura, papelLeido, porTope);
     setLeida(
       papel === 'lo-que-toques' && (papelLeido === 'ritmica' || papelLeido === 'punteo')
-        ? { lectura, papel: papelLeido, ...escritas }
+        ? {
+            papel: papelLeido,
+            ...escritas,
+            escribirComo: (otro) => escribir(lectura, otro, false),
+          }
         : null,
     );
   }
@@ -336,11 +360,7 @@ export function TocarParaEscribir({
    * digan cosas distintas. Aquí solo se para si no hay tonalidad ni de dónde
    * sacarla, que con acordes o notas es que no se oyó nada.
    */
-  function escribir(
-    lectura: LecturaDeLaToma,
-    papelLeido: PapelLeido,
-    porTope: boolean,
-  ): { readonly partIds: readonly string[]; readonly fijoLaTonalidad: boolean } {
+  function escribir(lectura: LecturaDeLaToma, papelLeido: PapelLeido, porTope: boolean): Escritas {
     const tonalidad = laTonalidadDeLaToma(papelLeido);
     setDeducida(null);
     if (tonalidad === null) {
@@ -399,7 +419,59 @@ export function TocarParaEscribir({
     setCambiando(null);
     setCorregido(false);
     const otro = leida.papel === 'ritmica' ? 'punteo' : 'ritmica';
-    setLeida({ lectura: leida.lectura, papel: otro, ...escribir(leida.lectura, otro, false) });
+    setLeida({ papel: otro, escribirComo: leida.escribirComo, ...leida.escribirComo(otro) });
+  }
+
+  /**
+   * **Una grabación que ya tienes, escrita como una toma** (adr/0229): se lee en
+   * el navegador, se oye entera —acordes y tono— y entra en la canción como
+   * acordes o como punteo, lo que sea. El fichero no sale de aquí.
+   */
+  async function subirUnaGrabacion(evento: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const fichero = evento.target.files?.[0];
+    // Se vacía para que elegir otra vez el mismo fichero vuelva a avisar.
+    evento.target.value = '';
+    /* v8 ignore next 3 -- cancelar el dialogo no cambia nada */
+    if (fichero === undefined) {
+      return;
+    }
+    setErrorAlSubir(null);
+    setAviso(null);
+    setEscrito(false);
+    setLeida(null);
+    setDeducida(null);
+    setCambiando(null);
+    setCorregido(false);
+    setLeyendo(true);
+    try {
+      const leido = await leerAudio(fichero);
+      if (!leido.ok) {
+        setErrorAlSubir(porQueNoSeLee(leido.fallo));
+        return;
+      }
+      const fijada = useSessionStore.getState().pinnedKey;
+      const oido = await oirAudio(leido.recording, fijada === null ? {} : { key: fijada });
+      const oida = { ...oido, dura: leido.segundos * 1000 };
+      const nombre = fichero.name.replace(/\.[^.]+$/, '');
+      const escribirComo = (papel: 'lo-que-toques' | 'ritmica' | 'punteo') => {
+        const escrita = escribirUnaGrabacion(oida, { nombre, papel });
+        setEscrito(escrita.partId !== null);
+        setDeducida(escrita.deducida);
+        setAviso(escrita.aviso);
+        return {
+          papel: escrita.papel === 'punteo' ? ('punteo' as const) : ('ritmica' as const),
+          partIds: escrita.partIds,
+          fijoLaTonalidad: escrita.deducida !== null,
+        };
+      };
+      setLeida({ ...escribirComo('lo-que-toques'), escribirComo });
+    } catch {
+      setErrorAlSubir(
+        'No he podido leer esa grabación. Prueba otra vez, o con un trozo más corto.',
+      );
+    } finally {
+      setLeyendo(false);
+    }
   }
 
   function descargar(): void {
@@ -767,6 +839,36 @@ export function TocarParaEscribir({
               teléfono: se pulsaba «Tocar», el botón volvía a su sitio y no se
               sabía por qué. */}
           <Aviso mensaje={mensaje} className="max-w-prose" />
+
+          {/* **O una grabación que ya tienes** (adr/0229): el mismo resultado que
+              tocar, sin micro. Solo en reposo: durante una toma sería una segunda
+              manera de escribir encima de la primera. */}
+          {!tocando && !contando && fase !== 'preparando' && (
+            <>
+              <Button
+                variant="quiet"
+                tamano="compacto"
+                cargando={leyendo}
+                onClick={() => campoDeAudio.current?.click()}
+                title="Un MP3, un WAV o un M4A de hasta 5 minutos. Se lee en tu navegador: no se sube."
+              >
+                <IconoNota />
+                {leyendo ? 'Leyendo la grabación…' : 'Subir una grabación'}
+              </Button>
+              {/* El campo va escondido y lo abre el botón: el del navegador no se
+                  deja dar estilo. */}
+              <input
+                ref={campoDeAudio}
+                type="file"
+                accept="audio/*"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+                onChange={(evento) => void subirUnaGrabacion(evento)}
+              />
+              <Aviso mensaje={errorAlSubir} className="max-w-prose" />
+            </>
+          )}
         </div>
 
         {/* La cuenta, además de oírse.

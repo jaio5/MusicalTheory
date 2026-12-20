@@ -18,16 +18,23 @@
  */
 
 import { chordsOfRecording, type AnalysisOptions } from './offline-chords';
+import { tonoDeUnaGrabacion } from './tono-de-una-grabacion';
 
 export interface AnalysisRequest {
   readonly samples: Float32Array<ArrayBuffer>;
   readonly options: AnalysisOptions;
+  /** Si además se quiere cada análisis del motor de tono (adr/0229). */
+  readonly conTono?: boolean;
 }
 
 self.addEventListener('message', (evento: MessageEvent<AnalysisRequest>) => {
-  const { samples, options } = evento.data;
+  const { samples, options, conTono } = evento.data;
   try {
-    self.postMessage({ ok: true, chords: chordsOfRecording(samples, options) });
+    self.postMessage({
+      ok: true,
+      chords: chordsOfRecording(samples, options),
+      ...(conTono === true ? { fotogramas: tonoDeUnaGrabacion(samples, options.sampleRate) } : {}),
+    });
   } catch {
     // Que el análisis falle no puede tumbar nada: quien llama se queda con lo
     // que el motor oyó en vivo, que es lo que había antes de todo esto.

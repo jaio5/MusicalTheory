@@ -1780,3 +1780,126 @@ describe('corregir desde la toma', () => {
     expect(screen.queryByRole('region', { name: 'Corregir el acorde' })).not.toBeInTheDocument();
   });
 });
+
+/**
+ * **Una grabación que ya tienes entra como una toma** (adr/0229): se lee en el
+ * navegador, sale sola si es rasgueo o punteo y se escribe. Sin micro.
+ */
+describe('subir una grabacion', () => {
+  const FICHERO = new File([new Uint8Array(8)], 'ensayo del martes.mp3', { type: 'audio/mpeg' });
+  const LEIDO = {
+    ok: true as const,
+    recording: { samples: new Float32Array(8), sampleRate: 44_100 },
+    segundos: 6.5,
+  };
+  /** Do, Sol y Do, dos segundos cada uno. */
+  const ACORDES = [
+    { root: C, notes: [0, 4, 7] as never, at: 500 },
+    { root: pitchClassFromName('G'), notes: [7, 11, 2] as never, at: 2500 },
+    { root: C, notes: [0, 4, 7] as never, at: 4500 },
+  ];
+  /** Cuatro negras a 100 con nota en todos sus análisis. */
+  const NOTAS = [60, 62, 64, 65].flatMap((midi, n) =>
+    Array.from({ length: 12 }, (_, i) => ({
+      at: 300 + n * 600 + i * 50,
+      midi,
+      clarity: 0.98,
+      rms: 0.05,
+    })),
+  );
+
+  function elCampo(): HTMLInputElement {
+    return document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  }
+
+  it('unos acordes entran en la cancion, con su nombre, y dice como que los leyo', async () => {
+    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: [] }));
+    render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
+
+    await userEvent.upload(elCampo(), FICHERO);
+
+    expect(await screen.findByText('Lo he leído como acordes.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Ya está en la canción/);
+    expect(screen.getByRole('status')).toHaveTextContent(/Parece que tocas en C mayor/);
+    const [parte] = useArrangementStore.getState().arrangement.parts;
+    expect(parte!.name).toBe('ensayo del martes');
+    expect(parte!.blocks).toHaveLength(3);
+    // Sin tonalidad fijada, el análisis no lleva ninguna.
+    expect(oir).toHaveBeenCalledWith(LEIDO.recording, {});
+  });
+
+  it('con tonalidad fijada el analisis la lleva, y un punteo entra como notas', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: NOTAS }));
+    render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
+
+    await userEvent.upload(elCampo(), FICHERO);
+
+    expect(await screen.findByText('Lo he leído como punteo.')).toBeInTheDocument();
+    expect(oir).toHaveBeenCalledWith(LEIDO.recording, { key: { tonic: C, mode: 'major' } });
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes).toHaveLength(4);
+
+    // Y se lee como lo otro sin volver a subirla.
+    await userEvent.click(screen.getByRole('button', { name: 'Eran acordes' }));
+    const partes = useArrangementStore.getState().arrangement.parts;
+    expect(partes).toHaveLength(1);
+    expect(partes[0]!.notes).toEqual([]);
+    expect(partes[0]!.blocks.length).toBeGreaterThan(0);
+    expect(screen.getByText('Lo he leído como acordes.')).toBeInTheDocument();
+    expect(oir).toHaveBeenCalledOnce();
+  });
+
+  it('un fichero que no se puede leer lo dice, y no escribe nada', async () => {
+    render(
+      <TocarParaEscribir
+        deps={DEPS}
+        leerAudio={async () => ({ ok: false, fallo: 'largo' })}
+        oirAudio={async () => ({ chords: [], fotogramas: [] })}
+      />,
+    );
+
+    await userEvent.upload(elCampo(), FICHERO);
+
+    expect(await screen.findByText(/dura más de 5 minutos/)).toBeInTheDocument();
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(0);
+    expect(screen.queryByText(/Lo he leído como/)).not.toBeInTheDocument();
+  });
+
+  it('si el analisis falla lo dice, y el boton vuelve a estar', async () => {
+    render(
+      <TocarParaEscribir
+        deps={DEPS}
+        leerAudio={async () => LEIDO}
+        oirAudio={async () => {
+          throw new Error('el worker no contestó');
+        }}
+      />,
+    );
+
+    await userEvent.upload(elCampo(), FICHERO);
+
+    expect(await screen.findByText(/No he podido leer esa grabación/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Subir una grabación' })).not.toHaveAttribute(
+      'aria-busy',
+    );
+  });
+
+  it('mientras se toca no se ofrece subir nada', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    expect(screen.getByRole('button', { name: 'Subir una grabación' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    await screen.findByRole('button', { name: /Parar y escribirlo/ });
+
+    expect(screen.queryByRole('button', { name: 'Subir una grabación' })).not.toBeInTheDocument();
+  });
+
+  it('el boton abre el campo de fichero, que va escondido', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    const abrir = vi.spyOn(elCampo(), 'click');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Subir una grabación' }));
+
+    expect(abrir).toHaveBeenCalledOnce();
+  });
+});
