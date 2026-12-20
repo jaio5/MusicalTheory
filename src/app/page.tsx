@@ -13,7 +13,7 @@ import { LandingWheel } from './LandingWheel';
 export const metadata: Metadata = {
   title: 'Caos ordenado — aprende música y compón con ayuda',
   description:
-    'Aprende teoría en unidades cortas y, con lo que llevas tocado, te propone por dónde puede seguir tu canción. En el navegador, sin cuenta y sin mandar tu audio a ninguna parte.',
+    'Toca o sube una grabación y sale escrita en tablatura. Aprende teoría jugando y pide ideas para acabar tu canción. En el navegador, sin cuenta y sin mandar tu audio a ninguna parte.',
 };
 
 /**
@@ -273,8 +273,8 @@ export default function Portada() {
                 <span className="block">Y que la canción siga.</span>
               </h1>
               <p className="text-text-muted hero-entradilla entra mt-6 max-w-[40ch] [animation-delay:120ms]">
-                Teoría en unidades cortas, un afinador de verdad y una canción que escribes acorde a
-                acorde, con ayuda para saber por dónde seguir. Tu audio no sale de aquí.
+                Toca o sube una grabación y sale escrita. Aprende la teoría jugando y pide ideas
+                para acabar tu canción. Tu audio no sale de aquí.
               </p>
 
               {/* Con `estiloBoton`, como cualquier otro botón de la casa: escritos
