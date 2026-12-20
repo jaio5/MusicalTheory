@@ -104,6 +104,8 @@ import { TabEnVivo } from './TabEnVivo';
 const FOCO_EN_DESHACER = '\u0000deshacer';
 const FOCO_EN_LA_LISTA = '\u0000lista';
 
+const LO_QUE_PASA_AL_PARAR = 'Al parar, lo tocado entra en la canción.';
+
 export function TocarParaEscribir({
   deps = {},
   onEscrito,
@@ -729,6 +731,9 @@ export function TocarParaEscribir({
   /** El acorde que se está cambiando, con su sitio; nulo si ya no existe. */
   const corrigiendo = cambiando === null ? null : findBlock(arrangement, cambiando);
 
+  // El titular promete escribir: solo grabar no escribe, y no lo lleva.
+  const conTitular = enBlanco && !tocando && !contando && !soloGrabar;
+
   return (
     // `my-auto` en el hijo y no `justify-center` aquí, que es la regla de la
     // casa: centrar en una caja que recorta saca lo que no cabe **por los dos
@@ -866,7 +871,7 @@ export function TocarParaEscribir({
             vienen bien puestos, y eran cinco mandos que leer antes de «Tocar»
             para alguien que solo quiere tocar. El resumen dice lo que está
             puesto, para que nadie grabe un punteo creyendo que apunta acordes. */}
-        {tocando ? (
+        {tocando && (
           <p className="rotulo">
             {papel === 'lo-que-toques'
               ? oido === null
@@ -876,43 +881,17 @@ export function TocarParaEscribir({
                   : 'Suena a acordes'
               : PAPELES_DE_TOMA[papel].name}
           </p>
-        ) : (
-          !contando && (
-            <Disclosure
-              summary={
-                <>
-                  Opciones de la toma:{' '}
-                  <span className="text-brass-bright">
-                    {PAPELES_DE_TOMA[papel].name}
-                    {soloGrabar ? '' : clicCallado ? ', sin clic' : ', con clic'}
-                  </span>
-                </>
-              }
-            >
-              <div className="flex flex-col items-center gap-3 pt-2">
-                {/* **Sin rótulo a la vista**: «Rítmica, Punteo, Solo grabar» se
-                    explica solo, y la frase de debajo dice qué apunta cada uno. El
-                    grupo lo sigue llevando de nombre para el lector (adr/0142). */}
-                {/* **Un segmentado y no tres botones.** La elegida iba en latón
-                    macizo, el mismo que «Tocar», y no se sabía cuál de los dos se
-                    pulsaba para empezar: elegir un papel dice «está puesto», y el
-                    latón macizo se queda para la acción. */}
-                <Segmentado
-                  etiqueta="Qué vas a tocar"
-                  opciones={(Object.keys(PAPELES_DE_TOMA) as PapelDeLaToma[]).map((cual) => ({
-                    valor: cual,
-                    texto: PAPELES_DE_TOMA[cual].name,
-                  }))}
-                  valor={papel}
-                  onCambiar={setPapel}
-                />
-                <p className="text-text-muted max-w-prose text-center">
-                  {PAPELES_DE_TOMA[papel].what}
-                </p>
-                {!soloGrabar && elClic}
-              </div>
-            </Disclosure>
-          )
+        )}
+
+        {/* **Con la hoja en blanco, una frase dice qué pasa al tocar**, y encima
+            del botón: lo primero que se leía era «Opciones de la toma», un mando
+            de ajustes, y la promesa iba al final en gris. Con algo escrito no
+            sale: ahí manda lo que ya llevas. */}
+        {conTitular && (
+          <div className="mb-2 flex flex-col items-center gap-2">
+            <h2 className="font-display text-fluid-title text-balance">Toca algo y sale escrito</h2>
+            <p className="text-text-muted max-w-prose">{LO_QUE_PASA_AL_PARAR}</p>
+          </div>
         )}
 
         {/* El clic de la toma: quitarlo y bajarlo. **Antes y durante**, porque es
@@ -921,11 +900,6 @@ export function TocarParaEscribir({
             grabar no lleva clic, así que ahí no se enseña. */}
         <div className="flex flex-col items-center gap-4" data-tour="componer-tocar">
           {(tocando || contando) && !soloGrabar && elClic}
-          {/* **Probar el sonido antes de tocar**: lo pone la pantalla, que es
-              quien sabe abrir el micro y medir su nivel. Durante la toma no: el
-              medidor sería una cuarta cosa mirando a la vez. */}
-          {!tocando && !contando && probarElSonido}
-
           {/* **Contando también se para**, y con el mismo botón: pulsarlo durante la
             cuenta la corta y no graba nada. Deshabilitarlo ahí dejaba dos
             compases en los que el único botón de la pantalla no hacía nada y
@@ -1011,6 +985,49 @@ export function TocarParaEscribir({
             </div>
           )}
         </div>
+
+        {/* **Lo que se prepara va debajo de lo que se hace** (adr/0235): «Probar
+            el sonido» y las opciones de la toma estaban encima de «Tocar» y lo
+            dejaban tercero en su propia pantalla. Probar el sonido lo pone la
+            pantalla, que es quien sabe abrir el micro y medir su nivel; durante
+            la toma no, que el medidor sería una cuarta cosa mirando a la vez. */}
+        {!tocando && !contando && probarElSonido}
+        {!tocando && !contando && (
+          <Disclosure
+            summary={
+              <>
+                Opciones de la toma:{' '}
+                <span className="text-brass-bright">
+                  {PAPELES_DE_TOMA[papel].name}
+                  {soloGrabar ? '' : clicCallado ? ', sin clic' : ', con clic'}
+                </span>
+              </>
+            }
+          >
+            <div className="flex flex-col items-center gap-3 pt-2">
+              {/* **Sin rótulo a la vista**: «Rítmica, Punteo, Solo grabar» se
+                    explica solo, y la frase de debajo dice qué apunta cada uno. El
+                    grupo lo sigue llevando de nombre para el lector (adr/0142). */}
+              {/* **Un segmentado y no tres botones.** La elegida iba en latón
+                    macizo, el mismo que «Tocar», y no se sabía cuál de los dos se
+                    pulsaba para empezar: elegir un papel dice «está puesto», y el
+                    latón macizo se queda para la acción. */}
+              <Segmentado
+                etiqueta="Qué vas a tocar"
+                opciones={(Object.keys(PAPELES_DE_TOMA) as PapelDeLaToma[]).map((cual) => ({
+                  valor: cual,
+                  texto: PAPELES_DE_TOMA[cual].name,
+                }))}
+                valor={papel}
+                onCambiar={setPapel}
+              />
+              <p className="text-text-muted max-w-prose text-center">
+                {PAPELES_DE_TOMA[papel].what}
+              </p>
+              {!soloGrabar && elClic}
+            </div>
+          </Disclosure>
+        )}
 
         {/* La cuenta, además de oírse.
             Un número que baja dice cuándo entrar mejor que cuatro clics a los que
@@ -1195,11 +1212,12 @@ export function TocarParaEscribir({
             dice el segmentado de arriba, y una línea más de que el sonido no
             sale del equipo, que se dice en la portada y en la privacidad
             (adr/0142). */}
-        {!tocando && (
+        {/* Con la hoja en blanco y sin tocar, la frase ya va bajo el titular. */}
+        {!tocando && !conTitular && (
           <p className="text-text-muted max-w-prose">
             {soloGrabar
               ? 'Se graba el sonido, sin apuntar nada: la canción no cambia.'
-              : 'Al parar, lo tocado entra en la canción.'}
+              : LO_QUE_PASA_AL_PARAR}
           </p>
         )}
 
