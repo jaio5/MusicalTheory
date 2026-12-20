@@ -1785,6 +1785,25 @@ describe('corregir desde la toma', () => {
  * **Una grabación que ya tienes entra como una toma** (adr/0229): se lee en el
  * navegador, sale sola si es rasgueo o punteo y se escribe. Sin micro.
  */
+describe('empezar de una idea', () => {
+  it('se ofrece con la hoja en blanco, y lo elegido lleva a verlo', async () => {
+    const onEscrito = vi.fn();
+    render(<TocarParaEscribir deps={DEPS} onEscrito={onEscrito} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar de una idea' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sencillo' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Empezar con esta: Los tres acordes principales' }),
+    );
+
+    expect(useArrangementStore.getState().arrangement.parts[0]!.blocks).toHaveLength(4);
+    expect(onEscrito).toHaveBeenCalledOnce();
+    // Con algo escrito ya no se ofrece: por dónde seguir se pide en Ideas.
+    expect(screen.queryByRole('button', { name: 'Empezar de una idea' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '¿Cómo quieres que suene?' })).toBeNull();
+  });
+});
+
 describe('subir una grabacion', () => {
   const FICHERO = new File([new Uint8Array(8)], 'ensayo del martes.mp3', { type: 'audio/mpeg' });
   const LEIDO = {

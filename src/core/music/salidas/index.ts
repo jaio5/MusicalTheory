@@ -8,6 +8,12 @@
  * `salidas/`, y `@core/music` lo reexporta tal cual (adr/0124).
  */
 export {
+  ARRANQUES_POR_IDEA,
+  arranquesDeUnaIdea,
+  type Arranque,
+  type PasoDeArranque,
+} from './arranques';
+export {
   conAcordes,
   type Consejo,
   consejoDe,
