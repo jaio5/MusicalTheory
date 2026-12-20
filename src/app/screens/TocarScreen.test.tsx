@@ -179,7 +179,7 @@ describe('la lista', () => {
     traerTutoriales.mockResolvedValue({ ok: true, valor: [] });
     await pintar();
 
-    expect(screen.getByText(/Las que montes se guardan en tu cuenta/)).toBeInTheDocument();
+    expect(screen.getByText(/Se guardan en tu cuenta/)).toBeInTheDocument();
   });
 
   it.each([
@@ -189,7 +189,7 @@ describe('la lista', () => {
     await pintar(account);
 
     expect(traerTutoriales).not.toHaveBeenCalled();
-    expect(screen.getByText(/Sin cuenta puedes montarla y tocarla/)).toBeInTheDocument();
+    expect(screen.getByText(/Guardarla pide cuenta y plan/)).toBeInTheDocument();
   });
 
   it('si no se pueden leer, lo dice', async () => {

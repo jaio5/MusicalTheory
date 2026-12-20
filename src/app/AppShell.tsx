@@ -470,7 +470,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               key={screen.href}
               href={screen.href}
               aria-current={isHere(pathname, screen.href) ? 'page' : undefined}
-              className={`min-h-tap ventana-baja:py-0 flex grow basis-0 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors duration-150 ${
+              className={`min-h-tap ventana-baja:py-0 flex grow basis-auto flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors duration-150 ${
                 isHere(pathname, screen.href) ? 'text-brass-bright piloto' : 'text-text-muted'
               }`}
             >
