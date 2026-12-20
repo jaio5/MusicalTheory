@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   blockChord,
   degreesFor,
+  elPapelQueEs,
   escribeAcordes,
   especiesDeLaToma,
   findBlock,
@@ -17,6 +18,7 @@ import {
   PAPELES_DE_TOMA,
   writtenBlock,
   type PapelDeLaToma,
+  type PapelLeido,
 } from '@core/music';
 import { apuntarLoTocado, laTonalidadDeLaToma } from '@state/apuntar-lo-tocado';
 import type { SessionKey } from '@state/session-store';
@@ -28,6 +30,7 @@ import { nombreDeLaEntradaEnUso, useMicrofono } from '@state/microfono';
 import {
   TOPE_DE_LA_TOMA_S,
   useTocarYApuntar,
+  type LecturaDeLaToma,
   type TocarDeps,
   type Toma,
 } from '@state/use-tocar-y-apuntar';
@@ -123,23 +126,33 @@ export function TocarParaEscribir({
   const notaOida = useSessionStore((state) => state.reading?.name ?? null);
   const apuntados = useSessionStore((state) => state.captured.length);
 
-  const { fase, mensaje, segundos, cuenta, pulso, empezar, parar } = useTocarYApuntar(deps);
+  const { fase, mensaje, segundos, cuenta, pulso, oido, empezar, parar } = useTocarYApuntar(deps);
   const volumenDelClic = useClaqueta((estado) => estado.volumen);
   const clicCallado = useClaqueta((estado) => estado.callada);
   const claqueta = useClaqueta((estado) => estado.acciones);
   /**
    * Qué se va a tocar en esta toma.
    *
-   * **Se elige antes y no se adivina después.** Los dos motores corren a la vez
-   * sobre la misma entrada, así que una toma daba acordes y notas siempre; con
-   * esto solo se apunta lo del papel elegido, y el croma deja de escribir
-   * acordes encima de un punteo.
+   * **No hace falta decirlo**: se empieza en «Lo que toques» y al parar se lee
+   * de la toma si era un rasgueo o un punteo (adr/0228). Los dos motores corren
+   * a la vez sobre la misma entrada, así que solo se apunta lo de un papel, y el
+   * croma no escribe acordes encima de un punteo.
    */
   const [papel, setPapel] = useState<PapelDeLaToma>(PAPEL_POR_DEFECTO);
   const [aviso, setAviso] = useState<string | null>(null);
   /** Si lo último que se tocó llegó a entrar en la canción. */
   const [escrito, setEscrito] = useState(false);
   const [toma, setToma] = useState<Toma | null>(null);
+  /**
+   * La última toma leída sola, para poder leerla con el otro papel: lo que se
+   * oyó, como qué se escribió y qué partes dejó. Nulo si el papel se dijo.
+   */
+  const [leida, setLeida] = useState<{
+    readonly lectura: LecturaDeLaToma;
+    readonly papel: 'ritmica' | 'punteo';
+    readonly partIds: readonly string[];
+    readonly fijoLaTonalidad: boolean;
+  } | null>(null);
   /**
    * La tonalidad que la aplicación sacó de la última toma, para decirlo.
    *
@@ -249,8 +262,11 @@ export function TocarParaEscribir({
   // (`laTonalidadDeLaToma`): pedirla antes era la puerta cerrada para quien no
   // sabe qué es ([adr/0190](../../../docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md)).
   const soloGrabar = papel === 'solo-grabar';
-  /** Si la toma apunta acordes: la rítmica y la de power chords. */
-  const acordes = escribeAcordes(papel);
+  /**
+   * Si lo que se enseña mientras suena son acordes: la rítmica, la de power
+   * chords y, sin papel dicho, mientras lo oído no parezca un punteo.
+   */
+  const acordes = papel === 'lo-que-toques' ? oido !== 'punteo' : escribeAcordes(papel);
 
   // **El motor de acordes busca lo que el papel dice**: solo quintas en una toma
   // de power chords, todo en las demás (adr/0205). Se dice al elegirlo y no al
@@ -287,6 +303,7 @@ export function TocarParaEscribir({
   async function dejarlo(): Promise<void> {
     setAviso(null);
     setEscrito(false);
+    setLeida(null);
     await parar();
   }
 
@@ -302,21 +319,40 @@ export function TocarParaEscribir({
     urlRef.current = nueva?.url ?? null;
     setToma(nueva);
 
-    // **Que «solo grabar» no escriba lo decide `apuntarLoTocado`**, no esto: es lo
-    // que significa ese papel, y saberlo en dos sitios es la manera de que un día
-    // digan cosas distintas. Aquí solo se para si no hay tonalidad ni de dónde
-    // sacarla, que con acordes o notas es que no se oyó nada.
-    const tonalidad = laTonalidadDeLaToma(papel);
+    const papelLeido = elPapelQueEs(papel, lectura.fotogramas);
+    const escritas = escribir(lectura, papelLeido, porTope);
+    setLeida(
+      papel === 'lo-que-toques' && (papelLeido === 'ritmica' || papelLeido === 'punteo')
+        ? { lectura, papel: papelLeido, ...escritas }
+        : null,
+    );
+  }
+
+  /**
+   * Escribe la toma con un papel ya decidido, y dice qué partes ha dejado.
+   *
+   * **Que «solo grabar» no escriba lo decide `apuntarLoTocado`**, no esto: es lo
+   * que significa ese papel, y saberlo en dos sitios es la manera de que un día
+   * digan cosas distintas. Aquí solo se para si no hay tonalidad ni de dónde
+   * sacarla, que con acordes o notas es que no se oyó nada.
+   */
+  function escribir(
+    lectura: LecturaDeLaToma,
+    papelLeido: PapelLeido,
+    porTope: boolean,
+  ): { readonly partIds: readonly string[]; readonly fijoLaTonalidad: boolean } {
+    const tonalidad = laTonalidadDeLaToma(papelLeido);
     setDeducida(null);
     if (tonalidad === null) {
+      setEscrito(false);
       setAviso(
-        soloGrabar
+        papelLeido === 'solo-grabar'
           ? null
-          : acordes
+          : escribeAcordes(papelLeido)
             ? 'No he podido leer ni un acorde de lo que has tocado.'
             : 'No he podido leer ni una nota de lo que has tocado.',
       );
-      return;
+      return { partIds: [], fijoLaTonalidad: false };
     }
     // **Con el tempo con el que se contó**, no con el de la pantalla al parar:
     // es contra el que se tocó.
@@ -325,14 +361,15 @@ export function TocarParaEscribir({
       mode: tonalidad.clave.mode,
       bpm: lectura.bpm,
       beatsPerBar: lectura.beatsPerBar,
-      papel,
+      papel: papelLeido,
       lectura,
     });
     setEscrito(apuntado.partId !== null);
     // **La deducida se fija solo si ha entrado algo** (adr/0190): para que la toma
     // siguiente no se escriba en otra, y para no dejar puesta una tonalidad que
     // nadie ha visto decir.
-    if (apuntado.partId !== null && tonalidad.deducida) {
+    const fijoLaTonalidad = apuntado.partId !== null && tonalidad.deducida;
+    if (fijoLaTonalidad) {
       useSessionStore.getState().actions.pinKey(tonalidad.clave);
       setDeducida(tonalidad.clave);
     }
@@ -340,6 +377,29 @@ export function TocarParaEscribir({
       ? `La toma ha llegado a los ${TOPE_DE_LA_TOMA_S / 60} minutos y se ha parado sola.`
       : null;
     setAviso([porQue, apuntado.aviso].filter((texto) => texto !== null).join(' ') || null);
+    return { partIds: apuntado.partIds, fijoLaTonalidad };
+  }
+
+  /**
+   * Leer la misma toma con el otro papel: lo que se oyó sigue ahí, así que se
+   * quita lo escrito y se vuelve a escribir. Si la tonalidad salió de la primera
+   * lectura, se suelta para que salga de la segunda.
+   */
+  function leerComoElOtro(): void {
+    /* v8 ignore next 3 -- el boton solo se pinta con una toma leida sola */
+    if (leida === null) {
+      return;
+    }
+    for (const partId of leida.partIds) {
+      montaje.removePart(partId);
+    }
+    if (leida.fijoLaTonalidad) {
+      useSessionStore.getState().actions.followDetection();
+    }
+    setCambiando(null);
+    setCorregido(false);
+    const otro = leida.papel === 'ritmica' ? 'punteo' : 'ritmica';
+    setLeida({ lectura: leida.lectura, papel: otro, ...escribir(leida.lectura, otro, false) });
   }
 
   function descargar(): void {
@@ -352,6 +412,21 @@ export function TocarParaEscribir({
 
   const tocando = fase === 'tocando';
   const contando = fase === 'contando';
+
+  /**
+   * **Lo ha leído sola, y lo dice**: como qué lo ha escrito y, a un toque, lo
+   * otro (adr/0228). Va pegado a «Ya está en la canción», que es donde se mira.
+   */
+  const comoSeLeyo = !tocando && !contando && leida !== null && (
+    <p className="flex flex-wrap items-center justify-center gap-2">
+      <span>
+        {leida.papel === 'punteo' ? 'Lo he leído como punteo.' : 'Lo he leído como acordes.'}
+      </span>
+      <Button variant="quiet" tamano="compacto" onClick={leerComoElOtro}>
+        {leida.papel === 'punteo' ? 'Eran acordes' : 'Era un punteo'}
+      </Button>
+    </p>
+  );
 
   /**
    * Lo que se le dice al lector de pantalla: **pocas frases, y ninguna mientras
@@ -593,7 +668,15 @@ export function TocarParaEscribir({
             para alguien que solo quiere tocar. El resumen dice lo que está
             puesto, para que nadie grabe un punteo creyendo que apunta acordes. */}
         {tocando ? (
-          <p className="rotulo">{PAPELES_DE_TOMA[papel].name}</p>
+          <p className="rotulo">
+            {papel === 'lo-que-toques'
+              ? oido === null
+                ? 'Escuchando qué tocas'
+                : oido === 'punteo'
+                  ? 'Suena a punteo'
+                  : 'Suena a acordes'
+              : PAPELES_DE_TOMA[papel].name}
+          </p>
         ) : (
           !contando && (
             <Disclosure
@@ -788,6 +871,7 @@ export function TocarParaEscribir({
         {escrito && (
           <div className="flex flex-col items-center gap-2" role="status">
             <p className="text-tube-bright">Ya está en la canción.</p>
+            {comoSeLeyo}
             {deducida !== null && (
               <p className="flex flex-wrap items-center justify-center gap-2">
                 <span>Parece que tocas en {keyName(deducida.tonic, deducida.mode)}.</span>
@@ -817,6 +901,10 @@ export function TocarParaEscribir({
             </div>
           </div>
         )}
+
+        {/* Sin nada escrito también se dice como qué se leyó: «ni un acorde» de un
+            punteo mal leído se arregla aquí y no volviendo a tocar. */}
+        {!escrito && comoSeLeyo}
 
         <Aviso mensaje={aviso} tono="hecho" anuncio="ninguno" />
 

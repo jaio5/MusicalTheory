@@ -479,9 +479,11 @@ cuerda pulsada suena con su quinta —tercer armónico— encima. El descuento p
 serie se come casi toda, pero no toda: lo que queda, la compresión de sonoridad
 (`LOUDNESS_EXPONENT`) lo levanta, y un Do suelto sale `C5`, a veces sin «?». Antes
 salía como su acorde con séptima, siempre dudoso. Lo que separaría una nota de un
-acorde es contar cuántas suenan a la vez, y eso no lo da el croma: por eso una toma
-dice si es rítmica o punteo ([adr/0048](./adr/0048-una-toma-dice-lo-que-es.md)), y
-está en el [ROADMAP](./ROADMAP.md).
+acorde es contar cuántas suenan a la vez, y eso no lo da el croma. Lo da el motor
+de tono, que es de una voz: en un punteo lleva nota en el 83 % de lo que suena y en
+un acompañamiento en el 43 %, y con eso **la toma se lee sola** al parar
+(`papelDeLoOido`, [adr/0228](./adr/0228-la-toma-se-lee-sola.md)): 116 de 120 tomas
+de GuitarSet a ciegas. Lo que salga se cambia con un toque.
 
 **En vivo, la nota sola ya no llega al croma**
 ([adr/0206](./adr/0206-una-nota-sola-no-es-un-acorde.md)). Antes de plegar el

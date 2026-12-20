@@ -11,7 +11,12 @@ import {
   triadQuality,
   type CapturedChord,
   comoPowerChord,
+  ANALISIS_PARA_DECIDIR,
+  elPapelQueEs,
   escribeAcordes,
+  papelDeLoOido,
+  PAPEL_POR_DEFECTO,
+  PUNTEO_DESDE,
   especiesDeLaToma,
 } from './capture';
 import { blockChord, DUDOSO, writtenBlock } from './arrangement';
@@ -1043,5 +1048,62 @@ describe('la toma de power chords', () => {
     );
 
     expect(escrito.unread).toEqual([expect.objectContaining({ symbol: 'F#5', reason: 'fuera' })]);
+  });
+});
+
+/**
+ * **La toma se lee sola** (adr/0228): no hace falta decir si es un rasgueo o un
+ * punteo. El motor de tono es de una voz: en un punteo oye nota casi todo el rato
+ * y en un rasgueo a ratos, y eso es lo que se cuenta.
+ */
+describe('el papel que sale de lo oido', () => {
+  /** Tantos análisis que suenan, y de ellos tantos con nota. */
+  function oidos(conNota: number, sinNota: number, callados = 0) {
+    return [
+      ...Array.from({ length: conNota }, () => ({ midi: 60, rms: 0.05 })),
+      ...Array.from({ length: sinNota }, () => ({ midi: null, rms: 0.05 })),
+      ...Array.from({ length: callados }, () => ({ midi: null, rms: 0.001 })),
+    ];
+  }
+
+  it('se empieza sin decir nada', () => {
+    expect(PAPEL_POR_DEFECTO).toBe('lo-que-toques');
+  });
+
+  it('con nota en casi todo lo que suena es un punteo', () => {
+    expect(papelDeLoOido(oidos(80, 20))).toBe('punteo');
+  });
+
+  it('con nota a ratos es un rasgueo', () => {
+    expect(papelDeLoOido(oidos(40, 60))).toBe('ritmica');
+  });
+
+  it('el corte esta donde se midio, y el silencio no cuenta', () => {
+    expect(PUNTEO_DESDE).toBe(0.68);
+    expect(papelDeLoOido(oidos(68, 32, 500))).toBe('punteo');
+    expect(papelDeLoOido(oidos(67, 33, 500))).toBe('ritmica');
+  });
+
+  it('una nota que el motor aun sigue por debajo del nivel no cuenta como sonar', () => {
+    const flojas = Array.from({ length: 50 }, () => ({ midi: 60, rms: 0.002 }));
+    expect(papelDeLoOido(flojas)).toBeNull();
+  });
+
+  it('sin medio segundo de sonido no dice nada', () => {
+    expect(papelDeLoOido(oidos(ANALISIS_PARA_DECIDIR - 1, 0))).toBeNull();
+    expect(papelDeLoOido(oidos(ANALISIS_PARA_DECIDIR, 0))).toBe('punteo');
+    expect(papelDeLoOido([])).toBeNull();
+  });
+
+  it('el papel dicho manda, y sin decirlo sale de lo oido o se queda en ritmica', () => {
+    expect(elPapelQueEs('power-chords', oidos(80, 20))).toBe('power-chords');
+    expect(elPapelQueEs('solo-grabar', oidos(80, 20))).toBe('solo-grabar');
+    expect(elPapelQueEs('lo-que-toques', oidos(80, 20))).toBe('punteo');
+    expect(elPapelQueEs('lo-que-toques', oidos(20, 80))).toBe('ritmica');
+    expect(elPapelQueEs('lo-que-toques', [])).toBe('ritmica');
+  });
+
+  it('sin decirlo, todavia no se sabe si apunta acordes', () => {
+    expect(escribeAcordes('lo-que-toques')).toBe(false);
   });
 });

@@ -17,6 +17,7 @@ import {
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useBancoStore } from '@state/banco';
+import { empezarAOirLoApuntado } from '@state/oir-lo-apuntado';
 import { useSessionStore } from '@state/session-store';
 import { CLAVE_VISTA_DE_LA_HOJA } from '@state/vista-de-la-hoja';
 
@@ -1235,6 +1236,65 @@ describe('el punteo grabado', () => {
     // El Do central y su Mi, en la numeración de conservatorio, la de partida (adr/0177).
     expect(notas[0]?.getAttribute('aria-label')).toMatch(/^C3/);
     expect(notas[2]?.getAttribute('aria-label')).toMatch(/^E3/);
+  });
+
+  /**
+   * **Sin decir qué era, sale de lo oído** (adr/0228): «Traer lo tocado» lo lee
+   * solo y dice como qué; los otros botones siguen al lado por si no acierta.
+   */
+  it('traer lo tocado lee solo un punteo y dice como que lo ha leido', async () => {
+    conTonalidad();
+    const acciones = useSessionStore.getState().actions;
+    acciones.setTempo(120, 4);
+    let oyente:
+      ((f: { at: number; frequency: number | null; clarity: number; rms: number }) => void) | null =
+      null;
+    empezarAOirLoApuntado({
+      subscribeFrames(o) {
+        oyente = o;
+        return () => undefined;
+      },
+    });
+    acciones.startCapture(0);
+    // Do y Mi, una negra cada una a 120, con un análisis cada 50 ms.
+    for (let i = 0; i < 20; i += 1) {
+      oyente!({ at: 40 + i * 50, frequency: i < 10 ? 261.63 : 329.63, clarity: 0.98, rms: 0.05 });
+    }
+    acciones.setPitch(261.63, 0.98, 0);
+    acciones.stopCapture(1000);
+
+    render(<ArrangeCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Traer lo tocado' }));
+
+    expect(screen.getByText(/Lo he leído como punteo\. He apuntado 2 notas/)).toBeInTheDocument();
+    empezarAOirLoApuntado(null);
+  });
+
+  it('traer lo tocado sin analisis lo lee como acordes, y si no sale nada no dice como que', async () => {
+    conTonalidad();
+    const sesion = useSessionStore.getState().actions;
+    sesion.setTempo(120, 4);
+    sesion.startCapture(0);
+    sesion.replaceCapture([
+      { root: 0, notes: [0, 4, 7] as never, at: 0, margin: 0.5, alternatives: [] },
+      { root: 7, notes: [7, 11, 2] as never, at: 4000, margin: 0.5, alternatives: [] },
+    ]);
+    sesion.stopCapture(8000);
+    const { unmount } = render(<ArrangeCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Traer lo tocado' }));
+    expect(screen.getByText(/Lo he leído como acordes\./)).toBeInTheDocument();
+    unmount();
+
+    const acciones = useSessionStore.getState().actions;
+    acciones.startCapture(0);
+    acciones.stopCapture(1000);
+    useSessionStore.setState({
+      capturedNotes: [{ pitchClass: C, midi: 60, at: 900, clarity: 0.9 }],
+    });
+    render(<ArrangeCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Traer lo tocado' }));
+    expect(screen.getByText(/No he podido leer/)).toBeInTheDocument();
+    expect(screen.queryByText(/Lo he leído como/)).not.toBeInTheDocument();
   });
 
   it('lo dice al traerlo', async () => {

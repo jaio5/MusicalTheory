@@ -133,13 +133,13 @@ mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, e
   ([adr/0056](adr/0056-grabar-es-un-papel-de-la-toma.md)). **Lo que no se
   conservó**: la pantalla de componer pide tonalidad antes que nada, así que para
   llegar a «Solo grabar» hay que elegir una aunque no se use.
-- **Una toma dice lo que es, y sin eso los dos motores compiten.** El croma y el de
-  tono corren a la vez sobre la misma entrada, así que apuntar leía de los dos y un
-  punteo entraba con acordes inventados encima. Se elige rítmica o punteo antes de
-  tocar y solo se apunta lo de ese papel
-  ([adr/0048](adr/0048-una-toma-dice-lo-que-es.md)). **Quien añada otra entrada
-  que apunte tiene que decirlo también**, o se queda con el de por defecto sin
-  enterarse.
+- **Una toma se escribe con un solo papel, y sin eso los dos motores compiten.** El
+  croma y el de tono corren a la vez sobre la misma entrada, así que apuntar leía de
+  los dos y un punteo entraba con acordes inventados encima
+  ([adr/0048](adr/0048-una-toma-dice-lo-que-es.md)). El papel ya no se pide: sale
+  de lo oído al parar (`elPapelQueEs`, [adr/0228](adr/0228-la-toma-se-lee-sola.md)),
+  y se apunta solo lo de ese. **Quien añada otra entrada que apunte pasa por
+  `apuntarLoTocado`**, que es quien lo decide, y enseña como qué lo leyó.
 - **Dieciséis colores, los de la sala de la portada, y ninguno más**: un tono de
   Tailwind o un color entre corchetes lo caza `coherencia.test.ts`. Lo puesto lleva
   su `.piloto` y el latón relleno es solo para la acción. Y **una clase de

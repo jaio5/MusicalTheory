@@ -420,7 +420,7 @@ describe('la claqueta antes de apuntar', () => {
   it('sin clic, el resumen de las opciones lo dice', async () => {
     render(<TocarParaEscribir deps={DEPS_CON_CLAQUETA} />);
     await userEvent.click(screen.getByRole('button', { name: 'Clic durante la toma' }));
-    expect(screen.getByText(/^Opciones de la toma/)).toHaveTextContent(/Rítmica, sin clic$/);
+    expect(screen.getByText(/^Opciones de la toma/)).toHaveTextContent(/Lo que toques, sin clic$/);
   });
 
   it('el volumen se mueve con el deslizador', async () => {
@@ -566,6 +566,82 @@ describe('el punteo de una toma entera', () => {
     expect(parte!.notes).toHaveLength(40);
     expect(parte!.notes.map((nota) => nota.start)).toEqual(Array.from({ length: 40 }, (_, i) => i));
     expect(screen.getByText(/He apuntado 40 notas de punteo/)).toBeInTheDocument();
+  });
+
+  /**
+   * **Sin decir qué es, la toma se lee sola** (adr/0228): con nota en casi todo
+   * lo que suena es un punteo, y entra como notas. Lo dice, y a un toque se lee
+   * como lo otro sin volver a tocar.
+   */
+  it('sin elegir papel, un punteo se lee solo, lo dice y se puede leer como acordes', async () => {
+    render(
+      <TocarParaEscribir
+        deps={{ ...DEPS_CON_CLAQUETA, createEngine: () => new MotorConFotogramas() }}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    await golpes(8);
+    await waitFor(() => {
+      expect(useSessionStore.getState().capturing).toBe(true);
+    });
+    expect(screen.getByText('Escuchando qué tocas')).toBeInTheDocument();
+    const desde = useSessionStore.getState().captureStartedAt;
+
+    // Cuatro negras a 60, cada una con cuatro análisis con nota.
+    act(() => {
+      for (let nota = 0; nota < 4; nota += 1) {
+        for (let k = 0; k < 4; k += 1) {
+          MotorConFotogramas.ultimo!.emitir({
+            at: desde + 40 + nota * 1000 + k * 200,
+            frequency: nota % 2 === 0 ? 261.63 : 293.66,
+            clarity: 0.98,
+            rms: 0.1 - k * 0.01,
+          });
+        }
+      }
+    });
+    // Mientras suena ya dice lo que parece, y enseña la nota y no el acorde.
+    expect(await screen.findByText('Suena a punteo')).toBeInTheDocument();
+    expect(screen.getByText(/escuchando el punteo/)).toBeInTheDocument();
+    ahora = desde + 5000;
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(screen.getByText('Lo he leído como punteo.')).toBeInTheDocument();
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes).toHaveLength(4);
+
+    // No lo era: se quita lo escrito y se lee como acordes, que aquí no hay.
+    await userEvent.click(screen.getByRole('button', { name: 'Eran acordes' }));
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(0);
+    expect(screen.getByText('Lo he leído como acordes.')).toBeInTheDocument();
+    expect(
+      screen.getByText('No he podido leer ni un acorde de lo que has tocado.'),
+    ).toBeInTheDocument();
+
+    // Y de vuelta, con la misma toma.
+    await userEvent.click(screen.getByRole('button', { name: 'Era un punteo' }));
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes).toHaveLength(4);
+    expect(screen.getByText('Lo he leído como punteo.')).toBeInTheDocument();
+  });
+
+  it('sin elegir papel, lo que suena sin nota se dice que suena a acordes', async () => {
+    render(
+      <TocarParaEscribir
+        deps={{ ...DEPS_CON_CLAQUETA, createEngine: () => new MotorConFotogramas() }}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    await golpes(8);
+    await waitFor(() => {
+      expect(useSessionStore.getState().capturing).toBe(true);
+    });
+    act(() => {
+      for (let k = 0; k < 12; k += 1) {
+        MotorConFotogramas.ultimo!.emitir({ at: k * 50, frequency: null, clarity: 0, rms: 0.08 });
+      }
+    });
+
+    expect(await screen.findByText('Suena a acordes')).toBeInTheDocument();
+    expect(screen.getByText(/acordes apuntados/)).toBeInTheDocument();
   });
 
   /**
@@ -786,6 +862,39 @@ describe('Tocar para escribir', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/Parece que tocas en C mayor/);
     await userEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
     expect(cambiar).toHaveBeenCalledOnce();
+  });
+
+  /**
+   * Leída como acordes y no lo eran: al leerla como punteo se quita lo escrito
+   * **y se suelta la tonalidad que salió de esos acordes**, que nadie eligió.
+   */
+  it('leer la toma como lo otro suelta la tonalidad que salio de la primera lectura', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    suenaUnAcorde();
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+    expect(screen.getByText('Lo he leído como acordes.')).toBeInTheDocument();
+    expect(useSessionStore.getState().pinnedKey).toEqual({ tonic: C, mode: 'major' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Era un punteo' }));
+
+    expect(useSessionStore.getState().pinnedKey).toBeNull();
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(0);
+    expect(screen.getByText('Lo he leído como punteo.')).toBeInTheDocument();
+    expect(
+      screen.getByText('No he podido leer ni una nota de lo que has tocado.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Ya está en la canción/)).not.toBeInTheDocument();
+  });
+
+  it('con el papel dicho no se ofrece leerla como lo otro', async () => {
+    render(<TocarParaEscribir deps={DEPS} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rítmica' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Tocar$/ }));
+    suenaUnAcorde();
+    await userEvent.click(screen.getByRole('button', { name: /Parar y escribirlo/ }));
+
+    expect(screen.queryByText(/Lo he leído como/)).not.toBeInTheDocument();
   });
 
   it('sin tonalidad y sin nada oído, lo dice y no fija ninguna', async () => {
@@ -1089,7 +1198,7 @@ describe('Tocar para escribir', () => {
       .closest('details')!;
     expect(opciones).not.toHaveAttribute('open');
     expect(opciones).toContainElement(screen.getByRole('group', { name: 'Qué vas a tocar' }));
-    expect(within(opciones).getByText(/^Opciones de la toma/)).toHaveTextContent(/Rítmica/);
+    expect(within(opciones).getByText(/^Opciones de la toma/)).toHaveTextContent(/Lo que toques/);
   });
 });
 

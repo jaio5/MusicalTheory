@@ -12,7 +12,7 @@ import { StreamRecorder } from '@media/stream-recorder';
 import { latenciaDeEntrada } from '@audio/latencia-conocida';
 import { canShareStream } from '@audio/stream-source';
 import { WebAudioMetronome, type Metronome } from '@audio/metronome';
-import { frequencyToMidi, type FotogramaDeTono } from '@core/music';
+import { frequencyToMidi, papelDeLoOido, type FotogramaDeTono } from '@core/music';
 
 import { useClaqueta, volumenQueSuena } from './claqueta';
 import { contarAtras } from './cuenta-atras';
@@ -128,6 +128,12 @@ export interface TocarYApuntar {
    */
   readonly pulso: number | null;
   /**
+   * Lo que parece la toma mientras suena —rasgueo o punteo—, o nulo si aún no
+   * ha sonado lo bastante (`papelDeLoOido`, adr/0228). Es para enseñar lo que se
+   * va oyendo; lo que se escribe se decide al parar, con la toma entera.
+   */
+  readonly oido: 'ritmica' | 'punteo' | null;
+  /**
    * Empieza. Con `conCuenta` en falso no cuenta los dos compases ni pone clic.
    *
    * Lo pide «solo grabar»: ahí no se escribe nada, así que no hay rejilla que
@@ -167,6 +173,7 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
   const [segundos, setSegundos] = useState(0);
   const [cuenta, setCuenta] = useState<number | null>(null);
   const [pulso, setPulso] = useState<number | null>(null);
+  const [oido, setOido] = useState<'ritmica' | 'punteo' | null>(null);
 
   const micRef = useRef<MicInput | null>(null);
   const soltarRef = useRef<(() => void) | null>(null);
@@ -214,7 +221,10 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
       return;
     }
     const desde = Date.now();
-    const tic = setInterval(() => setSegundos(Math.floor((Date.now() - desde) / 1000)), 500);
+    const tic = setInterval(() => {
+      setSegundos(Math.floor((Date.now() - desde) / 1000));
+      setOido(papelDeLoOido(fotogramasRef.current));
+    }, 500);
     return () => {
       clearInterval(tic);
     };
@@ -281,6 +291,7 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
     async (conCuenta = true) => {
       setMensaje(null);
       setSegundos(0);
+      setOido(null);
       setFase('preparando');
 
       // Primero el análisis: es lo que de verdad hace falta para escribir. Si el
@@ -497,5 +508,5 @@ export function useTocarYApuntar(deps: TocarDeps = {}): TocarYApuntar {
     };
   }, []);
 
-  return { fase, mensaje, segundos, cuenta, pulso, empezar, parar };
+  return { fase, mensaje, segundos, cuenta, pulso, oido, empezar, parar };
 }
