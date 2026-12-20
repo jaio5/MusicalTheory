@@ -133,10 +133,13 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
 - **Una grabación que ya tienes se escribe en la canción: hecho el 20 de diciembre
   de 2026** ([adr/0229](./adr/0229-una-grabacion-se-escribe-en-la-cancion.md)).
   «Subir una grabación», en `Tocando`: se lee en el navegador, sale sola si es
-  rasgueo o punteo y entra como una toma. **Falta sacar el tempo del audio**: hoy
-  se escribe al tempo que hay puesto, y si la grabación va a otro, el ritmo de lo
-  escrito no cuadra. Probado con cuatro tomas de GuitarSet como fichero, no con
-  una nota de voz de un teléfono ni con un MP3 de verdad.
+  rasgueo o punteo y entra como una toma. **El tempo sale del audio** cuando la
+  canción está vacía ([adr/0230](./adr/0230-el-tempo-de-una-grabacion-sale-del-audio.md)):
+  a ciegas con GuitarSet, exacto en 79 de 120 tomas y un pariente —mitad, doble,
+  tresillo— en otras 32; se dice y lleva «La mitad» y «El doble». **Falta saber
+  dónde cae el compás** (el uno es el primer sonido) y el tempo de una toma en
+  vivo sin claqueta. Probado con tomas de GuitarSet como fichero, no con una nota
+  de voz de un teléfono ni con un MP3 de verdad.
 - **La toma se lee sola: hecho el 20 de diciembre de 2026**
   ([adr/0228](./adr/0228-la-toma-se-lee-sola.md)). No se elige rítmica o punteo:
   al parar sale de cuánto de lo que suena lleva nota en el motor de tono, se dice

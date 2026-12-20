@@ -18,12 +18,13 @@
  */
 
 import { chordsOfRecording, type AnalysisOptions } from './offline-chords';
+import { tempoDeUnaGrabacion } from './tempo-de-una-grabacion';
 import { tonoDeUnaGrabacion } from './tono-de-una-grabacion';
 
 export interface AnalysisRequest {
   readonly samples: Float32Array<ArrayBuffer>;
   readonly options: AnalysisOptions;
-  /** Si además se quiere cada análisis del motor de tono (adr/0229). */
+  /** Si además se quiere cada análisis del motor de tono y el tempo (adr/0229, adr/0230). */
   readonly conTono?: boolean;
 }
 
@@ -33,7 +34,12 @@ self.addEventListener('message', (evento: MessageEvent<AnalysisRequest>) => {
     self.postMessage({
       ok: true,
       chords: chordsOfRecording(samples, options),
-      ...(conTono === true ? { fotogramas: tonoDeUnaGrabacion(samples, options.sampleRate) } : {}),
+      ...(conTono === true
+        ? {
+            fotogramas: tonoDeUnaGrabacion(samples, options.sampleRate),
+            bpm: tempoDeUnaGrabacion(samples, options.sampleRate),
+          }
+        : {}),
     });
   } catch {
     // Que el análisis falle no puede tumbar nada: quien llama se queda con lo

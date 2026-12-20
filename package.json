@@ -37,6 +37,7 @@
     "canciones:etiquetas": "node --import ./scripts/alias-de-src.ts scripts/lab-a-etiquetas.ts",
     "medir:tomas": "node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts",
     "medir:papel": "node --import ./scripts/alias-de-src.ts scripts/medir-papel.ts",
+    "medir:tempo": "node --import ./scripts/alias-de-src.ts scripts/medir-tempo.ts",
     "repaso:huellas": "node --import ./scripts/alias-de-src.ts scripts/huellas-del-repaso.ts",
     "listo": "node --import ./scripts/alias-de-src.ts scripts/listo.ts",
     "humo": "node scripts/humo-publicada.ts",

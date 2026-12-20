@@ -31,8 +31,9 @@ como una toma.**
   como qué se leyó y se cambia con un toque, sin volver a subirla.
 - **La tonalidad**, si nadie la ha fijado, sale de la grabación: de los acordes,
   o de cuánto suena cada nota en un punteo. Se fija solo si ha entrado algo.
-- **El compás uno es el primer sonido** y **el tempo es el que hay puesto**: un
-  fichero no trae cuenta ni dice a qué tempo se tocó.
+- **El compás uno es el primer sonido**: un fichero no trae cuenta. El tempo era
+  el que hubiera puesto; desde el
+  [ADR 0230](./0230-el-tempo-de-una-grabacion-sale-del-audio.md) sale del audio.
 - La parte se llama como el fichero.
 
 En Chromium, con cuatro tomas de GuitarSet subidas como fichero, las cuatro

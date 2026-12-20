@@ -252,6 +252,35 @@ tomas enteras. El 20 de diciembre de 2026:
 - En un navegador, con cuatro de esas tomas puestas como micrófono, las cuatro
   salieron como lo que eran. Con un micrófono de verdad no se ha probado.
 
+### El tempo de una grabación
+
+Una grabación que se sube se escribe al tempo que sale de su audio
+(`tempoDeUnaGrabacion`, [adr/0230](./adr/0230-el-tempo-de-una-grabacion-sale-del-audio.md)).
+GuitarSet lleva el tempo de cada toma en su nombre (`00_BN1-129-Eb_comp_mic.wav`
+son 129):
+
+```bash
+pnpm medir:tempo ~/tomas-de-guitarra/guitarset            # ajuste, U-87
+pnpm medir:tempo ~/tomas-de-guitarra/guitarset --ciego    # guitarristas 04 y 05
+pnpm medir:tempo ~/tomas-de-guitarra/guitarset --micro pastilla
+```
+
+Se da por bueno dentro de un 4 %. El 20 de diciembre de 2026:
+
+| Conjunto                  | Bien       | La mitad | El doble | Dos tercios | Una vez y media | Otra cosa |
+| ------------------------- | ---------- | -------- | -------- | ----------- | --------------- | --------- |
+| Ajuste (00 a 03), U-87    | 175 de 240 | 12       | 10       | 15          | 7               | 21        |
+| **Ciego (04 y 05), U-87** | 79 de 120  | 6        | 8        | 10          | 8               | 9         |
+| Ajuste, pastilla          | 170 de 240 | 10       | 8        | 18          | 9               | 25        |
+
+- **Los pesos y la preferencia por 120 se pusieron mirando el ajuste por el U-87**;
+  el ciego se pasó una vez, después, y queda gastado para esta pregunta.
+- **Lo que no dice**: son tomas de veinte a cuarenta segundos tocadas contra un
+  clic, con una acústica. Una nota de voz sin clic, que se acelera o se frena, no
+  está medida. Tampoco dónde cae el compás: solo cada cuánto.
+- En un navegador, cuatro tomas subidas como fichero salieron a 142, 142, 132 y
+  128; iban a 142, 142, 88 y 131.
+
 ### Con Guitar-TECHS: una eléctrica, acorde a acorde
 
 [Guitar-TECHS](https://zenodo.org/records/14963133) (CC BY 4.0) graba una eléctrica

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  clampBpm,
   detectKey,
   elPapelQueEs,
   midiToPitchClass,
@@ -22,8 +23,9 @@ import { useSessionStore, type SessionKey } from './session-store';
  * análisis en diferido oyó en el fichero en vez de lo que apuntó el micro: sale
  * sola si es rasgueo o punteo, y la tonalidad, si nadie la ha fijado.
  *
- * **No hay cuenta, así que el compás uno es el primer sonido**, y el tempo es el
- * que hay puesto: un fichero no dice a qué tempo se tocó.
+ * **No hay cuenta, así que el compás uno es el primer sonido.** El tempo es el
+ * que se le diga —el que salió del audio, adr/0230—, y entonces pasa a ser el de
+ * la canción; sin decirlo, el que hay puesto.
  */
 
 /** Lo que se oyó en el fichero. */
@@ -35,6 +37,8 @@ export interface GrabacionParaEscribir {
 }
 
 export interface GrabacionEscrita extends LoApuntado {
+  /** El tempo con el que se ha escrito. */
+  readonly bpm: number;
   /** La tonalidad que salió de la grabación y se ha fijado, o nulo si ya había una o no entró nada. */
   readonly deducida: SessionKey | null;
 }
@@ -56,14 +60,18 @@ export function escribirUnaGrabacion(
   {
     nombre,
     papel: dicho = 'lo-que-toques',
+    bpm: pedido,
   }: {
     readonly nombre: string;
     /** Para leerla como lo otro cuando no acertó; sin decirlo sale de lo oído. */
     readonly papel?: 'lo-que-toques' | 'ritmica' | 'punteo';
+    /** El tempo contra el que se escribe. Si entra algo, se queda como el de la canción. */
+    readonly bpm?: number;
   },
 ): GrabacionEscrita {
   const sesion = useSessionStore.getState();
   const papel = elPapelQueEs(dicho, oida.fotogramas) === 'punteo' ? 'punteo' : 'ritmica';
+  const bpm = pedido === undefined ? sesion.bpm : clampBpm(pedido);
 
   const fijada = sesion.pinnedKey;
   const oidaEn =
@@ -78,6 +86,7 @@ export function escribirUnaGrabacion(
       partId: null,
       partIds: [],
       papel,
+      bpm,
       deducida: null,
       aviso:
         papel === 'punteo'
@@ -97,7 +106,7 @@ export function escribirUnaGrabacion(
   const apuntado = apuntarLoTocado({
     tonic: clave.tonic,
     mode: clave.mode,
-    bpm: sesion.bpm,
+    bpm,
     beatsPerBar: sesion.beatsPerBar,
     papel,
     nombre,
@@ -113,5 +122,9 @@ export function escribirUnaGrabacion(
   if (deducida !== null) {
     sesion.actions.pinKey(deducida);
   }
-  return { ...apuntado, deducida };
+  // El tempo oído se queda puesto solo si ha entrado algo: es el de lo escrito.
+  if (apuntado.partId !== null && bpm !== sesion.bpm) {
+    sesion.actions.setTempo(bpm, sesion.beatsPerBar);
+  }
+  return { ...apuntado, bpm, deducida };
 }

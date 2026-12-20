@@ -13,6 +13,8 @@ import {
   guionDeEnsayo,
   isDoubtful,
   keyName,
+  MAX_BPM,
+  MIN_BPM,
   opcionesParaCorregir,
   PAPEL_POR_DEFECTO,
   PAPELES_DE_TOMA,
@@ -167,7 +169,9 @@ export function TocarParaEscribir({
     readonly partIds: readonly string[];
     readonly fijoLaTonalidad: boolean;
     /** Vuelve a escribir lo mismo que se oyó, con el papel que se le diga. */
-    readonly escribirComo: (papel: 'ritmica' | 'punteo') => Escritas;
+    readonly escribirComo: (papel: 'ritmica' | 'punteo', bpm: number | null) => Escritas;
+    /** El tempo que salió del audio y con el que se escribió, o nulo si no salió de ahí (adr/0230). */
+    readonly bpm: number | null;
   } | null>(null);
   /** Si se está leyendo una grabación que se ha subido (adr/0229). */
   const [leyendo, setLeyendo] = useState(false);
@@ -347,6 +351,7 @@ export function TocarParaEscribir({
             papel: papelLeido,
             ...escritas,
             escribirComo: (otro) => escribir(lectura, otro, false),
+            bpm: null,
           }
         : null,
     );
@@ -410,6 +415,26 @@ export function TocarParaEscribir({
     if (leida === null) {
       return;
     }
+    escribirDeNuevo(leida.papel === 'ritmica' ? 'punteo' : 'ritmica', leida.bpm);
+  }
+
+  /**
+   * La misma grabación a otro tempo: la mitad o el doble, que es en lo que más se
+   * equivoca el tempo sacado del audio (adr/0230).
+   */
+  function aOtroTempo(bpm: number): void {
+    /* v8 ignore next 3 -- los botones solo se pintan con una grabacion leida */
+    if (leida === null) {
+      return;
+    }
+    escribirDeNuevo(leida.papel, bpm);
+  }
+
+  function escribirDeNuevo(papel: 'ritmica' | 'punteo', bpm: number | null): void {
+    /* v8 ignore next 3 -- quien llama ya lo ha mirado */
+    if (leida === null) {
+      return;
+    }
     for (const partId of leida.partIds) {
       montaje.removePart(partId);
     }
@@ -418,8 +443,7 @@ export function TocarParaEscribir({
     }
     setCambiando(null);
     setCorregido(false);
-    const otro = leida.papel === 'ritmica' ? 'punteo' : 'ritmica';
-    setLeida({ papel: otro, escribirComo: leida.escribirComo, ...leida.escribirComo(otro) });
+    setLeida({ papel, bpm, escribirComo: leida.escribirComo, ...leida.escribirComo(papel, bpm) });
   }
 
   /**
@@ -453,8 +477,16 @@ export function TocarParaEscribir({
       const oido = await oirAudio(leido.recording, fijada === null ? {} : { key: fijada });
       const oida = { ...oido, dura: leido.segundos * 1000 };
       const nombre = fichero.name.replace(/\.[^.]+$/, '');
-      const escribirComo = (papel: 'lo-que-toques' | 'ritmica' | 'punteo') => {
-        const escrita = escribirUnaGrabacion(oida, { nombre, papel });
+      // **El tempo sale del audio solo si la canción está vacía** (adr/0230): con
+      // algo escrito ya tiene el suyo, y lo nuevo se cuadra contra ese.
+      const delAudio =
+        useArrangementStore.getState().arrangement.parts.length === 0 ? oido.bpm : null;
+      const escribirComo = (papel: 'lo-que-toques' | 'ritmica' | 'punteo', bpm: number | null) => {
+        const escrita = escribirUnaGrabacion(oida, {
+          nombre,
+          papel,
+          ...(bpm === null ? {} : { bpm }),
+        });
         setEscrito(escrita.partId !== null);
         setDeducida(escrita.deducida);
         setAviso(escrita.aviso);
@@ -464,7 +496,7 @@ export function TocarParaEscribir({
           fijoLaTonalidad: escrita.deducida !== null,
         };
       };
-      setLeida({ ...escribirComo('lo-que-toques'), escribirComo });
+      setLeida({ ...escribirComo('lo-que-toques', delAudio), escribirComo, bpm: delAudio });
     } catch {
       setErrorAlSubir(
         'No he podido leer esa grabación. Prueba otra vez, o con un trozo más corto.',
@@ -497,6 +529,31 @@ export function TocarParaEscribir({
       <Button variant="quiet" tamano="compacto" onClick={leerComoElOtro}>
         {leida.papel === 'punteo' ? 'Eran acordes' : 'Era un punteo'}
       </Button>
+    </p>
+  );
+
+  /**
+   * **A qué tempo se ha escrito, cuando salió del audio** (adr/0230), y a un toque
+   * la mitad y el doble: de lo que falla, casi todo es eso. Sin lo escrito no se
+   * dice: no hay nada que esté a ningún tempo.
+   */
+  const aQueTempo = !tocando && !contando && escrito && leida !== null && leida.bpm !== null && (
+    <p className="flex flex-wrap items-center justify-center gap-2">
+      <span>A {leida.bpm} pulsos por minuto.</span>
+      {Math.round(leida.bpm / 2) >= MIN_BPM && (
+        <Button
+          variant="quiet"
+          tamano="compacto"
+          onClick={() => aOtroTempo(Math.round(leida.bpm! / 2))}
+        >
+          La mitad
+        </Button>
+      )}
+      {leida.bpm * 2 <= MAX_BPM && (
+        <Button variant="quiet" tamano="compacto" onClick={() => aOtroTempo(leida.bpm! * 2)}>
+          El doble
+        </Button>
+      )}
     </p>
   );
 
@@ -974,6 +1031,7 @@ export function TocarParaEscribir({
           <div className="flex flex-col items-center gap-2" role="status">
             <p className="text-tube-bright">Ya está en la canción.</p>
             {comoSeLeyo}
+            {aQueTempo}
             {deducida !== null && (
               <p className="flex flex-wrap items-center justify-center gap-2">
                 <span>Parece que tocas en {keyName(deducida.tonic, deducida.mode)}.</span>
