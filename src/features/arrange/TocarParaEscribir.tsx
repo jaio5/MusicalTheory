@@ -910,7 +910,11 @@ export function TocarParaEscribir({
               tocar, sin micro. Solo en reposo: durante una toma sería una segunda
               manera de escribir encima de la primera. */}
           {!tocando && !contando && fase !== 'preparando' && (
-            <>
+            // **Las dos maneras de empezar sin tocar, juntas y debajo de «Tocar».**
+            // Apiladas una a una eran cuatro botones del mismo peso en columna; en
+            // una fila se leen como lo que son, las alternativas a la principal.
+            // La idea abierta mide el ancho entero y baja sola a su renglón.
+            <div className="flex w-full flex-wrap items-start justify-center gap-2">
               <Button
                 variant="quiet"
                 tamano="compacto"
@@ -932,12 +936,12 @@ export function TocarParaEscribir({
                 className="sr-only"
                 onChange={(evento) => void subirUnaGrabacion(evento)}
               />
-              <Aviso mensaje={errorAlSubir} className="max-w-prose" />
               {/* **O de una idea, sin tocar nada** (adr/0231). Solo con la hoja en
                   blanco: con algo escrito, por dónde seguir se pide en Ideas, que
                   parte de lo tuyo. */}
               {enBlanco && <EmpezarDeUnaIdea onEmpezado={onEscrito} createPlayer={crearSonido} />}
-            </>
+              <Aviso mensaje={errorAlSubir} className="w-full max-w-prose" />
+            </div>
           )}
         </div>
 
