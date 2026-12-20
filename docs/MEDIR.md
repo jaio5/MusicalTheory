@@ -87,7 +87,10 @@ Node 24 de `nvm`: con el `/usr/bin/node` de WSL, un 22, falla con «Unknown file
 extension .ts», igual que los exámenes.
 
 Pasa cada toma por **el mismo motor en diferido que la aplicación**
-(`audio/offline-chords.ts`) y cuenta con `core/music/medir-tomas.ts`. Mide lo que
+(`audio/acordes-de-una-grabacion.ts`: el modelo de acordes con los pesos que se
+sirven, [adr/0233](./adr/0233-los-acordes-de-una-grabacion-los-lee-un-modelo-propio.md))
+y cuenta con `core/music/medir-tomas.ts`. Con `--plantillas` mide el respaldo, que
+es lo que se lee cuando los pesos no llegan (`audio/offline-chords.ts`). Mide lo que
 escribe el análisis **antes de repartirlo en pulsos**: un acorde de 200 ms que
 `captureProgression` tiraría aquí cuenta como colado. La tabla sale por acorde,
 por guitarra, por micro, por forma y en total:
@@ -160,7 +163,9 @@ acorde lleva sus segundos, `D#@0-7.442`, y la forma es `acompañamiento` o `punt
 final de ajustar. **Ya se gastó una vez**, el 30 de octubre de 2026, para elegir
 entre el motor de serie, NNLS y basic-pitch
 ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)):
-lo que se ajuste desde entonces no se puede medir limpio con él.
+lo que se ajuste desde entonces no se puede medir limpio con él. El 20 de
+diciembre de 2026 se leyó con el modelo de acordes, que no los había visto (más
+abajo): **queda gastado también para el modelo**.
 
 Con tiempos, el script saca además **la tabla del banco**
 (`core/music/medir-por-tiempo.ts`):
@@ -186,13 +191,15 @@ lleva la tonalidad anotada, que la aplicación también pasa; un motor puede no
 mirarla. Si el motor sabe cuándo acaba cada acorde lo da en `hasta`; si no, cada
 uno dura hasta el siguiente.
 
-La línea base del diferido con el Viterbi sobre todas las plantillas, el 30 de
-octubre de 2026, sobre el conjunto de ajuste (guitarristas 00 a 03, 240 tomas por
-micro, 61 minutos de acompañamiento y 61 de punteo):
+La línea base **de las plantillas** (`--plantillas`), con el Viterbi sobre todas
+ellas, el 30 de octubre de 2026, sobre el conjunto de ajuste (guitarristas 00 a
+03, 240 tomas por micro, 61 minutos de acompañamiento y 61 de punteo). Sin
+`--plantillas` estas tomas pasan por el modelo, que se entrenó con ellas: esa
+cifra no dice nada.
 
 ```bash
-node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro u87
-node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro pastilla
+node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro u87 --plantillas
+node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitarra/guitarset --micro pastilla --plantillas
 ```
 
 | Micro    | Exacto | Tríada | Tiempo exacto | Tiempo tríada | Con ? | Fallos con ? | Seguro y falso/min | Inventados/min | ms/s |
@@ -200,8 +207,8 @@ node --import ./scripts/alias-de-src.ts scripts/medir-tomas.ts ~/tomas-de-guitar
 | U-87     | 55 %   | 69 %   | 48 %          | 60 %          | 98 %  | 97 %         | 0,4                | 0,7            | 13,6 |
 | Pastilla | 65 %   | 80 %   | 57 %          | 69 %          | 98 %  | 97 %         | 0,3                | 0,8            | 10,5 |
 
-Se lee así: **por tiempo acierta la tríada seis o siete veces de cada diez y casi
-todo lo escribe con «?»**. Es honesto —de lo que falla, avisa en el 97 %— y algo
+Se lee así: **por tiempo las plantillas aciertan la tríada seis o siete veces de
+cada diez y casi todo lo escriben con «?»**. Es honesto —de lo que falla, avisa en el 97 %— y algo
 más certero que antes: la línea base anterior, la del pegado de subconjuntos, daba
 55 y 66 % de tríada y 41 y 53 % exacto. Lo que cambió es que la secuencia se elige
 con lo que se parece cada ventana a **cada** acorde, no solo a su mejor candidato,
@@ -326,7 +333,65 @@ pnpm medir:tomas ~/tomas-de-guitarra/guitar-techs/P1_chords/audio --micro direct
 0,0 y 0,2 afirmados y falsos por minuto; con el motor de antes daba 82 y 84 %. Es
 más alto que GuitarSet porque cada acorde suena solo y limpio cuatro segundos: mide
 si el motor lee un acorde que se le pone delante, no si sigue una canción. **No se
-ha usado para ajustar nada**: cada candidato se pasa una vez, ya congelado.
+usó para ajustar las plantillas**: cada candidato se pasó una vez, ya congelado.
+Desde el 20 de diciembre de 2026 el modelo de acordes se entrena con estas tandas
+menos las «Set2», así que para él solo esas ocho por micro dicen algo, y con
+reserva: son la misma guitarra y el mismo guitarrista.
+
+### El modelo de acordes: entrenarlo y medirlo
+
+Los acordes de una grabación los lee una red entrenada aquí
+([adr/0233](./adr/0233-los-acordes-de-una-grabacion-los-lee-un-modelo-propio.md)).
+Volver a entrenarla pide los dos bancos de arriba en `~/tomas-de-guitarra/` y
+`numpy`; lo demás es Node. Los ficheros intermedios van **fuera del repositorio**:
+
+```bash
+M=~/tomas-de-guitarra/modelo-de-acordes
+# 1. El espectro por semitonos de cada ventana y su acorde, con el código de la aplicación
+node --import ./scripts/alias-de-src.ts scripts/modelo-de-acordes/exportar.ts ~/tomas-de-guitarra/guitarset $M/guitarset
+node --import ./scripts/alias-de-src.ts scripts/modelo-de-acordes/exportar.ts ~/tomas-de-guitarra/guitar-techs/P1_chords/audio $M/guitar-techs
+# 2. Entrenar. El conjunto ciego no se carga; «Set2» se aparta
+ULTIMA=1 CONTEXTO=8 OCULTAS=512,256 APAGAR=0.3 PESO=1e-4 EPOCAS=24 \
+  python3 -P scripts/modelo-de-acordes/entrenar.py $M/guitarset,$M/guitar-techs $M/pesos.json --validar _Set2_
+# 3. Empaquetar: un byte por peso, y es lo que se sirve
+node --import ./scripts/alias-de-src.ts scripts/modelo-de-acordes/empaquetar.ts $M/pesos.json public/modelo-de-acordes.bin
+```
+
+`python3 -P` y no `-I`: `numpy` está instalado para el usuario y `-I` lo deja
+fuera. Lo que lee el guion son las matrices que escribió el paso 1, no los
+ficheros bajados. Para probar una variante sin tocar lo que se sirve,
+`--validar gs-03,_Set2_` aparta además a un guitarrista de ajuste y
+`PESOS=<fichero.bin> pnpm medir:tomas <banco> --motor scripts/modelo-de-acordes/motor.ts`
+la pasa por el banco.
+
+**A ciegas, el 20 de diciembre de 2026**: los guitarristas 04 y 05 de GuitarSet,
+que no entraron en el entrenamiento ni en ninguna elección, con los pesos ya
+empaquetados. 120 tomas por micro, la mitad acompañamientos:
+
+```bash
+pnpm medir:tomas ~/tomas-de-guitarra/guitarset --ciego --micro u87               # el modelo
+pnpm medir:tomas ~/tomas-de-guitarra/guitarset --ciego --micro u87 --plantillas  # el respaldo
+```
+
+| Micro    | Motor      | Exacto | Tríada | Tiempo exacto | Tiempo tríada | Con ? | Fallos con ? | Seguro y falso/min | En punteos/min | ms/s |
+| -------- | ---------- | ------ | ------ | ------------- | ------------- | ----- | ------------ | ------------------ | -------------- | ---- |
+| U-87     | Plantillas | 54 %   | 67 %   | 48 %          | 57 %          | 98 %  | 96 %         | 0,6                | 9,2            | 20   |
+| U-87     | Modelo     | 68 %   | 77 %   | 63 %          | 70 %          | 64 %  | 85 %         | 1,0                | 0,0            | 14   |
+| Pastilla | Plantillas | 65 %   | 77 %   | 55 %          | 63 %          | 97 %  | 96 %         | 0,6                | 5,9            | 24   |
+| Pastilla | Modelo     | 69 %   | 79 %   | 64 %          | 71 %          | 53 %  | 80 %         | 1,2                | 0,0            | 14   |
+
+«En punteos/min» es todo lo que se escribe en un punteo, con «?» o sin él. Se lee
+así: **el acorde exacto pasa de la mitad del tiempo a casi dos tercios, el micro
+de aire alcanza a la pastilla y en un punteo ya no se escriben acordes**. El «?»
+deja de ir en todo y sigue cayendo en cuatro de cada cinco fallos; a cambio,
+afirma en falso algo más: de 0,6 a 1,0–1,2 acordes por minuto.
+
+Con las tandas «Set2» de Guitar-TECHS por el micro: 96 % exacto y 97 % de tríada
+por orden, frente a 93 y 96 % de las plantillas.
+
+**Lo que no está medido**: una guitarra de quien usa la aplicación, el micro de un
+teléfono, una eléctrica con distorsión. Y ya no queda conjunto ciego anotado para
+el siguiente ajuste: se mide con tomas propias.
 
 ### Con canciones grabadas: la mezcla entera, anotada por otros
 

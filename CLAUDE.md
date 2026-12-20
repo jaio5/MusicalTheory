@@ -31,6 +31,7 @@ Una línea cada una; el porqué, las demás trampas y los enlaces, en [docs/TRAM
 - **El vídeo de `/tocar` manda y la tablatura le sigue**; alphaTab va sin hilos y cada hoja pinta en una caja suya (`adr/0207`).
 - **Un `loading` de Next en `(marco)` convierte los 404 en 200**, y la cuenta la lee el layout de `(marco)` (`adr/0120`). **El lienzo va en diferido y Tocando no** (`adr/0058`, `adr/0190`).
 - **El profesor: el modelo elige y la aplicación escribe**; `PROFESOR_MODO=libre` es solo para el examen (`adr/0127`). **Ideas las elige el dominio y la IA solo lee el texto libre** (`adr/0155`); **«Pregúntale por tu canción» sí enseña prosa del modelo, dicha como opinión, y sus variantes las comprueba el dominio** (`adr/0208`), y **recuerda la pregunta anterior solo si cabe en lo que ya se paga** (`cabeLoAnterior`, `adr/0213`); **las correcciones a toda la canción y a su forma son seis operaciones cerradas que escribe y hace la aplicación** (`adr/0209`, `adr/0216`). **Las pestañas se avisan por `BroadcastChannel`** (`adr/0118`). **Lo que mide reloj va en `*.reloj.test.ts`** (`adr/0121`).
+- **Los acordes de una grabación los lee un modelo cuyos pesos bajan aparte** (`public/modelo-de-acordes.bin`); sin ellos, o con las especies acotadas, leen las plantillas, y `pnpm medir:tomas` mide el modelo salvo con `--plantillas` (`adr/0233`).
 - **El micrófono es uno** (`state/use-listening.ts`, `adr/0079`), y **lo que viaja al worklet con `toString()` no nombra nada de fuera** (`adr/0186`). **`docker compose up -d` no reconstruye** y `down` no para un perfil: `pnpm docker:up` y `pnpm docker:down`. Todo escucha en `127.0.0.1` y la aplicación entra como `caos_app` (`adr/0055`, `adr/0117`).
 - **Un modelo nuevo va a `MODEL_PRICES`** antes de ponerlo en `ANTHROPIC_MODEL` u `OPENAI_MODEL` (`adr/0103`, `adr/0126`). **`planOf` traduce los nombres viejos** (`adr/0104`); **las variables de Stripe van juntas** (`adr/0105`).
 - **Mover una pregunta del repaso lo frena un candado**: `pnpm repaso:huellas` (`adr/0173`). **Una octava que se enseña pasa por `conOctava` u `octavasEn`** (`adr/0177`).
@@ -68,6 +69,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                                  |
 | Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/Ideas.tsx`, `app/api/salidas`              |
 | Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `procesador-de-tono.ts` (0186), `chroma.ts` (`leerEspectro`, 0107)          |
+| Los acordes de una grabación, y entrenar su modelo     | `audio/acordes-de-una-grabacion.ts`, `modelo-de-acordes.ts`, `scripts/modelo-de-acordes/` (0233)        |
 | Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                                    |
 | La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`                       |
 | Lo que /componer pide al abrir, y lo diferido          | `app/screens/componer/diferidos.tsx` (0058)                                                             |
@@ -93,25 +95,25 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 
 Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqué.**
 
-| Fichero                        | Contesta                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------- |
-| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests              |
-| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»                |
-| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces           |
-| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular                 |
-| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico                 |
-| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen            |
-| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                             |
-| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                    |
-| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                  |
-| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API                 |
-| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar       |
-| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                    |
-| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar     |
-| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún          |
-| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron          |
-| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                   |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos treinta y dos |
+| Fichero                        | Contesta                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests               |
+| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»                 |
+| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces            |
+| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular                  |
+| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico                  |
+| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen             |
+| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                              |
+| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                     |
+| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                   |
+| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API                  |
+| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar        |
+| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                     |
+| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar      |
+| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún           |
+| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron           |
+| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                    |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos treinta y tres |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 
@@ -126,4 +128,4 @@ Cada una, con su porqué, en [docs/TRAMPAS.md](docs/TRAMPAS.md).
 - **No usa analítica de terceros ni cookies de seguimiento** ([adr/0110](docs/adr/0110-contar-sin-seguir.md)). El único tercero en la página es el marco de YouTube de `/tocar`, que no existe hasta que se pulsa «Tocar» y al que se habla sin cargar su guion (`adr/0207`).
 - **No detecta la tonalidad en vivo rasgueando**: el motor de tono es monofónico. Al parar una toma la saca de los acordes leídos, y eso no está medido con guitarras reales (`adr/0190`).
 - **No distingue un power chord de un acorde abierto mirando el croma**: los armónicos de la quinta rellenan la tercera. Se dice antes de tocar, con el papel «Power chords» de la toma, y entonces solo busca quintas ([adr/0205](docs/adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)).
-- **No acierta siempre con los acordes**: con guitarras acústicas reales escribe bien la tríada un 55–60 % del tiempo, casi todo lo que falla con «?», y en diferido una nota sola sale como su quinta (`C5`); en vivo no se lee como acorde ([adr/0206](docs/adr/0206-una-nota-sola-no-es-un-acorde.md), [adr/0152](docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
+- **No acierta siempre con los acordes**: al leer una grabación de guitarra acústica, el modelo de acordes escribe bien el acorde exacto un 63 % del tiempo y la tríada un 70 %, medido a ciegas ([adr/0233](docs/adr/0233-los-acordes-de-una-grabacion-los-lee-un-modelo-propio.md)); sin sus pesos leen las plantillas, que se quedan en 48–55 % y 57–63 %, y con ellas una nota sola sale como su quinta (`C5`); en vivo no se lee como acorde ([adr/0206](docs/adr/0206-una-nota-sola-no-es-un-acorde.md), [adr/0152](docs/adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).

@@ -12,6 +12,9 @@
  * lento, y empezar de cero en el hilo principal era congelarlo otro tanto. Se
  * rechaza con `NoSeLeyo` y quien llama lo dice.
  *
+ * Los pesos del modelo de acordes se piden antes (`pesos-del-modelo.ts`) y viajan
+ * al worker con las muestras; si no llegan, se lee con las plantillas (adr/0233).
+ *
  * Las muestras se copian en vez de cederse: un buffer transferido deja el original
  * vacío, y el respaldo analizaría silencio si el script del worker fallara al
  * cargar después de mandárselas.
@@ -19,7 +22,9 @@
 
 import type { CapturedChord, FotogramaDeTono } from '@core/music';
 
-import { chordsOfRecording, type AnalysisOptions } from './offline-chords';
+import { acordesDeUnaGrabacion } from './acordes-de-una-grabacion';
+import type { AnalysisOptions } from './offline-chords';
+import { pesosDelModelo } from './pesos-del-modelo';
 import type { Recording } from './recorder';
 import { tempoDeUnaGrabacion } from './tempo-de-una-grabacion';
 import { tonoDeUnaGrabacion } from './tono-de-una-grabacion';
@@ -62,11 +67,19 @@ export async function analyzeRecording(
 ): Promise<CapturedChord[]> {
   const settings: AnalysisOptions = { ...options, sampleRate: recording.sampleRate };
 
-  const inWorker = await tryInWorker(recording.samples, settings, plazoDelWorker(recording), false);
+  const pesos = await pesosDelModelo();
+
+  const inWorker = await tryInWorker(
+    recording.samples,
+    settings,
+    pesos,
+    plazoDelWorker(recording),
+    false,
+  );
   if (inWorker !== null) {
     return inWorker.chords;
   }
-  return chordsOfRecording(recording.samples, settings);
+  return acordesDeUnaGrabacion(recording.samples, settings, pesos);
 }
 
 /** Lo que se oye en una grabación entera: sus acordes y cada análisis del motor de tono. */
@@ -89,7 +102,15 @@ export async function oirLaGrabacionEntera(
 ): Promise<GrabacionOida> {
   const settings: AnalysisOptions = { ...options, sampleRate: recording.sampleRate };
 
-  const inWorker = await tryInWorker(recording.samples, settings, plazoDelWorker(recording), true);
+  const pesos = await pesosDelModelo();
+
+  const inWorker = await tryInWorker(
+    recording.samples,
+    settings,
+    pesos,
+    plazoDelWorker(recording),
+    true,
+  );
   if (inWorker !== null) {
     return {
       chords: inWorker.chords,
@@ -98,7 +119,7 @@ export async function oirLaGrabacionEntera(
     };
   }
   return {
-    chords: chordsOfRecording(recording.samples, settings),
+    chords: acordesDeUnaGrabacion(recording.samples, settings, pesos),
     fotogramas: tonoDeUnaGrabacion(recording.samples, recording.sampleRate),
     bpm: tempoDeUnaGrabacion(recording.samples, recording.sampleRate),
   };
@@ -107,6 +128,7 @@ export async function oirLaGrabacionEntera(
 async function tryInWorker(
   samples: Float32Array<ArrayBuffer>,
   options: AnalysisOptions,
+  pesos: ArrayBuffer | null,
   plazo: number,
   conTono: boolean,
 ): Promise<WorkerAnswer | null> {
@@ -144,7 +166,7 @@ async function tryInWorker(
       // **Se copia, no se cede.** Ceder el buffer ahorraría copiar 34 MB —unos
       // veinte milisegundos— pero deja el array de aquí vacío, y entonces el
       // respaldo de arriba analizaría silencio si el script fallara al cargar.
-      worker.postMessage({ samples, options, ...(conTono ? { conTono } : {}) });
+      worker.postMessage({ samples, options, pesos, ...(conTono ? { conTono } : {}) });
     });
   } finally {
     worker.terminate();

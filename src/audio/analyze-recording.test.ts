@@ -7,7 +7,26 @@ import {
   NoSeLeyo,
   plazoDelWorker,
 } from './analyze-recording';
+import { acordesDeUnaGrabacion } from './acordes-de-una-grabacion';
+import type * as LoDeLosAcordes from './acordes-de-una-grabacion';
 import type { Recording } from './recorder';
+
+/** Los pesos del modelo de acordes que «han bajado»: ninguno, salvo que el test diga otra cosa. */
+let pesos: ArrayBuffer | null = null;
+
+vi.mock('./pesos-del-modelo', () => ({
+  pesosDelModelo: () => Promise.resolve(pesos),
+}));
+
+vi.mock('./acordes-de-una-grabacion', async (original) => {
+  const real = await original<typeof LoDeLosAcordes>();
+  return { acordesDeUnaGrabacion: vi.fn(real.acordesDeUnaGrabacion) };
+});
+
+/** Los pesos se piden antes de arrancar el worker: hasta que no llegan, no existe. */
+async function arrancado(): Promise<void> {
+  await vi.waitFor(() => expect(WorkerFalso.ultimo).not.toBeNull());
+}
 
 /**
  * Analizar la grabación en un worker, o aquí mismo si no llega a arrancar.
@@ -37,7 +56,7 @@ function grabacion(segundos = 1, sampleRate = 8000): Recording {
 class WorkerFalso {
   static ultimo: WorkerFalso | null = null;
   static creable = true;
-  readonly mensajes: { samples: Float32Array; options: unknown }[] = [];
+  readonly mensajes: { samples: Float32Array; options: unknown; pesos?: unknown }[] = [];
   readonly oyentes = new Map<string, ((e: unknown) => void)[]>();
   terminado = false;
 
@@ -77,6 +96,8 @@ class WorkerFalso {
 beforeEach(() => {
   WorkerFalso.ultimo = null;
   WorkerFalso.creable = true;
+  pesos = null;
+  vi.mocked(acordesDeUnaGrabacion).mockClear();
 });
 
 afterEach(() => {
@@ -120,6 +141,7 @@ describe('oir la grabacion entera', () => {
     vi.stubGlobal('Worker', WorkerFalso);
     const fotograma = { at: 256, midi: 57, clarity: 0.98, rms: 0.2 };
     const promesa = oirLaGrabacionEntera(grabacion());
+    await arrancado();
 
     expect(WorkerFalso.ultimo!.mensajes[0]).toMatchObject({ conTono: true });
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [], fotogramas: [fotograma], bpm: 96 });
@@ -130,6 +152,7 @@ describe('oir la grabacion entera', () => {
   it('un worker que no sabe de tono deja los analisis vacios', async () => {
     vi.stubGlobal('Worker', WorkerFalso);
     const promesa = oirLaGrabacionEntera(grabacion());
+    await arrancado();
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
 
     expect(await promesa).toEqual({ chords: [], fotogramas: [], bpm: null });
@@ -143,6 +166,7 @@ describe('con worker', () => {
 
   it('sin pedir el tono no se lo pide al worker', async () => {
     const promesa = analyzeRecording(grabacion());
+    await arrancado();
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
     await promesa;
 
@@ -152,6 +176,7 @@ describe('con worker', () => {
   it('le llegan las muestras y la frecuencia de muestreo', async () => {
     const rec = grabacion();
     const promesa = analyzeRecording(rec, { minFrames: 3 });
+    await arrancado();
 
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
     await promesa;
@@ -166,6 +191,7 @@ describe('con worker', () => {
     // dejaría el array de aquí vacío, y el respaldo analizaría silencio.
     const rec = grabacion();
     const promesa = analyzeRecording(rec);
+    await arrancado();
 
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
     await promesa;
@@ -176,6 +202,7 @@ describe('con worker', () => {
   it('lo que conteste es lo que sale', async () => {
     const acorde = { symbol: 'Am', startMs: 0, durationMs: 500 };
     const promesa = analyzeRecording(grabacion());
+    await arrancado();
 
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [acorde] });
 
@@ -184,6 +211,7 @@ describe('con worker', () => {
 
   it('se cierra pase lo que pase', async () => {
     const promesa = analyzeRecording(grabacion());
+    await arrancado();
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
     await promesa;
 
@@ -194,6 +222,7 @@ describe('con worker', () => {
     // El análisis es determinista: rehecho en el hilo fallaría igual, después de
     // congelar la pantalla lo que tarde (adr/0200).
     const promesa = analyzeRecording(grabacion());
+    await arrancado();
 
     WorkerFalso.ultimo!.contesta({ ok: false, chords: [] });
 
@@ -203,6 +232,7 @@ describe('con worker', () => {
 
   it('si su script no carga, no ha empezado nada y se calcula aqui', async () => {
     const promesa = analyzeRecording(grabacion());
+    await arrancado();
 
     WorkerFalso.ultimo!.revienta();
 
@@ -217,12 +247,53 @@ describe('con worker', () => {
     const promesa = analyzeRecording(rec);
     const fallo = expect(promesa).rejects.toEqual(new NoSeLeyo('plazo'));
 
+    await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(plazoDelWorker(rec) - 1);
     expect(WorkerFalso.ultimo!.terminado).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
 
     await fallo;
     expect(WorkerFalso.ultimo!.terminado).toBe(true);
+  });
+});
+
+/**
+ * **Los pesos del modelo de acordes** (adr/0233) se piden una vez aquí y viajan
+ * con las muestras: el worker no sabe de red.
+ */
+describe('los pesos del modelo', () => {
+  it('viajan al worker con las muestras', async () => {
+    vi.stubGlobal('Worker', WorkerFalso);
+    pesos = new ArrayBuffer(24);
+    const promesa = analyzeRecording(grabacion());
+    await arrancado();
+    WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
+    await promesa;
+
+    expect(WorkerFalso.ultimo!.mensajes[0]!.pesos).toBe(pesos);
+  });
+
+  it('si no han llegado, el worker lo sabe: nulo', async () => {
+    vi.stubGlobal('Worker', WorkerFalso);
+    const promesa = oirLaGrabacionEntera(grabacion());
+    await arrancado();
+    WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
+    await promesa;
+
+    expect(WorkerFalso.ultimo!.mensajes[0]!.pesos).toBeNull();
+  });
+
+  it('sin worker, se usan aquí mismo', async () => {
+    pesos = new ArrayBuffer(24);
+    const rec = grabacion();
+
+    await analyzeRecording(rec);
+    await oirLaGrabacionEntera(rec);
+
+    expect(vi.mocked(acordesDeUnaGrabacion).mock.calls.map((llamada) => llamada[2])).toEqual([
+      pesos,
+      pesos,
+    ]);
   });
 });
 

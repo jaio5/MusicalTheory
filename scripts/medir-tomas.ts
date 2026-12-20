@@ -5,15 +5,17 @@
  * en `docs/MEDIR.md`.
  *
  *     pnpm medir:tomas <carpeta> [--etiquetas <csv>] [--detalle]
- *                      [--ciego] [--micro <micro>] [--motor <modulo>] [--json <fichero>]
+ *                      [--ciego] [--micro <micro>] [--motor <modulo>] [--plantillas]
+ *                      [--json <fichero>]
  *
  * Lo tocado sale del nombre del fichero —`guitarra1_portatil_Am.wav`,
  * `guitarra2_movil_C-G-Am-F_rasgueo.m4a`— o de un `etiquetas.csv` en la carpeta,
  * que manda sobre el nombre. Las cuentas son de `core/music/medir-tomas.ts`.
  *
- * **Pasa por el mismo motor que la aplicación**, `chordsOfRecording`, con sus
- * valores de serie: lo que se mide es lo que escribe el análisis de una grabación
- * entera, antes de repartirlo en pulsos (`captureProgression`). Lo que no pasa es
+ * **Pasa por el mismo motor que la aplicación**, `acordesDeUnaGrabacion`, con el
+ * fichero de pesos que se sirve (`public/modelo-de-acordes.bin`) y sus valores de
+ * serie: lo que se mide es lo que escribe el análisis de una grabación entera,
+ * antes de repartirlo en pulsos (`captureProgression`). Lo que no pasa es
  * el motor en vivo, que decide con ventanas cortas y mirando solo hacia atrás.
  *
  * Lee WAV directamente. Lo que graba un móvil —m4a, webm, ogg, mp3…— lo convierte
@@ -29,6 +31,8 @@
  * - `--micro <micro>`: solo las tomas de ese micro (`u87`, `pastilla`…).
  * - `--motor <modulo>`: otro motor con la forma `MotorDeAcordes`, exportado por
  *   defecto o como `motor`. Sin él, el de serie.
+ * - `--plantillas`: el de serie sin los pesos del modelo, que es lo que lee la
+ *   aplicación cuando no le llegan (`adr/0233`).
  * - `--json <fichero>`: los resúmenes del banco, para guardarlos y compararlos.
  *
  * **El audio no sale del equipo**: esto lee del disco y escribe en la terminal.
@@ -38,7 +42,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { chordsOfRecording } from '@audio/offline-chords';
+import { acordesDeUnaGrabacion } from '@audio/acordes-de-una-grabacion';
 import {
   medirPorTiempo,
   resumenPor,
@@ -82,7 +86,7 @@ const rutaDelJson = opcion('--json');
 
 if (carpeta === undefined || !existsSync(carpeta) || !statSync(carpeta).isDirectory()) {
   console.error(
-    'Uso: pnpm medir:tomas <carpeta> [--etiquetas <csv>] [--detalle] [--ciego] [--micro <micro>] [--motor <modulo>] [--json <fichero>]',
+    'Uso: pnpm medir:tomas <carpeta> [--etiquetas <csv>] [--detalle] [--ciego] [--micro <micro>] [--motor <modulo>] [--plantillas] [--json <fichero>]',
   );
   console.error('El protocolo, en docs/MEDIR.md.');
   process.exit(1);
@@ -191,15 +195,32 @@ if (existsSync(rutaDeEtiquetas)) {
 
 // --- El motor ----------------------------------------------------------------------
 
+const sinModelo = argumentos.includes('--plantillas');
+
+/** Los pesos que sirve la aplicación, o nulo con `--plantillas` o si no están. */
+function pesosDeSerie(): ArrayBuffer | null {
+  const ruta = join(import.meta.dirname, '..', 'public', 'modelo-de-acordes.bin');
+  if (sinModelo || !existsSync(ruta)) {
+    return null;
+  }
+  const bytes = readFileSync(ruta);
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+const pesos = pesosDeSerie();
+
 /**
- * El de serie, con la forma del contrato: el mismo `chordsOfRecording` que llama
- * la aplicación, con la tonalidad cuando se sabe, como hace `SalidasPanel`.
+ * El de serie, con la forma del contrato: el mismo `acordesDeUnaGrabacion` que
+ * llama la aplicación, con la tonalidad cuando se sabe, como hace `SalidasPanel`.
  */
 const motorDeSerie: MotorDeAcordes = async (samples, sampleRate, pistas) =>
-  chordsOfRecording(samples, {
-    sampleRate,
-    ...(pistas?.tonalidad === undefined ? {} : { key: pistas.tonalidad }),
-  });
+  acordesDeUnaGrabacion(
+    samples,
+    {
+      sampleRate,
+      ...(pistas?.tonalidad === undefined ? {} : { key: pistas.tonalidad }),
+    },
+    pesos,
+  );
 
 async function cargarMotor(ruta: string | undefined): Promise<MotorDeAcordes> {
   if (ruta === undefined) {
@@ -348,7 +369,9 @@ if (delBanco.length > 0) {
         {
           fecha: new Date().toISOString(),
           carpeta,
-          motor: opcion('--motor') ?? 'chordsOfRecording (de serie)',
+          motor:
+            opcion('--motor') ??
+            (pesos === null ? 'plantillas (de serie, sin modelo)' : 'modelo de acordes (de serie)'),
           conjunto: ciego ? 'ciego' : 'ajuste',
           micro: soloMicro ?? 'todos',
           todo: total[0],
