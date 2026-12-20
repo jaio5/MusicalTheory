@@ -109,6 +109,7 @@ describe('escribir una grabacion', () => {
       partId: null,
       partIds: [],
       papel: 'ritmica',
+      bpm: 120,
       deducida: null,
       aviso: 'No he podido leer ni un acorde de la grabación.',
     });
@@ -149,6 +150,39 @@ describe('escribir una grabacion', () => {
     expect(escrita.papel).toBe('ritmica');
     expect(escrita.partId).toBeNull();
     expect(escrita.aviso).toMatch(/No he podido leer ni un acorde/);
+  });
+
+  /**
+   * **El tempo que salió del audio** (adr/0230): se escribe contra él y, si ha
+   * entrado algo, se queda como el de la canción.
+   */
+  it('con el tempo del audio se escribe contra el, y se queda puesto', () => {
+    const escrita = escribirUnaGrabacion(
+      { chords: ACORDES, fotogramas: [], dura: 6500 },
+      { nombre: 'ensayo', bpm: 60 },
+    );
+
+    expect(escrita.bpm).toBe(60);
+    expect(useSessionStore.getState().bpm).toBe(60);
+    // Dos segundos a 60 son dos pulsos, no los cuatro que serían a 120.
+    expect(partes()[0]!.blocks.map((bloque) => bloque.beats)).toEqual([2, 2, 2]);
+  });
+
+  it('un tempo fuera de lo que se puede marcar se recorta', () => {
+    const escrita = escribirUnaGrabacion(
+      { chords: ACORDES, fotogramas: [], dura: 6500 },
+      { nombre: 'ensayo', bpm: 1000 },
+    );
+
+    expect(escrita.bpm).toBe(300);
+  });
+
+  it('si no entra nada, el tempo de la cancion no se toca', () => {
+    escribirUnaGrabacion({ chords: [], fotogramas: [], dura: 3000 }, { nombre: 'x', bpm: 60 });
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    escribirUnaGrabacion({ chords: [], fotogramas: [], dura: 3000 }, { nombre: 'x', bpm: 60 });
+
+    expect(useSessionStore.getState().bpm).toBe(120);
   });
 
   it('los acordes de un fichero no cuentan como oidos por el micro', () => {

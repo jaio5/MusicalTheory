@@ -1813,7 +1813,7 @@ describe('subir una grabacion', () => {
   }
 
   it('unos acordes entran en la cancion, con su nombre, y dice como que los leyo', async () => {
-    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: [] }));
+    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: [], bpm: null }));
     render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
 
     await userEvent.upload(elCampo(), FICHERO);
@@ -1830,7 +1830,7 @@ describe('subir una grabacion', () => {
 
   it('con tonalidad fijada el analisis la lleva, y un punteo entra como notas', async () => {
     useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
-    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: NOTAS }));
+    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: NOTAS, bpm: null }));
     render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
 
     await userEvent.upload(elCampo(), FICHERO);
@@ -1849,12 +1849,78 @@ describe('subir una grabacion', () => {
     expect(oir).toHaveBeenCalledOnce();
   });
 
+  /**
+   * **El tempo sale del audio** (adr/0230) cuando la canción está vacía: se dice,
+   * se queda puesto, y la mitad y el doble están a un toque.
+   */
+  it('en una cancion vacia se escribe al tempo del audio, y se cambia a la mitad o al doble', async () => {
+    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: [], bpm: 120 }));
+    render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
+
+    await userEvent.upload(elCampo(), FICHERO);
+
+    expect(await screen.findByText('A 120 pulsos por minuto.')).toBeInTheDocument();
+    expect(useSessionStore.getState().bpm).toBe(120);
+    // Dos segundos a 120 son cuatro pulsos.
+    const pulsos = () =>
+      useArrangementStore.getState().arrangement.parts[0]!.blocks.map((bloque) => bloque.beats);
+    expect(pulsos()).toEqual([4, 4, 4]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'La mitad' }));
+    expect(screen.getByText('A 60 pulsos por minuto.')).toBeInTheDocument();
+    expect(useSessionStore.getState().bpm).toBe(60);
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(1);
+    expect(pulsos()).toEqual([2, 2, 2]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'El doble' }));
+    expect(screen.getByText('A 120 pulsos por minuto.')).toBeInTheDocument();
+    expect(pulsos()).toEqual([4, 4, 4]);
+
+    // Leerla como lo otro no pierde el tempo.
+    await userEvent.click(screen.getByRole('button', { name: 'Era un punteo' }));
+    expect(useSessionStore.getState().bpm).toBe(120);
+  });
+
+  it('no ofrece un tempo que no se puede marcar', async () => {
+    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: [], bpm: 50 }));
+    const { unmount } = render(
+      <TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />,
+    );
+    await userEvent.upload(elCampo(), FICHERO);
+    expect(await screen.findByText('A 50 pulsos por minuto.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'La mitad' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'El doble' })).toBeInTheDocument();
+    unmount();
+
+    useSessionStore.getState().actions.reset();
+    useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
+    oir.mockResolvedValue({ chords: ACORDES, fotogramas: [], bpm: 200 });
+    render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
+    await userEvent.upload(elCampo(), FICHERO);
+    expect(await screen.findByText('A 200 pulsos por minuto.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'El doble' })).not.toBeInTheDocument();
+  });
+
+  it('con algo ya escrito manda el tempo de la cancion, y no se dice otro', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    useSessionStore.getState().actions.setTempo(90, 4);
+    useArrangementStore.getState().actions.addPart('Estrofa');
+    const oir = vi.fn(async () => ({ chords: ACORDES, fotogramas: [], bpm: 140 }));
+    render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
+
+    await userEvent.upload(elCampo(), FICHERO);
+
+    expect(await screen.findByText('Lo he leído como acordes.')).toBeInTheDocument();
+    expect(useSessionStore.getState().bpm).toBe(90);
+    expect(screen.queryByText(/pulsos por minuto/)).not.toBeInTheDocument();
+  });
+
   it('un fichero que no se puede leer lo dice, y no escribe nada', async () => {
     render(
       <TocarParaEscribir
         deps={DEPS}
         leerAudio={async () => ({ ok: false, fallo: 'largo' })}
-        oirAudio={async () => ({ chords: [], fotogramas: [] })}
+        oirAudio={async () => ({ chords: [], fotogramas: [], bpm: null })}
       />,
     );
 

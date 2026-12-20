@@ -112,6 +112,8 @@ describe('oir la grabacion entera', () => {
     expect(Array.isArray(oida.chords)).toBe(true);
     expect(oida.fotogramas.length).toBeGreaterThan(0);
     expect(oida.fotogramas[1]!.at - oida.fotogramas[0]!.at).toBeCloseTo(50, 5);
+    // Un seno sostenido de un segundo no tiene tempo que sacar (adr/0230).
+    expect(oida.bpm).toBeNull();
   });
 
   it('con worker le pide el tono y devuelve lo que conteste', async () => {
@@ -120,9 +122,9 @@ describe('oir la grabacion entera', () => {
     const promesa = oirLaGrabacionEntera(grabacion());
 
     expect(WorkerFalso.ultimo!.mensajes[0]).toMatchObject({ conTono: true });
-    WorkerFalso.ultimo!.contesta({ ok: true, chords: [], fotogramas: [fotograma] });
+    WorkerFalso.ultimo!.contesta({ ok: true, chords: [], fotogramas: [fotograma], bpm: 96 });
 
-    expect(await promesa).toEqual({ chords: [], fotogramas: [fotograma] });
+    expect(await promesa).toEqual({ chords: [], fotogramas: [fotograma], bpm: 96 });
   });
 
   it('un worker que no sabe de tono deja los analisis vacios', async () => {
@@ -130,7 +132,7 @@ describe('oir la grabacion entera', () => {
     const promesa = oirLaGrabacionEntera(grabacion());
     WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
 
-    expect(await promesa).toEqual({ chords: [], fotogramas: [] });
+    expect(await promesa).toEqual({ chords: [], fotogramas: [], bpm: null });
   });
 });
 

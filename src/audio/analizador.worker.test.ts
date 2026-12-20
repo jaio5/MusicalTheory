@@ -69,10 +69,16 @@ describe('el analizador de fuera del hilo', () => {
 
     recibir!({ data: { samples, options: { sampleRate: 8000 }, conTono: true } });
 
-    const [respuesta] = enviados as { ok: boolean; fotogramas: { midi: number | null }[] }[];
+    const [respuesta] = enviados as {
+      ok: boolean;
+      bpm: number | null;
+      fotogramas: { midi: number | null }[];
+    }[];
     expect(respuesta!.ok).toBe(true);
     expect(respuesta!.fotogramas).toHaveLength(11);
     expect(Math.round(respuesta!.fotogramas.at(-1)!.midi!)).toBe(57);
+    // Y el tempo: medio segundo no da para sacarlo, y lo dice con nulo (adr/0230).
+    expect(respuesta!.bpm).toBeNull();
   });
 
   it('le pasa las muestras y las opciones tal cual', () => {

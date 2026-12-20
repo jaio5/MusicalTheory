@@ -21,12 +21,14 @@ import type { CapturedChord, FotogramaDeTono } from '@core/music';
 
 import { chordsOfRecording, type AnalysisOptions } from './offline-chords';
 import type { Recording } from './recorder';
+import { tempoDeUnaGrabacion } from './tempo-de-una-grabacion';
 import { tonoDeUnaGrabacion } from './tono-de-una-grabacion';
 
 interface WorkerAnswer {
   readonly ok: boolean;
   readonly chords: CapturedChord[];
   readonly fotogramas?: FotogramaDeTono[];
+  readonly bpm?: number | null;
 }
 
 /** El worker arrancó y no ha dado acordes: falló dentro o se le acabó el plazo. */
@@ -71,6 +73,8 @@ export async function analyzeRecording(
 export interface GrabacionOida {
   readonly chords: CapturedChord[];
   readonly fotogramas: FotogramaDeTono[];
+  /** El tempo que sale del audio, o nulo si no se pudo sacar (adr/0230). */
+  readonly bpm: number | null;
 }
 
 /**
@@ -87,11 +91,16 @@ export async function oirLaGrabacionEntera(
 
   const inWorker = await tryInWorker(recording.samples, settings, plazoDelWorker(recording), true);
   if (inWorker !== null) {
-    return { chords: inWorker.chords, fotogramas: inWorker.fotogramas ?? [] };
+    return {
+      chords: inWorker.chords,
+      fotogramas: inWorker.fotogramas ?? [],
+      bpm: inWorker.bpm ?? null,
+    };
   }
   return {
     chords: chordsOfRecording(recording.samples, settings),
     fotogramas: tonoDeUnaGrabacion(recording.samples, recording.sampleRate),
+    bpm: tempoDeUnaGrabacion(recording.samples, recording.sampleRate),
   };
 }
 
