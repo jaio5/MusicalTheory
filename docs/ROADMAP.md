@@ -89,7 +89,8 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   navegador; las plantillas quedan de respaldo. A ciegas, con una acústica, el
   acorde exacto pasa del 48 al 63 % del tiempo con el micro y del 55 al 64 % con
   la pastilla, la tríada del 57 al 70 % y del 63 al 71 %, y en un punteo ya no
-  escribe acordes. **Lo que falta**: afirma en falso algo más (de 0,6 a 1,0–1,2
+  escribe acordes; con una eléctrica y un guitarrista que no ha visto, 96–97 %
+  exacto frente a 93 %. **Lo que falta**: afirma en falso algo más (de 0,6 a 1,0–1,2
   por minuto); no está medido con una guitarra de quien la usa, con un teléfono
   ni con distorsión; lo que se ve mientras se toca sigue saliendo del motor en
   vivo, aunque al parar la toma se relee con el modelo y eso es lo que se escribe

@@ -82,6 +82,11 @@ el mismo guitarrista que sí, con otras posiciones—: 96 % exacto y 97 % de tr�
 por orden por el micro, frente a 93 y 96 % de las plantillas. Es un empate arriba,
 no una cifra limpia: la guitarra es la misma.
 
+La limpia con una eléctrica se midió después, con `P2_chords`, el segundo
+guitarrista de Guitar-TECHS, que no entró en nada: 97 y 96 % exacto por orden
+(ampli y línea) frente a 93 % de las plantillas, la tríada igual, y 0,7–0,8
+afirmados en falso por minuto frente a 0,1–0,2 ([MEDIR.md](../MEDIR.md)).
+
 Tarda menos: unos 14 ms por segundo de sonido, frente a 20–24.
 
 ## Alternativas descartadas
