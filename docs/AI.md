@@ -1229,6 +1229,10 @@ intentos. Son **dos preguntas del cupo** con todos los modelos de la tabla
 ## Las salidas: por dónde puede tirar lo que tocas
 
 El otro route handler, `POST /api/salidas`: las ideas de «Ideas» en `/componer`.
+**También la usa «Empezar de una idea»** (adr/0231) para leer una frase que la
+lista no entiende: manda un compás de tónica con la frase en `directrices` y de la
+respuesta solo mira `leidoComo` (`features/salidas/use-leer-la-idea.ts`). Pasa las
+mismas puertas y gasta lo mismo que una petición de ideas con texto libre.
 Entra en el plan Medio
 ([adr/0066](./adr/0066-las-ideas-se-retiran-y-las-salidas-bajan-a-medio.md)), que
 desde [adr/0104](./adr/0104-el-plan-pro-se-replantea.md) es el de arriba. **Las

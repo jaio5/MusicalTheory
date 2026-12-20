@@ -11,6 +11,7 @@ import {
   inspiracionDeTexto,
   keyName,
   scheduleProgression,
+  tieneFormaDeOrden,
   writtenBlock,
   type Arranque,
   type InspiracionId,
@@ -59,7 +60,13 @@ function cifrado(arranque: Arranque): readonly string[] {
 export function EmpezarDeUnaIdea({
   onEmpezado,
   createPlayer,
+  leerConIA,
 }: {
+  /**
+   * Leer la frase con la IA cuando la lista no la entiende. Lo pone la pantalla y
+   * solo a quien puede pedir ideas; sin esto, la frase la lee la lista y nada más.
+   */
+  readonly leerConIA?: ((texto: string) => Promise<InspiracionId | null>) | undefined;
   /** Llevar a ver lo escrito: cambiar de espacio es cosa de la pantalla. */
   readonly onEmpezado?: (() => void) | undefined;
   /** Para los tests: el reproductor de verdad abre un `AudioContext`. */
@@ -70,6 +77,7 @@ export function EmpezarDeUnaIdea({
   const [texto, setTexto] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
   const [sonando, setSonando] = useState<string | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
   const { pedir: player, parar } = useProgressionPlayer(createPlayer);
   const titulo = useId();
   const idSensacion = useId();
@@ -86,9 +94,16 @@ export function EmpezarDeUnaIdea({
     requestAnimationFrame(() => lista.current?.focus());
   }
 
-  function leerElTexto(evento: FormEvent) {
+  async function leerElTexto(evento: FormEvent) {
     evento.preventDefault();
-    const leida = inspiracionDeTexto(texto);
+    let leida = inspiracionDeTexto(texto);
+    // Lo que la lista no entiende —«como una canción de verano»— lo lee la IA, si
+    // quien escribe puede pedir ideas. Lo que tiene forma de orden no se manda.
+    if (leida === null && leerConIA !== undefined && !tieneFormaDeOrden(texto)) {
+      setLeyendo(true);
+      leida = await leerConIA(texto.trim());
+      setLeyendo(false);
+    }
     if (leida === null) {
       setAviso(NO_LEIDO);
       return;
@@ -165,7 +180,10 @@ export function EmpezarDeUnaIdea({
         </Button>
       </div>
 
-      <form onSubmit={leerElTexto} className="flex flex-wrap items-end gap-2">
+      <form
+        onSubmit={(evento) => void leerElTexto(evento)}
+        className="flex flex-wrap items-end gap-2"
+      >
         <div className="min-w-0 flex-1">
           <TextField
             label="Dilo con tus palabras"
@@ -177,10 +195,13 @@ export function EmpezarDeUnaIdea({
               setAviso(null);
             }}
             placeholder="Algo triste, un rock, a lo flamenco"
+            {...(leerConIA === undefined
+              ? {}
+              : { hint: 'Lo que no entienda la lista lo lee la IA, y gasta una petición.' })}
           />
         </div>
-        <Button type="submit" variant="quiet" disabled={texto.trim() === ''}>
-          Buscar
+        <Button type="submit" variant="quiet" disabled={texto.trim() === ''} cargando={leyendo}>
+          {leyendo ? 'Leyéndolo…' : 'Buscar'}
         </Button>
       </form>
       <Aviso mensaje={aviso} />
