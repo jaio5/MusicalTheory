@@ -22,6 +22,9 @@ import { GananciaAlComponer } from '@features/learn/GananciaAlComponer';
 import { RetoDeAhora } from '@features/learn/RetoDeAhora';
 import { useGananciaAlComponer } from '@features/learn/use-ganancia-al-componer';
 import { Metronome } from '@features/metronome';
+// Del módulo y no del índice: el índice de `salidas` trae Ideas entera, que va
+// en diferido (adr/0058).
+import { useLeerLaIdea } from '@features/salidas/use-leer-la-idea';
 import { CurrentChord, HeardChord, NextChords, Voicings } from '@features/path';
 import { ResumeLast } from '@features/sessions/ResumeLast';
 import { BarraDeTonalidad, KeyPanel } from '@features/wheel';
@@ -353,6 +356,8 @@ export function ComposeScreen() {
    * canción guardada al montar no se mueve nada. El metrónomo se queda: es el
    * único sitio donde se cambia el tempo antes de tocar.
    */
+  /** La frase de «Empezar de una idea», leída por la IA para quien puede pedir ideas. */
+  const leerLaIdea = useLeerLaIdea();
   const cancionEnBlanco = useArrangementStore((state) =>
     state.arrangement.parts.every((parte) => parte.blocks.length === 0 && parte.notes.length === 0),
   );
@@ -1093,6 +1098,7 @@ export function ComposeScreen() {
                           onCambiarTonalidad={cambiarLaTonalidad}
                           onIdeas={() => accionesDelBanco.espacio('ideas')}
                           probarElSonido={<ProbarElSonido />}
+                          leerLaIdea={leerLaIdea}
                         />
                       ) : (
                         <Suspense

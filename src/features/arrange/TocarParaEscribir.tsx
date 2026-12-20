@@ -21,6 +21,7 @@ import {
   writtenBlock,
   type PapelDeLaToma,
   type PapelLeido,
+  type InspiracionId,
 } from '@core/music';
 import { oirLaGrabacionEntera } from '@audio/analyze-recording';
 import { leerUnAudio, porQueNoSeLee } from '@audio/leer-un-audio';
@@ -105,7 +106,10 @@ export function TocarParaEscribir({
   oirAudio = oirLaGrabacionEntera,
   onIdeas,
   crearSonido,
+  leerLaIdea,
 }: {
+  /** Leer con la IA la frase de «Empezar de una idea»: lo pone la pantalla (adr/0231). */
+  readonly leerLaIdea?: ((texto: string) => Promise<InspiracionId | null>) | undefined;
   /** Para los tests: con qué suenan los arranques de una idea. */
   readonly crearSonido?: () => ProgressionPlayer;
   readonly deps?: TocarDeps;
@@ -939,7 +943,13 @@ export function TocarParaEscribir({
               {/* **O de una idea, sin tocar nada** (adr/0231). Solo con la hoja en
                   blanco: con algo escrito, por dónde seguir se pide en Ideas, que
                   parte de lo tuyo. */}
-              {enBlanco && <EmpezarDeUnaIdea onEmpezado={onEscrito} createPlayer={crearSonido} />}
+              {enBlanco && (
+                <EmpezarDeUnaIdea
+                  onEmpezado={onEscrito}
+                  createPlayer={crearSonido}
+                  leerConIA={leerLaIdea}
+                />
+              )}
               <Aviso mensaje={errorAlSubir} className="w-full max-w-prose" />
             </div>
           )}
