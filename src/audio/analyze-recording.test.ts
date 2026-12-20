@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { analyzeRecording, ESPERA_BASE_MS, NoSeLeyo, plazoDelWorker } from './analyze-recording';
+import {
+  analyzeRecording,
+  oirLaGrabacionEntera,
+  ESPERA_BASE_MS,
+  NoSeLeyo,
+  plazoDelWorker,
+} from './analyze-recording';
 import type { Recording } from './recorder';
 
 /**
@@ -95,9 +101,50 @@ describe('sin worker', () => {
   });
 });
 
+/**
+ * **Una grabación entera, con sus acordes y su tono** (adr/0229): lo que hace
+ * falta para leer un fichero como una toma.
+ */
+describe('oir la grabacion entera', () => {
+  it('sin worker se calcula aqui: acordes y un analisis cada 50 ms', async () => {
+    const oida = await oirLaGrabacionEntera(grabacion());
+
+    expect(Array.isArray(oida.chords)).toBe(true);
+    expect(oida.fotogramas.length).toBeGreaterThan(0);
+    expect(oida.fotogramas[1]!.at - oida.fotogramas[0]!.at).toBeCloseTo(50, 5);
+  });
+
+  it('con worker le pide el tono y devuelve lo que conteste', async () => {
+    vi.stubGlobal('Worker', WorkerFalso);
+    const fotograma = { at: 256, midi: 57, clarity: 0.98, rms: 0.2 };
+    const promesa = oirLaGrabacionEntera(grabacion());
+
+    expect(WorkerFalso.ultimo!.mensajes[0]).toMatchObject({ conTono: true });
+    WorkerFalso.ultimo!.contesta({ ok: true, chords: [], fotogramas: [fotograma] });
+
+    expect(await promesa).toEqual({ chords: [], fotogramas: [fotograma] });
+  });
+
+  it('un worker que no sabe de tono deja los analisis vacios', async () => {
+    vi.stubGlobal('Worker', WorkerFalso);
+    const promesa = oirLaGrabacionEntera(grabacion());
+    WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
+
+    expect(await promesa).toEqual({ chords: [], fotogramas: [] });
+  });
+});
+
 describe('con worker', () => {
   beforeEach(() => {
     vi.stubGlobal('Worker', WorkerFalso);
+  });
+
+  it('sin pedir el tono no se lo pide al worker', async () => {
+    const promesa = analyzeRecording(grabacion());
+    WorkerFalso.ultimo!.contesta({ ok: true, chords: [] });
+    await promesa;
+
+    expect(WorkerFalso.ultimo!.mensajes[0]).not.toHaveProperty('conTono');
   });
 
   it('le llegan las muestras y la frecuencia de muestreo', async () => {

@@ -13,7 +13,6 @@
  */
 
 import { analyzeRecording } from '@audio/analyze-recording';
-import type { FalloAlLeer } from '@audio/leer-un-audio';
 import { PARA_UNA_MEZCLA } from '@audio/offline-chords';
 import type { Recording } from '@audio/recorder';
 import {
@@ -102,16 +101,6 @@ export function escribirLoOido(oido: LoOido, cancion: TonalidadYTempo): Capture 
   });
 }
 
-/** Lo que no se ha podido leer, dicho a quien subió el fichero. */
-export function porQueNoSeLee(fallo: FalloAlLeer): string {
-  switch (fallo) {
-    case 'vacio':
-      return 'Ese fichero está vacío: no hay sonido que leer.';
-    case 'pesado':
-      return 'Ese fichero pasa de 50 MB. Prueba con uno más corto o en MP3.';
-    case 'largo':
-      return 'Ese audio dura más de 5 minutos. Recórtalo a la parte que quieras seguir.';
-    case 'formato':
-      return 'No sé leer ese fichero. Prueba con un MP3, un WAV o un M4A.';
-  }
-}
+// Lo dice quien lee el fichero, que es de quien son los límites: también lo usa la
+// toma de componer, y un feature no importa de otro.
+export { porQueNoSeLee } from '@audio/leer-un-audio';

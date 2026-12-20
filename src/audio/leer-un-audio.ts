@@ -127,3 +127,17 @@ export async function leerUnAudio(
     segundos: decodificado.duration,
   };
 }
+
+/** Lo que no se ha podido leer, dicho a quien subió el fichero. */
+export function porQueNoSeLee(fallo: FalloAlLeer): string {
+  switch (fallo) {
+    case 'vacio':
+      return 'Ese fichero está vacío: no hay sonido que leer.';
+    case 'pesado':
+      return 'Ese fichero pasa de 50 MB. Prueba con uno más corto o en MP3.';
+    case 'largo':
+      return 'Ese audio dura más de 5 minutos. Recórtalo a la parte que quieras seguir.';
+    case 'formato':
+      return 'No sé leer ese fichero. Prueba con un MP3, un WAV o un M4A.';
+  }
+}

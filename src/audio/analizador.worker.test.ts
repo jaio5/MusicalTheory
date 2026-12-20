@@ -58,6 +58,23 @@ describe('el analizador de fuera del hilo', () => {
     expect(enviados).toEqual([{ ok: true, chords: acordes }]);
   });
 
+  /** Para leer un fichero como una toma hace falta también el tono (adr/0229). */
+  it('si se le pide el tono, contesta ademas cada analisis del motor', () => {
+    chordsOfRecording.mockReturnValue([]);
+    // Medio segundo de un La a 220 Hz: diez análisis, y con nota.
+    const samples = Float32Array.from(
+      { length: 4000 + 2048 },
+      (_, i) => 0.4 * Math.sin((2 * Math.PI * 220 * i) / 8000),
+    );
+
+    recibir!({ data: { samples, options: { sampleRate: 8000 }, conTono: true } });
+
+    const [respuesta] = enviados as { ok: boolean; fotogramas: { midi: number | null }[] }[];
+    expect(respuesta!.ok).toBe(true);
+    expect(respuesta!.fotogramas).toHaveLength(11);
+    expect(Math.round(respuesta!.fotogramas.at(-1)!.midi!)).toBe(57);
+  });
+
   it('le pasa las muestras y las opciones tal cual', () => {
     chordsOfRecording.mockReturnValue([]);
 

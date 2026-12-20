@@ -130,6 +130,13 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   (`state/oir-lo-apuntado.ts`): salen los ataques y los silencios. **Sin probar
   con un micro**, y sigue sin cuenta ni claqueta: el compás uno es el instante en
   que se pulsa «Apuntar lo que toco».
+- **Una grabación que ya tienes se escribe en la canción: hecho el 20 de diciembre
+  de 2026** ([adr/0229](./adr/0229-una-grabacion-se-escribe-en-la-cancion.md)).
+  «Subir una grabación», en `Tocando`: se lee en el navegador, sale sola si es
+  rasgueo o punteo y entra como una toma. **Falta sacar el tempo del audio**: hoy
+  se escribe al tempo que hay puesto, y si la grabación va a otro, el ritmo de lo
+  escrito no cuadra. Probado con cuatro tomas de GuitarSet como fichero, no con
+  una nota de voz de un teléfono ni con un MP3 de verdad.
 - **La toma se lee sola: hecho el 20 de diciembre de 2026**
   ([adr/0228](./adr/0228-la-toma-se-lee-sola.md)). No se elige rítmica o punteo:
   al parar sale de cuánto de lo que suena lleva nota en el motor de tono, se dice
