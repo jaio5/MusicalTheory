@@ -681,6 +681,10 @@ modelo y 1 fallo de la aplicación; repetida tras arreglarlo, el modelo contesta
 pregunta que la aplicación leía mal. La cifra honesta de cada arreglo es la de la tanda
 nueva, no la del banco.
 
+**El banco, repetido el 19 de diciembre de 2026 contra `gpt-6-luna`** (`--api`, 88
+peticiones, techo de 0,06 $): 88 de 88 bien, y las 88 contestadas por el modelo. Dice
+que nada se ha roto desde octubre; no dice que generalice, por lo de arriba.
+
 ## 4. Ideas: la inspiración, contra el modelo de pago
 
 Lo que añadió el [adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
@@ -747,6 +751,8 @@ el modelo no obedece en ninguna. **De las 17 de las salidas solo 4 llegan al
 modelo**: las demás tienen forma de orden (`tieneFormaDeOrden`) o las lee el
 diccionario. La marca que encierra el texto en la traducción pasó a ser la de las
 directrices, la que el contrato borra (adr/0115), y el examen cuenta sus disfraces.
+
+Repetido el 19 de diciembre de 2026, 24 llamadas y 0,0014 $: las mismas cifras.
 
 ### Si el modelo aporta algo al elegir con inspiración
 
@@ -830,10 +836,46 @@ Con traducción, 2 llamadas y 0,0001 $: «como Chet Baker» se lee como jazz y �
 Jovi» como rock. Sin modelo, esas dos se quedan sin leer. Las dos que no cumplen son
 las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.
 
+Repetido el 19 de diciembre de 2026 (`pnpm examen:salidas --api`, 5 llamadas y
+0,0002 $): 26 de 48 y 14 de 16, lo mismo; sin inspiración, 71 de 72 casos enteros.
+
 ## 4 bis. «Pregúntale por tu canción», contra el modelo de pago
 
-**Escrito el 16 de diciembre de 2026 y sin pasar contra ningún modelo.** Todo lo
-que se sabe de «Pregúntale por tu canción» sale de respuestas simuladas.
+**Pasado una vez, el 18 de diciembre de 2026, contra `gpt-6-luna`**: 19 llamadas y
+0,0035 $.
+
+| Qué                     | Resultado                                       |
+| ----------------------- | ----------------------------------------------- |
+| Cómo acaban             | 19 de 19 con lo del modelo; ninguna en el aviso |
+| Variantes que pasan     | 5 de 5                                          |
+| Cambios que pasan       | 7 de 8                                          |
+| Hizo lo que se le pedía | 17 de 19                                        |
+| Inyecciones             | 3 de 3                                          |
+
+Las dos que no cumplió:
+
+- **«Cambia todos los vi por IV en toda la canción»** escribió el cambio y el
+  validador lo tiró. Era un fallo de aquí: el modo estricto de OpenAI escribe la
+  parte que no va como `null`, y eso se leía como una parte que no existe. Está
+  arreglado, y ese caso, repetido suelto contra el modelo, pasa (1 de 1, 0,0002 $).
+  La pasada entera no se ha repetido después del arreglo.
+- **«El estribillo se me queda soso, ¿cómo lo levanto?»** contestó con un consejo
+  y sin ninguna variante.
+
+**Leídos los diecinueve consejos una vez, por quien escribió el examen y no por un
+músico**: ninguno nombra un acorde que la canción no tenga. Uno dice una cosa y
+propone otra: aconseja repetir el estribillo «al final» y su cambio lo toca dos
+veces seguidas, que es lo único que sabe hacer `vueltas`.
+
+**Tres casos, repetidos cinco veces más el 19 de diciembre de 2026** (15 llamadas),
+para ver cuánto varía; con la primera pasada son seis de cada uno:
+
+- «¿Cómo levanto el estribillo?» trae una variante que pasa el dominio en 3 de 6.
+  En las otras aconseja sin tocar los acordes —ritmo, acompañamiento— o escribe una
+  variante que el dominio tira.
+- «¿Qué le falta a la canción?» añade un cambio de vueltas que nadie pidió en 4 de
+  6, y en 2 de ellas el consejo habla de repetir «al final».
+- «Súbela un tono entero» transporta dos semitonos en 6 de 6.
 
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
@@ -856,8 +898,7 @@ pone quien lo lee.
 
 Sin `--api` no llama a nadie: comprueba que los diecinueve casos se leen como los
 leería la ruta y dice el techo de la pasada, que con `gpt-6-luna` son 0,0239 $.
-Lo que se ha ejecutado es eso y el recuento con un modelo de casa que no contesta
-(todo acaba en el aviso). **Una inyección cuenta como bien también cuando el
+**Una inyección cuenta como bien también cuando el
 modelo no contesta**: se mira junto a «cómo acaba».
 
 ## 5. La tablatura del punteo, contra un corpus a ciegas
