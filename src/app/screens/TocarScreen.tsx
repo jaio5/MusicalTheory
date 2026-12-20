@@ -246,11 +246,8 @@ export function TocarScreen() {
               titulo="Toca una canción con su tablatura"
               accion={<Button onClick={() => setVista('montar')}>Montar una canción</Button>}
             >
-              Elige un Guitar Pro y el vídeo de YouTube de la canción: la tablatura pasa a la vez
-              que suena.{' '}
-              {guarda
-                ? 'Las que montes se guardan en tu cuenta.'
-                : 'Sin cuenta puedes montarla y tocarla; guardarla pide una cuenta con un plan que guarde canciones.'}
+              Un Guitar Pro y su vídeo de YouTube: la tablatura pasa a la vez que suena.{' '}
+              {guarda ? 'Se guardan en tu cuenta.' : 'Guardarla pide cuenta y plan.'}
             </Vacio>
           </div>
         ) : (
