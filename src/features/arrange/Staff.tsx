@@ -4,7 +4,13 @@ import { cifraCorta, enPulsos } from '@core/cifras';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
-import { conElCapo, digitarLosBloques, notasDelPunteo, tabDelPunteo } from '@core/instrument';
+import {
+  conElCapo,
+  digitarLosBloques,
+  masGraveDe,
+  notasDelPunteo,
+  tabDelPunteo,
+} from '@core/instrument';
 import {
   clampOffset,
   figuraDe,
@@ -530,11 +536,16 @@ export const Staff = memo(function Staff({
    * modelo si queda por debajo. Más arriba no hay traste.
    */
   const techo = offsetMasAgudo(tonic);
+  // En las cuerdas de la canción: en Drop D la sexta al aire es un Re (adr/0256),
+  // y hasta ella se puede escribir (adr/0257).
+  const afinacion = useCuerdas();
+  const cuerdaGrave = masGraveDe(afinacion);
   const alturaDelEscalon = useCallback(
     // Sin bajar del Mi2 ni subir del Re6: fuera de ahí no hay guitarra, y el
     // pentagrama guarda aire hasta ahí y no más.
-    (step: number) => Math.min(techo, clampOffset(offsetOfStep(step, tonic, mode) - OCTAVA, tonic)),
-    [mode, techo, tonic],
+    (step: number) =>
+      Math.min(techo, clampOffset(offsetOfStep(step, tonic, mode) - OCTAVA, tonic, cuerdaGrave)),
+    [cuerdaGrave, mode, techo, tonic],
   );
 
   const escalonMasAlto = Math.max(
@@ -553,13 +564,12 @@ export const Staff = memo(function Staff({
    * cortada por la tab no se leería.
    */
   const escalonMasBajo = Math.min(
-    enElPapel({ id: 'suelo', offset: offsetMasGrave(tonic), start: 0, length: 1 }).step,
+    enElPapel({ id: 'suelo', offset: offsetMasGrave(tonic, cuerdaGrave), start: 0, length: 1 })
+      .step,
     ...notes.map((note) => enElPapel(note).step),
   );
   const fondo = Math.max(ALTO, yDeStep(escalonMasBajo) + CABEZA_RY + BAJO_LA_MAS_GRAVE);
 
-  // En las cuerdas de la canción: en Drop D la sexta al aire es un Re (adr/0256).
-  const afinacion = useCuerdas();
   /**
    * La tablatura, si se pide: dónde va cada nota en el mástil, con el capo. Se
    * calcula aquí y no en la tab porque la tab se pinta un trozo por sistema, y

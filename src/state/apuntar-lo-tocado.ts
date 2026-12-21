@@ -27,8 +27,11 @@ import {
   type PitchClass,
 } from '@core/music';
 
+import { masGraveDe } from '@core/instrument';
+
 import { useArrangementStore } from './arrangement-store';
 import { apuntarHecho } from './hechos-de-componer';
+import { cuerdasDe } from './nota-elegida';
 import { fotogramasDeLoApuntado } from './oir-lo-apuntado';
 
 /**
@@ -322,6 +325,8 @@ export function apuntarLoTocado({
       })
     : CAPTURA_VACIA;
 
+  // Hasta la sexta al aire de la guitarra de la canción: en Drop D, el Re2 (adr/0257).
+  const grave = masGraveDe(cuerdasDe(useArrangementStore.getState().arrangement));
   const punteo =
     papel !== 'punteo'
       ? PUNTEO_VACIO
@@ -331,12 +336,14 @@ export function apuntarLoTocado({
             bpm,
             startedAt: analisis.startedAt,
             endedAt: analisis.endedAt,
+            grave,
           })
         : captureMelody(sesion.capturedNotes, {
             tonic,
             bpm,
             startedAt: sesion.captureStartedAt,
             endedAt: sesion.captureEndedAt,
+            grave,
           });
 
   if (capture.steps.length === 0 && punteo.notes.length === 0) {

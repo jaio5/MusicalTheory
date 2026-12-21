@@ -394,6 +394,8 @@ describe('Hasta dónde baja el carril', () => {
 
   it('sin pasar del Mi2, que en Do son veinte semitonos', () => {
     expect(alturasDelCarril([nota(-18)], DO).grave).toBe(offsetMasGrave(DO));
+    // Con la sexta en Re, el carril baja hasta ella (adr/0257).
+    expect(alturasDelCarril([nota(-18)], DO, 38).grave).toBe(offsetMasGrave(DO) - 2);
   });
 
   it('y una nota ya por debajo, o por encima, lleva el borde hasta ella', () => {

@@ -18,6 +18,9 @@ describe('Alterar la nota con más y menos', () => {
 
   it('menos se para en el Mi2', () => {
     expect(alterada(suelo, '-', DO)).toBe(suelo);
+    // Con la sexta en Re se baja dos semitonos más, hasta ella (adr/0257).
+    expect(alterada(suelo, '-', DO, 38)).toBe(suelo - 1);
+    expect(alterada(suelo - 2, '-', DO, 38)).toBe(suelo - 2);
   });
 
   it('una nota que ya estaba por debajo no baja, y tampoco sube de golpe', () => {

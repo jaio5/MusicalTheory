@@ -1,6 +1,8 @@
 'use client';
 
 import { cifraCorta, enPulsos } from '@core/cifras';
+import { masGraveDe } from '@core/instrument';
+import { useCuerdas } from '@state/nota-elegida';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 
@@ -105,10 +107,12 @@ const MARGEN_GRAVE = 5;
 export function alturasDelCarril(
   notes: readonly LeadNote[],
   tonic: PitchClass,
+  /** La cuerda más grave al aire de la canción, si no va en la estándar (adr/0257). */
+  cuerdaGrave?: number,
 ): { agudo: number; grave: number } {
   const alturas = notes.map((note) => clampOffset(note.offset));
   const masGrave = Math.min(Infinity, ...alturas);
-  const conMargen = Math.max(offsetMasGrave(tonic), masGrave - MARGEN_GRAVE);
+  const conMargen = Math.max(offsetMasGrave(tonic, cuerdaGrave), masGrave - MARGEN_GRAVE);
   return {
     agudo: Math.max(OFFSET_AGUDO, ...alturas),
     grave: Math.min(OFFSET_GRAVE, conMargen, masGrave),
@@ -184,7 +188,8 @@ export const MelodyLane = memo(function MelodyLane({
    * un pentagrama. Con la escala puesta se quitan las de fuera y la rejilla
    * encoge a la mitad, que es lo que la hace caber sin desplazar.
    */
-  const { agudo, grave } = alturasDelCarril(notes, tonic);
+  const cuerdaGrave = masGraveDe(useCuerdas());
+  const { agudo, grave } = alturasDelCarril(notes, tonic, cuerdaGrave);
   const filas = useMemo(() => {
     const todas: number[] = [];
     for (let offset = agudo; offset >= grave; offset -= 1) {

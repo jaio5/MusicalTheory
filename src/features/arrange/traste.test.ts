@@ -27,8 +27,8 @@ describe('La altura de un traste', () => {
     // La sexta en Re: el Mi2 pasa del aire al traste 2, y las demás no se mueven.
     expect(offsetEnElTraste(6, 2, DO, 0, dropD)).toBe(offsetMasGrave(DO));
     expect(offsetEnElTraste(2, 1, DO, 0, dropD)).toBe(0);
-    // El Re al aire queda por debajo de lo que el punteo guarda hoy.
-    expect(offsetEnElTraste(6, 0, DO, 0, dropD)).toBeNull();
+    // Y el Re al aire es una nota: el suelo baja hasta la sexta de la afinación.
+    expect(offsetEnElTraste(6, 0, DO, 0, dropD)).toBe(-22);
   });
 
   it('una cuerda que no existe, un traste negativo o a medias no son nota', () => {

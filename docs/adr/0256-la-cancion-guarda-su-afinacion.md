@@ -33,7 +33,8 @@ qué traste se lee lo que suena.
 
 ## Consecuencias
 
-- **Lo más grave que se escribe y se capta sigue siendo el Mi2**
+- **Lo más grave que se escribe y se capta sigue siendo el Mi2 en esta decisión**
+  (lo baja el [adr/0257](./0257-el-suelo-del-punteo-baja-con-la-afinacion.md))
   (`MIDI_MAS_GRAVE_DEL_PUNTEO`): en Drop D la sexta al aire, un Re2, no se puede
   escribir desde la pantalla ni la recoge una toma. Lo que cambia hoy es dónde cae
   lo que ya cabe —el Mi2 pasa al traste 2 de la sexta— y las formas de los acordes.
