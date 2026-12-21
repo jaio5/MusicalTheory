@@ -235,10 +235,20 @@ export async function pedirAlNavegadorQueNoLoBorre(
  * grados, pulsos y notas, y no viajan a ningún sitio (regla 4 de CLAUDE.md).
  */
 export interface AlmacenDelLienzo {
-  guardar(arrangement: Arrangement): Promise<void>;
+  /**
+   * Guarda el lienzo y, con él, los pasos del deshacer, el último primero
+   * (adr/0243). Van en la misma ficha: lo que borra el lienzo de alguien se lleva
+   * también lo que había antes en él.
+   */
+  guardar(arrangement: Arrangement, atras?: readonly Arrangement[]): Promise<void>;
   /** Lo guardado, o nulo si no hay nada o no se entiende. */
   leer(): Promise<Arrangement | null>;
+  /** Los pasos del deshacer guardados con el lienzo. Vacío si no hay o no se entienden. */
+  leerElDeshacer(): Promise<Arrangement[]>;
 }
+
+/** Cuántos pasos del deshacer se leen como mucho: los que guarda el lienzo (`MAX_UNDO`). */
+export const MAX_PASOS_GUARDADOS = 20;
 
 /**
  * La versión de lo que se guarda.
@@ -252,10 +262,12 @@ export const VERSION_DEL_LIENZO = 1;
 interface LienzoGuardado {
   readonly version: typeof VERSION_DEL_LIENZO;
   readonly arrangement: Arrangement;
+  /** Los pasos del deshacer. Falta en lo guardado antes de que se guardaran. */
+  readonly atras?: readonly Arrangement[];
 }
 
-function envolver(arrangement: Arrangement): LienzoGuardado {
-  return { version: VERSION_DEL_LIENZO, arrangement };
+function envolver(arrangement: Arrangement, atras: readonly Arrangement[] = []): LienzoGuardado {
+  return { version: VERSION_DEL_LIENZO, arrangement, atras };
 }
 
 /**
@@ -275,6 +287,22 @@ function leerLienzoGuardado(raw: unknown): Arrangement | null {
     return null;
   }
   return leerMontaje(record['arrangement']);
+}
+
+/**
+ * Los pasos del deshacer de lo guardado, cada uno leído como un montaje: el que
+ * no se entiende se cae sin llevarse a los demás. Sin lienzo que valga no hay
+ * pasos: deshacer hacia una canción que no se pudo leer no es deshacer.
+ */
+function leerDeshacerGuardado(raw: unknown): Arrangement[] {
+  if (leerLienzoGuardado(raw) === null) {
+    return [];
+  }
+  const atras = (raw as Record<string, unknown>)['atras'];
+  return (Array.isArray(atras) ? atras : [])
+    .slice(0, MAX_PASOS_GUARDADOS)
+    .map((paso) => leerMontaje(paso))
+    .filter((paso): paso is Arrangement => paso !== null);
 }
 
 /**
@@ -341,14 +369,14 @@ export class IndexedDbLienzo implements AlmacenDelLienzo {
   /** Sin clave, el de sin cuenta: así lo crea quien solo quiere uno. */
   constructor(private readonly clave: string = CLAVE_SIN_CUENTA) {}
 
-  async guardar(arrangement: Arrangement): Promise<void> {
+  async guardar(arrangement: Arrangement, atras: readonly Arrangement[] = []): Promise<void> {
     const db = await openDatabase();
     try {
       await runRequest(
         db
           .transaction(LIENZO, 'readwrite')
           .objectStore(LIENZO)
-          .put(envolver(arrangement), this.clave),
+          .put(envolver(arrangement, atras), this.clave),
       );
     } finally {
       db.close();
@@ -356,12 +384,19 @@ export class IndexedDbLienzo implements AlmacenDelLienzo {
   }
 
   async leer(): Promise<Arrangement | null> {
+    return leerLienzoGuardado(await this.#ficha());
+  }
+
+  async leerElDeshacer(): Promise<Arrangement[]> {
+    return leerDeshacerGuardado(await this.#ficha());
+  }
+
+  async #ficha(): Promise<unknown> {
     const db = await openDatabase();
     try {
-      const raw = await runRequest<unknown>(
+      return await runRequest<unknown>(
         db.transaction(LIENZO, 'readonly').objectStore(LIENZO).get(this.clave),
       );
-      return leerLienzoGuardado(raw);
     } finally {
       db.close();
     }
@@ -372,14 +407,18 @@ export class IndexedDbLienzo implements AlmacenDelLienzo {
 export class MemoriaDelLienzo implements AlmacenDelLienzo {
   #guardado: unknown = undefined;
 
-  async guardar(arrangement: Arrangement): Promise<void> {
+  async guardar(arrangement: Arrangement, atras: readonly Arrangement[] = []): Promise<void> {
     // Por JSON y no la referencia, para que lo leído sea una copia como lo es
     // en IndexedDB y nadie pueda tocar lo guardado desde fuera.
-    this.#guardado = JSON.parse(JSON.stringify(envolver(arrangement)));
+    this.#guardado = JSON.parse(JSON.stringify(envolver(arrangement, atras)));
   }
 
   async leer(): Promise<Arrangement | null> {
     return leerLienzoGuardado(this.#guardado);
+  }
+
+  async leerElDeshacer(): Promise<Arrangement[]> {
+    return leerDeshacerGuardado(this.#guardado);
   }
 }
 

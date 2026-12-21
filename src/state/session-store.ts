@@ -507,6 +507,8 @@ export const useSessionStore = create<SessionState>()((set) => ({
         scaleId: preferences.scaleId,
         tuningId: preferences.tuningId,
         pinnedKey: preferences.pinnedKey,
+        bpm: preferences.bpm,
+        beatsPerBar: preferences.beatsPerBar,
       });
     },
     // El vivo se apaga al soltar las cuerdas; el último se queda. Así lo que
@@ -525,7 +527,13 @@ export const useSessionStore = create<SessionState>()((set) => ({
     trimPath: (index) => set((state) => ({ path: state.path.slice(0, index + 1) })),
     clearPath: () => set({ path: [] }),
     setCurrentDegree: (currentDegree) => set({ currentDegree }),
-    setTempo: (bpm, beatsPerBar) => set({ bpm: clampBpm(bpm), beatsPerBar }),
+    setTempo: (bpm, beatsPerBar) =>
+      set((state) => {
+        const tempo = { bpm: clampBpm(bpm), beatsPerBar };
+        // Con la canción, que vuelve al recargar: sin él volvía a otro tempo (adr/0243).
+        remember(state, tempo);
+        return tempo;
+      }),
     /**
      * **Con `conElQueSuena`, el acorde que ya suena entra como el primero**, y
      * entra en el compás uno —`at`—, nunca antes.
