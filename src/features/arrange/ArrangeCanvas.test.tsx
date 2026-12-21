@@ -651,19 +651,35 @@ describe('escribir un acorde', () => {
   });
 
   /**
-   * Lo que sigue sin caber son las sextas y las novenas: no son ni tríada, ni
-   * séptima, ni ninguna de las formas simples. Se dicen, y sin concordancia de
-   * número: salen siempre en pareja.
+   * Lo que sigue sin caber son las novenas con su séptima —un `Cm9` son cinco
+   * notas—: no son ni tríada, ni séptima, ni ninguna de las formas que un bloque
+   * guarda. Se dicen. La sexta sí cabe desde adr/0238, y en Do mayor un `Cm6`
+   * entra por su fundamental, como el `Cm`.
    */
-  it('lo que no es ni triada ni septima se dice, con el resto puesto', async () => {
+  it('lo que no es ni triada ni septima ni sexta se dice, con el resto puesto', async () => {
     conTonalidad();
     render(<ArrangeCanvas />);
 
     await userEvent.type(screen.getByLabelText('Escribe un acorde'), 'Cm');
 
     expect(screen.getByRole('button', { name: 'Cm' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Cm6' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cm6' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Cm9' })).toBeDisabled();
     expect(screen.getByText(/Sin grado en C mayor/)).toBeInTheDocument();
+  });
+
+  /**
+   * La sexta y la novena añadida se eligen donde se elige la séptima: se teclea
+   * el cifrado y el bloque lo guarda con su especie, no como la tríada (adr/0238).
+   */
+  it.each(['C6', 'Cadd9', 'Dm6'])('un %s se escribe y queda con su cifrado', async (escrito) => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+
+    await userEvent.type(screen.getByLabelText('Escribe un acorde'), escrito);
+    await userEvent.click(screen.getByRole('button', { name: escrito }));
+
+    expect(acordesDe('Estrofa')).toEqual([escrito]);
   });
 
   /**

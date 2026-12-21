@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  esSeventhQuality,
-  notasDeEspecieSimple,
-  seventhNotes,
-  type EspecieDeBloque,
-} from '../chords';
+import { esSeventhQuality, notasDeEspecie, type EspecieDeBloque } from '../chords';
 import { roleOfDegreeSymbol } from '../harmonic-function';
 import type { KeyMode } from '../keys';
 import { degreesFor, resolveDegree, saltosDeSalidas, type DegreeSymbol } from '../progressions';
@@ -2316,11 +2311,7 @@ describe('lo que dice cada salida es verdad', () => {
     if (especie === null || especie === undefined) {
       return new Set(acorde.notes);
     }
-    return new Set(
-      esSeventhQuality(especie)
-        ? seventhNotes(acorde.root, especie)
-        : notasDeEspecieSimple(acorde.root, especie),
-    );
+    return new Set(notasDeEspecie(acorde.root, especie));
   };
 
   /** Lo que no se sostiene de una salida, dicho; vacío si todo es verdad. */

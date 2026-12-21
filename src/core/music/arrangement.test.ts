@@ -1185,6 +1185,25 @@ describe('un bloque sin tercera', () => {
     expect(blockChord(3, 'major', bloque).symbol).toBe('Eb5');
   });
 
+  /**
+   * La sexta y la novena añadida, igual: la especie dice lo que es sobre la
+   * fundamental del grado, y el cifrado y las notas salen de ella (adr/0238).
+   */
+  it('un bloque con sexta o con novena añadida se cifra y suena con sus notas', () => {
+    const acorde = (grado: DegreeSymbol, especie: 'sexta' | 'sextaMenor' | 'add9', tonica = 0) =>
+      blockChord(tonica as PitchClass, 'major', writtenBlock('a', grado, 4, especie));
+
+    expect(acorde('I', 'sexta')).toMatchObject({ symbol: 'C6', notes: [0, 4, 7, 9] });
+    expect(acorde('I', 'add9')).toMatchObject({ symbol: 'Cadd9', notes: [0, 2, 4, 7] });
+    expect(acorde('ii', 'sextaMenor')).toMatchObject({ symbol: 'Dm6', notes: [2, 5, 9, 11] });
+    // La fundamental se escribe como en la tríada del grado: Bb y no A#.
+    expect(acorde('bVII', 'sexta').symbol).toBe('Bb6');
+    // Y se traduce con la tonalidad, como cualquier grado.
+    expect(acorde('I', 'sexta', 2).symbol).toBe('D6');
+    // La especie manda sobre la tríada del grado: un I con sexta menor es un Cm6.
+    expect(acorde('I', 'sextaMenor')).toMatchObject({ symbol: 'Cm6', notes: [0, 3, 7, 9] });
+  });
+
   // Un grado menor tocado sin tercera es la misma quinta: eso es lo que pasa al
   // tocarlo, y por eso el cifrado no lleva la «m».
   it('el grado menor sin tercera se cifra igual, que es lo que suena', () => {
@@ -1219,6 +1238,9 @@ describe('la grafia de un bloque con especie', () => {
     'dim',
     'aug',
     'menor',
+    'sexta',
+    'sextaMenor',
+    'add9',
   ];
   /** La letra y la alteración del principio de un cifrado. */
   const fundamental = (simbolo: string) => /^[A-G][#b]?/.exec(simbolo)?.[0];
@@ -1249,7 +1271,7 @@ describe('la grafia de un bloque con especie', () => {
       }
     }
     // Que el bucle haya mirado algo: los grados de los dos modos por doce
-    // tónicas por trece especies.
+    // tónicas por dieciséis especies.
     expect(comparados).toBe(
       12 * ESPECIES.length * (degreesFor('major').length + degreesFor('minor').length),
     );

@@ -68,11 +68,13 @@ export function ChordEntry({
     /**
      * Uno por grado, y no uno por especie.
      *
-     * Al escribir «G» el buscador ofrece G, G7, Gmaj7 y G6, y las cuatro entran
-     * como el mismo grado: salían **cuatro botones que ponían «G»**, con la misma
-     * pinta y el mismo efecto. Se queda el primero de cada grado, que por el
-     * orden del catálogo es el más usado. Los que no caben se agrupan por su
-     * cifrado, que es lo único que los distingue.
+     * Al escribir «G» el buscador ofrece G, G7, Gmaj7 y G9, y antes de que el
+     * bloque supiera guardar su especie las cuatro entraban como el mismo grado:
+     * salían **cuatro botones que ponían «G»**, con la misma pinta y el mismo
+     * efecto. Se queda el primero de cada grado **y especie**, que por el orden
+     * del catálogo es el más usado: hoy solo se juntan los que el bloque no
+     * distingue, como G y G9. Los que no caben se agrupan por su cifrado, que es
+     * lo único que los distingue.
      */
     const vistos = new Set<string>();
 

@@ -55,6 +55,13 @@ const FAMILIA_DE_ESPECIE: Readonly<Record<EspecieDeBloque, ChordFamily>> = {
   dim: 'diminished',
   aug: 'altered',
   menor: 'borrowed',
+  // La sexta es una cuatríada de reposo, la otra manera de tocar la tónica de un
+  // jazz o de una bossa: como «nota añadida» pesaría 0,4 en jazz y el `Iadd6` que pide
+  // una bossa restaría en su propio estilo (adr/0238). La novena añadida sí es el
+  // color sobre la tríada que dice `STYLES`.
+  sexta: 'seventh',
+  sextaMenor: 'seventh',
+  add9: 'added',
   major7: 'seventh',
   dominant7: 'seventh',
   minor7: 'seventh',

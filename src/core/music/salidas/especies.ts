@@ -74,6 +74,8 @@ const SEPTIMAS_DEL_BLUES: Readonly<Record<KeyMode, Readonly<Record<string, Seven
  * 3. **La del mismo grado en tu canción**: si tocas el V7, el V nuevo es V7; si
  *    tocas la i sin séptima, la i nueva también. Antes lo nuevo no miraba esto y un
  *    bolero que tocaba V7 recibía un V pelado.
+ *    **Salvo la tónica de una bossa**, que va antes: si tu I suena en tríada o no
+ *    lo tocas, el I nuevo es `Iadd6` (`conSextaDeBossa`).
  * 4. **La del estilo y la de tu idioma**: en un blues, todo con séptima —las de la
  *    casa del blues, y las de la escala para lo demás—, **y lo mismo si tu tónica o
  *    tu subdominante ya suenan con séptima de dominante** (`Idioma.dominantes`): un
@@ -91,6 +93,9 @@ export function especieNueva(
   const delMovimiento = move === null ? null : especieDelMovimiento(move, degree);
   if (delMovimiento !== null || degree.includes('/')) {
     return delMovimiento ?? 'dominant7';
+  }
+  if (conSextaDeBossa(id, degree)) {
+    return 'sexta';
   }
   if (id.especieDelGrado.has(degree)) {
     return id.especieDelGrado.get(degree)!;
@@ -114,6 +119,31 @@ export function especieNueva(
   return id.lenguaje === 'septimas' || (sustituyeALaTonica && (deDominantes(id) || id.dominantes))
     ? sinSensible(id, degree, SEPTIMAS[id.mode][degree]!)
     : null;
+}
+
+/**
+ * Si la tónica que entra es **el `Iadd6` de una bossa** (adr/0238).
+ *
+ * Solo cuando se pide (`Idioma.sextaEnLaTonica`), y con tres límites:
+ *
+ * - **En mayor.** La sexta del `im6` es la sexta mayor, que no es de la escala
+ *   menor natural y choca con el iv y el VI que la canción ya toca; el motor no la
+ *   mete por su cuenta. Escrita a mano, o en un arranque, sí vale.
+ * - **Si tu tónica no suena ya con otra especie.** Un `Imaj7` tuyo sigue siendo
+ *   `Imaj7`, que también es bossa, y un `I7` de funk no se toca: la sexta entra
+ *   donde había una tríada o no había tónica.
+ * - **Solo la tónica.** El resto de lo nuevo sale como en un jazz.
+ *
+ * Va delante de «la del mismo grado en tu canción» porque una tónica en tríada es
+ * justo el caso: heredándola, una canción de tríadas no podía sonar a bossa nunca.
+ */
+function conSextaDeBossa(id: Idioma, degree: DegreeSymbol): boolean {
+  return (
+    id.sextaEnLaTonica &&
+    id.mode === 'major' &&
+    degree === id.tonica &&
+    (id.especieDelGrado.get(degree) ?? null) === null
+  );
 }
 
 /**

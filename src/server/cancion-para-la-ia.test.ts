@@ -193,7 +193,7 @@ describe('leerCancionParaLaIa', () => {
     ['un acorde que no es objeto', (c) => (c.partes[0].acordes[0] = 'I')],
     ['un grado de menor en mayor', (c) => (c.partes[0].acordes[0].grado = 'bVI7')],
     ['un grado escrito con letras', (c) => (c.partes[0].acordes[0].grado = 'C')],
-    ['una especie inventada', (c) => (c.partes[0].acordes[0].especie = 'add9')],
+    ['una especie inventada', (c) => (c.partes[0].acordes[0].especie = 'novena')],
     ['diecisiete pulsos', (c) => (c.partes[0].acordes[0].pulsos = 17)],
     ['medio pulso de acorde', (c) => (c.partes[0].acordes[0].pulsos = 0.5)],
     ['margen de dos', (c) => (c.partes[0].acordes[1].margen = 2)],

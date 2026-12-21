@@ -21,7 +21,7 @@ import {
 } from './capture';
 import { blockChord, DUDOSO, writtenBlock } from './arrangement';
 import { CHORD_SHAPES } from './chord-symbols';
-import { esSeventhQuality } from './chords';
+import { esEspecieAnadida, esSeventhQuality } from './chords';
 import { PARECIDO_MINIMO } from './chord-matching';
 import { normalizePitchClass, pitchClassFromName, type PitchClass } from './notes';
 
@@ -490,14 +490,17 @@ describe('un acorde, como bloque', () => {
  * `seventhNotes` caía a la tríada mayor en las especies que el catálogo del
  * buscador no tiene, y `seventhInside` acababa diciendo `minorMajor7` de
  * cualquier cuatro notas con la tríada mayor dentro: un `C6` o un `Cadd9` se
- * escribían **CmMaj7**, y sonaban como un `C`. Ahora un `C6` entra como su grado
- * a secas —el bloque no sabe guardar la sexta, y el buscador enseña `C` antes de
- * pulsar—, y cada cuatríada de verdad, con su especie.
+ * escribían **CmMaj7**, y sonaban como un `C`. Ahora cada uno entra con la
+ * especie que es: la sexta y la novena añadida también se guardan (adr/0238), y
+ * lo que no —un `C9`, cinco notas— entra como su grado a secas.
  */
 describe('un acorde como bloque, con su nombre o su especie', () => {
   const casos: ReadonlyArray<[string, number[], ReturnType<typeof comoBloque>, string]> = [
-    ['C6', [0, 4, 7, 9], { degree: 'I' }, 'C'],
-    ['Cadd9', [0, 2, 4, 7], { degree: 'I' }, 'C'],
+    ['C6', [0, 4, 7, 9], { degree: 'I', especie: 'sexta' }, 'C6'],
+    ['Cadd9', [0, 2, 4, 7], { degree: 'I', especie: 'add9' }, 'Cadd9'],
+    // En Do mayor no hay un menor sobre el I: entra por la fundamental, como el `Cm`.
+    ['Cm6', [0, 3, 7, 9], { degree: 'I', especie: 'sextaMenor' }, 'Cm6'],
+    ['C9', [0, 2, 4, 7, 10], { degree: 'I' }, 'C'],
     ['Csus2', [0, 2, 7], { degree: 'I', especie: 'sus2' }, 'Csus2'],
     ['Csus4', [0, 5, 7], { degree: 'I', especie: 'sus4' }, 'Csus4'],
     ['C5', [0, 7], { degree: 'I', especie: 'quinta' }, 'C5'],
@@ -520,10 +523,11 @@ describe('un acorde como bloque, con su nombre o su especie', () => {
 
   /**
    * Y lo que el fallo rompía, en todo el catálogo. **Un bloque no inventa
-   * notas**: puede quedarse corto —un `C6` pierde la sexta, un `C7b9` la
-   * novena—, pero lo que suena es parte de lo que se escribió. Y **una séptima
-   * guardada suena entera**: el `C6` que se guardaba como `CmMaj7` sonaba un `C`,
-   * así que el cifrado decía una cosa y el altavoz otra.
+   * notas**: puede quedarse corto —un `C9` pierde la novena y la séptima, un
+   * `C7b9` la novena—, pero lo que suena es parte de lo que se escribió. Y **una
+   * séptima guardada suena entera, y una sexta o una novena añadida también**: el
+   * `C6` que se guardaba como `CmMaj7` sonaba un `C`, así que el cifrado decía una
+   * cosa y el altavoz otra.
    */
   it('en las 24 tonalidades, el bloque suena lo que se escribio o una parte', () => {
     let puestos = 0;
@@ -545,7 +549,10 @@ describe('un acorde como bloque, con su nombre o su especie', () => {
             for (const nota of suena) {
               expect(notas, donde).toContain(nota);
             }
-            if (puesto.especie !== undefined && esSeventhQuality(puesto.especie)) {
+            if (
+              puesto.especie !== undefined &&
+              (esSeventhQuality(puesto.especie) || esEspecieAnadida(puesto.especie))
+            ) {
               expect(new Set(suena), donde).toEqual(new Set(notas));
             }
             puestos += 1;

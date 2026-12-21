@@ -84,6 +84,28 @@ describe('arranquesDeUnaIdea', () => {
     }
   });
 
+  /**
+   * Los de la bossa descansan en la sexta (adr/0238): los tres la llevan en la
+   * tónica, mayor o menor, y se escriben con su cifrado de cancionero.
+   */
+  it('los de la bossa llevan la tonica con sexta', () => {
+    const cifrados = arranquesDeUnaIdea('bossa').map((arranque) =>
+      arranque.pasos.map(
+        (paso) =>
+          blockChord(
+            arranque.tonic,
+            arranque.mode,
+            writtenBlock('', paso.degree, paso.beats, paso.especie),
+          ).symbol,
+      ),
+    );
+    expect(cifrados).toEqual([
+      ['Dmaj7', 'D6', 'Em7', 'A7'],
+      ['Am7', 'Bm7b5', 'E7', 'Am6'],
+      ['G6', 'E7', 'Am7', 'D7'],
+    ]);
+  });
+
   it('cada uno llena compases enteros y lleva un tempo que se puede tocar', () => {
     for (const { arranque } of todos) {
       const pulsos = arranque.pasos.reduce((total, paso) => total + paso.beats, 0);

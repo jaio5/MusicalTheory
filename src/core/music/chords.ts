@@ -287,14 +287,108 @@ const ESPECIE_SIMPLE: Readonly<Record<EspecieSimple, { semitonos: number[]; sufi
 };
 
 /**
+ * La tríada **con una nota añadida que no es la séptima**: la sexta y la novena.
+ *
+ * Son el color de la bossa y del pop —`C6`, `Am6`, `Cadd9`— y hasta
+ * [adr/0238](../../../docs/adr/0238-un-bloque-puede-llevar-sexta-o-novena-anadida.md)
+ * un bloque no sabía guardarlas: entraban como su tríada. Como las simples, **la
+ * especie dice entera lo que es** sobre la fundamental del grado —`sexta` trae su
+ * tríada mayor y `sextaMenor` la menor—, así que no hace falta una por cada
+ * calidad de tríada ni mirar el modo para saber qué suena.
+ *
+ * Los nombres van en español, como las simples; el cifrado y las notas son los
+ * de `CHORD_SHAPES` (`6`, `m6`, `add9`), y que digan lo mismo lo vigila un test.
+ *
+ * **En grados se dice `Iadd6`, no «I6»**: en el cifrado del conservatorio el seis
+ * detrás de un romano es la primera inversión (`docs/DOMAIN-MUSIC.md`). El `C6`
+ * del cifrado americano no tiene esa duda, y es lo que se ve en pantalla.
+ */
+export type EspecieAnadida = 'sexta' | 'sextaMenor' | 'add9';
+
+const ESPECIE_ANADIDA: Readonly<Record<EspecieAnadida, { semitonos: number[]; sufijo: string }>> = {
+  sexta: { semitonos: [0, 4, 7, 9], sufijo: '6' },
+  sextaMenor: { semitonos: [0, 3, 7, 9], sufijo: 'm6' },
+  add9: { semitonos: [0, 2, 4, 7], sufijo: 'add9' },
+};
+
+/**
  * Lo que un bloque puede llevar encima de su grado.
  *
- * Una de las siete séptimas, o una de las seis simples. Una sola especie y no un
- * campo por familia: al guardar la canción viajan en una lista paralela a los
- * grados, y dos listas que hay que mantener alineadas son dos maneras de
- * desalinearlas.
+ * Una de las siete séptimas, una de las seis simples o una de las tres con nota
+ * añadida. Una sola especie y no un campo por familia: al guardar la canción
+ * viajan en una lista paralela a los grados, y dos listas que hay que mantener
+ * alineadas son dos maneras de desalinearlas.
  */
-export type EspecieDeBloque = SeventhQuality | EspecieSimple;
+export type EspecieDeBloque = SeventhQuality | EspecieSimple | EspecieAnadida;
+
+export function esEspecieAnadida(value: unknown): value is EspecieAnadida {
+  return typeof value === 'string' && Object.hasOwn(ESPECIE_ANADIDA, value);
+}
+
+/**
+ * Cuál de las especies con nota añadida son estas notas, si son alguna.
+ *
+ * **Exactas y sobre esta fundamental**: un `C6` y un `Am7` son las mismas cuatro
+ * notas, y lo que los separa es desde dónde se cuentan. Quien pregunta ya ha
+ * mirado antes si es una séptima (`comoBloque`), así que un `Am7` no llega aquí
+ * como «el `C6` de otra fundamental».
+ */
+export function especieAnadidaDe(
+  root: PitchClass,
+  notes: readonly PitchClass[],
+): EspecieAnadida | null {
+  const suyas = new Set(notes);
+  const encontrada = (
+    Object.entries(ESPECIE_ANADIDA) as [EspecieAnadida, { semitonos: number[] }][]
+  ).find(
+    ([, forma]) =>
+      suyas.size === forma.semitonos.length &&
+      forma.semitonos.every((paso) => suyas.has(normalizePitchClass(root + paso))),
+  );
+  return encontrada?.[0] ?? null;
+}
+
+/**
+ * Si una especie es **una cuatríada de las que hablan en jazz**: una séptima, o
+ * la tríada con su sexta.
+ *
+ * El `Iadd6` y el `im6` son el reposo de una canción de cuatríadas, lo mismo que el
+ * `Imaj7` y el `im7`: quien toca `C6 Dm7 G7` habla en séptimas, y lo nuevo tiene
+ * que hablar igual (`Idioma.lenguaje`). El `add9` no: es una tríada con un
+ * color, el del pop, y no dice que la canción vaya en cuatríadas.
+ */
+export function esCuatriada(value: unknown): boolean {
+  return esSeventhQuality(value) || value === 'sexta' || value === 'sextaMenor';
+}
+
+/** La forma de una especie que no es una séptima: sus semitonos y su sufijo. */
+function formaDe(especie: EspecieSimple | EspecieAnadida) {
+  return esEspecieAnadida(especie) ? ESPECIE_ANADIDA[especie] : ESPECIE_SIMPLE[especie];
+}
+
+/**
+ * Las notas de **cualquier** especie de bloque sobre su fundamental.
+ *
+ * Un solo sitio para las tres familias: quien hace sonar un bloque, quien lo
+ * juzga y quien mira qué notas trae preguntaban cada uno «¿simple o séptima?», y
+ * con una tercera familia eran tres sitios donde olvidarla.
+ */
+export function notasDeEspecie(root: PitchClass, especie: EspecieDeBloque): PitchClass[] {
+  return esSeventhQuality(especie)
+    ? seventhNotes(root, especie)
+    : formaDe(especie).semitonos.map((paso) => normalizePitchClass(root + paso));
+}
+
+/** Cómo se escribe cualquier especie de bloque: la fundamental y su sufijo. */
+export function simboloDeEspecie(
+  root: PitchClass,
+  especie: EspecieDeBloque,
+  accidental: Accidental,
+): string {
+  return esSeventhQuality(especie)
+    ? seventhSymbol(root, especie, accidental)
+    : `${noteName(root, accidental)}${formaDe(especie).sufijo}`;
+}
 
 /** Las notas de una especie simple sobre su fundamental. */
 export function notasDeEspecieSimple(root: PitchClass, especie: EspecieSimple): PitchClass[] {
@@ -375,7 +469,7 @@ export function esQuinta(root: PitchClass, notes: readonly PitchClass[]): boolea
 
 /** Si un valor cualquiera es una especie que un bloque sabe guardar. */
 export function esEspecieDeBloque(value: unknown): value is EspecieDeBloque {
-  return esEspecieSimple(value) || esSeventhQuality(value);
+  return esEspecieSimple(value) || esSeventhQuality(value) || esEspecieAnadida(value);
 }
 
 export function esSeventhQuality(value: unknown): value is SeventhQuality {

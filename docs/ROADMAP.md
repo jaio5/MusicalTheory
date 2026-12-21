@@ -279,8 +279,11 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   - **Modular**, que es ese sexto camino: sin él, `que-suba` es la dominante de la
     dominante o un color de tensión, no un cambio de tonalidad, y el `flamenco` en
     mayor no se cumple nunca; la pantalla lo dice con el aviso.
-  - **Las especies 6 y add9**: hasta que existan, la `bossa` es un jazz con maj7 en
-    la tónica y un ii–V.
+  - **La novena sobre la sexta o la séptima** (`6/9`, `maj9`): un bloque guarda la
+    sexta y la novena añadida
+    ([adr/0238](./adr/0238-un-bloque-puede-llevar-sexta-o-novena-anadida.md)), no
+    las dos a la vez. Y en una bossa en menor el motor no escribe el `im6` por su
+    cuenta.
   - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
     sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.
   - **Lo que el dominio no sabe construir**: con inspiración, 2 de 16 peticiones
