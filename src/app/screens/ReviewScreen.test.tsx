@@ -35,7 +35,7 @@ vi.mock('@state/avisos-sonoros', () => ({
  * pide tonalidad** (adr/0109): va en la de partida.
  *
  * Sin plan, lo que se prueba con más cuidado es el candado, y **que diga la
- * verdad**: sin plan lo fallado no se apunta, y la práctica del día es gratis.
+ * verdad**: sin plan lo fallado se apunta y espera, y la práctica del día es gratis.
  */
 
 const CON_PLAN: Account = {
@@ -140,11 +140,11 @@ describe('lo que ya no se puede preguntar', () => {
 });
 
 describe('sin plan', () => {
-  it('se dice que va con plan, y que sin el lo fallado no se apunta', () => {
+  it('se dice que va con plan, y que sin el lo fallado se apunta y espera', () => {
     pintar();
 
     expect(screen.getByRole('heading', { name: /va con plan/ })).toBeInTheDocument();
-    expect(screen.getByText(/la pregunta no se apunta/)).toBeInTheDocument();
+    expect(screen.getByText(/se apunta en este navegador y te espera aquí/)).toBeInTheDocument();
   });
 
   // La salida gratis: quien llega al candado buscando repasar tiene dónde

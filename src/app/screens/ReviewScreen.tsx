@@ -221,9 +221,9 @@ export function ReviewScreen() {
 /**
  * Sin plan: lo que cuesta, la salida gratis y cómo funciona.
  *
- * **Y dice la verdad.** Sin plan la unidad no apunta lo fallado (`UnitScreen`, y
- * lo fijan sus pruebas); lo que sí puede haber es una cola de antes —de cuando
- * hubo plan, o traída de la cuenta—, y esa se cuenta. **La práctica del día es
+ * **Y dice la verdad.** Sin plan la unidad también apunta lo fallado
+ * (`UnitScreen`), en este navegador, y aquí se cuenta lo que espera: lo que se
+ * cobra es que vuelva espaciado, no que se recuerde. **La práctica del día es
  * gratis** con lo hecho (adr/0162), y se ofrece aquí: quien llega al candado
  * buscando repasar tiene dónde hacerlo hoy.
  */
@@ -241,15 +241,15 @@ function SinPlan({ progress, day }: { readonly progress: Progress; readonly day:
         <div className="flex flex-col items-start gap-3">
           <p className="text-text">
             {needsPlanMessage(cheapestPlanWith('repaso'), 'El repaso de lo que fallaste')} Sin plan,
-            fallar se explica igual, pero la pregunta no se apunta.
+            lo que fallas se apunta en este navegador y te espera aquí.
           </p>
           {esperando > 0 && (
             <p className="text-text">
-              Aun así,{' '}
+              Ya{' '}
               <span className="text-brass-bright tabular-nums">
                 {esperando === 1 ? 'hay 1 pregunta' : `hay ${esperando} preguntas`}
               </span>{' '}
-              esperando en tu cola de antes.
+              esperando hoy.
             </p>
           )}
           <PlansLink label="Ver los planes" />

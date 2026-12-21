@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
-import { can, cheapestPlanWith, nextAllowedUnit, unitAccess } from '@core/billing';
+import { cheapestPlanWith, nextAllowedUnit, unitAccess } from '@core/billing';
 import {
   empezarLeccion,
   escribeEnTonalidad,
@@ -303,7 +303,6 @@ function UnidadPorLecciones({
   const avisos = useAvisosSonoros();
   const notacion = useNotacion();
   const tonalidad = useSessionStore(selectTonalidadParaAprender);
-  const repasa = can(account.plan, 'repaso');
   const sitio = useSitioGuardado(unit.id);
   const hechas = leccionesHechas(progress, unit.id);
   /** La última que se puede abrir: la que toca, o la tercera con la unidad hecha. */
@@ -406,12 +405,9 @@ function UnidadPorLecciones({
         tonalidad={tonalidad}
         notacion={notacion}
         tapado={tapado}
-        onFallo={(unitId, index) => {
-          // Sin plan no hay cola de repaso: lo fallado vuelve al final y ya.
-          if (repasa) {
-            miss(unitId, index);
-          }
-        }}
+        // Se apunta con plan y sin él: sin plan queda en este navegador, esperando
+        // en el repaso, que es lo que se cobra (decidido el 21 de diciembre de 2026).
+        onFallo={miss}
         onTerminada={terminada}
         titulo={unit.title}
         encabezado={
