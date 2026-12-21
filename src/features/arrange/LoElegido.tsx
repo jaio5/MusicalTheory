@@ -19,9 +19,11 @@ import {
   blockChord,
   capoDe,
   conOctava,
+  enSuTono,
   findBlock,
   findNote,
   midiOf,
+  tonicaDe,
   writeNote,
   type Block,
   type DegreeSymbol,
@@ -77,7 +79,7 @@ export interface LoElegidoProps {
 }
 
 export function LoElegido({
-  tonic,
+  tonic: deLaCancion,
   mode,
   beatsPerBar,
   selectedNoteId,
@@ -102,6 +104,8 @@ export function LoElegido({
 
   if (acorde !== null) {
     const { block, part, index } = acorde;
+    // El acorde se nombra en el tono de su parte, que puede subir (adr/0253).
+    const tonic = tonicaDe(deLaCancion, part);
     // Con `blockChord`: el panel enseñaba «Am» teniendo un «Am7» elegido,
     // porque resolvía solo el grado y la séptima se quedaba por el camino.
     const nombre = blockChord(tonic, mode, block).symbol;
@@ -245,7 +249,11 @@ export function LoElegido({
   }
 
   if (nota !== null) {
-    const escrita = writeNote(nota.note, tonic, mode);
+    // La nota, leída en el tono de su parte; lo que se escribe vuelve a guardarse
+    // sin la octava que eso le ponga (adr/0253).
+    const { part: enSuParte, tonic, octava } = enSuTono(nota.part, deLaCancion);
+    const leida = { ...nota.note, offset: nota.note.offset + octava };
+    const escrita = writeNote(leida, tonic, mode);
     const nombre = conOctava(`${escrita.letter}${escrita.accidental}`, escrita.octave, numeracion);
     return (
       <section aria-label="Lo elegido" className="superficie mb-4 flex flex-col gap-3 p-3">
@@ -264,8 +272,8 @@ export function LoElegido({
         />
         {conTab && (
           <LaCuerda
-            note={nota.note}
-            part={nota.part}
+            note={leida}
+            part={enSuParte}
             nombre={nombre}
             tonic={tonic}
             capo={capoDe(arrangement)}
@@ -274,7 +282,7 @@ export function LoElegido({
               // Un solo paso del deshacer: la altura y la cuerda cambian juntas,
               // y deshacer a medias dejaba la nota en otro sitio del mástil.
               acciones.beginGesture();
-              acciones.moveNote(nota.note.id, nota.note.start, offset);
+              acciones.moveNote(nota.note.id, nota.note.start, offset - octava);
               acciones.setNoteString(nota.note.id, cuerda);
               acciones.endGesture();
             }}

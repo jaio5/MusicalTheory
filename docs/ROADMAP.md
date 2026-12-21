@@ -275,11 +275,11 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
   - **Modular**, que es ese sexto camino: sin él, `que-suba` es la dominante de la
-    dominante o un color de tensión, no un cambio de tonalidad. El modelo ya deja
-    que una parte suene medio tono o un tono arriba
-    ([adr/0252](./adr/0252-una-parte-puede-sonar-mas-arriba.md)); faltan el mando,
-    que pentagrama, tablatura y exportación lean el tono de la parte, y que Ideas
-    lo proponga. El `flamenco` en
+    dominante o un color de tensión, no un cambio de tonalidad. Una parte ya puede
+    sonar medio tono o un tono arriba y se pone en su fila
+    ([adr/0252](./adr/0252-una-parte-puede-sonar-mas-arriba.md),
+    [adr/0253](./adr/0253-la-parte-se-lee-en-su-tono.md)); falta que Ideas lo
+    proponga y que la IA lo lea. El `flamenco` en
     mayor ya se cumple sin modular, al continuar: baja la andaluza de la relativa
     menor ([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md));
     al retocar no, y la pantalla lo dice con el aviso.

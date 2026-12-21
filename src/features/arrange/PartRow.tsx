@@ -6,7 +6,12 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import {
   MAX_BARS,
   ROLES,
+  SUBIDAS,
   drawnBars,
+  enSuTono,
+  keyName,
+  subeDe,
+  tonicaDe,
   isDoubtful,
   partLength,
   blockChord,
@@ -81,6 +86,7 @@ export function conPentagrama(punteo: Punteo): boolean {
 
 export interface PartRowProps {
   readonly part: Part;
+  /** La tónica **de la canción**: la fila saca la suya si la parte sube (adr/0253). */
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
   readonly beatsPerBar: number;
@@ -124,6 +130,7 @@ export interface PartRowProps {
   readonly onPlay: (partId: string) => void;
   readonly onRename: (partId: string, name: string) => void;
   readonly onSetRole: (partId: string, role: SectionRole) => void;
+  readonly onSetSube: (partId: string, sube: number) => void;
   readonly onRemove: (partId: string) => void;
   readonly onSetBars: (partId: string, bars: number) => void;
   readonly onBlockPointerDown: (
@@ -153,8 +160,8 @@ export interface PartRowProps {
  * tocar una parte solo se repinta ésa.
  */
 export const PartRow = memo(function PartRow({
-  part,
-  tonic,
+  part: guardada,
+  tonic: deLaCancion,
   mode,
   beatsPerBar,
   porPulso,
@@ -175,6 +182,7 @@ export const PartRow = memo(function PartRow({
   onPlay,
   onRename,
   onSetRole,
+  onSetSube,
   onRemove,
   onSetBars,
   onBlockPointerDown,
@@ -190,6 +198,15 @@ export const PartRow = memo(function PartRow({
   onGestureEnd,
 }: PartRowProps) {
   const [editando, setEditando] = useState(false);
+  /**
+   * La parte en su tono: de aquí para abajo —tira, pentagrama, tablatura— nadie
+   * sabe de subidas. Lo que se escribe vuelve a guardarse sin la octava que
+   * `enSuTono` haya puesto (adr/0253).
+   */
+  const { part, tonic, octava } = useMemo(
+    () => enSuTono(guardada, deLaCancion),
+    [guardada, deLaCancion],
+  );
   const playingBlockId = useBloqueQueSuena(cabezal, part);
   /**
    * Lo que la teoría propone cambiar en esta parte, para pintarlo en verde
@@ -198,8 +215,12 @@ export const PartRow = memo(function PartRow({
    */
   const conPropuesta = useMemo(
     () =>
-      new Set(propuestasDeTeoria({ parts: [part] }, tonic, mode).map((propuesta) => propuesta.id)),
-    [mode, part, tonic],
+      new Set(
+        propuestasDeTeoria({ parts: [guardada] }, deLaCancion, mode).map(
+          (propuesta) => propuesta.id,
+        ),
+      ),
+    [deLaCancion, guardada, mode],
   );
   /**
    * Las tres tiras de la fila se desplazan de lado en un teléfono, y lo que
@@ -224,8 +245,12 @@ export const PartRow = memo(function PartRow({
   // anulaba.
   const partId = part.id;
   const anadirNota = useCallback(
-    (offset: number, start: number) => onAddNote(partId, offset, start),
-    [onAddNote, partId],
+    (offset: number, start: number) => onAddNote(partId, offset - octava, start),
+    [octava, onAddNote, partId],
+  );
+  const moverNota = useCallback(
+    (noteId: string, start: number, offset: number) => onMoveNote(noteId, start, offset - octava),
+    [octava, onMoveNote],
   );
   const elegirBloque = useCallback(
     (blockId: string) => onBlockClick(partId, blockId),
@@ -318,6 +343,31 @@ export const PartRow = memo(function PartRow({
             {ROLES.map((role) => (
               <option key={role.id} value={role.id}>
                 {role.name}
+              </option>
+            ))}
+          </Field>
+        </span>
+
+        {/*
+          El tono de la parte: el de la canción, o medio tono o un tono arriba,
+          que es como se repite un estribillo para acabar (adr/0252). **Dice la
+          tonalidad y no la distancia**: quien toca busca «en Re», no «+2».
+        */}
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="rotulo">
+            Tono
+          </span>
+          <Field
+            label={`Tono de ${part.name}`}
+            compact
+            ancho="auto"
+            value={subeDe(part)}
+            onChange={(event) => onSetSube(part.id, Number(event.target.value))}
+          >
+            <option value={0}>{keyName(deLaCancion, mode)}</option>
+            {SUBIDAS.map((sube) => (
+              <option key={sube} value={sube}>
+                {`${keyName(tonicaDe(deLaCancion, { sube }), mode)} (${sube === 1 ? '+½ tono' : '+1 tono'})`}
               </option>
             ))}
           </Field>
@@ -505,7 +555,7 @@ export const PartRow = memo(function PartRow({
           partName={part.name}
           onAdd={anadirNota}
           onSelect={onSelectNote}
-          onMove={onMoveNote}
+          onMove={moverNota}
           onResize={onResizeNote}
           onGestureStart={onGestureStart}
           onGestureEnd={onGestureEnd}
@@ -555,7 +605,7 @@ export const PartRow = memo(function PartRow({
           onMoveBlock={moverBloque}
           onAdd={anadirNota}
           onSelect={onSelectNote}
-          onMove={onMoveNote}
+          onMove={moverNota}
           onGestureStart={onGestureStart}
           onGestureEnd={onGestureEnd}
         />

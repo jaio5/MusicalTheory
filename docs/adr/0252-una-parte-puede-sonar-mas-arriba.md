@@ -31,9 +31,9 @@ un tono (`SUBIDAS`). Sin el campo, la parte suena en el tono de la canción.
   lleva las vueltas (`SongSection.vueltas`, con el mismo tope de cuatro) y al
   abrir vuelve el papel de cada parte.
 
-Esta decisión cubre el modelo y lo que suena. Las pantallas que enseñan una parte
-—pentagrama, tablatura, exportar— y la propuesta desde Ideas siguen leyendo el tono
-de la canción y no hay todavía mando para poner la subida.
+Esta decisión cubre el modelo y lo que suena. Cómo la leen las pantallas y dónde
+se pone está en el [ADR 0253](./0253-la-parte-se-lee-en-su-tono.md). Ideas no la
+propone.
 
 ## Alternativas descartadas
 
@@ -50,7 +50,4 @@ de la canción y no hay todavía mando para poner la subida.
 
 - Una canción guardada antes se lee igual: sin `sube` ni `vueltas`, suena como
   sonaba.
-- Mientras las pantallas no lean la tonalidad de la parte, una parte subida se
-  oiría arriba y se vería escrita en el tono de la canción. Por eso el mando no
-  sale hasta que la lean.
 - La IA sigue recibiendo la canción en su tonalidad única.

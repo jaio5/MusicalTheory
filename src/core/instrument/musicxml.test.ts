@@ -273,3 +273,40 @@ describe('la partitura en MusicXML', () => {
     );
   });
 });
+
+describe('una parte que sube de tono, en MusicXML (adr/0253)', () => {
+  it('cambia la armadura en su primer compás y la siguiente la devuelve', () => {
+    const xml = partituraEnMusicXml(
+      {
+        parts: [
+          parte({ id: 'a', bars: 1, blocks: [writtenBlock('a1', 'I', 4)] }),
+          parte({
+            id: 'b',
+            name: 'Estribillo',
+            bars: 2,
+            sube: 2,
+            blocks: [writtenBlock('b1', 'I', 4)],
+            notes: [{ id: 'n', offset: 0, start: 0, length: 1 }],
+          }),
+          parte({ id: 'c', name: 'Final', bars: 1, blocks: [writtenBlock('c1', 'I', 4)] }),
+        ],
+      },
+      cabecera(),
+    )!;
+    const [primero, segundo, tercero, cuarto] = compases(xml);
+
+    // Do mayor, sin alteraciones; el estribillo, en Re, con dos sostenidos.
+    expect(primero).toContain('<fifths>0</fifths>');
+    expect(primero).toContain('<root-step>C</root-step>');
+    expect(segundo).toContain(
+      '<attributes><key><fifths>2</fifths><mode>major</mode></key></attributes>',
+    );
+    expect(segundo).toContain('<root-step>D</root-step>');
+    // La nota de la tónica suena un tono arriba: un Re.
+    expect(segundo).toContain('<step>D</step>');
+    // El segundo compás del estribillo no repite la armadura, y el final vuelve a Do.
+    expect(tercero).not.toContain('<key>');
+    expect(cuarto).toContain('<fifths>0</fifths>');
+    expect(cuarto).toContain('<root-step>C</root-step>');
+  });
+});

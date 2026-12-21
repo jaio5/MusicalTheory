@@ -35,6 +35,7 @@ import {
   accidentalForKey,
   blockChord,
   capoDe,
+  enSuTono,
   keySignature,
   midiOf,
   normalizePitchClass,
@@ -179,6 +180,8 @@ interface NotaColocada {
 
 interface Pasada {
   readonly nombre: string;
+  /** La tónica de la parte, que puede no ser la de la canción (adr/0253). */
+  readonly tonic: PitchClass;
   readonly divisiones: number;
   readonly cifrados: readonly { readonly desde: number; readonly xml: string }[];
   readonly notas: readonly NotaColocada[];
@@ -186,9 +189,10 @@ interface Pasada {
 
 /** Las partes en el orden en que suenan, con sus vueltas escritas una tras otra. */
 function pasadasDe(arrangement: Arrangement, cabecera: CabeceraDeLaPartitura): Pasada[] {
-  const { tonic, mode, beatsPerBar } = cabecera;
+  const { mode, beatsPerBar } = cabecera;
   const capo = capoDe(arrangement);
-  return arrangement.parts.flatMap((parte) => {
+  return arrangement.parts.flatMap((guardada) => {
+    const { part: parte, tonic } = enSuTono(guardada, cabecera.tonic);
     let desde = 0;
     const cifrados = parte.blocks.map((bloque) => {
       const acorde = blockChord(tonic, mode, bloque);
@@ -229,7 +233,7 @@ function pasadasDe(arrangement: Arrangement, cabecera: CabeceraDeLaPartitura): P
       ...notas.map((nota) => nota.hasta),
     );
     const divisiones = Math.max(compas, Math.ceil(ocupa / compas) * compas);
-    const pasada = { nombre: parte.name, divisiones, cifrados, notas };
+    const pasada = { nombre: parte.name, tonic, divisiones, cifrados, notas };
     return Array.from({ length: repeatsOf(parte) }, () => pasada);
   });
 }
@@ -307,23 +311,31 @@ export function partituraEnMusicXml(
   if (pasadas.length === 0) {
     return null;
   }
-  const { tonic, mode, bpm, beatsPerBar } = cabecera;
-  const accidental = accidentalForKey(tonic, mode);
-  const armadura = keySignature(tonic, mode);
-  const quintas =
-    armadura.accidental === 'sharp' ? armadura.letters.length : -armadura.letters.length;
+  const { mode, bpm, beatsPerBar } = cabecera;
+  const armaduraDe = (tonic: PitchClass): string => {
+    const armadura = keySignature(tonic, mode);
+    const quintas =
+      armadura.accidental === 'sharp' ? armadura.letters.length : -armadura.letters.length;
+    return `<key><fifths>${quintas}</fifths><mode>${mode}</mode></key>`;
+  };
   const capo = capoDe(arrangement);
   const compas = beatsPerBar * DIVISIONES;
 
   let numero = 0;
-  const compases = pasadas.flatMap((pasada) =>
-    Array.from({ length: pasada.divisiones / compas }, (_, indice) => {
+  let sonaba: PitchClass | null = null;
+  const compases = pasadas.flatMap((pasada) => {
+    // Una parte que sube cambia la armadura en su primer compás, y la siguiente
+    // la devuelve (adr/0253).
+    const cambia = sonaba !== null && sonaba !== pasada.tonic;
+    sonaba = pasada.tonic;
+    const accidental = accidentalForKey(pasada.tonic, mode);
+    return Array.from({ length: pasada.divisiones / compas }, (_, indice) => {
       numero += 1;
       const inicio = indice * compas;
       const cabeza =
         numero === 1
           ? `<attributes><divisions>${DIVISIONES}</divisions>` +
-            `<key><fifths>${quintas}</fifths><mode>${mode}</mode></key>` +
+            armaduraDe(pasada.tonic) +
             `<time><beats>${beatsPerBar}</beats><beat-type>4</beat-type></time>` +
             '<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>' +
             (capo > 0 ? `<staff-details><capo>${capo}</capo></staff-details>` : '') +
@@ -333,14 +345,16 @@ export function partituraEnMusicXml(
             (capo > 0
               ? `<direction placement="above"><direction-type><words>Capo ${capo}</words></direction-type></direction>`
               : '')
-          : '';
+          : indice === 0 && cambia
+            ? `<attributes>${armaduraDe(pasada.tonic)}</attributes>`
+            : '';
       const nombre =
         indice === 0
           ? `<direction placement="above"><direction-type><rehearsal>${escapar(pasada.nombre)}</rehearsal></direction-type></direction>`
           : '';
       return `<measure number="${numero}">${cabeza}${nombre}${compasDe(pasada, inicio, inicio + compas, accidental)}</measure>`;
-    }),
-  );
+    });
+  });
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

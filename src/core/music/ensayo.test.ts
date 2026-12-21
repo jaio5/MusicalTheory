@@ -264,3 +264,18 @@ describe('el peor, con su especie', () => {
     });
   });
 });
+
+describe('una parte que sube de tono, en el ensayo (adr/0253)', () => {
+  it('cada paso lleva lo que sube su parte, y el que se atraganta también', () => {
+    const subida: Arrangement = { parts: [{ ...montaje().parts[0]!, sube: 2 }] };
+    const guion = guionDeEnsayo(subida, 4);
+
+    expect(guion.map((paso) => paso.sube)).toEqual([2, 2, 2, 2]);
+    expect(puntuar(guion, ['acertado', 'fallado', 'acertado', 'acertado']).peor).toMatchObject({
+      blockId: 'b',
+      sube: 2,
+    });
+    // Sin subida, el campo no está.
+    expect('sube' in guionDeEnsayo(montaje(), 4)[0]!).toBe(false);
+  });
+});

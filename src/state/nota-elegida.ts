@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 
 import { notasDelPunteo, tabDelPunteo } from '@core/instrument';
-import { capoDe, findNote, type Arrangement, type PitchClass } from '@core/music';
+import { capoDe, enSuTono, findNote, type Arrangement, type PitchClass } from '@core/music';
 
 import { useArrangementStore } from './arrangement-store';
 import { selectActiveKey, useSessionStore } from './session-store';
@@ -41,7 +41,9 @@ export function posicionDeLaNota(
     return null;
   }
   const capo = capoDe(arrangement);
-  const tab = tabDelPunteo(notasDelPunteo(sitio.part.notes, tonic), { capo });
+  // En el tono de su parte: una que sube se toca más arriba (adr/0253).
+  const suya = enSuTono(sitio.part, tonic);
+  const tab = tabDelPunteo(notasDelPunteo(suya.part.notes, suya.tonic), { capo });
   const escrita = tab.notas.find((nota) => nota.id === noteId);
   if (escrita === undefined) {
     return { cabe: false };

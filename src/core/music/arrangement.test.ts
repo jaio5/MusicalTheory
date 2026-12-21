@@ -18,6 +18,8 @@ import {
   translateToMode,
   setRepeats,
   setSube,
+  enSuTono,
+  textoDeLaSubida,
   subeDe,
   tonicaDe,
   tramosDe,
@@ -61,7 +63,7 @@ import {
   bloquesSinTraduccion,
   leerMontaje,
 } from './arrangement';
-import { MAX_LEAD_NOTES, type LeadNote } from './melody';
+import { MAX_LEAD_NOTES, midiOf, type LeadNote } from './melody';
 import type { EspecieDeBloque } from './chords';
 import { pitchClassFromName, type PitchClass } from './notes';
 import { degreesFor, type DegreeSymbol } from './progressions';
@@ -1881,5 +1883,49 @@ describe('dar por buena una nota oída', () => {
   it('una escrita, o una que no existe, deja el montaje como estaba', () => {
     expect(confirmNote(montaje, 'escrita')).toBe(montaje);
     expect(confirmNote(montaje, 'nadie')).toBe(montaje);
+  });
+});
+
+describe('una parte leída en su tono', () => {
+  const B = pitchClassFromName('B');
+  const parte = (sube?: 1 | 2) => ({
+    id: 'p',
+    name: 'Estribillo',
+    bars: 1,
+    blocks: [],
+    notes: [{ id: 'n', offset: 3, start: 0, length: 1 }],
+    ...(sube === undefined ? {} : { sube }),
+  });
+
+  it('sin subida es la misma parte, en el tono de la canción', () => {
+    const suya = parte();
+    expect(enSuTono(suya, B)).toEqual({ part: suya, tonic: B, octava: 0 });
+    expect(enSuTono(suya, B).part).toBe(suya);
+  });
+
+  it('con subida cambia la tónica, y las notas no se tocan mientras no dé la vuelta', () => {
+    const suya = parte(2);
+    const leida = enSuTono(suya, pitchClassFromName('C'));
+    expect(leida.tonic).toBe(pitchClassFromName('D'));
+    expect(leida.octava).toBe(0);
+    expect(leida.part).toBe(suya);
+  });
+
+  it('de Si a Do sostenido las notas llevan una octava de más, y se leen donde suenan', () => {
+    const suya = parte(2);
+    const leida = enSuTono(suya, B);
+    expect(leida.tonic).toBe(pitchClassFromName('C#'));
+    expect(leida.octava).toBe(12);
+    expect(leida.part.notes[0]?.offset).toBe(15);
+    // Lo que suena es lo guardado más la subida; leída en su tono da lo mismo.
+    expect(midiOf(leida.part.notes[0]!, leida.tonic)).toBe(midiOf(suya.notes[0]!, B) + 2);
+    // Y lo guardado no se ha tocado.
+    expect(suya.notes[0]?.offset).toBe(3);
+  });
+
+  it('la subida se dice con palabras, y sin subida no se dice nada', () => {
+    expect(textoDeLaSubida(1)).toBe('medio tono arriba');
+    expect(textoDeLaSubida(2)).toBe('un tono arriba');
+    expect(textoDeLaSubida(0)).toBeNull();
   });
 });

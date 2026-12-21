@@ -33,7 +33,7 @@
  * menor natural con su sensible (el V mayor del menor).
  */
 
-import { blockChord, isDoubtful, type Arrangement, type Block } from './arrangement';
+import { blockChord, isDoubtful, tonicaDe, type Arrangement, type Block } from './arrangement';
 import { enPulsos } from '../cifras';
 import { keyName, type KeyMode } from './keys';
 import { midiOf, writeNote, type LeadNote } from './melody';
@@ -235,11 +235,13 @@ function propuestaDeAcorde(
  */
 export function propuestasDeTeoria(
   arrangement: Arrangement,
-  tonic: PitchClass,
+  deLaCancion: PitchClass,
   mode: KeyMode,
 ): PropuestaDeTeoria[] {
-  const deLaTonalidad = notasDeLaTonalidad(tonic, mode);
   return arrangement.parts.flatMap((part) => {
+    // Cada parte en su tono: una que sube tiene otras notas propias (adr/0253).
+    const tonic = tonicaDe(deLaCancion, part);
+    const deLaTonalidad = notasDeLaTonalidad(tonic, mode);
     const notas = [...part.notes].sort((a, b) => a.start - b.start);
     return [
       ...part.blocks.flatMap((_, indice) => {
