@@ -11,9 +11,9 @@ function oido(root: number, notes: number[], at: number, mas: Partial<CapturedCh
 const DO = (at: number) => oido(0, [0, 4, 7], at);
 const LA_MENOR = (at: number) => oido(9, [9, 0, 4], at);
 
-/** La hoja en una línea: el cifrado donde entra, un punto donde sigue y una raya en silencio. */
+/** La hoja en una línea: el cifrado donde entra y un punto donde sigue. */
 function enLinea(hoja: NonNullable<ReturnType<typeof hojaDeLoOido>>): string {
-  return hoja.pulsos.map((p) => p.cifrado ?? (p.trastes === null ? '-' : '.')).join(' ');
+  return hoja.pulsos.map((p) => p.cifrado ?? '.').join(' ');
 }
 
 describe('la hoja de lo oído', () => {
@@ -21,14 +21,20 @@ describe('la hoja de lo oído', () => {
     expect(hojaDeLoOido([], 10_000, 120)).toBeNull();
   });
 
-  it('cada acorde va en el pulso en que suena, y antes del primero hay silencio', () => {
-    // A 120, un pulso cada medio segundo.
-    const hoja = hojaDeLoOido([DO(1000), LA_MENOR(2000)], 4000, 120)!;
+  it('empieza donde entra el primer acorde, y cada uno va en el pulso en que suena', () => {
+    // A 120, un pulso cada medio segundo. Lo de antes del primero no se escribe.
+    const hoja = hojaDeLoOido([DO(1000.4), LA_MENOR(2000)], 5000, 120)!;
 
     expect(hoja.bpm).toBe(120);
     expect(hoja.pulsosPorCompas).toBe(PULSOS_POR_COMPAS);
-    expect(enLinea(hoja)).toBe('- - C . Am . . .');
+    expect(hoja.empiezaEnMs).toBe(1000);
+    expect(enLinea(hoja)).toBe('C . Am . . . . .');
     expect(hoja.acordes).toBe(2);
+  });
+
+  it('los pulsos se cuentan desde el primer acorde, no desde el principio del fichero', () => {
+    // El primero entra en 300: el segundo, en 800, cae justo en el segundo pulso.
+    expect(enLinea(hojaDeLoOido([DO(300), LA_MENOR(800)], 2300, 120)!)).toBe('C Am . .');
   });
 
   it('un cambio a mitad de pulso se va al pulso que más ocupa', () => {

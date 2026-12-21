@@ -35,6 +35,7 @@ const SACADA = {
   titulo: 'ensayo',
   acordes: 4,
   bpm: 96,
+  empiezaEnMs: 1300,
   oido: { acordes: [], acabaEnMs: 8000 },
 };
 const ROTULO_DEL_AUDIO = /Saca los acordes de un vídeo o un sonido tuyo/;
@@ -260,6 +261,8 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
       propio: ensayo,
       fichero: new Uint8Array([7, 7]),
       pista: 0,
+      // La tablatura arranca donde entra el primer acorde (adr/0246).
+      inicioMs: 1300,
     });
   });
 

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { PARA_UNA_MEZCLA } from '@audio/offline-chords';
-import type { CapturedChord } from '@core/music';
+import type { CapturedChord, FotogramaDeTono } from '@core/music';
 
-import { escribirLaHoja, sacarLaHoja } from './hoja-de-un-audio';
+import { desdeQueSuena, escribirLaHoja, sacarLaHoja } from './hoja-de-un-audio';
 
 const GRABACION = { samples: new Float32Array(8), sampleRate: 22_050 };
 const DO: CapturedChord = { root: 0, notes: [0, 4, 7], at: 0, score: 0.9, margin: 0.4 };
@@ -33,6 +33,7 @@ describe('sacar la hoja de un vídeo o un sonido', () => {
       titulo: 'mi ensayo',
       acordes: 2,
       bpm: 100,
+      empiezaEnMs: 0,
       oido: { acordes: [DO, LA_MENOR], acabaEnMs: 4000 },
     });
     expect(con.oir).toHaveBeenCalledWith(GRABACION, {});
@@ -104,5 +105,56 @@ describe('escribir la hoja a otro tempo', () => {
 
     expect(await escribirLaHoja({ acordes: [], acabaEnMs: 1000 }, 'x', 100, escribir)).toBeNull();
     expect(escribir).not.toHaveBeenCalled();
+  });
+
+  it('dice dónde empieza: en el primer acorde, no en el principio del fichero', async () => {
+    const escribir = vi.fn().mockResolvedValue(new Uint8Array([1]));
+    const tarde = { acordes: [{ ...DO, at: 1300 }, LA_MENOR], acabaEnMs: 4000 };
+
+    const hoja = await escribirLaHoja(tarde, 'x', 120, escribir);
+
+    expect(hoja!.empiezaEnMs).toBe(1300);
+  });
+});
+
+describe('el primer acorde, desde que suena', () => {
+  const calla = (at: number) => ({ at, rms: 0.001 }) as FotogramaDeTono;
+  const suena = (at: number) => ({ at, rms: 0.05 }) as FotogramaDeTono;
+  const TEMPRANO = { ...DO, at: 500 };
+
+  it('si se dio por empezado antes de sonar, se trae al primer análisis que suena', () => {
+    const acordes = desdeQueSuena([TEMPRANO, LA_MENOR], [calla(500), calla(950), suena(1000)]);
+
+    // El retardo del motor de tono, descontado.
+    expect(acordes[0]!.at).toBe(960);
+    expect(acordes[1]).toBe(LA_MENOR);
+  });
+
+  it('si ya sonaba antes, o no suena nada, se queda donde estaba', () => {
+    const acordes = [TEMPRANO, LA_MENOR];
+
+    expect(desdeQueSuena(acordes, [suena(100)])).toBe(acordes);
+    expect(desdeQueSuena(acordes, [calla(100)])).toBe(acordes);
+    expect(desdeQueSuena([], [suena(100)])).toEqual([]);
+  });
+
+  it('no lo lleva más allá del segundo acorde', () => {
+    const acordes = [TEMPRANO, LA_MENOR];
+
+    expect(desdeQueSuena(acordes, [suena(2500)])).toBe(acordes);
+    expect(desdeQueSuena([TEMPRANO], [suena(2500)])[0]!.at).toBe(2460);
+  });
+
+  it('sacar la hoja lo aplica: la hoja empieza donde suena', async () => {
+    const con = piezas([TEMPRANO, LA_MENOR]);
+    con.oir.mockResolvedValue({
+      chords: [TEMPRANO, LA_MENOR],
+      fotogramas: [calla(500), suena(1000)],
+      bpm: 120,
+    });
+
+    const hoja = await sacarLaHoja(fichero(), 'guitarra', con);
+
+    expect(hoja).toMatchObject({ ok: true, empiezaEnMs: 960 });
   });
 });

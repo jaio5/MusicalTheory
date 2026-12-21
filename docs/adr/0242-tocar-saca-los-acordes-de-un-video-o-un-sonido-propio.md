@@ -30,6 +30,8 @@ sabe escribir un Guitar Pro.
   desde el principio, sin ajustar nada, aunque el tempo leído no sea el de la
   canción. Lo que no se sabe es dónde cae el compás: las barras son para contar,
   y se dice.
+  **Desde el [ADR 0246](./0246-la-hoja-de-un-audio-empieza-en-el-primer-acorde.md)
+  la hoja empieza donde entra el primer acorde**, no en el principio del fichero.
 - **Se toca con ese mismo fichero.** No se pide enlace ni otro medio.
 - **La hoja es un Guitar Pro como los demás** (`hojaDeAcordes`, en
   `media/hoja-importada.ts`: alphaTex → alphaTab → Guitar Pro). Se abre, se

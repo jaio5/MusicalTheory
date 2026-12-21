@@ -137,7 +137,8 @@ export function TocarScreen() {
   const montar = useCallback((cancion: CancionMontada) => {
     setAviso(null);
     setVista('lista');
-    setAbierta({ ...cancion, ...SIN_AJUSTAR, id: null, sinGuardar: true });
+    // Sin ajustar, salvo que la canción ya sepa dónde empieza (adr/0246).
+    setAbierta({ ...SIN_AJUSTAR, ...cancion, id: null, sinGuardar: true });
   }, []);
 
   const guardar = useCallback(async (cancion: Abierta) => {
