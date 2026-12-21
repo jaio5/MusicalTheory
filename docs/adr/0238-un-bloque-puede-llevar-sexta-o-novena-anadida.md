@@ -40,6 +40,12 @@ cumplía nunca: la tónica nueva hereda la especie de la tuya, que era ninguna.
   —un `Imaj7` tuyo se queda— y solo la tónica. Lo demás sale como en un jazz.
 - **Su `cumple` acepta la tónica con sexta o con séptima** —mayor o menor— y
   sigue pidiendo el dos-cinco. Su `queEs` dice eso y ya no nombra el jazz.
+- **Pedir bossa es pedir la sensible** (`conSensible`, como el country): el
+  dos-cinco es el V de verdad, así que lo nuevo no guarda la llegada sin sensible
+  de lo tuyo ni cobra el V como otra música. Sin eso, sobre un riff mixolidio
+  (`I bVII IV I`) o un eólico (`i VII VI VII`) no se construía ningún dos-cinco y
+  ninguna idea cumplía; ahora, al continuar, cumplen cuatro de las seis primeras
+  en el mixolidio y una en el eólico. Añadido el 21 de diciembre de 2026.
 - **Los tres arranques de bossa llevan la sexta**: `Dmaj7 D6 Em7 A7`,
   `Am7 Bm7b5 E7 Am6` y `G6 E7 Am7 D7`.
 - **En MusicXML**, `major-sixth` y `minor-sixth`; la novena añadida es `major`
@@ -61,7 +67,8 @@ cumplía nunca: la tónica nueva hereda la especie de la tuya, que era ninguna.
 - `inspiracion.test.ts`: sobre `I vi ii V` en tríadas, pedir bossa escribe la
   tónica nueva con sexta y alguna idea cumple —antes, ninguna—; con tu `Imaj7`
   se queda la séptima; en menor el motor no pone ninguna sexta; pedir jazz no
-  pone ninguna.
+  pone ninguna. Y pedirla sobre `I bVII IV I` o `i VII VI VII` trae el dos-cinco
+  con su V.
 - `pnpm examen:salidas` sin `--api`, antes y después: la misma salida, línea a
   línea. Ningún corpus cambia de resultado.
 

@@ -465,6 +465,26 @@ describe('los huecos del examen de la inspiración', () => {
   });
 
   /**
+   * **Bossa sobre una canción sin sensible**: una bossa es su dos-cinco, y el
+   * dos-cinco es el V de verdad. Antes lo nuevo guardaba la llegada sin sensible de
+   * lo tuyo —el bVII de un riff mixolidio, el VII de un eólico— y no se construía
+   * ninguno: pedir bossa ahí no daba nada que lo fuera.
+   */
+  it('bossa sobre un mixolidio o un eólico: el dos-cinco entra con su V', () => {
+    const mixolidio = menuDe('rock-mixo', 'continuar', 'bossa');
+    expect(mixolidio.cumplen.length).toBeGreaterThan(0);
+    expect(mixolidio.cumplen.map(grados)).toContain('V/ii ii V I');
+    expect(mixolidio.cumplen.every((s) => grados(s).includes('ii V'))).toBe(true);
+    // Sin pedirla, lo que sigue a ese riff no trae el V.
+    expect(mixolidio.sinPedir.some((s) => grados(s).split(' ').includes('V'))).toBe(false);
+
+    const pedido = conLaInspiracion({ inspiracion: 'bossa' });
+    const eolico = salidasPosibles('minor', 'continuar', pasos('i VII VI VII'), pedido);
+    const cumplen = eolico.filter((s) => cumpleLoPedido('minor', pasos('i VII VI VII'), pedido, s));
+    expect(cumplen.map(grados)).toContain('i ii° V i');
+  });
+
+  /**
    * **Flamenco en un mayor** (adr/0239): lo que sigue baja la andaluza de la relativa
    * menor —`vi V IV V/vi`, `Am G F E` en Do— y reposa en su V. Antes no se cumplía
    * nunca: era uno de los dos huecos del examen.
