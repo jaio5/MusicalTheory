@@ -601,12 +601,12 @@ describe('el cromatismo en mayor', () => {
     },
   );
 
-  it('en menor, en un curso que no lo canta o sin sitio, la melodía sale sin tocar', () => {
+  it('en un curso que no lo canta o sin sitio, la melodía sale sin tocar', () => {
     const primero = NIVELES_PRACTICOS['profesional-1']!;
     const cuarto = NIVELES_PRACTICOS['elemental-4']!;
     for (const sal of SALES) {
-      expect(melodiaConCromatismo(primero, 7, sal, 'minor', siempre, 200, true)).toEqual({
-        grados: gradosDelNivel(primero, 7, sal, 'minor'),
+      expect(melodiaConCromatismo(cuarto, 7, sal, 'minor', siempre, 200, true)).toEqual({
+        grados: gradosDelNivel(cuarto, 7, sal, 'minor'),
         alter: [0, 0, 0, 0, 0, 0, 0],
         clase: null,
       });
@@ -674,6 +674,130 @@ describe('el cromatismo en mayor', () => {
     // En el Elemental no se pide, y sus melodías en mayor no cambian.
     const cuarto = NIVELES_PRACTICOS['elemental-4']!;
     expect(melodiaDelNivel(cuarto, 7, 'x', 'cromatismo')).toEqual(melodiaDelNivel(cuarto, 7, 'x'));
+  });
+});
+
+describe('el cromatismo en menor', () => {
+  const siempre = () => true;
+
+  it('solo se alza el cuarto, que va al quinto, como floreo o de paso', () => {
+    expect(conCromatismo([1, 3, 5, 4, 5, 8], 'floreo', siempre, 'minor')).toEqual({
+      grados: [1, 3, 5, 4, 5, 8],
+      alter: [0, 0, 0, 1, 0, 0],
+      donde: 3,
+    });
+    expect(conCromatismo([1, 3, 4, 5, 8], 'paso-que-sube', siempre, 'minor')).toEqual({
+      grados: [1, 3, 4, 4, 5, 8],
+      alter: [0, 0, 0, 1, 0, 0],
+      donde: 3,
+    });
+    // Otros tonos de la escala menor no se parten: ni 3–4 ni 1–2, ni el floreo del tercero.
+    expect(conCromatismo([1, 2, 3, 4, 3, 1], 'paso-que-sube', siempre, 'minor')).toBeNull();
+    expect(conCromatismo([1, 5, 4, 3, 4, 1], 'floreo', siempre, 'minor')).toBeNull();
+    // Y en mayor sí: la regla de la dominante es solo del menor.
+    expect(conCromatismo([1, 5, 2, 3, 1], 'paso-que-sube', siempre)?.donde).toBe(3);
+  });
+
+  it('solo se baja el quinto, que baja al cuarto', () => {
+    expect(conCromatismo([1, 3, 5, 4, 3, 1], 'paso-que-baja', siempre, 'minor')).toEqual({
+      grados: [1, 3, 5, 5, 4, 3, 1],
+      alter: [0, 0, 0, -1, 0, 0, 0],
+      donde: 3,
+    });
+    expect(conCromatismo([1, 5, 8, 7, 6, 5, 1], 'paso-que-baja', siempre, 'minor')).toBeNull();
+  });
+
+  it('no convive con la sensible: un séptimo que sube a la tónica la descarta', () => {
+    expect(conCromatismo([1, 5, 4, 5, 7, 8], 'floreo', siempre, 'minor')).toBeNull();
+    // Un séptimo que baja natural sí cabe.
+    expect(conCromatismo([1, 8, 7, 6, 5, 4, 5, 1], 'floreo', siempre, 'minor')?.donde).toBe(5);
+  });
+
+  it.each(['profesional-1', 'profesional-2'])(
+    'en %s la llevan algunas melodías en menor, y las demás salen con su sensible',
+    (curso) => {
+      const nivel = NIVELES_PRACTICOS[curso]!;
+      const clases = new Set<string>();
+      let conNota = 0;
+      let menores = 0;
+      for (let n = 0; n < 300; n += 1) {
+        const { oido, tonalidad } = melodiaDelNivel(nivel, 7, `menor ${n}`);
+        if (tonalidad.mode !== 'minor') {
+          continue;
+        }
+        menores += 1;
+        const cromatica = /floreo cromático|nota de paso cromática/.test(oido.why);
+        const notas = oido.degrees.filter(
+          (paso): paso is { notes: number[]; alter?: number[] } =>
+            typeof paso !== 'string' && 'notes' in paso,
+        );
+        if (!cromatica) {
+          expect(notas.every((nota) => (nota.alter?.[0] ?? 0) >= 0)).toBe(true);
+          continue;
+        }
+        conNota += 1;
+        // Una sola alterada, y es el cuarto alzado o el quinto bajado.
+        const alteradas = notas.filter((nota) => nota.alter !== undefined);
+        expect(alteradas).toHaveLength(1);
+        const [grado] = alteradas[0]!.notes;
+        const [cuanto] = alteradas[0]!.alter!;
+        expect(((grado! - 1) % 7) + 1).toBe(cuanto === 1 ? 4 : 5);
+        clases.add(cuanto === 1 ? 'sube' : 'baja');
+        expect(oido.why).not.toMatch(/sensible|melódica/);
+        const dictado = dictadoEscrito(oido, tonalidad.tonic, 'minor');
+        expect(dictado.notas.every((nota) => Math.abs(nota.alter) <= 1)).toBe(true);
+      }
+      // Se pide una de cada tres y no siempre hay sitio: sale entre una de diez y cuatro de diez.
+      expect(conNota / menores).toBeGreaterThan(0.1);
+      expect(conNota / menores).toBeLessThan(0.4);
+      expect([...clases].sort()).toEqual(
+        nivel.melodia.cromatismo!.baja ? ['baja', 'sube'] : ['sube'],
+      );
+    },
+  );
+
+  it('pedida, sale siempre, y en una tonalidad donde el cuarto alzado cabe en un signo', () => {
+    for (const curso of ['profesional-1', 'profesional-2']) {
+      for (let n = 0; n < 120; n += 1) {
+        const { oido, tonalidad } = melodiaDelNivel(
+          NIVELES_PRACTICOS[curso]!,
+          7,
+          `pedida ${n}`,
+          'cromatismo-en-menor',
+        );
+        expect(tonalidad.mode).toBe('minor');
+        // Ni Do♯ ni Sol♯ menor: su cuarto ya lleva sostenido.
+        expect([1, 8]).not.toContain(tonalidad.tonic);
+        expect(oido.why).toMatch(/floreo cromático|nota de paso cromática/);
+      }
+    }
+  });
+
+  it('en el Elemental las melodías en menor no cambian', () => {
+    const cuarto = NIVELES_PRACTICOS['elemental-4']!;
+    for (const sal of SALES) {
+      expect(melodiaDelNivel(cuarto, 7, sal, 'cromatismo-en-menor')).toEqual(
+        melodiaDelNivel(cuarto, 7, sal),
+      );
+      expect(melodiaDelNivel(cuarto, 7, sal).oido.why).not.toMatch(/cromátic/);
+    }
+  });
+
+  it('en el Profesional, la melodía de en medio de Practica la lleva en menor', () => {
+    for (const [unidad, curso] of [
+      ['p1-dictado', 'profesional-1'],
+      ['p2-cantar', 'profesional-2'],
+    ] as const) {
+      const pasos = pasosDeLaPractica(
+        findUnit(unidad)!.unit as PracticaUnit,
+        NIVELES_PRACTICOS[curso]!,
+        'practica',
+      );
+      expect(pasos).toHaveLength(3);
+      const enMedio = JSON.stringify(pasos[1]!.ejercicio);
+      expect(enMedio).toMatch(/cromátic[oa]/);
+      expect(enMedio).toMatch(/En [A-G][#b]? menor/);
+    }
   });
 });
 

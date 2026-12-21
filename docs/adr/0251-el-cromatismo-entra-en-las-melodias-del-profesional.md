@@ -51,8 +51,8 @@ los bajos, que salen casi siempre pares, cuatro de cada cinco la llevaban.
   (69), y en 2.º entre floreo (45), paso que sube (46) y paso que baja (51).
 - Las melodías en mayor del Profesional que no la llevan salen como antes; las del
   Elemental no cambian.
-- El menor no lleva cromatismo: ni la cuarta alzada hacia el quinto ni notas de
-  paso.
+- El menor no lleva cromatismo aquí: entra después, junto a la dominante
+  ([adr/0255](./0255-el-cromatismo-entra-en-menor-junto-a-la-dominante.md)).
 - Como en los adr/0248 y adr/0249, las reglas son oficio de aula: no están
   contrastadas con una programación oficial ni probadas con alumnos.
 - El reparto de la sensible (adr/0248) sigue saliendo de los bits bajos: cambiarlo
