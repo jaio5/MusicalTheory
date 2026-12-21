@@ -28,7 +28,8 @@ describe('la hoja de lo oído', () => {
     expect(hoja.bpm).toBe(120);
     expect(hoja.pulsosPorCompas).toBe(PULSOS_POR_COMPAS);
     expect(hoja.empiezaEnMs).toBe(1000);
-    expect(enLinea(hoja)).toBe('C . Am . . . . .');
+    // El La menor sigue en el segundo compás, y se vuelve a nombrar al empezarlo.
+    expect(enLinea(hoja)).toBe('C . Am . Am . . .');
     expect(hoja.acordes).toBe(2);
   });
 
