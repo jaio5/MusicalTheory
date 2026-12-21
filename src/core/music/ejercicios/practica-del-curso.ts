@@ -40,6 +40,7 @@ import { CELDAS, ritmoEscrito, type Celda, type EarExercise } from '../ear';
 import { keyName, type KeyMode } from '../keys';
 import type { PitchClass } from '../notes';
 import { notaDelPaso, type Clave } from '../pentagrama';
+import { SCALES } from '../scales';
 import { spelledName, spelledNote } from '../spelling';
 
 import {
@@ -91,6 +92,11 @@ export interface NivelPractico {
       /** Si además sube por la menor melódica, con el VI alzado (adr/0249). */
       readonly melodica?: true;
     };
+    /**
+     * Si la melodía evita el salto de tritono —IV–VII en mayor, II–VI en menor—,
+     * que en el Elemental no se entona (adr/0250).
+     */
+    readonly sinTritono?: true;
   };
   readonly lectura: {
     /** Las claves que se leen; la última es la nueva del curso. */
@@ -189,7 +195,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       bpm: 60,
       bpmCompuesto: 40,
     },
-    melodia: { tonalidades: [mayor(0)], notas: 5, ambito: 8, salto: 2 },
+    melodia: { tonalidades: [mayor(0)], notas: 5, ambito: 8, salto: 2, sinTritono: true },
     lectura: { claves: SOL_Y_FA, notas: 8, adicionales: 1, segundosPorNota: 3 },
   },
   'elemental-2': {
@@ -201,7 +207,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       bpm: 66,
       bpmCompuesto: 50,
     },
-    melodia: { tonalidades: CON_UNA, notas: 6, ambito: 8, salto: 4 },
+    melodia: { tonalidades: CON_UNA, notas: 6, ambito: 8, salto: 4, sinTritono: true },
     lectura: { claves: SOL_Y_FA, notas: 10, adicionales: 2, segundosPorNota: 2.5 },
   },
   'elemental-3': {
@@ -219,6 +225,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       ambito: 8,
       salto: 5,
       sensible: { cuantas: 2, avisa: true },
+      sinTritono: true,
     },
     lectura: { claves: ['sol', 'fa', 'do3'], notas: 10, adicionales: 2, segundosPorNota: 2.5 },
   },
@@ -237,6 +244,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       ambito: 8,
       salto: 7,
       sensible: { cuantas: 3, avisa: true, melodica: true },
+      sinTritono: true,
     },
     lectura: { claves: CUATRO_CLAVES, notas: 12, adicionales: 2, segundosPorNota: 2 },
   },
@@ -359,13 +367,31 @@ export function ritmoDelNivel(nivel: NivelPractico, compases: number, sal: strin
   };
 }
 
+/** Los semitonos de un grado sobre la tónica, en mayor o en menor natural. */
+function semitonosDe(grado: number, mode: KeyMode): number {
+  const { intervals } = SCALES[mode === 'major' ? 'major' : 'naturalMinor'];
+  return intervals[(grado - 1) % 7]! + 12 * Math.floor((grado - 1) / 7);
+}
+
+/** Si entre esos dos grados hay un tritono: cuarta aumentada o quinta disminuida. */
+export function esTritono(uno: number, otro: number, mode: KeyMode): boolean {
+  return Math.abs(semitonosDe(uno, mode) - semitonosDe(otro, mode)) % 12 === 6;
+}
+
 /**
  * Los grados de una melodía: empieza y acaba en la tónica (o su octava), no
  * repite nota y no salta más de lo que el curso ha visto. Los pasos por grado
- * conjunto salen más que los saltos, como en una lectura de verdad.
+ * conjunto salen más que los saltos, como en una lectura de verdad. Donde el
+ * curso lo pide, tampoco salta un tritono (adr/0250), y para eso hace falta el
+ * modo.
  */
-export function gradosDelNivel(nivel: NivelPractico, cuantas: number, sal: string): number[] {
-  const { ambito, salto } = nivel.melodia;
+export function gradosDelNivel(
+  nivel: NivelPractico,
+  cuantas: number,
+  sal: string,
+  mode: KeyMode = 'major',
+): number[] {
+  const { ambito, salto, sinTritono } = nivel.melodia;
   const finales = [1, 8].filter((final) => final <= ambito);
   /** Si desde ese grado se llega a una tónica que no sea él mismo. */
   const llega = (grado: number) =>
@@ -383,7 +409,13 @@ export function gradosDelNivel(nivel: NivelPractico, cuantas: number, sal: strin
     const penultima = grados.length === cuantas - 2;
     const siguiente = barajada(pesados, semillaDe(`${sal}|${grados.length}`))
       .map((distancia) => ahora + distancia)
-      .find((grado) => grado >= 1 && grado <= ambito && (!penultima || llega(grado)))!;
+      .find(
+        (grado) =>
+          grado >= 1 &&
+          grado <= ambito &&
+          (!penultima || llega(grado)) &&
+          !(sinTritono && esTritono(ahora, grado, mode)),
+      )!;
     grados.push(siguiente);
   }
   // La penúltima se eligió para que llegue: la tónica más cercana que no sea ella.
@@ -514,7 +546,12 @@ export function melodiaConSensible(
   let primera: { grados: number[]; sensibles: number[] } | null = null;
   let conSensible: { grados: number[]; sensibles: number[] } | null = null;
   for (let intento = 0; intento < intentos; intento += 1) {
-    const azar = gradosDelNivel(nivel, cuantas, intento === 0 ? sal : `${sal}|otra ${intento}`);
+    const azar = gradosDelNivel(
+      nivel,
+      cuantas,
+      intento === 0 ? sal : `${sal}|otra ${intento}`,
+      'minor',
+    );
     const grados = quiere === 2 && melodica ? conLaSubidaMelodica(azar, nivel.melodia.salto) : azar;
     const sensibles = sensiblesDe(grados, maximo, melodica);
     if (sensibles === null) {
@@ -560,7 +597,7 @@ export function melodiaDelNivel(
   const conSensible = tonalidad.mode === 'minor' && nivel.melodia.sensible !== undefined;
   const { grados, sensibles } = conSensible
     ? melodiaConSensible(nivel, cuantas, sal, INTENTOS, pideLaMelodica)
-    : { grados: gradosDelNivel(nivel, cuantas, sal), sensibles: [] };
+    : { grados: gradosDelNivel(nivel, cuantas, sal, tonalidad.mode), sensibles: [] };
   const base: EarExercise = {
     degrees: [
       tonalidad.mode === 'major' ? 'I' : 'i',

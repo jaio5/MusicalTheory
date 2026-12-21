@@ -9,6 +9,7 @@ import { leccionesDeLaUnidad } from './generar';
 import {
   conLaSubidaMelodica,
   esElSexto,
+  esTritono,
   gradosDelNivel,
   melodiaConSensible,
   melodiaDelNivel,
@@ -194,6 +195,48 @@ describe('la melodía de cantar y de dictar', () => {
       }
     },
   );
+
+  it('un tritono es la cuarta aumentada o la quinta disminuida: IV–VII en mayor, II–VI en menor', () => {
+    expect(esTritono(4, 7, 'major')).toBe(true);
+    expect(esTritono(7, 11, 'major')).toBe(true);
+    expect(esTritono(4, 8, 'major')).toBe(false);
+    expect(esTritono(2, 6, 'minor')).toBe(true);
+    expect(esTritono(6, 9, 'minor')).toBe(true);
+    expect(esTritono(4, 7, 'minor')).toBe(false);
+  });
+
+  it('en el Elemental ninguna melodía salta un tritono, y en el Profesional sí puede', () => {
+    const conTritono = (curso: string, mode: 'major' | 'minor') => {
+      const nivel = NIVELES_PRACTICOS[curso]!;
+      return SALES.flatMap((sal) =>
+        [5, 7, 8].map((cuantas) => gradosDelNivel(nivel, cuantas, sal, mode)),
+      ).filter((grados) =>
+        grados.some((grado, i) => i > 0 && esTritono(grados[i - 1]!, grado, mode)),
+      ).length;
+    };
+    for (const curso of CURSOS) {
+      const elemental = curso.startsWith('elemental');
+      expect(NIVELES_PRACTICOS[curso]!.melodia.sinTritono === true).toBe(elemental);
+      for (const mode of ['major', 'minor'] as const) {
+        if (elemental) {
+          expect(conTritono(curso, mode)).toBe(0);
+        }
+      }
+    }
+    expect(conTritono('profesional-1', 'major')).toBeGreaterThan(0);
+    // Y las que se cantan y se dictan, con su tonalidad y su sensible, tampoco.
+    for (const curso of ['elemental-2', 'elemental-3', 'elemental-4']) {
+      for (const sal of SALES) {
+        const { oido, tonalidad } = melodiaDelNivel(NIVELES_PRACTICOS[curso]!, 7, sal);
+        const grados = oido.degrees.flatMap((paso) =>
+          typeof paso !== 'string' && 'notes' in paso ? [paso.notes[0]!] : [],
+        );
+        expect(
+          grados.some((grado, i) => i > 0 && esTritono(grados[i - 1]!, grado, tonalidad.mode)),
+        ).toBe(false);
+      }
+    }
+  });
 
   it('va en una tonalidad del curso y dice sus notas en el porqué', () => {
     const nivel = NIVELES_PRACTICOS['elemental-3']!;
