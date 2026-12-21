@@ -16,7 +16,8 @@
  *   2.º en Do, Sol y Fa mayor y con saltos hasta la quinta; 3.º hasta dos
  *   alteraciones, ya en mayor y en menor; 4.º hasta cuatro, que es lo que pide la
  *   prueba de acceso; 1.º del Profesional hasta cinco y más allá de la octava; 2.º,
- *   en todas.
+ *   en todas. En menor, desde 3.º, el VII que sube a la tónica es la sensible
+ *   (adr/0248).
  * - **Leer notas.** Sol y fa en 4.ª en 1.º y 2.º; do en 3.ª desde 3.º; do en 4.ª
  *   desde 4.º; más notas, más líneas adicionales y menos tiempo por nota cada
  *   curso. Do en 1.ª y 2.ª y fa en 3.ª, que Elda lee en el Profesional, se
@@ -79,6 +80,12 @@ export interface NivelPractico {
     readonly ambito: number;
     /** El salto más grande, en grados: 2 es una tercera y 7 una octava. */
     readonly salto: number;
+    /**
+     * La sensible en menor (adr/0248): cuántas lleva una melodía como mucho, y si el
+     * enunciado avisa de ella. Sin esto el menor es el natural, como en el curso
+     * que todavía no ha visto la armónica.
+     */
+    readonly sensible?: { readonly cuantas: number; readonly avisa: boolean };
   };
   readonly lectura: {
     /** Las claves que se leen; la última es la nueva del curso. */
@@ -201,7 +208,13 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       bpm: 76,
       bpmCompuesto: 56,
     },
-    melodia: { tonalidades: CON_DOS, notas: 7, ambito: 8, salto: 5 },
+    melodia: {
+      tonalidades: CON_DOS,
+      notas: 7,
+      ambito: 8,
+      salto: 5,
+      sensible: { cuantas: 2, avisa: true },
+    },
     lectura: { claves: ['sol', 'fa', 'do3'], notas: 10, adicionales: 2, segundosPorNota: 2.5 },
   },
   'elemental-4': {
@@ -213,7 +226,13 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       bpm: 84,
       bpmCompuesto: 60,
     },
-    melodia: { tonalidades: CON_CUATRO, notas: 7, ambito: 8, salto: 7 },
+    melodia: {
+      tonalidades: CON_CUATRO,
+      notas: 7,
+      ambito: 8,
+      salto: 7,
+      sensible: { cuantas: 3, avisa: true },
+    },
     lectura: { claves: CUATRO_CLAVES, notas: 12, adicionales: 2, segundosPorNota: 2 },
   },
   'profesional-1': {
@@ -225,7 +244,13 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       bpm: 92,
       bpmCompuesto: 66,
     },
-    melodia: { tonalidades: CON_CINCO, notas: 7, ambito: 10, salto: 7 },
+    melodia: {
+      tonalidades: CON_CINCO,
+      notas: 7,
+      ambito: 10,
+      salto: 7,
+      sensible: { cuantas: 3, avisa: false },
+    },
     lectura: { claves: CUATRO_CLAVES, notas: 14, adicionales: 3, segundosPorNota: 2 },
   },
   'profesional-2': {
@@ -237,7 +262,13 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       bpm: 100,
       bpmCompuesto: 72,
     },
-    melodia: { tonalidades: TODAS, notas: 7, ambito: 10, salto: 7 },
+    melodia: {
+      tonalidades: TODAS,
+      notas: 7,
+      ambito: 10,
+      salto: 7,
+      sensible: { cuantas: 3, avisa: false },
+    },
     lectura: {
       claves: SIETE_CLAVES,
       nuevas: 3,
@@ -358,6 +389,97 @@ export function gradosDelNivel(nivel: NivelPractico, cuantas: number, sal: strin
   return [...grados, final];
 }
 
+/** Si ese grado es el séptimo de la escala, en cualquier octava. */
+function esElSeptimo(grado: number): boolean {
+  return (grado - 1) % 7 === 6;
+}
+
+/**
+ * Qué notas de una melodía en menor son la sensible, o nulo si la melodía no se
+ * puede escribir bien (adr/0248). Las reglas son de oficio de Lenguaje Musical,
+ * cerradas para que las compruebe un test:
+ *
+ * - **Un séptimo que sube a la tónica es la sensible**, alzado medio tono, y se
+ *   llega a él desde esa tónica (8–7–8) o desde el quinto (5–7–8, una tercera
+ *   mayor). Desde otro sitio no: desde el sexto es una segunda aumentada y desde
+ *   el cuarto, una cuarta aumentada.
+ * - **Un séptimo que no sube a la tónica va natural, y solo bajando**: 8–7–6.
+ * - **No conviven los dos** en una melodía: sin barras de compás no se sabría
+ *   hasta dónde vale la alteración.
+ * - La primera sensible no va antes de la tercera nota, y no pasan de `cuantas`.
+ */
+export function sensiblesDe(grados: readonly number[], cuantas: number): number[] | null {
+  const sensibles: number[] = [];
+  let naturales = 0;
+  for (let i = 0; i < grados.length; i += 1) {
+    const grado = grados[i]!;
+    if (!esElSeptimo(grado)) {
+      continue;
+    }
+    const antes = grados[i - 1];
+    const despues = grados[i + 1];
+    if (despues === grado + 1) {
+      if (i < 2 || (antes !== grado + 1 && antes !== grado - 2)) {
+        return null;
+      }
+      sensibles.push(i);
+    } else if (antes === grado + 1 && despues === grado - 1) {
+      naturales += 1;
+    } else {
+      return null;
+    }
+  }
+  if (sensibles.length > cuantas || (sensibles.length > 0 && naturales > 0)) {
+    return null;
+  }
+  return sensibles;
+}
+
+/** Cuántas melodías se prueban hasta dar con una que cumpla las reglas de la sensible. */
+const INTENTOS = 200;
+
+/**
+ * Una melodía por grados conjuntos entre el primero y el tercero, que empieza y
+ * acaba en la tónica: lo que se canta si ninguna de las probadas sirve.
+ */
+export function melodiaDeRespaldo(cuantas: number): number[] {
+  const vaiven = [1, 2, 3, 2];
+  const grados = Array.from({ length: cuantas - 1 }, (_, i) => vaiven[i % vaiven.length]!);
+  if (grados.at(-1) === 1 && grados.length > 1) {
+    // No se repite nota: la penúltima sube al tercero y baja a la tónica.
+    grados[grados.length - 1] = 3;
+  }
+  return [...grados, 1];
+}
+
+/**
+ * Los grados de una melodía en menor con su sensible (adr/0248). Se generan
+ * melodías del nivel hasta dar con una que cumpla `sensiblesDe`; dos de cada
+ * tres veces se busca además que la lleve, que es lo que el curso estrena.
+ */
+export function melodiaConSensible(
+  nivel: NivelPractico,
+  cuantas: number,
+  sal: string,
+  intentos: number = INTENTOS,
+): { readonly grados: number[]; readonly sensibles: number[] } {
+  const maximo = nivel.melodia.sensible?.cuantas ?? 0;
+  const laQuiere = semillaDe(`${sal}|sensible`) % 3 !== 0;
+  let primera: { grados: number[]; sensibles: number[] } | null = null;
+  for (let intento = 0; intento < intentos; intento += 1) {
+    const grados = gradosDelNivel(nivel, cuantas, intento === 0 ? sal : `${sal}|otra ${intento}`);
+    const sensibles = sensiblesDe(grados, maximo);
+    if (sensibles === null) {
+      continue;
+    }
+    if (!laQuiere || sensibles.length > 0) {
+      return { grados, sensibles };
+    }
+    primera ??= { grados, sensibles };
+  }
+  return primera ?? { grados: melodiaDeRespaldo(cuantas), sensibles: [] };
+}
+
 /** La tonalidad de una melodía del curso, elegida con la sal. */
 function tonalidadDe(nivel: NivelPractico, sal: string): Tonalidad {
   const { tonalidades } = nivel.melodia;
@@ -374,11 +496,18 @@ export function melodiaDelNivel(
   sal: string,
 ): { readonly oido: EarExercise; readonly tonalidad: Tonalidad } {
   const tonalidad = tonalidadDe(nivel, `${sal}|tonalidad`);
-  const grados = gradosDelNivel(nivel, cuantas, sal);
+  // En menor, desde que el curso ha visto la armónica, el séptimo que sube a la
+  // tónica es la sensible. En mayor ya lo es sin tocar nada.
+  const conSensible = tonalidad.mode === 'minor' && nivel.melodia.sensible !== undefined;
+  const { grados, sensibles } = conSensible
+    ? melodiaConSensible(nivel, cuantas, sal)
+    : { grados: gradosDelNivel(nivel, cuantas, sal), sensibles: [] };
   const base: EarExercise = {
     degrees: [
       tonalidad.mode === 'major' ? 'I' : 'i',
-      ...grados.map((grado) => ({ notes: [grado] })),
+      ...grados.map((grado, i) =>
+        sensibles.includes(i) ? { notes: [grado], alter: [1] } : { notes: [grado] },
+      ),
     ],
     beats: 1,
     reference: 1,
@@ -392,7 +521,11 @@ export function melodiaDelNivel(
     tonalidad,
     oido: {
       ...base,
-      why: `En ${keyName(tonalidad.tonic, tonalidad.mode)}: ${nombres.join(' – ')}. Empieza y acaba en la tónica.`,
+      why:
+        `En ${keyName(tonalidad.tonic, tonalidad.mode)}: ${nombres.join(' – ')}. Empieza y acaba en la tónica.` +
+        (sensibles.length > 0
+          ? ` El VII sube a ${nombres[sensibles[0]!]} para quedar a medio tono de ${nombres[0]}: es la sensible, y pide ir a la tónica. Por eso no la pone la armadura y se escribe en la nota.`
+          : ''),
     },
   };
 }
@@ -462,7 +595,12 @@ export function pasosDeLaPractica(
           largo(nivel.melodia.notas),
           salDe(indice),
         );
-        return cantarLaMelodia(oido, tonalidad.tonic, tonalidad.mode);
+        return cantarLaMelodia(
+          oido,
+          tonalidad.tonic,
+          tonalidad.mode,
+          nivel.melodia.sensible?.avisa,
+        );
       });
       break;
     case 'dictado':
@@ -472,7 +610,7 @@ export function pasosDeLaPractica(
           largo(nivel.melodia.notas),
           salDe(indice),
         );
-        return dictadoEscrito(oido, tonalidad.tonic, tonalidad.mode);
+        return dictadoEscrito(oido, tonalidad.tonic, tonalidad.mode, nivel.melodia.sensible?.avisa);
       });
       break;
     case 'leer-notas':

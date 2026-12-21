@@ -239,29 +239,37 @@ export function melodiaEscrita(
   readonly notas: readonly NotaEscrita[];
   readonly alturas: readonly number[];
   readonly grados: readonly number[];
+  /** Lo que se alza cada nota sobre su grado: 1 en la sensible del menor (adr/0248). */
+  readonly alzadas: readonly number[];
 } {
-  const grados = oido.degrees
+  const pasos = oido.degrees
     .slice(oido.reference)
-    .filter((step: EarStep): step is EarNotes => typeof step !== 'string' && 'notes' in step)
-    .map((step) => step.notes[0]!);
+    .filter((step: EarStep): step is EarNotes => typeof step !== 'string' && 'notes' in step);
+  const grados = pasos.map((step) => step.notes[0]!);
+  const alzadas = pasos.map((step) => step.alter?.[0] ?? 0);
   const tonica = keyTonic(tonic, mode);
   const natural = spelledNote(tonica.letter).pitch;
   const octavaDeLaTonica = (BASE_DE_LAS_NOTAS + tonic - tonica.alter - natural) / 12 - 1;
   const intervalos = SCALES[mode === 'major' ? 'major' : 'naturalMinor'].intervals;
-  const notas = grados.map((grado) => {
+  const notas = grados.map((grado, i) => {
     const letras = LETTERS.indexOf(tonica.letter) + grado - 1;
     const escrita = keyDegree(tonic, mode, ((grado - 1) % 7) + 1);
     return {
       letter: LETTERS[letras % 7]!,
-      alter: escrita.alter,
+      // Lo que pone la armadura más lo que se alza: sostenido, becuadro o doble sostenido.
+      alter: escrita.alter + alzadas[i]!,
       octave: octavaDeLaTonica + Math.floor(letras / 7),
     };
   });
   const alturas = grados.map(
-    (grado) =>
-      BASE_DE_LAS_NOTAS + tonic + intervalos[(grado - 1) % 7]! + 12 * Math.floor((grado - 1) / 7),
+    (grado, i) =>
+      BASE_DE_LAS_NOTAS +
+      tonic +
+      intervalos[(grado - 1) % 7]! +
+      12 * Math.floor((grado - 1) / 7) +
+      alzadas[i]!,
   );
-  return { notas, alturas, grados };
+  return { notas, alturas, grados, alzadas };
 }
 
 /** El dictado melódico escrito, de un dictado de oído: suena igual y se escribe. */
@@ -269,12 +277,18 @@ export function dictadoEscrito(
   oido: EarExercise,
   tonic: PitchClass,
   mode: KeyMode,
+  avisaDeLaSensible = false,
 ): DictadoMelodico {
-  const { notas } = melodiaEscrita(oido, tonic, mode);
+  const { notas, alzadas } = melodiaEscrita(oido, tonic, mode);
+  const sensible = notas[alzadas.findIndex((alzada) => alzada !== 0)];
   return {
     tipo: 'dictado-melodico',
     enunciado:
-      'Escucha la melodía y escríbela en el pentagrama. Todas duran lo mismo, y la primera ya está.',
+      'Escucha la melodía y escríbela en el pentagrama. Todas duran lo mismo, y la primera ya está.' +
+      // La primera vez que hay que escribir una alteración que la armadura no pone, se dice.
+      (avisaDeLaSensible && sensible !== undefined
+        ? ` Lleva la sensible, ${spelledName(spelledNote(sensible.letter, sensible.alter))}: la armadura no la pone, escríbele su alteración.`
+        : ''),
     oido,
     clave: 'sol',
     armadura: keySignature(tonic, mode),
@@ -294,11 +308,16 @@ export function cantarLaMelodia(
   oido: EarExercise,
   tonic: PitchClass,
   mode: KeyMode,
+  avisaDeLaSensible = false,
 ): CantarMelodia {
-  const { notas, alturas, grados } = melodiaEscrita(oido, tonic, mode);
+  const { notas, alturas, grados, alzadas } = melodiaEscrita(oido, tonic, mode);
   return {
     tipo: 'cantar-melodia',
-    enunciado: 'Escucha la cadencia y la primera nota, y canta la melodía nota a nota.',
+    enunciado:
+      'Escucha la cadencia y la primera nota, y canta la melodía nota a nota.' +
+      (avisaDeLaSensible && alzadas.some((alzada) => alzada !== 0)
+        ? ' La sensible está a medio tono de la tónica: cántala pegada a ella.'
+        : ''),
     pentagrama: { clave: 'sol', notas, armadura: keySignature(tonic, mode) },
     alturas,
     nombres: notas.map((nota) => spelledName(spelledNote(nota.letter, nota.alter))),

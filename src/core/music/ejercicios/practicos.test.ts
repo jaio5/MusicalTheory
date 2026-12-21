@@ -109,6 +109,54 @@ describe('leer un ritmo pulsando', () => {
   });
 });
 
+describe('la sensible, escrita con la armadura puesta', () => {
+  const conSensible: EarExercise = {
+    degrees: ['i', { notes: [1] }, { notes: [5] }, { notes: [7], alter: [1] }, { notes: [8] }],
+    beats: 1,
+    reference: 1,
+    prompt: '',
+    choices: [],
+    why: '',
+  };
+  /** Una melodía en menor natural, sin ninguna alzada. */
+  const melodias = earExercises('melody', 9, 'minor');
+  const septima = (tonic: number) => {
+    const { notas, alturas } = melodiaEscrita(conSensible, tonic as 0, 'minor');
+    return { ...notas[2]!, sube: alturas[3]! - alturas[2]! };
+  };
+
+  it('es un sostenido, un becuadro o un doble sostenido, según lo que ponga la armadura', () => {
+    // La menor: Sol sostenido. Re menor: Do sostenido.
+    expect(septima(9)).toMatchObject({ letter: 'G', alter: 1, sube: 1 });
+    expect(septima(2)).toMatchObject({ letter: 'C', alter: 1, sube: 1 });
+    // Do menor: la armadura trae Si bemol, y la sensible es Si becuadro.
+    expect(septima(0)).toMatchObject({ letter: 'B', alter: 0, sube: 1 });
+    // Sol sostenido menor: Fa ya es sostenido, y la sensible es Fa doble sostenido.
+    expect(septima(8)).toMatchObject({ letter: 'F', alter: 2, sube: 1 });
+  });
+
+  it('el dictado y el canto avisan de ella solo si se les pide y la melodía la lleva', () => {
+    expect(dictadoEscrito(conSensible, 9, 'minor', true).enunciado).toMatch(
+      /Lleva la sensible, G#: la armadura no la pone/,
+    );
+    expect(dictadoEscrito(conSensible, 9, 'minor').enunciado).not.toMatch(/sensible/);
+    expect(dictadoEscrito(melodias[0]!, 9, 'minor', true).enunciado).not.toMatch(/sensible/);
+    expect(cantarLaMelodia(conSensible, 9, 'minor', true).enunciado).toMatch(/cántala pegada/);
+    expect(cantarLaMelodia(conSensible, 9, 'minor').enunciado).not.toMatch(/sensible/);
+    expect(cantarLaMelodia(melodias[0]!, 9, 'minor', true).enunciado).not.toMatch(/sensible/);
+    // Lo que se canta es la altura alzada.
+    const { alturas } = cantarLaMelodia(conSensible, 9, 'minor');
+    expect(alturas).toEqual([69, 76, 80, 81]);
+  });
+
+  it('escrita sin su alteración, el dictado no se acierta', () => {
+    const dictado = dictadoEscrito(conSensible, 9, 'minor', true);
+    expect(comprobar(dictado, { tipo: 'notas', notas: dictado.notas })).toBe(true);
+    const sinAlzar = dictado.notas.map((nota) => ({ ...nota, alter: 0 }));
+    expect(comprobar(dictado, { tipo: 'notas', notas: sinAlzar })).toBe(false);
+  });
+});
+
 describe('la melodía escrita', () => {
   const melodias = earExercises('melody', 0, 'major');
 

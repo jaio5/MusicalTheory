@@ -265,6 +265,11 @@ export function PentagramaEditable({
           {(
             [
               [1, '♯', 'Sostenido'],
+              // Solo donde hace falta: con cinco sostenidos o más en la armadura, la
+              // sensible del menor ya es un doble sostenido (Fa𝄪 en Sol♯ menor).
+              ...(armadura?.accidental === 'sharp' && armadura.letters.length >= 5
+                ? ([[2, '𝄪', 'Doble sostenido']] as const)
+                : []),
               [-1, '♭', 'Bemol'],
               [0, '♮', 'Becuadro'],
             ] as const
