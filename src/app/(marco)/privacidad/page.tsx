@@ -160,8 +160,9 @@ export default function Privacidad() {
             Tu avance: las unidades que superas, la racha, las medallas y las preguntas que
             fallaste. Tus canciones guardadas: grados, tempo y nombres de sección. Y las canciones
             que montes para seguir en «Tocar»: el título, el identificador del vídeo de YouTube si
-            la tocas con uno, cómo coincide con la tablatura y las pistas de la tablatura que subes.
-            De un vídeo o un sonido tuyo no se guarda nada.
+            la tocas con uno, cómo coincide con la tablatura y las pistas de la tablatura que subes,
+            o la hoja de acordes que se lee de un vídeo o un sonido tuyo. Ese vídeo o ese sonido no
+            se guarda ni sale de tu aparato.
           </li>
           <li>Cuántas preguntas a la IA llevas este mes, para descontarlas de tu plan.</li>
           {/* Depende de `correo` como el párrafo del proveedor: sin él no sale ningún

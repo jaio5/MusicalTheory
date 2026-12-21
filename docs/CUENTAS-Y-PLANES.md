@@ -628,7 +628,8 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
 - **`tutoriales`**: las canciones para seguir de `/tocar`, una fila por canción. El
   título, **el identificador del vídeo de YouTube** —once caracteres, no el vídeo; vacío si
   la canción se toca con un fichero del equipo, del que no se guarda nada
-  ([adr/0220](./adr/0220-una-cancion-con-fichero-propio-se-guarda-sin-el.md))—,
+  ([adr/0220](./adr/0220-una-cancion-con-fichero-propio-se-guarda-sin-el.md)), salvo la hoja de acordes que se haya leído de él, que es la tablatura de esa canción
+  ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md))—,
   los dos números que hacen coincidir la tablatura con él, los compases clavados a
   su momento del vídeo si los hay
   ([adr/0221](./adr/0221-puntos-de-coincidencia-en-medio-de-la-cancion.md)) y **las pistas de la tablatura que caben en 110 KB**, la que se toca delante ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), como Guitar Pro en base64. La puerta es la de las

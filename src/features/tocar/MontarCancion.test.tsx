@@ -9,6 +9,11 @@ vi.mock('@media/hoja-importada', () => ({
   mirarElFichero: (...a: unknown[]) => mirarElFichero(...a),
 }));
 
+const sacarLaHoja = vi.fn();
+vi.mock('./hoja-de-un-audio', () => ({
+  sacarLaHoja: (...a: unknown[]) => sacarLaHoja(...a),
+}));
+
 const { MontarCancion } = await import('./MontarCancion');
 
 const alMontar = vi.fn();
@@ -21,6 +26,22 @@ const DOS_PISTAS = {
     { indice: 1, nombre: '  ' },
   ],
 };
+
+const SACADA = {
+  ok: true,
+  fichero: new Uint8Array([7, 7]),
+  titulo: 'ensayo',
+  acordes: 4,
+  bpm: 96,
+};
+const ROTULO_DEL_AUDIO = /Saca los acordes de un vídeo o un sonido tuyo/;
+
+async function oir(elegido: File | undefined) {
+  fireEvent.change(screen.getByLabelText(ROTULO_DEL_AUDIO), {
+    target: { files: elegido === undefined ? [] : [elegido] },
+  });
+  await waitFor(() => expect(screen.queryByText(/Leyendo los acordes/)).not.toBeInTheDocument());
+}
 
 function fichero(nombre = 'cancion.gp5', bytes: number[] = [1, 2, 3]): File {
   const uno = new File([new Uint8Array(bytes)], nombre);
@@ -39,6 +60,8 @@ async function elegir(elegido: File | undefined) {
 beforeEach(() => {
   mirarElFichero.mockReset();
   mirarElFichero.mockResolvedValue(DOS_PISTAS);
+  sacarLaHoja.mockReset();
+  sacarLaHoja.mockResolvedValue(SACADA);
   alMontar.mockReset();
   alCancelar.mockReset();
   render(<MontarCancion alMontar={alMontar} alCancelar={alCancelar} />);
@@ -195,5 +218,99 @@ describe('montar una canción', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(alCancelar).toHaveBeenCalled();
+  });
+
+  it('elegir otra tablatura suelta el vídeo tuyo que había', async () => {
+    await elegir(fichero());
+    const propio = new File([new Uint8Array([9])], 'ensayo.mp3', { type: 'audio/mpeg' });
+    fireEvent.change(screen.getByLabelText('O un vídeo o un sonido tuyo'), {
+      target: { files: [propio] },
+    });
+
+    await elegir(fichero('otra.gp5'));
+
+    expect(screen.getByRole('button', { name: 'Abrirla' })).toBeDisabled();
+  });
+});
+
+describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
+  const ensayo = new File([new Uint8Array([9])], 'ensayo.mp3', { type: 'audio/mpeg' });
+
+  it('lo oye como una guitarra sola, dice lo que ha escrito y se toca con ese mismo fichero', async () => {
+    await oir(ensayo);
+
+    expect(sacarLaHoja).toHaveBeenCalledWith(ensayo, 'guitarra');
+    expect(screen.getByText(/He escrito 4 acordes a 96 pulsos por minuto/)).toHaveTextContent(
+      'Se toca con «ensayo.mp3».',
+    );
+    expect(screen.getByLabelText('Título')).toHaveValue('ensayo');
+    // Lo que suena ya está elegido: no se pide ni enlace ni otro fichero.
+    expect(screen.queryByLabelText(/El vídeo de YouTube/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('O un vídeo o un sonido tuyo')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrirla' }));
+
+    expect(alMontar).toHaveBeenCalledWith({
+      titulo: 'ensayo',
+      video: '',
+      propio: ensayo,
+      fichero: new Uint8Array([7, 7]),
+      pista: 0,
+    });
+  });
+
+  it('dicho que es una canción entera, se oye como tal', async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Una canción entera' }));
+
+    await oir(ensayo);
+
+    expect(sacarLaHoja).toHaveBeenCalledWith(ensayo, 'cancion');
+  });
+
+  it('con un acorde solo lo dice en singular', async () => {
+    sacarLaHoja.mockResolvedValue({ ...SACADA, acordes: 1 });
+
+    await oir(ensayo);
+
+    expect(screen.getByText(/He escrito 1 acorde a 96/)).toBeInTheDocument();
+  });
+
+  it('mientras lo oye lo dice y no deja elegir otro', async () => {
+    let acabar: (hoja: typeof SACADA) => void = () => {};
+    sacarLaHoja.mockReturnValue(new Promise((vale) => (acabar = vale)));
+
+    fireEvent.change(screen.getByLabelText(ROTULO_DEL_AUDIO), { target: { files: [ensayo] } });
+
+    expect(await screen.findByText(/Leyendo los acordes/)).toBeInTheDocument();
+    expect(screen.getByLabelText(ROTULO_DEL_AUDIO)).toBeDisabled();
+
+    acabar(SACADA);
+    await waitFor(() => expect(screen.getByLabelText(ROTULO_DEL_AUDIO)).toBeEnabled());
+  });
+
+  it('si no se deja leer dice por qué y no monta nada', async () => {
+    sacarLaHoja.mockResolvedValue({ ok: false, porQue: 'No he oído ningún acorde.' });
+
+    await oir(ensayo);
+
+    expect(screen.getByText('No he oído ningún acorde.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
+  });
+
+  it('elegir después una tablatura vuelve a pedir con qué se toca', async () => {
+    await oir(ensayo);
+
+    await elegir(fichero());
+
+    expect(screen.queryByText(/He escrito/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/El vídeo de YouTube/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrirla' })).toBeDisabled();
+  });
+
+  it('cancelar el cuadro de elegir no cambia nada', async () => {
+    await oir(ensayo);
+    await oir(undefined);
+
+    expect(screen.getByLabelText('Título')).toHaveValue('ensayo');
   });
 });

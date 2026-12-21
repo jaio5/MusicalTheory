@@ -55,7 +55,7 @@ Cinco reglas, todas menos la cuarta vigiladas por ESLint:
 1. **`core/` es TypeScript puro.** Si un test de `core/` necesita un `window`, la pieza está mal colocada.
 2. **Un `feature` no importa de otro.** Lo compartido sube a `core/`, `ui/` o `state/`.
 3. **`audio/` y `media/` exponen interfaces**: nada de `AudioContext` suelto en un componente.
-4. **El audio no sale del dispositivo.** A la IA viajan símbolos —con la canción entera, también el punteo en notas— y el texto libre que escribes (hasta 240 caracteres, y los nombres de tus partes) y, al seguir preguntando por tu canción, tu pregunta anterior y lo que contestó la IA, recortadas (`adr/0213`); a la base, correo, nombre, identificadores, números, fechas, nombres de sección y, de una canción para seguir, las pistas de la tablatura que subes que quepan (`adr/0240`).
+4. **El audio no sale del dispositivo.** A la IA viajan símbolos —con la canción entera, también el punteo en notas— y el texto libre que escribes (hasta 240 caracteres, y los nombres de tus partes) y, al seguir preguntando por tu canción, tu pregunta anterior y lo que contestó la IA, recortadas (`adr/0213`); a la base, correo, nombre, identificadores, números, fechas, nombres de sección y, de una canción para seguir, las pistas de la tablatura que subes que quepan (`adr/0240`) o la hoja de acordes leída de tu fichero (`adr/0242`).
 5. **`src/server/` solo lo abre `app/`**, y no importa del navegador.
 
 Alias: `@core/*`, `@audio/*`, `@media/*`, `@server/*`, `@state/*`, `@features/*`, `@ui/*`, `@/*`. Las capas de arriba importan de `@core/music` y `@core/billing` —los índices—, no de los ficheros sueltos.
@@ -80,6 +80,7 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 | Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)                     |
 | Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136)                 |
 | Tocar canciones: tablatura de fuera y vídeo            | `features/tocar/`, `media/hoja-importada.ts`, `video-de-youtube.ts`, `medio-propio.ts` (0207, 0219–20, 0240) |
+| Sacar los acordes de un vídeo o un sonido propio       | `features/tocar/hoja-de-un-audio.ts`, `core/tutorial/hoja-de-lo-oido.ts`, `hojaDeAcordes` (0242)             |
 | Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                                   |
 | La tab del punteo y el capo; la cuerda de una nota     | `core/instrument/tablatura-del-punteo.ts`, `features/arrange/MandoDelCapo.tsx` (0171)                        |
 | Escribir el traste de una nota; lo que dura            | `features/arrange/traste.ts`, `LoElegido.tsx` (0210)                                                         |
@@ -113,7 +114,7 @@ Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqu�
 | `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún           |
 | `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron           |
 | `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                    |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos cuarenta y uno |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos cuarenta y dos |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 
