@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { TUNINGS } from '@core/instrument';
 import { pitchClassFromName } from '@core/music';
 
 import { Fretboard, PROPORCION } from './Fretboard';
@@ -223,6 +224,15 @@ describe('el capo y la nota elegida', () => {
   });
 
   it('al aire se dice al aire, y pasado lo dibujado se dice sin enmarcar', () => {
+    // En otra afinación el nombre sale de cómo está afinada esa cuerda.
+    const enDropD = pintar({
+      notaElegida: { cuerda: 6, traste: 0 },
+      afinacion: TUNINGS.dropD.strings,
+    });
+    expect(enDropD.getByRole('img').getAttribute('aria-label')).toContain(
+      'La nota elegida, D, va en la cuerda 6 al aire.',
+    );
+    enDropD.unmount();
     const alAire = pintar({ notaElegida: { cuerda: 6, traste: 0 } });
     expect(alAire.getByRole('img').getAttribute('aria-label')).toContain(
       'va en la cuerda 6 al aire.',

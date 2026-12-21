@@ -35,6 +35,7 @@ import {
   type PitchClass,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useCuerdas } from '@state/nota-elegida';
 import { useNumeracion } from '@state/numeracion';
 import { Chip } from '@ui/Chip';
 import { Disclosure } from '@ui/Disclosure';
@@ -364,9 +365,10 @@ function LaCuerda({
 }) {
   // La tab de la parte entera y no de la nota sola: dónde la pone la
   // aplicación depende de las de al lado.
+  const afinacion = useCuerdas();
   const tab = useMemo(
-    () => tabDelPunteo(notasDelPunteo(part.notes, tonic), { capo }),
-    [capo, part.notes, tonic],
+    () => tabDelPunteo(notasDelPunteo(part.notes, tonic), { capo, afinacion }),
+    [afinacion, capo, part.notes, tonic],
   );
   const enLaTab = tab.notas.find((candidata) => candidata.id === note.id);
   const midi = midiOf(note, tonic);
@@ -462,18 +464,21 @@ function LaForma({
   readonly beatsPerBar: number;
   readonly onForma: (forma: FormaFijada | null) => void;
 }) {
+  const afinacion = useCuerdas();
   const formas = useMemo(
-    () => formasParaElegir(block, tonic, mode, { capo }),
-    [block, capo, mode, tonic],
+    () => formasParaElegir(block, tonic, mode, { capo, afinacion }),
+    [afinacion, block, capo, mode, tonic],
   );
   // La de la parte entera y no la del acorde solo: cuál sale depende de los de
   // al lado, igual que en la hoja.
   const enLaHoja = useMemo(
     () =>
-      digitarLosBloques(part.blocks, tonic, mode, { capo, pulsosPorCompas: beatsPerBar }).find(
-        (digitado) => digitado.blockId === block.id,
-      )?.trastes ?? null,
-    [beatsPerBar, block.id, capo, mode, part.blocks, tonic],
+      digitarLosBloques(part.blocks, tonic, mode, {
+        capo,
+        afinacion,
+        pulsosPorCompas: beatsPerBar,
+      }).find((digitado) => digitado.blockId === block.id)?.trastes ?? null,
+    [afinacion, beatsPerBar, block.id, capo, mode, part.blocks, tonic],
   );
   const puesta = enLaHoja === null ? null : voicingToText({ frets: enLaHoja });
   const fijada = block.forma === undefined ? null : voicingToText({ frets: block.forma });
@@ -601,10 +606,11 @@ function ElTraste({
   readonly capo: number;
   readonly onTraste: (cuerda: number, offset: number) => void;
 }) {
+  const afinacion = useCuerdas();
   // Lo que hace cada mando se decide **al pintar**: uno que no lleva a ninguna
   // nota sale apagado, y así no hay pulsación que no haga nada.
   const hacia = (nuevo: number) => {
-    const offset = offsetEnElTraste(cuerda, nuevo, tonic, capo);
+    const offset = offsetEnElTraste(cuerda, nuevo, tonic, capo, afinacion);
     // Apagado no se pulsa; el destino de respaldo es quedarse donde está.
     const destino = offset ?? actual;
     return { disabled: offset === null, onClick: () => onTraste(cuerda, destino) };

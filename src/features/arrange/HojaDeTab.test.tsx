@@ -4,7 +4,14 @@ import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { pitchClassFromName, writtenBlock, type Block, type LeadNote } from '@core/music';
+import {
+  EMPTY_ARRANGEMENT,
+  pitchClassFromName,
+  writtenBlock,
+  type Block,
+  type LeadNote,
+} from '@core/music';
+import { useArrangementStore } from '@state/arrangement-store';
 
 import { crearReloj } from './cabezal';
 import { HojaDeTab } from './HojaDeTab';
@@ -64,6 +71,28 @@ describe('La hoja en tablatura', () => {
     expect(svg).toHaveAttribute('aria-label', 'Tablatura de Estrofa: 2 notas');
     expect(container.querySelector('[data-tab-acorde]')).toBeNull();
     expect(container.querySelector('[data-tab-nota="do"]')).not.toBeNull();
+  });
+
+  it('en otra afinación, los trastes son los de sus cuerdas', () => {
+    const trastesDe = (container: HTMLElement, que: string) =>
+      [...container.querySelector(que)!.querySelectorAll('text')]
+        .map((t) => t.textContent)
+        .join('');
+    // Un Mi2 en Do mayor: la sexta al aire, y en Drop D su traste 2.
+    const mi: LeadNote[] = [{ id: 'mi', start: 0, length: 1, offset: -20 }];
+    const estandar = pintar({ notes: mi });
+    expect(trastesDe(estandar.container, '[data-tab-nota="mi"]')).toBe('0');
+    estandar.container.remove();
+
+    useArrangementStore.setState({ arrangement: { parts: [], afinacion: 'dropD' } });
+    try {
+      expect(trastesDe(pintar({ notes: mi }).container, '[data-tab-nota="mi"]')).toBe('2');
+      // Y el Mi menor, que usa la sexta, la pisa en el 2 en vez de dejarla al aire.
+      const { container } = pintar({ blocks: [writtenBlock('e', 'iii', 4)], bars: 1 });
+      expect(trastesDe(container, '[data-tab-acorde="e"]')).not.toBe('022000');
+    } finally {
+      useArrangementStore.setState({ arrangement: EMPTY_ARRANGEMENT });
+    }
   });
 
   it('una nota o un acorde, en singular', () => {

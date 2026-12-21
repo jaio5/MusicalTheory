@@ -243,6 +243,22 @@ describe('descargar la tablatura en texto', () => {
     expect(subida.replace('Estribillo (x2) (un tono arriba)', 'Estribillo')).toBe(subidaAMano);
   });
 
+  it('con otra afinación lo dice en la cabecera y escribe en sus cuerdas', () => {
+    // Un Re2 en Do mayor: en la estándar no cabe; en Drop D es la sexta al aire.
+    const partes = [
+      conPunteo('a', 'Riff', { notes: [{ id: 're', offset: -22, start: 0, length: 1 }] }),
+    ];
+    const estandar = textoDeLaTab({ parts: partes }, CABECERA, 4)!;
+    expect(estandar).not.toContain('Afinación');
+    expect(estandar).toContain('Una nota no cabe en la guitarra y no está escrita.');
+
+    const dropD = textoDeLaTab({ parts: partes, afinacion: 'dropD' }, CABECERA, 4)!;
+    expect(dropD).toContain('C mayor · 92 bpm · Sin capo · Afinación Drop D\n');
+    expect(dropD).not.toContain('no cabe');
+    // La sexta se llama como suena al aire, y lleva el cero.
+    expect(dropD).toMatch(/\nD\|-0/);
+  });
+
   it('con capo lo dice, y lo que no cabe en la guitarra se avisa, con capo o sin él', () => {
     const una = textoDeLaTab(
       {

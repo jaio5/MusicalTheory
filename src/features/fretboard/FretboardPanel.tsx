@@ -5,7 +5,12 @@ import { useEffect, useRef } from 'react';
 import { conElCapo, DEFAULT_FRET_COUNT } from '@core/instrument';
 import { accidentalForScale, SCALES, scaleNoteNames, noteName } from '@core/music';
 import { useAcordeElegido } from '@state/acorde-elegido';
-import { useCapo, usePosicionDeLaNotaElegida, type PosicionDeLaNota } from '@state/nota-elegida';
+import {
+  useCapo,
+  useCuerdas,
+  usePosicionDeLaNotaElegida,
+  type PosicionDeLaNota,
+} from '@state/nota-elegida';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
 import { prefersReducedMotion } from '@ui/motion';
 
@@ -189,6 +194,7 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
    * mástil enciende lo mismo que escribe la tab debajo de la partitura.
    */
   const capo = useCapo();
+  const afinacion = useCuerdas();
   const posicion = usePosicionDeLaNotaElegida();
   const aviso = avisoDeLaNota(posicion, capo);
   const notaElegida =
@@ -308,6 +314,7 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
                     soundingMidi={soundingMidi}
                     chordNotes={elegido?.notes}
                     capo={capo}
+                    afinacion={afinacion}
                     notaElegida={notaElegida}
                   />
                 </div>
@@ -326,6 +333,7 @@ export function FretboardPanel({ hoja = false }: { readonly hoja?: boolean } = {
                 soundingMidi={soundingMidi}
                 chordNotes={elegido?.notes}
                 capo={capo}
+                afinacion={afinacion}
                 notaElegida={notaElegida}
               />
             </div>

@@ -8,6 +8,7 @@ import {
   describeSong,
   notasDeLaCancion,
   capoEnSuSitio,
+  leerAfinacion,
   leerCapo,
   MAX_CAPO,
   tieneAlgo,
@@ -700,6 +701,15 @@ describe('lo que la canción guarda para la tablatura', () => {
       expect(con({ degrees: ['I'] }, { capo })).not.toHaveProperty('capo');
     }
     expect(leerCapo(Number.NaN)).toBe(0);
+  });
+
+  it('la afinación se lee si es una de las que hay, y la estándar no se guarda', () => {
+    expect(con({ degrees: ['I'] }, { afinacion: 'dropD' })?.afinacion).toBe('dropD');
+    expect(con({ degrees: ['I'] }, { afinacion: 'dadgad' })?.afinacion).toBe('dadgad');
+    for (const afinacion of ['standard', 'drop-z', 3, null, undefined]) {
+      expect(con({ degrees: ['I'] }, { afinacion })).not.toHaveProperty('afinacion');
+    }
+    expect(leerAfinacion('toString')).toBe('standard');
   });
 
   it('la cuerda va de cuarta en la nota, y una que no es cuerda se olvida', () => {

@@ -1,4 +1,4 @@
-import { STANDARD_TUNING, TRASTES_DE_LA_GUITARRA } from '@core/instrument';
+import { STANDARD_TUNING, TRASTES_DE_LA_GUITARRA, type GuitarString } from '@core/instrument';
 import { cabeEnElPunteo, midiOf, type PitchClass } from '@core/music';
 
 /**
@@ -25,8 +25,9 @@ export function offsetEnElTraste(
   traste: number,
   tonic: PitchClass,
   capo: number,
+  afinacion: readonly GuitarString[] = STANDARD_TUNING,
 ): number | null {
-  const alAire = STANDARD_TUNING.find((candidata) => candidata.number === cuerda);
+  const alAire = afinacion.find((candidata) => candidata.number === cuerda);
   if (alAire === undefined || !Number.isInteger(traste) || traste < 0) {
     return null;
   }

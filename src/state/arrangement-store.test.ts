@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EMPTY_ARRANGEMENT,
   arrangementLength,
+  afinacionDe,
   capoDe,
   findBlock,
   findNote,
@@ -437,6 +438,16 @@ describe('la tablatura', () => {
     expect(capoDe(montaje())).toBe(3);
     acciones().undo();
     expect(capoDe(montaje())).toBe(0);
+  });
+
+  it('la afinación se pone con deshacer, y deshacer la devuelve', () => {
+    acciones().setAfinacion('dropD');
+    expect(afinacionDe(montaje())).toBe('dropD');
+    acciones().setAfinacion('openG');
+    acciones().undo();
+    expect(afinacionDe(montaje())).toBe('dropD');
+    acciones().undo();
+    expect(afinacionDe(montaje())).toBe('standard');
   });
 });
 

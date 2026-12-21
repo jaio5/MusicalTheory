@@ -2,7 +2,8 @@
 
 import { useId } from 'react';
 
-import { MAX_CAPO } from '@core/music';
+import { TUNING_IDS, TUNINGS, type TuningId } from '@core/instrument';
+import { afinacionDe, MAX_CAPO } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useCapo } from '@state/nota-elegida';
 import { Chip } from '@ui/Chip';
@@ -31,10 +32,17 @@ const TRASTES = Array.from({ length: MAX_CAPO + 1 }, (_, traste) => traste);
  *
  * El botón dice lo que hay puesto —«Capo 3» o «Sin capo»—, así que el capo se
  * ve sin abrir nada.
+ *
+ * **La afinación va en el mismo desplegable** (adr/0256): las dos cosas dicen cómo
+ * está la guitarra de esta canción y las dos mueven los mismos números. Con otra
+ * que la estándar, el botón la nombra delante: «Drop D · Capo 3».
  */
 export function MandoDelCapo() {
   const capo = useCapo();
   const setCapo = useArrangementStore((state) => state.actions.setCapo);
+  const afinacion = TUNINGS[useArrangementStore((state) => afinacionDe(state.arrangement))];
+  const setAfinacion = useArrangementStore((state) => state.actions.setAfinacion);
+  const elCapo = capo === 0 ? 'Sin capo' : `Capo ${capo}`;
   const panel = useId();
 
   return (
@@ -43,22 +51,26 @@ export function MandoDelCapo() {
         // Lo abre el navegador por `popoverTarget`: el clic no tiene más que hacer.
         onClick={() => undefined}
         tamano="compacto"
-        title="En qué traste va el capo: la tablatura y las formas de los acordes se cuentan desde él"
+        title="Cómo está la guitarra de esta canción: el capo y la afinación, que es desde donde se cuentan la tablatura y las formas de los acordes"
         popoverTarget={panel}
       >
-        {capo === 0 ? 'Sin capo' : `Capo ${capo}`}
+        {afinacion.id === 'standard'
+          ? elCapo
+          : capo === 0
+            ? afinacion.name
+            : `${afinacion.name} · ${elCapo}`}
       </Chip>
 
       <div
         id={panel}
         popover="auto"
-        aria-label="El capo"
+        aria-label="El capo y la afinación"
         // Si el tabulador se sale, se cierra (adr/0084).
         onBlur={cerrarAlSalirElFoco}
         className="superficie-alta text-text backdrop:bg-night/50 m-auto w-[min(22rem,calc(100vw-1.5rem))] p-4"
       >
         <div className="flex flex-col gap-3">
-          <p className="rotulo">El capo</p>
+          <p className="rotulo">El capo y la afinación</p>
 
           <Field
             label="Traste del capo"
@@ -78,6 +90,23 @@ export function MandoDelCapo() {
           <p className="text-text-muted">
             Lo que suena no cambia: los trastes de la tablatura y las formas de los acordes se
             cuentan desde el capo.
+          </p>
+
+          <Field
+            label="Afinación"
+            ancho="completo"
+            value={afinacion.id}
+            onChange={(event) => setAfinacion(event.target.value as TuningId)}
+          >
+            {TUNING_IDS.map((id) => (
+              <option key={id} value={id}>
+                {TUNINGS[id].name}
+              </option>
+            ))}
+          </Field>
+          <p className="text-text-muted">
+            {afinacion.summary} Las notas de la canción no cambian: cambia en qué cuerda y en qué
+            traste se tocan.
           </p>
         </div>
       </div>

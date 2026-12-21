@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import type { AiErrorCode } from '@core/ai-errors';
 import {
+  afinacionDe,
   blockChord,
   cancionParaLaIa,
   scheduleProgression,
@@ -87,7 +88,6 @@ export function PreguntarPorLaCancion({
   const activeKey = useSessionStore(selectActiveKey);
   const bpm = useSessionStore((state) => state.bpm);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
-  const afinacion = useSessionStore((state) => state.tuningId);
   const montaje = useArrangementStore((state) => state.arrangement);
   const acciones = useArrangementStore((state) => state.actions);
   const { pedir: player, parar } = useProgressionPlayer(createPlayer);
@@ -115,9 +115,10 @@ export function PreguntarPorLaCancion({
             mode: activeKey.mode,
             pulsosPorCompas: beatsPerBar,
             tempo: bpm,
-            afinacion,
+            // La de la canción, que es la que escribe la tab que se ve (adr/0256).
+            afinacion: afinacionDe(montaje),
           }),
-    [activeKey, montaje, beatsPerBar, bpm, afinacion],
+    [activeKey, montaje, beatsPerBar, bpm],
   );
 
   async function preguntar(pregunta: string) {

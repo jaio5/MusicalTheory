@@ -21,6 +21,7 @@ import {
   type LeadNote,
   type PitchClass,
 } from '@core/music';
+import { useCuerdas } from '@state/nota-elegida';
 import { useNumeracion } from '@state/numeracion';
 import { BOLITA, CLAVE_DE_SOL } from '@ui/clef';
 import {
@@ -557,14 +558,16 @@ export const Staff = memo(function Staff({
   );
   const fondo = Math.max(ALTO, yDeStep(escalonMasBajo) + CABEZA_RY + BAJO_LA_MAS_GRAVE);
 
+  // En las cuerdas de la canción: en Drop D la sexta al aire es un Re (adr/0256).
+  const afinacion = useCuerdas();
   /**
    * La tablatura, si se pide: dónde va cada nota en el mástil, con el capo. Se
    * calcula aquí y no en la tab porque la tab se pinta un trozo por sistema, y
    * la mano se decide con la frase entera.
    */
   const tab = useMemo(
-    () => (conTab ? tabDelPunteo(notasDelPunteo(notes, tonic), { capo }) : null),
-    [capo, conTab, notes, tonic],
+    () => (conTab ? tabDelPunteo(notasDelPunteo(notes, tonic), { capo, afinacion }) : null),
+    [afinacion, capo, conTab, notes, tonic],
   );
   const dondeEnLaTab = useMemo(
     () => new Map((tab?.notas ?? []).map((nota) => [nota.id, nota])),
@@ -642,9 +645,13 @@ export const Staff = memo(function Staff({
   const acordesDeLaTab = useMemo(
     () =>
       conTab && notes.length === 0 && blocks.length > 0
-        ? digitarLosBloques(blocks, tonic, mode, { capo, pulsosPorCompas: beatsPerBar })
+        ? digitarLosBloques(blocks, tonic, mode, {
+            capo,
+            afinacion,
+            pulsosPorCompas: beatsPerBar,
+          })
         : [],
-    [beatsPerBar, blocks, capo, conTab, mode, notes.length, tonic],
+    [afinacion, beatsPerBar, blocks, capo, conTab, mode, notes.length, tonic],
   );
   const acordesEnLaTab = acordesEnSuSitio(acordesDeLaTab, blocks, lugar);
   const sinForma = acordesDeLaTab

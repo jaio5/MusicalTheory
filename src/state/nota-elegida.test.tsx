@@ -6,7 +6,7 @@ import { notasDelPunteo, tabDelPunteo } from '@core/instrument';
 import { EMPTY_ARRANGEMENT, type Arrangement, type LeadNote } from '@core/music';
 
 import { useArrangementStore } from './arrangement-store';
-import { posicionDeLaNota, useCapo, usePosicionDeLaNotaElegida } from './nota-elegida';
+import { posicionDeLaNota, useCapo, useCuerdas, usePosicionDeLaNotaElegida } from './nota-elegida';
 import { useSessionStore } from './session-store';
 
 const NOTAS: LeadNote[] = [
@@ -84,6 +84,30 @@ describe('la nota elegida, desde el almacén', () => {
 
     act(() => useSessionStore.setState({ pinnedKey: null, keyCandidates: [] }));
     expect(result.current).toBeNull();
+  });
+
+  it('las cuerdas son las de la afinación de la canción, y la nota va donde cae en ellas', () => {
+    const { result } = renderHook(() => useCuerdas());
+    expect(result.current.map((cuerda) => cuerda.midi)).toEqual([40, 45, 50, 55, 59, 64]);
+
+    // Un Mi2 en Do mayor: la sexta al aire en la estándar, su traste 2 en Drop D.
+    const grave: Arrangement = {
+      parts: [
+        {
+          id: 'p',
+          name: 'Riff',
+          blocks: [],
+          notes: [{ id: 'mi', offset: -20, start: 0, length: 1 }],
+          bars: 1,
+        },
+      ],
+    };
+    expect(posicionDeLaNota(grave, 'mi', 0)).toMatchObject({ cuerda: 6, traste: 0 });
+    const enDropD: Arrangement = { ...grave, afinacion: 'dropD' };
+    expect(posicionDeLaNota(enDropD, 'mi', 0)).toMatchObject({ cuerda: 6, traste: 2 });
+
+    act(() => useArrangementStore.setState({ arrangement: enDropD }));
+    expect(result.current.map((cuerda) => cuerda.midi)).toEqual([38, 45, 50, 55, 59, 64]);
   });
 
   it('el capo es el de la canción, y cero sin él', () => {

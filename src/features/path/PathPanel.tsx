@@ -26,7 +26,7 @@ import {
 } from '@core/music';
 import { useAcordeElegido } from '@state/acorde-elegido';
 import { useArrangementStore } from '@state/arrangement-store';
-import { useCapo } from '@state/nota-elegida';
+import { useCapo, useCuerdas } from '@state/nota-elegida';
 import {
   clasesDeLaMascara,
   selectActiveKey,
@@ -113,10 +113,12 @@ export type ShowableChord = Pick<PathChord, 'symbol' | 'root' | 'notes'>;
  */
 export function VoicingList({ chord }: { chord: ShowableChord }) {
   const capo = useCapo();
+  // Y en las cuerdas de la canción: en Drop D la quinta se coge con un dedo (adr/0256).
+  const tuning = useCuerdas();
   const activeKey = useSessionStore(selectActiveKey);
   const voicings = useMemo(
-    () => chordVoicings(chord.root, relativeIntervals(chord), { limit: 6, capo }),
-    [chord, capo],
+    () => chordVoicings(chord.root, relativeIntervals(chord), { limit: 6, capo, tuning }),
+    [chord, capo, tuning],
   );
   // La forma se nombra como en la tonalidad que queda debajo del capo; sin
   // tonalidad, como el propio cifrado (`cifradoDesdeElCapo`).

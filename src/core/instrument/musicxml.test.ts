@@ -250,6 +250,35 @@ describe('la partitura en MusicXML', () => {
     expect(xml).not.toContain('<notations>');
   });
 
+  it('con otra afinación la declara cuerda a cuerda, y la nota grave va donde cae en ella', () => {
+    // Un Re2 en Do mayor: por debajo de la sexta al aire de la estándar.
+    const partes = [parte({ bars: 1, notes: [{ id: 're', offset: -22, start: 0, length: 4 }] })];
+    const estandar = partituraEnMusicXml({ parts: partes }, cabecera())!;
+    expect(estandar).not.toContain('staff-tuning');
+    expect(estandar).not.toContain('Afinación');
+    expect(estandar).not.toContain('<technical>');
+
+    const dropD = partituraEnMusicXml({ parts: partes, afinacion: 'dropD' }, cabecera())!;
+    expect(dropD).toContain('<words>Afinación Drop D</words>');
+    expect(dropD).toContain(
+      '<staff-details><staff-tuning line="1"><tuning-step>D</tuning-step><tuning-octave>2</tuning-octave></staff-tuning>',
+    );
+    expect(dropD.match(/<staff-tuning /g)).toHaveLength(6);
+    expect(dropD).toContain('<string>6</string><fret>0</fret>');
+
+    // Con alteraciones y con capo: las dos cosas en el mismo `staff-details`.
+    const medioTono = partituraEnMusicXml(
+      { parts: partes, afinacion: 'halfStepDown', capo: 2 },
+      cabecera(),
+    )!;
+    expect(medioTono).toContain(
+      '<staff-tuning line="1"><tuning-step>E</tuning-step><tuning-alter>-1</tuning-alter><tuning-octave>2</tuning-octave></staff-tuning>',
+    );
+    expect(medioTono).toContain('</staff-tuning><capo>2</capo></staff-details>');
+    const abierta = partituraEnMusicXml({ parts: partes, afinacion: 'openD' }, cabecera())!;
+    expect(abierta).toContain('<tuning-step>F</tuning-step><tuning-alter>1</tuning-alter>');
+  });
+
   it('en sostenidos, dos acordes en un compás y una negra con puntillo', () => {
     const [uno] = compases(
       partituraEnMusicXml(

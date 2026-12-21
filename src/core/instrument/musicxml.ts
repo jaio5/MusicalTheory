@@ -33,6 +33,7 @@
 
 import {
   accidentalForKey,
+  afinacionDe,
   blockChord,
   capoDe,
   enSuTono,
@@ -49,6 +50,7 @@ import {
 } from '@core/music';
 
 import { notasDelPunteo, tabDelPunteo } from './tablatura-del-punteo';
+import { TUNINGS, type Tuning } from './tunings';
 
 /** Divisiones por negra: la semicorchea es la nota más corta que se escribe. */
 const DIVISIONES = 4;
@@ -187,10 +189,35 @@ interface Pasada {
   readonly notas: readonly NotaColocada[];
 }
 
+/**
+ * El capo y la afinación, como los declara MusicXML: `staff-tuning` por cuerda, de
+ * la más grave a la más aguda, y solo si no es la estándar, que es la que da por
+ * hecha quien lo abre (adr/0256). Vacío si no hay nada que decir.
+ */
+function detallesDelMastil(afinacion: Tuning, capo: number): string {
+  const cuerdas =
+    afinacion.id === 'standard'
+      ? ''
+      : afinacion.strings
+          .map(({ midi }, indice) => {
+            const nombre = noteName(normalizePitchClass(midi), afinacion.accidental);
+            const alter = nombre.endsWith('#') ? 1 : nombre.endsWith('b') ? -1 : 0;
+            return (
+              `<staff-tuning line="${indice + 1}"><tuning-step>${nombre[0]}</tuning-step>` +
+              (alter === 0 ? '' : `<tuning-alter>${alter}</tuning-alter>`) +
+              `<tuning-octave>${Math.floor(midi / 12) - 1}</tuning-octave></staff-tuning>`
+            );
+          })
+          .join('');
+  const elCapo = capo > 0 ? `<capo>${capo}</capo>` : '';
+  return cuerdas + elCapo === '' ? '' : `<staff-details>${cuerdas}${elCapo}</staff-details>`;
+}
+
 /** Las partes en el orden en que suenan, con sus vueltas escritas una tras otra. */
 function pasadasDe(arrangement: Arrangement, cabecera: CabeceraDeLaPartitura): Pasada[] {
   const { mode, beatsPerBar } = cabecera;
   const capo = capoDe(arrangement);
+  const afinacion = TUNINGS[afinacionDe(arrangement)].strings;
   return arrangement.parts.flatMap((guardada) => {
     const { part: parte, tonic } = enSuTono(guardada, cabecera.tonic);
     let desde = 0;
@@ -209,7 +236,7 @@ function pasadasDe(arrangement: Arrangement, cabecera: CabeceraDeLaPartitura): P
       desde += bloque.beats;
       return suyo;
     });
-    const tab = tabDelPunteo(notasDelPunteo(parte.notes, tonic), { capo });
+    const tab = tabDelPunteo(notasDelPunteo(parte.notes, tonic), { capo, afinacion });
     const sitio = new Map(tab.notas.map((nota) => [nota.id, nota]));
     const ordenadas = [...parte.notes].sort((a, b) => a.start - b.start);
     const notas = ordenadas
@@ -319,6 +346,7 @@ export function partituraEnMusicXml(
     return `<key><fifths>${quintas}</fifths><mode>${mode}</mode></key>`;
   };
   const capo = capoDe(arrangement);
+  const afinacion = TUNINGS[afinacionDe(arrangement)];
   const compas = beatsPerBar * DIVISIONES;
 
   let numero = 0;
@@ -338,13 +366,16 @@ export function partituraEnMusicXml(
             armaduraDe(pasada.tonic) +
             `<time><beats>${beatsPerBar}</beats><beat-type>4</beat-type></time>` +
             '<clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>' +
-            (capo > 0 ? `<staff-details><capo>${capo}</capo></staff-details>` : '') +
+            detallesDelMastil(afinacion, capo) +
             '</attributes>' +
             `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>` +
             `<per-minute>${bpm}</per-minute></metronome></direction-type><sound tempo="${bpm}"/></direction>` +
             (capo > 0
               ? `<direction placement="above"><direction-type><words>Capo ${capo}</words></direction-type></direction>`
-              : '')
+              : '') +
+            (afinacion.id === 'standard'
+              ? ''
+              : `<direction placement="above"><direction-type><words>Afinación ${afinacion.name}</words></direction-type></direction>`)
           : indice === 0 && cambia
             ? `<attributes>${armaduraDe(pasada.tonic)}</attributes>`
             : '';

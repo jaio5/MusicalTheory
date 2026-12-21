@@ -71,6 +71,7 @@ function documentOf(song: Song): Record<string, unknown> {
     bpm: song.bpm,
     // Solo si hay capo: sin él, el documento es el mismo que antes de existir.
     ...(song.capo === undefined ? {} : { capo: song.capo }),
+    ...(song.afinacion === undefined ? {} : { afinacion: song.afinacion }),
     sections: song.sections,
     updatedAt: song.updatedAt,
   };

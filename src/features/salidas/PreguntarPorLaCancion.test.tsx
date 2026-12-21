@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -133,6 +133,21 @@ describe('preguntar', () => {
     expect(within(estado).getByText(RESPUESTA.consejo)).toBeInTheDocument();
     expect(within(estado).getByText('«¿Qué le falta?»')).toBeInTheDocument();
     expect(within(estado).getByText(ES_UNA_OPINION)).toBeInTheDocument();
+  });
+
+  it('la afinación que viaja es la de la canción, no la del afinador', async () => {
+    const { fetchCancion } = pintar();
+    act(() => {
+      useSessionStore.setState({ tuningId: 'dropC' });
+      useArrangementStore.setState((estado) => ({
+        arrangement: { ...estado.arrangement, afinacion: 'dropD' },
+      }));
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+
+    expect(fetchCancion.mock.calls[0]![0].cancion.afinacion).toBe('dropD');
+    act(() => useSessionStore.setState({ tuningId: 'standard' }));
   });
 
   it('con tus palabras: vacío no se manda, y lo escrito va recortado de espacios', async () => {

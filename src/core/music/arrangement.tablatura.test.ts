@@ -12,6 +12,7 @@ import {
   addBlock,
   addNote,
   addPart,
+  afinacionDe,
   arrangementFromSong,
   capoDe,
   EMPTY_ARRANGEMENT,
@@ -25,6 +26,7 @@ import {
   renamePart,
   resizeNote,
   sectionsFromArrangement,
+  setAfinacion,
   setBlockShape,
   setCapo,
   setNoteString,
@@ -217,6 +219,46 @@ describe('el capo', () => {
       const leido = leerMontaje({ parts: [], capo });
       expect(leido).toEqual({ parts: [] });
     }
+  });
+
+  it('la afinación se pone y se quita, y la estándar no deja campo', () => {
+    const puesta = setAfinacion(EMPTY_ARRANGEMENT, 'dropD');
+    expect(afinacionDe(puesta)).toBe('dropD');
+    expect(setAfinacion(puesta, 'dropD')).toBe(puesta);
+    expect(setAfinacion(EMPTY_ARRANGEMENT, 'standard')).toBe(EMPTY_ARRANGEMENT);
+    const quitada = setAfinacion(puesta, 'standard');
+    expect(afinacionDe(quitada)).toBe('standard');
+    expect(quitada).not.toHaveProperty('afinacion');
+  });
+
+  it('la afinación va con el capo: ningún cambio se la lleva, y se lee del lienzo y de la guardada', () => {
+    let a = setAfinacion(setCapo(conCuerda(), 2), 'openG');
+    a = addPart(a, 'q');
+    a = movePart(a, 'q', 0);
+    a = removePart(a, 'q');
+    expect(afinacionDe(a)).toBe('openG');
+    expect(capoDe(a)).toBe(2);
+
+    const leida = leerMontaje(JSON.parse(JSON.stringify(a)));
+    expect(afinacionDe(leida!)).toBe('openG');
+    expect(capoDe(leida!)).toBe(2);
+    expect(leerMontaje({ parts: [], afinacion: 'inventada' })).toEqual({ parts: [] });
+    expect(leerMontaje({ parts: [], afinacion: 'dropC' })).toEqual({
+      parts: [],
+      afinacion: 'dropC',
+    });
+
+    const guardada = {
+      id: 'x',
+      name: 'Riff',
+      tonic: 2,
+      mode: 'major',
+      bpm: null,
+      sections: [{ name: 'A', degrees: ['I'] }],
+      updatedAt: 0,
+    } as const;
+    expect(arrangementFromSong(guardada)).not.toHaveProperty('afinacion');
+    expect(afinacionDe(arrangementFromSong({ ...guardada, afinacion: 'dropD' }))).toBe('dropD');
   });
 
   it('va y vuelve en la copia', () => {

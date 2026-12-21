@@ -16,6 +16,7 @@ import {
   type LeadNote,
   type PitchClass,
 } from '@core/music';
+import { useCuerdas } from '@state/nota-elegida';
 import { useNumeracion } from '@state/numeracion';
 import { useAncho } from '@ui/use-medida';
 
@@ -134,16 +135,23 @@ export const HojaDeTab = memo(function HojaDeTab({
   const finDe = (s: number) =>
     MARGEN + Math.min(porSistema, compases - s * porSistema) * beatsPerBar * porPulso;
 
+  // En las cuerdas de la canción (adr/0256).
+  const afinacion = useCuerdas();
   const tab = useMemo(
-    () => (notes.length > 0 ? tabDelPunteo(notasDelPunteo(notes, tonic), { capo }) : null),
-    [capo, notes, tonic],
+    () =>
+      notes.length > 0 ? tabDelPunteo(notasDelPunteo(notes, tonic), { capo, afinacion }) : null,
+    [afinacion, capo, notes, tonic],
   );
   const digitados = useMemo(
     () =>
       notes.length === 0 && blocks.length > 0
-        ? digitarLosBloques(blocks, tonic, mode, { capo, pulsosPorCompas: beatsPerBar })
+        ? digitarLosBloques(blocks, tonic, mode, {
+            capo,
+            afinacion,
+            pulsosPorCompas: beatsPerBar,
+          })
         : [],
-    [beatsPerBar, blocks, capo, mode, notes.length, tonic],
+    [afinacion, beatsPerBar, blocks, capo, mode, notes.length, tonic],
   );
 
   const notasEnLaTab = (tab?.notas ?? []).map((nota) => {

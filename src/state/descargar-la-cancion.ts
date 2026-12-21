@@ -1,6 +1,13 @@
-import { notasDelPunteo, partituraEnMusicXml, tabDelPunteo, tabEnTexto } from '@core/instrument';
+import {
+  notasDelPunteo,
+  partituraEnMusicXml,
+  tabDelPunteo,
+  tabEnTexto,
+  TUNINGS,
+} from '@core/instrument';
 import {
   arrangementFromSong,
+  afinacionDe,
   capoDe,
   enSuTono,
   escribirCopia,
@@ -170,12 +177,16 @@ export function textoDeLaTab(
   pulsosPorCompas: number,
 ): string | null {
   const capo = capoDe(arrangement);
+  const afinacion = TUNINGS[afinacionDe(arrangement)];
   const partes = arrangement.parts
     .filter((parte) => parte.notes.length > 0)
     .map((guardada) => {
       // En su tono: una parte que sube se toca más arriba en el mástil (adr/0253).
       const { part: parte, tonic } = enSuTono(guardada, cabecera.tonic);
-      const tab = tabDelPunteo(notasDelPunteo(parte.notes, tonic), { capo });
+      const tab = tabDelPunteo(notasDelPunteo(parte.notes, tonic), {
+        capo,
+        afinacion: afinacion.strings,
+      });
       const vueltas = repeatsOf(parte);
       // La parte que se llama como la canción no repite su nombre: en el lienzo
       // el título **es** el de la primera parte, y salían dos «Estrofa»
@@ -208,6 +219,8 @@ export function textoDeLaTab(
     keyName(cabecera.tonic, cabecera.mode),
     ...(cabecera.bpm === null ? [] : [`${cabecera.bpm} bpm`]),
     capo === 0 ? 'Sin capo' : `Capo ${capo}`,
+    // La estándar no se dice: es la que da por hecha quien lee una tab.
+    ...(afinacion.id === 'standard' ? [] : [`Afinación ${afinacion.name}`]),
   ].join(' · ');
   return `${cabecera.titulo}\n${datos}\n\n${partes.join('\n\n')}\n`;
 }
