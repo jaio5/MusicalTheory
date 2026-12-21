@@ -365,9 +365,10 @@ con la canción en blanco Ideas y Ensayar esperan
   original de cada una y abrir un MusicXML real en MuseScore y en Guitar Pro.
 - **Afinar guiado y los retos de componer están hechos**
   ([adr/0195](./adr/0195-los-retos-de-componer.md)): ocho retos en orden que se
-  superan haciéndolos, y el afinador va cuerda a cuerda. **Aprender jugando** —un
-  mapa, retos en las unidades— sigue sin diseño, y los ocho retos no están medidos
-  con personas.
+  superan haciéndolos, y el afinador va cuerda a cuerda. **Aprender jugando**: el
+  camino ya es un sendero de nodos en zigzag con la racha y los puntos a la vista
+  ([adr/0165](./adr/0165-el-camino-se-recorre-y-el-dia-se-abre-aparte.md)); los retos dentro de las unidades siguen sin
+  diseño, y los ocho retos de componer no están medidos con personas.
 - **La tarjeta habla solo de cómo acaba la canción** y de lo que tiene dentro; no
   cuenta cadencias por compás ni la forma, que es lo que hace Escribir (ADR 0192).
 

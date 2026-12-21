@@ -18,8 +18,8 @@ existía.
 **En las ideas para seguir una parte de la canción sale una tarjeta más, «Otra
 vez, un tono arriba»** (`features/salidas/OtraVezMasArriba.tsx`).
 
-- Enseña los acordes de la parte como están y un tono arriba, y dice en qué
-  tonalidad queda.
+- Enseña los acordes de la parte como están y un tono arriba, dice en qué
+  tonalidad queda y se escucha.
 - «Repetirla arriba» pone **una copia de la parte justo detrás, con su subida**
   (`repetirMasArriba`): acordes y punteo. Es un paso del deshacer, y la tarjeta
   lo deshace si la canción sigue como la dejó.
@@ -48,7 +48,8 @@ vez, un tono arriba»** (`features/salidas/OtraVezMasArriba.tsx`).
 ## Consecuencias
 
 - La IA sigue sin saber que una parte sube: lee la canción en su tonalidad única.
-- La tarjeta no se oye antes de ponerla: se escucha en la canción.
+- Se oye antes de ponerla: «Escuchar» toca los acordes de la parte y, detrás, los
+  mismos un tono arriba. El punteo no suena ahí; sí en la canción, una vez puesta.
 - Comprobado en Chromium a 1280 y a 390 con una cuenta de prueba y la base
   local, sin texto libre: sale detrás de las ideas, y delante al pedir «Que
   suba»; al ponerla, «Escribir» enseña la parte nueva en «A mayor (+1 tono)».

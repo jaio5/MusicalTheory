@@ -25,6 +25,9 @@ export interface OtraVezMasArribaProps {
   readonly tonalidad: { readonly tonic: PitchClass; readonly mode: KeyMode };
   /** Si es lo que se pidió («Que suba»): entonces lleva el botón principal. */
   readonly destacada: boolean;
+  /** Si está sonando la parte y, detrás, la parte arriba. */
+  readonly suena: boolean;
+  readonly onEscuchar: () => void;
 }
 
 /**
@@ -35,7 +38,13 @@ export interface OtraVezMasArribaProps {
  * es lo que el juez de las salidas mide, sino que repite los tuyos más arriba.
  * Por eso no gasta nada y se pone sin esperar.
  */
-export function OtraVezMasArriba({ partId, tonalidad, destacada }: OtraVezMasArribaProps) {
+export function OtraVezMasArriba({
+  partId,
+  tonalidad,
+  destacada,
+  suena,
+  onEscuchar,
+}: OtraVezMasArribaProps) {
   const arrangement = useArrangementStore((state) => state.arrangement);
   const acciones = useArrangementStore((state) => state.actions);
   /** La canción antes y después de ponerla, para deshacer solo lo propio. */
@@ -95,6 +104,13 @@ export function OtraVezMasArriba({ partId, tonalidad, destacada }: OtraVezMasArr
             </ol>
           </div>
         ))}
+      </div>
+
+      {/* Escuchar antes que ponerla, como en las ideas. */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="quiet" tamano="compacto" onClick={onEscuchar}>
+          {suena ? 'Parar' : 'Escuchar'}
+        </Button>
       </div>
 
       {puesta ? (

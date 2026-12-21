@@ -15,6 +15,7 @@ import {
   RUMBO_IDS,
   RUMBOS,
   scheduleProgression,
+  tonicaDe,
   writtenBlock,
   type Arrangement,
   type CapturedStep,
@@ -214,7 +215,7 @@ export function Ideas({
    * encendían a la vez y se paraban la una a la otra (adr/0115).
    */
   const [sonando, setSonando] = useState<{
-    cual: SalidaPropuesta | 'mia';
+    cual: SalidaPropuesta | 'mia' | 'arriba';
     desde: SalidaPropuesta | null;
     step: number | null;
   } | null>(null);
@@ -362,9 +363,11 @@ export function Ideas({
    * ideas seguidas, lo que se quiere hacer con la que suena es cortarla.
    */
   async function escuchar(
-    cual: SalidaPropuesta | 'mia',
+    cual: SalidaPropuesta | 'mia' | 'arriba',
     pasos: readonly PasoQueSuena[],
     desde: SalidaPropuesta | null = null,
+    /** Desde qué paso suena un tono arriba: la parte repetida (adr/0254). */
+    arribaDesde = Number.POSITIVE_INFINITY,
   ) {
     /* v8 ignore next 3 -- sin tonalidad no hay nada que escuchar en pantalla */
     if (activeKey === null) {
@@ -376,10 +379,10 @@ export function Ideas({
       return;
     }
     const programa = scheduleProgression(
-      pasos.map((step) => {
+      pasos.map((step, indice) => {
         // Con su especie: un G7 tiene que sonar con su séptima.
         const chord = blockChord(
-          activeKey.tonic,
+          indice < arribaDesde ? activeKey.tonic : tonicaDe(activeKey.tonic, { sube: 2 }),
           activeKey.mode,
           writtenBlock('', step.degree, step.beats, step.especie),
         );
@@ -579,6 +582,16 @@ export function Ideas({
           partId={llegado.fuente.partId}
           tonalidad={tonalidad}
           destacada={pideSubir}
+          suena={sonando?.cual === 'arriba'}
+          // Lo tuyo y, detrás, lo mismo arriba: la subida se oye al llegar.
+          onEscuchar={() =>
+            void escuchar(
+              'arriba',
+              [...llegado.peticion.progression, ...llegado.peticion.progression],
+              null,
+              llegado.peticion.progression.length,
+            )
+          }
         />
       ) : null;
 
