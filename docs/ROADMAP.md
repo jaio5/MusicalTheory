@@ -277,8 +277,10 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
   - **Modular**, que es ese sexto camino: sin él, `que-suba` es la dominante de la
-    dominante o un color de tensión, no un cambio de tonalidad, y el `flamenco` en
-    mayor no se cumple nunca; la pantalla lo dice con el aviso.
+    dominante o un color de tensión, no un cambio de tonalidad. El `flamenco` en
+    mayor ya se cumple sin modular, al continuar: baja la andaluza de la relativa
+    menor ([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md));
+    al retocar no, y la pantalla lo dice con el aviso.
   - **La novena sobre la sexta o la séptima** (`6/9`, `maj9`): un bloque guarda la
     sexta y la novena añadida
     ([adr/0238](./adr/0238-un-bloque-puede-llevar-sexta-o-novena-anadida.md)), no
@@ -286,9 +288,9 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     cuenta.
   - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
     sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.
-  - **Lo que el dominio no sabe construir**: con inspiración, 2 de 16 peticiones
-    del examen se quedan sin ninguna idea que cumpla —el flamenco en mayor y «más
-    alegre» sobre `i VI III VII`— ([MEDIR.md](./MEDIR.md), «4. Ideas»). Elegir ya no
+  - **Lo que el dominio no sabe construir**: con inspiración y leída la petición,
+    1 de 16 del examen se queda sin ninguna idea que cumpla —«más alegre» sobre
+    `i VI III VII`— ([MEDIR.md](./MEDIR.md), «4. Ideas»). Elegir ya no
     lo hace un modelo
     ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)):
     lo que sube esa cifra es construir la salida que falta.

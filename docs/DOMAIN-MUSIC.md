@@ -815,7 +815,11 @@ suena en el 9 y en el 10, no con el esquema.
   consecuente, la sección que contrasta tras dos que empiezan igual, y la vuelta a
   la primera tras ella. **Una andaluza reposa en su V** (`centroFrigio`): sin estilo,
   si lo tuyo es la bajada entera; en un flamenco, siempre que se llega por el VI o
-  desde el iv. Ahí `seguir` puede acabar sin resolver a la i.
+  desde el iv. Ahí `seguir` puede acabar sin resolver a la i. **En un mayor, pedido
+  flamenco con palabras**, lo que sigue baja la andaluza de la relativa menor
+  —`vi V IV V/vi`, `Am G F E` en Do— y reposa en ese `V/vi`, en tríada
+  (`centroFrigioDeLaRelativa`,
+  [adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md)).
 
 **Doce estilos**, agrupados en el selector por lo que se toca: «De riff» (rock,
 metal, blues, funk), «De canción» (pop, folk, country, reggae) y «De armonía» (jazz,

@@ -1004,6 +1004,14 @@ Con traducción, 2 llamadas y 0,0001 $: «como Chet Baker» se lee como jazz y �
 Jovi» como rock. Sin modelo, esas dos se quedan sin leer. Las dos que no cumplen son
 las de siempre: el flamenco en mayor y «más alegre» sobre el eólico.
 
+**El 21 de diciembre de 2026 el flamenco en mayor dejó de ser un hueco**
+([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md)): al
+continuar, lo que sigue baja la andaluza de la relativa menor. Sin modelo
+(`pnpm examen:salidas`), 14 de 16 leídas, **24 de 48** que cumplen y **13 de 16**
+peticiones con alguna que cumple; en las seis de donde se escogen, 36 de 96. La fila
+con la traducción no se ha vuelto a medir contra la API. Queda «más alegre» sobre el
+eólico.
+
 Repetido el 19 de diciembre de 2026 (`pnpm examen:salidas --api`, 5 llamadas y
 0,0002 $): 26 de 48 y 14 de 16, lo mismo; sin inspiración, 71 de 72 casos enteros.
 

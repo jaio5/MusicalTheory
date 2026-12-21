@@ -457,13 +457,43 @@ describe('los huecos del examen de la inspiración', () => {
     expect(sinPedir.some((s) => grados(s) === grados(cumplen[0]!))).toBe(false);
   });
 
-  it('más alegre sobre un eólico y flamenco en mayor no tienen arreglo, y se dice', () => {
+  it('más alegre sobre un eólico no tiene arreglo, y se dice', () => {
     // En `i VI III VII` el único acorde menor es tu tónica del compás 1, y el
     // catálogo menor no tiene el IV dórico ni la tercera de picardía.
     const alegre = menuDe('eolico-pop', 'retocar', 'mas-alegre');
     expect(alegre.cumplen).toEqual([]);
-    const flamenco = menuDe('pop-eje', 'continuar', 'flamenco');
-    expect(flamenco.cumplen).toEqual([]);
+  });
+
+  /**
+   * **Flamenco en un mayor** (adr/0239): lo que sigue baja la andaluza de la relativa
+   * menor —`vi V IV V/vi`, `Am G F E` en Do— y reposa en su V. Antes no se cumplía
+   * nunca: era uno de los dos huecos del examen.
+   */
+  it('flamenco sobre un mayor: la andaluza de la relativa, que reposa en su V', () => {
+    const { menu, cumplen, sinPedir } = menuDe('pop-eje', 'continuar', 'flamenco');
+    expect(cumplen.map(grados)).toContain('vi V IV V/vi');
+    // Las que cumplen acaban todas con la bajada entera, y van delante.
+    expect(cumplen.every((s) => grados(s).endsWith('vi V IV V/vi'))).toBe(true);
+    expect(menu[0]).toBe(cumplen[0]);
+    expect(cumplen[0]!.path).toBe('seguir');
+    expect(cumplen[0]!.que).toMatch(/la bajada andaluza de tu relativa menor/u);
+    // El juez nombra el acorde en el que reposa, no el V de la tonalidad.
+    const motivos = cumplen[0]!.encaje!.criterios.map((criterio) => criterio.motivo).join(' ');
+    expect(motivos).toMatch(/IV V\/vi en el \d+: llega al V\/vi, el reposo frigio del flamenco/u);
+    // Sin pedirlo no sale, tampoco con el estilo puesto: una rumba en mayor se queda
+    // en su tonalidad, que es lo que anotó el arreglista.
+    const caso = CORPUS.find((c) => c.id === 'pop-eje')!;
+    const rumba = salidasPosibles(caso.mode, 'continuar', caso.compases, {
+      ...caso.contexto,
+      estilo: 'flamenco',
+    });
+    for (const sin of [sinPedir, rumba]) {
+      expect(sin.some((s) => grados(s).endsWith('V/vi'))).toBe(false);
+    }
+  });
+
+  it('retocando un mayor no hay manera de hacerla flamenca', () => {
+    expect(menuDe('pop-eje', 'retocar', 'flamenco').cumplen).toEqual([]);
   });
 });
 
@@ -600,9 +630,9 @@ describe('lo que se dice si ninguna lo cumple', () => {
   const tuyos = pasos('I V vi IV');
   const menu = salidasPosibles('major', 'retocar', tuyos);
 
-  it('el flamenco en mayor no sale, y se dice', () => {
+  it('retocando un mayor el flamenco no sale, y se dice', () => {
     expect(loQueNoSeCumple('major', tuyos, { inspiracion: 'flamenco' }, menu)).toBe(
-      'En mayor no sé hacerla flamenca sin cambiar de tonalidad: estas son las que mejor encajan.',
+      'En mayor solo sé hacerla flamenca añadiendo una parte que baje a su relativa: estas son las que mejor encajan.',
     );
   });
 

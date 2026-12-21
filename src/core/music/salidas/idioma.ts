@@ -10,7 +10,7 @@ import { resolveDegree, type DegreeSymbol } from '../progressions';
 import type { SectionRole } from '../song';
 import { STYLES, type StyleId } from '../styles';
 import type { ContextoDeSalidas, NotaDelCompas } from './contexto';
-import { pideLaSensible, pideLaSextaEnLaTonica } from './inspiracion';
+import { pideLaAndaluzaDeLaRelativa, pideLaSensible, pideLaSextaEnLaTonica } from './inspiracion';
 import { cadenciaPropia } from './juez/cadencia';
 import { vivePrestado } from './juez/novedad';
 import { pulsosHabituales } from './juez/ritmo-armonico';
@@ -115,6 +115,12 @@ export interface Idioma {
    * con otra especie (`especieNueva`).
    */
   readonly sextaEnLaTonica: boolean;
+  /**
+   * Si se ha pedido flamenco con palabras: en mayor, lo que sigue puede bajar la
+   * andaluza de la relativa menor y reposar en su V (`pideLaAndaluzaDeLaRelativa`,
+   * adr/0239). Con el estilo a secas no: una rumba en mayor no se va ahí sola.
+   */
+  readonly andaluzaDeLaRelativa: boolean;
   readonly papel: SectionRole;
   /** Los pulsos de un compás nuevo. */
   readonly pulsos: number;
@@ -449,6 +455,7 @@ export function idiomaDe(
     lenguaje,
     dominantes,
     sextaEnLaTonica: pideLaSextaEnLaTonica(contexto),
+    andaluzaDeLaRelativa: pideLaAndaluzaDeLaRelativa(contexto),
     papel: contexto.papel ?? 'idea',
     pulsos,
     compas,

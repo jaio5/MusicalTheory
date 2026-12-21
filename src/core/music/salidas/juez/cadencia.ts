@@ -416,7 +416,7 @@ function reposoDelFlamenco(j: Juicio): Hecho | null {
   });
   return {
     valor: acotar(0.9 * aTiempo * 1.2 - 0.2),
-    motivo: `${j.cancion[frigio - 1]!.degree} V en el ${compas + 1}: llega al V, el reposo frigio ${j.estilo === 'flamenco' ? 'del flamenco' : 'de la andaluza'}${aTiempo >= 0.9 ? '' : ', pero a destiempo de la frase'}.`,
+    motivo: `${j.cancion[frigio - 1]!.degree} ${llegada.degree} en el ${compas + 1}: llega al ${llegada.degree}, el reposo frigio ${j.estilo === 'flamenco' ? 'del flamenco' : 'de la andaluza'}${aTiempo >= 0.9 ? '' : ', pero a destiempo de la frase'}.`,
   };
 }
 
