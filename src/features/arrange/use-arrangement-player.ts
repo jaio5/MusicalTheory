@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useProgressionPlayer } from '@state/use-progression-player';
 import { useSessionStore } from '@state/session-store';
-import type { BandaGuardada } from '@state/workspace';
+import { volumenDeLaPista, type BandaGuardada } from '@state/workspace';
 
 import {
   clampBpm,
@@ -77,10 +77,13 @@ export function mezclaDe(banda: BandaGuardada, conBanda: boolean): NivelesDeLaMe
   if (!banda.encendida) {
     return { acordes: 1, bajo: 0, bateria: 0 };
   }
+  // Cada pista a su volumen (adr/0244), y la apagada a cero sin perder el suyo.
+  const nivel = (pista: keyof BandaGuardada['pistas']) =>
+    banda.pistas[pista] ? volumenDeLaPista(banda, pista) : 0;
   return {
-    acordes: banda.pistas.acompanamiento ? 1 : 0,
-    bajo: banda.pistas.bajo ? 1 : 0,
-    bateria: banda.pistas.bateria ? 1 : 0,
+    acordes: nivel('acompanamiento'),
+    bajo: nivel('bajo'),
+    bateria: nivel('bateria'),
   };
 }
 

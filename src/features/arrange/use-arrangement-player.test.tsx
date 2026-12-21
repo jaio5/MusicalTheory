@@ -404,6 +404,18 @@ describe('cuánto suena cada instrumento', () => {
     });
   });
 
+  it('cada pista suena a su volumen, y la apagada a cero aunque lo tenga (adr/0244)', () => {
+    const todas = { bateria: true, bajo: true, acompanamiento: false };
+    const volumenes = { bateria: 0.5, acompanamiento: 0.8 };
+
+    expect(mezclaDe({ encendida: true, pistas: todas, volumenes }, true)).toEqual({
+      acordes: 0,
+      // El que no tiene volumen guardado suena entero.
+      bajo: 1,
+      bateria: 0.5,
+    });
+  });
+
   it('apagarla a mitad calla la batería y el bajo, y deja el acompañamiento', () => {
     expect(mezclaDe({ encendida: false, pistas }, true)).toEqual({
       acordes: 1,

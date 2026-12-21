@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { TODAS_LAS_PISTAS } from '@core/music';
 
 import {
   DEFAULT_BANCO,
@@ -10,6 +11,8 @@ import {
   REPARTOS_DE_FABRICA,
   BANDA_DE_FABRICA,
   VOLUMEN_DE_OIRME_DE_FABRICA,
+  VOLUMEN_ENTERO,
+  volumenDeLaPista,
 } from './workspace';
 
 describe('Preferencias', () => {
@@ -65,9 +68,30 @@ describe('Preferencias', () => {
     const banda = {
       encendida: true,
       pistas: { bateria: true, bajo: false, acompanamiento: true },
+      volumenes: { bateria: 0.4, bajo: 1, acompanamiento: 0 },
     };
 
     expect(parsePreferences({ banda }).banda).toEqual(banda);
+  });
+
+  it('el volumen de cada pista: entre 0 y 1, o entero (adr/0244)', () => {
+    const guardada = (volumenes: unknown) =>
+      parsePreferences({ banda: { encendida: true, volumenes } }).banda;
+
+    // Lo guardado antes de que hubiera volúmenes suena entero.
+    expect(parsePreferences({ banda: { encendida: true } }).banda.volumenes).toEqual(
+      VOLUMEN_ENTERO,
+    );
+    for (const raro of ['fuerte', [0.5], null]) {
+      expect(guardada(raro).volumenes).toEqual(VOLUMEN_ENTERO);
+    }
+    expect(guardada({ bateria: 1.5, bajo: -1, acompanamiento: '0.5' }).volumenes).toEqual(
+      VOLUMEN_ENTERO,
+    );
+    expect(guardada({ bajo: 0.25 }).volumenes).toEqual({ ...VOLUMEN_ENTERO, bajo: 0.25 });
+    expect(volumenDeLaPista(guardada({ bajo: 0.25 }), 'bajo')).toBe(0.25);
+    // Una banda escrita sin volúmenes —las de antes— suena entera.
+    expect(volumenDeLaPista({ encendida: true, pistas: TODAS_LAS_PISTAS }, 'bateria')).toBe(1);
   });
 
   it('de la banda, lo que no es un si o un no se queda de fabrica', () => {
@@ -78,7 +102,11 @@ describe('Preferencias', () => {
     );
     expect(
       parsePreferences({ banda: { encendida: true, pistas: { bajo: 0, bateria: false } } }).banda,
-    ).toEqual({ encendida: true, pistas: { bateria: false, bajo: true, acompanamiento: true } });
+    ).toEqual({
+      encendida: true,
+      pistas: { bateria: false, bajo: true, acompanamiento: true },
+      volumenes: VOLUMEN_ENTERO,
+    });
     expect(parsePreferences({ banda: { pistas: null } }).banda).toEqual(BANDA_DE_FABRICA);
   });
 

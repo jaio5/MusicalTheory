@@ -210,13 +210,33 @@ export interface WorkspacePreferences {
 export interface BandaGuardada {
   readonly encendida: boolean;
   readonly pistas: PistasDeLaBanda;
+  /**
+   * Cuánto suena cada pista, de 0 a 1 (adr/0244). Aparte del interruptor: apagar
+   * una pista no le quita el volumen que tenía, y al encenderla vuelve a él. La
+   * que falta suena entera.
+   */
+  readonly volumenes?: Partial<VolumenesDeLaBanda>;
+}
+
+export type VolumenesDeLaBanda = Readonly<Record<keyof PistasDeLaBanda, number>>;
+
+/** El volumen de una pista de la banda: el guardado, o entero si no hay ninguno. */
+export function volumenDeLaPista(banda: BandaGuardada, pista: keyof PistasDeLaBanda): number {
+  return banda.volumenes?.[pista] ?? 1;
 }
 
 /**
  * Apagada de fábrica: quien abre componer por primera vez espera oír lo que ha
  * escrito, y una batería que entra sin pedirla tapa justo eso.
  */
-export const BANDA_DE_FABRICA: BandaGuardada = { encendida: false, pistas: TODAS_LAS_PISTAS };
+/** Las tres pistas a su volumen entero. */
+export const VOLUMEN_ENTERO: VolumenesDeLaBanda = { bateria: 1, bajo: 1, acompanamiento: 1 };
+
+export const BANDA_DE_FABRICA: BandaGuardada = {
+  encendida: false,
+  pistas: TODAS_LAS_PISTAS,
+  volumenes: VOLUMEN_ENTERO,
+};
 
 export interface MicrofonoGuardado {
   readonly id: string;
@@ -302,12 +322,27 @@ function parseBanda(raw: unknown): BandaGuardada {
     const valor = guardadas[nombre];
     return typeof valor === 'boolean' ? valor : TODAS_LAS_PISTAS[nombre];
   };
+  const { volumenes } = raw as Record<string, unknown>;
+  const guardados =
+    typeof volumenes === 'object' && volumenes !== null && !Array.isArray(volumenes)
+      ? (volumenes as Record<string, unknown>)
+      : {};
+  // Entre 0 y 1, o entero: un volumen raro no puede dejar una pista muda sin mando.
+  const volumen = (nombre: keyof PistasDeLaBanda): number => {
+    const valor = guardados[nombre];
+    return typeof valor === 'number' && valor >= 0 && valor <= 1 ? valor : 1;
+  };
   return {
     encendida: typeof encendida === 'boolean' ? encendida : BANDA_DE_FABRICA.encendida,
     pistas: {
       bateria: pista('bateria'),
       bajo: pista('bajo'),
       acompanamiento: pista('acompanamiento'),
+    },
+    volumenes: {
+      bateria: volumen('bateria'),
+      bajo: volumen('bajo'),
+      acompanamiento: volumen('acompanamiento'),
     },
   };
 }

@@ -529,12 +529,12 @@ describe('la banda', () => {
     useSessionStore.getState().actions.setBanda(banda);
 
     expect(useSessionStore.getState().banda).toEqual(banda);
-    expect(loadPreferences().banda).toEqual(banda);
+    expect(loadPreferences().banda).toMatchObject(banda);
 
     useSessionStore.setState({ banda: DEFAULT_PREFERENCES.banda });
     useSessionStore.getState().actions.loadWorkspace();
 
-    expect(useSessionStore.getState().banda).toEqual(banda);
+    expect(useSessionStore.getState().banda).toMatchObject(banda);
   });
 
   it('cambiar de estilo no apaga la banda', () => {
@@ -542,6 +542,6 @@ describe('la banda', () => {
     useSessionStore.getState().actions.setBanda(banda);
     useSessionStore.getState().actions.setStyle('reggae');
 
-    expect(loadPreferences().banda).toEqual(banda);
+    expect(loadPreferences().banda).toMatchObject(banda);
   });
 });
