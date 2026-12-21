@@ -513,7 +513,7 @@ export function candidatasDeSalida(
       continue;
     }
     vistas.add(clave);
-    const colores = coloresDe(mode, original, cancion);
+    const colores = coloresDe(mode, original, cancion, contexto.estilo ?? null);
     candidatas.push({
       path: borrador.path,
       secciones,

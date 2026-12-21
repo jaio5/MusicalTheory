@@ -114,6 +114,8 @@ describe('el título en llano', () => {
       titulo('continuar', salida('seguir', colores, parte(true, 'I V vi IV'), parte(false, nuevo)));
     expect(seguir(['cierra'], 'I IV V I')).toBe('Sigue y cierra en casa: I IV V I');
     expect(seguir(['abierto'], 'I ii V')).toBe('Sigue y se queda abierta, pasando por ii');
+    // El reposo frigio no es quedarse en el aire: es como acaba una andaluza.
+    expect(seguir(['reposa'], 'vi V IV V/vi')).toMatch(/^Sigue y reposa como una andaluza/u);
     expect(
       titulo(
         'continuar',
@@ -131,6 +133,9 @@ describe('el título en llano', () => {
     );
     expect(retoque('otro-final', ['abierto'], 'I V IV vi')).toBe(
       'Otro final, más abierto: IV en el compás 3 y algo más',
+    );
+    expect(retoque('otro-final', ['reposa'], 'I V IV V/vi')).toMatch(
+      /^Otro final, que reposa como una andaluza/u,
     );
     expect(retoque('rearmonizar', ['oscurece'], 'I iii vi IV')).toBe(
       'Más oscura: iii en el compás 2',

@@ -24,6 +24,7 @@ export const COLORES_EN_LLANO: Readonly<Record<Color, string>> = {
   tension: 'Con más tensión',
   prestado: 'Con un acorde prestado',
   cierra: 'Acaba en casa',
+  reposa: 'Reposa como una andaluza',
   abierto: 'Se queda abierta',
   'mas-lento': 'Más lenta',
   'mas-rapido': 'Más movida',

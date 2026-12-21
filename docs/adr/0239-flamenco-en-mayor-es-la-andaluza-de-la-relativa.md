@@ -33,6 +33,11 @@ ya lleva del `IV` al `V/vi` bajando medio tono.
 - **Acabar ahí es acabar** (`centroFrigioDeLaRelativa`, que mira `reposoFrigio`): la
   comprobación de `seguir` no exige la tónica y el juez lo cuenta como reposo, y
   nombra el acorde al que llega —«IV V/vi en el 8: llega al V/vi»—.
+- **La tarjeta dice que reposa, no que se queda en el aire.** Cómo acaba una idea
+  tiene tres respuestas (`coloresDe`): `cierra` en la tónica, `reposa` en el reposo
+  frigio —también el de una andaluza en menor— y `abierto` en lo demás. El acorde
+  en el que se descansa no cuenta como `tension`. En pantalla: «Sigue y reposa como
+  una andaluza».
 - **Se cumple si la salida pone `V IV V/vi`**, que es el `VII VI V` del menor.
 - **Al retocar un mayor sigue sin cumplirse**, y el aviso lo dice: «En mayor solo sé
   hacerla flamenca añadiendo una parte que baje a su relativa».
@@ -75,6 +80,10 @@ ya lleva del `IV` al `V/vi` bajando medio tono.
   cumple: dice en qué modo arranca una canción hecha de esa idea (`arranques.ts`).
 - En pantalla se lee con grados: «Un cierre hasta el V/vi».
 - `que-suba` sigue sin cambiar de tonalidad: eso sí pide modular.
+- Una idea que acaba en el reposo frigio ya no cumple el rumbo «Que se quede
+  abierta», que mira el color `abierto`; tampoco «Que cierre».
+- Visto en Chromium con una cuenta de prueba en la base local: sobre `G D Em C`,
+  pedir flamenco enseña dos ideas que acaban en `Em D C B`, con ese título.
 - No está escuchado. Que `Am G F E` detrás de `C G Am F` suene a flamenco y no a un
   final colgado lo tiene que decir un músico; el examen contra el modelo de pago no
   se ha repetido con este cambio.
