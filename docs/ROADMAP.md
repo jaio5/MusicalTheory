@@ -534,7 +534,7 @@ y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni
 Safari. El trozo que se repite ya se elige por compases
 ([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)), y se cambia de pista con la canción abierta: a la cuenta suben las que caben ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), sin probar con un fichero que no quepa entero. Quien no tiene tablatura saca una hoja de acordes de un vídeo o un sonido suyo ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)), probado con un vídeo, con una canción entera de casi cinco minutos y guardándola en una cuenta; sin probar en un teléfono de verdad ni en Safari. Falta:
 
-- **Que la hoja sacada de un sonido sepa dónde cae el compás.** Las barras cuentan desde el principio del fichero. El tempo leído puede no ser el de la canción: se cambia a la mitad o al doble antes de abrirla ([adr/0245](./adr/0245-la-hoja-de-un-audio-se-escribe-a-la-mitad-o-al-doble.md)), no a un tresillo.
+- **Que la hoja sacada de un sonido sepa dónde cae el compás.** El primer compás empieza donde entra el primer acorde ([adr/0246](./adr/0246-la-hoja-de-un-audio-empieza-en-el-primer-acorde.md)), que es una suposición: una anacrusa la descoloca y se mueve a mano en «Que coincidan». El tempo leído puede no ser el de la canción: se cambia a la mitad o al doble antes de abrirla ([adr/0245](./adr/0245-la-hoja-de-un-audio-se-escribe-a-la-mitad-o-al-doble.md)), no a un tresillo. Sin probar con una canción entera que abra con otros instrumentos.
 - **Sacarla de un enlace de YouTube** no se puede: su marco no deja leer el sonido.
 
 ## Lo que se decidió no hacer

@@ -35,6 +35,11 @@ export interface CancionMontada {
   readonly propio?: File;
   readonly fichero: Uint8Array;
   readonly pista: number;
+  /**
+   * En qué milisegundo del medio empieza la tablatura, si se sabe: la hoja sacada
+   * de un sonido empieza donde entra su primer acorde (adr/0246).
+   */
+  readonly inicioMs?: number;
 }
 
 function tituloDe(trae: LoQueTraeElFichero, nombreDelFichero: string): string {
@@ -163,7 +168,13 @@ export function MontarCancion({
       onSubmit={(e) => {
         e.preventDefault();
         if (fichero !== null && medio !== null && titulo.trim() !== '') {
-          alMontar({ titulo: titulo.trim(), ...medio, fichero, pista });
+          alMontar({
+            titulo: titulo.trim(),
+            ...medio,
+            fichero,
+            pista,
+            ...(deUnAudio !== null && { inicioMs: deUnAudio.hoja.empiezaEnMs }),
+          });
         }
       }}
     >
@@ -218,8 +229,9 @@ export function MontarCancion({
               {deUnAudio.hoja.acordes === 1
                 ? 'He escrito 1 acorde'
                 : `He escrito ${deUnAudio.hoja.acordes} acordes`}{' '}
-              a {deUnAudio.hoja.bpm} pulsos por minuto. Los que oí con duda llevan «?», y las barras
-              son para contar: no sé dónde cae el compás. Se toca con «{deUnAudio.nombre}».
+              a {deUnAudio.hoja.bpm} pulsos por minuto. Los que oí con duda llevan «?». El primer
+              compás empieza donde entra el primer acorde: si la canción no entra ahí, muévelo
+              después en «Que coincidan». Se toca con «{deUnAudio.nombre}».
             </p>
             {/* El tempo leído es a veces la mitad o el doble: se cambia a un toque. */}
             <div className="flex flex-wrap items-center gap-2">

@@ -82,6 +82,12 @@ vi.mock('@features/tocar', () => ({
       >
         Montada con lo mío
       </button>
+      <button
+        type="button"
+        onClick={() => props.alMontar({ ...MONTADA, video: '', propio: PROPIO, inicioMs: 1300 })}
+      >
+        Montada de un sonido
+      </button>
       <button type="button" onClick={props.alCancelar}>
         Cancelar
       </button>
@@ -357,6 +363,15 @@ describe('montar una', () => {
 
     expect(screen.getByText('Suena La montada, pista 2, desde 0')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument();
+  });
+
+  it('la que sabe dónde empieza suena desde ahí: la hoja sacada de un sonido', async () => {
+    await pintar();
+    await pulsar('Montar una canción');
+
+    await pulsar('Montada de un sonido');
+
+    expect(screen.getByText(/Suena La montada, pista 2, desde 1300/)).toBeInTheDocument();
   });
 
   it('con un fichero del equipo suena igual, y se guarda sin él: el sonido no sube', async () => {

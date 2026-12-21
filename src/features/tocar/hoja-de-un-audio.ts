@@ -14,7 +14,12 @@
 import { oirLaGrabacionEntera } from '@audio/analyze-recording';
 import { leerUnAudio, porQueNoSeLee } from '@audio/leer-un-audio';
 import { PARA_UNA_MEZCLA } from '@audio/offline-chords';
-import type { CapturedChord } from '@core/music';
+import {
+  RETARDO_DEL_TONO_MS,
+  SUENA_DESDE,
+  type CapturedChord,
+  type FotogramaDeTono,
+} from '@core/music';
 import { hojaDeLoOido, MAX_TITULO } from '@core/tutorial';
 import { hojaDeAcordes } from '@media/hoja-importada';
 
@@ -35,6 +40,8 @@ export interface HojaEscrita {
   /** Cuántos acordes lleva y a qué tempo se ha escrito, para decirlo. */
   readonly acordes: number;
   readonly bpm: number;
+  /** En qué milisegundo del fichero empieza la hoja: donde entra el primer acorde (adr/0246). */
+  readonly empiezaEnMs: number;
   readonly oido: LoOido;
 }
 
@@ -64,8 +71,34 @@ export async function escribirLaHoja(
     titulo,
     acordes: hoja.acordes,
     bpm: hoja.bpm,
+    empiezaEnMs: hoja.empiezaEnMs,
     oido,
   };
+}
+
+/**
+ * Los acordes, con el primero donde de verdad empieza a sonar.
+ *
+ * El modelo de acordes mira alrededor de cada ventana y da el primer acorde por
+ * empezado antes de que suene —medio segundo antes, medido con una toma que abre
+ * con silencio—. La hoja empieza en ese acorde (adr/0246), así que se trae al
+ * primer análisis que suena, con el retardo del motor de tono descontado, como
+ * hace la toma de componer. Si ya sonaba otra cosa antes, se queda donde estaba.
+ */
+export function desdeQueSuena(
+  acordes: readonly CapturedChord[],
+  fotogramas: readonly FotogramaDeTono[],
+): readonly CapturedChord[] {
+  const primero = acordes[0];
+  const suena = fotogramas.find((fotograma) => fotograma.rms >= SUENA_DESDE)?.at;
+  if (primero === undefined || suena === undefined) {
+    return acordes;
+  }
+  const desde = Math.max(0, suena - RETARDO_DEL_TONO_MS);
+  if (desde <= primero.at || desde >= (acordes[1]?.at ?? Infinity)) {
+    return acordes;
+  }
+  return [{ ...primero, at: desde }, ...acordes.slice(1)];
 }
 
 export interface ParaSacarLaHoja {
@@ -95,7 +128,10 @@ export async function sacarLaHoja(
   try {
     const oido = await oir(leido.recording, queSuena === 'cancion' ? PARA_UNA_MEZCLA : {});
     const hoja = await escribirLaHoja(
-      { acordes: oido.chords, acabaEnMs: leido.segundos * 1000 },
+      {
+        acordes: desdeQueSuena(oido.chords, oido.fotogramas),
+        acabaEnMs: leido.segundos * 1000,
+      },
       tituloDe(fichero.name),
       oido.bpm,
       escribir,
