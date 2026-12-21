@@ -284,7 +284,7 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   - **La novena sobre la sexta o la séptima** (`6/9`, `maj9`): un bloque guarda la
     sexta y la novena añadida
     ([adr/0238](./adr/0238-un-bloque-puede-llevar-sexta-o-novena-anadida.md)), no
-    las dos a la vez. Y en una bossa en menor el motor no escribe el `im6` por su
+    las dos a la vez. Pedir bossa sobre una canción sin sensible ya trae su dos-cinco al continuar; al retocar rara vez hay una idea que lo sea (ninguna en nueve canciones de cuatro acordes probadas), y al continuar un vaivén de dos acordes tampoco. Y en una bossa en menor el motor no escribe el `im6` por su
     cuenta.
   - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
     sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.

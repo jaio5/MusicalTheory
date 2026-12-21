@@ -431,10 +431,14 @@ export function idiomaDe(
     mixolidio: mode === 'major' && tuyos.has('bVII') && !tuyos.has('V'),
     // Lo que pide la sensible no guarda la llegada sin ella (`pideLaSensible`).
     modales: pideLaSensible(contexto) ? [] : llegadasModales(mode, original, especies),
-    cadenciaPropia: cadenciaPropia(
-      mode,
-      original.map((paso) => paso.degree),
-    ),
+    // Ni cobra el V como «otra música» porque lo tuyo llegue a casa por su color: el
+    // VII de un eólico dejaba sin dos-cinco a quien pedía bossa.
+    cadenciaPropia: pideLaSensible(contexto)
+      ? null
+      : cadenciaPropia(
+          mode,
+          original.map((paso) => paso.degree),
+        ),
     especieDelGrado,
     funcional,
     mezcla: vivePrestado(

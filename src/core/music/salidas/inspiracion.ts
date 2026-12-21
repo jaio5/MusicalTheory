@@ -246,6 +246,9 @@ export const INSPIRACIONES: Readonly<Record<InspiracionId, Inspiracion>> = {
     estilo: 'jazz',
     movimientos: ['ii-v'],
     sextaEnLaTonica: true,
+    // El dos-cinco es el V de verdad: sobre un riff mixolidio o un eólico, pedir
+    // bossa es pedir la sensible que lo tuyo dejó fuera.
+    conSensible: true,
     ninguna: 'Ninguna suena a bossa sin cambiar mucho lo tuyo',
     cumple: (mira) => {
       const tonica = tonicaDe(mira.mode);
@@ -435,9 +438,10 @@ export function loQueSeMira(
 
 /**
  * Si lo pedido **quiere la sensible** aunque tu canción la haya dejado fuera: con
- * ella, ni quien construye (`Idioma.modales`) ni el juez (`modalDe`) protegen la
- * llegada sin sensible de lo tuyo. Es lo que se pide, no un descuido: «más country»
- * sobre `I bVII IV I` es `I V IV I`.
+ * ella, ni quien construye (`Idioma.modales`, `Idioma.cadenciaPropia`) ni el juez
+ * (`modalDe`) protegen la llegada sin sensible de lo tuyo. Es lo que se pide, no un
+ * descuido: «más country» sobre `I bVII IV I` es `I V IV I`, y una bossa sobre
+ * `i VII VI VII` trae su `ii° V i`.
  */
 export function pideLaSensible(contexto: Pick<ContextoDeSalidas, 'inspiracion'>): boolean {
   return (
