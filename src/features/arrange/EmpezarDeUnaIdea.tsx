@@ -162,7 +162,13 @@ export function EmpezarDeUnaIdea({
   }
 
   return (
-    <section aria-labelledby={titulo} className="flex w-full max-w-2xl flex-col gap-4 text-left">
+    // En una fila ancha el tope de ancho la dejaba al lado de «Subir una grabación»,
+    // que se quedaba colgado a su izquierda: el margen automático le da el renglón
+    // entero y la centra.
+    <section
+      aria-labelledby={titulo}
+      className="mx-[max(0px,calc((100%-42rem)/2))] flex w-full max-w-2xl flex-col gap-4 text-left"
+    >
       <div className="flex items-center justify-between gap-3">
         <h2 id={titulo} className="titulo-apartado">
           ¿Cómo quieres que suene?
