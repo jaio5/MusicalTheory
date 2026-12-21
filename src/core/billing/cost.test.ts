@@ -453,6 +453,9 @@ describe('lo que cuesta el plan gratis, multiplicado', () => {
     expect(planOf('gratis').capabilities).toEqual(['profesor', 'cancion']);
     for (const modelo of Object.keys(MODEL_PRICES)) {
       expect(unidadesDe('cancion', modelo), modelo).toBeGreaterThan(1);
+      // Y no más de dos: el tope de la entrada subió hasta justo donde sigue
+      // gastando dos (adr/0241). Un token más y serían tres con casi todos.
+      expect(unidadesDe('cancion', modelo), modelo).toBe(2);
       expect(
         requestCostMicros('cancion', modelo) / unidadesDe('cancion', modelo),
         modelo,

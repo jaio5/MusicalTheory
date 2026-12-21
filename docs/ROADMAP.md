@@ -61,9 +61,7 @@ Lo que eso pide y todavía no existe:
   parte nueva ya la propone, como una variante más que se pone al final
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)), y
   la forma también: ordenar las partes y cambiar sus vueltas
-  ([adr/0216](./adr/0216-la-forma-son-dos-cambios-mas-ordenar-y-vueltas.md)). No
-  repite una parte en dos sitios ni le cambia el papel, la parte nueva solo trae
-  acordes, y nada de esto está examinado contra un modelo de verdad.
+  ([adr/0216](./adr/0216-la-forma-son-dos-cambios-mas-ordenar-y-vueltas.md)), darle otro papel a una parte y repetirla en otro sitio como una copia ([adr/0241](./adr/0241-la-ia-cambia-el-papel-de-una-parte-y-la-repite.md)). La parte nueva solo trae acordes, una parte no es la misma en dos sitios, y nada de esto está examinado contra un modelo de verdad.
 - **Una banda que toque contigo en el momento.** La de hoy (`core/music/banda.ts`)
   acompaña la canción escrita, con reglas; no escucha ni improvisa. Mirado el 14 de
   diciembre de 2026 qué hay fuera, con búsquedas y sin probar nada: casi todo lo que

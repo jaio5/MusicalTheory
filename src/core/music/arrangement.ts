@@ -687,6 +687,38 @@ export function setPartRole(
   }));
 }
 
+/**
+ * Una copia de una parte, puesta detrás de otra (adr/0241): el estribillo que
+ * vuelve después de la segunda estrofa.
+ *
+ * Es **otra parte**, con sus identificadores: lo que se cambie luego en una no
+ * cambia la otra, porque el lienzo no tiene partes que sean la misma en dos sitios.
+ * Devuelve el mismo montaje si falta alguna de las dos o si ya no cabe otra.
+ */
+export function copyPart(
+  arrangement: Arrangement,
+  partId: string,
+  afterId: string,
+  nuevoId: (prefijo: string) => string,
+): Arrangement {
+  const part = arrangement.parts.find((una) => una.id === partId);
+  const tras = arrangement.parts.findIndex((una) => una.id === afterId);
+  if (part === undefined || tras === -1 || arrangement.parts.length >= MAX_PARTS) {
+    return arrangement;
+  }
+  const copia: Part = {
+    ...part,
+    id: nuevoId('parte'),
+    blocks: part.blocks.map((block) => ({ ...block, id: nuevoId('bloque') })),
+    notes: part.notes.map((note) => ({ ...note, id: nuevoId('nota') })),
+  };
+  return conPartes(arrangement, [
+    ...arrangement.parts.slice(0, tras + 1),
+    copia,
+    ...arrangement.parts.slice(tras + 1),
+  ]);
+}
+
 export function movePart(arrangement: Arrangement, partId: string, to: number): Arrangement {
   const from = arrangement.parts.findIndex((part) => part.id === partId);
   const destino = Math.min(Math.max(0, to), arrangement.parts.length - 1);

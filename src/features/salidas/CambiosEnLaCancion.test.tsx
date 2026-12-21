@@ -5,7 +5,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { pitchClassFromName, writtenBlock, type Part } from '@core/music';
+import { MAX_PARTS, pitchClassFromName, writtenBlock, type Part } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 
@@ -146,6 +146,58 @@ describe('la forma', () => {
       within(fila('Tocar «Estrofa» 2 veces seguidas.')).getByRole('button', { name: 'Hacerlo' }),
     );
     expect(estado().arrangement.parts[0]!.repeats).toBe(2);
+  });
+
+  /** Lo que faltaba de la forma (adr/0241). */
+  it('el papel se dice con el nombre de la parte y el del papel, y se hace', async () => {
+    render(<CambiosEnLaCancion cambios={[{ tipo: 'papel', parte: 'coro', papel: 'pre' }]} />);
+
+    expect(screen.getByText('Que «Coro» haga de pre-estribillo.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hacerlo' }));
+    expect(estado().arrangement.parts[1]!.role).toBe('pre');
+  });
+
+  it('repetir pone una copia detrás de la parte dicha, y se deshace', async () => {
+    render(<CambiosEnLaCancion cambios={[{ tipo: 'repetir', parte: 'estrofa', tras: 'coro' }]} />);
+
+    await userEvent.click(
+      within(fila('Repetir «Estrofa» detrás de «Coro», como una parte más.')).getByRole('button', {
+        name: 'Hacerlo',
+      }),
+    );
+    expect(estado().arrangement.parts.map((parte) => parte.name)).toEqual([
+      'Estrofa',
+      'Coro',
+      'Estrofa',
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(estado().arrangement.parts).toHaveLength(2);
+  });
+
+  it('el papel que ya tiene, una parte que ya no está o un lienzo lleno no llevan botón', () => {
+    const doce = Array.from({ length: MAX_PARTS - 2 }, (_, i) => ({ ...CORO, id: `de-mas-${i}` }));
+    useArrangementStore.setState({
+      arrangement: { parts: [ESTROFA, { ...CORO, role: 'estribillo' }, ...doce] },
+      past: [],
+    });
+    render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'papel', parte: 'coro', papel: 'estribillo' },
+          { tipo: 'papel', parte: 'no-esta', papel: 'puente' },
+          { tipo: 'repetir', parte: 'estrofa', tras: 'coro' },
+          { tipo: 'repetir', parte: 'no-esta', tras: 'coro' },
+          { tipo: 'repetir', parte: 'estrofa', tras: 'no-esta' },
+        ]}
+      />,
+    );
+
+    expect(fila('Que «Coro» haga de estribillo.')).toHaveTextContent('Ya está así.');
+    expect(screen.getByText('Cambiar el papel de una parte que ya no está.')).toBeInTheDocument();
+    expect(fila('Repetir «Estrofa» detrás de «Coro».')).toHaveTextContent('No cabe otra parte.');
+    expect(screen.getAllByText('Repetir una parte que ya no está.')).toHaveLength(2);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('lo que ya está así, o ya no es de esta canción, no lleva botón', () => {

@@ -30,8 +30,10 @@ import { recortarALetras, textoLibre, textoVisible } from '@core/marca';
 import {
   acordeDudoso,
   addPart,
+  copyPart,
   degreesFor,
   esEspecieDeBloque,
+  isSectionRole,
   MAX_BLOCK_BEATS,
   MAX_CAPO,
   MAX_PART_BLOCKS,
@@ -40,6 +42,7 @@ import {
   movePart,
   referenciaDe,
   setCapo,
+  setPartRole,
   setRepeats,
   tokensDeLaCancion,
   TOPE_DE_LA_CANCION_EN_TOKENS,
@@ -49,6 +52,7 @@ import {
   type DegreeSymbol,
   type EspecieDeBloque,
   type ParteParaLaIa,
+  type SectionRole,
 } from '@core/music';
 import { isRecord } from '@core/parse';
 import { copiaLasInstrucciones, esUnCebo } from '@core/prosa-del-modelo';
@@ -168,7 +172,11 @@ export type Cambio =
   /** La forma (adr/0216): todas las partes, por su `id`, en el orden nuevo. */
   | { readonly tipo: 'ordenar'; readonly orden: readonly string[] }
   /** La forma: cuántas veces seguidas se toca una parte. */
-  | { readonly tipo: 'vueltas'; readonly parte: string; readonly veces: number };
+  | { readonly tipo: 'vueltas'; readonly parte: string; readonly veces: number }
+  /** La forma (adr/0241): el papel que hace una parte. */
+  | { readonly tipo: 'papel'; readonly parte: string; readonly papel: SectionRole }
+  /** La forma (adr/0241): una copia de una parte, puesta detrás de otra. */
+  | { readonly tipo: 'repetir'; readonly parte: string; readonly tras: string };
 
 export type MotivoSinModelo = Extract<AiErrorCode, 'model_unavailable' | 'unparseable_response'>;
 
@@ -485,9 +493,33 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
         ? { tipo: 'vueltas', parte: parte.id, veces }
         : null;
     }
+    case 'papel': {
+      const parte = parteDe(cancion, crudo['parte']);
+      const papel = crudo['papel'];
+      return parte !== undefined && isSectionRole(papel) && papel !== parte.papel
+        ? { tipo: 'papel', parte: parte.id, papel }
+        : null;
+    }
+    case 'repetir': {
+      const parte = parteDe(cancion, crudo['parte']);
+      const tras = cancion.partes.findIndex((suya) => suya === parteDe(cancion, crudo['tras']));
+      // Detrás de sí misma, o delante, es tocarla otra vez seguida: eso son sus
+      // vueltas. Y con el lienzo lleno no cabe otra.
+      const seguida =
+        cancion.partes[tras] === parte || (tras !== -1 && cancion.partes[tras + 1] === parte);
+      return parte !== undefined && tras !== -1 && !seguida && cancion.partes.length < MAX_PARTS
+        ? { tipo: 'repetir', parte: parte.id, tras: cancion.partes[tras]!.id }
+        : null;
+    }
     default:
       return null;
   }
+}
+
+/** La parte que nombra una referencia del modelo (`P2`), si existe. */
+function parteDe(cancion: CancionParaLaIa, crudo: unknown): ParteParaLaIa | undefined {
+  const referencia = typeof crudo === 'string' ? referenciaDe(cancion, crudo) : null;
+  return cancion.partes.find((suya) => referencia?.tipo === 'parte' && suya.id === referencia.id);
 }
 
 function leerCambios(crudos: unknown, cancion: CancionParaLaIa): Cambio[] {
@@ -498,14 +530,14 @@ function leerCambios(crudos: unknown, cancion: CancionParaLaIa): Cambio[] {
       cambio !== null &&
       cambios.some(
         (otro) =>
-          // Dos cejillas, dos transportes, dos órdenes o dos vueltas de la misma
-          // parte se pisan: vale el primero.
+          // Dos cejillas, dos transportes, dos órdenes, o dos vueltas o dos papeles
+          // de la misma parte se pisan: vale el primero.
           (otro.tipo === cambio.tipo &&
             (cambio.tipo === 'cejilla' ||
               cambio.tipo === 'transportar' ||
               cambio.tipo === 'ordenar' ||
-              (cambio.tipo === 'vueltas' &&
-                otro.tipo === 'vueltas' &&
+              ((cambio.tipo === 'vueltas' || cambio.tipo === 'papel') &&
+                (otro.tipo === 'vueltas' || otro.tipo === 'papel') &&
                 otro.parte === cambio.parte))) ||
           JSON.stringify(otro) === JSON.stringify(cambio),
       );
@@ -524,9 +556,16 @@ function leerCambios(crudos: unknown, cancion: CancionParaLaIa): Cambio[] {
 export function hacerCambio(
   montaje: Arrangement,
   cambio: Exclude<Cambio, { tipo: 'transportar' }>,
+  nuevoId: (prefijo: string) => string,
 ): Arrangement {
   if (cambio.tipo === 'cejilla') {
     return setCapo(montaje, cambio.traste);
+  }
+  if (cambio.tipo === 'papel') {
+    return setPartRole(montaje, cambio.parte, cambio.papel);
+  }
+  if (cambio.tipo === 'repetir') {
+    return copyPart(montaje, cambio.parte, cambio.tras, nuevoId);
   }
   if (cambio.tipo === 'vueltas') {
     return setRepeats(montaje, cambio.parte, cambio.veces);

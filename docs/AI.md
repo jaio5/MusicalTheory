@@ -1210,9 +1210,12 @@ de la aplicación o un fuera de tema no se manda.
   ([adr/0216](./adr/0216-la-forma-son-dos-cambios-mas-ordenar-y-vueltas.md)):
   `ordenar` con `orden`, todas las partes una vez y en otro orden que el que
   tienen; `vueltas` con `parte` y `veces` (1 a `MAX_REPEATS`), distintas de las que
-  ya tiene. Los grados de un cambio no van enumerados en el esquema: los comprueba
-  el contrato. Dos cejillas, dos transportes, dos órdenes o dos vueltas de la misma
-  parte se pisan. **La frase
+  ya tiene; `papel` con `parte` y un papel distinto del suyo; y `repetir` con
+  `parte` y `tras`, una copia de la parte detrás de otra, si no queda seguida de sí
+  misma y cabe ([adr/0241](./adr/0241-la-ia-cambia-el-papel-de-una-parte-y-la-repite.md)).
+  Los grados de un cambio, el papel y `tras` no van enumerados en el esquema: los
+  comprueba el contrato. Dos cejillas, dos transportes, dos órdenes, o dos vueltas
+  o dos papeles de la misma parte se pisan. **La frase
   que se lee de cada uno la escribe la aplicación** con la canción de ahora
   (`features/salidas/CambiosEnLaCancion.tsx`), y nada cambia hasta pulsar «Hacerlo».
 
@@ -1220,7 +1223,7 @@ Si el modelo no da nada que valga en dos intentos, contesta un aviso con
 `fuente: 'aviso'` y su `motivo`, no un 502. Sin clave, un consejo que dice «Sin IA»
 y pasa el mismo validador.
 
-**Lo que gasta**: `TOKEN_BUDGETS.cancion`, 2.300 de entrada y 700 de salida, dos
+**Lo que gasta**: `TOKEN_BUDGETS.cancion`, 2.380 de entrada y 700 de salida, dos
 intentos. Son **dos preguntas del cupo** con todos los modelos de la tabla
 (`unidadesDe`). La tienen los tres planes.
 
