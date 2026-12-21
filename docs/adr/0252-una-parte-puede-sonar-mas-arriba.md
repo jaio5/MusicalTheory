@@ -32,8 +32,8 @@ un tono (`SUBIDAS`). Sin el campo, la parte suena en el tono de la canción.
   abrir vuelve el papel de cada parte.
 
 Esta decisión cubre el modelo y lo que suena. Cómo la leen las pantallas y dónde
-se pone está en el [ADR 0253](./0253-la-parte-se-lee-en-su-tono.md). Ideas no la
-propone.
+se pone está en el [ADR 0253](./0253-la-parte-se-lee-en-su-tono.md), y cómo la
+propone Ideas, en el [ADR 0254](./0254-ideas-propone-repetir-un-tono-arriba.md).
 
 ## Alternativas descartadas
 

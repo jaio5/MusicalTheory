@@ -910,3 +910,95 @@ describe('otros orígenes de la canción', () => {
     );
   });
 });
+
+/** La parte otra vez, un tono arriba (adr/0254): la propone el dominio, sin el menú. */
+describe('repetir la parte un tono arriba', () => {
+  beforeEach(() => {
+    enDo();
+    cancion(parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV']));
+  });
+
+  async function pedir(cuerpo: unknown, antes: readonly string[] = []) {
+    pintar({ fetchSalidas: vi.fn(async () => contesta(cuerpo)) });
+    for (const boton of antes) {
+      await userEvent.click(screen.getByRole('button', { name: boton }));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir ideas' }));
+    await screen.findByRole('heading', { name: /para «Estrofa»/ });
+  }
+
+  const tarjeta = () => screen.queryByRole('region', { name: 'Otra vez, un tono arriba' });
+  const partes = () => useArrangementStore.getState().arrangement.parts;
+
+  it('al seguir se ofrece detrás de las ideas, con los acordes de arriba', async () => {
+    await pedir({ salidas: [SEGUIR] });
+
+    const suya = tarjeta()!;
+    expect(suya).toHaveTextContent('«Estrofa» se repite detrás, en D mayor.');
+    const acordes = (nombre: string) =>
+      within(within(suya).getByRole('list', { name: nombre }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+    expect(acordes('La parte como está')).toEqual(['C', 'G', 'Am', 'F']);
+    expect(acordes('La parte, un tono arriba')).toEqual(['D', 'A', 'Bm', 'G']);
+    // Detrás de las ideas: no es lo que se pidió.
+    const idea = screen.getByRole('heading', { name: SEGUIR.title });
+    expect(idea.compareDocumentPosition(suya) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ponerla copia la parte detrás con su subida, y se deshace', async () => {
+    await pedir({ salidas: [SEGUIR] });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Repetirla arriba' }));
+
+    expect(partes().map((una) => [una.name, una.sube])).toEqual([
+      ['Estrofa', undefined],
+      ['Estrofa', 2],
+    ]);
+    expect(partes()[1]!.blocks.map((block) => block.degree)).toEqual(['I', 'V', 'vi', 'IV']);
+    expect(within(tarjeta()!).getByText('Puesta en tu canción.')).toBeInTheDocument();
+
+    await userEvent.click(within(tarjeta()!).getByRole('button', { name: 'Deshacer' }));
+    expect(partes()).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Repetirla arriba' })).toBeInTheDocument();
+  });
+
+  it('si la canción cambió por otro lado, deshacer no deshace lo ajeno', async () => {
+    await pedir({ salidas: [SEGUIR] });
+    await userEvent.click(screen.getByRole('button', { name: 'Repetirla arriba' }));
+    act(() => useArrangementStore.getState().actions.addPart('Puente'));
+
+    await userEvent.click(within(tarjeta()!).getByRole('button', { name: 'Deshacer' }));
+
+    expect(partes()).toHaveLength(3);
+  });
+
+  it('pidiendo «Que suba» va delante de las ideas', async () => {
+    await pedir({ salidas: [SEGUIR] }, ['Que suba']);
+
+    const idea = screen.getByRole('heading', { name: SEGUIR.title });
+    expect(
+      idea.compareDocumentPosition(tarjeta()!) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
+
+  it('y también si «Que suba» se leyó de lo escrito', async () => {
+    await pedir({ salidas: [SEGUIR], leidoComo: 'que-suba' });
+
+    const idea = screen.getByRole('heading', { name: SEGUIR.title });
+    expect(
+      idea.compareDocumentPosition(tarjeta()!) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
+
+  it('al retocar no se ofrece: repetir es seguir', async () => {
+    await pedir({ salidas: [OTRO_FINAL] }, ['Otro final']);
+    expect(tarjeta()).not.toBeInTheDocument();
+  });
+
+  it('una parte que ya sube no sube otra vez', async () => {
+    cancion(parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV'], { sube: 1 }));
+    await pedir({ salidas: [SEGUIR] });
+    expect(tarjeta()).not.toBeInTheDocument();
+  });
+});

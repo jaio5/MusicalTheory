@@ -1537,8 +1537,9 @@ se fue con la elección.
 
 ### Lo que no capta
 
-No hay ritmo dentro del compás, no hay melodía, no se cambia de tonalidad —eso sería
-un sexto camino, y está descartado por ahora en el ADR— y las inversiones se leen
+No hay ritmo dentro del compás, no hay melodía, ninguna salida cambia de tonalidad
+—lo que hay es repetir la parte un tono arriba, que propone la pantalla aparte
+([adr/0254](./adr/0254-ideas-propone-repetir-un-tono-arriba.md))— y las inversiones se leen
 como el acorde en estado fundamental, porque el croma olvida la octava
 ([adr/0004](./adr/0004-reconocimiento-de-acordes-por-croma.md)).
 

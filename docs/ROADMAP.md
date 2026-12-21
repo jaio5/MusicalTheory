@@ -274,14 +274,17 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
 - **Lo que queda de Ideas**
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
-  - **Modular**, que es ese sexto camino: sin él, `que-suba` es la dominante de la
-    dominante o un color de tensión, no un cambio de tonalidad. Una parte ya puede
-    sonar medio tono o un tono arriba y se pone en su fila
+  - **Modular a una tonalidad vecina**, con su acorde pivote. Lo que hay es subir
+    una parte medio tono o un tono
     ([adr/0252](./adr/0252-una-parte-puede-sonar-mas-arriba.md),
-    [adr/0253](./adr/0253-la-parte-se-lee-en-su-tono.md)); falta que Ideas lo
-    proponga y que la IA lo lea. El `flamenco` en
-    mayor ya se cumple sin modular, al continuar: baja la andaluza de la relativa
-    menor ([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md));
+    [adr/0253](./adr/0253-la-parte-se-lee-en-su-tono.md)), y que Ideas proponga
+    repetirla un tono arriba
+    ([adr/0254](./adr/0254-ideas-propone-repetir-un-tono-arriba.md)); dentro de la
+    parte, `que-suba` sigue siendo la dominante de la dominante o un color de
+    tensión. **La IA no sabe que una parte sube**: decírselo no cabe en el tope
+    del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al
+    continuar: baja la andaluza de la relativa menor
+    ([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md));
     al retocar no, y la pantalla lo dice con el aviso.
   - **La novena sobre la sexta o la séptima** (`6/9`, `maj9`): un bloque guarda la
     sexta y la novena añadida
