@@ -205,6 +205,7 @@ describe('la lista', () => {
 
     expect(traerTutoriales).not.toHaveBeenCalled();
     expect(screen.getByText(/Guardarla pide cuenta y plan/)).toBeInTheDocument();
+    expect(screen.getByText(/o sin él: saco los acordes de lo que suena/)).toBeInTheDocument();
   });
 
   it('si no se pueden leer, lo dice', async () => {
