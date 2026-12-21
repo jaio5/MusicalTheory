@@ -252,6 +252,22 @@ describe('tabDelPunteo', () => {
     expect(sitios(tab)).toEqual(['5:3', '5:3', '3:0', '3:0', '3:2', '3:2', '3:0']);
   });
 
+  it('una frase que no cabe abajo se toca en su caja, sin bajar a por cuerdas al aire', () => {
+    // La4, Sol4, Mi4, Re4, Si3, La3: el La4 no existe en la primera posición, así
+    // que es un solo (adr/0247). El Mi y el Si se pisan con la mano en la segunda,
+    // y no al aire como en una melodía de método.
+    const tab = tabDelPunteo(seguidas([69, 67, 64, 62, 59, 57]));
+    expect(sitios(tab)).toEqual(['1:5', '1:3', '2:5', '2:3', '3:4', '3:2']);
+    // Sin el La4 cabe abajo, y entonces sí van al aire.
+    expect(sitios(tabDelPunteo(seguidas([67, 64, 62, 59, 57])))).toEqual([
+      '1:3',
+      '1:0',
+      '2:3',
+      '2:0',
+      '3:2',
+    ]);
+  });
+
   it('con la mano en la duodécima, el Mi se pisa en el 14 y no al aire', () => {
     // Mi menor pentatónica arriba: Mi4, Sol4, La4, Si4, Re5, Mi5, Sol5 y vuelta al Mi4.
     const tab = tabDelPunteo(seguidas([64, 67, 69, 71, 74, 76, 79, 64]));

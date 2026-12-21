@@ -140,6 +140,13 @@ const CAMBIO_DE_POSICION = 3;
 const SALTO = 0.5;
 
 /**
+ * Lo mismo cuando la melodía no cabe abajo (`DE_SOLO`): el triple. Medido con lo
+ * que tocaron guitarristas de verdad (adr/0247), que cambian de posición a la de
+ * al lado y no cruzan medio mástil por una nota.
+ */
+const SALTO_DE_SOLO = 1.5;
+
+/**
  * Lo que cuesta pisar una nota, que al aire no cuesta. Es lo que hace que en la
  * primera posición el Sol de la tercera vaya al aire y no en el 5 de la cuarta,
  * como lo escribe cualquier método.
@@ -179,6 +186,30 @@ const MANO_ABAJO = 2;
  * evitarla obliga a soltar la mano y volver.
  */
 const AIRE_CON_LA_MANO_ARRIBA = CAMBIO_DE_POSICION;
+
+/**
+ * Los costes que dependen de qué melodía es (adr/0247).
+ *
+ * **Una melodía que cabe entera en la primera posición se queda en ella**, con
+ * sus cuerdas al aire gratis: es como la escribe un método y como la toca quien
+ * empieza. **Una que no cabe se toca como un solo**: la mano va por cajas, una
+ * cuerda al aire se cobra siempre —quien toca arriba no baja a por ella, y al
+ * aire no se puede apagar ni vibrar— y moverse lejos cuesta más. Medido contra
+ * la cuerda que eligieron los guitarristas de GuitarSet, lo segundo acierta
+ * bastante más que tratar un solo como una melodía de método.
+ */
+interface Costes {
+  /** Lo que cuesta cada traste que recorre la mano al cambiar de posición. */
+  readonly salto: number;
+  /** Hasta qué traste del índice una cuerda al aire es parte de la posición. */
+  readonly manoAbajo: number;
+}
+
+const DE_METODO: Costes = { salto: SALTO, manoAbajo: MANO_ABAJO };
+const DE_SOLO: Costes = { salto: SALTO_DE_SOLO, manoAbajo: 0 };
+
+/** El traste más alto de la primera posición: el índice en el 1 y el meñique en el 4. */
+const FIN_DE_LA_PRIMERA_POSICION = MANO;
 
 /**
  * Dos notas que suenan a la vez en la misma cuerda no se pueden tocar. No es
@@ -258,7 +289,7 @@ interface Estado {
   readonly propio: number;
 }
 
-function estadosDe(sitios: readonly Sitio[], mastil: Mastil): Estado[] {
+function estadosDe(sitios: readonly Sitio[], mastil: Mastil, costes: Costes): Estado[] {
   // La mano va del 1 al último traste. Con el mástil entero tapado por el capo
   // —ningún traste libre— solo queda la cuerda al aire, y la mano en el 1.
   const tope = Math.max(1, mastil.ultimo);
@@ -267,7 +298,8 @@ function estadosDe(sitios: readonly Sitio[], mastil: Mastil): Estado[] {
     const desde = sitio.traste === 0 ? 1 : Math.max(1, sitio.traste - MANO + 1);
     const hasta = sitio.traste === 0 ? tope : sitio.traste;
     for (let mano = desde; mano <= hasta; mano += 1) {
-      const aireArriba = sitio.traste === 0 && mano > MANO_ABAJO ? AIRE_CON_LA_MANO_ARRIBA : 0;
+      const aireArriba =
+        sitio.traste === 0 && mano > costes.manoAbajo ? AIRE_CON_LA_MANO_ARRIBA : 0;
       estados.push({ sitio, mano, propio: costeDelTraste(sitio.traste) + aireArriba });
     }
   }
@@ -278,12 +310,12 @@ function seSolapan(antes: NotaParaTab, despues: NotaParaTab): boolean {
   return antes.start + antes.length > despues.start;
 }
 
-function costeDelPaso(antes: Estado, despues: Estado, aLaVez: boolean): number {
+function costeDelPaso(antes: Estado, despues: Estado, aLaVez: boolean, costes: Costes): number {
   const saltoDeCuerda = Math.max(0, Math.abs(antes.sitio.orden - despues.sitio.orden) - 1);
   const misma = aLaVez && antes.sitio.cuerda === despues.sitio.cuerda;
   const recorrido = Math.abs(antes.mano - despues.mano);
   return (
-    (recorrido > 0 ? CAMBIO_DE_POSICION + SALTO * recorrido : 0) +
+    (recorrido > 0 ? CAMBIO_DE_POSICION + costes.salto * recorrido : 0) +
     SALTO_DE_CUERDA * saltoDeCuerda +
     (misma ? A_LA_VEZ_EN_LA_MISMA_CUERDA : 0)
   );
@@ -318,7 +350,7 @@ export function tabDelPunteo(
   const fuera: string[] = [];
   const graves: string[] = [];
   const grave = Math.min(...mastil.afinacion.map((cuerda) => cuerda.midi)) + mastil.capo;
-  const colocables: { nota: NotaParaTab; estados: Estado[]; pedida: boolean }[] = [];
+  const conSitio: { nota: NotaParaTab; sitios: Sitio[] }[] = [];
   for (const nota of ordenadas) {
     const sitios = sitiosDe(nota.midi, mastil);
     if (sitios.length === 0) {
@@ -328,10 +360,16 @@ export function tabDelPunteo(
       }
       continue;
     }
+    conSitio.push({ nota, sitios });
+  }
+  // Los sitios van del traste más bajo al más alto: basta mirar el primero.
+  const cabeAbajo = conSitio.every(({ sitios }) => sitios[0]!.traste <= FIN_DE_LA_PRIMERA_POSICION);
+  const costes = cabeAbajo ? DE_METODO : DE_SOLO;
+  const colocables = conSitio.map(({ nota, sitios }) => {
     const enLaPedida = sitios.filter((sitio) => sitio.cuerda === nota.cuerda);
     const pedida = enLaPedida.length > 0;
-    colocables.push({ nota, estados: estadosDe(pedida ? enLaPedida : sitios, mastil), pedida });
-  }
+    return { nota, estados: estadosDe(pedida ? enLaPedida : sitios, mastil, costes), pedida };
+  });
 
   // coste[i][k]: lo menos que cuesta llegar a la nota i en su estado k.
   const coste: number[][] = [];
@@ -350,7 +388,7 @@ export function tabDelPunteo(
       let mejor = Infinity;
       let mejorDesde = 0;
       anterior.estados.forEach((previo, j) => {
-        const total = coste[paso - 1]![j]! + costeDelPaso(previo, estado, aLaVez);
+        const total = coste[paso - 1]![j]! + costeDelPaso(previo, estado, aLaVez, costes);
         if (total < mejor) {
           mejor = total;
           mejorDesde = j;
