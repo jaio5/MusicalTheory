@@ -61,6 +61,17 @@ function sobreLaTonica(paso: EarStep, tonic: PitchClass, mode: KeyMode): number[
   return sonidoDe(paso, tonic, mode).notes.map((nota) => normalizePitchClass(nota - tonic));
 }
 
+describe('una nota alzada sobre su grado', () => {
+  it('suena medio tono arriba y se escribe con su alteración: la sensible de La menor', () => {
+    const alzada = { notes: [7], alter: [1] };
+    expect(sonidoDe(alzada, 9, 'minor')).toMatchObject({ notes: [8], symbol: 'G#' });
+    expect(sonidoDe({ notes: [7] }, 9, 'minor')).toMatchObject({ notes: [7], symbol: 'G' });
+    // En Do menor es Si becuadro; en Sol sostenido menor, Fa doble sostenido.
+    expect(sonidoDe(alzada, 0, 'minor').symbol).toBe('B');
+    expect(sonidoDe(alzada, 8, 'minor').symbol).toBe('F##');
+  });
+});
+
 describe('los ejercicios de oído', () => {
   it.each(CLASES)('%s trae ejercicios con lo que suena y qué contestar', (kind) => {
     const ejercicios = earExercises(kind, C, 'major');

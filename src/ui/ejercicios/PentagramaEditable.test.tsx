@@ -116,6 +116,28 @@ describe('el pentagrama en el que se escribe', () => {
     expect(casilla(0)).toHaveFocus();
   });
 
+  it('el doble sostenido solo se ofrece donde la sensible lo pide: cinco sostenidos o más', async () => {
+    const { unmount } = render(
+      <Montado armadura={keySignature(pitchClassFromName('E'), 'major')} />,
+    );
+    expect(screen.queryByRole('button', { name: '𝄪, Doble sostenido' })).toBeNull();
+    unmount();
+
+    // Sol♯ menor: cinco sostenidos, y su sensible es Fa doble sostenido.
+    const onCambiar = vi.fn();
+    render(
+      <Montado
+        inicial={[DO4, null]}
+        armadura={keySignature(pitchClassFromName('G#'), 'minor')}
+        onCambiar={onCambiar}
+      />,
+    );
+    casilla(1).focus();
+    await userEvent.keyboard('f');
+    await userEvent.click(screen.getByRole('button', { name: '𝄪, Doble sostenido' }));
+    expect(onCambiar).toHaveBeenLastCalledWith([DO4, { letter: 'F', alter: 2, octave: 4 }]);
+  });
+
   it('con los botones se escribe igual, y se dice lo escrito', async () => {
     render(<Montado />);
     const boton = (nombre: string) => screen.getByRole('button', { name: nombre });

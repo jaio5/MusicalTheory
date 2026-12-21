@@ -8,7 +8,10 @@ import { lessonNotes } from '../lessons';
 import { leccionesDeLaUnidad } from './generar';
 import {
   gradosDelNivel,
+  melodiaConSensible,
   melodiaDelNivel,
+  melodiaDeRespaldo,
+  sensiblesDe,
   BPM_CON_SEMICORCHEAS,
   NIVELES_PRACTICOS,
   pasosDeLaPractica,
@@ -205,6 +208,140 @@ describe('la melodía de cantar y de dictar', () => {
     expect(melodiaDelNivel(NIVELES_PRACTICOS['elemental-1']!, 4, 'do').oido.why).toMatch(
       /^En C mayor: C – /,
     );
+  });
+});
+
+/** La sensible en las melodías en menor (adr/0248). */
+describe('la sensible en menor', () => {
+  it('un séptimo que sube a la tónica es la sensible, si viene de la tónica o del quinto', () => {
+    expect(sensiblesDe([1, 5, 8, 7, 8], 2)).toEqual([3]);
+    expect(sensiblesDe([1, 3, 5, 7, 8], 2)).toEqual([3]);
+    // Sin séptimo no hay nada que alzar.
+    expect(sensiblesDe([1, 2, 3, 2, 1], 2)).toEqual([]);
+  });
+
+  it('desde el sexto o el cuarto no se llega: segunda aumentada y cuarta aumentada', () => {
+    expect(sensiblesDe([1, 5, 6, 7, 8], 2)).toBeNull();
+    expect(sensiblesDe([1, 3, 4, 7, 8], 2)).toBeNull();
+  });
+
+  it('el séptimo natural solo vale bajando de la tónica al sexto', () => {
+    expect(sensiblesDe([1, 5, 8, 7, 6, 5, 1], 2)).toEqual([]);
+    expect(sensiblesDe([1, 5, 7, 5, 1], 2)).toBeNull();
+    expect(sensiblesDe([1, 6, 7, 6, 8], 2)).toBeNull();
+  });
+
+  it('no conviven el alzado y el natural, ni pasan de las que caben', () => {
+    expect(sensiblesDe([1, 8, 7, 6, 5, 7, 8], 2)).toBeNull();
+    expect(sensiblesDe([1, 8, 7, 8, 7, 8, 7, 8], 2)).toBeNull();
+    expect(sensiblesDe([1, 8, 7, 8, 7, 8, 7, 8], 3)).toEqual([2, 4, 6]);
+  });
+
+  it('la primera no va antes de la tercera nota', () => {
+    // La melodía empieza en el primero: un séptimo en la segunda no tiene de dónde venir.
+    expect(sensiblesDe([8, 7, 8], 2)).toBeNull();
+  });
+
+  const CON_SENSIBLE = CURSOS.filter(
+    (curso) => NIVELES_PRACTICOS[curso]!.melodia.sensible !== undefined,
+  );
+
+  it('entra en 3.º del Elemental y sigue hasta el final; antes, el menor no existe', () => {
+    expect(CON_SENSIBLE).toEqual(['elemental-3', 'elemental-4', 'profesional-1', 'profesional-2']);
+  });
+
+  it.each(CON_SENSIBLE)('en %s toda melodía cumple las reglas y la mayoría la lleva', (curso) => {
+    const nivel = NIVELES_PRACTICOS[curso]!;
+    let conElla = 0;
+    for (const sal of SALES) {
+      for (const cuantas of [5, 7, 8]) {
+        const { grados, sensibles } = melodiaConSensible(nivel, cuantas, sal);
+        expect(grados).toHaveLength(cuantas);
+        expect(grados[0]).toBe(1);
+        expect([1, 8]).toContain(grados.at(-1));
+        expect(sensiblesDe(grados, nivel.melodia.sensible!.cuantas)).toEqual(sensibles);
+        for (const i of sensibles) {
+          // Resuelve en la tónica, medio tono arriba, y viene de ella o del quinto.
+          expect(grados[i + 1]).toBe(grados[i]! + 1);
+          expect([grados[i]! + 1, grados[i]! - 2]).toContain(grados[i - 1]);
+        }
+        conElla += sensibles.length > 0 ? 1 : 0;
+      }
+    }
+    expect(conElla).toBeGreaterThan((SALES.length * 3) / 2);
+  });
+
+  it('en menor se oye alzada, se dice en el porqué y en mayor no cambia nada', () => {
+    const nivel = NIVELES_PRACTICOS['elemental-3']!;
+    let vistas = 0;
+    for (const sal of SALES) {
+      const { oido, tonalidad } = melodiaDelNivel(nivel, 7, sal);
+      const alzadas = oido.degrees.filter(
+        (paso) => typeof paso !== 'string' && 'notes' in paso && paso.alter !== undefined,
+      );
+      if (tonalidad.mode === 'major') {
+        expect(alzadas).toEqual([]);
+        expect(oido.why).not.toMatch(/sensible/);
+      } else if (alzadas.length > 0) {
+        vistas += 1;
+        expect(
+          alzadas.every(
+            (paso) => typeof paso !== 'string' && 'notes' in paso && paso.notes[0] === 7,
+          ),
+        ).toBe(true);
+        expect(oido.why).toMatch(/El VII sube a .* es la sensible/);
+      } else {
+        expect(oido.why).not.toMatch(/sensible/);
+      }
+    }
+    expect(vistas).toBeGreaterThan(3);
+  });
+
+  it('el dictado avisa de la sensible en el Elemental, y en el Profesional ya no', () => {
+    const unidad = findUnit('e3-dictado')!.unit as PracticaUnit;
+    const dictados = MOMENTOS.flatMap((momento) =>
+      pasosDeLaPractica(unidad, NIVELES_PRACTICOS['elemental-3']!, momento).map(
+        (paso) => paso.ejercicio,
+      ),
+    ).filter((ejercicio) => ejercicio.tipo === 'dictado-melodico');
+    const conAviso = dictados.filter((dictado) => /Lleva la sensible/.test(dictado.enunciado));
+    expect(conAviso.length).toBeGreaterThan(0);
+    for (const dictado of conAviso) {
+      expect(dictado.porque).toMatch(/es la sensible/);
+    }
+    // En el Profesional ya no se avisa.
+    const mayores = MOMENTOS.flatMap((momento) =>
+      pasosDeLaPractica(
+        findUnit('p1-dictado')!.unit as PracticaUnit,
+        NIVELES_PRACTICOS['profesional-1']!,
+        momento,
+      ).map((paso) => paso.ejercicio),
+    );
+    expect(mayores.some((ejercicio) => /Lleva la sensible/.test(JSON.stringify(ejercicio)))).toBe(
+      false,
+    );
+  });
+
+  it('sin ninguna melodía que sirva, se canta una por grados conjuntos', () => {
+    const nivel = NIVELES_PRACTICOS['elemental-3']!;
+    expect(melodiaConSensible(nivel, 5, 'x', 0)).toEqual({
+      grados: [1, 2, 3, 2, 1],
+      sensibles: [],
+    });
+    // No repite nota al acabar: la penúltima sube al tercero.
+    expect(melodiaDeRespaldo(6)).toEqual([1, 2, 3, 2, 3, 1]);
+    expect(melodiaDeRespaldo(3)).toEqual([1, 2, 1]);
+    for (const cuantas of [3, 4, 5, 6, 7, 8]) {
+      expect(sensiblesDe(melodiaDeRespaldo(cuantas), 2)).toEqual([]);
+    }
+  });
+
+  it('a un curso que aún no la canta no se le da ninguna', () => {
+    const nivel = NIVELES_PRACTICOS['elemental-2']!;
+    expect(nivel.melodia.sensible).toBeUndefined();
+    for (const sal of SALES) {
+      expect(melodiaConSensible(nivel, 6, sal).sensibles).toEqual([]);
+    }
   });
 });
 

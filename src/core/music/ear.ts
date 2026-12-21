@@ -129,6 +129,12 @@ export interface EarChord {
  */
 export interface EarNotes {
   readonly notes: readonly number[];
+  /**
+   * Semitonos que se alza o se rebaja cada nota sobre su grado, una por nota: la
+   * sensible en menor es el séptimo con `1` (adr/0248). Sin él, todas van como
+   * las pone la escala.
+   */
+  readonly alter?: readonly number[];
 }
 
 /**
@@ -324,8 +330,9 @@ function semitonosDelGrado(grado: number, mode: KeyMode): number {
  * el mismo que escribe las lecciones: aquí había un tercer deletreador, sacado de
  * la armadura, que tenía que decir lo mismo que los otros dos.
  */
-function grafiaDelGrado(grado: number, tonic: PitchClass, mode: KeyMode): string {
-  return spelledName(keyDegree(tonic, mode, ((grado - 1) % 7) + 1));
+function grafiaDelGrado(grado: number, tonic: PitchClass, mode: KeyMode, alter = 0): string {
+  const escrita = keyDegree(tonic, mode, ((grado - 1) % 7) + 1);
+  return spelledName({ ...escrita, alter: escrita.alter + alter });
 }
 
 /**
@@ -355,7 +362,10 @@ function alturasDe(
   bajoAnterior: number | null,
 ): number[] {
   if (esNotas(step)) {
-    return step.notes.map((grado) => NOTAS_BASE_MIDI + tonic + semitonosDelGrado(grado, mode));
+    return step.notes.map(
+      (grado, i) =>
+        NOTAS_BASE_MIDI + tonic + semitonosDelGrado(grado, mode) + (step.alter?.[i] ?? 0),
+    );
   }
   const { root, notes } = sonidoDe(step, tonic, mode);
   // Las notas se apilan desde la que va abajo. Con la fundamental es lo de
@@ -566,15 +576,17 @@ export function sonidoDe(
     return { root: tonic, notes: [tonic], symbol: ritmoEscrito(step.ritmo) };
   }
   if (esNotas(step)) {
-    const notes = step.notes.map((grado) =>
-      normalizePitchClass(tonic + semitonosDelGrado(grado, mode)),
+    const notes = step.notes.map((grado, i) =>
+      normalizePitchClass(tonic + semitonosDelGrado(grado, mode) + (step.alter?.[i] ?? 0)),
     );
     return {
       /* v8 ignore start -- un paso de notas sueltas lleva al menos una */
       root: notes[0] ?? tonic,
       /* v8 ignore stop */
       notes,
-      symbol: step.notes.map((grado) => grafiaDelGrado(grado, tonic, mode)).join(' y '),
+      symbol: step.notes
+        .map((grado, i) => grafiaDelGrado(grado, tonic, mode, step.alter?.[i] ?? 0))
+        .join(' y '),
     };
   }
   const chord = resolveDegree(tonic, mode, gradoDe(step));
