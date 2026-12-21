@@ -230,7 +230,7 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   ([adr/0155](./adr/0155-ideas-elige-con-el-dominio-y-la-ia-solo-entiende-lo-que-escribes.md)).
 - **El perfil `ia` de compose (`pnpm docker:ia`) no se ha levantado en este
   equipo.** El adaptador sí se probó contra un Ollama de verdad; el camino de
-  compose, no, porque Docker Desktop no tiene encendida la integración con WSL.
+  compose, no: Docker funciona aquí con Docker Desktop abierto (`docs/TRAMPAS.md`), pero ese perfil baja un modelo de varios gigas y no se ha hecho.
 - **Retocar y continuar ya dan salidas válidas, y encajan con lo que llevas.** El
   dominio las construye y un juez las ordena
   ([adr/0089](./adr/0089-las-salidas-las-construye-el-dominio-y-el-modelo-elige.md),
