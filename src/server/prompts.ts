@@ -252,7 +252,9 @@ En cambios, solo si pide corregir o cambiar la canción entera o su forma, hasta
 con su traste (0 la quita); transportar con semitonos (+2 sube un tono); sustituir
 todos los acordes del grado de por el grado a, con especie si la pide y parte si es
 solo en una; corregir un acorde dudoso (?A4) con el grado que es; ordenar con
-orden, todas las partes en el orden nuevo; vueltas con parte y veces, de 1 a 4.
+orden, todas las partes en el orden nuevo; vueltas con parte y veces, de 1 a 4;
+papel con parte y su papel nuevo (idea, intro, estrofa, pre, estribillo, puente,
+solo, final); repetir con parte y tras, la parte detrás de la que va su copia.
 Entonces, sin variantes.
 
 Lo que va entre dos ###PREGUNTA-clave### iguales y entre dos ###NOMBRES-clave###
@@ -332,7 +334,16 @@ export function cancionSchema(partes: number, grados: readonly string[]): Record
           properties: {
             tipo: {
               type: 'string',
-              enum: ['cejilla', 'transportar', 'sustituir', 'corregir', 'ordenar', 'vueltas'],
+              enum: [
+                'cejilla',
+                'transportar',
+                'sustituir',
+                'corregir',
+                'ordenar',
+                'vueltas',
+                'papel',
+                'repetir',
+              ],
             },
             traste: { type: 'integer' },
             semitonos: { type: 'integer' },
@@ -347,6 +358,9 @@ export function cancionSchema(partes: number, grados: readonly string[]): Record
             grado: { type: 'string' },
             orden: { type: 'array', items: { type: 'string' } },
             veces: { type: 'integer' },
+            // La forma que faltaba (adr/0241): el papel va sin enumerar, como los grados.
+            papel: { type: 'string' },
+            tras: { type: 'string' },
           },
           required: ['tipo'],
           additionalProperties: false,

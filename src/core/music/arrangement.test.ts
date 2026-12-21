@@ -5,6 +5,7 @@ import {
   confirmNote,
   addNote,
   addPart,
+  copyPart,
   arrangementBeats,
   arrangementFromSong,
   arrangementLength,
@@ -130,6 +131,33 @@ describe('partes', () => {
   it('mover una parte la recoloca', () => {
     const a = movePart(montaje(), 'estribillo', 0);
     expect(a.parts.map((part) => part.id)).toEqual(['estribillo', 'estrofa']);
+  });
+
+  /** Repetir una parte en otro sitio (adr/0241): una copia, con sus identificadores. */
+  it('copiar una parte la pone detrás de la dicha, con ids nuevos también en las notas', () => {
+    let n = 0;
+    const nuevoId = (prefijo: string) => `${prefijo}-copia-${(n += 1)}`;
+    const conNota = addNote(montaje(), 'estrofa', { id: 'n1', offset: 0, start: 0, length: 1 });
+
+    const a = copyPart(conNota, 'estrofa', 'estribillo', nuevoId);
+
+    expect(a.parts.map((part) => part.name)).toEqual(['Estrofa', 'Estribillo', 'Estrofa']);
+    const copia = a.parts[2]!;
+    expect(copia.id).toBe('parte-copia-1');
+    expect(copia.blocks.every((block) => block.id.startsWith('bloque-copia-'))).toBe(true);
+    expect(copia.notes.map((note) => note.id)).toEqual([expect.stringMatching(/^nota-copia-/)]);
+    expect(copia.notes[0]).toMatchObject({ offset: 0, start: 0, length: 1 });
+  });
+
+  it('copiar no hace nada si falta alguna de las dos o si ya no cabe otra', () => {
+    const nuevoId = (prefijo: string) => prefijo;
+    expect(copyPart(montaje(), 'no-esta', 'estrofa', nuevoId)).toEqual(montaje());
+    expect(copyPart(montaje(), 'estrofa', 'no-esta', nuevoId)).toEqual(montaje());
+    let lleno = montaje();
+    for (let i = 0; i < MAX_PARTS; i += 1) {
+      lleno = addPart(lleno, `p${i}`);
+    }
+    expect(copyPart(lleno, 'estrofa', 'estribillo', nuevoId)).toBe(lleno);
   });
 
   it('quitar una parte se lleva sus bloques', () => {

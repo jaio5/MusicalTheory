@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cancionParaLaIa,
   MAX_PARTS,
+  roleOf,
+  type Arrangement,
   type Block,
   type CancionParaLaIa,
   type Part,
@@ -33,6 +35,12 @@ import {
   validarRespuesta,
   type PeticionPorLaCancion,
 } from './pregunta-por-la-cancion';
+
+/** `hacerCambio` con identificadores que se pueden predecir: solo los usa `repetir`. */
+let cuenta = 0;
+const idDePrueba = (prefijo: string) => `${prefijo}-copia-${(cuenta += 1)}`;
+const hacer = (montaje: Arrangement, cambio: Parameters<typeof hacerCambio>[1]) =>
+  hacerCambio(montaje, cambio, idDePrueba);
 
 function bloque(id: string, degree: Block['degree'], beats = 4): Block {
   return { id, degree, beats, source: 'written', confidence: 1, alternatives: [] };
@@ -591,21 +599,87 @@ describe('los cambios a toda la canción', () => {
 
     it('hechos: las partes cambian de sitio enteras y las vueltas se ponen', () => {
       const montaje = { parts: [DUDOSA, CORO] };
-      const ordenado = hacerCambio(montaje, { tipo: 'ordenar', orden: ['coro', 'estrofa'] });
+      const ordenado = hacer(montaje, { tipo: 'ordenar', orden: ['coro', 'estrofa'] });
       expect(ordenado.parts).toEqual([CORO, DUDOSA]);
-      expect(hacerCambio(ordenado, { tipo: 'ordenar', orden: ['coro', 'estrofa'] })).toBe(ordenado);
+      expect(hacer(ordenado, { tipo: 'ordenar', orden: ['coro', 'estrofa'] })).toBe(ordenado);
 
-      const conVueltas = hacerCambio(montaje, { tipo: 'vueltas', parte: 'coro', veces: 3 });
+      const conVueltas = hacer(montaje, { tipo: 'vueltas', parte: 'coro', veces: 3 });
       expect(conVueltas.parts[1]!.repeats).toBe(3);
       expect(conVueltas.parts[0]).toBe(DUDOSA);
+    });
+
+    /** Lo que faltaba de la forma (adr/0241): el papel de una parte y repetirla. */
+    it('papel pasa con uno distinto del que tiene, y repetir con la copia en otro sitio', () => {
+      expect(
+        con([
+          { tipo: 'papel', parte: 'P2', papel: 'estribillo' },
+          { tipo: 'repetir', parte: 'P1', tras: 'P2' },
+        ]).cambios,
+      ).toEqual([
+        { tipo: 'papel', parte: 'coro', papel: 'estribillo' },
+        { tipo: 'repetir', parte: 'estrofa', tras: 'coro' },
+      ]);
+    });
+
+    it.each([
+      ['un papel que no existe', { tipo: 'papel', parte: 'P2', papel: 'coda' }],
+      ['el papel que ya tiene', { tipo: 'papel', parte: 'P2', papel: roleOf(CORO) }],
+      ['el papel de una parte que no hay', { tipo: 'papel', parte: 'P9', papel: 'estribillo' }],
+      ['repetir una parte detrás de sí misma', { tipo: 'repetir', parte: 'P1', tras: 'P1' }],
+      ['repetir una parte delante de sí misma', { tipo: 'repetir', parte: 'P2', tras: 'P1' }],
+      ['repetir una parte que no hay', { tipo: 'repetir', parte: 'P9', tras: 'P1' }],
+      ['repetir detrás de una que no hay', { tipo: 'repetir', parte: 'P1', tras: 'P9' }],
+      ['repetir sin decir detrás de cuál', { tipo: 'repetir', parte: 'P1' }],
+    ])('%s se tira solo', (_, cambio) => {
+      expect(con([cambio])).not.toHaveProperty('cambios');
+    });
+
+    it('con el lienzo lleno, repetir no pasa', () => {
+      const llena = Array.from({ length: MAX_PARTS }, (_, i) => ({ ...CORO, id: `p${i}` }));
+      const leida = validarRespuesta(
+        { ...BIEN, variantes: [], cambios: [{ tipo: 'repetir', parte: 'P1', tras: 'P3' }] },
+        { cancion: cancion(llena), pregunta: 'x' },
+      )!;
+      expect(leida).not.toHaveProperty('cambios');
+    });
+
+    it('dos papeles de la misma parte se pisan', () => {
+      expect(
+        con([
+          { tipo: 'papel', parte: 'P2', papel: 'estribillo' },
+          { tipo: 'papel', parte: 'P2', papel: 'final' },
+        ]).cambios,
+      ).toEqual([{ tipo: 'papel', parte: 'coro', papel: 'estribillo' }]);
+    });
+
+    it('hechos: el papel se pone con su nombre, y la copia es otra parte detrás de la dicha', () => {
+      const montaje = { parts: [DUDOSA, { ...CORO, name: 'Parte 2' }] };
+      const conPapel = hacer(montaje, { tipo: 'papel', parte: 'coro', papel: 'estribillo' });
+      expect(conPapel.parts[1]).toMatchObject({ role: 'estribillo', name: 'Estribillo' });
+
+      const repetida = hacer(montaje, { tipo: 'repetir', parte: 'estrofa', tras: 'coro' });
+      expect(repetida.parts.map((parte) => parte.name)).toEqual([
+        DUDOSA.name,
+        'Parte 2',
+        DUDOSA.name,
+      ]);
+      const copia = repetida.parts[2]!;
+      expect(copia.id).not.toBe(DUDOSA.id);
+      expect(copia.blocks.map((block) => block.degree)).toEqual(
+        DUDOSA.blocks.map((block) => block.degree),
+      );
+      expect(copia.blocks.some((block, i) => block.id === DUDOSA.blocks[i]!.id)).toBe(false);
+      // Con una de las dos ya quitada, la canción se queda como está.
+      const sinCoro = { parts: [DUDOSA] };
+      expect(hacer(sinCoro, { tipo: 'repetir', parte: 'estrofa', tras: 'coro' })).toBe(sinCoro);
     });
 
     it('si las partes ya no son las que se ordenaron, la canción se queda como está', () => {
       const conOtra = { parts: [DUDOSA, CORO, { ...CORO, id: 'otra' }] };
       const cambio = { tipo: 'ordenar', orden: ['coro', 'estrofa'] } as const;
-      expect(hacerCambio(conOtra, cambio)).toBe(conOtra);
+      expect(hacer(conOtra, cambio)).toBe(conOtra);
       const cambiada = { parts: [DUDOSA, { ...CORO, id: 'otra' }] };
-      expect(hacerCambio(cambiada, cambio)).toBe(cambiada);
+      expect(hacer(cambiada, cambio)).toBe(cambiada);
     });
   });
 
@@ -613,15 +687,15 @@ describe('los cambios a toda la canción', () => {
     const montaje = { parts: [DUDOSA, CORO] };
 
     it('la cejilla se pone, y la misma deja la canción como estaba', () => {
-      const puesta = hacerCambio(montaje, { tipo: 'cejilla', traste: 3 });
+      const puesta = hacer(montaje, { tipo: 'cejilla', traste: 3 });
       expect(puesta.capo).toBe(3);
-      expect(hacerCambio(puesta, { tipo: 'cejilla', traste: 3 })).toBe(puesta);
+      expect(hacer(puesta, { tipo: 'cejilla', traste: 3 })).toBe(puesta);
     });
 
     it('sustituir cambia todos los de ese grado, o solo los de una parte, y conserva lo demás', () => {
       const cambio = { tipo: 'sustituir', de: 'IV', a: 'IV', especie: 'major7' } as const;
       expect(acordesQueToca(montaje, cambio)).toBe(2);
-      const todo = hacerCambio(montaje, cambio);
+      const todo = hacer(montaje, cambio);
       expect(todo.parts.flatMap((p) => p.blocks.map((b) => b.especie))).toEqual([
         undefined,
         undefined,
@@ -635,23 +709,21 @@ describe('los cambios a toda la canción', () => {
 
       const soloElCoro = { ...cambio, parte: 'coro' };
       expect(acordesQueToca(montaje, soloElCoro)).toBe(1);
-      expect(hacerCambio(montaje, soloElCoro).parts[0]).toBe(DUDOSA);
+      expect(hacer(montaje, soloElCoro).parts[0]).toBe(DUDOSA);
       // Hecho otra vez ya no toca nada: el mismo montaje.
-      expect(hacerCambio(todo, cambio)).toBe(todo);
+      expect(hacer(todo, cambio)).toBe(todo);
       expect(acordesQueToca(todo, cambio)).toBe(0);
     });
 
     it('corregir escribe el acorde dudoso, con sus pulsos y sin duda', () => {
-      const corregida = hacerCambio(montaje, { tipo: 'corregir', acorde: 'b4', grado: 'ii' });
+      const corregida = hacer(montaje, { tipo: 'corregir', acorde: 'b4', grado: 'ii' });
       expect(corregida.parts[0]!.blocks[3]).toMatchObject({
         id: 'b4',
         degree: 'ii',
         beats: 4,
         source: 'written',
       });
-      expect(hacerCambio(montaje, { tipo: 'corregir', acorde: 'no-esta', grado: 'ii' })).toBe(
-        montaje,
-      );
+      expect(hacer(montaje, { tipo: 'corregir', acorde: 'no-esta', grado: 'ii' })).toBe(montaje);
     });
   });
 });

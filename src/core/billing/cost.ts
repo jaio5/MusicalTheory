@@ -285,7 +285,12 @@ export const TOKEN_BUDGETS: Readonly<Record<AiFeature, TokenBudget>> = {
   // lector. La salida es un consejo de hasta 500 letras y tres variantes de una
   // parte con su porqué. La vez anterior de la conversación (adr/0213) no suma:
   // viaja en el sitio que la canción deja libre de sus 1.200.
-  cancion: { input: 2300, output: 700 },
+  // Subió de 2.300 a 2.380 el 21 de diciembre de 2026 (adr/0241): el papel de una
+  // parte y repetirla ocupan 71 tokens de prompt y de esquema, y no cabían. **Y no
+  // a 2.400**: con 2.380 una pregunta por la canción sigue gastando dos del cupo
+  // con todos los modelos de la tabla; con uno más, tres con casi todos
+  // (`unidadesDe`). Lo vigila `cost.test.ts`.
+  cancion: { input: 2380, output: 700 },
 };
 
 /**

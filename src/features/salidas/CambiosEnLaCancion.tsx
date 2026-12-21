@@ -6,13 +6,16 @@ import {
   blockChord,
   capoDe,
   keyName,
+  MAX_PARTS,
   normalizePitchClass,
   repeatsOf,
+  roleInfo,
+  roleOf,
   writtenBlock,
   type DegreeSymbol,
   type EspecieDeBloque,
 } from '@core/music';
-import { useArrangementStore } from '@state/arrangement-store';
+import { nuevoId, useArrangementStore } from '@state/arrangement-store';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 
@@ -52,7 +55,12 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
   const nombreDe = (id: string) => montaje.parts.find((parte) => parte.id === id)?.name;
 
   /** Lo que haría ese cambio ahora, o por qué ya no se puede hacer. */
-  function leer(cambio: Cambio): { readonly frase: string; readonly sePuede: boolean } {
+  function leer(cambio: Cambio): {
+    readonly frase: string;
+    readonly sePuede: boolean;
+    /** Por qué no, si no es que ya esté hecho. */
+    readonly porQueNo?: string;
+  } {
     switch (cambio.tipo) {
       case 'cejilla': {
         const frase =
@@ -118,6 +126,29 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
               sePuede: repeatsOf(parte) !== cambio.veces,
             };
       }
+      case 'papel': {
+        const parte = montaje.parts.find((suya) => suya.id === cambio.parte);
+        return parte === undefined
+          ? { frase: 'Cambiar el papel de una parte que ya no está', sePuede: false }
+          : {
+              frase: `Que «${parte.name}» haga de ${roleInfo(cambio.papel).name.toLowerCase()}`,
+              sePuede: roleOf(parte) !== cambio.papel,
+            };
+      }
+      case 'repetir': {
+        const parte = nombreDe(cambio.parte);
+        const tras = nombreDe(cambio.tras);
+        if (parte === undefined || tras === undefined) {
+          return { frase: 'Repetir una parte que ya no está', sePuede: false };
+        }
+        return montaje.parts.length >= MAX_PARTS
+          ? {
+              frase: `Repetir «${parte}» detrás de «${tras}»`,
+              sePuede: false,
+              porQueNo: 'No cabe otra parte.',
+            }
+          : { frase: `Repetir «${parte}» detrás de «${tras}», como una parte más`, sePuede: true };
+      }
     }
   }
 
@@ -125,7 +156,7 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
     if (cambio.tipo === 'transportar') {
       acciones.cambiarTonalidad({ tonic: normalizePitchClass(tonic + cambio.semitonos), mode });
     } else {
-      acciones.replace(hacerCambio(useArrangementStore.getState().arrangement, cambio));
+      acciones.replace(hacerCambio(useArrangementStore.getState().arrangement, cambio, nuevoId));
     }
     setPila(useArrangementStore.getState().past);
     setHechos([...hechos, cambio]);
@@ -143,7 +174,7 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
     <ul className="flex flex-col gap-3" aria-label="Cambios en toda la canción">
       {cambios.map((cambio, i) => {
         const hecho = hechos.includes(cambio);
-        const { frase, sePuede } = leer(cambio);
+        const { frase, sePuede, porQueNo } = leer(cambio);
         return (
           <li key={i} className="border-border flex flex-wrap items-center gap-3 border-t pt-3">
             <p className="text-text min-w-0 flex-1">{frase}.</p>
@@ -161,7 +192,7 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
                 Hacerlo
               </Button>
             ) : (
-              <p className="text-text-muted">Ya está así.</p>
+              <p className="text-text-muted">{porQueNo ?? 'Ya está así.'}</p>
             )}
           </li>
         );
