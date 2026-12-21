@@ -3,10 +3,10 @@
  *
  * `GET` las lista sin su tablatura, y con `?id=` da una entera; `POST` crea una,
  * `PUT` retoca el título, el vídeo y la coincidencia de una que ya existe —sin
- * volver a subir la tablatura— y `DELETE` borra.
+ * volver a subir la tablatura, salvo al cambiar de pista (adr/0240)— y `DELETE` borra.
  *
- * Lo que sube es **una pista de tablatura, un identificador de vídeo y dos
- * números**. El vídeo no pasa por aquí: lo sirve YouTube a quien lo mira.
+ * Lo que sube son **las pistas de una tablatura que caben, un identificador de
+ * vídeo y dos números**. El vídeo no pasa por aquí: lo sirve YouTube a quien lo mira.
  *
  * La puerta es la de las canciones —cuenta y un plan que las guarde— y crear y
  * retocar llevan su tope por cuenta, por lo mismo que allí: cada escritura
@@ -145,7 +145,9 @@ export async function PUT(request: Request): Promise<NextResponse> {
   if (typeof id !== 'string') {
     return noEsta();
   }
-  const resumen = parseResumen(cuerpo, id);
+  // Con tablatura es que se ha cambiado de pista (adr/0240): se mide como al crearla,
+  // y una que no vale no se cuela dejando la de antes y diciendo que sí.
+  const resumen = 'fichero' in cuerpo ? parseTutorial(cuerpo, id) : parseResumen(cuerpo, id);
   return resumen === null ? incompleta() : respuesta(await retocarTutorial(puerto.userId, resumen));
 }
 

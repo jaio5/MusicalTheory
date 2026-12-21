@@ -16,7 +16,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { enElVideo, enLaTablatura, type Sincronia } from '@core/tutorial';
-import { abrirLaHoja, type ColoresDeLaHoja, type HojaImportada } from '@media/hoja-importada';
+import {
+  abrirLaHoja,
+  type ColoresDeLaHoja,
+  type HojaImportada,
+  type PistaDeLaHoja,
+} from '@media/hoja-importada';
 import { mandarElMedio } from '@media/medio-propio';
 import { mandarElVideo, type VideoIncrustado } from '@media/video-de-youtube';
 import { suscribirseAlTema } from '@state/theme';
@@ -94,6 +99,8 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
   const [videoMs, setVideoMs] = useState(0);
   const [velocidad, setVelocidad] = useState(1);
   const [trozo, setTrozo] = useState<Trozo | null>(null);
+  // Las pistas del fichero abierto: con más de una se puede cambiar (adr/0240).
+  const [pistas, setPistas] = useState<readonly PistaDeLaHoja[]>([]);
 
   useEffect(() => {
     coincide.current = sincronia;
@@ -133,6 +140,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
         hoja.current = nueva;
         dejarDeOir = nueva.alMoverse((donde) => setCompas(donde.compas));
         setCompases(nueva.compases);
+        setPistas(nueva.pistas);
         setFase('abierta');
       },
       () => {
@@ -313,6 +321,7 @@ export function useReproductor({ lienzo, ventana, fichero, pista, sincronia }: P
     fase,
     compas,
     compases,
+    pistas,
     pedido,
     listo,
     sonando,

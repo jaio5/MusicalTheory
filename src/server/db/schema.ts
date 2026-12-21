@@ -482,7 +482,8 @@ export const songs = pgTable(
  * Las canciones para seguir de una cuenta: una tablatura de fuera, el vídeo de
  * YouTube con el que se toca y cómo coinciden (adr/0207).
  *
- * `fichero` es la pista que se toca, exportada como Guitar Pro y en base64. Va
+ * `fichero` son las pistas que caben, la que se toca delante (adr/0240),
+ * exportadas como Guitar Pro y en base64. Va
  * en su columna y no dentro de un `jsonb` porque es lo único que pesa: la lista
  * se pinta sin leerla, y solo se pide al abrir una canción.
  *

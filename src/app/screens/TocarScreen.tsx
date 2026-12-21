@@ -13,7 +13,7 @@
  * tablatura de una canción montada sin guardar no sale de este navegador.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { can } from '@core/billing';
 import {
@@ -32,7 +32,7 @@ import {
   Reproductor,
   type CancionMontada,
 } from '@features/tocar';
-import { quedarseConUnaPista } from '@media/hoja-importada';
+import { quedarseConLasQueCaben } from '@media/hoja-importada';
 import { useAccount } from '@state/account';
 import {
   borrarTutorial,
@@ -59,6 +59,27 @@ interface Abierta extends Sincronia {
 }
 
 type Vista = 'lista' | 'montar';
+
+/** Los bytes que, pasados a base64, llenan justo `MAX_FICHERO`. */
+const MAX_BYTES_DEL_FICHERO = Math.floor(MAX_FICHERO / 4) * 3;
+
+/** Lo que se guarda de una canción abierta además de su tablatura. */
+function resumenDe(cancion: Abierta) {
+  return {
+    titulo: cancion.titulo,
+    video: cancion.video,
+    inicioMs: cancion.inicioMs,
+    ritmo: cancion.ritmo,
+    ...(cancion.puntos !== undefined && cancion.puntos.length > 0 && { puntos: cancion.puntos }),
+  };
+}
+
+/** Cuántas pistas han cabido, dicho solo si alguna se quedó fuera. */
+function loQueNoCupo(guardadas: number, total: number): string | null {
+  return guardadas === total
+    ? null
+    : `En la cuenta ${guardadas === 1 ? 'cabe 1' : `caben ${guardadas}`} de las ${total} pistas de este fichero: aquí siguen todas hasta que cierres la canción.`;
+}
 
 export function TocarScreen() {
   const { account, signedIn } = useAccount();
@@ -122,22 +143,23 @@ export function TocarScreen() {
   const guardar = useCallback(async (cancion: Abierta) => {
     setAviso(null);
     setOcupada(true);
-    const resumen = {
-      titulo: cancion.titulo,
-      video: cancion.video,
-      inicioMs: cancion.inicioMs,
-      ritmo: cancion.ritmo,
-      ...(cancion.puntos !== undefined && cancion.puntos.length > 0 && { puntos: cancion.puntos }),
-    };
+    const resumen = resumenDe(cancion);
     try {
       let guardada;
+      let noCupo: string | null = null;
       if (cancion.id === null) {
-        // A la cuenta sube solo la pista que se toca: es lo que cabe y lo que hace falta.
-        const fichero = aBase64(await quedarseConUnaPista(cancion.fichero, cancion.pista));
+        // A la cuenta suben las pistas que caben, la que se toca delante (adr/0240).
+        const cabe = await quedarseConLasQueCaben(
+          cancion.fichero,
+          cancion.pista,
+          MAX_BYTES_DEL_FICHERO,
+        );
+        const fichero = aBase64(cabe.fichero);
         if (fichero.length > MAX_FICHERO) {
           setAviso('Esta pista pesa demasiado para guardarla en la cuenta. Puedes tocarla igual.');
           return;
         }
+        noCupo = loQueNoCupo(cabe.guardadas, cabe.total);
         guardada = await crearTutorial({ ...resumen, fichero });
       } else {
         guardada = await retocarTutorial({ ...resumen, id: cancion.id, updatedAt: 0 });
@@ -151,11 +173,49 @@ export function TocarScreen() {
       setAbierta((antes) =>
         antes === null ? null : { ...antes, id: nueva.id, sinGuardar: false },
       );
+      setAviso(noCupo);
     } catch {
       setAviso('No hemos podido preparar la tablatura para guardarla.');
     } finally {
       setOcupada(false);
     }
+  }, []);
+
+  /*
+    Cambiar de pista (adr/0240). Sin guardar es solo cuál se pinta. Guardada, se
+    vuelve a subir la tablatura con la nueva delante, para que al volver se abra
+    por ella, y con ella va la canción como está. Van en fila: dos cambios
+    seguidos no pueden llegar al revés.
+  */
+  const enFila = useRef<Promise<void>>(Promise.resolve());
+  const cambiarDePista = useCallback((cancion: Abierta, indice: number) => {
+    setAviso(null);
+    setAbierta({ ...cancion, pista: indice });
+    const { id } = cancion;
+    if (id === null) {
+      return;
+    }
+    enFila.current = enFila.current.then(async () => {
+      try {
+        const cabe = await quedarseConLasQueCaben(cancion.fichero, indice, MAX_BYTES_DEL_FICHERO);
+        const fichero = aBase64(cabe.fichero);
+        if (fichero.length > MAX_FICHERO) {
+          setAviso(
+            'Esta pista pesa demasiado para guardarla en la cuenta: se toca igual, y al volver se abrirá la de antes.',
+          );
+          return;
+        }
+        const guardada = await retocarTutorial({
+          ...resumenDe(cancion),
+          id,
+          updatedAt: 0,
+          fichero,
+        });
+        setAviso(guardada.ok ? loQueNoCupo(cabe.guardadas, cabe.total) : guardada.message);
+      } catch {
+        setAviso('No hemos podido guardar el cambio de pista. Se toca igual.');
+      }
+    });
   }, []);
 
   // Una guardada sin vídeo se toca con un fichero del equipo, que no se guardó
@@ -204,6 +264,7 @@ export function TocarScreen() {
             pista={abierta.pista}
             sincronia={abierta}
             alAjustar={(sincronia) => setAbierta({ ...abierta, ...sincronia, sinGuardar: true })}
+            alCambiarDePista={(indice) => cambiarDePista(abierta, indice)}
             acciones={
               <>
                 {abierta.sinGuardar && (

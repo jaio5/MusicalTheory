@@ -98,8 +98,10 @@ export function crearTutorial(nuevo: TutorialNuevo): Promise<Traido<ResumenDeTut
   return guardar('POST', { ...nuevo });
 }
 
-/** Escribe encima del título, el vídeo y la coincidencia. La tablatura no viaja. */
-export function retocarTutorial(resumen: ResumenDeTutorial): Promise<Traido<ResumenDeTutorial>> {
+/** Escribe encima del título, el vídeo y la coincidencia. La tablatura solo viaja al cambiar de pista. */
+export function retocarTutorial(
+  resumen: ResumenDeTutorial & { readonly fichero?: string },
+): Promise<Traido<ResumenDeTutorial>> {
   return guardar('PUT', { ...resumen });
 }
 

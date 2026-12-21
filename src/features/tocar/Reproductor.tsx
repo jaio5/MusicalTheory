@@ -43,6 +43,11 @@ export interface ReproductorProps {
   readonly pista: number;
   readonly sincronia: Sincronia;
   readonly alAjustar: (sincronia: Sincronia) => void;
+  /**
+   * Cambiar de pista, si el fichero trae más de una (adr/0240). Quien lo recibe
+   * cambia `pista`, y la tablatura se vuelve a abrir con ella.
+   */
+  readonly alCambiarDePista?: (indice: number) => void;
   /** Lo que va junto al título: volver, guardar. */
   readonly acciones?: ReactNode;
 }
@@ -66,6 +71,7 @@ export function Reproductor({
   pista,
   sincronia,
   alAjustar,
+  alCambiarDePista,
   acciones,
 }: ReproductorProps) {
   // En el estado y no en una referencia: la tablatura se abre cuando existen.
@@ -88,6 +94,7 @@ export function Reproductor({
     noSuena,
     parar,
     pedido,
+    pistas,
     quitarRepeticion,
     repetirCompases,
     sonando,
@@ -253,6 +260,30 @@ export function Reproductor({
           className="superficie-alta text-text mt-auto mr-3 mb-20 ml-auto max-h-[70dvh] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto p-4"
         >
           <div className="flex flex-col gap-4">
+            {alCambiarDePista !== undefined && pistas.length > 1 && (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="font-display pb-1">La pista</legend>
+                {pistas.map((una) => (
+                  <label
+                    key={una.indice}
+                    className="min-h-tap flex cursor-pointer items-center gap-3"
+                  >
+                    <input
+                      type="radio"
+                      name={`${mas}-pista`}
+                      className="accent-brass h-5 w-5"
+                      checked={pista === una.indice}
+                      onChange={() => {
+                        // La tablatura se abre de nuevo: se para, y al tocar vuelve a su sitio.
+                        parar();
+                        alCambiarDePista(una.indice);
+                      }}
+                    />
+                    {una.nombre.trim() || `Pista ${una.indice + 1}`}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <fieldset className="flex flex-col gap-2">
               <legend className="font-display pb-1">Que coincidan</legend>
               <p className="text-text-muted">

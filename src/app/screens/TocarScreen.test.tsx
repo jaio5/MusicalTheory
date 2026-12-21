@@ -19,7 +19,7 @@ const traerTutorial = vi.fn();
 const crearTutorial = vi.fn();
 const retocarTutorial = vi.fn();
 const borrarTutorial = vi.fn();
-const quedarseConUnaPista = vi.fn();
+const quedarseConLasQueCaben = vi.fn();
 
 vi.mock('@state/tutoriales', () => ({
   traerTutoriales: () => traerTutoriales(),
@@ -29,7 +29,7 @@ vi.mock('@state/tutoriales', () => ({
   borrarTutorial: (...a: unknown[]) => borrarTutorial(...a),
 }));
 vi.mock('@media/hoja-importada', () => ({
-  quedarseConUnaPista: (...a: unknown[]) => quedarseConUnaPista(...a),
+  quedarseConLasQueCaben: (...a: unknown[]) => quedarseConLasQueCaben(...a),
 }));
 
 const MONTADA = {
@@ -93,6 +93,7 @@ vi.mock('@features/tocar', () => ({
     pista: number;
     sincronia: { inicioMs: number; ritmo: number };
     alAjustar: (s: unknown) => void;
+    alCambiarDePista: (indice: number) => void;
     acciones: React.ReactNode;
   }) => (
     <div>
@@ -102,6 +103,9 @@ vi.mock('@features/tocar', () => ({
       </p>
       <button type="button" onClick={() => props.alAjustar({ inicioMs: 5000, ritmo: 1 })}>
         Ajustar
+      </button>
+      <button type="button" onClick={() => props.alCambiarDePista(1)}>
+        A la pista 1
       </button>
       <button
         type="button"
@@ -125,6 +129,9 @@ vi.mock('@features/tocar', () => ({
 
 const { TocarScreen } = await import('./TocarScreen');
 
+/** Los bytes que llenan justo el tope, ya en base64. */
+const MAX_BYTES = Math.floor(MAX_FICHERO / 4) * 3;
+
 const CON_PLAN: Account = { ...ANONYMOUS, email: 'a@b.c', plan: 'basico' };
 const SIN_PLAN: Account = { ...ANONYMOUS, email: 'a@b.c' };
 const GUARDADA = {
@@ -135,6 +142,8 @@ const GUARDADA = {
   ritmo: 1,
   updatedAt: 3,
 };
+
+const CABEN_TODAS = { fichero: new Uint8Array([65, 66, 67]), guardadas: 3, total: 3 };
 
 async function pintar(account: Account = CON_PLAN) {
   render(
@@ -157,12 +166,12 @@ beforeEach(() => {
     crearTutorial,
     retocarTutorial,
     borrarTutorial,
-    quedarseConUnaPista,
+    quedarseConLasQueCaben,
   ]) {
     m.mockReset();
   }
   traerTutoriales.mockResolvedValue({ ok: true, valor: [GUARDADA] });
-  quedarseConUnaPista.mockResolvedValue(new Uint8Array([65, 66, 67]));
+  quedarseConLasQueCaben.mockResolvedValue(CABEN_TODAS);
 });
 afterEach(cleanup);
 
@@ -311,7 +320,7 @@ describe('abrir una guardada', () => {
     expect(retocarTutorial).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'g1', inicioMs: 5000, titulo: 'La guardada' }),
     );
-    expect(quedarseConUnaPista).not.toHaveBeenCalled();
+    expect(quedarseConLasQueCaben).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
   });
 
@@ -375,7 +384,7 @@ describe('montar una', () => {
     expect(screen.getByText(/con un fichero del equipo/)).toBeInTheDocument();
   });
 
-  it('guardar sube solo la pista que se toca, y luego ya está en la lista', async () => {
+  it('guardar sube las pistas que caben con la que se toca delante, y luego ya está en la lista', async () => {
     crearTutorial.mockResolvedValue({
       ok: true,
       valor: { ...GUARDADA, id: 'n1', titulo: 'La montada' },
@@ -384,7 +393,7 @@ describe('montar una', () => {
 
     await pulsar('Guardar');
 
-    expect(quedarseConUnaPista).toHaveBeenCalledWith(MONTADA.fichero, 2);
+    expect(quedarseConLasQueCaben).toHaveBeenCalledWith(MONTADA.fichero, 2, MAX_BYTES);
     expect(crearTutorial).toHaveBeenCalledWith({
       titulo: 'La montada',
       video: 'aqz-KE-bpKQ',
@@ -455,7 +464,11 @@ describe('montar una', () => {
   });
 
   it('una pista que pesa de más no se sube, y lo dice', async () => {
-    quedarseConUnaPista.mockResolvedValue(new Uint8Array(MAX_FICHERO));
+    quedarseConLasQueCaben.mockResolvedValue({
+      fichero: new Uint8Array(MAX_FICHERO),
+      guardadas: 1,
+      total: 3,
+    });
     await montada();
 
     await pulsar('Guardar');
@@ -465,7 +478,7 @@ describe('montar una', () => {
   });
 
   it('si no se puede preparar la tablatura, lo dice', async () => {
-    quedarseConUnaPista.mockRejectedValue(new Error('no'));
+    quedarseConLasQueCaben.mockRejectedValue(new Error('no'));
     await montada();
 
     await pulsar('Guardar');
@@ -494,5 +507,119 @@ describe('montar una', () => {
     await pulsar('Canciones');
 
     expect(screen.queryByText('No se pudo.')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Cambiar de pista (adr/0240): sin guardar es solo cuál se pinta; guardada, la
+ * tablatura vuelve a subir con la nueva delante para que al volver se abra por ella.
+ */
+describe('cambiar de pista', () => {
+  async function abierta(account?: Account) {
+    traerTutorial.mockResolvedValue({ ok: true, valor: { ...GUARDADA, fichero: 'QUJD' } });
+    await pintar(account);
+    await pulsar('Abrir La guardada');
+  }
+
+  it('sin guardar se pinta la otra y no sube nada; al guardar va ella delante', async () => {
+    crearTutorial.mockResolvedValue({ ok: true, valor: { ...GUARDADA, id: 'n1' } });
+    await pintar();
+    await pulsar('Montar una canción');
+    await pulsar('Montada');
+
+    await pulsar('A la pista 1');
+
+    expect(screen.getByText(/pista 1,/)).toBeInTheDocument();
+    expect(retocarTutorial).not.toHaveBeenCalled();
+    expect(quedarseConLasQueCaben).not.toHaveBeenCalled();
+
+    await pulsar('Guardar');
+    expect(quedarseConLasQueCaben).toHaveBeenCalledWith(MONTADA.fichero, 1, MAX_BYTES);
+  });
+
+  it('guardada, sube la tablatura con la nueva delante y la canción como está', async () => {
+    retocarTutorial.mockResolvedValue({ ok: true, valor: GUARDADA });
+    await abierta();
+
+    await pulsar('A la pista 1');
+
+    expect(screen.getByText(/pista 1,/)).toBeInTheDocument();
+    expect(quedarseConLasQueCaben).toHaveBeenCalledWith(new Uint8Array([65, 66, 67]), 1, MAX_BYTES);
+    expect(retocarTutorial).toHaveBeenCalledWith({
+      id: 'g1',
+      titulo: 'La guardada',
+      video: 'aqz-KE-bpKQ',
+      inicioMs: 1200,
+      ritmo: 1,
+      updatedAt: 0,
+      fichero: 'QUJD',
+    });
+    expect(screen.queryByText(/de las \d+ pistas/)).not.toBeInTheDocument();
+  });
+
+  it('si no caben todas, dice cuántas han cabido', async () => {
+    retocarTutorial.mockResolvedValue({ ok: true, valor: GUARDADA });
+    quedarseConLasQueCaben.mockResolvedValue({ ...CABEN_TODAS, guardadas: 2, total: 5 });
+    await abierta();
+
+    await pulsar('A la pista 1');
+
+    expect(screen.getByText(/caben 2 de las 5 pistas/)).toBeInTheDocument();
+  });
+
+  it('al guardar una nueva también lo dice, en singular si solo cabe una', async () => {
+    crearTutorial.mockResolvedValue({ ok: true, valor: { ...GUARDADA, id: 'n1' } });
+    quedarseConLasQueCaben.mockResolvedValue({ ...CABEN_TODAS, guardadas: 1, total: 4 });
+    await pintar();
+    await pulsar('Montar una canción');
+    await pulsar('Montada');
+
+    await pulsar('Guardar');
+
+    expect(await screen.findByText(/cabe 1 de las 4 pistas/)).toBeInTheDocument();
+  });
+
+  it('una que pesa de más se toca igual y no se sube', async () => {
+    quedarseConLasQueCaben.mockResolvedValue({
+      fichero: new Uint8Array(MAX_FICHERO),
+      guardadas: 1,
+      total: 3,
+    });
+    await abierta();
+
+    await pulsar('A la pista 1');
+
+    expect(screen.getByText(/al volver se abrirá la de antes/)).toBeInTheDocument();
+    expect(screen.getByText(/pista 1,/)).toBeInTheDocument();
+    expect(retocarTutorial).not.toHaveBeenCalled();
+  });
+
+  it('si el servidor dice que no, enseña su frase', async () => {
+    retocarTutorial.mockResolvedValue({ ok: false, message: 'Ahora no se puede guardar.' });
+    await abierta();
+
+    await pulsar('A la pista 1');
+
+    expect(screen.getByText('Ahora no se puede guardar.')).toBeInTheDocument();
+  });
+
+  it('si no se puede preparar la tablatura, lo dice y se toca igual', async () => {
+    quedarseConLasQueCaben.mockRejectedValue(new Error('no'));
+    await abierta();
+
+    await pulsar('A la pista 1');
+
+    expect(screen.getByText(/No hemos podido guardar el cambio de pista/)).toBeInTheDocument();
+  });
+
+  it('sin plan, la montada se cambia de pista igual y no sube nada', async () => {
+    await pintar(SIN_PLAN);
+    await pulsar('Montar una canción');
+    await pulsar('Montada');
+
+    await pulsar('A la pista 1');
+
+    expect(screen.getByText(/pista 1,/)).toBeInTheDocument();
+    expect(retocarTutorial).not.toHaveBeenCalled();
   });
 });

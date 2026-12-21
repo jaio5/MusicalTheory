@@ -55,7 +55,7 @@ Cinco reglas, todas menos la cuarta vigiladas por ESLint:
 1. **`core/` es TypeScript puro.** Si un test de `core/` necesita un `window`, la pieza está mal colocada.
 2. **Un `feature` no importa de otro.** Lo compartido sube a `core/`, `ui/` o `state/`.
 3. **`audio/` y `media/` exponen interfaces**: nada de `AudioContext` suelto en un componente.
-4. **El audio no sale del dispositivo.** A la IA viajan símbolos —con la canción entera, también el punteo en notas— y el texto libre que escribes (hasta 240 caracteres, y los nombres de tus partes) y, al seguir preguntando por tu canción, tu pregunta anterior y lo que contestó la IA, recortadas (`adr/0213`); a la base, correo, nombre, identificadores, números, fechas, nombres de sección y, de una canción para seguir, la pista de tablatura que subes.
+4. **El audio no sale del dispositivo.** A la IA viajan símbolos —con la canción entera, también el punteo en notas— y el texto libre que escribes (hasta 240 caracteres, y los nombres de tus partes) y, al seguir preguntando por tu canción, tu pregunta anterior y lo que contestó la IA, recortadas (`adr/0213`); a la base, correo, nombre, identificadores, números, fechas, nombres de sección y, de una canción para seguir, las pistas de la tablatura que subes que quepan (`adr/0240`).
 5. **`src/server/` solo lo abre `app/`**, y no importa del navegador.
 
 Alias: `@core/*`, `@audio/*`, `@media/*`, `@server/*`, `@state/*`, `@features/*`, `@ui/*`, `@/*`. Las capas de arriba importan de `@core/music` y `@core/billing` —los índices—, no de los ficheros sueltos.
@@ -64,30 +64,30 @@ Alias: `@core/*`, `@audio/*`, `@media/*`, `@server/*`, `@state/*`, `@features/*`
 
 La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— está en [docs/ENCONTRAR-UN-FICHERO.md](docs/ENCONTRAR-UN-FICHERO.md); esto es lo que más se busca.
 
-| Busco...                                               | Está en                                                                                                 |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                                  |
-| Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/Ideas.tsx`, `app/api/salidas`              |
-| Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `procesador-de-tono.ts` (0186), `chroma.ts` (`leerEspectro`, 0107)          |
-| Los acordes de una grabación, y entrenar su modelo     | `audio/acordes-de-una-grabacion.ts`, `modelo-de-acordes.ts`, `scripts/modelo-de-acordes/` (0233)        |
-| Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                                    |
-| La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`                       |
-| Lo que /componer pide al abrir, y lo diferido          | `app/screens/componer/diferidos.tsx` (0058)                                                             |
-| Decir que la canción vive en este navegador            | `features/songs/EnEsteNavegador.tsx` (0118)                                                             |
-| La escala de una tonalidad, y cómo se lee              | `state/workspace.ts` (`escalaDeLaTonalidad`), `state/session-store.ts` (`selectEscala`)                 |
-| El recorrido de la primera visita                      | `features/tour/` (`tramos.ts`, `seguir.ts`), `state/recorrido.ts`                                       |
-| Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `state/use-en-linea.ts`                                           |
-| Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)                |
-| Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136)            |
-| Tocar canciones: tablatura de fuera y vídeo            | `features/tocar/`, `media/hoja-importada.ts`, `video-de-youtube.ts`, `medio-propio.ts` (0207, 0219–20)  |
-| Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                              |
-| La tab del punteo y el capo; la cuerda de una nota     | `core/instrument/tablatura-del-punteo.ts`, `features/arrange/MandoDelCapo.tsx` (0171)                   |
-| Escribir el traste de una nota; lo que dura            | `features/arrange/traste.ts`, `LoElegido.tsx` (0210)                                                    |
-| La IA: rutas, llamada al modelo, qué cuesta            | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                                            |
-| La IA lee la canción entera y opina                    | `core/music/cancion-para-la-ia.ts`, `features/salidas/pregunta-por-la-cancion.ts`, `api/cancion` (0208) |
-| Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                                       |
-| El cobro: contratos, suscripción, reembolso            | `server/contratos.ts`, `server/billing/` (`stripe.ts`, `reembolso.ts`), `api/suscripcion` (0178, 0181)  |
-| Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                                          |
+| Busco...                                               | Está en                                                                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Teoría musical, y qué acorde proponer                  | `src/core/music/`, `suggestions.ts`, `progressions.ts`                                                       |
+| Las salidas: motor, pantalla y ruta                    | `core/music/salidas/` (`salidasPosibles`), `features/salidas/Ideas.tsx`, `app/api/salidas`                   |
+| Detección de tono y de acordes                         | `audio/autocorrelation.ts`, `procesador-de-tono.ts` (0186), `chroma.ts` (`leerEspectro`, 0107)               |
+| Los acordes de una grabación, y entrenar su modelo     | `audio/acordes-de-una-grabacion.ts`, `modelo-de-acordes.ts`, `scripts/modelo-de-acordes/` (0233)             |
+| Medir el motor con grabaciones; leer un WAV            | `scripts/medir-tomas.ts`, `core/music/medir-tomas.ts`, `core/wav.ts`                                         |
+| La canción: bloques, partes, lienzo                    | `core/music/arrangement.ts`, `song.ts`, `features/arrange/`, `arrange/cabezal.ts`                            |
+| Lo que /componer pide al abrir, y lo diferido          | `app/screens/componer/diferidos.tsx` (0058)                                                                  |
+| Decir que la canción vive en este navegador            | `features/songs/EnEsteNavegador.tsx` (0118)                                                                  |
+| La escala de una tonalidad, y cómo se lee              | `state/workspace.ts` (`escalaDeLaTonalidad`), `state/session-store.ts` (`selectEscala`)                      |
+| El recorrido de la primera visita                      | `features/tour/` (`tramos.ts`, `seguir.ts`), `state/recorrido.ts`                                            |
+| Retomar una unidad; saber si hay red                   | `learn/sitio-en-la-unidad.ts` (0123), `state/use-en-linea.ts`                                                |
+| Por qué no abre el micro; cifras con coma; la cejilla  | `core/error-del-micro.ts`, `core/cifras.ts`; `core/instrument/voicings.ts` (`cejillaDe`)                     |
+| Un pentagrama en una pregunta; la unidad de una salida | `core/music/pentagrama.ts`, `ui/Pentagrama.tsx` (0135); `la-unidad-que-lo-explica.ts` (0136)                 |
+| Tocar canciones: tablatura de fuera y vídeo            | `features/tocar/`, `media/hoja-importada.ts`, `video-de-youtube.ts`, `medio-propio.ts` (0207, 0219–20, 0240) |
+| Una dirección que no existe                            | `app/LaDireccionNoExiste.tsx`, `app/(marco)/not-found.tsx`                                                   |
+| La tab del punteo y el capo; la cuerda de una nota     | `core/instrument/tablatura-del-punteo.ts`, `features/arrange/MandoDelCapo.tsx` (0171)                        |
+| Escribir el traste de una nota; lo que dura            | `features/arrange/traste.ts`, `LoElegido.tsx` (0210)                                                         |
+| La IA: rutas, llamada al modelo, qué cuesta            | `server/ai-route.ts`, `ask-model.ts`, `core/billing/cost.ts`                                                 |
+| La IA lee la canción entera y opina                    | `core/music/cancion-para-la-ia.ts`, `features/salidas/pregunta-por-la-cancion.ts`, `api/cancion` (0208)      |
+| Planes, cupos, ingreso neto, pago anual                | `src/core/billing/` (`cost.ts`: `netoDeUnCobroMicros`), 0105/0106                                            |
+| El cobro: contratos, suscripción, reembolso            | `server/contratos.ts`, `server/billing/` (`stripe.ts`, `reembolso.ts`), `api/suscripcion` (0178, 0181)       |
+| Cuentas, la edad para crearlas                         | `src/server/`, `users.ts` (`createUser`), `account/AccessForm`                                               |
 
 **`/componer` es un banco de trabajo de áreas** con cuatro espacios, cuatro entradas a la misma canción: `Tocando`, `Escribir`, `Ideas` y `Ensayar`. **Se ve la hoja y su transporte; lo demás se abre desde «Más» y «Hoja»** ([adr/0202](docs/adr/0202-componer-es-la-hoja-y-su-transporte.md)). **Se entra por `Tocando`, sin pedir tonalidad ni si es rasgueo o punteo: sale de lo que toques** ([adr/0228](docs/adr/0228-la-toma-se-lee-sola.md)), o **de una idea, con la hoja en blanco** ([adr/0231](docs/adr/0231-una-cancion-empieza-de-una-idea.md)); lo que no se pilla se corrige en la misma toma y te dice qué hiciste ([adr/0190](docs/adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md), [adr/0191](docs/adr/0191-lo-que-no-se-pilla-se-corrige-donde-se-ve.md), [adr/0192](docs/adr/0192-la-toma-te-dice-que-hiciste.md)); `Ideas` es donde se pide ayuda a la IA ([adr/0153](docs/adr/0153-ideas-es-un-espacio-de-componer.md)). Las demás rutas: `/aprender` (solo el camino), `/aprender/[unidad]`, `/aprender/repaso`, `/aprender/practica`, `/aprender/simulacro`, `/profesor`, `/tocar` (una canción con su tablatura corriendo a la vez que el vídeo, [adr/0207](docs/adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)), `/afinar` («Herramientas»: afinador, metrónomo y cejilla en tres pestañas, [adr/0211](docs/adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), `/planes` con `/planes/[plan]`, `/contratacion`, `/registro`, `/cuenta`, `/olvidada`, `/privacidad`, `/aviso-legal`, `/condiciones`, `/verificar` y la portada `/`. Las páginas viven en `src/app/(marco)/`, menos la portada. Hay **dos planes de pago, Básico y Medio, con pago anual**.
 
@@ -95,25 +95,25 @@ La tabla completa —cuentas, topes, analítica, titular, arranque, la marca— 
 
 Leer el que toque antes de tocar código de esa zona. **Son la fuente del porqué.**
 
-| Fichero                        | Contesta                                                                    |
-| ------------------------------ | --------------------------------------------------------------------------- |
-| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests                |
-| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»                  |
-| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces             |
-| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular                   |
-| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico                   |
-| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen              |
-| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                               |
-| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                      |
-| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti                    |
-| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API                   |
-| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar         |
-| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                      |
-| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar       |
-| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún            |
-| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron            |
-| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde                     |
-| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos treinta y nueve |
+| Fichero                        | Contesta                                                              |
+| ------------------------------ | --------------------------------------------------------------------- |
+| `docs/ESTILO.md`               | Cómo se escribe: idioma, comentarios, interfaz, temas, tests          |
+| `docs/ENCONTRAR-UN-FICHERO.md` | Cómo está ordenado el código y la tabla completa «busco X»            |
+| `docs/TRAMPAS.md`              | Lo que solo se descubre tropezando, con su porqué y sus enlaces       |
+| `docs/ARCHITECTURE.md`         | Capas, qué importa qué, notas para quien viene de Angular             |
+| `docs/DOMAIN-MUSIC.md`         | La teoría que implementa el código, en lenguaje de músico             |
+| `docs/AUDIO-PITCH.md`          | Cómo se detecta el tono y el acorde, y qué limitaciones tienen        |
+| `docs/RECORDING.md`            | Permisos, formatos, descarga local del sonido                         |
+| `docs/AI.md`                   | Contrato de los route handlers y las puertas del gasto                |
+| `docs/CUENTAS-Y-PLANES.md`     | Qué da cada plan, qué cuesta la IA y qué se guarda de ti              |
+| `docs/MEDIR.md`                | Medir el motor con guitarras reales y la IA contra la API             |
+| `docs/VALIDAR.md`              | Validar con personas: sesiones, entrevistas, umbrales, cuándo parar   |
+| `docs/ROADMAP.md`              | **Lo que falta**, ordenado por lo que estorba a diario                |
+| `docs/PARA-PUBLICAR.md`        | **Lo que hará falta al publicar y cobrar**, y lo escrito sin ejecutar |
+| `docs/LEGAL-PARA-REVISAR.md`   | Lo que un abogado tiene que revisar para cobrar, sin revisar aún      |
+| `docs/HISTORIA.md`             | Las fases hechas, una línea cada una, y los fallos que enseñaron      |
+| `docs/DESPLIEGUE.md`           | Qué hace falta para publicar y qué se rompe según dónde               |
+| `docs/adr/`                    | Decisiones con sus alternativas descartadas. Van doscientos cuarenta  |
 
 Tres reglas: **toda decisión con alternativas reales se escribe como ADR** con sus descartadas; **cuando cambies comportamiento, actualiza el documento que lo describía**; y **los documentos hablan en presente y solo de lo que se puede comprobar**, que lo no ejecutado vive en `PARA-PUBLICAR.md` diciéndolo. Todo en español; los comentarios explican **por qué**. Commits: `tipo(ámbito): frase en minúscula y sin tildes`, contando el efecto: `fix(mastil): se ve entero al abrirlo`.
 

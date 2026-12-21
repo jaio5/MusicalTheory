@@ -631,8 +631,7 @@ otras siete: veinte en total (`src/server/db/schema.ts`):
   ([adr/0220](./adr/0220-una-cancion-con-fichero-propio-se-guarda-sin-el.md))—,
   los dos números que hacen coincidir la tablatura con él, los compases clavados a
   su momento del vídeo si los hay
-  ([adr/0221](./adr/0221-puntos-de-coincidencia-en-medio-de-la-cancion.md)) y **la pista de
-  tablatura que se toca**, como Guitar Pro en base64. La puerta es la de las
+  ([adr/0221](./adr/0221-puntos-de-coincidencia-en-medio-de-la-cancion.md)) y **las pistas de la tablatura que caben en 110 KB**, la que se toca delante ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), como Guitar Pro en base64. La puerta es la de las
   canciones, caben treinta y guardarlas lleva su tope, veinte por minuto
   ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)).
 - **`avisos_de_cobro`**: cada correo de cobro fallido que se te ha mandado, con el
