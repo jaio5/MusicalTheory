@@ -17,6 +17,10 @@ import {
   findNote,
   translateToMode,
   setRepeats,
+  setSube,
+  subeDe,
+  tonicaDe,
+  tramosDe,
   repeatsOf,
   partPlayBeats,
   partBeats,
@@ -508,6 +512,118 @@ describe('partFromCapture', () => {
  * papel**. Sin esto, un estribillo que va dos veces son dos partes iguales y
  * cambiar un acorde obliga a cambiarlo en las dos.
  */
+describe('una parte que sube de tono', () => {
+  /** El estribillo, con una nota en la tónica y otra una quinta arriba. */
+  const conPunteo = (): Arrangement => ({
+    parts: montaje().parts.map((part) =>
+      part.id === 'estribillo'
+        ? {
+            ...part,
+            notes: [
+              { id: 'n1', offset: 0, start: 0, length: 1 },
+              { id: 'n2', offset: 7, start: 1, length: 1 },
+            ],
+          }
+        : part,
+    ),
+  });
+
+  it('sin decir nada no sube, y su tónica es la de la canción', () => {
+    const [estrofa] = montaje().parts;
+    expect(subeDe(estrofa!)).toBe(0);
+    expect(tonicaDe(9, estrofa!)).toBe(9);
+  });
+
+  it('sube medio tono o un tono, y con cero vuelve sin dejar rastro', () => {
+    const subido = setSube(montaje(), 'estribillo', 2);
+    expect(subido.parts[1]).toMatchObject({ sube: 2 });
+    expect(subeDe(subido.parts[1]!)).toBe(2);
+    expect(setSube(subido, 'estribillo', 1).parts[1]?.sube).toBe(1);
+    // Volver deja la parte como estaba, sin el campo.
+    expect(setSube(subido, 'estribillo', 0)).toEqual(montaje());
+    expect('sube' in setSube(subido, 'estribillo', 0).parts[1]!).toBe(false);
+  });
+
+  it('lo que no cambia nada devuelve el mismo montaje', () => {
+    const base = montaje();
+    expect(setSube(base, 'estribillo', 0)).toBe(base);
+    // Tres semitonos, un número roto o una parte que no existe: no es una subida.
+    expect(setSube(base, 'estribillo', 3)).toBe(base);
+    expect(setSube(base, 'estribillo', 1.5)).toBe(base);
+    expect(setSube(base, 'otra', 2)).toBe(base);
+    const subido = setSube(base, 'estribillo', 2);
+    expect(setSube(subido, 'estribillo', 2)).toBe(subido);
+  });
+
+  it('la tónica de la parte da la vuelta al pasar de Si', () => {
+    expect(tonicaDe(0, { sube: 2 })).toBe(2);
+    expect(tonicaDe(11, { sube: 2 })).toBe(1);
+    expect(tonicaDe(11, { sube: 1 })).toBe(0);
+  });
+
+  it('suenan un tono arriba sus acordes, y los de las demás partes no se mueven', () => {
+    const DO = pitchClassFromName('C');
+    const subido = setSube(montaje(), 'estribillo', 2);
+    const raices = (arreglo: Arrangement) =>
+      playbackStepsOf(arreglo, DO, 'major').map((p) => p.root);
+    // I vi IV en Do, y el V: Sol; un tono arriba, La.
+    expect(raices(montaje())).toEqual([0, 9, 5, 7]);
+    expect(raices(subido)).toEqual([0, 9, 5, 9]);
+    const [, estribillo] = tramosDe(subido, DO, 'major');
+    expect(estribillo?.acordes[0]).toMatchObject({ root: 9, notes: [9, 1, 4] });
+  });
+
+  it('su punteo sube con ella, también cuando la tónica da la vuelta', () => {
+    const SI = pitchClassFromName('B');
+    const punteo = (arreglo: Arrangement) =>
+      soundOf(arreglo, SI, 'major', 'estribillo')
+        .events.filter((evento) => evento.instrumento === 'punteo')
+        .map((evento) => evento.midis[0]);
+    const antes = punteo(conPunteo());
+    const despues = punteo(setSube(conPunteo(), 'estribillo', 2));
+    // De Si a Do sostenido: dos semitonos arriba, no diez abajo.
+    expect(despues).toEqual(antes.map((midi) => midi! + 2));
+  });
+
+  it('una copia de la parte sube igual, y al leer un montaje se conserva', () => {
+    const subido = setSube(montaje(), 'estribillo', 1);
+    let n = 0;
+    const copiado = copyPart(
+      subido,
+      'estribillo',
+      'estribillo',
+      (prefijo) => `${prefijo}-${(n += 1)}`,
+    );
+    expect(copiado.parts[2]?.sube).toBe(1);
+    expect(leerMontaje(JSON.parse(JSON.stringify(subido)))).toEqual(subido);
+    // Una subida que no existe se lee como que no sube.
+    const roto = { parts: [{ ...montaje().parts[0], sube: 7 }] };
+    expect('sube' in leerMontaje(roto)!.parts[0]!).toBe(false);
+  });
+
+  it('al guardar la canción y abrirla vuelven la subida, las vueltas y el papel', () => {
+    const cantada = setRepeats(
+      setSube(setPartRole(montaje(), 'estribillo', 'estribillo'), 'estribillo', 2),
+      'estribillo',
+      3,
+    );
+    const secciones = sectionsFromArrangement(cantada);
+    expect(secciones[0]).not.toHaveProperty('vueltas');
+    expect(secciones[0]).not.toHaveProperty('sube');
+    expect(secciones[1]).toMatchObject({ role: 'estribillo', vueltas: 3, sube: 2 });
+
+    const cancion = parseSong({ name: 'x', tonic: 0, mode: 'major', sections: secciones }, 'id')!;
+    expect(cancion.sections[1]).toMatchObject({ role: 'estribillo', vueltas: 3, sube: 2 });
+    const abierta = arrangementFromSong(cancion);
+    expect(abierta.parts[0]).not.toHaveProperty('role');
+    expect(abierta.parts[0]).not.toHaveProperty('repeats');
+    expect(abierta.parts[0]).not.toHaveProperty('sube');
+    expect(abierta.parts[1]).toMatchObject({ role: 'estribillo', repeats: 3, sube: 2 });
+    // Y guardar otra vez da lo mismo.
+    expect(sectionsFromArrangement(abierta)).toEqual(secciones);
+  });
+});
+
 describe('las vueltas de una parte', () => {
   const conVueltas = (vueltas: number): Arrangement => setRepeats(montaje(), 'estrofa', vueltas);
 
