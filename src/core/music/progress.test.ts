@@ -30,6 +30,7 @@ import {
   isUnitDone,
   overallCompletion,
   parseProgress,
+  sinPosicionesMuertas,
   practiceReview,
   startAt,
   startIndex,
@@ -613,6 +614,29 @@ describe('interpretar el avance guardado', () => {
         id,
       ).toEqual(cuantas > 0 ? [cuantas - 1] : []);
     }
+  });
+
+  /**
+   * Lo mismo, para el navegador: la pantalla del repaso sabe contar y lo suelta
+   * de lo que ya estaba leído (`sinPosicionesMuertas`).
+   */
+  it('de un avance ya leído se suelta lo muerto, y si no hay nada es el mismo avance', () => {
+    const cuantas = posicionesDeLaUnidad(findUnit(DE_TOCAR)!.unit);
+    const leido = parseProgress({
+      review: [
+        { unitId: DE_TOCAR, index: 0, seenOn: '2026-07-29', hits: 0 },
+        { unitId: DE_TOCAR, index: cuantas, seenOn: '2026-07-29', hits: 0 },
+      ],
+    });
+
+    const limpio = sinPosicionesMuertas(leido, posicionesDeLaUnidad);
+    expect(limpio.review.map((item) => item.index)).toEqual([0]);
+    // Lo demás del avance no se toca, y sin nada que soltar no hay copia.
+    expect({ ...limpio, review: leido.review }).toEqual(leido);
+    expect(sinPosicionesMuertas(limpio, posicionesDeLaUnidad)).toBe(limpio);
+    // Una unidad que ya no existe, tampoco se queda.
+    const huerfana = { ...limpio, review: [{ ...limpio.review[0]!, unitId: 'no-existe' }] };
+    expect(sinPosicionesMuertas(huerfana, posicionesDeLaUnidad).review).toEqual([]);
   });
 
   // Contarlas pide generar las lecciones, y quien lee el avance en el navegador

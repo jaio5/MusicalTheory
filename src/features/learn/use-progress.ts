@@ -15,10 +15,12 @@ import {
   LECCIONES_POR_UNIDAD,
   missQuestion,
   practiceReview,
+  sinPosicionesMuertas,
   startAt,
   streakAfter,
   xpDeLaLeccion,
   type BadgeId,
+  type ContarPosiciones,
   type Progress,
 } from '@core/music';
 import { useAccount } from '@state/account';
@@ -300,6 +302,22 @@ export function useProgress() {
     [cambiar, push],
   );
 
+  /**
+   * Suelta de la cola de repaso lo que su lección ya no tiene, y lo guarda. Lo
+   * llama la pantalla del repaso, que es la que sabe contar las preguntas de cada
+   * unidad sin cargarle ese peso a las demás (`sinPosicionesMuertas`).
+   */
+  const soltarLoMuerto = useCallback(
+    (posiciones: ContarPosiciones) => {
+      const next = sinPosicionesMuertas(actual.current, posiciones);
+      if (next !== actual.current) {
+        cambiar(next);
+        saveProgress(next);
+      }
+    },
+    [cambiar],
+  );
+
   const reset = useCallback(() => {
     clearProgress();
     cambiar(EMPTY_PROGRESS);
@@ -320,6 +338,7 @@ export function useProgress() {
     miss,
     hit,
     finishReview,
+    soltarLoMuerto,
     chooseStart,
     chooseGoal,
     reset,

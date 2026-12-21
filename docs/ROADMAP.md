@@ -464,10 +464,11 @@ Lo que queda, en el orden en que se hace:
   ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)).
   La programación la nombra y no la define, y no hay todavía una definición
   publicada que se pueda citar: se escribe cuando la haya, no antes.
-- **Una cola de repaso vieja guardada en el navegador, sin sesión, enseña
-  posiciones muertas** de lecciones que cambiaron
-  (`core/music/posiciones.ts`). El servidor las suelta al guardar, así que quien
-  tiene plan las ve hasta volver a entrar con su cuenta.
+- **Una cola de repaso vieja guardada en el navegador se limpia al abrir el
+  repaso**, no antes: lo fallado en una posición que su lección ya no tiene sigue
+  en lo guardado hasta que se entra en `/aprender/repaso`, que es la pantalla que
+  carga las lecciones y sabe contarlas (`sinPosicionesMuertas`, en
+  `core/music/progress.ts`). El servidor las suelta al guardar.
 - **El oído ya se practica suelto**, con lo terminado y la misma racha
   ([adr/0217](./adr/0217-el-oido-se-practica-suelto-y-cuenta-como-la-practica-del-dia.md)).
   Ya se elige de qué, entre cuatro familias
