@@ -25,7 +25,24 @@ describe('Preferencias', () => {
       entradaDelEstudioOculta: false,
       canalDeEntrada: 'mezcla',
       volumenDeOirme: VOLUMEN_DE_OIRME_DE_FABRICA,
+      bpm: 100,
+      beatsPerBar: 4,
     });
+  });
+
+  it('el tempo y el compás de la canción: los que se pueden poner, o los de fábrica (adr/0243)', () => {
+    expect(parsePreferences({ bpm: 140, beatsPerBar: 3 })).toMatchObject({
+      bpm: 140,
+      beatsPerBar: 3,
+    });
+    // Un tempo fuera de lo que se puede poner se acota; lo que no es un número, de fábrica.
+    expect(parsePreferences({ bpm: 5000 }).bpm).toBe(300);
+    for (const raro of ['140', Number.NaN, null]) {
+      expect(parsePreferences({ bpm: raro }).bpm).toBe(100);
+    }
+    for (const raro of [5, 0, '3', null]) {
+      expect(parsePreferences({ beatsPerBar: raro }).beatsPerBar).toBe(4);
+    }
   });
 
   it('el volumen de oírse: entre 0 y 1, o el de fábrica (adr/0189)', () => {

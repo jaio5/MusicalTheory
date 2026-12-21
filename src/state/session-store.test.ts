@@ -509,6 +509,20 @@ describe('las clases oidas', () => {
   });
 });
 
+describe('el tempo de la canción', () => {
+  it('se guarda al ponerlo y vuelve al cargar: la canción no vuelve a otro tempo', () => {
+    useSessionStore.getState().actions.setTempo(140, 3);
+
+    expect(loadPreferences()).toMatchObject({ bpm: 140, beatsPerBar: 3 });
+
+    useSessionStore.setState({ bpm: 100, beatsPerBar: 4 });
+    useSessionStore.getState().actions.loadWorkspace();
+
+    expect(useSessionStore.getState()).toMatchObject({ bpm: 140, beatsPerBar: 3 });
+    useSessionStore.getState().actions.setTempo(100, 4);
+  });
+});
+
 describe('la banda', () => {
   it('se enciende, se guarda y vuelve al cargar', () => {
     const banda = { encendida: true, pistas: { bateria: true, bajo: false, acompanamiento: true } };

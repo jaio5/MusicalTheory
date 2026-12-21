@@ -716,6 +716,20 @@ export type CanalEntrePestanas = Pick<
 /** El nombre del canal: el mismo en todas las pestañas del mismo sitio. */
 const CANAL_DEL_LIENZO = 'caos-ordenado:lienzo';
 
+/**
+ * Los pasos del deshacer que se guardan con el lienzo: desde el último hasta el
+ * primero que abre una copia, sin él.
+ *
+ * Deshacer una copia devuelve también la tonalidad y el tempo de antes
+ * (`ajustesDeAntes`), que viven en otro almacén con su propio guardado: traerlos
+ * de ayer sería poner una tonalidad sobre lo que hoy hay puesto. Y lo de antes de
+ * ese paso está escrito para aquellos ajustes, así que tampoco.
+ */
+export function pasosQueSeGuardan(past: readonly PasoAtras[]): readonly Arrangement[] {
+  const copia = past.findIndex((paso) => paso.ajustesDeAntes !== undefined);
+  return copia === -1 ? past : past.slice(0, copia);
+}
+
 /** Si hay algo que guardar de verdad: un acorde o una nota, no partes vacías. */
 function tieneAlgo(arrangement: Arrangement): boolean {
   return arrangement.parts.some((parte) => parte.blocks.length > 0 || parte.notes.length > 0);
@@ -736,8 +750,9 @@ function iguales(uno: Arrangement, otro: Arrangement): boolean {
  * **Lo leído solo entra si no hay nada.** La lectura es asíncrona, y si para
  * cuando llega alguien ya ha escrito un acorde —o ha abierto una canción—, lo
  * suyo manda: pisarlo con lo de la última vez sería borrar lo que acaba de hacer.
- * Y entra **sin deshacer detrás**: recuperar lo de ayer no es un cambio que se
- * deshaga, es como estaba.
+ * Y entra **sin un paso nuevo en el deshacer**: recuperar lo de ayer no es un
+ * cambio que se deshaga, es como estaba. Lo que sí vuelve con ella son los pasos
+ * que tenía detrás (adr/0243).
  *
  * **No se guarda en cada movimiento.** Cada cambio reinicia la espera, y a mitad
  * de un arrastre no se escribe: arrastrar un bloque cambia el montaje en cada
@@ -748,9 +763,13 @@ function iguales(uno: Arrangement, otro: Arrangement): boolean {
  * no puede dejar en la base uno más viejo que el siguiente.
  *
  * Y al irse de la página se guarda lo pendiente sin esperar (`pagehide`), que es
- * lo que da tiempo a recargar justo después de escribir. El deshacer no se
- * guarda: es de la sesión, y volver mañana a una pila de pasos de ayer no
- * devuelve a nadie a donde estaba.
+ * lo que da tiempo a recargar justo después de escribir.
+ *
+ * **El deshacer se guarda con el lienzo** (adr/0243, decidido el 21 de diciembre
+ * de 2026): quien recarga sin querer o vuelve al día siguiente puede seguir
+ * deshaciendo. Va en la misma ficha y con la misma clave, así que es de quien es
+ * el lienzo y se borra con él. No se guardan los pasos de abrir una copia ni los
+ * de antes (`pasosQueSeGuardan`).
  *
  * **Y lo escrito se cuenta a las otras pestañas** (`canal`). El lienzo guardado
  * es uno, y con dos pestañas abiertas cada una guardaba el suyo encima del de la
@@ -804,9 +823,9 @@ export function guardarElLienzo(
     temporizador = null;
     fila = fila
       .then(async () => {
-        const { arrangement } = montaje.getState();
+        const { arrangement, past } = montaje.getState();
         try {
-          await lienzo.guardar(arrangement);
+          await lienzo.guardar(arrangement, pasosQueSeGuardan(past));
         } catch {
           // Si el navegador no deja guardar —cuota llena, almacenamiento
           // bloqueado—, se pierde el guardado y no la sesión: el lienzo sigue en
@@ -872,10 +891,9 @@ export function guardarElLienzo(
     }
   });
 
-  void lienzo
-    .leer()
-    .catch(() => null)
-    .then((guardado) => {
+  void Promise.all([lienzo.leer(), lienzo.leerElDeshacer()])
+    .catch(() => [null, []] as const)
+    .then(([guardado, atras]) => {
       if (!vivo) {
         return;
       }
@@ -887,12 +905,17 @@ export function guardarElLienzo(
         return;
       }
       if (guardado !== null && guardado.parts.length > 0) {
-        montaje.setState({ arrangement: guardado, past: [], llegada: guardado });
+        montaje.setState({ arrangement: guardado, past: atras, llegada: guardado });
       }
     });
 
   const dejarDeMirar = montaje.subscribe((estado, anterior) => {
-    if (leido && estado.arrangement !== anterior.arrangement && estado.arrangement !== deFuera) {
+    if (!leido) {
+      return;
+    }
+    const cambio = estado.arrangement !== anterior.arrangement;
+    // Un paso que entra en el deshacer sin mover la canción también se guarda.
+    if (cambio ? estado.arrangement !== deFuera : estado.past !== anterior.past) {
       esperar();
     }
   });
@@ -1033,12 +1056,12 @@ export function guardarElLienzoDeQuienMira(
     if (anterior !== undefined && anterior !== null) {
       montaje.setState(SIN_NADA_DE_NADIE);
     } else if (anterior === null && clave !== null) {
-      const suyo = await lienzos
-        .de(clave)
-        .leer()
-        .catch(() => null);
+      const elSuyo = lienzos.de(clave);
+      const suyo = await elSuyo.leer().catch(() => null);
       if (suyo !== null && suyo.parts.length > 0) {
-        montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo, llegada: suyo });
+        // Con su deshacer: si no, lo primero que se guardara lo dejaría vacío.
+        const atras = await elSuyo.leerElDeshacer().catch(() => []);
+        montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo, past: atras, llegada: suyo });
       } else if (montaje.getState().arrangement.parts.length > 0) {
         // Se va con la cuenta: `guardarElLienzo` lo encuentra escrito y lo guarda en ella.
         await lienzos.borrar(CLAVE_SIN_CUENTA).catch(() => {});

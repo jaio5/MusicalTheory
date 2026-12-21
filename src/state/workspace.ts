@@ -16,6 +16,10 @@
  */
 
 import {
+  BEATS_PER_BAR,
+  clampBpm,
+  DEFAULT_BEATS_PER_BAR,
+  DEFAULT_BPM,
   SCALES,
   STYLES,
   TODAS_LAS_PISTAS,
@@ -194,6 +198,13 @@ export interface WorkspacePreferences {
    * unos altavoces.
    */
   readonly volumenDeOirme: number;
+  /**
+   * El tempo y el compás de la canción (adr/0243). **Se guardan porque la canción
+   * se guarda**: el lienzo volvía al recargar con sus acordes y su tonalidad, y a
+   * 100 pulsos por minuto aunque se hubiera escrito a 140.
+   */
+  readonly bpm: number;
+  readonly beatsPerBar: number;
 }
 
 export interface BandaGuardada {
@@ -227,6 +238,8 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   entradaDelEstudioOculta: false,
   canalDeEntrada: 'mezcla',
   volumenDeOirme: VOLUMEN_DE_OIRME_DE_FABRICA,
+  bpm: DEFAULT_BPM,
+  beatsPerBar: DEFAULT_BEATS_PER_BAR,
 };
 
 const STORAGE_KEY = 'caos-ordenado:workspace';
@@ -257,7 +270,15 @@ export function parsePreferences(raw: unknown): WorkspacePreferences {
     canalDeEntrada:
       CANALES_DE_ENTRADA.find((canal) => canal === record['canalDeEntrada']) ?? 'mezcla',
     volumenDeOirme: parseVolumen(record['volumenDeOirme']),
+    bpm: parseBpm(record['bpm']),
+    beatsPerBar:
+      BEATS_PER_BAR.find((pulsos) => pulsos === record['beatsPerBar']) ?? DEFAULT_BEATS_PER_BAR,
   };
+}
+
+/** Un tempo de los que se pueden poner; lo que no sea un número, el de fábrica. */
+function parseBpm(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? clampBpm(raw) : DEFAULT_BPM;
 }
 
 /** Un volumen entre 0 y 1; lo que no lo sea, el de fábrica. */

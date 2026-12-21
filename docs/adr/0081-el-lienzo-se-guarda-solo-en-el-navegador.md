@@ -37,7 +37,8 @@ y basura en la clave no puede dejar `/componer` sin abrir.
   esperar. Las escrituras van en fila y cada una lee el montaje del momento.
 - **Se vuelca en `pagehide`**, sin esperar, para que recargar justo después de escribir
   no pierda el último acorde.
-- **No se guarda el deshacer**: es de la sesión.
+- **No se guarda el deshacer**: es de la sesión. (Desde el
+  [ADR 0243](./0243-el-deshacer-y-el-tempo-se-guardan-con-la-cancion.md) sí se guarda.)
 - Si el navegador no deja escribir —modo privado, cuota llena—, se pierde el guardado
   y no la sesión.
 

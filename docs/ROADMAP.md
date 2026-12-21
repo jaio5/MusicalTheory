@@ -301,7 +301,7 @@ El montaje por bloques está —arrastrar, estirar, escuchar y traer lo grabado
 [adr/0118](./adr/0118-la-cancion-vive-en-este-navegador-y-se-dice.md)). Lo que no
 hace, y falta:
 
-- **El deshacer no se guarda**: es de la sesión.
+- **El deshacer y el tempo ya vuelven al recargar** ([adr/0243](./adr/0243-el-deshacer-y-el-tempo-se-guardan-con-la-cancion.md)): sin probar en dos pestañas, en un teléfono ni en Safari. El paso de abrir una copia no se guarda.
 - **La tablatura del punteo falla en lo previsible** (83,2 % a ciegas,
   [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)): los arpegios no
   evitan repetir cuerda dentro de un acorde, el Do4 se pone en el 5 de la tercera por
@@ -504,8 +504,7 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   a 320 de ventana no se puede pasar de 41.
 - **Sin plan, lo fallado se apunta en el navegador y el repaso sigue yendo con
   plan** (decidido el 21 de diciembre de 2026): la pantalla del repaso dice cuántas
-  esperan. Que el repaso mismo sea gratis sería cambiar lo que vende Básico, y no
-  está decidido.
+  esperan. El repaso mismo sigue yendo con plan: decidido el mismo día, porque es lo que vende Básico.
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a

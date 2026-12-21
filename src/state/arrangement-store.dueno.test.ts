@@ -159,6 +159,46 @@ describe('al entrar en una cuenta', () => {
     expect((await guardadoDe(lienzos, null))?.parts.map((p) => p.name)).toEqual(['Sin cuenta']);
   });
 
+  it('la canción de la cuenta vuelve con su deshacer, y solo con el suyo', async () => {
+    await lienzos.de((await claveDelLienzo(ANA))!).guardar(cancion('de-ana'), [cancion('antes')]);
+    const yo = empezar();
+    await yo.cambiarDeDueno(null);
+    acciones().addPart('Sin cuenta');
+    await pasar();
+
+    await yo.cambiarDeDueno(ANA);
+    await pasar();
+
+    expect(estado().past).toEqual([cancion('antes')]);
+    // Y al salir no queda detrás: el siguiente no deshace hacia lo de Ana.
+    await yo.cambiarDeDueno(null);
+    await pasar();
+    expect(estado().past.map((paso) => paso.parts.map((p) => p.id))).not.toContainEqual(['antes']);
+  });
+
+  it('si el deshacer de la cuenta no se deja leer, su canción entra igual, sin él', async () => {
+    const claveDeAna = (await claveDelLienzo(ANA))!;
+    await lienzos.de(claveDeAna).guardar(cancion('de-ana'), [cancion('antes')]);
+    const de = lienzos.de.bind(lienzos);
+    vi.spyOn(lienzos, 'de').mockImplementation((clave) =>
+      clave === claveDeAna
+        ? {
+            guardar: (a, atras) => de(clave).guardar(a, atras),
+            leer: () => de(clave).leer(),
+            leerElDeshacer: () => Promise.reject(new Error('no')),
+          }
+        : de(clave),
+    );
+    const yo = empezar();
+    await yo.cambiarDeDueno(null);
+
+    await yo.cambiarDeDueno(ANA);
+    await pasar();
+
+    expect(estado().arrangement).toEqual(cancion('de-ana'));
+    expect(estado().past).toEqual([]);
+  });
+
   /**
    * Quien se registra a mitad de una canción lo hace para no perderla. Y se
    * borra de sin cuenta: si no, el siguiente que entrara sin cuenta la vería.
@@ -196,7 +236,11 @@ describe('al entrar en una cuenta', () => {
     const de = lienzos.de.bind(lienzos);
     vi.spyOn(lienzos, 'de').mockImplementation((clave) =>
       clave === claveDeAna
-        ? { guardar: (a) => de(clave).guardar(a), leer: () => Promise.reject(new Error('no')) }
+        ? {
+            guardar: (a, atras) => de(clave).guardar(a, atras),
+            leer: () => Promise.reject(new Error('no')),
+            leerElDeshacer: () => Promise.reject(new Error('no')),
+          }
         : de(clave),
     );
 
@@ -357,6 +401,7 @@ describe('el guardado de un dueño', () => {
       {
         guardar: (a) => lenta.guardar(a),
         leer: () => new Promise<Arrangement>((listo) => (soltarLaLectura = listo)),
+        leerElDeshacer: async () => [],
       },
       null,
       0,

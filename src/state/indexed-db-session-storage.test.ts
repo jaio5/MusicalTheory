@@ -14,6 +14,7 @@ import {
   LienzosEnIndexedDb,
   LienzosEnMemoria,
   MemoriaDelLienzo,
+  MAX_PASOS_GUARDADOS,
   VERSION_DEL_LIENZO,
   MAX_STORED_SESSIONS,
   MemorySessionStorage,
@@ -308,6 +309,55 @@ describe('el lienzo guardado', () => {
     (cancion.parts as unknown[]).length = 0;
 
     expect(await lienzo.leer()).toEqual(CANCION);
+  });
+
+  /** El deshacer va en la misma ficha que el lienzo (adr/0243). */
+  it.each([
+    ['en IndexedDB', () => new IndexedDbLienzo()],
+    ['en memoria', () => new MemoriaDelLienzo()],
+  ])('%s: los pasos del deshacer vuelven con él, el último primero', async (_, crear) => {
+    const lienzo = crear();
+    expect(await lienzo.leerElDeshacer()).toEqual([]);
+
+    await lienzo.guardar(CANCION, [{ parts: [] }, CANCION]);
+
+    expect(await lienzo.leer()).toEqual(CANCION);
+    expect(await lienzo.leerElDeshacer()).toEqual([{ parts: [] }, CANCION]);
+  });
+
+  it('guardado sin pasos, o antes de que se guardaran, no hay deshacer', async () => {
+    const lienzo = new IndexedDbLienzo();
+    await lienzo.guardar(CANCION);
+    expect(await lienzo.leerElDeshacer()).toEqual([]);
+
+    await escribirEnElLienzo({ version: VERSION_DEL_LIENZO, arrangement: CANCION });
+    expect(await lienzo.leerElDeshacer()).toEqual([]);
+  });
+
+  it('un paso que no se entiende se cae sin llevarse a los demás, y no se leen más de veinte', async () => {
+    await escribirEnElLienzo({
+      version: VERSION_DEL_LIENZO,
+      arrangement: CANCION,
+      atras: ['basura', CANCION, null],
+    });
+    expect(await new IndexedDbLienzo().leerElDeshacer()).toEqual([CANCION]);
+
+    await escribirEnElLienzo({
+      version: VERSION_DEL_LIENZO,
+      arrangement: CANCION,
+      atras: new Array(30).fill(CANCION),
+    });
+    expect(await new IndexedDbLienzo().leerElDeshacer()).toHaveLength(MAX_PASOS_GUARDADOS);
+  });
+
+  it('sin un lienzo que valga tampoco hay pasos: no se deshace hacia lo que no se leyó', async () => {
+    await escribirEnElLienzo({
+      version: VERSION_DEL_LIENZO + 1,
+      arrangement: CANCION,
+      atras: [CANCION],
+    });
+
+    expect(await new IndexedDbLienzo().leerElDeshacer()).toEqual([]);
   });
 
   it('con IndexedDB, el de verdad; sin ella, el de memoria', () => {

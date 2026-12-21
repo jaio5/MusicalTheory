@@ -5,9 +5,11 @@ import { EMPTY_ARRANGEMENT, translateToMode, writtenBlock, type Arrangement } fr
 
 import {
   guardarElLienzo,
+  pasosQueSeGuardan,
   RETRASO_DEL_GUARDADO,
   useArrangementStore,
   type CanalEntrePestanas,
+  type PasoAtras,
 } from './arrangement-store';
 import { useSessionStore } from './session-store';
 import { MemoriaDelLienzo, type AlmacenDelLienzo } from './session-storage';
@@ -62,9 +64,15 @@ const REPARADO: Arrangement = {
 function lienzoQueCuenta(guardado: Arrangement | null = null) {
   const memoria = new MemoriaDelLienzo();
   const listo = guardado === null ? Promise.resolve() : memoria.guardar(guardado);
-  const guardar = vi.fn((arrangement: Arrangement) => memoria.guardar(arrangement));
+  const guardar = vi.fn((arrangement: Arrangement, atras?: readonly Arrangement[]) =>
+    memoria.guardar(arrangement, atras),
+  );
   const lienzo: AlmacenDelLienzo = {
     guardar,
+    leerElDeshacer: async () => {
+      await listo;
+      return memoria.leerElDeshacer();
+    },
     leer: async () => {
       await listo;
       return memoria.leer();
@@ -111,6 +119,77 @@ describe('al abrir', () => {
     expect(useArrangementStore.getState().arrangement).toEqual(AYER);
     // Recuperar lo de ayer no es un cambio que se deshaga: es como estaba.
     expect(useArrangementStore.getState().past).toEqual([]);
+  });
+
+  /**
+   * El deshacer se guarda con el lienzo (adr/0243): quien recarga sin querer, o
+   * vuelve mañana, puede seguir deshaciendo.
+   */
+  it('lo que se hizo antes de recargar se puede seguir deshaciendo', async () => {
+    const { lienzo, memoria } = lienzoQueCuenta();
+    dejar = guardarElLienzo(useArrangementStore, lienzo);
+    await soltar();
+    const parte = acciones().addPart('Estrofa');
+    acciones().addBlock(parte, 'I', 4);
+    const conUno = useArrangementStore.getState().arrangement;
+    acciones().addBlock(parte, 'V', 4);
+    const conDos = useArrangementStore.getState().arrangement;
+    await vi.advanceTimersByTimeAsync(RETRASO_DEL_GUARDADO);
+    await soltar();
+    dejar();
+
+    // Se recarga: el almacén nace vacío y lee lo guardado.
+    useArrangementStore.setState({ arrangement: EMPTY_ARRANGEMENT, past: [] });
+    dejar = guardarElLienzo(useArrangementStore, memoria);
+    await soltar();
+
+    expect(useArrangementStore.getState().arrangement).toEqual(conDos);
+    expect(useArrangementStore.getState().past).toHaveLength(3);
+    acciones().undo();
+    expect(useArrangementStore.getState().arrangement).toEqual(conUno);
+  });
+
+  it('deshacer también se guarda: al recargar no vuelve lo deshecho', async () => {
+    const { lienzo, memoria } = lienzoQueCuenta();
+    dejar = guardarElLienzo(useArrangementStore, lienzo);
+    await soltar();
+    const parte = acciones().addPart('Estrofa');
+    acciones().addBlock(parte, 'I', 4);
+    const conUno = useArrangementStore.getState().arrangement;
+    acciones().addBlock(parte, 'V', 4);
+    acciones().undo();
+    await vi.advanceTimersByTimeAsync(RETRASO_DEL_GUARDADO);
+    await soltar();
+
+    expect(await memoria.leer()).toEqual(conUno);
+    expect(await memoria.leerElDeshacer()).toHaveLength(2);
+  });
+
+  it('un paso que entra en el deshacer sin mover la canción también se guarda', async () => {
+    const { lienzo, memoria } = lienzoQueCuenta(AYER);
+    dejar = guardarElLienzo(useArrangementStore, lienzo);
+    await soltar();
+
+    useArrangementStore.setState({ past: [EMPTY_ARRANGEMENT] });
+    await vi.advanceTimersByTimeAsync(RETRASO_DEL_GUARDADO);
+    await soltar();
+
+    expect(await memoria.leerElDeshacer()).toEqual([EMPTY_ARRANGEMENT]);
+  });
+
+  /**
+   * Deshacer una copia devuelve también la tonalidad y el tempo de antes, que
+   * viven en otro almacén: ese paso y los de antes no se guardan.
+   */
+  it('del deshacer se guarda hasta el paso que abrió una copia, sin él', () => {
+    const copia = {
+      ...AYER,
+      ajustesDeAntes: { pinnedKey: null, bpm: 90, beatsPerBar: 4 },
+    } as PasoAtras;
+
+    expect(pasosQueSeGuardan([EMPTY_ARRANGEMENT, AYER])).toEqual([EMPTY_ARRANGEMENT, AYER]);
+    expect(pasosQueSeGuardan([EMPTY_ARRANGEMENT, copia, AYER])).toEqual([EMPTY_ARRANGEMENT]);
+    expect(pasosQueSeGuardan([copia])).toEqual([]);
   });
 
   /**
@@ -173,6 +252,7 @@ describe('al abrir', () => {
     const guardar = vi.fn(async () => {});
     const lienzo: AlmacenDelLienzo = {
       guardar,
+      leerElDeshacer: async () => [],
       leer: () =>
         new Promise((resolver) => {
           soltarLectura = resolver;
@@ -361,6 +441,7 @@ describe('cuando el navegador no deja', () => {
     const lienzo: AlmacenDelLienzo = {
       guardar,
       leer: () => Promise.reject(new Error('bloqueado')),
+      leerElDeshacer: () => Promise.reject(new Error('bloqueado')),
     };
 
     dejar = guardarElLienzo(useArrangementStore, lienzo);
@@ -390,6 +471,7 @@ describe('si el navegador no deja guardar', () => {
       guardar: (arrangement) =>
         estado.falla ? Promise.reject(new Error('cuota')) : memoria.guardar(arrangement),
       leer: () => memoria.leer(),
+      leerElDeshacer: () => memoria.leerElDeshacer(),
     };
     return { lienzo, estado };
   }
@@ -490,6 +572,7 @@ describe('pedir que el navegador no la borre', () => {
     const lienzo: AlmacenDelLienzo = {
       guardar: () => Promise.reject(new Error('cuota')),
       leer: () => Promise.resolve(null),
+      leerElDeshacer: () => Promise.resolve([]),
     };
     dejar = guardarElLienzo(
       useArrangementStore,
