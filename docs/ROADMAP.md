@@ -504,8 +504,10 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   partes desde 390 de ancho
   ([adr/0158](./adr/0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md));
   a 320 de ventana no se puede pasar de 41.
-- **Sin plan, el repaso no apunta lo fallado**, y el texto ya lo dice. Falta que
-  decida el usuario si debería apuntarse.
+- **Sin plan, lo fallado se apunta en el navegador y el repaso sigue yendo con
+  plan** (decidido el 21 de diciembre de 2026): la pantalla del repaso dice cuántas
+  esperan. Que el repaso mismo sea gratis sería cambiar lo que vende Básico, y no
+  está decidido.
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a

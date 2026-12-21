@@ -185,9 +185,11 @@ describe('lo que se falla', () => {
     expect(avance().review).toHaveLength(1);
   });
 
-  it('sin plan no se apunta: vuelve al final de la lección y ya', async () => {
+  // Sin plan también: queda en este navegador y espera en el repaso, que es lo
+  // que se cobra. Antes no se apuntaba y quien pagaba después empezaba de cero.
+  it('sin plan se apunta igual', async () => {
     pintar();
     await userEvent.click(await screen.findByRole('button', { name: 'Fallar una' }, LO_DIFERIDO));
-    expect(avance().review ?? []).toHaveLength(0);
+    expect(avance().review).toHaveLength(1);
   });
 });
