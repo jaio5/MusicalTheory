@@ -118,6 +118,21 @@ playwright-cli close
 - `getUserMedia` solo existe en un contexto seguro: en `about:blank` no hay
   micro, en `localhost` sí.
 
+## WebKit, que no es Safari
+
+El WebKit de Playwright (`playwright install webkit`) pide bibliotecas del sistema
+que este equipo no tiene (`libgtk-4`, GStreamer y una veintena más);
+`sudo npx playwright install-deps webkit` las pone. Probado el 21 de diciembre de
+2026 con WebKit 26.5: las pantallas cargan y se reparten igual que en Chromium, en
+390 y en 1280.
+
+**Sirve para el motor de pintado y de JavaScript, no para el audio.** Esa
+compilación no trae `MediaRecorder` ni `navigator.storage.persist`, no hay micro
+falso, y sin los códecs de GStreamer `decodeAudioData` ni resuelve ni rechaza —ni
+con un WAV ni con basura—. Safari de verdad sí graba y sí decodifica: lo que diga
+este WebKit del sonido no vale para Safari, y la prueba con un iPhone sigue
+haciendo falta.
+
 ## Trampas que ya han mordido
 
 - **El recorrido de la primera visita sale en cada contexto nuevo**: una tarjeta

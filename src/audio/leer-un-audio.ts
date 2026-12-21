@@ -40,6 +40,19 @@ export const MAX_BYTES_DEL_AUDIO = 50 * 1024 * 1024;
  */
 const FRECUENCIA = 44_100;
 
+/**
+ * Lo más que se espera al decodificador, en milisegundos: treinta segundos.
+ *
+ * **Un decodificador que no contesta no puede dejar la pantalla esperando.** En
+ * un WebKit sin sus códecs, `decodeAudioData` ni resuelve ni rechaza, ni con un
+ * WAV ni con basura: «Leyendo la grabación…» se quedaba para siempre, y al parar
+ * una toma —que se relee de lo grabado, adr/0234— no se escribía nada. Pasado el
+ * plazo se cuenta como un formato que no se sabe leer, y la toma se queda con lo
+ * que se oyó en vivo. Cinco minutos de audio se decodifican en uno o dos
+ * segundos en un ordenador; treinta dejan sitio a un teléfono lento.
+ */
+export const PLAZO_PARA_DECODIFICAR_MS = 30_000;
+
 /** Por qué no se ha podido leer, dicho como se le cuenta a quien lo subió. */
 export type FalloAlLeer = 'vacio' | 'pesado' | 'largo' | 'formato';
 
@@ -96,6 +109,7 @@ export function mezclarAMono(canales: readonly Float32Array[]): Float32Array<Arr
 export async function leerUnAudio(
   fichero: Blob,
   crearDecodificador: () => Decodificador = decodificadorDeCasa,
+  plazoMs: number = PLAZO_PARA_DECODIFICAR_MS,
 ): Promise<AudioLeido> {
   if (fichero.size === 0) {
     return { ok: false, fallo: 'vacio' };
@@ -105,10 +119,18 @@ export async function leerUnAudio(
   }
 
   let decodificado: AudioDecodificado;
+  let aviso: ReturnType<typeof setTimeout> | undefined;
   try {
-    decodificado = await crearDecodificador().decodeAudioData(await fichero.arrayBuffer());
+    decodificado = await Promise.race([
+      crearDecodificador().decodeAudioData(await fichero.arrayBuffer()),
+      new Promise<never>((_, rechazar) => {
+        aviso = setTimeout(() => rechazar(new Error('el decodificador no contesta')), plazoMs);
+      }),
+    ]);
   } catch {
     return { ok: false, fallo: 'formato' };
+  } finally {
+    clearTimeout(aviso);
   }
 
   if (decodificado.duration > MAX_SEGUNDOS_DEL_AUDIO) {
