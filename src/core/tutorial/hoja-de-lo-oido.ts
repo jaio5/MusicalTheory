@@ -37,7 +37,11 @@ const DELATAN_BEMOLES = new Set([3, 8, 10]);
 export interface PulsoDeLaHoja {
   /** Traste por cuerda, de la sexta a la primera, con nulo en la muda. Nulo entero si no cabe en la mano. */
   readonly trastes: readonly (number | null)[] | null;
-  /** El cifrado, solo en el pulso en que entra el acorde. Con `?` si se oyó con duda. */
+  /**
+   * El cifrado, en el pulso en que entra el acorde y al empezar cada compás: un
+   * acorde que dura varios se sigue sabiendo cuál es sin mirar atrás. Con `?` si
+   * se oyó con duda.
+   */
   readonly cifrado?: string;
 }
 
@@ -94,7 +98,9 @@ export function hojaDeLoOido(
     escritos += entra ? 1 : 0;
     pulsos.push({
       trastes: forma?.frets ?? null,
-      ...(entra && { cifrado: cifradoConDuda(acorde, accidental) }),
+      ...((entra || i % PULSOS_POR_COMPAS === 0) && {
+        cifrado: cifradoConDuda(acorde, accidental),
+      }),
     });
   }
   return {
