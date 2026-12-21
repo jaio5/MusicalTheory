@@ -55,8 +55,9 @@ menor ya lo es (Fa doble sostenido en Sol sostenido menor).
   el IV y el VII, que un método evitaría.
 - La cadencia que da el tono antes de un dictado en menor ya sonaba con su V
   mayor: la sensible se oía antes de esta decisión, y ahora también se escribe.
-- Lo que sigue sin estar: la menor melódica ascendente (VI y VII alzados), que la
-  prueba de acceso pide, y el cromatismo en mayor.
+- La menor melódica ascendente entra después, desde 4.º
+  ([adr/0249](./0249-la-menor-melodica-sube-en-cuarto.md)). Sigue sin estar el
+  cromatismo en mayor.
 
 ## Alternativas descartadas
 
