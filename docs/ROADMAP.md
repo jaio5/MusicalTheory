@@ -302,8 +302,8 @@ El montaje por bloques está —arrastrar, estirar, escuchar y traer lo grabado
 hace, y falta:
 
 - **El deshacer y el tempo ya vuelven al recargar** ([adr/0243](./adr/0243-el-deshacer-y-el-tempo-se-guardan-con-la-cancion.md)): sin probar en dos pestañas, en un teléfono ni en Safari. El paso de abrir una copia no se guarda.
-- **La tablatura del punteo falla en lo previsible** (83,2 % a ciegas,
-  [adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)): los arpegios no
+- **La tablatura del punteo ya se mide con guitarristas de verdad** (`pnpm medir:tab`, [adr/0247](./adr/0247-un-punteo-que-no-cabe-abajo-se-escribe-como-un-solo.md)): elige la cuerda que tocó el guitarrista en el 65,7 % de las notas de 90 solos de GuitarSet medidos a ciegas, y eran el 58,0 %. Un solo que cabe en la primera posición se sigue escribiendo abajo, como una melodía de método, y ahí acierta el 40 %. Y **falla en lo previsible**
+  ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)): los arpegios no
   evitan repetir cuerda dentro de un acorde, el Do4 se pone en el 5 de la tercera por
   manía, un ancla arrastra a las vecinas aunque haya una posición más fácil, y no
   desliza por una cuerda. Las **afinaciones alternativas** (Drop D…) piden bajar

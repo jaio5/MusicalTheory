@@ -97,6 +97,9 @@ mano)` con una ventana de cuatro trastes, los mismos que da por hechos
   (repite cuerda dentro de un acorde arpegiado), la manía de poner el Do4 en el
   traste 5 de la tercera, anclas que arrastran cuando hay una posición más fácil, y
   deslizar por una cuerda.
+- Desde el [ADR 0247](./0247-un-punteo-que-no-cabe-abajo-se-escribe-como-un-solo.md)
+  se mide contra la cuerda que tocaron los guitarristas de GuitarSet, y un punteo
+  que no cabe en la primera posición lleva otros costes.
 - Solo la afinación estándar: Drop D y las demás pedirían bajar de MIDI 40.
 - Una canción antigua se abre igual: sin capo y sin cuerdas, la tab sale de la
   búsqueda.

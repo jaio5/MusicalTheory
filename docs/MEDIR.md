@@ -1141,3 +1141,27 @@ posición, graves y capo, 100 %; posiciones altas, 88,3 % (55,6 % antes de ajust
 arpegios, 58 %; cambios de posición, 36 %, casi todo digitaciones alternativas
 válidas, porque el algoritmo prefiere una posición a deslizar. Unas 3 notas de cada
 100 salen incómodas. Se probó una ventana de cinco trastes y salió peor.
+
+### Contra lo que tocaron guitarristas de verdad
+
+Desde el [adr/0247](./adr/0247-un-punteo-que-no-cabe-abajo-se-escribe-como-un-solo.md)
+hay una medida que se repite. GuitarSet grabó cada cuerda por separado y sus
+anotaciones dicen en qué cuerda sonó cada nota de 180 solos; el script le da a
+`tabDelPunteo` las alturas y los tiempos, sin la cuerda, y cuenta en cuántas
+notas elige la misma:
+
+```bash
+pnpm medir:tab ~/tomas-de-guitarra/guitarset/annotation
+pnpm medir:tab ~/tomas-de-guitarra/guitarset/annotation --guitarristas 03,04,05
+```
+
+| Guitarristas                      | Solos | Notas | Antes  | Con adr/0247 |
+| --------------------------------- | ----- | ----- | ------ | ------------ |
+| 00, 01 y 02 (con ellos se ajustó) | 90    | 9462  | 50,6 % | 63,2 %       |
+| **03, 04 y 05, a ciegas**         | 90    | 7399  | 58,0 % | **65,7 %**   |
+
+**Los seis están ya mirados**: el próximo ajuste no tiene con quién medirse a
+ciegas aquí, y pide otras grabaciones con la cuerda anotada. No hay una sola
+digitación buena, así que la cifra compara un ajuste con otro y no es una nota.
+Son solos de guitarristas con oficio: de una melodía de quien empieza no dice
+nada.
