@@ -94,6 +94,7 @@ const TU_PARTE: Readonly<Record<SectionRole, string>> = {
 /** Lo que cada color cambia en cómo suena, dicho sin teoría. Verdad porque el color lo es. */
 const LO_QUE_CAMBIA: Readonly<Record<Color, string>> = {
   cierra: 'Así termina en casa y se oye que acaba.',
+  reposa: 'Así baja y descansa donde descansa una andaluza, sin volver a casa.',
   abierto: 'Así se queda en el aire y pide seguir.',
   oscurece: 'Entra un acorde más oscuro que no estaba, y la cambia de color.',
   aclara: 'Entra un acorde más claro que no estaba, y la ilumina.',
@@ -107,9 +108,9 @@ const LO_QUE_CAMBIA: Readonly<Record<Color, string>> = {
 
 /** Qué color se cuenta primero según lo que hace la salida: un final, por cómo acaba. */
 const PRIMERO: Readonly<Record<SalidaPosible['path'], readonly Color[]>> = {
-  seguir: ['cierra', 'abierto', 'tension', 'aclara', 'oscurece'],
-  contraste: ['aclara', 'oscurece', 'tension', 'abierto', 'cierra'],
-  'otro-final': ['cierra', 'abierto', 'tension', 'oscurece', 'aclara'],
+  seguir: ['cierra', 'reposa', 'abierto', 'tension', 'aclara', 'oscurece'],
+  contraste: ['aclara', 'oscurece', 'tension', 'reposa', 'abierto', 'cierra'],
+  'otro-final': ['cierra', 'reposa', 'abierto', 'tension', 'oscurece', 'aclara'],
   estirar: ['cuadra', 'mas-lento', 'mas-rapido', 'mas-corto'],
   rearmonizar: ['oscurece', 'aclara', 'tension', 'prestado', 'mas-lento', 'mas-rapido'],
 };
@@ -119,11 +120,19 @@ function cabezaDelCamino(salida: Pick<SalidaPosible, 'path' | 'colores'>): strin
   const tiene = (color: Color) => salida.colores.includes(color);
   switch (salida.path) {
     case 'seguir':
-      return tiene('cierra') ? 'Sigue y cierra en casa' : 'Sigue y se queda abierta';
+      return tiene('cierra')
+        ? 'Sigue y cierra en casa'
+        : tiene('reposa')
+          ? 'Sigue y reposa como una andaluza'
+          : 'Sigue y se queda abierta';
     case 'contraste':
       return tiene('cierra') ? 'Una parte distinta que vuelve' : 'Una parte distinta';
     case 'otro-final':
-      return tiene('cierra') ? 'Otro final que cierra' : 'Otro final, más abierto';
+      return tiene('cierra')
+        ? 'Otro final que cierra'
+        : tiene('reposa')
+          ? 'Otro final, que reposa como una andaluza'
+          : 'Otro final, más abierto';
     case 'estirar':
       return tiene('cuadra')
         ? 'Los mismos acordes, cuadrados'

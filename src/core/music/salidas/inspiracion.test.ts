@@ -477,6 +477,9 @@ describe('los huecos del examen de la inspiración', () => {
     expect(menu[0]).toBe(cumplen[0]);
     expect(cumplen[0]!.path).toBe('seguir');
     expect(cumplen[0]!.que).toMatch(/la bajada andaluza de tu relativa menor/u);
+    // Y la tarjeta no dice que se queda en el aire: reposa, que es acabar.
+    expect(cumplen[0]!.colores).toContain('reposa');
+    expect(cumplen[0]!.colores).not.toContain('abierto');
     // El juez nombra el acorde en el que reposa, no el V de la tonalidad.
     const motivos = cumplen[0]!.encaje!.criterios.map((criterio) => criterio.motivo).join(' ');
     expect(motivos).toMatch(/IV V\/vi en el \d+: llega al V\/vi, el reposo frigio del flamenco/u);

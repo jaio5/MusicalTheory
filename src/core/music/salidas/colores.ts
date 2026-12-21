@@ -7,6 +7,8 @@
 import type { EspecieDeBloque } from '../chords';
 import type { KeyMode } from '../keys';
 import { resolveDegree, type DegreeSymbol } from '../progressions';
+import type { StyleId } from '../styles';
+import { reposoFrigio } from './formas';
 import { esPrestado } from './idioma';
 import type { Color, PasoPosible, PathStep } from './tipos';
 import { tonicaDe } from './tonica';
@@ -58,10 +60,19 @@ export function coloresDe(
   mode: KeyMode,
   original: readonly PathStep[],
   cancion: readonly PasoPosible[],
+  estilo: StyleId | null = null,
 ): Color[] {
   const tuyos = new Set(original.map((paso) => paso.degree));
+  // Dónde empieza el reposo frigio del final, si acaba en él (`reposoFrigio`): es
+  // acabar aunque no sea la tónica, y el acorde en el que se descansa no tensa.
+  const reposo = reposoFrigio(
+    mode,
+    estilo,
+    original.map((paso) => paso.degree),
+    cancion.map((paso) => paso.degree),
+  );
   const cambios = cancion
-    .map((paso, i) => ({ paso, antes: original[i]?.degree ?? null }))
+    .map((paso, i) => ({ paso, antes: original[i]?.degree ?? null, i }))
     .filter(({ paso, antes }) => antes !== paso.degree);
   const llega = (
     degree: DegreeSymbol,
@@ -77,7 +88,11 @@ export function coloresDe(
     colores.push('aclara');
   }
   if (
-    cambios.some(({ paso, antes }) => paso.move === 'tritono' || llega(paso.degree, antes, tenso))
+    cambios.some(
+      ({ paso, antes, i }) =>
+        paso.move === 'tritono' ||
+        ((reposo === null || i < reposo) && llega(paso.degree, antes, tenso)),
+    )
   ) {
     colores.push('tension');
   }
@@ -87,7 +102,14 @@ export function coloresDe(
   ) {
     colores.push('prestado');
   }
-  colores.push(cancion[cancion.length - 1]!.degree === tonicaDe(mode) ? 'cierra' : 'abierto');
+  // Cómo acaba: en casa, en el reposo frigio de una andaluza o en el aire.
+  colores.push(
+    cancion[cancion.length - 1]!.degree === tonicaDe(mode)
+      ? 'cierra'
+      : reposo !== null
+        ? 'reposa'
+        : 'abierto',
+  );
   // Lo que dura solo se cuenta al retocar: al continuar todo alarga, y decir «más
   // lento» de cada salida sería no decir nada.
   if (cancion.length === original.length) {

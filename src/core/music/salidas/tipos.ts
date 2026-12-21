@@ -66,6 +66,7 @@ export type Color =
   | 'tension'
   | 'prestado'
   | 'cierra'
+  | 'reposa'
   | 'abierto'
   | 'mas-lento'
   | 'mas-rapido'
