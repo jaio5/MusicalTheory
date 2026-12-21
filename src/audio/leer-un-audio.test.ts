@@ -81,6 +81,17 @@ describe('leerUnAudio', () => {
     expect(await leerUnAudio(ficheroDe(100), crear)).toEqual({ ok: false, fallo: 'formato' });
   });
 
+  /**
+   * En un WebKit sin códecs, `decodeAudioData` ni resuelve ni rechaza: la
+   * pantalla se quedaba en «Leyendo la grabación…» y la toma sin escribir.
+   */
+  it('un decodificador que no contesta se da por perdido al pasar el plazo', async () => {
+    const crear = (): Decodificador => ({
+      decodeAudioData: () => new Promise<AudioDecodificado>(() => {}),
+    });
+    expect(await leerUnAudio(ficheroDe(100), crear, 5)).toEqual({ ok: false, fallo: 'formato' });
+  });
+
   it('más de cinco minutos es demasiado largo', async () => {
     const { crear } = decodificador({ duration: MAX_SEGUNDOS_DEL_AUDIO + 1 });
     expect(await leerUnAudio(ficheroDe(100), crear)).toEqual({ ok: false, fallo: 'largo' });
