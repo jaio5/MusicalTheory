@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PARA_UNA_MEZCLA } from '@audio/offline-chords';
 import type { CapturedChord } from '@core/music';
 
-import { sacarLaHoja } from './hoja-de-un-audio';
+import { escribirLaHoja, sacarLaHoja } from './hoja-de-un-audio';
 
 const GRABACION = { samples: new Float32Array(8), sampleRate: 22_050 };
 const DO: CapturedChord = { root: 0, notes: [0, 4, 7], at: 0, score: 0.9, margin: 0.4 };
@@ -33,6 +33,7 @@ describe('sacar la hoja de un vídeo o un sonido', () => {
       titulo: 'mi ensayo',
       acordes: 2,
       bpm: 100,
+      oido: { acordes: [DO, LA_MENOR], acabaEnMs: 4000 },
     });
     expect(con.oir).toHaveBeenCalledWith(GRABACION, {});
     const escrito = con.escribir.mock.calls[0]![0];
@@ -82,5 +83,26 @@ describe('sacar la hoja de un vídeo o un sonido', () => {
     const hoja = await sacarLaHoja(fichero(), 'guitarra', con);
 
     expect(hoja).toMatchObject({ ok: false, porQue: expect.stringMatching(/No he podido leer/) });
+  });
+});
+
+describe('escribir la hoja a otro tempo', () => {
+  const oido = { acordes: [DO, LA_MENOR], acabaEnMs: 4000 };
+
+  it('con lo ya oído, a la mitad lleva la mitad de pulsos', async () => {
+    const escribir = vi.fn().mockResolvedValue(new Uint8Array([1]));
+
+    const hoja = await escribirLaHoja(oido, 'ensayo', 50, escribir);
+
+    expect(hoja).toMatchObject({ ok: true, titulo: 'ensayo', bpm: 50, acordes: 2, oido });
+    // Cuatro segundos a cincuenta: cuatro pulsos, un compás.
+    expect(escribir.mock.calls[0]![0].pulsos).toHaveLength(4);
+  });
+
+  it('sin acordes no hay hoja que escribir', async () => {
+    const escribir = vi.fn();
+
+    expect(await escribirLaHoja({ acordes: [], acabaEnMs: 1000 }, 'x', 100, escribir)).toBeNull();
+    expect(escribir).not.toHaveBeenCalled();
   });
 });

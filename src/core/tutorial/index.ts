@@ -34,6 +34,8 @@ export {
 export {
   hojaDeLoOido,
   PULSOS_POR_COMPAS,
+  TEMPO_MAXIMO,
+  TEMPO_MINIMO,
   TEMPO_POR_DEFECTO,
   type HojaDeLoOido,
   type PulsoDeLaHoja,

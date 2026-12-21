@@ -21,8 +21,8 @@ export const TEMPO_POR_DEFECTO = 120;
 export const PULSOS_POR_COMPAS = 4;
 
 /** Entre qué tempos se escribe: los que sabe sacar el motor (`audio/tempo-de-una-grabacion`). */
-const TEMPO_MINIMO = 50;
-const TEMPO_MAXIMO = 220;
+export const TEMPO_MINIMO = 50;
+export const TEMPO_MAXIMO = 220;
 
 /**
  * Las fundamentales que delatan una canción de bemoles: Mi, La y Si bemoles, que
