@@ -798,6 +798,15 @@ describe('el porqué tiene que ser verdad', () => {
     );
   });
 
+  /** El semidisminuido y la séptima disminuida, que la bossa en menor ya escribe. */
+  it('un semidisminuido o una séptima disminuida se leen, y valen donde suena el disminuido', () => {
+    expect(miente('Un Dm7b5 lo oscurece.')).toBe('nombra Dm7b5');
+    expect(miente('Pasa por un C#dim7.')).toBe('nombra C#dim7');
+    const conSensible = hecha(EN_DO, ['I', 'V', 'vii°', 'I']);
+    expect(miente('El Bm7b5 empuja hacia el C.', conSensible)).toBeNull();
+    expect(miente('El Bdim7 empuja hacia el C.', conSensible)).toBeNull();
+  });
+
   it('la tonalidad escrita no es un acorde, y la «A» de una frase es la preposición', () => {
     expect(miente('En D mayor sonaría distinto, pero aquí oscurece.')).toBeNull();
     expect(miente('A la vuelta, el iv oscurece.')).toBeNull();
