@@ -127,6 +127,11 @@ const ESPECIE_DEL_BLOQUE: Readonly<Record<EspecieDeBloque, string>> = {
   dim: 'diminished',
   aug: 'augmented',
   menor: 'minor',
+  sexta: 'major-sixth',
+  sextaMenor: 'minor-sixth',
+  // MusicXML tampoco tiene una especie para la novena añadida: es la tríada mayor
+  // con un `degree` que la suma.
+  add9: 'major',
   major7: 'major-seventh',
   dominant7: 'dominant',
   minor7: 'minor-seventh',
@@ -140,12 +145,16 @@ const ESPECIE_DEL_BLOQUE: Readonly<Record<EspecieDeBloque, string>> = {
 
 /**
  * Lo que la especie no dice: MusicXML no tiene una para la séptima mayor con
- * quinta aumentada, y se escribe como séptima mayor con la quinta subida.
+ * quinta aumentada, y se escribe como séptima mayor con la quinta subida; ni para
+ * la novena añadida, que es la tríada mayor con la novena sumada.
  */
 const GRADO_ALTERADO: Partial<Record<EspecieDeBloque, string>> = {
   augmentedMajor7:
     '<degree><degree-value>5</degree-value><degree-alter>1</degree-alter>' +
     '<degree-type>alter</degree-type></degree>',
+  add9:
+    '<degree><degree-value>9</degree-value><degree-alter>0</degree-alter>' +
+    '<degree-type>add</degree-type></degree>',
 };
 
 /** Un cifrado como `harmony`: la fundamental, la especie y el texto que se lee. */

@@ -160,21 +160,24 @@ const RECETAS: Readonly<Record<InspiracionId, readonly [Receta, Receta, Receta]>
       ],
     ],
   ],
+  // La tónica de una bossa descansa en su sexta (adr/0238): la séptima mayor que
+  // baja a la sexta sin moverse de casa, el menor que acaba en `im6` y la rueda que
+  // sale de un `Iadd6`.
   bossa: [
     [
-      'Casa con séptima mayor y un dos-cinco',
+      'Casa con séptima mayor, luego con sexta, y un dos-cinco',
       RE,
       'major',
       124,
       [
         ['I', 'major7'],
-        ['I', 'major7'],
+        ['I', 'sexta'],
         ['ii', 'minor7'],
         ['V', 'dominant7'],
       ],
     ],
     [
-      'Lo mismo en menor',
+      'En menor, y descansa en la sexta',
       LA,
       'minor',
       116,
@@ -182,16 +185,16 @@ const RECETAS: Readonly<Record<InspiracionId, readonly [Receta, Receta, Receta]>
         ['i', 'minor7'],
         ['ii°', 'halfDiminished7'],
         ['V', 'dominant7'],
-        ['i', 'minor7'],
+        ['i', 'sextaMenor'],
       ],
     ],
     [
-      'Con una dominante de paso',
+      'Casa con sexta y una dominante de paso',
       SOL,
       'major',
       128,
       [
-        ['I', 'major7'],
+        ['I', 'sexta'],
         ['V/ii', 'dominant7'],
         ['ii', 'minor7'],
         ['V', 'dominant7'],

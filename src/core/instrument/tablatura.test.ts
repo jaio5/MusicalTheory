@@ -213,6 +213,9 @@ describe('todo acorde de las 24 tonalidades se toca', () => {
     'dim',
     'aug',
     'menor',
+    'sexta',
+    'sextaMenor',
+    'add9',
   ];
 
   function dedos(trastes: readonly (number | null)[], cejilla: boolean): number {
@@ -301,6 +304,26 @@ describe('digitar los bloques de una parte', () => {
     expect(digitados.map((acorde) => acorde.cifrado)).toEqual(['Am', 'F', 'C']);
     expect(digitados.map((acorde) => acorde.inicio)).toEqual([0, 4, 6]);
     expect(trastesEnTexto(digitados[0]!.trastes)).toBe('x02210');
+  });
+
+  /** Los acordes de una bossa en Re: las formas de cancionero, con su sexta (adr/0238). */
+  it('un bloque con sexta o con novena añadida tiene su forma', () => {
+    const enRe = digitarLosBloques(
+      [
+        { id: 'a', degree: 'I', beats: 4, especie: 'major7' },
+        { id: 'b', degree: 'I', beats: 4, especie: 'sexta' },
+        { id: 'c', degree: 'ii', beats: 4, especie: 'sextaMenor' },
+        { id: 'd', degree: 'IV', beats: 4, especie: 'add9' },
+      ],
+      pitchClassFromName('D'),
+      'major',
+    );
+
+    expect(enRe.map((acorde) => acorde.cifrado)).toEqual(['Dmaj7', 'D6', 'Em6', 'Gadd9']);
+    expect(trastesEnTexto(enRe[1]!.trastes)).toBe('xx0202');
+    for (const acorde of enRe) {
+      expect(acorde.trastes, acorde.cifrado).not.toBeNull();
+    }
   });
 
   it('con capo, las formas se cuentan desde el capo', () => {

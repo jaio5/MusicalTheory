@@ -4,18 +4,13 @@
  * Estilo, especies, ritmo, forma, cómo llegas a casa. Todo camino parte de aquí
  * (`idiomaDe`), y por eso se lee una vez por petición y no una por camino.
  */
-import {
-  esSeventhQuality,
-  notasDeEspecieSimple,
-  seventhNotes,
-  type EspecieDeBloque,
-} from '../chords';
+import { esCuatriada, notasDeEspecie, type EspecieDeBloque } from '../chords';
 import type { KeyMode } from '../keys';
 import { resolveDegree, type DegreeSymbol } from '../progressions';
 import type { SectionRole } from '../song';
 import { STYLES, type StyleId } from '../styles';
 import type { ContextoDeSalidas, NotaDelCompas } from './contexto';
-import { pideLaSensible } from './inspiracion';
+import { pideLaSensible, pideLaSextaEnLaTonica } from './inspiracion';
 import { cadenciaPropia } from './juez/cadencia';
 import { vivePrestado } from './juez/novedad';
 import { pulsosHabituales } from './juez/ritmo-armonico';
@@ -114,6 +109,12 @@ export interface Idioma {
    * nuevo habla igual —un IV7, no un IVmaj7— (`especieNueva`).
    */
   readonly dominantes: boolean;
+  /**
+   * Si la tónica que se escribe lleva su sexta: lo pide una bossa
+   * (`pideLaSextaEnLaTonica`), y solo se cumple en mayor y si tu tónica no suena ya
+   * con otra especie (`especieNueva`).
+   */
+  readonly sextaEnLaTonica: boolean;
   readonly papel: SectionRole;
   /** Los pulsos de un compás nuevo. */
   readonly pulsos: number;
@@ -383,7 +384,7 @@ export function idiomaDe(
   const especies = contexto.especies ?? [];
   const mitad = original.length / 2;
   const lenguaje: Lenguaje =
-    especies.filter(esSeventhQuality).length > mitad
+    especies.filter(esCuatriada).length > mitad
       ? 'septimas'
       : especies.filter((especie) => especie === 'quinta').length > mitad
         ? 'quintas'
@@ -447,6 +448,7 @@ export function idiomaDe(
         : [original[0]!.degree, original[1]!.degree],
     lenguaje,
     dominantes,
+    sextaEnLaTonica: pideLaSextaEnLaTonica(contexto),
     papel: contexto.papel ?? 'idea',
     pulsos,
     compas,
@@ -486,11 +488,7 @@ export function notasDelAcorde(
   if (especie === null) {
     return new Set(acorde.notes);
   }
-  return new Set(
-    esSeventhQuality(especie)
-      ? seventhNotes(acorde.root, especie)
-      : notasDeEspecieSimple(acorde.root, especie),
-  );
+  return new Set(notasDeEspecie(acorde.root, especie));
 }
 
 /** Las partes detrás de las cuales viene una llegada y no otra parte que se va. */

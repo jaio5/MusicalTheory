@@ -490,6 +490,43 @@ describe('las especies al guardar una cancion', () => {
     ]);
   });
 
+  /** La sexta y la novena añadida van y vuelven como las séptimas (adr/0238). */
+  it('la sexta y la novena añadida se guardan y vuelven', () => {
+    const arreglo: Arrangement = {
+      parts: [
+        {
+          id: 'e',
+          name: 'Estrofa',
+          blocks: [
+            writtenBlock('a', 'I', 4, 'sexta'),
+            writtenBlock('b', 'ii', 4, 'sextaMenor'),
+            writtenBlock('c', 'IV', 4, 'add9'),
+          ],
+          notes: [],
+          bars: 4,
+        },
+      ],
+    };
+    const sections = sectionsFromArrangement(arreglo, 4);
+    expect(sections[0]?.especies).toEqual(['sexta', 'sextaMenor', 'add9']);
+
+    const song: Song = {
+      id: 's',
+      name: 'x',
+      tonic: 0,
+      mode: 'major',
+      bpm: 100,
+      sections,
+      updatedAt: 0,
+    };
+    const leida = parseSong(JSON.parse(JSON.stringify(song)), 's');
+    expect(arrangementFromSong(leida!, 4).parts[0]?.blocks.map((b) => b.especie)).toEqual([
+      'sexta',
+      'sextaMenor',
+      'add9',
+    ]);
+  });
+
   /**
    * Una canción toda de tríadas se guarda **exactamente igual que antes** de que
    * existiera este campo: leer y volver a guardar sin tocar nada tiene que dar
@@ -607,6 +644,15 @@ describe('una cancion guardada con la forma cambiada', () => {
     // Y si ninguna se reconoce, no se guarda la lista: leer y volver a guardar
     // tiene que dar lo mismo.
     expect(seccion({ especies: ['novena', 'onceava'] })?.sections[0]?.especies).toBeUndefined();
+    // La sexta y la novena añadida sí se reconocen (adr/0238).
+    expect(seccion({ especies: ['sexta', 'add9'] })?.sections[0]?.especies).toEqual([
+      'sexta',
+      'add9',
+    ]);
+    expect(seccion({ especies: ['sextaMenor', '6'] })?.sections[0]?.especies).toEqual([
+      'sextaMenor',
+      null,
+    ]);
     expect(seccion({ especies: 'ninguna' })?.sections[0]?.especies).toBeUndefined();
   });
 });

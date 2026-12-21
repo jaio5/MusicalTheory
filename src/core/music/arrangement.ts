@@ -30,12 +30,9 @@
 import type { KeyMode } from './keys';
 import {
   esEspecieDeBloque,
-  esEspecieSimple,
   grafiaDeLaFundamental,
-  notasDeEspecieSimple,
-  seventhNotes,
-  seventhSymbol,
-  simboloDeEspecieSimple,
+  notasDeEspecie,
+  simboloDeEspecie,
   type EspecieDeBloque,
 } from './chords';
 import type { PitchClass } from './notes';
@@ -211,17 +208,12 @@ export function blockChord(
   // segunda o la cuarta, y la disminuida, la aumentada y la menor son la tríada
   // con otra tercera o otra quinta. El cifrado sale de la misma tabla, así que
   // no hay dos sitios que puedan decir cosas distintas.
-  if (esEspecieSimple(block.especie)) {
-    return {
-      ...chord,
-      symbol: simboloDeEspecieSimple(chord.root, block.especie, grafia),
-      notes: notasDeEspecieSimple(chord.root, block.especie),
-    };
-  }
+  // Y las de nota añadida, igual: la sexta y la novena se suman a la tríada que
+  // dice la especie. `simboloDeEspecie` y `notasDeEspecie` saben las tres familias.
   return {
     ...chord,
-    symbol: seventhSymbol(chord.root, block.especie, grafia),
-    notes: seventhNotes(chord.root, block.especie),
+    symbol: simboloDeEspecie(chord.root, block.especie, grafia),
+    notes: notasDeEspecie(chord.root, block.especie),
   };
 }
 

@@ -102,6 +102,36 @@ describe('la partitura en MusicXML', () => {
     expect(dos).toContain('<root-step>G</root-step></root><kind text="7">dominant</kind>');
   });
 
+  /**
+   * La sexta tiene su `kind`, mayor y menor; la novena añadida no, y se escribe
+   * como la tríada mayor con un `degree` que la suma (adr/0238).
+   */
+  it('la sexta y la novena añadida salen con su especie', () => {
+    const [uno, dos] = compases(
+      partituraEnMusicXml(
+        {
+          parts: [
+            parte({
+              blocks: [
+                writtenBlock('a', 'I', 2, 'sexta'),
+                writtenBlock('b', 'ii', 2, 'sextaMenor'),
+                writtenBlock('c', 'IV', 4, 'add9'),
+              ],
+            }),
+          ],
+        },
+        cabecera(),
+      )!,
+    );
+    expect(uno).toContain('<root-step>C</root-step></root><kind text="6">major-sixth</kind>');
+    expect(uno).toContain('<root-step>D</root-step></root><kind text="m6">minor-sixth</kind>');
+    expect(dos).toContain(
+      '<root-step>F</root-step></root><kind text="add9">major</kind><degree>' +
+        '<degree-value>9</degree-value><degree-alter>0</degree-alter>' +
+        '<degree-type>add</degree-type></degree>',
+    );
+  });
+
   it('la especie del cifrado es la del bloque, no la de la tríada del grado', () => {
     const [uno, dos] = compases(
       partituraEnMusicXml(

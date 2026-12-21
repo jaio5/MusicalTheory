@@ -5,12 +5,7 @@
  * de verdad, modal o no—, y el `Hecho` es lo que devuelve cada criterio. Cada
  * criterio vive en su fichero y solo importa de aquí y de los de abajo.
  */
-import {
-  esEspecieSimple,
-  notasDeEspecieSimple,
-  seventhNotes,
-  type EspecieDeBloque,
-} from '../../chords';
+import { notasDeEspecie, type EspecieDeBloque } from '../../chords';
 import { roleOfDegreeSymbol, type HarmonicRole } from '../../harmonic-function';
 import type { KeyMode } from '../../keys';
 import { resolveDegree, type DegreeSymbol } from '../../progressions';
@@ -178,9 +173,7 @@ function notasDe(mode: KeyMode, degree: DegreeSymbol, especie: EspecieDeBloque |
   }
   return {
     root: acorde.root,
-    notas: esEspecieSimple(especie)
-      ? notasDeEspecieSimple(acorde.root, especie)
-      : seventhNotes(acorde.root, especie),
+    notas: notasDeEspecie(acorde.root, especie),
   };
 }
 

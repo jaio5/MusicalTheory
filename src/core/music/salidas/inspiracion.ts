@@ -84,6 +84,12 @@ export interface Inspiracion {
    * de verdad; sobre un riff mixolidio, pedirlo es pedir que el bVII vuelva a ser V.
    */
   readonly conSensible?: true;
+  /**
+   * Si **la tónica que se escribe lleva su sexta**: el `Iadd6` de una bossa
+   * (`pideLaSextaEnLaTonica`, adr/0238). Es lo que separa lo que se construye para
+   * ella de lo que se construye para un jazz, que comparten estilo.
+   */
+  readonly sextaEnLaTonica?: true;
   /** Lo que se dice cuando ninguna de las que se enseñan la cumple. */
   readonly ninguna: string;
   readonly cumple: (mira: LoQueSeMira) => boolean;
@@ -104,6 +110,13 @@ const SEPTIMAS = new Set([
   'minorMajor7',
   'augmentedMajor7',
 ]);
+
+/**
+ * Con qué suena la tónica de una bossa: la séptima mayor o la sexta en mayor, y
+ * la séptima menor o la sexta en menor. La novena añadida no entra: sin séptima ni
+ * sexta debajo es el color de una balada de pop, no el reposo de una bossa.
+ */
+const TONICA_DE_BOSSA = new Set(['major7', 'minor7', 'sexta', 'sextaMenor']);
 
 const grados = (pasos: readonly PasoPosible[]) => pasos.map((paso) => paso.degree);
 
@@ -225,22 +238,24 @@ export const INSPIRACIONES: Readonly<Record<InspiracionId, Inspiracion>> = {
   bossa: {
     id: 'bossa',
     nombre: 'Bossa',
-    // Sin las especies 6 y add9 es un jazz suave: se dice, no se disfraza (adr/0151).
-    queEs: 'Séptima mayor o menor en la tónica y un dos-cinco, como un jazz suave.',
+    // La tónica es un reposo de cuatro notas —con su sexta o con su séptima— y se
+    // llega a ella por el dos-cinco (adr/0238). Se construye con el estilo del jazz,
+    // que es su armonía; lo que la aparta es la sexta en la tónica que se escribe.
+    queEs: 'La tónica con sexta o con séptima, y un dos-cinco para llegar a ella.',
     clase: 'estilo',
     estilo: 'jazz',
     movimientos: ['ii-v'],
+    sextaEnLaTonica: true,
     ninguna: 'Ninguna suena a bossa sin cambiar mucho lo tuyo',
     cumple: (mira) => {
       const tonica = tonicaDe(mira.mode);
-      const tonicaConSeptima = mira.cancion.some(
-        (paso) =>
-          paso.degree === tonica && (paso.especie === 'major7' || paso.especie === 'minor7'),
+      const tonicaDeCuatroNotas = mira.cancion.some(
+        (paso) => paso.degree === tonica && TONICA_DE_BOSSA.has(paso.especie ?? ''),
       );
       const dosCinco =
         algunNuevo(mira, (paso) => paso.move === 'ii-v') ||
         poneSeguidos(mira, mira.mode === 'major' ? ['ii', 'V'] : ['ii°', 'V']);
-      return tonicaConSeptima && dosCinco;
+      return tonicaDeCuatroNotas && dosCinco;
     },
   },
   flamenco: {
@@ -424,6 +439,17 @@ export function loQueSeMira(
 export function pideLaSensible(contexto: Pick<ContextoDeSalidas, 'inspiracion'>): boolean {
   return (
     contexto.inspiracion !== undefined && INSPIRACIONES[contexto.inspiracion].conSensible === true
+  );
+}
+
+/**
+ * Si lo pedido **quiere la tónica con su sexta**: lo que se construye escribe `Iadd6`
+ * donde un jazz escribiría `Imaj7` (`especieNueva`).
+ */
+export function pideLaSextaEnLaTonica(contexto: Pick<ContextoDeSalidas, 'inspiracion'>): boolean {
+  return (
+    contexto.inspiracion !== undefined &&
+    INSPIRACIONES[contexto.inspiracion].sextaEnLaTonica === true
   );
 }
 

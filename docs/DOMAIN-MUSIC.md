@@ -208,12 +208,20 @@ un `CmMaj7` sonaba como un `C`, y como reconocer una séptima es comparar contra
 esas notas, **cualquier cuatro notas con la tríada mayor dentro se leían
 `minorMajor7`**. Un `C6` o un `Cadd9` entraban en la canción como `CmMaj7`.
 
-**Lo que no es ninguna séptima entra como su tríada**, que es lo que ya pasaba
-con un `C7b9`: un `C6` y un `Cadd9` son el I a secas, porque el bloque no sabe
-guardar la sexta ni la novena, y el buscador enseña `C` antes de pulsar. Lo que
-suena un bloque es siempre lo que se escribió o una parte, nunca una nota que
-nadie pidió. En menor, un `F6` sobre Do menor ya no entra: el IV mayor no es un
-grado de la menor, igual que no lo es el `F` a secas.
+**La sexta y la novena añadida son especies de un bloque**
+([adr/0238](./adr/0238-un-bloque-puede-llevar-sexta-o-novena-anadida.md)): `sexta`
+(`C6`: do, mi, sol, la), `sextaMenor` (`Cm6`: do, mi bemol, sol, la) y `add9`
+(`Cadd9`: do, re, mi, sol). Un `C6` y un `Am7` son las mismas cuatro notas, y lo
+que los separa es la fundamental: se mira primero si es una séptima desde ella, y
+si no, si es una de estas tres. La sexta cuenta como cuatríada —es el reposo de
+una canción de séptimas— y la novena añadida es una tríada con un color.
+
+**Lo que no es ninguna de esas entra como su tríada**: un `C9` o un `C7b9` son el
+I a secas, porque el bloque no sabe guardar la novena con su séptima, y el
+buscador enseña `C` antes de pulsar. Lo que suena un bloque es siempre lo que se
+escribió o una parte, nunca una nota que nadie pidió. En menor, un `F6` sobre Do
+menor no entra: el IV mayor no es un grado de la menor, igual que no lo es el `F`
+a secas.
 
 ## Los dos anillos de la rueda
 
@@ -381,7 +389,9 @@ premiaría a los acordes grandes solo por tener más papeletas.
 
 **La sexta añadida se escribe `add6`, no `6`.** `Cadd6` es el do con un la; en el
 cifrado del conservatorio `C6` es el do en primera inversión, y la sexta añadida se
-leía como otro acorde (`suggestions.ts`).
+leía como otro acorde (`suggestions.ts`). Eso vale para la etiqueta de una
+sugerencia y para los grados —`Iadd6`—; el bloque de la canción se cifra a la
+americana, `C6`, que es como viene en un cancionero.
 
 ## Qué papel hace cada acorde (`harmonic-function.ts`)
 
@@ -444,8 +454,8 @@ confunde con el disminuido entero, que tiene la séptima disminuida y no la meno
 qué alteración va la nota, se la pregunta al grado, que ya sabe que un grado «b»
 va con bemol valga lo que valga la armadura. Antes la decidía la armadura sola, y
 en Do mayor salían `A#7`, `D#7` y `G#maj7` al lado de `Bb`, `Eb` y `Ab`. Vale en
-las veinticuatro tonalidades y para las trece especies de un bloque, las séptimas
-y las simples (`blockChord`).
+las veinticuatro tonalidades y para las dieciséis especies de un bloque: las
+séptimas, las simples y las de nota añadida (`blockChord`).
 
 ## El temario sigue al conservatorio (`curriculum.ts`, `lecciones/`)
 

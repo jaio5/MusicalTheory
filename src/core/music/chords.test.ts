@@ -12,10 +12,15 @@ import {
   triadNotes,
   triadQualityOf,
   esQuinta,
+  esCuatriada,
+  esEspecieAnadida,
   esEspecieDeBloque,
   esEspecieSimple,
+  especieAnadidaDe,
   especieSimpleDe,
+  notasDeEspecie,
   notasDeEspecieSimple,
+  simboloDeEspecie,
   simboloDeEspecieSimple,
   seventhInside,
   seventhNotes,
@@ -489,5 +494,83 @@ describe('Las especies simples', () => {
     expect(esEspecieDeBloque('menor')).toBe(true);
     expect(esEspecieDeBloque('diminished7')).toBe(true);
     expect(esEspecieDeBloque('novena')).toBe(false);
+  });
+});
+
+/**
+ * Las especies con una nota añadida: la sexta y la novena
+ * ([adr/0238](../../../docs/adr/0238-un-bloque-puede-llevar-sexta-o-novena-anadida.md)).
+ */
+describe('Las especies con una nota añadida', () => {
+  const C = 0;
+
+  it('cada una tiene sus notas y su cifrado', () => {
+    expect(notasDeEspecie(C, 'sexta')).toEqual([0, 4, 7, 9]);
+    expect(notasDeEspecie(C, 'sextaMenor')).toEqual([0, 3, 7, 9]);
+    expect(notasDeEspecie(C, 'add9')).toEqual([0, 2, 4, 7]);
+    // Sobre otra fundamental dan la vuelta a la octava: A6 es La, Do#, Mi, Fa#.
+    expect(notasDeEspecie(A, 'sexta')).toEqual([9, 1, 4, 6]);
+
+    expect(simboloDeEspecie(C, 'sexta', 'sharp')).toBe('C6');
+    expect(simboloDeEspecie(A, 'sextaMenor', 'sharp')).toBe('Am6');
+    expect(simboloDeEspecie(10, 'add9', 'flat')).toBe('Bbadd9');
+  });
+
+  it('notasDeEspecie y simboloDeEspecie saben tambien las simples y las septimas', () => {
+    expect(notasDeEspecie(C, 'sus4')).toEqual(notasDeEspecieSimple(C, 'sus4'));
+    expect(notasDeEspecie(C, 'minor7')).toEqual(seventhNotes(C, 'minor7'));
+    expect(simboloDeEspecie(C, 'quinta', 'sharp')).toBe('C5');
+    expect(simboloDeEspecie(1, 'major7', 'flat')).toBe('Dbmaj7');
+  });
+
+  it('se reconocen por sus notas, en cualquier orden', () => {
+    expect(especieAnadidaDe(C, [0, 4, 7, 9])).toBe('sexta');
+    expect(especieAnadidaDe(C, [9, 7, 3, 0])).toBe('sextaMenor');
+    expect(especieAnadidaDe(C, [2, 0, 7, 4])).toBe('add9');
+  });
+
+  /**
+   * Un `C6` y un `Am7` son las mismas cuatro notas: lo que los separa es la
+   * fundamental. Contadas desde La no son ninguna sexta, y `seventhInside` dice
+   * que son un `m7`; contadas desde Do no son ninguna séptima.
+   */
+  it('las mismas notas desde otra fundamental no son una sexta', () => {
+    expect(especieAnadidaDe(A, [0, 4, 7, 9])).toBeNull();
+    expect(seventhInside(A, [0, 4, 7, 9])).toBe('minor7');
+    expect(seventhInside(C, [0, 4, 7, 9])).toBeNull();
+    // Ni la tríada a secas, ni la novena con su séptima.
+    expect(especieAnadidaDe(C, [0, 4, 7])).toBeNull();
+    expect(especieAnadidaDe(C, [0, 2, 4, 7, 10])).toBeNull();
+  });
+
+  it('dicen las mismas notas y el mismo cifrado que el catalogo del buscador', () => {
+    const enElCatalogo = { sexta: '6', sextaMenor: 'm6', add9: 'add9' } as const;
+    for (const [especie, sufijo] of Object.entries(enElCatalogo)) {
+      const forma = CHORD_SHAPES[sufijo]!;
+      expect(esEspecieAnadida(especie)).toBe(true);
+      expect(notasDeEspecie(C, especie as keyof typeof enElCatalogo)).toEqual(forma.intervals);
+      expect(simboloDeEspecie(C, especie as keyof typeof enElCatalogo, 'sharp')).toBe(
+        `C${forma.suffix}`,
+      );
+    }
+  });
+
+  it('un bloque las sabe guardar, y lo que no existe sigue sin valer', () => {
+    expect(esEspecieDeBloque('sexta')).toBe(true);
+    expect(esEspecieDeBloque('sextaMenor')).toBe(true);
+    expect(esEspecieDeBloque('add9')).toBe(true);
+    expect(esEspecieAnadida('sus4')).toBe(false);
+    expect(esEspecieAnadida(6)).toBe(false);
+    expect(esEspecieDeBloque('6')).toBe(false);
+  });
+
+  /** La sexta habla en cuatríadas, como la séptima; la novena añadida es una tríada con color. */
+  it('la sexta cuenta como cuatriada y la novena añadida no', () => {
+    expect(esCuatriada('sexta')).toBe(true);
+    expect(esCuatriada('sextaMenor')).toBe(true);
+    expect(esCuatriada('major7')).toBe(true);
+    expect(esCuatriada('add9')).toBe(false);
+    expect(esCuatriada('sus4')).toBe(false);
+    expect(esCuatriada(null)).toBe(false);
   });
 });

@@ -1240,6 +1240,26 @@ describe('8. estilo', () => {
     expect(valor(cuatriadas, 'estilo')).toBeGreaterThan(valor(triada, 'estilo'));
   });
 
+  /**
+   * La sexta es la otra tónica de un jazz: el `Iadd6` que pide una bossa no puede
+   * restar en su propio estilo. La novena añadida sí es un color de fuera (adr/0238).
+   */
+  it('en jazz la tonica con sexta pesa como la de septima mayor, y la novena añadida menos', () => {
+    const cierra = (especie: 'major7' | 'sexta' | 'add9') =>
+      encaje(
+        'major',
+        'continuar',
+        pasos('I vi ii V'),
+        { estilo: 'jazz' },
+        {
+          path: 'seguir',
+          cancion: [...pasos('I vi ii V'), ...pasos('I I').map((paso) => ({ ...paso, especie }))],
+        },
+      );
+    expect(valor(cierra('sexta'), 'estilo')).toBe(valor(cierra('major7'), 'estilo'));
+    expect(valor(cierra('add9'), 'estilo')).toBeLessThan(valor(cierra('sexta'), 'estilo'));
+  });
+
   it('las quintas sin tercera son de casa en rock y no en jazz', () => {
     const quintas = (estilo: 'rock' | 'jazz') =>
       encaje(

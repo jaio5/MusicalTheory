@@ -21,6 +21,7 @@ import {
   loQueNoSeCumple,
   loQueSeMira,
   pideLaSensible,
+  pideLaSextaEnLaTonica,
   type InspiracionId,
 } from './inspiracion';
 import { HOLGURA_DE_LO_PEDIDO, salidasPosibles } from './menu';
@@ -209,6 +210,36 @@ describe('lo que cumple cada etiqueta', () => {
       ),
     ).toBe(true);
     expect(cumple('bossa', 'major', 'I', salida('seguir', 'ii V I', { tuya: 'I' }))).toBe(false);
+  });
+
+  /**
+   * La tónica de una bossa descansa en su sexta o en su séptima (adr/0238). La
+   * novena añadida sola no: sin sexta ni séptima es el color de una balada de pop.
+   */
+  it('bossa: la tonica con sexta vale como la de septima, y la novena añadida no', () => {
+    const cierra = (mode: KeyMode, especie: PasoPosible['especie']) =>
+      cumple(
+        'bossa',
+        mode,
+        mode === 'major' ? 'I' : 'i',
+        salida('seguir', mode === 'major' ? 'ii V I' : 'ii° V i', {
+          tuya: mode === 'major' ? 'I' : 'i',
+          pasos: [{}, {}, { especie }],
+        }),
+      );
+    expect(cierra('major', 'sexta')).toBe(true);
+    expect(cierra('minor', 'sextaMenor')).toBe(true);
+    expect(cierra('major', 'add9')).toBe(false);
+    // Y sin el dos-cinco, la sexta sola tampoco.
+    expect(
+      cumple(
+        'bossa',
+        'major',
+        'I',
+        salida('seguir', 'IV I', { tuya: 'I', pasos: [{}, { especie: 'sexta' }] }),
+      ),
+    ).toBe(false);
+    expect(INSPIRACIONES.bossa.queEs).not.toMatch(/jazz/i);
   });
 
   it('flamenco: solo en menor, con el frigio, el bII o la bajada', () => {
@@ -441,6 +472,110 @@ describe('lo que pide la sensible', () => {
     expect(pideLaSensible({ inspiracion: 'country' })).toBe(true);
     expect(pideLaSensible({ inspiracion: 'rock' })).toBe(false);
     expect(pideLaSensible({})).toBe(false);
+  });
+});
+
+/**
+ * Lo que aparta una bossa de un jazz al construir: **la tónica que se escribe lleva
+ * su sexta** (adr/0238). Antes una canción de tríadas no podía cumplirla nunca,
+ * porque la tónica nueva heredaba la tríada de la tuya.
+ */
+describe('la tonica con sexta de una bossa', () => {
+  type Especies = NonNullable<ContextoDeSalidas['especies']>;
+  const ideas = (mode: KeyMode, texto: string, inspiracion: InspiracionId, especies?: Especies) => {
+    const contexto = conLaInspiracion({
+      inspiracion,
+      ...(especies === undefined ? {} : { especies }),
+    });
+    const original = pasos(texto);
+    return (['continuar', 'retocar'] as const).flatMap((kind) =>
+      salidasPosibles(mode, kind, original, contexto).map((s) => ({
+        cumple: cumpleLoPedido(mode, original, contexto, s),
+        // Lo que pone la salida, sin lo tuyo.
+        nuevos: loQueSeMira(mode, original, s).nuevos,
+      })),
+    );
+  };
+  const especiesDe = (lista: ReturnType<typeof ideas>, grado: string) =>
+    new Set(
+      lista.flatMap((idea) =>
+        idea.nuevos.filter((paso) => paso.degree === grado).map((paso) => paso.especie ?? null),
+      ),
+    );
+  const TRIADAS: Especies = [null, null, null, null];
+
+  it('solo la pide la bossa', () => {
+    expect(pideLaSextaEnLaTonica({ inspiracion: 'bossa' })).toBe(true);
+    expect(pideLaSextaEnLaTonica({ inspiracion: 'jazz' })).toBe(false);
+    expect(pideLaSextaEnLaTonica({})).toBe(false);
+  });
+
+  it('sobre una cancion de triadas, la tonica nueva es Iadd6 y alguna idea cumple', () => {
+    const bossa = ideas('major', 'I vi ii V', 'bossa', TRIADAS);
+    // La que se escribe, con sexta; la que es un compás tuyo repetido, como la tocas.
+    expect(especiesDe(bossa, 'I')).toEqual(new Set(['sexta', null]));
+    expect(bossa.some((idea) => idea.cumple)).toBe(true);
+    // Solo la tónica: lo demás sale como en un jazz, con su séptima o como lo tuyo.
+    for (const idea of bossa) {
+      for (const paso of idea.nuevos) {
+        expect(paso.degree === 'I' || paso.especie !== 'sexta').toBe(true);
+      }
+    }
+  });
+
+  it('sin saber con que suena lo tuyo, tambien', () => {
+    const tonicas = especiesDe(ideas('major', 'I vi IV V', 'bossa'), 'I');
+    expect(tonicas.has('sexta')).toBe(true);
+    expect(tonicas.has('major7')).toBe(false);
+  });
+
+  it('si tu tonica ya suena con septima mayor, se queda: tambien es bossa', () => {
+    const tuya = ideas('major', 'I ii V I', 'bossa', ['major7', 'minor7', 'dominant7', 'major7']);
+    expect(especiesDe(tuya, 'I')).toEqual(new Set(['major7']));
+    expect(tuya.some((idea) => idea.cumple)).toBe(true);
+  });
+
+  /**
+   * En menor el motor no la pone: la sexta del `im6` es la sexta mayor, que no es
+   * de la escala menor natural y choca con el iv y el VI de la canción.
+   */
+  it('en menor el motor no pone la sexta por su cuenta', () => {
+    const menor = ideas('minor', 'i iv i V', 'bossa', TRIADAS);
+    expect(menor.length).toBeGreaterThan(0);
+    for (const idea of menor) {
+      for (const paso of idea.nuevos) {
+        expect(paso.especie).not.toBe('sextaMenor');
+        expect(paso.especie).not.toBe('sexta');
+      }
+    }
+  });
+
+  it('un jazz no cambia: su tonica nueva no lleva sexta', () => {
+    for (const especies of [TRIADAS, undefined]) {
+      expect(especiesDe(ideas('major', 'I vi ii V', 'jazz', especies), 'I').has('sexta')).toBe(
+        false,
+      );
+    }
+  });
+
+  /**
+   * Y lo tuyo con sexta habla en cuatríadas: sin estilo ni inspiración, lo nuevo
+   * sale con su séptima, y la tónica nueva hereda tu `Iadd6`.
+   */
+  it('una cancion con la tonica en sexta habla en cuatriadas', () => {
+    const original = pasos('I ii V I');
+    const contexto: ContextoDeSalidas = {
+      especies: ['sexta', 'minor7', 'dominant7', 'sexta'],
+    };
+    const nuevos = salidasPosibles('major', 'continuar', original, contexto).flatMap(
+      (s) => loQueSeMira('major', original, s).nuevos,
+    );
+    expect(nuevos.length).toBeGreaterThan(0);
+    expect(new Set(nuevos.filter((p) => p.degree === 'I').map((p) => p.especie))).toEqual(
+      new Set(['sexta']),
+    );
+    // Ningún grado de la escala entra en tríada pelada.
+    expect(nuevos.filter((p) => p.especie === undefined || p.especie === null)).toEqual([]);
   });
 });
 

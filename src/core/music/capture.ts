@@ -19,6 +19,7 @@
 import { PARECIDO_MINIMO } from './chord-matching';
 import {
   chordSymbol,
+  especieAnadidaDe,
   especieSimpleDe,
   seventhInside,
   simboloDeEspecieSimple,
@@ -425,9 +426,10 @@ export function triadQuality(root: PitchClass, notes: readonly PitchClass[]): Ch
  * tríada ni quinta —un `Fsus2` cambia la tercera por la segunda—. Eso es correcto
  * y no una limitación escondida: quien pregunta lo dice antes de ofrecerlo.
  *
- * Y lo que lleva una tríada y alguna nota que el bloque no sabe guardar —un `C6`,
- * un `Cadd9`, un `C7b9`— entra como su tríada, **nunca como una séptima que no
- * es**: el `C6` entraba como `CmMaj7`, y el bloque decía un acorde y sonaba otro.
+ * Y lo que lleva una tríada y alguna nota que el bloque no sabe guardar —un `C9`,
+ * un `C7b9`— entra como su tríada, **nunca como una séptima que no es**: el `C6`
+ * entraba como `CmMaj7`, y el bloque decía un acorde y sonaba otro. El `C6`, el
+ * `Cm6` y el `Cadd9` sí se guardan, con su especie (adr/0238).
  */
 export function comoBloque(
   tonic: PitchClass,
@@ -443,7 +445,11 @@ export function comoBloque(
   const porLaTriada = triada === null ? null : degreeOfChord(tonic, mode, root, triada);
   const septima = seventhInside(root, notes);
   if (porLaTriada !== null) {
-    return septima === null ? { degree: porLaTriada } : { degree: porLaTriada, especie: septima };
+    // La séptima primero y, si no la hay, la sexta o la novena añadidas: un `C6`
+    // sobre Do no es ninguna séptima, y un `Am7` —sus mismas notas— ya salió antes
+    // por la suya (adr/0238).
+    const especie = septima ?? especieAnadidaDe(root, notes);
+    return especie === null ? { degree: porLaTriada } : { degree: porLaTriada, especie };
   }
 
   /**
@@ -462,7 +468,9 @@ export function comoBloque(
   if (porLaFundamental === null) {
     return null;
   }
-  const simple = especieSimpleDe(root, notes);
+  // Un `Cm6` en Do mayor tampoco tiene grado por su tríada, y entra igual que un
+  // `Cm`: por la fundamental, con la especie que dice lo que es.
+  const simple = especieSimpleDe(root, notes) ?? especieAnadidaDe(root, notes);
   if (simple !== null) {
     return { degree: porLaFundamental, especie: simple };
   }
