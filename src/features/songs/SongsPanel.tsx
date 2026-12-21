@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { can, cheapestPlanWith } from '@core/billing';
+import { TUNINGS } from '@core/instrument';
 import {
   arrangementFromSong,
   afinacionDe,
@@ -351,12 +352,20 @@ export function SongsPanel({ request = defaultRequest }: SongsPanelProps = {}) {
     // suena igual, pero sus números se cuentan desde otro traste. Se dice para
     // que la tab que se ve al abrirla no sorprenda.
     const capoDeLaGuardada = song.capo ?? 0;
+    // Y la afinación, por lo mismo (adr/0256).
+    const afinacionDeLaGuardada = song.afinacion ?? 'standard';
+    const loQueCambia = [
+      ...(capoDeLaGuardada === capoDe(arrangement)
+        ? []
+        : [capoDeLaGuardada === 0 ? 'va sin capo' : `lleva capo en el ${capoDeLaGuardada}`]),
+      ...(afinacionDeLaGuardada === afinacionDe(arrangement)
+        ? []
+        : [`va en afinación ${TUNINGS[afinacionDeLaGuardada].name}`]),
+    ];
     const otroCapo =
-      capoDeLaGuardada === capoDe(arrangement)
+      loQueCambia.length === 0
         ? ''
-        : `, que ${
-            capoDeLaGuardada === 0 ? 'va sin capo' : `lleva capo en el ${capoDeLaGuardada}`
-          }: cambian los trastes de la tab y las formas de los acordes`;
+        : `, que ${loQueCambia.join(' y ')}: cambian los trastes de la tab y las formas de los acordes`;
     if (await guardarEncima(song, { sections: [...song.sections, ...nuevas] })) {
       setNote(
         dropped > 0 && delMontaje.length === 0

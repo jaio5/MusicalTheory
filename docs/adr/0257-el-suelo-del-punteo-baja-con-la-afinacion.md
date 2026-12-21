@@ -36,8 +36,8 @@ estándar sigue siendo el Mi2.
   a 73 Hz, queda dentro; no está medido con una guitarra.
 - Una nota escrita en Drop D por debajo del Mi2 se conserva al volver a la
   estándar: la tab dice que no cabe, como ya hacía con lo que no alcanza.
-- Las propuestas de la nota siguiente (`melody-suggestions.ts`) siguen sin bajar
-  del Mi2.
+- Las propuestas de la nota siguiente (`melody-suggestions.ts`) bajan también
+  hasta la sexta al aire de la canción.
 - Lo que guarda el servidor y lo que acepta de la IA usan `MIN_OFFSET`, así que
   aceptan cuatro semitonos más por abajo; lo guardado antes sigue valiendo.
 

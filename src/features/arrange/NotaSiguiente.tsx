@@ -14,7 +14,9 @@ import {
   type PitchClass,
   type ScaleId,
 } from '@core/music';
+import { masGraveDe } from '@core/instrument';
 import { useArrangementStore } from '@state/arrangement-store';
+import { cuerdasDe } from '@state/nota-elegida';
 import { Marca } from '@ui/Marca';
 
 export interface NotaSiguienteProps {
@@ -69,6 +71,8 @@ export function NotaSiguiente({
         scaleId,
         chord: chordAt(parteDestino, en),
         from: desde === null ? null : desde + octava,
+        // Hasta la sexta al aire de la guitarra de la canción (adr/0257).
+        grave: masGraveDe(cuerdasDe(arrangement)),
       }),
     };
   }, [arrangement, deLaCancion, mode, parteDestino, scaleId, selectedNoteId]);

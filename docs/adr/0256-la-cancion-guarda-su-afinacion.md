@@ -39,7 +39,7 @@ qué traste se lee lo que suena.
   escribir desde la pantalla ni la recoge una toma. Lo que cambia hoy es dónde cae
   lo que ya cabe —el Mi2 pasa al traste 2 de la sexta— y las formas de los acordes.
 - Al añadir una parte a una canción guardada manda la afinación de la guardada, como
-  su capo, pero **no se avisa** de que es otra.
+  su capo, y se dice si es otra que la del lienzo.
 - El afinador sigue con su propia afinación, que es una preferencia: poner Drop D
   en la canción no cambia el afinador, ni al revés.
 - Sin probar con una guitarra en otra afinación: las formas salen de la búsqueda de

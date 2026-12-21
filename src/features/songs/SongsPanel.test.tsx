@@ -729,6 +729,33 @@ describe('de dónde sale la parte que se añade', () => {
     ).toBeInTheDocument();
   });
 
+  it('con otra afinación que la del lienzo, también se avisa, y junto al capo si cambian los dos', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    acciones.addBlock(acciones.addPart('Estribillo'), 'I', 4);
+
+    await anadirA({ ...UNA, name: 'Mi canción', afinacion: 'dropD' });
+    expect(
+      await screen.findByText(
+        '«Estribillo» añadida a «Mi canción», que va en afinación Drop D: cambian los trastes de la tab y las formas de los acordes.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('con otro capo y otra afinación, se dicen los dos', async () => {
+    conTonalidad();
+    const acciones = useArrangementStore.getState().actions;
+    acciones.addBlock(acciones.addPart('Estribillo'), 'I', 4);
+    acciones.setAfinacion('dropD');
+
+    await anadirA({ ...UNA, name: 'Mi canción', capo: 3 });
+    expect(
+      await screen.findByText(
+        '«Estribillo» añadida a «Mi canción», que lleva capo en el 3 y va en afinación Estándar: cambian los trastes de la tab y las formas de los acordes.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('y si la guardada va sin capo y el lienzo lo lleva, también', async () => {
     conTonalidad();
     const acciones = useArrangementStore.getState().actions;
