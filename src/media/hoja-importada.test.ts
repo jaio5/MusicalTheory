@@ -76,6 +76,7 @@ const estado = vi.hoisted(() => ({
   conSalida: true,
   exportado: null as unknown,
   pasos: null as unknown,
+  tex: null as string | null,
 }));
 
 vi.mock('@coderline/alphatab', () => {
@@ -133,6 +134,15 @@ vi.mock('@coderline/alphatab', () => {
     Settings: class {},
     model: { Color: { fromJson: (color: string) => `color(${color})` } },
     importer: {
+      // Como el de verdad: se le da el texto y devuelve una partitura sin título.
+      AlphaTexImporter: class {
+        initFromString(tex: string) {
+          estado.tex = tex;
+        }
+        readScore() {
+          return { title: '', tracks: [{ index: 0, name: 'Acordes' }] };
+        }
+      },
       ScoreLoader: {
         loadScoreFromBytes: (bytes: Uint8Array) => {
           if (bytes.length === 0) {
@@ -154,7 +164,7 @@ vi.mock('@coderline/alphatab', () => {
   };
 });
 
-const { abrirLaHoja, MARGEN_DE_LA_MARCA, mirarElFichero, quedarseConLasQueCaben } =
+const { abrirLaHoja, hojaDeAcordes, MARGEN_DE_LA_MARCA, mirarElFichero, quedarseConLasQueCaben } =
   await import('./hoja-importada');
 
 const COLORES = { cifras: '#111111', lineas: '#222222', barras: '#333333', apagado: '#444444' };
@@ -177,6 +187,7 @@ beforeEach(() => {
   estado.conSalida = true;
   estado.exportado = null;
   estado.pasos = null;
+  estado.tex = null;
   medio.irA.mockReset();
   medio.ponerVelocidad.mockReset();
   ventana = document.createElement('div');
@@ -458,5 +469,37 @@ describe('quedarse con las pistas que caben', () => {
     const cabe = await quedarseConLasQueCaben(FICHERO, 9, 100);
     expect(cabe.fichero).toBe(FICHERO);
     expect(estado.exportado).toBeNull();
+  });
+});
+
+describe('escribir una hoja de acordes', () => {
+  const DO = [null, 3, 2, 0, 1, 0];
+
+  it('la escribe en alphaTex, pulso a pulso, y la devuelve como Guitar Pro con su título', async () => {
+    const bytes = await hojaDeAcordes({
+      titulo: 'Mi "ensayo"',
+      bpm: 96,
+      pulsosPorCompas: 4,
+      pulsos: [
+        { trastes: null },
+        { trastes: DO, cifrado: 'C' },
+        { trastes: DO },
+        { trastes: DO },
+        { trastes: null, cifrado: 'Am"\\?' },
+      ],
+    });
+
+    expect(estado.tex).toBe(
+      [
+        '\\tempo 96',
+        '\\track "Acordes" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 E2)',
+        '\\ts (4 4)',
+        // La sexta es la cuerda 6 y la primera la 1; la muda no se escribe.
+        'r.4 (3.5 2.4 0.3 1.2 0.1).4 {ch "C"} (3.5 2.4 0.3 1.2 0.1).4 (3.5 2.4 0.3 1.2 0.1).4 | r.4 {ch "Am?"}',
+      ].join('\n'),
+    );
+    // El título no va en el texto: se pone en la partitura, sin escapar nada.
+    expect((estado.exportado as { title: string }).title).toBe('Mi "ensayo"');
+    expect(bytes).toHaveLength(3);
   });
 });

@@ -6,6 +6,10 @@
  * Tres cosas y en ese orden, porque cada una rellena la siguiente: el fichero
  * trae el título y las pistas, y con eso solo queda pegar el enlace. Hacer que
  * coincidan no se hace aquí sino ya con la canción delante, que es donde se oye.
+ *
+ * Quien no tiene tablatura puede sacarla de un vídeo o un sonido suyo (adr/0242):
+ * los acordes se leen aquí, se escriben como una hoja y se toca con ese mismo
+ * fichero, que ya coincide con ella.
  */
 
 import { useId, useState } from 'react';
@@ -14,9 +18,11 @@ import { idDeYouTube, MAX_TITULO } from '@core/tutorial';
 import { mirarElFichero, type LoQueTraeElFichero } from '@media/hoja-importada';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
+import { Segmentado } from '@ui/Segmentado';
 import { TextField } from '@ui/TextField';
 
 import { ElegirPropio } from './ElegirPropio';
+import type { QueSuena } from './hoja-de-un-audio';
 
 /** Diez megas: ningún Guitar Pro pesa eso, y un vídeo arrastrado por error sí. */
 const MAX_FICHERO_ELEGIDO = 10 * 1024 * 1024;
@@ -37,6 +43,13 @@ function tituloDe(trae: LoQueTraeElFichero, nombreDelFichero: string): string {
   return (artista === '' ? titulo : `${titulo} · ${artista}`).slice(0, MAX_TITULO);
 }
 
+/** Lo que se cuenta de una hoja sacada de un audio. */
+interface DeUnAudio {
+  readonly nombre: string;
+  readonly acordes: number;
+  readonly bpm: number;
+}
+
 export function MontarCancion({
   alMontar,
   alCancelar,
@@ -45,6 +58,10 @@ export function MontarCancion({
   readonly alCancelar: () => void;
 }) {
   const idDelFichero = useId();
+  const idDelAudio = useId();
+  const [queSuena, setQueSuena] = useState<QueSuena>('guitarra');
+  const [deUnAudio, setDeUnAudio] = useState<DeUnAudio | null>(null);
+  const [oyendo, setOyendo] = useState(false);
   const [fichero, setFichero] = useState<Uint8Array | null>(null);
   const [trae, setTrae] = useState<LoQueTraeElFichero | null>(null);
   const [pista, setPista] = useState(0);
@@ -57,13 +74,45 @@ export function MontarCancion({
   const video = idDeYouTube(enlace);
   const enlaceMalo = enlace.trim() !== '' && video === null;
 
+  /** Otro fichero es otra canción: lo que se montó con el anterior no vale. */
+  function empezarDeNuevo(): void {
+    setFallo(null);
+    setTrae(null);
+    setFichero(null);
+    setDeUnAudio(null);
+    setPropio(null);
+  }
+
+  async function oir(elegido: File | undefined): Promise<void> {
+    if (elegido === undefined) {
+      return;
+    }
+    empezarDeNuevo();
+    setOyendo(true);
+    try {
+      // En diferido: el motor que oye una grabación pesa, y solo lo paga quien lo pide.
+      const { sacarLaHoja } = await import('./hoja-de-un-audio');
+      const hoja = await sacarLaHoja(elegido, queSuena);
+      if (!hoja.ok) {
+        setFallo(hoja.porQue);
+        return;
+      }
+      setFichero(hoja.fichero);
+      setTrae({ titulo: hoja.titulo, artista: '', pistas: [{ indice: 0, nombre: 'Acordes' }] });
+      setPista(0);
+      setTitulo(hoja.titulo);
+      setPropio(elegido);
+      setDeUnAudio({ nombre: elegido.name, acordes: hoja.acordes, bpm: hoja.bpm });
+    } finally {
+      setOyendo(false);
+    }
+  }
+
   async function elegir(elegido: File | undefined): Promise<void> {
     if (elegido === undefined) {
       return;
     }
-    setFallo(null);
-    setTrae(null);
-    setFichero(null);
+    empezarDeNuevo();
     if (elegido.size > MAX_FICHERO_ELEGIDO) {
       setFallo('Ese fichero pesa demasiado para ser una tablatura.');
       return;
@@ -112,6 +161,47 @@ export function MontarCancion({
         />
         <p className="text-text-muted">Un Guitar Pro (.gp, .gp5, .gpx) o un MusicXML.</p>
         {leyendo && <p role="status">Leyendo el fichero…</p>}
+      </div>
+
+      <div className="border-border flex flex-col gap-3 border-t pt-5">
+        <label htmlFor={idDelAudio} className="font-display">
+          ¿No tienes tablatura? Saca los acordes de un vídeo o un sonido tuyo
+        </label>
+        <Segmentado
+          etiqueta="Qué suena en el fichero"
+          valor={queSuena}
+          onCambiar={setQueSuena}
+          opciones={[
+            { valor: 'guitarra', texto: 'Una guitarra sola' },
+            {
+              valor: 'cancion',
+              texto: 'Una canción entera',
+              title: 'Con voz, banda u otros instrumentos',
+            },
+          ]}
+        />
+        <input
+          id={idDelAudio}
+          type="file"
+          accept="video/*,audio/*"
+          disabled={oyendo}
+          className="file:bg-surface-raised file:text-text file:border-border file:h-tap file:mr-3 file:cursor-pointer file:rounded-md file:border file:px-5 file:font-semibold"
+          onChange={(e) => void oir(e.target.files?.[0])}
+        />
+        <p className="text-text-muted">
+          Hasta 5 minutos y 50 MB. Se lee en tu navegador y no sube a ningún sitio. Es una lectura
+          automática y se equivoca, más con una canción entera que con una guitarra sola.
+        </p>
+        {oyendo && <p role="status">Leyendo los acordes… Puede tardar un rato.</p>}
+        {deUnAudio !== null && (
+          <p role="status">
+            {deUnAudio.acordes === 1
+              ? 'He escrito 1 acorde'
+              : `He escrito ${deUnAudio.acordes} acordes`}{' '}
+            a {deUnAudio.bpm} pulsos por minuto. Los que oí con duda llevan «?», y las barras son
+            para contar: no sé dónde cae el compás. Se toca con «{deUnAudio.nombre}».
+          </p>
+        )}
         {fallo !== null && <Aviso mensaje={fallo} />}
       </div>
 
@@ -143,17 +233,21 @@ export function MontarCancion({
             maxLength={MAX_TITULO}
             onChange={(e) => setTitulo(e.target.value)}
           />
-          <TextField
-            label="2. El vídeo de YouTube"
-            hint="Pega el enlace del vídeo con el que quieres tocarla."
-            inputMode="url"
-            value={enlace}
-            onChange={(e) => setEnlace(e.target.value)}
-            {...(enlaceMalo && propio === null
-              ? { error: 'Eso no parece un enlace de YouTube.' }
-              : {})}
-          />
-          <ElegirPropio rotulo="O un vídeo o un sonido tuyo" alElegir={setPropio} />
+          {deUnAudio === null && (
+            <>
+              <TextField
+                label="2. El vídeo de YouTube"
+                hint="Pega el enlace del vídeo con el que quieres tocarla."
+                inputMode="url"
+                value={enlace}
+                onChange={(e) => setEnlace(e.target.value)}
+                {...(enlaceMalo && propio === null
+                  ? { error: 'Eso no parece un enlace de YouTube.' }
+                  : {})}
+              />
+              <ElegirPropio rotulo="O un vídeo o un sonido tuyo" alElegir={setPropio} />
+            </>
+          )}
         </>
       )}
 

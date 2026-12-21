@@ -329,6 +329,62 @@ export async function mirarElFichero(fichero: Uint8Array): Promise<LoQueTraeElFi
   };
 }
 
+export interface ParaEscribirAcordes {
+  readonly titulo: string;
+  readonly bpm: number;
+  readonly pulsosPorCompas: number;
+  /** Un pulso cada uno: los trastes de la sexta a la primera —nulo, la muda— o nulo si es silencio. */
+  readonly pulsos: readonly {
+    readonly trastes: readonly (number | null)[] | null;
+    readonly cifrado?: string;
+  }[];
+}
+
+/** Un pulso en alphaTex: negra, con las cuerdas contadas desde la primera. */
+function pulsoEnTex(pulso: ParaEscribirAcordes['pulsos'][number]): string {
+  const notas = (pulso.trastes ?? []).flatMap((traste, cuerda, todas) =>
+    traste === null ? [] : [`${traste}.${todas.length - cuerda}`],
+  );
+  const golpe = notas.length === 0 ? 'r.4' : `(${notas.join(' ')}).4`;
+  // Las comillas no caben en un cifrado; se quitan por si acaso, que cerrarían el texto.
+  return pulso.cifrado === undefined
+    ? golpe
+    : `${golpe} {ch "${pulso.cifrado.replace(/["\\]/g, '')}"}`;
+}
+
+/**
+ * Una hoja de acordes escrita aquí —la que sale de oír un fichero propio,
+ * adr/0242— como Guitar Pro, para que se abra, se guarde y corra igual que una
+ * traída de fuera.
+ *
+ * Se escribe en alphaTex, que es el texto que alphaTab sabe leer, y él la pasa a
+ * Guitar Pro. El título se pone después y no en el texto: es de quien sube el
+ * fichero y ahí habría que escaparlo.
+ */
+export async function hojaDeAcordes(para: ParaEscribirAcordes): Promise<Uint8Array> {
+  const alphaTab = await import('@coderline/alphatab');
+  const compases: string[] = [];
+  for (let i = 0; i < para.pulsos.length; i += para.pulsosPorCompas) {
+    compases.push(
+      para.pulsos
+        .slice(i, i + para.pulsosPorCompas)
+        .map(pulsoEnTex)
+        .join(' '),
+    );
+  }
+  const tex = [
+    `\\tempo ${para.bpm}`,
+    `\\track "Acordes" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 E2)`,
+    `\\ts (${para.pulsosPorCompas} 4)`,
+    compases.join(' | '),
+  ].join('\n');
+  const lector = new alphaTab.importer.AlphaTexImporter();
+  lector.initFromString(tex, new alphaTab.Settings());
+  const partitura = lector.readScore();
+  partitura.title = para.titulo;
+  return new alphaTab.exporter.Gp7Exporter().export(partitura, new alphaTab.Settings());
+}
+
 export interface LoQueCabe {
   /** Un Guitar Pro con las pistas que caben, la elegida la primera. */
   readonly fichero: Uint8Array;

@@ -640,6 +640,11 @@ incrustado. Para revisar, sin revisar aún:
 
 - Si alojar esas tablaturas, privadas de cada cuenta, hace responsable al titular
   (LSSI-CE art. 16) y qué vía de retirada hace falta.
+- Lo mismo para la hoja de acordes que la aplicación lee de un vídeo o un sonido
+  que sube quien la usa
+  ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)):
+  el sonido no sale del aparato, pero los acordes leídos de una obra ajena, y el
+  nombre del fichero como título, sí se guardan en la cuenta.
 - Si el uso que se hace del reproductor incrustado —mandarlo desde fuera, sin su
   guion, y pintar encima una tablatura sincronizada— cabe en las condiciones de
   YouTube.

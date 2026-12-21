@@ -31,3 +31,10 @@ export {
   type TiempoDeCompas,
   type Tutorial,
 } from './tutorial';
+export {
+  hojaDeLoOido,
+  PULSOS_POR_COMPAS,
+  TEMPO_POR_DEFECTO,
+  type HojaDeLoOido,
+  type PulsoDeLaHoja,
+} from './hoja-de-lo-oido';
