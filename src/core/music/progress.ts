@@ -1115,6 +1115,23 @@ function asReviewQueue(
 }
 
 /**
+ * El avance **sin lo de la cola de repaso que apunta a una pregunta que su lección
+ * ya no tiene**. Es lo mismo que suelta `parseProgress` cuando sabe contar, hecho
+ * aparte para el navegador: quien lee el avance no puede contar —pesa el temario
+ * entero—, pero la pantalla del repaso ya genera las lecciones y sí puede.
+ *
+ * Devuelve el mismo avance si no hay nada que soltar, para que quien lo llama sepa
+ * que no tiene que guardar.
+ */
+export function sinPosicionesMuertas(progress: Progress, posiciones: ContarPosiciones): Progress {
+  const vivas = progress.review.filter((item) => {
+    const unit = findUnit(item.unitId)?.unit;
+    return unit !== undefined && item.index < posiciones(unit);
+  });
+  return vivas.length === progress.review.length ? progress : { ...progress, review: vivas };
+}
+
+/**
  * Interpreta un avance guardado y lo deja consistente.
  *
  * Vive en el dominio porque protege dos puertas distintas y ninguna de las dos

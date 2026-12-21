@@ -100,6 +100,45 @@ beforeEach(() => {
   empujar.mockReset();
 });
 
+/**
+ * El temario se reescribe y la cola guardada en el navegador no: lo fallado en una
+ * pregunta que su lección ya no tiene contaba como pendiente para siempre. Al
+ * entrar aquí se suelta, y lo guardado queda limpio.
+ */
+describe('lo que ya no se puede preguntar', () => {
+  const guardada = () =>
+    (
+      JSON.parse(localStorage.getItem('caos-ordenado:aprender')!) as {
+        review: { unitId: string; index: number }[];
+      }
+    ).review.map((item) => item.index);
+
+  it('se suelta de la cola al entrar, y lo vivo se queda', () => {
+    const { unitId } = DE_TEORIA[0]!;
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({
+        ...EMPTY_PROGRESS,
+        review: [0, 999].map((index) => ({ unitId, index, seenOn: today(), hits: 0 })),
+      }),
+    );
+
+    pintar(CON_PLAN);
+
+    expect(guardada()).toEqual([0]);
+  });
+
+  it('y sin nada muerto no se vuelve a escribir lo guardado', () => {
+    conCola(2);
+    const escribir = vi.spyOn(Storage.prototype, 'setItem');
+
+    pintar(CON_PLAN);
+
+    expect(escribir).not.toHaveBeenCalledWith('caos-ordenado:aprender', expect.anything());
+    escribir.mockRestore();
+  });
+});
+
 describe('sin plan', () => {
   it('se dice que va con plan, y que sin el lo fallado no se apunta', () => {
     pintar();

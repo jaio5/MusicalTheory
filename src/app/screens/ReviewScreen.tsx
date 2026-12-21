@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { can, cheapestPlanWith, needsPlanMessage } from '@core/billing';
-import { dueReview, type Progress } from '@core/music';
+import { dueReview, posicionesDeLaUnidad, type Progress } from '@core/music';
 import { ComoFuncionaElRepaso, LaColaDeHoy } from '@features/learn/ComoFuncionaElRepaso';
 import { FinDeLaPractica } from '@features/learn/FinDeLaPractica';
 import { POR_TANDA, ReviewSession, tandaDelRepaso } from '@features/learn/ReviewSession';
@@ -44,12 +44,36 @@ export function ReviewScreen() {
   const irA = useIrA();
   const tonalidad = useSessionStore(selectTonalidadParaAprender);
   const { account } = useAccount();
-  const { progress, day, celebration, dismissCelebration, hit, miss, finishReview } = useProgress();
+  const {
+    progress,
+    loaded,
+    day,
+    celebration,
+    dismissCelebration,
+    hit,
+    miss,
+    finishReview,
+    soltarLoMuerto,
+  } = useProgress();
   const [haciendo, setHaciendo] = useState(false);
   // Cada tanda es una sesión nueva: el número es su `key`.
   const [tanda, setTanda] = useState(0);
   const [fin, setFin] = useState<FinDeLaSesion | null>(null);
   const [tapadoPorLaRueda, setTapadoPorLaRueda] = useState(false);
+
+  /*
+    **Al entrar, la cola suelta lo que ya no se puede preguntar.** Una lección que
+    se reescribe puede quedarse con menos preguntas, y lo fallado en una que ya no
+    existe seguía contando como pendiente en el camino y aquí, sin poder acertarse
+    nunca. El servidor lo suelta al guardar; el navegador no puede al leer el
+    avance, porque contar las preguntas trae el temario entero. Esta pantalla ya lo
+    trae, así que lo hace ella, una vez con el avance leído.
+  */
+  useEffect(() => {
+    if (loaded) {
+      soltarLoMuerto(posicionesDeLaUnidad);
+    }
+  }, [loaded, soltarLoMuerto]);
 
   if (!can(account.plan, 'repaso')) {
     return <SinPlan progress={progress} day={day} />;
