@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_PARTS, pitchClassFromName, writtenBlock, type Part } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
@@ -24,7 +24,15 @@ function parte(id: string, extra: Partial<Part> = {}): Part {
 
 function pintar(partes: readonly Part[], destacada = false) {
   useArrangementStore.setState({ arrangement: { parts: [...partes] }, past: [] });
-  return render(<OtraVezMasArriba partId="a" tonalidad={EN_DO} destacada={destacada} />);
+  return render(
+    <OtraVezMasArriba
+      partId="a"
+      tonalidad={EN_DO}
+      destacada={destacada}
+      suena={false}
+      onEscuchar={vi.fn()}
+    />,
+  );
 }
 
 beforeEach(() => {
@@ -55,8 +63,12 @@ describe('Otra vez, un tono arriba', () => {
         partId="a"
         tonalidad={{ tonic: pitchClassFromName('A'), mode: 'minor' }}
         destacada
+        suena
+        onEscuchar={vi.fn()}
       />,
     );
     expect(screen.getByText(/se repite detrás, en B menor\./)).toBeInTheDocument();
+    // Sonando, el botón la para.
+    expect(screen.getByRole('button', { name: 'Parar' })).toBeInTheDocument();
   });
 });

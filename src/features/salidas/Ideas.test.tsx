@@ -963,6 +963,28 @@ describe('repetir la parte un tono arriba', () => {
     expect(screen.getByRole('button', { name: 'Repetirla arriba' })).toBeInTheDocument();
   });
 
+  it('se oye antes de ponerla: la parte y, detrás, la parte un tono arriba', async () => {
+    const suena = reproductor();
+    pintar({
+      fetchSalidas: vi.fn(async () => contesta({ salidas: [SEGUIR] })),
+      createPlayer: () => suena,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir ideas' }));
+    await screen.findByRole('heading', { name: /para «Estrofa»/ });
+
+    await userEvent.click(within(tarjeta()!).getByRole('button', { name: 'Escuchar' }));
+
+    const programa = suena.play.mock.calls[0]![0] as readonly { midis: readonly number[] }[];
+    // Ocho acordes: los cuatro tuyos y los mismos cuatro, cada uno dos semitonos arriba.
+    expect(programa).toHaveLength(8);
+    for (const [i, paso] of programa.slice(0, 4).entries()) {
+      expect(programa[i + 4]!.midis.map((midi) => midi % 12).sort()).toEqual(
+        paso.midis.map((midi) => (midi + 2) % 12).sort(),
+      );
+    }
+    expect(within(tarjeta()!).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
+  });
+
   it('si la canción cambió por otro lado, deshacer no deshace lo ajeno', async () => {
     await pedir({ salidas: [SEGUIR] });
     await userEvent.click(screen.getByRole('button', { name: 'Repetirla arriba' }));
