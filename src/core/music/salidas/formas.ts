@@ -441,6 +441,24 @@ export function centroFrigio(
 }
 
 /**
+ * **El reposo frigio de un flamenco en mayor**: el V de su relativa menor, al que se
+ * llega por el IV, que le queda medio tono por encima. En Do es `Am G F E`, la
+ * andaluza de La menor escrita con los grados de Do: `vi V IV V/vi` (adr/0239).
+ *
+ * Va aparte de `centroFrigio` porque **no es de lo tuyo ni del estilo a secas**: una
+ * rumba en mayor no baja ahí por su cuenta —lo tachó el arreglista—, y solo se
+ * construye cuando se pide flamenco con palabras (`Idioma.andaluzaDeLaRelativa`).
+ * Acabar ahí sí es acabar, se haya llegado como se haya llegado, y por eso lo mira
+ * `reposoFrigio`.
+ */
+export function centroFrigioDeLaRelativa(
+  mode: KeyMode,
+  estilo: StyleId | null | undefined,
+): CentroFrigio | null {
+  return estilo === 'flamenco' && mode === 'major' ? { centro: 'V/vi', llegan: ['IV'] } : null;
+}
+
+/**
  * Si una canción **acaba en el reposo frigio** de lo tuyo (`centroFrigio`): en su
  * centro, llegando desde uno de los suyos. Devuelve desde qué acorde suena ese centro
  * final, o nulo.
@@ -456,7 +474,7 @@ export function reposoFrigio(
   tuyos: readonly DegreeSymbol[],
   cancion: readonly DegreeSymbol[],
 ): number | null {
-  const frigio = centroFrigio(mode, estilo, tuyos);
+  const frigio = centroFrigio(mode, estilo, tuyos) ?? centroFrigioDeLaRelativa(mode, estilo);
   if (frigio === null || cancion.at(-1) !== frigio.centro) {
     return null;
   }

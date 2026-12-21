@@ -22,7 +22,8 @@ import {
   type Borrador,
 } from './borrador';
 import { buscarCaminos, distintos, partesQueVuelven, type Admite } from './busqueda';
-import { centroFrigio } from './formas';
+import { centroFrigio, centroFrigioDeLaRelativa } from './formas';
+import { paso } from './especies';
 import type { Idioma } from './idioma';
 import { faltaALaForma, primerosDeLoQueSigue } from './seguir';
 import type { PathStep } from './tipos';
@@ -45,14 +46,25 @@ import { esSuDominante, media, precioDelCamino, saltosDelCamino } from './valor'
  * el VII. Dos por largo, que no empiecen igual. Acabar con la bajada entera, `VII VI
  * V`, suma: es el idioma, no un camino más.
  */
+/** La andaluza escrita en un mayor: la de su relativa menor, `Am G F E` en Do. */
+const BAJADA_EN_LA_RELATIVA: readonly DegreeSymbol[] = ['vi', 'V', 'IV', 'V/vi'];
+
 function bajadaAndaluza(id: Idioma, original: readonly PathStep[]): Borrador[] {
   const primero = original[0]!.degree;
-  const frigio = centroFrigio(
+  const suyo = centroFrigio(
     id.mode,
     id.estilo,
     original.map((paso) => paso.degree),
   );
-  const flamenco = id.estilo === 'flamenco';
+  // Pedido flamenco en un mayor, el centro es el V de la relativa, y de ahí no se
+  // vuelve a tu I: la parte baja y se queda, como el cierre de una andaluza
+  // (adr/0239).
+  const relativa =
+    suyo === null && id.andaluzaDeLaRelativa ? centroFrigioDeLaRelativa(id.mode, id.estilo) : null;
+  const frigio = suyo ?? relativa;
+  const enLaRelativa = relativa !== null;
+  const delEstilo = id.estilo === 'flamenco';
+  const flamenco = delEstilo && !enLaRelativa;
   // Y en un flamenco, desde el centro tiene que poder volver a tu principio: es lo
   // que hace un contraste.
   if (frigio === null || (flamenco && !canFollow(id.mode, frigio.centro, primero))) {
@@ -61,7 +73,8 @@ function bajadaAndaluza(id: Idioma, original: readonly PathStep[]): Borrador[] {
   const { centro, llegan } = frigio;
   const ultimo = original.at(-1)!.degree;
   const parte = flamenco ? LO_QUE_CONTRASTA[id.papel] : CIERRE;
-  const de = flamenco ? 'del flamenco' : 'de la andaluza';
+  const de = delEstilo ? 'del flamenco' : 'de la andaluza';
+
   return largosQueCuadran(id, original).flatMap((añadir) => {
     const reparto = repartir(id, original, añadir);
     if (reparto === null || reparto.length < 2) {
@@ -72,11 +85,15 @@ function bajadaAndaluza(id: Idioma, original: readonly PathStep[]): Borrador[] {
     // —su V va a la i, no al VI ni al iv— y baja otra vez por otro camino: la misma
     // bajada sería tu frase repetida, no lo que sigue.
     const admite: Admite = (grado, i, previo) =>
-      i === n - 1
-        ? grado === centro && llegan.includes(previo)
-        : !flamenco && i === 0
-          ? grado === id.tonica
-          : grado !== centro && (grado !== id.tonica || (n >= 5 && i >= 1 && i <= n - 3));
+      enLaRelativa && i >= n - BAJADA_EN_LA_RELATIVA.length
+        ? // Acaba con la bajada entera: sin ella, ocho compases que llegan al V/vi
+          // por el IV son un mayor que se despista al final.
+          grado === BAJADA_EN_LA_RELATIVA.at(i - n)
+        : i === n - 1
+          ? grado === centro && llegan.includes(previo)
+          : !flamenco && i === 0
+            ? grado === id.tonica
+            : grado !== centro && (grado !== id.tonica || (n >= 5 && i >= 1 && i <= n - 3));
     const tuyos = original.map((paso) => paso.degree).join(' ');
     const caminos = buscarCaminos(id, ultimo, n, admite)
       .filter((grados) => flamenco || grados.join(' ') !== tuyos)
@@ -85,7 +102,7 @@ function bajadaAndaluza(id: Idioma, original: readonly PathStep[]): Borrador[] {
         valor:
           media(saltosDelCamino(id, ultimo, grados)) +
           precioDelCamino(id, grados) +
-          ([ultimo, ...grados].slice(-3).join(' ') === 'VII VI V' ? 0.5 : 0),
+          (['VII VI V', 'V IV V/vi'].includes([ultimo, ...grados].slice(-3).join(' ')) ? 0.5 : 0),
       }));
     return distintos(caminos, (camino) => camino.grados[0]!, 2).map((camino) => {
       const dicho = camino.grados.join(' ');
@@ -96,7 +113,19 @@ function bajadaAndaluza(id: Idioma, original: readonly PathStep[]): Borrador[] {
           : `, y de ahí vuelve a tu ${primero}`;
       return {
         path: flamenco ? ('contraste' as const) : ('seguir' as const),
-        partes: [{ name: parte.nombre, yours: false, steps: nuevos(id, camino.grados, reparto) }],
+        partes: [
+          {
+            name: parte.nombre,
+            yours: false,
+            // Donde reposa no lleva la séptima de una dominante secundaria: un `E7`
+            // pide el La menor, y aquí el Mi es la casa.
+            steps: nuevos(id, camino.grados, reparto).map((nuevo) =>
+              enLaRelativa && nuevo.degree === centro && nuevo.especie === 'dominant7'
+                ? paso(nuevo.degree, nuevo.beats, nuevo.move, null)
+                : nuevo,
+            ),
+          },
+        ],
         loQueSeAnade: flamenco ? ('otra' as const) : ('tuya' as const),
         nombre: laQueQuepa(
           LARGO_MAXIMO_DEL_NOMBRE,
@@ -105,6 +134,11 @@ function bajadaAndaluza(id: Idioma, original: readonly PathStep[]): Borrador[] {
         ),
         que: laQueQuepa(
           LARGO_MAXIMO_DE_LO_QUE_HACE,
+          ...(enLaRelativa
+            ? [
+                `Añade ${conArticulo(parte)}, ${dicho}: la bajada andaluza de tu relativa menor, que reposa en el ${centro}, el final frigio ${de}.`,
+              ]
+            : []),
           `Añade ${conArticulo(parte)}, ${dicho}, que llega al ${centro} por el ${camino.grados.at(-2)!} y reposa ahí, el final frigio ${de}${vuelta}.`,
           `Añade ${conArticulo(parte)}, ${dicho}, que reposa en el ${centro}: el final frigio ${de}.`,
         ),

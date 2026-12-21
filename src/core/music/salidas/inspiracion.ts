@@ -76,7 +76,7 @@ export interface Inspiracion {
   readonly colores?: readonly Color[];
   /** Los movimientos que la cumplen, si es por movimiento. */
   readonly movimientos?: readonly MoveId[];
-  /** Si con un modo no se puede cumplir nunca: el flamenco en mayor pide modular. */
+  /** El modo en que arranca una canción hecha de esa idea: un flamenco, en menor. */
   readonly soloEn?: KeyMode;
   /**
    * Si **pide la sensible**: lo que se construye deja de guardar la llegada sin
@@ -266,11 +266,14 @@ export const INSPIRACIONES: Readonly<Record<InspiracionId, Inspiracion>> = {
     estilo: 'flamenco',
     movimientos: ['frigio'],
     soloEn: 'minor',
-    ninguna: 'En mayor no sé hacerla flamenca sin cambiar de tonalidad',
+    ninguna: 'En mayor solo sé hacerla flamenca añadiendo una parte que baje a su relativa',
+    // En mayor es la misma bajada en su relativa menor (adr/0239): `V IV V/vi` es el
+    // `VII VI V` de La menor escrito en Do.
     cumple: (mira) =>
-      mira.mode === 'minor' &&
-      (algunNuevo(mira, (paso) => paso.move === 'frigio' || paso.degree === 'bII') ||
-        poneSeguidos(mira, ['VII', 'VI', 'V'])),
+      mira.mode === 'minor'
+        ? algunNuevo(mira, (paso) => paso.move === 'frigio' || paso.degree === 'bII') ||
+          poneSeguidos(mira, ['VII', 'VI', 'V'])
+        : poneSeguidos(mira, ['V', 'IV', 'V/vi']),
   },
   'mas-triste': {
     id: 'mas-triste',
@@ -451,6 +454,18 @@ export function pideLaSextaEnLaTonica(contexto: Pick<ContextoDeSalidas, 'inspira
     contexto.inspiracion !== undefined &&
     INSPIRACIONES[contexto.inspiracion].sextaEnLaTonica === true
   );
+}
+
+/**
+ * Si lo pedido **quiere la andaluza aunque la canción esté en mayor**: lo que sigue
+ * puede bajar por la relativa menor y reposar en su V (`bajadaAndaluza`). Solo al
+ * pedir flamenco: con el estilo puesto sin pedirlo, una rumba en mayor se queda en
+ * su tonalidad.
+ */
+export function pideLaAndaluzaDeLaRelativa(
+  contexto: Pick<ContextoDeSalidas, 'inspiracion'>,
+): boolean {
+  return contexto.inspiracion === 'flamenco';
 }
 
 /**

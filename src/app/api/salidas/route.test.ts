@@ -363,12 +363,23 @@ describe('lo que sale', () => {
     expect(body.salidas[0]!.cumple).toBe(true);
   });
 
-  it('el flamenco en mayor no se cumple, y se dice', async () => {
+  it('pedir flamenco al continuar un mayor escribe la andaluza de su relativa', async () => {
+    const { body } = await leer(
+      await POST(pedir({ ...CUATRO, kind: 'continuar', inspiracion: 'flamenco' })),
+    );
+
+    expect(body.aviso).toBeUndefined();
+    const flamenca = body.salidas.find((v) => v.cumple);
+    // Detrás de tus cuatro compases en Do: La menor, Sol, Fa y Mi.
+    expect(flamenca!.steps.slice(-4).map((paso) => paso.symbol)).toEqual(['Am', 'G', 'F', 'E']);
+  });
+
+  it('retocando un mayor el flamenco no se cumple, y se dice', async () => {
     const { body } = await leer(
       await POST(pedir({ ...CUATRO, kind: 'retocar', inspiracion: 'flamenco' })),
     );
 
-    expect(body.aviso).toMatch(/^En mayor no sé hacerla flamenca/u);
+    expect(body.aviso).toMatch(/^En mayor solo sé hacerla flamenca añadiendo una parte/u);
     expect(body.salidas.every((v) => !v.cumple)).toBe(true);
   });
 });
