@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlanId } from '@core/billing';
@@ -1088,5 +1089,30 @@ describe('Al entrar, el camino baja hasta el nodo de «aquí»', () => {
     render(enLaCaja(tras(UNIT_ORDER)));
 
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **El primer pintado ya trae el cartel del curso abierto.** Su viñeta y su resumen
+ * salían tras montar, cuando el desplegable avisaba de que estaba abierto, y al
+ * llegar empujaban el camino: medido en un teléfono de 390 contra la compilación de
+ * producción, un salto de 0,25 al cargar `/aprender`.
+ */
+describe('el primer pintado del camino', () => {
+  it('lo que manda el servidor lleva el resumen del curso abierto, y no el de los plegados', () => {
+    const html = renderToString(
+      <LearnPath
+        progress={EMPTY_PROGRESS}
+        plan="basico"
+        day={null}
+        active={null}
+        onPick={() => {}}
+        onPracticarCurso={() => {}}
+      />,
+    );
+    const resumen = (curso: (typeof COURSES)[number]) => curso.summary.slice(0, 40);
+
+    expect(html).toContain(resumen(COURSES[0]!));
+    expect(html).not.toContain(resumen(COURSES[1]!));
   });
 });

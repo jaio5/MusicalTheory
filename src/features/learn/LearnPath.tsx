@@ -148,8 +148,16 @@ export function LearnPath({
     montar y al cambiar: quien abre otro curso con la mano ve también de qué va.
     Devuelve el mismo conjunto si no cambia nada, porque el aviso llega en cada
     pintado.
+
+    **Empieza con el que va abierto, y no vacío.** El aviso llega después de
+    montar, y hasta entonces el curso abierto salía sin viñeta ni resumen: al
+    llegar empujaban el camino entero hacia abajo. Medido en un teléfono de 390
+    contra la compilación de producción, un salto de 0,25 (CLS) al cargar; el
+    servidor ya sabe cuál va abierto y lo pinta de una vez.
   */
-  const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(() => new Set());
+  const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(
+    () => new Set(cursoAbierto === null ? [] : [cursoAbierto]),
+  );
   function alAbrirse(courseId: string, abierto: boolean): void {
     setAbiertos((antes) => {
       if (antes.has(courseId) === abierto) {
