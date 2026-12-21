@@ -17,7 +17,8 @@
  *   alteraciones, ya en mayor y en menor; 4.º hasta cuatro, que es lo que pide la
  *   prueba de acceso; 1.º del Profesional hasta cinco y más allá de la octava; 2.º,
  *   en todas. En menor, desde 3.º, el VII que sube a la tónica es la sensible
- *   (adr/0248), y desde 4.º puede subir por la menor melódica (adr/0249).
+ *   (adr/0248), y desde 4.º puede subir por la menor melódica (adr/0249). En
+ *   mayor, en el Profesional, la mitad llevan una nota cromática (adr/0251).
  * - **Leer notas.** Sol y fa en 4.ª en 1.º y 2.º; do en 3.ª desde 3.º; do en 4.ª
  *   desde 4.º; más notas, más líneas adicionales y menos tiempo por nota cada
  *   curso. Do en 1.ª y 2.ª y fa en 3.ª, que Elda lee en el Profesional, se
@@ -41,7 +42,7 @@ import { keyName, type KeyMode } from '../keys';
 import type { PitchClass } from '../notes';
 import { notaDelPaso, type Clave } from '../pentagrama';
 import { SCALES } from '../scales';
-import { spelledName, spelledNote } from '../spelling';
+import { keyDegree, spelledName, spelledNote } from '../spelling';
 
 import {
   cantarLaMelodia,
@@ -97,6 +98,11 @@ export interface NivelPractico {
      * que en el Elemental no se entona (adr/0250).
      */
     readonly sinTritono?: true;
+    /**
+     * El cromatismo en mayor (adr/0251): una nota fuera de la escala por melodía,
+     * como floreo o como nota de paso que sube; con `baja`, también de paso bajando.
+     */
+    readonly cromatismo?: { readonly baja: boolean };
   };
   readonly lectura: {
     /** Las claves que se leen; la última es la nueva del curso. */
@@ -263,6 +269,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       ambito: 10,
       salto: 7,
       sensible: { cuantas: 3, avisa: false, melodica: true },
+      cromatismo: { baja: false },
     },
     lectura: { claves: CUATRO_CLAVES, notas: 14, adicionales: 3, segundosPorNota: 2 },
   },
@@ -281,6 +288,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       ambito: 10,
       salto: 7,
       sensible: { cuantas: 3, avisa: false, melodica: true },
+      cromatismo: { baja: true },
     },
     lectura: {
       claves: SIETE_CLAVES,
@@ -573,9 +581,135 @@ export function melodiaConSensible(
   return conSensible ?? primera ?? { grados: melodiaDeRespaldo(cuantas), sensibles: [] };
 }
 
-/** La tonalidad de una melodía del curso, elegida con la sal; `enMenor`, solo entre las menores. */
-function tonalidadDe(nivel: NivelPractico, sal: string, enMenor: boolean): Tonalidad {
-  const tonalidades = nivel.melodia.tonalidades.filter((una) => !enMenor || una.mode === 'minor');
+/** Las tres maneras de llevar una nota cromática (adr/0251). */
+export type Cromatismo = 'floreo' | 'paso-que-sube' | 'paso-que-baja';
+const CROMATISMOS: readonly Cromatismo[] = ['floreo', 'paso-que-sube', 'paso-que-baja'];
+
+/** Una melodía con su nota cromática: cuánto se altera cada nota, y cuál es. */
+export interface MelodiaCromatica {
+  readonly grados: number[];
+  readonly alter: number[];
+  readonly donde: number;
+}
+
+/**
+ * Un número de 0 a `entre` sacado de un texto, con los bits altos de la semilla:
+ * los bajos salen casi siempre pares —la multiplicación de `semillaDe` pierde
+ * precisión— y partir por la mitad con ellos daba cuatro de cada cinco.
+ */
+function repartoDe(texto: string, entre: number): number {
+  return Math.floor(semillaDe(texto) / 65536) % entre;
+}
+
+/** Si esos dos grados vecinos están a un tono, que es lo que un cromatismo parte en dos. */
+function aUnTono(uno: number, otro: number): boolean {
+  return Math.abs(semitonosDe(uno, 'major') - semitonosDe(otro, 'major')) === 2;
+}
+
+/**
+ * La melodía en mayor con una nota cromática, o nulo si no tiene dónde (adr/0251).
+ *
+ * - **Floreo**: en un giro que baja un tono y vuelve (5–4–5), la de en medio se
+ *   alza y queda a medio tono. La melodía no cambia de largo.
+ * - **Nota de paso**: entre dos grados seguidos a un tono se mete la misma nota
+ *   alzada (subiendo) o bajada (bajando). La melodía gana una nota.
+ *
+ * Nunca antes de la tercera nota, nunca donde haría falta una doble alteración
+ * (`seEscribe`), y **el grado alterado no vuelve natural después**: no hay
+ * becuadro de precaución.
+ */
+export function conCromatismo(
+  grados: readonly number[],
+  clase: Cromatismo,
+  seEscribe: (grado: number, alter: number) => boolean,
+): MelodiaCromatica | null {
+  const alter = clase === 'paso-que-baja' ? -1 : 1;
+  for (let i = 1; i < grados.length - 1; i += 1) {
+    const ahora = grados[i]!;
+    const despues = grados[i + 1]!;
+    let salida: MelodiaCromatica;
+    if (clase === 'floreo') {
+      if (i < 2 || grados[i - 1] !== despues || ahora !== despues - 1) {
+        continue;
+      }
+      salida = { grados: [...grados], alter: grados.map((_, j) => (j === i ? 1 : 0)), donde: i };
+    } else {
+      if (despues !== ahora + alter) {
+        continue;
+      }
+      const conLaDePaso = [...grados.slice(0, i + 1), ahora, ...grados.slice(i + 1)];
+      salida = {
+        grados: conLaDePaso,
+        alter: conLaDePaso.map((_, j) => (j === i + 1 ? alter : 0)),
+        donde: i + 1,
+      };
+    }
+    const alterado = salida.grados[salida.donde]!;
+    const vuelveNatural = salida.grados
+      .slice(salida.donde + 1)
+      .some((grado) => (grado - alterado) % 7 === 0);
+    if (aUnTono(ahora, despues) && seEscribe(alterado, alter) && !vuelveNatural) {
+      return salida;
+    }
+  }
+  return null;
+}
+
+/**
+ * Los grados de una melodía del curso que no lleva sensible; en mayor, y donde el
+ * curso lo canta, la mitad de las veces con su nota cromática (adr/0251). Como con la sensible, se sacan melodías hasta dar con una
+ * que tenga dónde llevarla; si no sale, va la del curso sin tocar.
+ */
+export function melodiaConCromatismo(
+  nivel: NivelPractico,
+  cuantas: number,
+  sal: string,
+  mode: KeyMode,
+  seEscribe: (grado: number, alter: number) => boolean,
+  intentos: number = INTENTOS,
+  laPide = false,
+): { readonly grados: number[]; readonly alter: number[]; readonly clase: Cromatismo | null } {
+  const sinNada = () => {
+    const grados = gradosDelNivel(nivel, cuantas, sal, mode);
+    return { grados, alter: grados.map(() => 0), clase: null };
+  };
+  const { cromatismo } = nivel.melodia;
+  const laLleva = laPide || repartoDe(`${sal}|cromatismo`, 2) === 0;
+  if (mode !== 'major' || cromatismo === undefined || !laLleva) {
+    return sinNada();
+  }
+  const clase = CROMATISMOS[repartoDe(`${sal}|clase`, cromatismo.baja ? 3 : 2)]!;
+  // La nota de paso se añade: la melodía de la que sale lleva una menos.
+  const largo = clase === 'floreo' ? cuantas : cuantas - 1;
+  for (let intento = 0; intento < intentos; intento += 1) {
+    const azar = gradosDelNivel(nivel, largo, `${sal}|cromatica ${intento}`, 'major');
+    const salida = conCromatismo(azar, clase, seEscribe);
+    if (salida !== null) {
+      return { grados: salida.grados, alter: salida.alter, clase };
+    }
+  }
+  return sinNada();
+}
+
+/** Lo que devuelve `melodiaConSensible`, con lo que se alza cada nota. */
+function conSusAlzadas(melodia: { readonly grados: number[]; readonly sensibles: number[] }): {
+  readonly grados: number[];
+  readonly alter: number[];
+  readonly clase: null;
+} {
+  return {
+    grados: melodia.grados,
+    alter: melodia.grados.map((_, i) => (melodia.sensibles.includes(i) ? 1 : 0)),
+    clase: null,
+  };
+}
+
+/** Lo que se le puede pedir a una melodía, si el curso lo canta. */
+export type LoQueSePide = 'melodica' | 'cromatismo' | null;
+
+/** La tonalidad de una melodía del curso, elegida con la sal; con `modo`, solo entre las suyas. */
+function tonalidadDe(nivel: NivelPractico, sal: string, modo: KeyMode | null): Tonalidad {
+  const tonalidades = nivel.melodia.tonalidades.filter((una) => modo === null || una.mode === modo);
   return tonalidades[semillaDe(sal) % tonalidades.length]!;
 }
 
@@ -587,22 +721,40 @@ export function melodiaDelNivel(
   nivel: NivelPractico,
   cuantas: number,
   sal: string,
-  /** Que vaya en menor y suba por la melódica, si el curso la canta (adr/0249). */
-  conLaMelodica = false,
+  /**
+   * Que vaya en menor y suba por la melódica (adr/0249), o en mayor y con su nota
+   * cromática (adr/0251). Si el curso no lo canta, no cambia nada.
+   */
+  pide: LoQueSePide = null,
 ): { readonly oido: EarExercise; readonly tonalidad: Tonalidad } {
-  const pideLaMelodica = conLaMelodica && nivel.melodia.sensible?.melodica === true;
-  const tonalidad = tonalidadDe(nivel, `${sal}|tonalidad`, pideLaMelodica);
+  const pideLaMelodica = pide === 'melodica' && nivel.melodia.sensible?.melodica === true;
+  const pideCromatismo = pide === 'cromatismo' && nivel.melodia.cromatismo !== undefined;
+  const tonalidad = tonalidadDe(
+    nivel,
+    `${sal}|tonalidad`,
+    pideLaMelodica ? 'minor' : pideCromatismo ? 'major' : null,
+  );
   // En menor, desde que el curso ha visto la armónica, el séptimo que sube a la
   // tónica es la sensible. En mayor ya lo es sin tocar nada.
   const conSensible = tonalidad.mode === 'minor' && nivel.melodia.sensible !== undefined;
-  const { grados, sensibles } = conSensible
-    ? melodiaConSensible(nivel, cuantas, sal, INTENTOS, pideLaMelodica)
-    : { grados: gradosDelNivel(nivel, cuantas, sal, tonalidad.mode), sensibles: [] };
+  const { grados, alter, clase } = conSensible
+    ? conSusAlzadas(melodiaConSensible(nivel, cuantas, sal, INTENTOS, pideLaMelodica))
+    : // En mayor, donde el curso lo canta, una nota cromática que quepa en un solo signo.
+      melodiaConCromatismo(
+        nivel,
+        cuantas,
+        sal,
+        tonalidad.mode,
+        (grado, cuanto) =>
+          Math.abs(keyDegree(tonalidad.tonic, 'major', ((grado - 1) % 7) + 1).alter + cuanto) <= 1,
+        INTENTOS,
+        pideCromatismo,
+      );
   const base: EarExercise = {
     degrees: [
       tonalidad.mode === 'major' ? 'I' : 'i',
       ...grados.map((grado, i) =>
-        sensibles.includes(i) ? { notes: [grado], alter: [1] } : { notes: [grado] },
+        alter[i] === 0 ? { notes: [grado] } : { notes: [grado], alter: [alter[i]!] },
       ),
     ],
     beats: 1,
@@ -613,20 +765,26 @@ export function melodiaDelNivel(
   };
   const { notas } = melodiaEscrita(base, tonalidad.tonic, tonalidad.mode);
   const nombres = notas.map((nota) => spelledName(spelledNote(nota.letter, nota.alter)));
-  const septimo = sensibles.find((i) => esElSeptimo(grados[i]!));
-  const sexto = sensibles.find((i) => esElSexto(grados[i]!));
+  const alterada = alter.findIndex((cuanto) => cuanto !== 0);
+  const sexto = alter.findIndex((cuanto, i) => cuanto !== 0 && esElSexto(grados[i]!));
+  // Alterada sobre un bemol o un sostenido de la armadura queda natural: se dice.
+  const cromatica = `${nombres[alterada]}${notas[alterada]?.alter === 0 ? ' becuadro' : ''}`;
+  let porque = '';
+  if (clase === 'floreo') {
+    porque = ` ${cromatica} es un floreo cromático: baja medio tono desde ${nombres[alterada + 1]} y vuelve. No es de la escala, y por eso lleva su alteración.`;
+  } else if (clase !== null) {
+    porque = ` ${cromatica} es una nota de paso cromática entre ${nombres[alterada - 1]} y ${nombres[alterada + 1]}: parte el tono en dos semitonos. No es de la escala, y por eso lleva su alteración.`;
+  } else if (sexto !== -1) {
+    // Con la melódica se dicen las dos de una vez: cabe en un teléfono y no repite.
+    porque = ` Sube por la menor melódica: el VI y el VII se alzan, a ${nombres[sexto]} y ${nombres[sexto + 1]}, para llegar a la tónica por grados y sin segunda aumentada. Solo al subir.`;
+  } else if (alterada !== -1) {
+    porque = ` El VII sube a ${nombres[alterada]} para quedar a medio tono de ${nombres[0]}: es la sensible, y pide ir a la tónica. Por eso no la pone la armadura y se escribe en la nota.`;
+  }
   return {
     tonalidad,
     oido: {
       ...base,
-      why:
-        `En ${keyName(tonalidad.tonic, tonalidad.mode)}: ${nombres.join(' – ')}. Empieza y acaba en la tónica.` +
-        // Con la melódica se dicen las dos de una vez: cabe en un teléfono y no repite.
-        (sexto !== undefined
-          ? ` Sube por la menor melódica: el VI y el VII se alzan, a ${nombres[sexto]} y ${nombres[sexto + 1]}, para llegar a la tónica por grados y sin segunda aumentada. Solo al subir.`
-          : septimo !== undefined
-            ? ` El VII sube a ${nombres[septimo]} para quedar a medio tono de ${nombres[0]}: es la sensible, y pide ir a la tónica. Por eso no la pone la armadura y se escribe en la nota.`
-            : ''),
+      why: `En ${keyName(tonalidad.tonic, tonalidad.mode)}: ${nombres.join(' – ')}. Empieza y acaba en la tónica.${porque}`,
     },
   };
 }
@@ -684,7 +842,13 @@ export function pasosDeLaPractica(
   const largo = (base: number) => Math.min(8, Math.max(3, base + 2 * mas));
   // Por azar la subida melódica puede no salir en toda una unidad: la última
   // melodía de Practica y de Úsalo la lleva, donde el curso la canta (adr/0249).
-  const conLaMelodica = (indice: number) => momento !== 'aprende' && indice === cuantos - 1;
+  // Y la primera, en mayor y con su nota cromática (adr/0251).
+  const loQueSePide = (indice: number): LoQueSePide => {
+    if (momento === 'aprende') {
+      return null;
+    }
+    return indice === cuantos - 1 ? 'melodica' : indice === 0 ? 'cromatismo' : null;
+  };
   let ejercicios: Ejercicio[];
   switch (unit.practica) {
     case 'leer-ritmo':
@@ -698,7 +862,7 @@ export function pasosDeLaPractica(
           nivel,
           largo(nivel.melodia.notas),
           salDe(indice),
-          conLaMelodica(indice),
+          loQueSePide(indice),
         );
         return cantarLaMelodia(
           oido,
@@ -714,7 +878,7 @@ export function pasosDeLaPractica(
           nivel,
           largo(nivel.melodia.notas),
           salDe(indice),
-          conLaMelodica(indice),
+          loQueSePide(indice),
         );
         return dictadoEscrito(oido, tonalidad.tonic, tonalidad.mode, nivel.melodia.sensible?.avisa);
       });

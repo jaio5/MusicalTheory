@@ -49,7 +49,8 @@ el sexto.
   muchos dictados puede aprender a esperarla ahí.
 - Sigue sin contrastarse con una programación oficial y sin probarse con alumnos,
   como el adr/0248.
-- Sigue sin estar el cromatismo en mayor.
+- El cromatismo en mayor entra después, en el Profesional
+  ([adr/0251](./0251-el-cromatismo-entra-en-las-melodias-del-profesional.md)).
 
 ## Alternativas descartadas
 

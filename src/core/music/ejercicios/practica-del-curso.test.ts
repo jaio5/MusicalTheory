@@ -7,10 +7,12 @@ import { lessonNotes } from '../lessons';
 
 import { leccionesDeLaUnidad } from './generar';
 import {
+  conCromatismo,
   conLaSubidaMelodica,
   esElSexto,
   esTritono,
   gradosDelNivel,
+  melodiaConCromatismo,
   melodiaConSensible,
   melodiaDelNivel,
   melodiaDeRespaldo,
@@ -21,7 +23,7 @@ import {
   ritmoDelNivel,
   type NivelPractico,
 } from './practica-del-curso';
-import { toleranciaDelPulso } from './practicos';
+import { dictadoEscrito, toleranciaDelPulso } from './practicos';
 import { MOMENTOS, type Ejercicio } from './tipos';
 
 /**
@@ -445,7 +447,7 @@ describe('la sensible en menor', () => {
       expect(ultimo('e3-dictado', 'elemental-3', momento)).not.toMatch(/melódica/);
     }
     const tercero = NIVELES_PRACTICOS['elemental-3']!;
-    expect(melodiaDelNivel(tercero, 7, 'x', true)).toEqual(melodiaDelNivel(tercero, 7, 'x'));
+    expect(melodiaDelNivel(tercero, 7, 'x', 'melodica')).toEqual(melodiaDelNivel(tercero, 7, 'x'));
   });
 
   it('el dictado avisa de la sensible en el Elemental, y en el Profesional ya no', () => {
@@ -493,6 +495,185 @@ describe('la sensible en menor', () => {
     for (const sal of SALES) {
       expect(melodiaConSensible(nivel, 6, sal).sensibles).toEqual([]);
     }
+  });
+});
+
+describe('el cromatismo en mayor', () => {
+  const siempre = () => true;
+
+  it('el floreo alza la de en medio de un giro que baja un tono y vuelve', () => {
+    expect(conCromatismo([1, 3, 5, 4, 5, 8], 'floreo', siempre)).toEqual({
+      grados: [1, 3, 5, 4, 5, 8],
+      alter: [0, 0, 0, 1, 0, 0],
+      donde: 3,
+    });
+    // 4–3–4 ya está a medio tono, y antes de la tercera nota no entra.
+    expect(conCromatismo([1, 5, 4, 3, 4, 1], 'floreo', siempre)).toBeNull();
+    expect(conCromatismo([2, 1, 2, 3, 1], 'floreo', siempre)).toBeNull();
+  });
+
+  it('la nota de paso se mete entre dos grados a un tono, subiendo o bajando', () => {
+    expect(conCromatismo([1, 5, 6, 8], 'paso-que-sube', siempre)).toEqual({
+      grados: [1, 5, 5, 6, 8],
+      alter: [0, 0, 1, 0, 0],
+      donde: 2,
+    });
+    expect(conCromatismo([1, 6, 5, 8], 'paso-que-baja', siempre)).toEqual({
+      grados: [1, 6, 6, 5, 8],
+      alter: [0, 0, -1, 0, 0],
+      donde: 2,
+    });
+    // Del tercero al cuarto ya hay medio tono, y el paso tiene que ir en su sentido.
+    expect(conCromatismo([1, 3, 4, 1], 'paso-que-sube', siempre)).toBeNull();
+    expect(conCromatismo([1, 6, 5, 8], 'paso-que-sube', siempre)).toBeNull();
+  });
+
+  it('el grado alterado no vuelve natural después, y no se escribe con doble alteración', () => {
+    // Fa sostenido de paso y luego Fa natural: haría falta un becuadro.
+    expect(conCromatismo([1, 4, 5, 4, 1], 'paso-que-sube', siempre)).toBeNull();
+    // Antes sí puede haber sonado natural.
+    expect(conCromatismo([1, 4, 2, 4, 5, 8], 'paso-que-sube', siempre)?.donde).toBe(4);
+    // Si el primer sitio pide doble alteración, se busca el siguiente.
+    const sinElQuinto = (grado: number) => grado !== 5;
+    expect(conCromatismo([1, 5, 6, 2, 3, 1], 'paso-que-sube', sinElQuinto)?.donde).toBe(4);
+    expect(conCromatismo([1, 5, 6, 8], 'paso-que-sube', sinElQuinto)).toBeNull();
+  });
+
+  it('entra en el Profesional: en 1.º floreo y paso que sube, y en 2.º también bajando', () => {
+    for (const curso of CURSOS) {
+      const { cromatismo } = NIVELES_PRACTICOS[curso]!.melodia;
+      expect(cromatismo).toEqual(
+        curso === 'profesional-1'
+          ? { baja: false }
+          : curso === 'profesional-2'
+            ? { baja: true }
+            : undefined,
+      );
+    }
+  });
+
+  it.each(['profesional-1', 'profesional-2'])(
+    'en %s la mitad de las melodías en mayor llevan una, bien puesta',
+    (curso) => {
+      const nivel = NIVELES_PRACTICOS[curso]!;
+      const clases = new Set<string>();
+      let con = 0;
+      for (const sal of SALES) {
+        for (const cuantas of [5, 7, 8]) {
+          const { grados, alter, clase } = melodiaConCromatismo(
+            nivel,
+            cuantas,
+            sal,
+            'major',
+            siempre,
+          );
+          expect(grados).toHaveLength(cuantas);
+          expect(grados[0]).toBe(1);
+          expect([1, 8]).toContain(grados.at(-1));
+          const alteradas = alter.flatMap((cuanto, i) => (cuanto === 0 ? [] : [i]));
+          if (clase === null) {
+            expect(alteradas).toEqual([]);
+            expect(grados).toEqual(gradosDelNivel(nivel, cuantas, sal, 'major'));
+            continue;
+          }
+          con += 1;
+          clases.add(clase);
+          // Una sola, no antes de la tercera nota, y a medio tono de la que sigue.
+          expect(alteradas).toHaveLength(1);
+          const i = alteradas[0]!;
+          expect(i).toBeGreaterThanOrEqual(2);
+          expect(alter[i]).toBe(clase === 'paso-que-baja' ? -1 : 1);
+          expect(grados[i + 1]).toBe(
+            clase === 'paso-que-sube' || clase === 'floreo' ? grados[i]! + 1 : grados[i]! - 1,
+          );
+          expect(grados[i - 1]).toBe(clase === 'floreo' ? grados[i]! + 1 : grados[i]);
+          // El grado alterado no vuelve después.
+          expect(grados.slice(i + 1).some((grado) => (grado - grados[i]!) % 7 === 0)).toBe(false);
+        }
+      }
+      expect(con).toBeGreaterThan(SALES.length);
+      expect(con).toBeLessThan(SALES.length * 2);
+      expect([...clases].sort()).toEqual(
+        nivel.melodia.cromatismo!.baja
+          ? ['floreo', 'paso-que-baja', 'paso-que-sube']
+          : ['floreo', 'paso-que-sube'],
+      );
+    },
+  );
+
+  it('en menor, en un curso que no lo canta o sin sitio, la melodía sale sin tocar', () => {
+    const primero = NIVELES_PRACTICOS['profesional-1']!;
+    const cuarto = NIVELES_PRACTICOS['elemental-4']!;
+    for (const sal of SALES) {
+      expect(melodiaConCromatismo(primero, 7, sal, 'minor', siempre, 200, true)).toEqual({
+        grados: gradosDelNivel(primero, 7, sal, 'minor'),
+        alter: [0, 0, 0, 0, 0, 0, 0],
+        clase: null,
+      });
+      expect(melodiaConCromatismo(cuarto, 7, sal, 'major', siempre, 200, true).clase).toBeNull();
+      // Pedida y sin intentos, o sin nada que se pueda escribir: la del curso.
+      expect(melodiaConCromatismo(primero, 7, sal, 'major', siempre, 0, true).clase).toBeNull();
+      expect(melodiaConCromatismo(primero, 7, sal, 'major', () => false, 5, true).clase).toBeNull();
+      // Pedida, sale siempre.
+      expect(
+        melodiaConCromatismo(primero, 7, sal, 'major', siempre, 200, true).clase,
+      ).not.toBeNull();
+    }
+  });
+
+  it('se escribe con un solo signo, se oye y se explica', () => {
+    const nivel = NIVELES_PRACTICOS['profesional-2']!;
+    const vistas = new Set<string>();
+    for (const sal of SALES) {
+      const { oido, tonalidad } = melodiaDelNivel(nivel, 7, sal, 'cromatismo');
+      expect(tonalidad.mode).toBe('major');
+      const alteradas = oido.degrees.filter(
+        (paso) => typeof paso !== 'string' && 'notes' in paso && paso.alter !== undefined,
+      );
+      expect(alteradas).toHaveLength(1);
+      const dictado = dictadoEscrito(oido, tonalidad.tonic, tonalidad.mode);
+      expect(dictado.notas.every((nota) => Math.abs(nota.alter) <= 1)).toBe(true);
+      expect(dictado.enunciado).not.toMatch(/sensible|melódica/);
+      const clase = /floreo cromático: baja medio tono desde .+ y vuelve/.test(oido.why)
+        ? 'floreo'
+        : 'paso';
+      vistas.add(clase);
+      if (clase === 'paso') {
+        expect(oido.why).toMatch(/es una nota de paso cromática entre .+ y .+: parte el tono/);
+      }
+    }
+    expect([...vistas].sort()).toEqual(['floreo', 'paso']);
+  });
+
+  it('si la alterada queda natural, la explicación dice que es un becuadro', () => {
+    const nivel = NIVELES_PRACTICOS['profesional-2']!;
+    const porques = Array.from(
+      { length: 120 },
+      (_, n) => melodiaDelNivel(nivel, 7, `becuadro ${n}`, 'cromatismo').oido.why,
+    );
+    expect(porques.some((porque) => / [A-G] becuadro es un/.test(porque))).toBe(true);
+    expect(porques.some((porque) => / [A-G][#b] es un/.test(porque))).toBe(true);
+    expect(porques.some((porque) => / [A-G][#b] becuadro/.test(porque))).toBe(false);
+  });
+
+  it('en el Profesional, la primera melodía de Practica y de Úsalo la lleva', () => {
+    for (const [unidad, curso] of [
+      ['p1-dictado', 'profesional-1'],
+      ['p2-cantar', 'profesional-2'],
+    ] as const) {
+      for (const momento of ['practica', 'usalo'] as const) {
+        const pasos = pasosDeLaPractica(
+          findUnit(unidad)!.unit as PracticaUnit,
+          NIVELES_PRACTICOS[curso]!,
+          momento,
+        );
+        expect(JSON.stringify(pasos[0]!.ejercicio)).toMatch(/cromátic[oa]/);
+        expect(JSON.stringify(pasos.at(-1)!.ejercicio)).toMatch(/menor melódica/);
+      }
+    }
+    // En el Elemental no se pide, y sus melodías en mayor no cambian.
+    const cuarto = NIVELES_PRACTICOS['elemental-4']!;
+    expect(melodiaDelNivel(cuarto, 7, 'x', 'cromatismo')).toEqual(melodiaDelNivel(cuarto, 7, 'x'));
   });
 });
 
