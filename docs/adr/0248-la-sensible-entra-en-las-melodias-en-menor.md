@@ -51,8 +51,9 @@ menor ya lo es (Fa doble sostenido en Sol sostenido menor).
 - El reparto por cursos y las reglas de los giros son oficio de aula, propuestos
   por el agente `teorico-de-conservatorio`; **no están contrastados línea a línea
   con una programación oficial** ni probados con alumnos.
-- Las melodías en mayor no cambian, y siguen dando algún salto de tritono entre
-  el IV y el VII, que un método evitaría.
+- Las melodías en mayor no cambian. El salto de tritono entre el IV y el VII, que
+  un método evitaría, se quita del Elemental en el
+  [adr/0250](./0250-las-melodias-del-elemental-no-saltan-un-tritono.md).
 - La cadencia que da el tono antes de un dictado en menor ya sonaba con su V
   mayor: la sensible se oía antes de esta decisión, y ahora también se escribe.
 - La menor melódica ascendente entra después, desde 4.º
