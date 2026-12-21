@@ -3,6 +3,7 @@ import {
   fretboardPositions,
   INLAY_FRETS,
   STANDARD_TUNING,
+  type GuitarString,
 } from '@core/instrument';
 import {
   midiToPitchClass,
@@ -95,6 +96,8 @@ export interface FretboardProps {
    * seis cuerdas, y lo que queda entre él y la cejuela se apaga: ahí no se toca.
    */
   readonly capo?: number;
+  /** Las cuerdas de la canción, si no es la afinación estándar (adr/0256). */
+  readonly afinacion?: readonly GuitarString[];
   /**
    * Dónde se toca la nota del punteo que tienes elegida: su cuerda y su traste
    * **desde la cejuela**, los de la tablatura más el capo. Se enmarca en un
@@ -137,6 +140,7 @@ export function Fretboard({
   chordNotes,
   accidental = 'sharp',
   capo = 0,
+  afinacion = STANDARD_TUNING,
   notaElegida = null,
 }: FretboardProps) {
   /**
@@ -179,10 +183,12 @@ export function Fretboard({
     // escala: con una sola, la menor armónica de La enseñaba Ab en vez de G#.
     const escritas = scaleNoteNames(tonic, scaleId, mode);
     return {
-      positions: fretboardPositions().filter((position) => notes.includes(position.pitchClass)),
+      positions: fretboardPositions(DEFAULT_FRET_COUNT, afinacion).filter((position) =>
+        notes.includes(position.pitchClass),
+      ),
       nombres: new Map(notes.map((nota, indice) => [nota, escritas[indice]!])),
     };
-  }, [tonic, scaleId, mode]);
+  }, [afinacion, tonic, scaleId, mode]);
   const delAcorde = useMemo(() => new Set(chordNotes ?? []), [chordNotes]);
   const hayAcorde = delAcorde.size > 0;
   /** La x de un traste: el aire va delante de la cejuela, lo pisado en medio de su casilla. */
@@ -194,7 +200,7 @@ export function Fretboard({
     y es justo la que más cuesta encontrar en el mástil.
   */
   const cuerdaElegida = notaElegida
-    ? STANDARD_TUNING.find((cuerda) => cuerda.number === notaElegida.cuerda)
+    ? afinacion.find((cuerda) => cuerda.number === notaElegida.cuerda)
     : undefined;
   const elegida =
     notaElegida && cuerdaElegida
@@ -273,7 +279,7 @@ export function Fretboard({
           />
         ))}
 
-        {STANDARD_TUNING.map((string, index) => (
+        {afinacion.map((string, index) => (
           <g key={string.number}>
             <line
               x1={NUT_X}

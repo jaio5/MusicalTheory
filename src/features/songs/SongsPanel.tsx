@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { can, cheapestPlanWith } from '@core/billing';
 import {
   arrangementFromSong,
+  afinacionDe,
   capoDe,
   defaultSectionName,
   degreesFromPath,
@@ -192,6 +193,8 @@ export function SongsPanel({ request = defaultRequest }: SongsPanelProps = {}) {
           // El capo viaja con la canción: sin él, al abrirla en otro aparato la
           // tablatura saldría con otros números.
           capo: capoDe(arrangement),
+          // Y la afinación, por lo mismo (adr/0256).
+          afinacion: afinacionDe(arrangement),
           sections,
         }),
       });

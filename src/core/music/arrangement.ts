@@ -55,10 +55,12 @@ import {
   MAX_LEAD_NOTES,
   type LeadNote,
 } from './melody';
+import type { TuningId } from '../instrument/tunings';
 import {
   DEFAULT_ROLE,
   isSectionRole,
   capoEnSuSitio,
+  leerAfinacion,
   leerCapo,
   MAX_BARS,
   MAX_VUELTAS,
@@ -398,6 +400,33 @@ export interface Arrangement {
    * de existir se sigue leyendo sin tocarlo.
    */
   readonly capo?: number;
+  /**
+   * Cómo está afinada la guitarra de la canción, si no es la estándar (adr/0256).
+   * Como el capo, **no cambia ninguna altura**: dice en qué cuerdas y trastes se
+   * lee lo que suena, y es de esta canción, no del rato que se está tocando.
+   */
+  readonly afinacion?: TuningId;
+}
+
+/** La afinación de la canción, con la estándar ya resuelta. */
+export function afinacionDe(arrangement: Arrangement): TuningId {
+  return arrangement.afinacion ?? 'standard';
+}
+
+/**
+ * Pone la afinación de la canción. Con la estándar se quita el campo, y si no
+ * cambia nada devuelve el mismo montaje, como `setCapo`.
+ */
+export function setAfinacion(arrangement: Arrangement, afinacion: TuningId): Arrangement {
+  if (afinacion === afinacionDe(arrangement)) {
+    return arrangement;
+  }
+  if (afinacion === 'standard') {
+    const estandar: { -readonly [K in keyof Arrangement]: Arrangement[K] } = { ...arrangement };
+    delete estandar.afinacion;
+    return estandar;
+  }
+  return { ...arrangement, afinacion };
 }
 
 /** El capo de la canción, con el cero ya resuelto. */
@@ -1520,6 +1549,7 @@ export function arrangementFromSong(
 ): Arrangement {
   const porCompas = clampBeats(beatsPerBar);
   const capo = leerCapo(song.capo);
+  const afinacion = leerAfinacion(song.afinacion);
   return {
     parts: song.sections.map((section, parte) => ({
       id: idDePosicion(prefijo, parte),
@@ -1562,6 +1592,7 @@ export function arrangementFromSong(
     // El capo vuelve con la canción, y sin campo si es cero: abrir una canción
     // sin capo da el mismo montaje que antes de que existiera.
     ...(capo === 0 ? {} : { capo }),
+    ...(afinacion === 'standard' ? {} : { afinacion }),
   };
 }
 
@@ -1848,7 +1879,12 @@ export function leerMontaje(raw: unknown): Arrangement | null {
     .filter((part): part is Part => part !== null)
     .slice(0, MAX_PARTS);
   const capo = leerCapo(raw['capo']);
-  return capo === 0 ? { parts } : { parts, capo };
+  const afinacion = leerAfinacion(raw['afinacion']);
+  return {
+    parts,
+    ...(capo === 0 ? {} : { capo }),
+    ...(afinacion === 'standard' ? {} : { afinacion }),
+  };
 }
 
 /**

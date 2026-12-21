@@ -159,6 +159,8 @@ describe('guardar', () => {
       bpm: DEFAULT_BPM,
       // Sin capo puesto viaja el cero, que el servidor lee como sin capo.
       capo: 0,
+      // Y la afinación estándar, que el servidor lee como sin afinación.
+      afinacion: 'standard',
       sections: [{ name: 'Parte 1', degrees: ['I', 'V', 'vi', 'IV'] }],
     });
   });
@@ -588,15 +590,18 @@ describe('guardar el montaje', () => {
     const parte = acciones.addPart('Riff');
     acciones.addNote(parte, 4, 0, 1);
     acciones.setCapo(2);
+    acciones.setAfinacion('dropD');
 
     render(conCuenta(<SongsPanel request={enviado} />));
     await userEvent.click(await screen.findByRole('button', { name: 'Guardar el montaje' }));
 
     const cuerpo = cuerpoDelPost(enviado) as ReturnType<typeof cuerpoDelPost> & {
       capo: number;
+      afinacion: string;
       sections: { lead?: unknown[] }[];
     };
     expect(cuerpo.capo).toBe(2);
+    expect(cuerpo.afinacion).toBe('dropD');
     expect(cuerpo.sections).toHaveLength(1);
     expect(cuerpo.sections[0]?.degrees).toEqual([]);
     expect(cuerpo.sections[0]?.lead).toHaveLength(1);

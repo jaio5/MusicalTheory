@@ -48,6 +48,7 @@ import {
   resizeBlock,
   resizeNote,
   setBars,
+  setAfinacion,
   setCapo,
   setBlockShape,
   setNoteString,
@@ -63,6 +64,8 @@ import {
   type PitchClass,
   type SectionRole,
 } from '@core/music';
+
+import type { TuningId } from '@core/instrument';
 
 import { apuntarHecho } from './hechos-de-componer';
 import { vigilarElModoDelMontaje } from './montaje-en-su-modo';
@@ -143,6 +146,8 @@ export interface ArrangementActions {
   setBlockShape(blockId: string, forma: FormaFijada | null): void;
   /** Pone el capo de la canción en un traste, de 0 (sin capo) a `MAX_CAPO`. */
   setCapo(capo: number): void;
+  /** Dice cómo está afinada la guitarra de la canción (adr/0256). */
+  setAfinacion(afinacion: TuningId): void;
 
   /**
    * Mete de una vez lo que se acaba de grabar: los acordes y el punteo.
@@ -518,6 +523,10 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         // todos los números de la tablatura de golpe, y volver atrás tiene que ser
         // una pulsación.
         cambiar((actual) => setCapo(actual, capo));
+      },
+      setAfinacion(afinacion) {
+        // Con deshacer, como el capo: cambia de golpe todos los números de la tab.
+        cambiar((actual) => setAfinacion(actual, afinacion));
       },
 
       addRecorded(steps, name, notes = []) {

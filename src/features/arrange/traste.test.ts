@@ -1,3 +1,4 @@
+import { TUNINGS } from '@core/instrument';
 import { describe, expect, it } from 'vitest';
 
 import { offsetMasGrave, pitchClassFromName } from '@core/music';
@@ -19,6 +20,15 @@ describe('La altura de un traste', () => {
 
   it('la sexta al aire es la nota más grave que cabe', () => {
     expect(offsetEnElTraste(6, 0, DO, 0)).toBe(offsetMasGrave(DO));
+  });
+
+  it('en otra afinación la cuerda suena desde donde está afinada', () => {
+    const dropD = TUNINGS.dropD.strings;
+    // La sexta en Re: el Mi2 pasa del aire al traste 2, y las demás no se mueven.
+    expect(offsetEnElTraste(6, 2, DO, 0, dropD)).toBe(offsetMasGrave(DO));
+    expect(offsetEnElTraste(2, 1, DO, 0, dropD)).toBe(0);
+    // El Re al aire queda por debajo de lo que el punteo guarda hoy.
+    expect(offsetEnElTraste(6, 0, DO, 0, dropD)).toBeNull();
   });
 
   it('una cuerda que no existe, un traste negativo o a medias no son nota', () => {

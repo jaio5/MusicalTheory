@@ -38,6 +38,7 @@ import {
   type ResolvedChord,
 } from './progressions';
 import { clampBpm } from './tempo';
+import { TUNING_IDS, type TuningId } from '../instrument/tunings';
 
 /**
  * Qué papel hace una parte dentro de la canción.
@@ -254,6 +255,12 @@ export interface Song {
    * antes no lo tienen y no están rotas.
    */
   readonly capo?: number;
+  /**
+   * Cómo está afinada la guitarra de esta canción, si no es la estándar
+   * (adr/0256). Ausente es la estándar, por lo mismo que el capo: las canciones de
+   * antes no lo tienen y no están rotas.
+   */
+  readonly afinacion?: TuningId;
   readonly sections: readonly SongSection[];
   /** Milisegundos desde epoch. Entra por parámetro: aquí no se lee el reloj. */
   readonly updatedAt: number;
@@ -507,6 +514,20 @@ function asLead(value: unknown): LeadTriple[] {
   return salida;
 }
 
+/**
+ * La afinación de algo que llega de fuera. Lo que no es una de las que hay, la
+ * estándar: una afinación inventada no tiene cuerdas con las que escribir la tab.
+ */
+export function leerAfinacion(raw: unknown): TuningId {
+  return TUNING_IDS.find((id) => id === raw) ?? 'standard';
+}
+
+/** La afinación, como campo: ausente si es la estándar, como el capo en cero. */
+function afinacionGuardada(value: unknown): { readonly afinacion?: TuningId } {
+  const afinacion = leerAfinacion(value);
+  return afinacion === 'standard' ? {} : { afinacion };
+}
+
 /** El capo, como campo: ausente si es cero, para que leer y volver a guardar dé lo mismo. */
 function capoGuardado(value: unknown): { readonly capo?: number } {
   const capo = leerCapo(value);
@@ -683,6 +704,7 @@ export function parseSong(raw: unknown, id: string): Song | null {
     mode,
     bpm: asBpm(record['bpm']),
     ...capoGuardado(record['capo']),
+    ...afinacionGuardada(record['afinacion']),
     sections,
     updatedAt: asTimestamp(record['updatedAt']),
   };

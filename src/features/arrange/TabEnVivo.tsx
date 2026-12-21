@@ -5,6 +5,7 @@ import { memo, useMemo } from 'react';
 import { digitarAcordes, tabDelPunteo, type AcordeATocar } from '@core/instrument';
 import { capoDe } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useCuerdas } from '@state/nota-elegida';
 import { useSessionStore } from '@state/session-store';
 
 import { ALTO_DE_LA_TAB, BandaDeTab } from './TabDelPunteo';
@@ -44,6 +45,7 @@ export const TabEnVivo = memo(function TabEnVivo({ papel }: TabEnVivoProps) {
   const historial = useSessionStore((state) => state.noteHistory);
   const desde = useSessionStore((state) => state.captureStartedAt);
   const capo = useArrangementStore((state) => capoDe(state.arrangement));
+  const afinacion = useCuerdas();
 
   const acordes = useMemo(() => {
     if (papel !== 'ritmica') {
@@ -58,13 +60,13 @@ export const TabEnVivo = memo(function TabEnVivo({ papel }: TabEnVivoProps) {
       pulsos: 1,
     }));
     // Uno sin forma con este capo sale con su hueco y su «?», como en la hoja.
-    return digitarAcordes(aTocar, { capo }).acordes.map((acorde, indice) => ({
+    return digitarAcordes(aTocar, { capo, afinacion }).acordes.map((acorde, indice) => ({
       id: String(indice),
       x: MARGEN + indice * PASO + PASO / 2,
       trastes: acorde.trastes,
       dudoso: false,
     }));
-  }, [capo, captured, papel]);
+  }, [afinacion, capo, captured, papel]);
 
   const notas = useMemo(() => {
     if (papel !== 'punteo') {
@@ -78,7 +80,7 @@ export const TabEnVivo = memo(function TabEnVivo({ papel }: TabEnVivoProps) {
         start: indice,
         length: 1,
       })),
-      { capo },
+      { capo, afinacion },
     );
     return tab.notas.map((nota) => ({
       id: nota.id,
@@ -87,7 +89,7 @@ export const TabEnVivo = memo(function TabEnVivo({ papel }: TabEnVivoProps) {
       traste: nota.traste,
       ancho: PASO,
     }));
-  }, [capo, desde, historial, papel]);
+  }, [afinacion, capo, desde, historial, papel]);
 
   return (
     <svg

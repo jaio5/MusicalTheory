@@ -686,6 +686,10 @@ de una lista de números ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-cap
 - **Con capo**, la cuerda al aire suena `k` semitonos más aguda y los trastes se
   cuentan desde el capo, que es como se escriben las tablaturas con capo. El tope
   es el 9 (`MAX_CAPO`). Los acordes tienen su propio «Con capo», más arriba.
+- **Con otra afinación** —la canción guarda la suya, una de las ocho del afinador
+  ([adr/0256](./adr/0256-la-cancion-guarda-su-afinacion.md))— cada cuerda cuenta desde
+  donde está afinada: en Drop D el Mi2 es el traste 2 de la sexta. Lo que suena no
+  cambia, y lo más grave que se escribe sigue siendo el Mi2.
 - **El rango del punteo llega al Mi2**, la sexta al aire; por arriba, el aire de
   la partitura llega al Re6.
 - **La descarga** (`tabEnTexto`) es un `.txt` con título, tonalidad, tempo y capo;

@@ -2,8 +2,15 @@
 
 import { useMemo } from 'react';
 
-import { notasDelPunteo, tabDelPunteo } from '@core/instrument';
-import { capoDe, enSuTono, findNote, type Arrangement, type PitchClass } from '@core/music';
+import { notasDelPunteo, tabDelPunteo, TUNINGS, type GuitarString } from '@core/instrument';
+import {
+  afinacionDe,
+  capoDe,
+  enSuTono,
+  findNote,
+  type Arrangement,
+  type PitchClass,
+} from '@core/music';
 
 import { useArrangementStore } from './arrangement-store';
 import { selectActiveKey, useSessionStore } from './session-store';
@@ -43,7 +50,10 @@ export function posicionDeLaNota(
   const capo = capoDe(arrangement);
   // En el tono de su parte: una que sube se toca más arriba (adr/0253).
   const suya = enSuTono(sitio.part, tonic);
-  const tab = tabDelPunteo(notasDelPunteo(suya.part.notes, suya.tonic), { capo });
+  const tab = tabDelPunteo(notasDelPunteo(suya.part.notes, suya.tonic), {
+    capo,
+    afinacion: cuerdasDe(arrangement),
+  });
   const escrita = tab.notas.find((nota) => nota.id === noteId);
   if (escrita === undefined) {
     return { cabe: false };
@@ -81,4 +91,14 @@ export function usePosicionDeLaNotaElegida(): PosicionDeLaNota | null {
 /** El capo de la canción, para quien lo dibuja: el mástil y la tablatura. */
 export function useCapo(): number {
   return useArrangementStore((state) => capoDe(state.arrangement));
+}
+
+/** Las cuerdas al aire de la guitarra de la canción, de la más grave a la más aguda (adr/0256). */
+export function cuerdasDe(arrangement: Arrangement): readonly GuitarString[] {
+  return TUNINGS[afinacionDe(arrangement)].strings;
+}
+
+/** Las cuerdas de la canción, para quien escribe trastes: la tablatura y las formas. */
+export function useCuerdas(): readonly GuitarString[] {
+  return useArrangementStore((state) => cuerdasDe(state.arrangement));
 }

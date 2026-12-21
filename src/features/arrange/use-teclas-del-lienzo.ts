@@ -13,6 +13,7 @@ import {
   type PitchClass,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { cuerdasDe } from '@state/nota-elegida';
 
 import { offsetMasAgudo } from './techo-del-punteo';
 import { offsetEnElTraste, trasteTecleado, ultimoTraste } from './traste';
@@ -102,9 +103,11 @@ export function useTeclasDelLienzo({
       // (adr/0210). Sin modificadores: `Ctrl` y un número es del navegador.
       if (/^\d$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const capo = capoDe(montaje);
-        const enLaTab = tabDelPunteo(notasDelPunteo(enSuParte.notes, tonic), { capo }).notas.find(
-          (candidata) => candidata.id === note.id,
-        );
+        const afinacion = cuerdasDe(montaje);
+        const enLaTab = tabDelPunteo(notasDelPunteo(enSuParte.notes, tonic), {
+          capo,
+          afinacion,
+        }).notas.find((candidata) => candidata.id === note.id);
         if (enLaTab === undefined) {
           return;
         }
@@ -113,8 +116,8 @@ export function useTeclasDelLienzo({
         const juntas = trasteTecleado(cifra, enLaTab.traste, recienTecleado, ultimoTraste(capo));
         // Si las dos cifras juntas no dan una nota que quepa, vale la última sola.
         const offset =
-          offsetEnElTraste(enLaTab.cuerda, juntas, tonic, capo) ??
-          offsetEnElTraste(enLaTab.cuerda, cifra, tonic, capo);
+          offsetEnElTraste(enLaTab.cuerda, juntas, tonic, capo, afinacion) ??
+          offsetEnElTraste(enLaTab.cuerda, cifra, tonic, capo, afinacion);
         /* v8 ignore next 3 -- una cifra sola, del 0 al 9, siempre cae en el mastil: el capo llega al 9 y deja trece trastes */
         if (offset === null) {
           return;

@@ -82,12 +82,14 @@ describe('las canciones', () => {
     const conTablatura: Song = {
       ...CANCION,
       capo: 2,
+      afinacion: 'dropD',
       sections: [...CANCION.sections, { name: 'Riff', degrees: [], lead: [[-20, 0, 1, 6]] }],
     };
     expect((await songs.createSong(userId, conTablatura)).kind).toBe('ok');
 
     const [leida] = (await songs.listSongs(userId)) ?? [];
     expect(leida?.capo).toBe(2);
+    expect(leida?.afinacion).toBe('dropD');
     expect(leida?.sections[1]).toEqual({ name: 'Riff', degrees: [], lead: [[-20, 0, 1, 6]] });
   });
 
