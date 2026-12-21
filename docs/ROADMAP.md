@@ -409,7 +409,13 @@ Lo que queda, en el orden en que se hace:
   estado **no se ha vuelto a medir** después de este cambio. Desde el
   [adr/0190](./adr/0190-componer-se-entra-tocando-y-la-tonalidad-se-deduce.md) se
   entra por Tocando con la rueda plegada, así que ya no hay rueda abierta que
-  saltar, pero el salto de quien la tenía guardada abierta no se ha medido. Si sigue ahí, lo que lo resolvería es pintar el marco y esperar al estado,
+  saltar, pero el salto de quien la tenía guardada abierta no se ha medido. **Medido el 21 de diciembre de 2026** contra la compilación de
+  producción, en Chromium a 390×844 con la CPU frenada ×4 y en la primera visita:
+  `/componer`, `/afinar`, la portada, una unidad, el repaso, `/tocar`, `/planes`,
+  `/profesor`, `/registro` y `/cuenta` no se mueven al cargar (CLS 0), y la práctica
+  del día se queda en 0,07. `/aprender` saltaba 0,25 —el cartel del curso abierto
+  llegaba tras montar— y ya no: 0,001. Sin medir quien vuelve con el avance en otro
+  curso, ni un teléfono de verdad. Si sigue ahí, lo que lo resolvería es pintar el marco y esperar al estado,
   y eso es una decisión con alternativas: va con su ADR.
 
 ## 5. Que aprender y componer sean lo mismo
