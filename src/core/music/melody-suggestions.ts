@@ -59,6 +59,8 @@ export interface NextNotesOptions {
   /** La última nota escrita, para preferir lo que está al lado. */
   readonly from: number | null;
   readonly limit?: number;
+  /** El MIDI de la cuerda más grave al aire, si la canción no va en la estándar (adr/0257). */
+  readonly grave?: number;
 }
 
 /**
@@ -87,7 +89,12 @@ const SIN_REFERENCIA = 0;
  * saltos de octava según de dónde saliera el número, y una melodía escrita así
  * no se puede cantar.
  */
-export function nearestOffset(pitchClass: PitchClass, tonic: PitchClass, from: number): number {
+export function nearestOffset(
+  pitchClass: PitchClass,
+  tonic: PitchClass,
+  from: number,
+  grave?: number,
+): number {
   const base: number = normalizePitchClass(pitchClass - tonic);
   let mejor = base;
   let distancia = Infinity;
@@ -95,11 +102,11 @@ export function nearestOffset(pitchClass: PitchClass, tonic: PitchClass, from: n
   // Se prueban las octavas que caben en el rango escribible y se elige la que
   // menos se aleja. Empatadas, gana la de arriba: subir se canta mejor.
   //
-  // El rango es el de esta tonalidad, del Mi2 hacia arriba, y no el que se puede
+  // El rango es el de esta tonalidad, de la sexta al aire hacia arriba, y no el que se puede
   // guardar: en Do se puede guardar un La1, pero proponerlo sería proponer una
   // nota que la guitarra no tiene.
   for (let offset = base - 36; offset <= base + MAX_OFFSET; offset += 12) {
-    if (!cabeEnElPunteo(offset, tonic)) {
+    if (!cabeEnElPunteo(offset, tonic, grave)) {
       continue;
     }
     const suya = Math.abs(offset - from);
@@ -135,7 +142,7 @@ function porQue(role: NoteRole, distancia: number, chord: DegreeSymbol | null): 
  * empieza cualquiera.
  */
 export function nextNotes(options: NextNotesOptions): NoteSuggestion[] {
-  const { tonic, mode, scaleId, chord, from, limit = 7 } = options;
+  const { tonic, mode, scaleId, chord, from, limit = 7, grave } = options;
   const desde = from ?? SIN_REFERENCIA;
   const accidental: Accidental = accidentalForScale(tonic, scaleId);
 
@@ -146,7 +153,7 @@ export function nextNotes(options: NextNotesOptions): NoteSuggestion[] {
 
   for (let pitch = 0; pitch < 12; pitch += 1) {
     const pitchClass = normalizePitchClass(pitch);
-    const offset = nearestOffset(pitchClass, tonic, desde);
+    const offset = nearestOffset(pitchClass, tonic, desde, grave);
 
     // La que ya está sonando no es una sugerencia: repetir una nota es una
     // decisión, no una propuesta, y ocuparía el primer sitio de la lista.

@@ -24,6 +24,23 @@ describe('nearestOffset', () => {
     expect(nearestOffset(pitchClassFromName('B'), C, 0)).toBe(-1);
   });
 
+  it('no baja de la sexta al aire, que con otra afinación es más grave', () => {
+    const re = pitchClassFromName('D');
+    // Desde el Mi2 (−20 en Do), el Re de al lado es el Re2: en la estándar no
+    // existe y se ofrece el de arriba; con la sexta en Re, sí.
+    expect(nearestOffset(re, C, -20)).toBe(-10);
+    expect(nearestOffset(re, C, -20, 38)).toBe(-22);
+    const notas = nextNotes({
+      tonic: C,
+      mode: 'major',
+      scaleId: 'major',
+      chord: null,
+      from: -20,
+      grave: 38,
+    });
+    expect(notas.some((nota) => nota.offset === -22)).toBe(true);
+  });
+
   it('no se sale de lo que se puede escribir', () => {
     const arriba = nearestOffset(C, C, 90);
     expect(arriba).toBeLessThanOrEqual(24);
