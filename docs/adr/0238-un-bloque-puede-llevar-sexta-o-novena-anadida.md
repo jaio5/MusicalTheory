@@ -96,10 +96,10 @@ cumplía nunca: la tónica nueva hereda la especie de la tuya, que era ninguna.
 - A la IA, con la canción entera, un bloque así viaja como `I(sexta)`,
   `ii(sextaMenor)` o `IV(add9)`.
 - El validador de la prosa del modelo (`ACORDE_ESCRITO`, en
-  `features/salidas/contract.ts`) lee `C6`, `Cm6` y `Cadd9` como acordes: si el
-  modelo nombra uno que no suena, la frase se descarta, y vale donde suena su
-  tríada, como la séptima. No lee `m7b5`, `dim7` ni `mMaj7`: esos pasan sin
-  mirar.
+  `features/salidas/contract.ts`) lee `C6`, `Cm6` y `Cadd9` como acordes, y
+  también `Bm7b5` y `Bdim7`: si el modelo nombra uno que no suena, la frase se
+  descarta, y vale donde suena su tríada, como la séptima. No lee `mMaj7`: ese
+  pasa sin mirar.
 - Leer una grabación no cambia: ni el modelo ni las plantillas del diferido
   buscan la sexta (`ESPECIES_DEL_DIFERIDO`, adr/0156).
 - No está escuchado: que las formas suenen bien y que la bossa con sexta guste

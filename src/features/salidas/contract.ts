@@ -635,16 +635,19 @@ function aGrados(texto: string, propuesta: SalidaPropuesta, request: SalidasRequ
 }
 
 /**
- * Un acorde escrito: `C`, `F#m`, `Bb`, `Bdim`, `G7`, `D6`, `Am6`, `Cadd9`. Solo en
- * mayúscula. La sexta y la novena añadida entraron con las especies que un bloque
+ * Un acorde escrito: `C`, `F#m`, `Bb`, `Bdim`, `G7`, `D6`, `Am6`, `Cadd9`, `Bm7b5`,
+ * `Bdim7`. Solo en mayúscula. La sexta y la novena añadida entraron con las especies que un bloque
  * guarda (adr/0238): sin ellas un `D6` no casaba con nada y se quedaba sin mirar.
  */
 const ACORDE_ESCRITO =
-  /(?<![\p{L}#\d/])([A-G](?:#|b)?(?:maj7|m7|m6|m|dim|aug|sus2|sus4|add9|7|6|5)?)(?![\p{L}#\d])/gu;
+  /(?<![\p{L}#\d/])([A-G](?:#|b)?(?:maj7|m7b5|m7|m6|m|dim7|dim|aug|sus2|sus4|add9|7|6|5)?)(?![\p{L}#\d])/gu;
 
-/** El cifrado sin su séptima, su sexta o su novena añadida: la tríada que lo lleva. */
+/**
+ * El cifrado sin su séptima, su sexta o su novena añadida: la tríada que lo lleva.
+ * La del semidisminuido es la disminuida: un `Bm7b5` vale donde suena un `Bdim`.
+ */
 function sinLoAnadido(simbolo: string): string {
-  return simbolo.replace(/(?:7|6|add9)$/u, '');
+  return simbolo.replace(/m7b5$/u, 'dim').replace(/(?:7|6|add9)$/u, '');
 }
 
 /** Un grado escrito: `IV`, `bVII`, `vii°`, `V/vi`. */
