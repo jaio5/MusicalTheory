@@ -12,6 +12,7 @@ import {
   isDoubtful,
   opcionesParaCorregir,
   propuestasDeTeoria,
+  tonicaDe,
   type PropuestaDeTeoria as Propuesta,
   type Block,
   type DegreeSymbol,
@@ -365,6 +366,12 @@ function Lienzo({
     lo lee del cabezal.
   */
   const parteElegida = bloqueElegido?.part.id ?? null;
+  /**
+   * El tono en el que se escriben y se proponen los acordes del panel: el de la
+   * parte que los va a recibir, que puede subir sobre el de la canción (adr/0253).
+   */
+  const laQueRecibe = bloqueElegido?.part ?? parteDestino;
+  const tonoDelPanel = laQueRecibe === null ? tonic : tonicaDe(tonic, laQueRecibe);
   const parteDeLaNota =
     selectedNoteId === null ? null : (findNote(arrangement, selectedNoteId)?.part.id ?? null);
   const arrastrado = drag === null ? null : findBlock(arrangement, drag.blockId);
@@ -491,6 +498,7 @@ function Lienzo({
                 onPlay={tocarParte}
                 onRename={acciones.renamePart}
                 onSetRole={acciones.setPartRole}
+                onSetSube={acciones.setPartSube}
                 onRemove={acciones.removePart}
                 onSetBars={ponerCompases}
                 onBlockPointerDown={cogerBloque}
@@ -615,7 +623,7 @@ function Lienzo({
             }
             cuantos={cola.length}
             donde={sitioEnDuda === null ? '' : dondeEsta(sitioEnDuda, beatsPerBar)}
-            tonic={tonic}
+            tonic={sitioEnDuda === null ? tonic : tonicaDe(tonic, sitioEnDuda.part)}
             mode={mode}
             onCorregir={acciones.fixBlock}
             onConfirmar={acciones.confirmBlock}
@@ -632,10 +640,10 @@ function Lienzo({
 
           {/* Escribir va antes que elegir: quien sabe cómo se llama el acorde no
               tiene por qué buscarlo en una lista. */}
-          <ChordEntry tonic={tonic} mode={mode} onPick={ponerAcorde} />
+          <ChordEntry tonic={tonoDelPanel} mode={mode} onPick={ponerAcorde} />
 
           <Sugerencias
-            tonic={tonic}
+            tonic={tonoDelPanel}
             mode={mode}
             parteDestino={parteDestino}
             enBlanco={arrangement.parts.length === 0}
@@ -682,7 +690,7 @@ function Lienzo({
       {arrastrado !== null && (
         <FantasmaDeBloque
           nodo={fantasma}
-          symbol={blockChord(tonic, mode, arrastrado.block).symbol}
+          symbol={blockChord(tonicaDe(tonic, arrastrado.part), mode, arrastrado.block).symbol}
           beats={arrastrado.block.beats}
           porPulso={porPulso}
         />

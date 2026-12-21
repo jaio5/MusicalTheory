@@ -44,6 +44,7 @@ import {
   writtenBlock,
   renamePart,
   setPartRole,
+  setSube,
   resizeBlock,
   resizeNote,
   setBars,
@@ -96,6 +97,8 @@ export interface ArrangementActions {
   renamePart(partId: string, name: string): void;
   /** Dice qué papel hace la parte. Ajusta el nombre si lo puso la aplicación. */
   setPartRole(partId: string, role: SectionRole): void;
+  /** Cuánto sube la parte sobre el tono de la canción: 0, 1 o 2 semitonos (adr/0252). */
+  setPartSube(partId: string, sube: number): void;
   movePart(partId: string, to: number): void;
   /** Alarga o acorta una parte, en compases. Nunca por debajo de lo que hay. */
   setBars(partId: string, bars: number, beatsPerBar: number): void;
@@ -445,6 +448,9 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         // decisión que convierte cuatro compases en una parte de una canción, y
         // es el dato con el que la IA sabe qué le estás pidiendo.
         apuntarHecho('parte');
+      },
+      setPartSube(partId, sube) {
+        cambiar((actual) => setSube(actual, partId, sube));
       },
       movePart(partId, to) {
         cambiar((actual) => movePart(actual, partId, to));

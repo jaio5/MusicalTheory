@@ -2,7 +2,14 @@
 
 import { memo } from 'react';
 
-import { blockChord, degreesFor, guionDeEnsayo, largoDelEnsayo, writtenBlock } from '@core/music';
+import {
+  blockChord,
+  degreesFor,
+  guionDeEnsayo,
+  largoDelEnsayo,
+  tonicaDe,
+  writtenBlock,
+} from '@core/music';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useBancoStore } from '@state/banco';
@@ -114,7 +121,7 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
     if (paso === undefined) {
       return '';
     }
-    return blockChord(activeKey.tonic, activeKey.mode, {
+    return blockChord(tonicaDe(activeKey.tonic, paso), activeKey.mode, {
       ...writtenBlock(paso.blockId, paso.degree, paso.beats, paso.especie),
     }).symbol;
   };
@@ -211,7 +218,7 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
                   <dt className="rotulo">El que se atragantó</dt>
                   <dd className="text-text font-mono text-lg">
                     {
-                      blockChord(activeKey.tonic, activeKey.mode, {
+                      blockChord(tonicaDe(activeKey.tonic, resultado.peor), activeKey.mode, {
                         ...writtenBlock('peor', resultado.peor.degree, 4, resultado.peor.especie),
                       }).symbol
                     }
@@ -284,7 +291,7 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
                     aprender a leerlo. */}
                     <span className="font-display text-text text-2xl leading-none">
                       {
-                        blockChord(activeKey.tonic, activeKey.mode, {
+                        blockChord(tonicaDe(activeKey.tonic, sitio), activeKey.mode, {
                           ...writtenBlock(sitio.blockId, sitio.degree, sitio.beats, sitio.especie),
                         }).symbol
                       }

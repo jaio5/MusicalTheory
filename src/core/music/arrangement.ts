@@ -328,6 +328,55 @@ export function tonicaDe(tonic: PitchClass, part: Pick<Part, 'sube'>): PitchClas
   return normalizePitchClass(tonic + subeDe(part));
 }
 
+/**
+ * Cómo se dice lo que sube una parte, para la hoja y para lo que se exporta:
+ * «medio tono arriba», «un tono arriba», o nulo si no sube.
+ */
+export function textoDeLaSubida(sube: number): string | null {
+  if (sube === 1) {
+    return 'medio tono arriba';
+  }
+  return sube === 2 ? 'un tono arriba' : null;
+}
+
+/** Una parte tal como se lee en su propio tono (`enSuTono`). */
+export interface ParteEnSuTono {
+  /** La parte, con las alturas del punteo contadas desde `tonic`. */
+  readonly part: Part;
+  /** La tónica de la parte: la de la canción más lo que sube. */
+  readonly tonic: PitchClass;
+  /**
+   * Lo que se le sumó a cada altura guardada: 0, o 12 si la tónica dio la vuelta.
+   * Quien escribe una altura leída aquí se lo resta antes de guardarla.
+   */
+  readonly octava: number;
+}
+
+/**
+ * Una parte para leerla —pentagrama, tablatura, exportar— en su propio tono
+ * (adr/0253).
+ *
+ * Todo lo que escribe una nota cuenta sus semitonos desde una tónica dentro de
+ * una octava fija (`midiOf`). Una parte que sube desde Si se lee en Do sostenido,
+ * que en esa cuenta cae una séptima **abajo**; para que se lea donde suena, sus
+ * alturas van con una octava de más. Así quien pinta no sabe nada de subidas:
+ * recibe una parte y su tónica, como siempre.
+ *
+ * Sin subida devuelve la misma parte, y con ella también mientras la tónica no dé
+ * la vuelta: quien la recuerda con `memo` no repinta de más.
+ */
+export function enSuTono(part: Part, tonic: PitchClass): ParteEnSuTono {
+  const octava = tonic + subeDe(part) >= 12 ? 12 : 0;
+  return {
+    part:
+      octava === 0
+        ? part
+        : { ...part, notes: part.notes.map((note) => ({ ...note, offset: note.offset + octava })) },
+    tonic: tonicaDe(tonic, part),
+    octava,
+  };
+}
+
 export interface Arrangement {
   readonly parts: readonly Part[];
   /**

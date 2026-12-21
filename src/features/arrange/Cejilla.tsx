@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 
 import { alteracionBajoElCapo, cifradoDesdeElCapo } from '@core/instrument';
-import { MAX_CAPO, blockChord } from '@core/music';
+import { MAX_CAPO, blockChord, tonicaDe } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useCapo } from '@state/nota-elegida';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
@@ -40,7 +40,7 @@ export function Cejilla() {
     const vistos = new Set<string>();
     for (const parte of arrangement.parts) {
       for (const bloque of parte.blocks) {
-        vistos.add(blockChord(tonalidad.tonic, tonalidad.mode, bloque).symbol);
+        vistos.add(blockChord(tonicaDe(tonalidad.tonic, parte), tonalidad.mode, bloque).symbol);
       }
     }
     const alteracion = alteracionBajoElCapo(tonalidad.tonic, tonalidad.mode, capo);

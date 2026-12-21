@@ -4,7 +4,13 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { findNote, pitchClassFromName, type LeadNote, type PitchClass } from '@core/music';
+import {
+  findNote,
+  pitchClassFromName,
+  writtenBlock,
+  type LeadNote,
+  type PitchClass,
+} from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { elegirNumeracion } from '@state/numeracion';
 
@@ -328,5 +334,56 @@ describe('Cómo se coge el acorde elegido', () => {
 
     conAcordes([{ id: 'a', degree: 'I' }], { punteo: true });
     expect(screen.queryByRole('group', { name: 'Cómo se coge C' })).toBeNull();
+  });
+});
+
+/** Lo elegido se lee en el tono de su parte, que puede subir (adr/0253). */
+describe('Lo elegido en una parte que sube de tono', () => {
+  const SI = pitchClassFromName('B');
+
+  function enUnaParteSubida(selectedNoteId: string | null) {
+    const { actions } = useArrangementStore.getState();
+    actions.replace({
+      parts: [
+        {
+          id: 'p',
+          name: 'Estribillo',
+          bars: 4,
+          sube: 2,
+          blocks: [writtenBlock('b', 'I', 4)],
+          notes: [{ id: 'n', offset: 0, start: 0, length: 1 }],
+        },
+      ],
+    });
+    if (selectedNoteId === null) {
+      act(() => useArrangementStore.getState().actions.elegirBloque('b'));
+    }
+    return render(
+      <LoElegido
+        tonic={SI}
+        mode="major"
+        beatsPerBar={4}
+        selectedNoteId={selectedNoteId}
+        conTab
+        onSoltar={vi.fn()}
+        onLlevado={vi.fn()}
+      />,
+    );
+  }
+
+  it('la nota se nombra donde suena, y el traste se escribe sin la octava de más', () => {
+    enUnaParteSubida('n');
+    // Un tono sobre el Si: el Re bemol de la octava de arriba, no el de abajo.
+    const mandos = screen.getByRole('group', { name: 'Traste de Db4' });
+    expect(mandos).toHaveTextContent('Cuerda 1, traste 9');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Un traste más' }));
+
+    expect(notaGuardada()).toMatchObject({ offset: 1, cuerda: 1 });
+  });
+
+  it('el acorde se nombra en el tono de su parte', () => {
+    enUnaParteSubida(null);
+    expect(screen.getByRole('region', { name: 'Lo elegido' })).toHaveTextContent('Db');
   });
 });

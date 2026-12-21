@@ -11,9 +11,12 @@ import {
   EMPTY_ARRANGEMENT,
   MAX_BARS,
   MAX_PART_BLOCKS,
+  midiOf,
   pitchClassFromName,
   writtenBlock,
   type CapturedChord,
+  type Part,
+  type PitchClass,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useBancoStore } from '@state/banco';
@@ -3066,5 +3069,116 @@ describe('La teoría propone', () => {
 
     const tarjeta = screen.getByRole('region', { name: 'Lo que propone la teoría' });
     expect(tarjeta).toHaveTextContent('El acorde Bb en Estrofa, compás 2: ¿G?');
+  });
+});
+
+/**
+ * El tono de una parte (adr/0252, adr/0253): se sube desde su fila, y de ahí para
+ * abajo la parte se lee en su tono. Lo delicado es la vuelta de Si a Do
+ * sostenido, donde lo leído lleva una octava que lo guardado no lleva: cada gesto
+ * se compara con el mismo gesto en una canción que ya está en ese tono.
+ */
+describe('el tono de una parte', () => {
+  const B = pitchClassFromName('B');
+  const DO_SOSTENIDO = pitchClassFromName('C#');
+
+  it('se sube desde su fila, y sus acordes se leen en el tono nuevo', async () => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+    await userEvent.click(propuestas()[0]!);
+    expect(acordesDe('Estrofa')).toEqual(['C']);
+
+    const tono = screen.getByRole('combobox', { name: 'Tono de Estrofa' });
+    expect(
+      within(tono)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['C mayor', 'Db mayor (+½ tono)', 'D mayor (+1 tono)']);
+    await userEvent.selectOptions(tono, '2');
+
+    expect(useArrangementStore.getState().arrangement.parts[0]?.sube).toBe(2);
+    expect(acordesDe('Estrofa')).toEqual(['D']);
+    // Y lo que se propone después va en ese tono: tras el Re, su cuarto grado.
+    expect(propuestas()[0]).toHaveTextContent(/^GIV/);
+
+    await userEvent.selectOptions(tono, '0');
+    expect(acordesDe('Estrofa')).toEqual(['C']);
+  });
+
+  /** Lo que queda guardado tras un gesto, en una canción con una sola parte. */
+  async function trasElGesto(
+    tonic: PitchClass,
+    parte: Partial<Part>,
+    gesto: () => Promise<void> | void,
+  ) {
+    useSessionStore.getState().actions.pinKey({ tonic, mode: 'major' });
+    useArrangementStore.getState().actions.replace({
+      parts: [
+        {
+          id: 'p',
+          name: 'Estrofa',
+          bars: 2,
+          blocks: [writtenBlock('b', 'I', 8)],
+          notes: [],
+          ...parte,
+        },
+      ],
+    });
+    const { unmount } = render(<ArrangeCanvas />);
+    await enBloques();
+    await gesto();
+    const notas = useArrangementStore.getState().arrangement.parts[0]!.notes;
+    unmount();
+    return notas.map((nota) => ({ start: nota.start, suena: midiOf(nota, tonic) }));
+  }
+
+  /** Lo mismo en Si con la parte un tono arriba que en Do sostenido sin subir. */
+  async function igualQueEnSuTono(
+    notas: (octava: number) => Part['notes'],
+    gesto: () => Promise<void> | void,
+  ) {
+    const subida = await trasElGesto(B, { sube: 2, notes: notas(0) }, gesto);
+    const enSuTono = await trasElGesto(DO_SOSTENIDO, { notes: notas(12) }, gesto);
+    expect(subida.length).toBeGreaterThan(0);
+    // Lo guardado en Si suena dos semitonos más arriba de lo que dice su altura.
+    expect(subida.map((nota) => ({ ...nota, suena: nota.suena + 2 }))).toEqual(enSuTono);
+  }
+
+  it('la nota que se propone se escribe donde suena', async () => {
+    await igualQueEnSuTono(
+      () => [],
+      async () => {
+        const notas = within(screen.getByRole('region', { name: 'Qué nota puede seguir' }));
+        await userEvent.click(notas.getAllByRole('button')[0]!);
+      },
+    );
+  });
+
+  it('la que se escribe en la rejilla, también', async () => {
+    await igualQueEnSuTono(
+      () => [],
+      () => {
+        fireEvent.click(screen.getAllByRole('button', { name: 'Escribir Db en Estrofa' })[0]!, {
+          detail: 1,
+          clientX: 10,
+          clientY: 5,
+        });
+      },
+    );
+  });
+
+  it('y la que se arrastra se queda en su altura', async () => {
+    await igualQueEnSuTono(
+      (octava) => [{ id: 'n', offset: octava, start: 0, length: 2 }],
+      () => {
+        const nota = screen.getByRole('button', { name: /^Db, 2 pulsos/ });
+        nota.getBoundingClientRect = () => ({ left: 0, right: 80, top: 0, bottom: 18 }) as DOMRect;
+        fireEvent.pointerDown(nota, { button: 0, clientX: 20, clientY: 5 });
+        window.dispatchEvent(
+          new PointerEvent('pointermove', { clientX: 120, clientY: 5, cancelable: true }),
+        );
+        window.dispatchEvent(new PointerEvent('pointerup', {}));
+      },
+    );
   });
 });

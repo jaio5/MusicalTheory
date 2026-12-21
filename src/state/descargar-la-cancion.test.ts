@@ -214,6 +214,35 @@ describe('descargar la tablatura en texto', () => {
     expect(texto.endsWith('\n')).toBe(true);
   });
 
+  it('una parte que sube lo dice junto a su nombre, y sus trastes son los de arriba', () => {
+    const base = textoDeLaTab({ parts: [conPunteo('a', 'Estribillo')] }, CABECERA, 4)!;
+    const subida = textoDeLaTab(
+      { parts: [conPunteo('a', 'Estribillo', { sube: 2, repeats: 2 })] },
+      CABECERA,
+      4,
+    )!;
+
+    expect(subida).toContain('Estribillo (x2) (un tono arriba)');
+    // El Mi y el Sol de Do mayor son, un tono arriba, un Fa sostenido y un La.
+    expect(subida.replace('Estribillo (x2) (un tono arriba)', 'Estribillo')).not.toBe(base);
+    const subidaAMano = textoDeLaTab(
+      {
+        parts: [
+          {
+            ...conPunteo('a', 'Estribillo'),
+            notes: [
+              { id: 'a-1', offset: 6, start: 0, length: 1 },
+              { id: 'a-2', offset: 9, start: 1, length: 1 },
+            ],
+          },
+        ],
+      },
+      CABECERA,
+      4,
+    )!;
+    expect(subida.replace('Estribillo (x2) (un tono arriba)', 'Estribillo')).toBe(subidaAMano);
+  });
+
   it('con capo lo dice, y lo que no cabe en la guitarra se avisa, con capo o sin él', () => {
     const una = textoDeLaTab(
       {

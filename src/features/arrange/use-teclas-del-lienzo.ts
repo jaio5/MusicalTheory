@@ -3,7 +3,15 @@
 import { useCallback, useRef, type KeyboardEvent } from 'react';
 
 import { notasDelPunteo, tabDelPunteo } from '@core/instrument';
-import { GRID, capoDe, findBlock, findNote, offsetMasGrave, type PitchClass } from '@core/music';
+import {
+  GRID,
+  capoDe,
+  enSuTono,
+  findBlock,
+  findNote,
+  offsetMasGrave,
+  type PitchClass,
+} from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 
 import { offsetMasAgudo } from './techo-del-punteo';
@@ -45,13 +53,16 @@ export function alterada(offset: number, tecla: '+' | '-', tonic: PitchClass): n
  * ([adr/0059](../../../docs/adr/0059-memo-a-mano-y-no-el-compilador.md)).
  */
 export function useTeclasDelLienzo({
-  tonic,
+  tonic: deLaCancion,
   selectedNoteId,
   elegirBloque,
   elegirNota,
   apuntarFoco,
 }: {
-  /** La tónica, que es la que dice dónde caen el Mi2 y el Re6 en semitonos. */
+  /**
+   * La tónica de la canción. Con la de la parte de la nota —que puede subir
+   * (adr/0253)— se sabe dónde caen el Mi2 y el Re6 en semitonos.
+   */
   readonly tonic: PitchClass;
   readonly selectedNoteId: string | null;
   readonly elegirBloque: (id: string | null) => void;
@@ -81,6 +92,9 @@ export function useTeclasDelLienzo({
         return;
       }
       const { note } = sitio;
+      // La parte en su tono; lo que se escribe se guarda sin la octava que eso
+      // le ponga (adr/0253).
+      const { part: enSuParte, tonic, octava } = enSuTono(sitio.part, deLaCancion);
       const recienTecleado = cifraEn.current === note.id;
       cifraEn.current = null;
 
@@ -88,7 +102,7 @@ export function useTeclasDelLienzo({
       // (adr/0210). Sin modificadores: `Ctrl` y un número es del navegador.
       if (/^\d$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const capo = capoDe(montaje);
-        const enLaTab = tabDelPunteo(notasDelPunteo(sitio.part.notes, tonic), { capo }).notas.find(
+        const enLaTab = tabDelPunteo(notasDelPunteo(enSuParte.notes, tonic), { capo }).notas.find(
           (candidata) => candidata.id === note.id,
         );
         if (enLaTab === undefined) {
@@ -108,7 +122,7 @@ export function useTeclasDelLienzo({
         cifraEn.current = note.id;
         apuntarFoco({ que: 'nota', id: note.id });
         acciones.beginGesture();
-        acciones.moveNote(selectedNoteId, note.start, offset);
+        acciones.moveNote(selectedNoteId, note.start, offset - octava);
         acciones.setNoteString(selectedNoteId, enLaTab.cuerda);
         acciones.endGesture();
         return;
@@ -128,7 +142,11 @@ export function useTeclasDelLienzo({
         elegirNota(null);
       } else if (event.key === '+' || event.key === '-') {
         event.preventDefault();
-        acciones.moveNote(selectedNoteId, note.start, alterada(note.offset, event.key, tonic));
+        acciones.moveNote(
+          selectedNoteId,
+          note.start,
+          alterada(note.offset + octava, event.key, tonic) - octava,
+        );
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         const paso = event.key === 'ArrowLeft' ? -GRID : GRID;
@@ -140,7 +158,7 @@ export function useTeclasDelLienzo({
         }
       }
     },
-    [acciones, apuntarFoco, elegirNota, selectedNoteId, tonic],
+    [acciones, apuntarFoco, elegirNota, selectedNoteId, deLaCancion],
   );
 
   /**

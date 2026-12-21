@@ -1,5 +1,6 @@
 import { blocksInOrder, findBlock, repeatsOf, type Arrangement } from './arrangement';
 import type { EspecieDeBloque } from './chords';
+import type { Subida } from './song';
 import type { PitchClass } from './notes';
 import type { DegreeSymbol, ResolvedChord } from './progressions';
 
@@ -41,6 +42,11 @@ export interface PasoDeEnsayo {
    * como fallo ([adr/0035](../../../docs/adr/0035-un-bloque-sabe-que-no-lleva-tercera.md)).
    */
   readonly especie?: EspecieDeBloque;
+  /**
+   * Lo que sube su parte, si sube: el acorde que hay que tocar se lee con
+   * `tonicaDe(tonic, paso)` (adr/0253).
+   */
+  readonly sube?: Subida;
   /** En qué compás entra, contando desde uno. Es lo que se dice en pantalla. */
   readonly bar: number;
   readonly beats: number;
@@ -70,6 +76,7 @@ export interface ResultadoDelEnsayo {
     readonly blockId: string;
     readonly degree: DegreeSymbol;
     readonly especie?: EspecieDeBloque;
+    readonly sube?: Subida;
     readonly bar: number;
     readonly veces: number;
     readonly fallos: number;
@@ -101,6 +108,7 @@ export function guionDeEnsayo(
       blockId: sitio.blockId,
       degree: encontrado.block.degree,
       ...(encontrado.block.especie === undefined ? {} : { especie: encontrado.block.especie }),
+      ...(encontrado.part.sube === undefined ? {} : { sube: encontrado.part.sube }),
       bar: Math.floor(pulsos / porCompas) + 1,
       beats: encontrado.block.beats,
     };
@@ -175,6 +183,7 @@ export function puntuar(
         // Con su especie: el que se atragantó se dice con el cifrado que se
         // estaba tocando, no con el de su tríada.
         ...(paso.especie === undefined ? {} : { especie: paso.especie }),
+        ...(paso.sube === undefined ? {} : { sube: paso.sube }),
         bar: paso.bar,
         veces,
         fallos,

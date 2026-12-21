@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findNote, pitchClassFromName } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { posicionDeLaNota } from '@state/nota-elegida';
 
 import { useTeclasDelLienzo } from './use-teclas-del-lienzo';
 
@@ -123,5 +124,60 @@ describe('Teclear el traste de la nota elegida', () => {
 
     expect(teclear('3')).not.toHaveBeenCalled();
     expect(nota()?.offset).toBe(-24);
+  });
+});
+
+/**
+ * En una parte que sube desde Si, lo que se lee lleva una octava que lo guardado
+ * no lleva (adr/0253): las teclas escriben donde suena.
+ */
+describe('Las teclas en una parte que sube de tono', () => {
+  const SI = pitchClassFromName('B');
+
+  function enUnaParteSubida() {
+    const { actions } = useArrangementStore.getState();
+    actions.replace({
+      parts: [
+        {
+          id: 'p',
+          name: 'Estribillo',
+          bars: 4,
+          blocks: [],
+          sube: 2,
+          notes: [{ id: 'n', offset: 0, start: 0, length: 1 }],
+        },
+      ],
+    });
+    const { result } = renderHook(() =>
+      useTeclasDelLienzo({
+        tonic: SI,
+        selectedNoteId: 'n',
+        elegirBloque: vi.fn(),
+        elegirNota: vi.fn(),
+        apuntarFoco: vi.fn(),
+      }),
+    );
+    return (key: string) =>
+      result.current.teclaEnPunteo({ key, preventDefault: vi.fn() } as unknown as KeyboardEvent);
+  }
+
+  const donde = () => posicionDeLaNota(useArrangementStore.getState().arrangement, 'n', SI);
+
+  it('la cifra la lleva a ese traste de la cuerda donde suena', () => {
+    const teclear = enUnaParteSubida();
+    // El Do sostenido de arriba: en la primera, traste 9.
+    expect(donde()).toMatchObject({ cabe: true, cuerda: 1, traste: 9 });
+
+    teclear('5');
+
+    expect(donde()).toMatchObject({ cabe: true, cuerda: 1, traste: 5 });
+    // Cuatro trastes menos: lo guardado baja cuatro semitonos, no dieciséis.
+    expect(nota()?.offset).toBe(-4);
+  });
+
+  it('el más la sube medio tono', () => {
+    const teclear = enUnaParteSubida();
+    teclear('+');
+    expect(nota()?.offset).toBe(1);
   });
 });

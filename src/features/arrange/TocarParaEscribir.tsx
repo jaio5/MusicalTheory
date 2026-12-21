@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } 
 import {
   blockChord,
   degreesFor,
+  tonicaDe,
   elPapelQueEs,
   escribeAcordes,
   especiesDeLaToma,
@@ -748,7 +749,7 @@ export function TocarParaEscribir({
             className="flex max-w-3xl flex-wrap justify-center gap-1.5"
           >
             {loQueYaHay.map((sitio, indice) => {
-              const simbolo = blockChord(activeKey!.tonic, activeKey!.mode, {
+              const simbolo = blockChord(tonicaDe(activeKey!.tonic, sitio), activeKey!.mode, {
                 ...writtenBlock(sitio.blockId, sitio.degree, sitio.beats, sitio.especie),
               }).symbol;
               const dudoso = dudaDe(sitio.blockId);

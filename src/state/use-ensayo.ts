@@ -11,6 +11,7 @@ import {
   guionDeEnsayo,
   puntuar,
   suenaComo,
+  tonicaDe,
   writtenBlock,
   type Acierto,
   type Arrangement,
@@ -189,7 +190,7 @@ export function useEnsayo(
       // un `Fmaj7`— suena distinto de su tríada, y comparándolo contra ella un
       // riff bien tocado contaría como fallo
       // ([adr/0035](../../docs/adr/0035-un-bloque-sabe-que-no-lleva-tercera.md)).
-      const esperado = blockChord(tonic, mode, {
+      const esperado = blockChord(tonicaDe(tonic, actual), mode, {
         ...writtenBlock(actual.blockId, actual.degree, actual.beats, actual.especie),
       });
       if (suenaComo(esperado, oido)) {

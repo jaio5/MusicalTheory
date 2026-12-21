@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import {
   SCALES,
   chordAt,
+  enSuTono,
   findNote,
   melodyEnd,
   nextNotes,
@@ -41,7 +42,7 @@ export interface NotaSiguienteProps {
  * segura— y el de cada una al pasar por encima.
  */
 export function NotaSiguiente({
-  tonic,
+  tonic: deLaCancion,
   mode,
   scaleId,
   parteDestino,
@@ -55,17 +56,22 @@ export function NotaSiguiente({
     const elegida = selectedNoteId === null ? null : findNote(arrangement, selectedNoteId);
     const en =
       elegida === null ? melodyEnd(parteDestino) : elegida.note.start + elegida.note.length;
+    // En el tono de la parte, que puede subir; lo que se escribe se guarda sin
+    // la octava que eso le ponga (adr/0253).
+    const { tonic, octava } = enSuTono(parteDestino, deLaCancion);
+    const desde = elegida?.note.offset ?? parteDestino.notes.at(-1)?.offset ?? null;
     return {
       start: en,
+      octava,
       notes: nextNotes({
         tonic,
         mode,
         scaleId,
         chord: chordAt(parteDestino, en),
-        from: elegida?.note.offset ?? parteDestino.notes.at(-1)?.offset ?? null,
+        from: desde === null ? null : desde + octava,
       }),
     };
-  }, [arrangement, mode, parteDestino, scaleId, selectedNoteId, tonic]);
+  }, [arrangement, deLaCancion, mode, parteDestino, scaleId, selectedNoteId]);
 
   return (
     <section aria-label="Qué nota puede seguir" className="mt-5">
@@ -79,7 +85,11 @@ export function NotaSiguiente({
           <li key={nota.offset}>
             <button
               type="button"
-              onClick={() => onEscrita(addNote(parteDestino.id, nota.offset, siguiente.start, 1))}
+              onClick={() =>
+                onEscrita(
+                  addNote(parteDestino.id, nota.offset - siguiente.octava, siguiente.start, 1),
+                )
+              }
               title={nota.why}
               aria-label={`${nota.name}: ${nota.why}`}
               className={`min-h-tap inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm font-medium ${

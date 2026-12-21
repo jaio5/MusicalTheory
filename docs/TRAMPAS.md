@@ -460,6 +460,11 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   la científica en subíndice (`C₄`) y se pinta con `comoSeLee`; con número normal
   sale siempre en la científica, y un `C5` es además un acorde de quinta
   ([adr/0177](adr/0177-la-octava-se-escribe-como-elija-quien-toca.md)).
+- **Una parte se lee con `enSuTono`**, y la altura que se escribe se guarda sin su
+  `octava`. Una parte puede subir medio tono o un tono, y desde Si su tónica da la
+  vuelta: leída sin más, el punteo sale una séptima abajo de donde suena. Para
+  nombrar un acorde basta `tonicaDe`
+  ([adr/0253](./adr/0253-la-parte-se-lee-en-su-tono.md)).
 - **Un pentagrama dibujado va al final de su lección y su `aria-label` no dice la
   nota**; si se coloca delante, se mueven las posiciones del repaso
   ([adr/0135](adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)).

@@ -2,6 +2,7 @@ import { notasDelPunteo, partituraEnMusicXml, tabDelPunteo, tabEnTexto } from '@
 import {
   arrangementFromSong,
   capoDe,
+  enSuTono,
   escribirCopia,
   ficheroMidi,
   keyName,
@@ -10,6 +11,8 @@ import {
   nombreDeLaCopia,
   notasDeLaCancion,
   repeatsOf,
+  subeDe,
+  textoDeLaSubida,
   type Arrangement,
   type KeyMode,
   type PitchClass,
@@ -169,15 +172,20 @@ export function textoDeLaTab(
   const capo = capoDe(arrangement);
   const partes = arrangement.parts
     .filter((parte) => parte.notes.length > 0)
-    .map((parte) => {
-      const tab = tabDelPunteo(notasDelPunteo(parte.notes, cabecera.tonic), { capo });
+    .map((guardada) => {
+      // En su tono: una parte que sube se toca más arriba en el mástil (adr/0253).
+      const { part: parte, tonic } = enSuTono(guardada, cabecera.tonic);
+      const tab = tabDelPunteo(notasDelPunteo(parte.notes, tonic), { capo });
       const vueltas = repeatsOf(parte);
       // La parte que se llama como la canción no repite su nombre: en el lienzo
       // el título **es** el de la primera parte, y salían dos «Estrofa»
       // seguidos. Las vueltas sí se dicen, que son de la parte.
       const nombre = parte.name === cabecera.titulo ? null : parte.name;
       const conVueltas = vueltas > 1 ? `(x${vueltas})` : null;
-      const titulo = [nombre, conVueltas].filter((trozo) => trozo !== null).join(' ');
+      const arriba = textoDeLaSubida(subeDe(guardada));
+      const titulo = [nombre, conVueltas, arriba === null ? null : `(${arriba})`]
+        .filter((trozo) => trozo !== null)
+        .join(' ');
       // Sin el capo: ya lo dice la cabecera (arriba, en el porqué).
       const texto = tabEnTexto({ ...tab, capo: 0 }, { pulsosPorCompas, titulo });
       const fuera = tab.fuera.length;
