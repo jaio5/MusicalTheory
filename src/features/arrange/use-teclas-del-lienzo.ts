@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, type KeyboardEvent } from 'react';
 
-import { notasDelPunteo, tabDelPunteo } from '@core/instrument';
+import { masGraveDe, notasDelPunteo, tabDelPunteo } from '@core/instrument';
 import {
   GRID,
   capoDe,
@@ -37,11 +37,17 @@ export interface TeclasDelLienzo {
  * una nota que ya estaba fuera —escrita en otra tonalidad— saltaría de golpe
  * al tope al pulsar la tecla contraria; así, simplemente, no se aleja más.
  */
-export function alterada(offset: number, tecla: '+' | '-', tonic: PitchClass): number {
+export function alterada(
+  offset: number,
+  tecla: '+' | '-',
+  tonic: PitchClass,
+  /** La cuerda más grave al aire de la canción, si no va en la estándar (adr/0257). */
+  grave?: number,
+): number {
   if (tecla === '+') {
     return Math.min(offset + 1, Math.max(offset, offsetMasAgudo(tonic)));
   }
-  return Math.max(offset - 1, Math.min(offset, offsetMasGrave(tonic)));
+  return Math.max(offset - 1, Math.min(offset, offsetMasGrave(tonic, grave)));
 }
 
 /**
@@ -148,7 +154,7 @@ export function useTeclasDelLienzo({
         acciones.moveNote(
           selectedNoteId,
           note.start,
-          alterada(note.offset + octava, event.key, tonic) - octava,
+          alterada(note.offset + octava, event.key, tonic, masGraveDe(cuerdasDe(montaje))) - octava,
         );
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();

@@ -108,3 +108,8 @@ export function nearestString(
 export function semitonesFromString(midi: number, string: GuitarString): number {
   return midi - string.midi;
 }
+
+/** El MIDI de la cuerda más grave al aire: lo más grave que da esa guitarra sin capo. */
+export function masGraveDe(afinacion: readonly GuitarString[]): number {
+  return Math.min(...afinacion.map((cuerda) => cuerda.midi));
+}

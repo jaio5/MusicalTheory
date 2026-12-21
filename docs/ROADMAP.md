@@ -313,7 +313,7 @@ hace, y falta:
   ([adr/0171](./adr/0171-la-tablatura-del-punteo-y-el-capo.md)): los arpegios no
   evitan repetir cuerda dentro de un acorde, el Do4 se pone en el 5 de la tercera por
   manía, un ancla arrastra a las vecinas aunque haya una posición más fácil, y no
-  desliza por una cuerda. Las **afinaciones alternativas** ya son de la canción —la tab, las formas y el mástil se escriben en sus cuerdas ([adr/0256](./adr/0256-la-cancion-guarda-su-afinacion.md))—, pero **falta bajar del Mi2**: la sexta al aire de Drop D no se puede escribir ni la recoge una toma, y no se ha probado con una guitarra afinada así. Y una idea apuntada, no decidida: **entrar audio como MIDI**, por Web
+  desliza por una cuerda. Las **afinaciones alternativas** ya son de la canción —la tab, las formas y el mástil se escriben en sus cuerdas ([adr/0256](./adr/0256-la-cancion-guarda-su-afinacion.md))— y se escribe y se capta hasta su sexta al aire ([adr/0257](./adr/0257-el-suelo-del-punteo-baja-con-la-afinacion.md)); el motor en vivo no oye por debajo de 70 Hz, así que el Do2 de Drop C no lo recoge el micro, y nada de esto se ha probado con una guitarra afinada así. Y una idea apuntada, no decidida: **entrar audio como MIDI**, por Web
   MIDI desde el DAW con un plugin tipo Polygraph o MIDI Guitar —con MPE daría hasta
   la cuerda— o con Basic Pitch en el navegador para la toma.
 - **Es un solo lienzo, el último**: tener varias canciones sigue pidiendo guardarlas

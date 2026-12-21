@@ -1,4 +1,9 @@
-import { STANDARD_TUNING, TRASTES_DE_LA_GUITARRA, type GuitarString } from '@core/instrument';
+import {
+  masGraveDe,
+  STANDARD_TUNING,
+  TRASTES_DE_LA_GUITARRA,
+  type GuitarString,
+} from '@core/instrument';
 import { cabeEnElPunteo, midiOf, type PitchClass } from '@core/music';
 
 /**
@@ -36,7 +41,7 @@ export function offsetEnElTraste(
   }
   const offset =
     alAire.midi + capo + traste - midiOf({ id: 'tonica', offset: 0, start: 0, length: 1 }, tonic);
-  return cabeEnElPunteo(offset, tonic) ? offset : null;
+  return cabeEnElPunteo(offset, tonic, masGraveDe(afinacion)) ? offset : null;
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   MAX_OFFSET,
   midiOf,
   NOTA_DUDOSA,
+  MIDI_MAS_GRAVE_QUE_SE_GUARDA,
   MIN_OFFSET,
   offsetOfStep,
   GRID,
@@ -30,6 +31,8 @@ import {
   transcribirPunteo,
   type FotogramaDeTono,
 } from './melody';
+import { TUNINGS } from '../instrument/tunings';
+
 import { pitchClassFromName } from './notes';
 
 const C = pitchClassFromName('C');
@@ -90,8 +93,10 @@ describe('la rejilla', () => {
   // Con la tonalidad, el suelo es el Mi2: lo que quiere quien baja con el teclado.
   it('con la tonalidad, el suelo es la sexta al aire', () => {
     expect(clampOffset(-99, C)).toBe(-20);
-    expect(clampOffset(-99, pitchClassFromName('B'))).toBe(MIN_OFFSET);
+    expect(clampOffset(-99, pitchClassFromName('B'))).toBe(-31);
     expect(clampOffset(99, G)).toBe(MAX_OFFSET);
+    // Con otra afinación, hasta su sexta al aire: el Re2 de Drop D (adr/0257).
+    expect(clampOffset(-99, C, 38)).toBe(-22);
     expect(clampOffset(-3, C)).toBe(-3);
   });
 });
@@ -111,8 +116,16 @@ describe('el rango del punteo', () => {
 
   // Fijo y no por tonalidad: cambiar de tonalidad no puede volver inválido lo escrito.
   it('lo que se guarda tiene un suelo fijo, el de la tonalidad donde el Mi2 queda más lejos', () => {
-    expect(MIN_OFFSET).toBe(-31);
+    // Hasta el Do2, la sexta de la afinación más grave que hay (adr/0257).
+    expect(MIN_OFFSET).toBe(-35);
+    expect(MIDI_MAS_GRAVE_QUE_SE_GUARDA).toBe(
+      Math.min(...Object.values(TUNINGS).flatMap((una) => una.strings.map((c) => c.midi))),
+    );
     expect(offsetMasGrave(C)).toBe(-20);
+    expect(offsetMasGrave(C, 38)).toBe(-22);
+    expect(cabeEnElPunteo(-22, C)).toBe(false);
+    expect(cabeEnElPunteo(-22, C, 38)).toBe(true);
+    expect(cabeEnElPunteo(-23, C, 38)).toBe(false);
     expect(cabeEnElPunteo(MAX_OFFSET, C)).toBe(true);
     expect(cabeEnElPunteo(MAX_OFFSET + 1, C)).toBe(false);
   });
@@ -387,7 +400,17 @@ describe('captureMelody', () => {
       tonic: pitchClassFromName('B'),
       endedAt: 1000,
     });
-    expect(enSi.notes.map((n) => n.offset)).toEqual([MIN_OFFSET]);
+    expect(enSi.notes.map((n) => n.offset)).toEqual([-31]);
+    // Con la sexta en Re, el Re2 es una nota y lo de debajo sigue fuera.
+    const enDropD = captureMelody(
+      [
+        { midi: 38, at: 0 },
+        { midi: 37, at: 500 },
+      ],
+      { ...EN_DO, endedAt: 1000, grave: 38 },
+    );
+    expect(enDropD.notes.map((n) => n.offset)).toEqual([-22]);
+    expect(enDropD.outOfRange).toBe(1);
   });
 
   // Lo tocado antes de darle a apuntar no es parte del punteo.
@@ -683,6 +706,13 @@ describe('transcribir un punteo', () => {
     const captura = transcribirPunteo([...sonar(40, 0, 1), ...sonar(39, 1, 2)], OPCIONES);
     expect(resumen(captura.notes)).toEqual(['-20@0/1']);
     expect(captura.outOfRange).toBe(1);
+    // Con la sexta en Re, el Re2 de la toma se escribe.
+    const enDropD = transcribirPunteo([...sonar(38, 0, 1), ...sonar(37, 1, 2)], {
+      ...OPCIONES,
+      grave: 38,
+    });
+    expect(resumen(enDropD.notes)).toEqual(['-22@0/1']);
+    expect(enDropD.outOfRange).toBe(1);
   });
 
   it('lo que no cabe en el pentagrama se cuenta y no se escribe', () => {
