@@ -309,7 +309,8 @@ export const INSPIRACIONES: Readonly<Record<InspiracionId, Inspiracion>> = {
   'que-suba': {
     id: 'que-suba',
     nombre: 'Que suba',
-    // Sin modular: subir de tonalidad es el sexto camino, que no existe (adr/0151).
+    // Sin modular dentro de la parte. Subir de tono es repetirla más arriba, y
+    // eso lo propone la pantalla aparte, sin pasar por el menú (adr/0254).
     queEs: 'Más tensión antes de llegar: la dominante de la dominante.',
     clase: 'sensacion',
     colores: ['tension'],

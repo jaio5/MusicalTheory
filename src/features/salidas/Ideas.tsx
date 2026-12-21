@@ -46,6 +46,7 @@ import { TextField } from '@ui/TextField';
 import { Vacio } from '@ui/Vacio';
 
 import { aplicarSalida, type FuenteDeLasSalidas } from './aplicar-salida';
+import { OtraVezMasArriba } from './OtraVezMasArriba';
 import type { RespuestaDeSalidas, SalidaPropuesta, SalidasErrorCode } from './contract';
 import { ConsejoDeMusico } from './ConsejoDeMusico';
 import { Idea, type CompasTuyo } from './Idea';
@@ -569,6 +570,17 @@ export function Ideas({
       (inspiracionPedida === undefined ? undefined : INSPIRACIONES[inspiracionPedida].estilo) ??
       estiloDeLaBarra;
     const leido = llegado?.datos.leidoComo;
+    // Repetirla un tono arriba es continuar, y solo se puede con una parte de la
+    // canción. Si es lo que se pidió —«Que suba»—, va delante de las ideas.
+    const pideSubir = inspiracionPedida === 'que-suba' || leido === 'que-suba';
+    const masArriba =
+      llegado?.fuente.tipo === 'parte' && peticion?.kind === 'continuar' ? (
+        <OtraVezMasArriba
+          partId={llegado.fuente.partId}
+          tonalidad={tonalidad}
+          destacada={pideSubir}
+        />
+      ) : null;
 
     return (
       <div className="px-margen mx-auto flex w-full max-w-3xl flex-col gap-5 pb-8">
@@ -634,6 +646,7 @@ export function Ideas({
                 Tu melodía sigue igual y debajo han cambiado acordes: escúchala.
               </p>
             )}
+            {pideSubir && masArriba}
             <ul className="flex flex-col gap-4">
               {/* Por su sitio: dos ideas pueden llamarse igual. */}
               {llegado.datos.salidas.map((propuesta, indice) => (
@@ -651,7 +664,7 @@ export function Ideas({
                   puesta={puesta?.propuesta === propuesta}
                   // La primera es la que el dominio pone delante por lo que
                   // pides; con una ya puesta, la acción está hecha y no hay latón.
-                  destacada={indice === 0 && puesta === null}
+                  destacada={indice === 0 && puesta === null && !(pideSubir && masArriba !== null)}
                   error={errorDeLaIdea === propuesta ? NO_CABEN_LAS_PARTES : null}
                   onEscuchar={() => void escuchar(propuesta, propuesta.steps)}
                   onOirLaTuya={() => void escuchar('mia', llegado.peticion.progression, propuesta)}
@@ -660,6 +673,7 @@ export function Ideas({
                 />
               ))}
             </ul>
+            {!pideSubir && masArriba}
             <div>
               <Button variant="quiet" onClick={() => void pedirIdeas()}>
                 Pedir otras

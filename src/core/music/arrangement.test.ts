@@ -18,6 +18,7 @@ import {
   translateToMode,
   setRepeats,
   setSube,
+  repetirMasArriba,
   enSuTono,
   textoDeLaSubida,
   subeDe,
@@ -1927,5 +1928,31 @@ describe('una parte leída en su tono', () => {
     expect(textoDeLaSubida(1)).toBe('medio tono arriba');
     expect(textoDeLaSubida(2)).toBe('un tono arriba');
     expect(textoDeLaSubida(0)).toBeNull();
+  });
+});
+
+describe('la parte otra vez, más arriba', () => {
+  const contador = () => {
+    let n = 0;
+    return (prefijo: string) => `${prefijo}-${(n += 1)}`;
+  };
+
+  it('pone una copia justo detrás, con su subida y sus propios identificadores', () => {
+    const hecho = repetirMasArriba(montaje(), 'estrofa', 2, contador());
+    const [estrofa, copia, estribillo] = hecho.parts;
+
+    expect(hecho.parts).toHaveLength(3);
+    expect(copia).toMatchObject({ name: estrofa!.name, sube: 2 });
+    expect(copia!.id).not.toBe(estrofa!.id);
+    expect(copia!.blocks.map((block) => block.degree)).toEqual(
+      estrofa!.blocks.map((block) => block.degree),
+    );
+    expect('sube' in estrofa!).toBe(false);
+    expect(estribillo!.id).toBe('estribillo');
+  });
+
+  it('sin la parte no cambia nada', () => {
+    const base = montaje();
+    expect(repetirMasArriba(base, 'otra', 2, contador())).toBe(base);
   });
 });

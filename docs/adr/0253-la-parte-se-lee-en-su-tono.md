@@ -57,7 +57,8 @@ Donde solo hace falta nombrar un acorde basta `tonicaDe`.
 ## Consecuencias
 
 - **La IA sigue leyendo la canción en su tonalidad única**: no sabe que una parte
-  sube, y sus propuestas tampoco suben ninguna.
+  sube. Lo que Ideas propone para subir está en el
+  [ADR 0254](./0254-ideas-propone-repetir-un-tono-arriba.md).
 - Una nota en lo más agudo de la guitarra puede no caber en la tablatura al subir
   su parte; la tab en texto lo avisa como cualquier nota que no cabe.
 - Lo que se arrastra desde las propuestas enseña el cifrado del tono del panel

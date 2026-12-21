@@ -818,6 +818,25 @@ export function copyPart(
   ]);
 }
 
+/**
+ * La parte otra vez, justo detrás y más arriba (adr/0254): el último estribillo
+ * un tono arriba. Es una copia (`copyPart`) con su subida puesta, punteo incluido.
+ * Devuelve el mismo montaje si la parte no está o ya no cabe otra.
+ */
+export function repetirMasArriba(
+  arrangement: Arrangement,
+  partId: string,
+  sube: Subida,
+  nuevoId: (prefijo: string) => string,
+): Arrangement {
+  const copiado = copyPart(arrangement, partId, partId, nuevoId);
+  if (copiado === arrangement) {
+    return arrangement;
+  }
+  const copia = copiado.parts[copiado.parts.findIndex((una) => una.id === partId) + 1]!;
+  return setSube(copiado, copia.id, sube);
+}
+
 export function movePart(arrangement: Arrangement, partId: string, to: number): Arrangement {
   const from = arrangement.parts.findIndex((part) => part.id === partId);
   const destino = Math.min(Math.max(0, to), arrangement.parts.length - 1);
