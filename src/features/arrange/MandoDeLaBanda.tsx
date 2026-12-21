@@ -4,6 +4,7 @@ import { useId } from 'react';
 
 import { STYLE_GROUPS, STYLES, type PistasDeLaBanda, type StyleId } from '@core/music';
 import { useSessionStore } from '@state/session-store';
+import { volumenDeLaPista } from '@state/workspace';
 import { Chip } from '@ui/Chip';
 import { Field } from '@ui/Field';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
@@ -90,28 +91,55 @@ export function MandoDeLaBanda() {
             Es el estilo de la canción: también cambia lo que te propone Ideas.
           </p>
 
-          <div role="group" aria-label="Qué pistas suenan" className="flex flex-wrap gap-2">
-            {PISTAS.map((pista) => (
-              <Chip
-                key={pista.id}
-                onClick={() =>
-                  acciones.setBanda({
-                    ...banda,
-                    pistas: { ...banda.pistas, [pista.id]: !banda.pistas[pista.id] },
-                  })
-                }
-                pressed={banda.pistas[pista.id]}
-                disabled={!banda.encendida}
-                tone="quiet"
-                tamano="compacto"
-              >
-                {pista.nombre}
-              </Chip>
-            ))}
+          {/* Cada pista, con su interruptor y su volumen al lado (adr/0244): el
+              interruptor la quita y la pone, y el volumen la deja detrás o delante. */}
+          <div role="group" aria-label="Qué pistas suenan" className="flex flex-col gap-1">
+            {PISTAS.map((pista) => {
+              const volumen = Math.round(volumenDeLaPista(banda, pista.id) * 100);
+              return (
+                <div key={pista.id} className="flex items-center gap-3">
+                  <Chip
+                    onClick={() =>
+                      acciones.setBanda({
+                        ...banda,
+                        pistas: { ...banda.pistas, [pista.id]: !banda.pistas[pista.id] },
+                      })
+                    }
+                    pressed={banda.pistas[pista.id]}
+                    disabled={!banda.encendida}
+                    tone="quiet"
+                    tamano="compacto"
+                    className="w-[9.5rem] shrink-0"
+                  >
+                    {pista.nombre}
+                  </Chip>
+                  <input
+                    aria-label={`Volumen: ${pista.nombre}`}
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={volumen}
+                    disabled={!banda.encendida || !banda.pistas[pista.id]}
+                    onChange={(evento) =>
+                      acciones.setBanda({
+                        ...banda,
+                        volumenes: {
+                          ...banda.volumenes,
+                          [pista.id]: Number(evento.target.value) / 100,
+                        },
+                      })
+                    }
+                    aria-valuetext={`${volumen} por ciento`}
+                    className="accent-brass min-h-tap min-w-0 flex-1 disabled:opacity-50"
+                  />
+                </div>
+              );
+            })}
           </div>
           <p className="text-text-muted">
-            Sin acompañamiento, la guitarra la pones tú. Las pistas se oyen al momento; el estilo,
-            al volver a escuchar.
+            Sin acompañamiento, la guitarra la pones tú. Las pistas y su volumen se oyen al momento;
+            el estilo, al volver a escuchar.
           </p>
         </div>
       </div>

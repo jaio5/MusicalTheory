@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { useSessionStore } from '@state/session-store';
@@ -76,6 +76,40 @@ describe('el mando de la banda', () => {
         .getByRole('button', { name: 'Acompañamiento', hidden: true })
         .getAttribute('aria-pressed'),
     ).toBe('false');
+  });
+
+  it('cada pista tiene su volumen, que se guarda sin tocar su interruptor (adr/0244)', () => {
+    useSessionStore.setState({ banda: { ...DEFAULT_PREFERENCES.banda, encendida: true } });
+    render(<MandoDeLaBanda />);
+    const bajo = screen.getByRole('slider', { name: 'Volumen: Bajo', hidden: true });
+    expect(bajo).toHaveProperty('value', '100');
+
+    fireEvent.change(bajo, { target: { value: '40' } });
+
+    const { banda } = useSessionStore.getState();
+    expect(banda.volumenes).toEqual({ bateria: 1, bajo: 0.4, acompanamiento: 1 });
+    expect(banda.pistas.bajo).toBe(true);
+    expect(bajo.getAttribute('aria-valuetext')).toBe('40 por ciento');
+  });
+
+  it('el volumen de una pista apagada, o con la banda apagada, no se mueve', () => {
+    render(<MandoDeLaBanda />);
+    const mando = (nombre: string) =>
+      screen.getByRole('slider', { name: `Volumen: ${nombre}`, hidden: true }) as HTMLInputElement;
+    expect(mando('Batería').disabled).toBe(true);
+
+    act(() =>
+      useSessionStore.setState({
+        banda: {
+          ...DEFAULT_PREFERENCES.banda,
+          encendida: true,
+          pistas: { bateria: true, bajo: false, acompanamiento: true },
+        },
+      }),
+    );
+
+    expect(mando('Batería').disabled).toBe(false);
+    expect(mando('Bajo').disabled).toBe(true);
   });
 
   it('el boton que abre no hace nada mas que abrir', () => {

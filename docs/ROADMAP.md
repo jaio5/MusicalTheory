@@ -378,8 +378,10 @@ Lo que queda, en el orden en que se hace:
   volumen por pista** a la vista. El reproductor ya tiene una salida por
   instrumento, y encender o apagar una pista de la banda se oye mientras suena
   ([adr/0227](./adr/0227-las-pistas-de-la-banda-se-mezclan-mientras-suena.md));
-  falta el mando del volumen, y encender la banda entera o cambiar de estilo sigue
-  pidiendo volver a escuchar. Sin oír con altavoces.
+  cada pista de la banda tiene ya su volumen
+  ([adr/0244](./adr/0244-un-volumen-por-pista-de-la-banda.md)). Faltan las tomas
+  grabadas encima, y encender la banda entera o cambiar de estilo sigue pidiendo
+  volver a escuchar. Sin oír con altavoces.
 - **La tablatura de las capas.** La hoja ya se lee en tablatura —el punteo, y los
   acordes con su forma más probable— y se rellena durante la toma
   ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)); falta que lo

@@ -36,7 +36,8 @@ su volumen.**
 ## Lo que no arregla
 
 - **No hay un volumen por pista a la vista**: la salida vale cero o uno. El mando
-  queda para cuando haya capas.
+  queda para cuando haya capas. (Desde el
+  [ADR 0244](./0244-un-volumen-por-pista-de-la-banda.md) cada pista tiene el suyo.)
 - **Encender la banda o cambiar de estilo a mitad** sigue pidiendo volver a
   escuchar: lo programado es otra cosa.
 - Con una pista apagada se programan igualmente sus sonidos, que gastan aunque
