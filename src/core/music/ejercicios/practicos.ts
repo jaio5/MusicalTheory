@@ -279,15 +279,27 @@ export function dictadoEscrito(
   mode: KeyMode,
   avisaDeLaSensible = false,
 ): DictadoMelodico {
-  const { notas, alzadas } = melodiaEscrita(oido, tonic, mode);
-  const sensible = notas[alzadas.findIndex((alzada) => alzada !== 0)];
+  const { notas, grados, alzadas } = melodiaEscrita(oido, tonic, mode);
+  const nombreDeLaAlzada = (grado: number): string | undefined => {
+    const nota = notas[grados.findIndex((uno, i) => alzadas[i] !== 0 && (uno - 1) % 7 === grado)];
+    // Alzada sobre un bemol de la armadura queda natural: se dice, que el nombre solo no lo cuenta.
+    return (
+      nota &&
+      spelledName(spelledNote(nota.letter, nota.alter)) + (nota.alter === 0 ? ' becuadro' : '')
+    );
+  };
+  const sensible = nombreDeLaAlzada(6);
+  const sexto = nombreDeLaAlzada(5);
   return {
     tipo: 'dictado-melodico',
     enunciado:
       'Escucha la melodía y escríbela en el pentagrama. Todas duran lo mismo, y la primera ya está.' +
       // La primera vez que hay que escribir una alteración que la armadura no pone, se dice.
       (avisaDeLaSensible && sensible !== undefined
-        ? ` Lleva la sensible, ${spelledName(spelledNote(sensible.letter, sensible.alter))}: la armadura no la pone, escríbele su alteración.`
+        ? sexto === undefined
+          ? ` Lleva la sensible, ${sensible}: la armadura no la pone, escríbele su alteración.`
+          : // La menor melódica (adr/0249): dos alteraciones seguidas, y se dicen las dos.
+            ` Sube por la menor melódica, con ${sexto} y ${sensible}: la armadura no los pone, escríbeles su alteración.`
         : ''),
     oido,
     clave: 'sol',

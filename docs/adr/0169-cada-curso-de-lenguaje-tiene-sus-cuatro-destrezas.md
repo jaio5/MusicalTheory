@@ -124,7 +124,9 @@ Elemental y 60 en el Profesional.
     de la escala de la armadura, así que el menor es el natural, sin sensible. «Más
     alteraciones» es más armadura. **Desde el
     [adr/0248](./0248-la-sensible-entra-en-las-melodias-en-menor.md) el menor lleva
-    su sensible desde 3.º**; la melódica y el cromatismo siguen sin estar.
+    su sensible desde 3.º**, y desde el
+    [adr/0249](./0249-la-menor-melodica-sube-en-cuarto.md) sube por la melódica
+    desde 4.º; el cromatismo sigue sin estar.
   - El dictado sigue siendo de alturas, en clave de sol y con el ritmo dado (0168);
     ni rítmico-melódico, ni a dos voces, ni modal o atonal como pide el Profesional.
   - Las notas más agudas del Profesional (Si mayor hasta su décima) piden dos o tres

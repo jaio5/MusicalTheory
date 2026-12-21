@@ -149,6 +149,40 @@ describe('la sensible, escrita con la armadura puesta', () => {
     expect(alturas).toEqual([69, 76, 80, 81]);
   });
 
+  it('la menor melódica alza también el sexto, y el dictado dice las dos', () => {
+    const melodica: EarExercise = {
+      ...conSensible,
+      degrees: [
+        'i',
+        { notes: [1] },
+        { notes: [5] },
+        { notes: [6], alter: [1] },
+        { notes: [7], alter: [1] },
+        { notes: [8] },
+      ],
+    };
+    // La menor: Mi, Fa sostenido, Sol sostenido, La, a tono, tono y semitono.
+    const enLa = melodiaEscrita(melodica, 9, 'minor');
+    expect(enLa.notas.slice(2, 4)).toMatchObject([
+      { letter: 'F', alter: 1 },
+      { letter: 'G', alter: 1 },
+    ]);
+    expect(enLa.alturas).toEqual([69, 76, 78, 80, 81]);
+    // Re menor: la armadura trae Si bemol, y el sexto alzado es Si becuadro.
+    expect(melodiaEscrita(melodica, 2, 'minor').notas[2]).toMatchObject({ letter: 'B', alter: 0 });
+    expect(dictadoEscrito(melodica, 9, 'minor', true).enunciado).toMatch(
+      /Sube por la menor melódica, con F# y G#: la armadura no los pone/,
+    );
+    expect(dictadoEscrito(melodica, 9, 'minor').enunciado).not.toMatch(/melódica/);
+    // Sol menor: Mi y Fa sostenido, y el Mi es un becuadro sobre el bemol de la armadura.
+    expect(dictadoEscrito(melodica, 7, 'minor', true).enunciado).toMatch(
+      /con E becuadro y F#: la armadura no los pone/,
+    );
+    expect(dictadoEscrito(conSensible, 0, 'minor', true).enunciado).toMatch(
+      /Lleva la sensible, B becuadro:/,
+    );
+  });
+
   it('escrita sin su alteración, el dictado no se acierta', () => {
     const dictado = dictadoEscrito(conSensible, 9, 'minor', true);
     expect(comprobar(dictado, { tipo: 'notas', notas: dictado.notas })).toBe(true);
