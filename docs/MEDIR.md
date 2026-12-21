@@ -6,6 +6,50 @@ de verdad, y si el modelo de pago aporta algo a las salidas y al profesor. Las d
 caben en una tarde. Lo que decide si la aplicación sirve a alguien más está en
 [VALIDAR.md](./VALIDAR.md).
 
+## 0. Veinte minutos con tu guitarra, tu teléfono y Safari
+
+Lo que **no se ha probado nunca fuera de Chromium y de un WAV que hace de
+micrófono**, puesto en orden para hacerlo de una sentada en la aplicación
+publicada (https://musical-theory-one.vercel.app). No hace falta medir nada:
+basta con apuntar, en cada paso, **si funciona, si no, y qué se ve**. Una frase
+por paso es suficiente para saber qué arreglar.
+
+Hazlo dos veces si puedes: en **un iPhone con Safari** y en **un portátil**. Lo
+que más falta es el iPhone.
+
+1. **Afinar** (`/afinar`). Da permiso al micro y toca las seis cuerdas al aire.
+   ¿Reconoce cada cuerda? ¿La aguja se mueve con la clavija y se queda quieta al
+   afinar?
+2. **Tocar y que lo escriba** (`/componer`, «Tocar»). Rasguea cuatro acordes
+   abiertos, cuatro tiempos cada uno, y para. ¿Los acordes escritos son los que
+   tocaste? ¿La tonalidad es la buena? Apunta los que fallan y qué puso.
+3. **Lo mismo con un punteo.** Toca una melodía corta, nota a nota, sin decirle
+   que es un punteo. ¿Lo escribe como notas y no como acordes? ¿Los trastes de la
+   tablatura son tocables?
+4. **Subir una grabación** (`/componer`, «Subir una grabación»). Una nota de voz
+   del teléfono con la guitarra. ¿La lee? ¿Cuánto tarda? En el iPhone, ¿deja
+   elegir una nota de voz o un vídeo de la galería?
+5. **Corregir y deshacer.** Cambia un acorde mal leído, pulsa «Deshacer»,
+   **recarga la página** y vuelve a pulsar «Deshacer». ¿La canción vuelve con su
+   tempo? ¿Sigue deshaciendo? ([adr/0243](./adr/0243-el-deshacer-y-el-tempo-se-guardan-con-la-cancion.md))
+6. **Escuchar la canción.** ¿Suena al pulsar? En el iPhone, ¿suena con el
+   interruptor de silencio puesto y sin él?
+7. **Ideas.** Con la canción escrita, pide «más triste» y prueba una. Si tienes
+   plan, pregúntale por tu canción. ¿Lo que propone se puede tocar y tiene
+   sentido?
+8. **Tocar con un fichero tuyo** (`/tocar`, «Montar una canción», «¿No tienes
+   tablatura?»). Sube un vídeo o un audio de ti tocando. ¿Lee los acordes? ¿La
+   hoja corre a la vez que el sonido? ¿El vídeo se ve y se oye?
+   ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md))
+9. **Aprender** (`/aprender`). Haz la primera unidad entera. ¿Todos los botones
+   se pulsan bien con el dedo? ¿Algo queda tapado por la barra de abajo o por el
+   teclado?
+10. **Girar el teléfono y volver.** En `/componer` y en `/tocar`: ¿se recoloca
+    bien? ¿Se pierde algo?
+
+Lo que se dé por malo aquí manda sobre cualquier cifra de este documento: las de
+abajo salen de grabaciones de otros, y esto es la aplicación en tus manos.
+
 ## 1. El motor de acordes, con guitarras de verdad
 
 Lo medido con guitarras de verdad sale de dos conjuntos anotados por otros,
