@@ -64,9 +64,16 @@ sabe escribir un Guitar Pro.
   (`00_Funk1-114-Ab_comp_mic.wav`, 25 s): se lee en algo más de un segundo, escribe
   seis acordes (`Ab`, `Db7`, `Ab?`…), la tablatura los pinta con su nombre y, al
   tocar, el compás que marca es el que toca según el reloj del sonido en cuatro
-  lecturas seguidas. Sin errores en la consola y sin nada inalcanzable. **Sin
-  probar** con un vídeo, con una canción entera, con un fichero de varios
-  minutos, guardándola en una cuenta, en un teléfono de verdad ni en Safari.
+  lecturas seguidas. Sin errores en la consola y sin nada inalcanzable.
+- Comprobado después, a 1280 y con una cuenta de prueba contra el Postgres local:
+  con **un vídeo** (WebM de 22 s hecho de una toma de GuitarSet) se leen los
+  acordes, suena el vídeo y la hoja lo sigue; **guardarla** sube 7 KB, y al
+  reabrirla pide el fichero otra vez, como dice adr/0220. Con **una canción
+  entera de 4 min 49 s** (voz y piano, Winterreise) se lee en 9 segundos, escribe
+  153 acordes en 143 compases y guardarla sube 48 KB. Un fichero de 5 min 25 s
+  dice que dura más de cinco minutos y no monta nada. **Sin medir** cuánto
+  acierta la hoja de una canción entera, y **sin probar** en un teléfono de
+  verdad ni en Safari.
 
 ## Alternativas descartadas
 

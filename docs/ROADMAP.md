@@ -531,7 +531,7 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 Está hecho lo primero ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
 y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni en
 Safari. El trozo que se repite ya se elige por compases
-([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)), y se cambia de pista con la canción abierta: a la cuenta suben las que caben ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), sin probar con un fichero que no quepa entero. Quien no tiene tablatura saca una hoja de acordes de un vídeo o un sonido suyo ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)), sin probar con un vídeo, con una canción entera ni con un fichero de varios minutos. Falta:
+([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)), y se cambia de pista con la canción abierta: a la cuenta suben las que caben ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), sin probar con un fichero que no quepa entero. Quien no tiene tablatura saca una hoja de acordes de un vídeo o un sonido suyo ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)), probado con un vídeo, con una canción entera de casi cinco minutos y guardándola en una cuenta; sin probar en un teléfono de verdad ni en Safari. Falta:
 
 - **Que la hoja sacada de un sonido sepa dónde cae el compás.** Las barras cuentan desde el principio del fichero y el tempo leído puede no ser el de la canción.
 - **Sacarla de un enlace de YouTube** no se puede: su marco no deja leer el sonido.
