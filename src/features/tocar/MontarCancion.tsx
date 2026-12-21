@@ -14,7 +14,7 @@
 
 import { useId, useState } from 'react';
 
-import { idDeYouTube, MAX_TITULO } from '@core/tutorial';
+import { idDeYouTube, MAX_TITULO, TEMPO_MAXIMO, TEMPO_MINIMO } from '@core/tutorial';
 import { mirarElFichero, type LoQueTraeElFichero } from '@media/hoja-importada';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
@@ -22,7 +22,7 @@ import { Segmentado } from '@ui/Segmentado';
 import { TextField } from '@ui/TextField';
 
 import { ElegirPropio } from './ElegirPropio';
-import type { QueSuena } from './hoja-de-un-audio';
+import type { HojaEscrita, QueSuena } from './hoja-de-un-audio';
 
 /** Diez megas: ningún Guitar Pro pesa eso, y un vídeo arrastrado por error sí. */
 const MAX_FICHERO_ELEGIDO = 10 * 1024 * 1024;
@@ -46,8 +46,8 @@ function tituloDe(trae: LoQueTraeElFichero, nombreDelFichero: string): string {
 /** Lo que se cuenta de una hoja sacada de un audio. */
 interface DeUnAudio {
   readonly nombre: string;
-  readonly acordes: number;
-  readonly bpm: number;
+  /** La hoja escrita, con lo oído: para volver a escribirla a otro tempo sin oír otra vez. */
+  readonly hoja: HojaEscrita;
 }
 
 export function MontarCancion({
@@ -102,10 +102,29 @@ export function MontarCancion({
       setPista(0);
       setTitulo(hoja.titulo);
       setPropio(elegido);
-      setDeUnAudio({ nombre: elegido.name, acordes: hoja.acordes, bpm: hoja.bpm });
+      setDeUnAudio({ nombre: elegido.name, hoja });
     } finally {
       setOyendo(false);
     }
+  }
+
+  /**
+   * La misma hoja a otro tempo (adr/0245): el que sale del audio es a veces la
+   * mitad o el doble del de la canción. No se vuelve a oír, solo a escribir.
+   */
+  async function aOtroTempo(bpm: number): Promise<void> {
+    /* v8 ignore next 3 -- los botones solo existen con una hoja sacada de un audio */
+    if (deUnAudio === null) {
+      return;
+    }
+    const { escribirLaHoja } = await import('./hoja-de-un-audio');
+    const hoja = await escribirLaHoja(deUnAudio.hoja.oido, deUnAudio.hoja.titulo, bpm);
+    /* v8 ignore next 3 -- lo oído ya dio una hoja: a otro tempo también la da */
+    if (hoja === null) {
+      return;
+    }
+    setFichero(hoja.fichero);
+    setDeUnAudio({ nombre: deUnAudio.nombre, hoja });
   }
 
   async function elegir(elegido: File | undefined): Promise<void> {
@@ -194,13 +213,37 @@ export function MontarCancion({
         </p>
         {oyendo && <p role="status">Leyendo los acordes… Puede tardar un rato.</p>}
         {deUnAudio !== null && (
-          <p role="status">
-            {deUnAudio.acordes === 1
-              ? 'He escrito 1 acorde'
-              : `He escrito ${deUnAudio.acordes} acordes`}{' '}
-            a {deUnAudio.bpm} pulsos por minuto. Los que oí con duda llevan «?», y las barras son
-            para contar: no sé dónde cae el compás. Se toca con «{deUnAudio.nombre}».
-          </p>
+          <>
+            <p role="status">
+              {deUnAudio.hoja.acordes === 1
+                ? 'He escrito 1 acorde'
+                : `He escrito ${deUnAudio.hoja.acordes} acordes`}{' '}
+              a {deUnAudio.hoja.bpm} pulsos por minuto. Los que oí con duda llevan «?», y las barras
+              son para contar: no sé dónde cae el compás. Se toca con «{deUnAudio.nombre}».
+            </p>
+            {/* El tempo leído es a veces la mitad o el doble: se cambia a un toque. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-text-muted">¿Va a otro tempo?</span>
+              <Button
+                type="button"
+                variant="quiet"
+                tamano="compacto"
+                disabled={deUnAudio.hoja.bpm / 2 < TEMPO_MINIMO}
+                onClick={() => void aOtroTempo(Math.round(deUnAudio.hoja.bpm / 2))}
+              >
+                La mitad
+              </Button>
+              <Button
+                type="button"
+                variant="quiet"
+                tamano="compacto"
+                disabled={deUnAudio.hoja.bpm * 2 > TEMPO_MAXIMO}
+                onClick={() => void aOtroTempo(deUnAudio.hoja.bpm * 2)}
+              >
+                El doble
+              </Button>
+            </div>
+          </>
         )}
         {fallo !== null && <Aviso mensaje={fallo} />}
       </div>

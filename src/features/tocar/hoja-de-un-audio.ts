@@ -14,23 +14,59 @@
 import { oirLaGrabacionEntera } from '@audio/analyze-recording';
 import { leerUnAudio, porQueNoSeLee } from '@audio/leer-un-audio';
 import { PARA_UNA_MEZCLA } from '@audio/offline-chords';
+import type { CapturedChord } from '@core/music';
 import { hojaDeLoOido, MAX_TITULO } from '@core/tutorial';
 import { hojaDeAcordes } from '@media/hoja-importada';
 
 /** Lo que suena en el fichero. Lo dice quien lo sube: cada caso pide su ajuste (`PARA_UNA_MEZCLA`). */
 export type QueSuena = 'guitarra' | 'cancion';
 
-export type HojaSacada =
-  | {
-      readonly ok: true;
-      /** La hoja, como Guitar Pro. */
-      readonly fichero: Uint8Array;
-      readonly titulo: string;
-      /** Cuántos acordes lleva y a qué tempo se ha escrito, para decirlo. */
-      readonly acordes: number;
-      readonly bpm: number;
-    }
-  | { readonly ok: false; readonly porQue: string };
+/** Lo que se oyó en el fichero: con ello la hoja se vuelve a escribir a otro tempo sin oírlo otra vez. */
+export interface LoOido {
+  readonly acordes: readonly CapturedChord[];
+  readonly acabaEnMs: number;
+}
+
+export interface HojaEscrita {
+  readonly ok: true;
+  /** La hoja, como Guitar Pro. */
+  readonly fichero: Uint8Array;
+  readonly titulo: string;
+  /** Cuántos acordes lleva y a qué tempo se ha escrito, para decirlo. */
+  readonly acordes: number;
+  readonly bpm: number;
+  readonly oido: LoOido;
+}
+
+export type HojaSacada = HojaEscrita | { readonly ok: false; readonly porQue: string };
+
+/**
+ * La hoja de lo oído, escrita a un tempo. Nulo si no se oyó ningún acorde.
+ *
+ * Aparte de oír, que es lo caro: el tempo que sale del audio es a veces la mitad o
+ * el doble del de la canción (adr/0230), y cambiarlo solo pide volver a escribir.
+ * La hoja corre igual con el sonido a cualquier tempo; lo que cambia es cuántos
+ * golpes lleva cada acorde y dónde caen las barras.
+ */
+export async function escribirLaHoja(
+  oido: LoOido,
+  titulo: string,
+  bpm: number | null,
+  escribir: typeof hojaDeAcordes = hojaDeAcordes,
+): Promise<HojaEscrita | null> {
+  const hoja = hojaDeLoOido(oido.acordes, oido.acabaEnMs, bpm);
+  if (hoja === null) {
+    return null;
+  }
+  return {
+    ok: true,
+    fichero: await escribir({ titulo, ...hoja }),
+    titulo,
+    acordes: hoja.acordes,
+    bpm: hoja.bpm,
+    oido,
+  };
+}
 
 export interface ParaSacarLaHoja {
   readonly leer?: typeof leerUnAudio;
@@ -58,18 +94,13 @@ export async function sacarLaHoja(
   }
   try {
     const oido = await oir(leido.recording, queSuena === 'cancion' ? PARA_UNA_MEZCLA : {});
-    const hoja = hojaDeLoOido(oido.chords, leido.segundos * 1000, oido.bpm);
-    if (hoja === null) {
-      return { ok: false, porQue: `No he oído ningún acorde en «${fichero.name}».` };
-    }
-    const titulo = tituloDe(fichero.name);
-    return {
-      ok: true,
-      fichero: await escribir({ titulo, ...hoja }),
-      titulo,
-      acordes: hoja.acordes,
-      bpm: hoja.bpm,
-    };
+    const hoja = await escribirLaHoja(
+      { acordes: oido.chords, acabaEnMs: leido.segundos * 1000 },
+      tituloDe(fichero.name),
+      oido.bpm,
+      escribir,
+    );
+    return hoja ?? { ok: false, porQue: `No he oído ningún acorde en «${fichero.name}».` };
   } catch {
     return {
       ok: false,

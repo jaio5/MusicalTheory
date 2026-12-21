@@ -10,8 +10,10 @@ vi.mock('@media/hoja-importada', () => ({
 }));
 
 const sacarLaHoja = vi.fn();
+const escribirLaHoja = vi.fn();
 vi.mock('./hoja-de-un-audio', () => ({
   sacarLaHoja: (...a: unknown[]) => sacarLaHoja(...a),
+  escribirLaHoja: (...a: unknown[]) => escribirLaHoja(...a),
 }));
 
 const { MontarCancion } = await import('./MontarCancion');
@@ -33,6 +35,7 @@ const SACADA = {
   titulo: 'ensayo',
   acordes: 4,
   bpm: 96,
+  oido: { acordes: [], acabaEnMs: 8000 },
 };
 const ROTULO_DEL_AUDIO = /Saca los acordes de un vídeo o un sonido tuyo/;
 
@@ -62,6 +65,7 @@ beforeEach(() => {
   mirarElFichero.mockResolvedValue(DOS_PISTAS);
   sacarLaHoja.mockReset();
   sacarLaHoja.mockResolvedValue(SACADA);
+  escribirLaHoja.mockReset();
   alMontar.mockReset();
   alCancelar.mockReset();
   render(<MontarCancion alMontar={alMontar} alCancelar={alCancelar} />);
@@ -286,6 +290,42 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
 
     acabar(SACADA);
     await waitFor(() => expect(screen.getByLabelText(ROTULO_DEL_AUDIO)).toBeEnabled());
+  });
+
+  it('«La mitad» vuelve a escribir la misma hoja a medio tempo, sin oír otra vez', async () => {
+    sacarLaHoja.mockResolvedValue({ ...SACADA, bpm: 120 });
+    escribirLaHoja.mockResolvedValue({
+      ...SACADA,
+      fichero: new Uint8Array([3]),
+      acordes: 3,
+      bpm: 60,
+    });
+    await oir(ensayo);
+
+    fireEvent.click(screen.getByRole('button', { name: 'La mitad' }));
+
+    expect(await screen.findByText(/He escrito 3 acordes a 60 pulsos/)).toBeInTheDocument();
+    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 60);
+    expect(sacarLaHoja).toHaveBeenCalledTimes(1);
+    // A 60, la mitad ya se sale de lo que se escribe.
+    expect(screen.getByRole('button', { name: 'La mitad' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrirla' }));
+    expect(alMontar).toHaveBeenCalledWith(
+      expect.objectContaining({ fichero: new Uint8Array([3]), propio: ensayo }),
+    );
+  });
+
+  it('«El doble» lo dobla, y no se ofrece si se sale de lo que se escribe', async () => {
+    escribirLaHoja.mockResolvedValue({ ...SACADA, bpm: 192 });
+    await oir(ensayo);
+
+    fireEvent.click(screen.getByRole('button', { name: 'El doble' }));
+
+    expect(await screen.findByText(/a 192 pulsos/)).toBeInTheDocument();
+    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 192);
+    expect(screen.getByRole('button', { name: 'El doble' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'La mitad' })).toBeEnabled();
   });
 
   it('si no se deja leer dice por qué y no monta nada', async () => {
