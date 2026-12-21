@@ -773,6 +773,31 @@ describe('el porqué tiene que ser verdad', () => {
     expect(miente('Pasa por el bVII.')).toBe('nombra el grado bVII');
   });
 
+  /**
+   * La sexta y la novena añadida se leen como acordes (adr/0238). Antes un `Bb6` no
+   * casaba con el patrón y pasaba sin mirar: con la bossa escribiendo sextas, el
+   * modelo las nombra.
+   */
+  it('un acorde con sexta o novena añadida se lee, y vale donde suena su tríada', () => {
+    expect(miente('Mete un Bb6 de bossa.')).toBe('nombra Bb6');
+    expect(miente('Un Dadd9 abriría el color.')).toBe('nombra Dadd9');
+    expect(miente('Acaba en Dm6, como una bossa.')).toBe('nombra Dm6');
+    // Como la séptima: lo añadido no cambia qué acorde es.
+    expect(miente('El C6 del principio descansa y el Am6 lo oscurece.')).toBeNull();
+    // Y en su sitio: `G C6` vuelve a ser `V I`, que llega al 4 y no al 2.
+    const conSexta: SalidasRequest = {
+      ...EN_DO,
+      progression: EN_DO.progression.map((paso, i) =>
+        i === 0 ? { ...paso, especie: 'sexta' as const } : paso,
+      ),
+    };
+    const perfecta = hecha(conSexta, ['I', 'IV', 'V', 'I']);
+    expect(miente('G C6 en el 4: cadencia perfecta.', perfecta, conSexta)).toBeNull();
+    expect(miente('G C6 en el 2: cadencia perfecta.', perfecta, conSexta)).toBe(
+      'nombra V I donde no suena',
+    );
+  });
+
   it('la tonalidad escrita no es un acorde, y la «A» de una frase es la preposición', () => {
     expect(miente('En D mayor sonaría distinto, pero aquí oscurece.')).toBeNull();
     expect(miente('A la vuelta, el iv oscurece.')).toBeNull();

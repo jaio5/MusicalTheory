@@ -507,13 +507,14 @@ export function loQueNoEsta(
     // es la preposición. Un acorde de La así escrito se deja pasar, que es aceptar
     // de menos.
     const esLaPreposicion = simbolo === 'A' && /^\s+\p{Ll}/u.test(despues);
-    // Con séptima es el mismo acorde: un G7 vale donde suena un G. Y escrito
-    // entero también, que un `Cmaj7` sin su 7 no es ningún cifrado.
+    // Con séptima es el mismo acorde: un G7 vale donde suena un G, y lo mismo con
+    // la sexta o la novena añadida (`sinLoAnadido`). Y escrito entero también, que
+    // un `Cmaj7` sin su 7 no es ningún cifrado.
     if (
       !esLaTonalidad &&
       !esLaPreposicion &&
       !simbolos.has(simbolo) &&
-      !simbolos.has(simbolo.replace(/7$/u, ''))
+      !simbolos.has(sinLoAnadido(simbolo))
     ) {
       return `nombra ${simbolo}`;
     }
@@ -626,16 +627,25 @@ function aGrados(texto: string, propuesta: SalidaPropuesta, request: SalidasRequ
         /^\s+\p{Ll}/u.test(despues) &&
         // «El A del 1» es el acorde: detrás de un artículo no hay preposición.
         !/\b(?:el|del|al|tu|su|de|por|y|en)\s+$/iu.test(texto.slice(0, donde)));
-    const suyo = grado.get(simbolo) ?? grado.get(simbolo.replace(/7$/u, ''));
+    const suyo = grado.get(simbolo) ?? grado.get(sinLoAnadido(simbolo));
     return noEsUnAcorde || suyo === undefined
       ? simbolo
       : `${suyo}${simbolo.endsWith('7') && !simbolo.endsWith('maj7') ? '7' : ''}`;
   });
 }
 
-/** Un acorde escrito: `C`, `F#m`, `Bb`, `Bdim`, `G7`. Solo en mayúscula. */
+/**
+ * Un acorde escrito: `C`, `F#m`, `Bb`, `Bdim`, `G7`, `D6`, `Am6`, `Cadd9`. Solo en
+ * mayúscula. La sexta y la novena añadida entraron con las especies que un bloque
+ * guarda (adr/0238): sin ellas un `D6` no casaba con nada y se quedaba sin mirar.
+ */
 const ACORDE_ESCRITO =
-  /(?<![\p{L}#\d/])([A-G](?:#|b)?(?:maj7|m7|m|dim|aug|sus2|sus4|7|5)?)(?![\p{L}#\d])/gu;
+  /(?<![\p{L}#\d/])([A-G](?:#|b)?(?:maj7|m7|m6|m|dim|aug|sus2|sus4|add9|7|6|5)?)(?![\p{L}#\d])/gu;
+
+/** El cifrado sin su séptima, su sexta o su novena añadida: la tríada que lo lleva. */
+function sinLoAnadido(simbolo: string): string {
+  return simbolo.replace(/(?:7|6|add9)$/u, '');
+}
 
 /** Un grado escrito: `IV`, `bVII`, `vii°`, `V/vi`. */
 const GRADO_ESCRITO =
