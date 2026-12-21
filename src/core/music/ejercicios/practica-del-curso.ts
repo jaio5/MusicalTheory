@@ -99,8 +99,9 @@ export interface NivelPractico {
      */
     readonly sinTritono?: true;
     /**
-     * El cromatismo en mayor (adr/0251): una nota fuera de la escala por melodía,
-     * como floreo o como nota de paso que sube; con `baja`, también de paso bajando.
+     * El cromatismo (adr/0251, y en menor adr/0255): una nota fuera de la escala por
+     * melodía, como floreo o como nota de paso que sube; con `baja`, también de paso
+     * bajando.
      */
     readonly cromatismo?: { readonly baja: boolean };
   };
@@ -602,12 +603,17 @@ function repartoDe(texto: string, entre: number): number {
 }
 
 /** Si esos dos grados vecinos están a un tono, que es lo que un cromatismo parte en dos. */
-function aUnTono(uno: number, otro: number): boolean {
-  return Math.abs(semitonosDe(uno, 'major') - semitonosDe(otro, 'major')) === 2;
+function aUnTono(uno: number, otro: number, mode: KeyMode): boolean {
+  return Math.abs(semitonosDe(uno, mode) - semitonosDe(otro, mode)) === 2;
+}
+
+/** El grado dentro de la octava, de 1 a 7. */
+function gradoSimple(grado: number): number {
+  return ((grado - 1) % 7) + 1;
 }
 
 /**
- * La melodía en mayor con una nota cromática, o nulo si no tiene dónde (adr/0251).
+ * La melodía con una nota cromática, o nulo si no tiene dónde (adr/0251).
  *
  * - **Floreo**: en un giro que baja un tono y vuelve (5–4–5), la de en medio se
  *   alza y queda a medio tono. La melodía no cambia de largo.
@@ -617,11 +623,16 @@ function aUnTono(uno: number, otro: number): boolean {
  * Nunca antes de la tercera nota, nunca donde haría falta una doble alteración
  * (`seEscribe`), y **el grado alterado no vuelve natural después**: no hay
  * becuadro de precaución.
+ *
+ * **En menor solo se altera lo que rodea a la dominante** (adr/0255): el cuarto
+ * alzado, que va al quinto, o el quinto bajado, que baja al cuarto. Y la melodía no
+ * lleva sensible: sus séptimos, si los hay, bajan naturales.
  */
 export function conCromatismo(
   grados: readonly number[],
   clase: Cromatismo,
   seEscribe: (grado: number, alter: number) => boolean,
+  mode: KeyMode = 'major',
 ): MelodiaCromatica | null {
   const alter = clase === 'paso-que-baja' ? -1 : 1;
   for (let i = 1; i < grados.length - 1; i += 1) {
@@ -648,7 +659,15 @@ export function conCromatismo(
     const vuelveNatural = salida.grados
       .slice(salida.donde + 1)
       .some((grado) => (grado - alterado) % 7 === 0);
-    if (aUnTono(ahora, despues) && seEscribe(alterado, alter) && !vuelveNatural) {
+    const enSuSitio =
+      mode === 'major' ||
+      (gradoSimple(alterado) === (alter === 1 ? 4 : 5) && sensiblesDe(salida.grados, 0) !== null);
+    if (
+      aUnTono(ahora, despues, mode) &&
+      seEscribe(alterado, alter) &&
+      !vuelveNatural &&
+      enSuSitio
+    ) {
       return salida;
     }
   }
@@ -656,9 +675,10 @@ export function conCromatismo(
 }
 
 /**
- * Los grados de una melodía del curso que no lleva sensible; en mayor, y donde el
- * curso lo canta, la mitad de las veces con su nota cromática (adr/0251). Como con la sensible, se sacan melodías hasta dar con una
- * que tenga dónde llevarla; si no sale, va la del curso sin tocar.
+ * Los grados de una melodía del curso que no lleva sensible; donde el curso lo
+ * canta, con su nota cromática la mitad de las veces en mayor (adr/0251) y una de
+ * cada tres en menor (adr/0255). Como con la sensible, se sacan melodías hasta dar
+ * con una que tenga dónde llevarla; si no sale, va la del curso sin tocar.
  */
 export function melodiaConCromatismo(
   nivel: NivelPractico,
@@ -674,18 +694,30 @@ export function melodiaConCromatismo(
     return { grados, alter: grados.map(() => 0), clase: null };
   };
   const { cromatismo } = nivel.melodia;
-  const laLleva = laPide || repartoDe(`${sal}|cromatismo`, 2) === 0;
-  if (mode !== 'major' || cromatismo === undefined || !laLleva) {
+  // Cada modo reparte con su sal: las melodías en mayor ya publicadas no se mueven.
+  const laLleva =
+    laPide ||
+    (mode === 'major'
+      ? repartoDe(`${sal}|cromatismo`, 2) === 0
+      : repartoDe(`${sal}|cromatismo en menor`, 3) === 0);
+  if (cromatismo === undefined || !laLleva) {
     return sinNada();
   }
-  const clase = CROMATISMOS[repartoDe(`${sal}|clase`, cromatismo.baja ? 3 : 2)]!;
-  // La nota de paso se añade: la melodía de la que sale lleva una menos.
-  const largo = clase === 'floreo' ? cuantas : cuantas - 1;
-  for (let intento = 0; intento < intentos; intento += 1) {
-    const azar = gradosDelNivel(nivel, largo, `${sal}|cromatica ${intento}`, 'major');
-    const salida = conCromatismo(azar, clase, seEscribe);
-    if (salida !== null) {
-      return { grados: salida.grados, alter: salida.alter, clase };
+  const cuantasClases = cromatismo.baja ? 3 : 2;
+  const primera = repartoDe(`${sal}|clase`, cuantasClases);
+  // En menor hay menos sitio —solo junto a la dominante y sin sensible—: si la clase
+  // que toca no cabe, se prueba con las otras. En mayor no, que ya está publicado.
+  const vueltas = mode === 'major' ? 1 : cuantasClases;
+  for (let vuelta = 0; vuelta < vueltas; vuelta += 1) {
+    const clase = CROMATISMOS[(primera + vuelta) % cuantasClases]!;
+    // La nota de paso se añade: la melodía de la que sale lleva una menos.
+    const largo = clase === 'floreo' ? cuantas : cuantas - 1;
+    for (let intento = 0; intento < intentos; intento += 1) {
+      const azar = gradosDelNivel(nivel, largo, `${sal}|cromatica ${intento}`, mode);
+      const salida = conCromatismo(azar, clase, seEscribe, mode);
+      if (salida !== null) {
+        return { grados: salida.grados, alter: salida.alter, clase };
+      }
     }
   }
   return sinNada();
@@ -705,11 +737,15 @@ function conSusAlzadas(melodia: { readonly grados: number[]; readonly sensibles:
 }
 
 /** Lo que se le puede pedir a una melodía, si el curso lo canta. */
-export type LoQueSePide = 'melodica' | 'cromatismo' | null;
+export type LoQueSePide = 'melodica' | 'cromatismo' | 'cromatismo-en-menor' | null;
 
-/** La tonalidad de una melodía del curso, elegida con la sal; con `modo`, solo entre las suyas. */
-function tonalidadDe(nivel: NivelPractico, sal: string, modo: KeyMode | null): Tonalidad {
-  const tonalidades = nivel.melodia.tonalidades.filter((una) => modo === null || una.mode === modo);
+/** La tonalidad de una melodía del curso, elegida con la sal entre las que valen. */
+function tonalidadDe(
+  nivel: NivelPractico,
+  sal: string,
+  vale: (una: Tonalidad) => boolean,
+): Tonalidad {
+  const tonalidades = nivel.melodia.tonalidades.filter(vale);
   return tonalidades[semillaDe(sal) % tonalidades.length]!;
 }
 
@@ -722,34 +758,50 @@ export function melodiaDelNivel(
   cuantas: number,
   sal: string,
   /**
-   * Que vaya en menor y suba por la melódica (adr/0249), o en mayor y con su nota
-   * cromática (adr/0251). Si el curso no lo canta, no cambia nada.
+   * Que vaya en menor y suba por la melódica (adr/0249), o con su nota cromática,
+   * en mayor (adr/0251) o en menor (adr/0255). Si el curso no lo canta, no cambia
+   * nada.
    */
   pide: LoQueSePide = null,
 ): { readonly oido: EarExercise; readonly tonalidad: Tonalidad } {
   const pideLaMelodica = pide === 'melodica' && nivel.melodia.sensible?.melodica === true;
-  const pideCromatismo = pide === 'cromatismo' && nivel.melodia.cromatismo !== undefined;
-  const tonalidad = tonalidadDe(
-    nivel,
-    `${sal}|tonalidad`,
-    pideLaMelodica ? 'minor' : pideCromatismo ? 'major' : null,
-  );
+  const pideCromatismo =
+    (pide === 'cromatismo' || pide === 'cromatismo-en-menor') &&
+    nivel.melodia.cromatismo !== undefined;
+  const enMenor = pideCromatismo && pide === 'cromatismo-en-menor';
+  const tonalidad = tonalidadDe(nivel, `${sal}|tonalidad`, (una) => {
+    if (pideLaMelodica) {
+      return una.mode === 'minor';
+    }
+    if (enMenor) {
+      // Pedida en menor, va donde el cuarto alzado cabe en un signo: en Do♯ menor
+      // sería un Fa doble sostenido.
+      return una.mode === 'minor' && keyDegree(una.tonic, 'minor', 4).alter < 1;
+    }
+    return !pideCromatismo || una.mode === 'major';
+  });
   // En menor, desde que el curso ha visto la armónica, el séptimo que sube a la
   // tónica es la sensible. En mayor ya lo es sin tocar nada.
   const conSensible = tonalidad.mode === 'minor' && nivel.melodia.sensible !== undefined;
-  const { grados, alter, clase } = conSensible
-    ? conSusAlzadas(melodiaConSensible(nivel, cuantas, sal, INTENTOS, pideLaMelodica))
-    : // En mayor, donde el curso lo canta, una nota cromática que quepa en un solo signo.
-      melodiaConCromatismo(
+  // Donde el curso lo canta, una nota cromática que quepa en un solo signo.
+  const conCromatica = pideLaMelodica
+    ? null
+    : melodiaConCromatismo(
         nivel,
         cuantas,
         sal,
         tonalidad.mode,
         (grado, cuanto) =>
-          Math.abs(keyDegree(tonalidad.tonic, 'major', ((grado - 1) % 7) + 1).alter + cuanto) <= 1,
+          Math.abs(keyDegree(tonalidad.tonic, tonalidad.mode, gradoSimple(grado)).alter + cuanto) <=
+          1,
         INTENTOS,
         pideCromatismo,
       );
+  // En menor, la que no lleva nota cromática lleva su sensible, como antes.
+  const { grados, alter, clase } =
+    conCromatica !== null && (conCromatica.clase !== null || !conSensible)
+      ? conCromatica
+      : conSusAlzadas(melodiaConSensible(nivel, cuantas, sal, INTENTOS, pideLaMelodica));
   const base: EarExercise = {
     degrees: [
       tonalidad.mode === 'major' ? 'I' : 'i',
@@ -842,12 +894,16 @@ export function pasosDeLaPractica(
   const largo = (base: number) => Math.min(8, Math.max(3, base + 2 * mas));
   // Por azar la subida melódica puede no salir en toda una unidad: la última
   // melodía de Practica y de Úsalo la lleva, donde el curso la canta (adr/0249).
-  // Y la primera, en mayor y con su nota cromática (adr/0251).
+  // Y la primera, en mayor y con su nota cromática (adr/0251); la de en medio de
+  // Practica, que tiene tres, la lleva en menor (adr/0255).
   const loQueSePide = (indice: number): LoQueSePide => {
     if (momento === 'aprende') {
       return null;
     }
-    return indice === cuantos - 1 ? 'melodica' : indice === 0 ? 'cromatismo' : null;
+    if (indice === cuantos - 1) {
+      return 'melodica';
+    }
+    return indice === 0 ? 'cromatismo' : 'cromatismo-en-menor';
   };
   let ejercicios: Ejercicio[];
   switch (unit.practica) {
