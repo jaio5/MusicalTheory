@@ -17,7 +17,7 @@ import type { EstadoDelVideo } from '@media/video-de-youtube';
 const hoja = {
   titulo: 'La de prueba',
   artista: 'Nadie',
-  pistas: [{ indice: 0, nombre: 'Guitarra' }],
+  pistas: [{ indice: 0, nombre: 'Guitarra' }] as { indice: number; nombre: string }[],
   compases: 32,
   duracionMs: () => 64_000,
   // Dos segundos por compás, y el último no suena nunca.
@@ -412,6 +412,57 @@ describe('moverse por la canción', () => {
 
     expect(hoja.ponerVelocidad).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /^Velocidad/ })).toHaveTextContent('75 %');
+  });
+});
+
+/**
+ * Cambiar de pista (adr/0240): solo con más de una, y solo si quien lo monta
+ * sabe qué hacer con el cambio.
+ */
+describe('la pista', () => {
+  const alCambiarDePista = vi.fn();
+  const DOS = [
+    { indice: 0, nombre: 'Guitarra' },
+    { indice: 1, nombre: ' ' },
+  ];
+
+  async function conPistas(pistas: typeof DOS, conCambio = true) {
+    hoja.pistas = pistas;
+    render(
+      <Reproductor
+        titulo="La de prueba"
+        video="aqz-KE-bpKQ"
+        fichero={FICHERO}
+        pista={0}
+        sincronia={SINCRONIA}
+        alAjustar={alAjustar}
+        {...(conCambio ? { alCambiarDePista } : {})}
+      />,
+    );
+    await act(async () => {});
+  }
+
+  afterEach(() => {
+    hoja.pistas = [DOS[0]!];
+  });
+
+  it('con una sola no se ofrece', async () => {
+    await conPistas([DOS[0]!]);
+    expect(screen.queryByRole('group', { name: 'La pista' })).not.toBeInTheDocument();
+  });
+
+  it('sin quien reciba el cambio, tampoco', async () => {
+    await conPistas(DOS, false);
+    expect(screen.queryByRole('group', { name: 'La pista' })).not.toBeInTheDocument();
+  });
+
+  it('con varias se elige, la que suena marcada, y la que no tiene nombre se numera', async () => {
+    await conPistas(DOS);
+
+    expect(screen.getByRole('radio', { name: 'Guitarra' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Pista 2' }));
+
+    expect(alCambiarDePista).toHaveBeenCalledWith(1);
   });
 });
 

@@ -178,6 +178,26 @@ describe('retocar', () => {
     expect(retocar.mock.calls[0]?.[1]).not.toHaveProperty('fichero');
   });
 
+  // Cambiar de pista (adr/0240): la tablatura viaja, y se mide como al crearla.
+  it('con tablatura, la escribe también', async () => {
+    retocar.mockResolvedValue({ kind: 'ok', tutorial: { ...RESUMEN, id: ID, updatedAt: 2 } });
+
+    const res = await PUT(pedir('PUT', { ...ENTERA, id: ID }));
+
+    expect(res.status).toBe(200);
+    expect(retocar).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({ id: ID, fichero: 'QUJD' }),
+    );
+  });
+
+  it('con una tablatura que no vale no escribe nada: no deja la de antes diciendo que sí', async () => {
+    expect((await PUT(pedir('PUT', { ...RESUMEN, id: ID, fichero: 'no es base64' }))).status).toBe(
+      400,
+    );
+    expect(retocar).not.toHaveBeenCalled();
+  });
+
   it('sin identificador no hay a quién retocar', async () => {
     expect((await PUT(pedir('PUT', RESUMEN))).status).toBe(404);
     expect(retocar).not.toHaveBeenCalled();

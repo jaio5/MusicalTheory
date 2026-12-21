@@ -533,10 +533,9 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 Está hecho lo primero ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
 y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni en
 Safari. El trozo que se repite ya se elige por compases
-([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)). Falta:
+([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)), y se cambia de pista con la canción abierta: a la cuenta suben las que caben ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), sin probar con un fichero que no quepa entero. Falta:
 
 - **Sacar la tablatura del vídeo.** Hoy hay que traer el fichero hecho.
-- **Cambiar de pista** una vez guardada: se guarda solo la que se eligió.
 
 ## Lo que se decidió no hacer
 

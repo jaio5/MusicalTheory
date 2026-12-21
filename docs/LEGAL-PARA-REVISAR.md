@@ -633,7 +633,8 @@ aplicación** (iría en el aviso legal, y quizá en una línea junto a la frase)
 ### 1.12. Las canciones para seguir: tablaturas de obras ajenas y un marco de YouTube
 
 `/tocar` ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
-deja subir a la cuenta una pista de tablatura —un fichero de Guitar Pro, que suele
+deja subir a la cuenta las pistas de una tablatura que quepan en 110 KB
+([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md); antes era una sola) —un fichero de Guitar Pro, que suele
 ser la transcripción de una obra con derechos— y tocarla sobre un vídeo de YouTube
 incrustado. Para revisar, sin revisar aún:
 

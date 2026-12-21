@@ -329,21 +329,45 @@ export async function mirarElFichero(fichero: Uint8Array): Promise<LoQueTraeElFi
   };
 }
 
+export interface LoQueCabe {
+  /** Un Guitar Pro con las pistas que caben, la elegida la primera. */
+  readonly fichero: Uint8Array;
+  /** Cuántas pistas lleva, y cuántas traía el fichero. */
+  readonly guardadas: number;
+  readonly total: number;
+}
+
 /**
- * El mismo fichero con una sola pista, como Guitar Pro.
+ * El mismo fichero con **las pistas que caben** en `maxBytes`, la elegida la
+ * primera, como Guitar Pro (adr/0240).
  *
- * Es lo que se guarda en la cuenta: una canción entera con su batería, su bajo
- * y sus tres guitarras pesa más de lo que cabe en una petición, y de todo eso
- * solo se va a tocar una. Devuelve el fichero tal cual si la pista no existe.
+ * Es lo que se guarda en la cuenta. Una canción entera con su batería, su bajo y
+ * sus tres guitarras puede pesar más de lo que cabe en una petición: van la que
+ * se toca y, detrás, las demás en su orden hasta donde quepan, y se sueltan desde
+ * el final. La elegida va siempre, quepa o no: quien llama mide y lo dice.
+ * Devuelve el fichero tal cual si la pista no existe.
  */
-export async function quedarseConUnaPista(fichero: Uint8Array, pista: number): Promise<Uint8Array> {
+export async function quedarseConLasQueCaben(
+  fichero: Uint8Array,
+  pista: number,
+  maxBytes: number,
+): Promise<LoQueCabe> {
   const alphaTab = await import('@coderline/alphatab');
   const partitura = alphaTab.importer.ScoreLoader.loadScoreFromBytes(fichero);
-  const elegida = partitura.tracks[pista];
+  const todas = partitura.tracks;
+  const elegida = todas[pista];
   if (elegida === undefined) {
-    return fichero;
+    return { fichero, guardadas: todas.length, total: todas.length };
   }
-  elegida.index = 0;
-  partitura.tracks = [elegida];
-  return new alphaTab.exporter.Gp7Exporter().export(partitura, new alphaTab.Settings());
+  const orden = [elegida, ...todas.filter((una) => una !== elegida)];
+  for (let cuantas = orden.length; ; cuantas -= 1) {
+    partitura.tracks = orden.slice(0, cuantas);
+    partitura.tracks.forEach((una, indice) => {
+      una.index = indice;
+    });
+    const bytes = new alphaTab.exporter.Gp7Exporter().export(partitura, new alphaTab.Settings());
+    if (bytes.length <= maxBytes || cuantas === 1) {
+      return { fichero: bytes, guardadas: cuantas, total: orden.length };
+    }
+  }
 }

@@ -157,12 +157,13 @@ export async function crearTutorial(userId: string, tutorial: Tutorial): Promise
 }
 
 /**
- * Escribe encima del título, el vídeo y la coincidencia. **La tablatura no se
- * toca**: corregir cuándo empieza no tiene que volver a subir cien kilobytes.
+ * Escribe encima del título, el vídeo y la coincidencia. **La tablatura solo se
+ * toca si viene**: corregir cuándo empieza no tiene que volver a subir cien
+ * kilobytes, y cambiar de pista sí la trae, con la nueva delante (adr/0240).
  */
 export async function retocarTutorial(
   userId: string,
-  tutorial: ResumenDeTutorial,
+  tutorial: ResumenDeTutorial & { readonly fichero?: string },
 ): Promise<GuardarTutorial> {
   const base = db();
   if (base === null) {
@@ -174,7 +175,11 @@ export async function retocarTutorial(
   try {
     const [fila] = await base
       .update(tutoriales)
-      .set({ ...columnasDe(tutorial), updatedAt: new Date() })
+      .set({
+        ...columnasDe(tutorial),
+        ...(tutorial.fichero !== undefined && { fichero: tutorial.fichero }),
+        updatedAt: new Date(),
+      })
       .where(and(eq(tutoriales.id, tutorial.id), eq(tutoriales.userId, userId)))
       .returning(RESUMEN);
     return fila === undefined ? { kind: 'no-existe' } : { kind: 'ok', tutorial: resumenDe(fila) };

@@ -428,7 +428,8 @@ El detalle entero, con la tabla de qué da cada plan y qué se guarda de ti, est
 
 ### Las tablaturas de `/tocar` son de obras ajenas
 
-Quien monta una canción para seguir sube a su cuenta una pista de tablatura que
+Quien monta una canción para seguir sube a su cuenta las pistas de una tablatura
+que quepan en 110 KB ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), que
 normalmente transcribe una obra de otro, y la toca sobre un vídeo de YouTube
 incrustado ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md)).
 Hoy la usa una persona y la tablatura es privada de su cuenta. **Antes de abrir al

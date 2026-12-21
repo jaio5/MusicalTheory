@@ -90,6 +90,17 @@ describe('guardar y leer', () => {
     expect(leida.kind === 'ok' && leida.tutorial.fichero).toBe('QUJD');
   });
 
+  it('retocar con tablatura la cambia: es cambiar de pista', async () => {
+    const userId = await cuenta();
+    const id = await crear(userId);
+
+    const retocada = await repo.retocarTutorial(userId, { ...CANCION, id, fichero: 'REVG' });
+
+    expect(retocada.kind).toBe('ok');
+    const leida = await repo.leerTutorial(userId, id);
+    expect(leida.kind === 'ok' && leida.tutorial.fichero).toBe('REVG');
+  });
+
   it('los puntos de coincidencia van y vuelven, y sin ninguno no hay campo', async () => {
     const userId = await cuenta();
     const puntos = [{ compas: 9, tabMs: 16_000, videoMs: 21_000 }];

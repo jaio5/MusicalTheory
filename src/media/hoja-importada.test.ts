@@ -144,16 +144,17 @@ vi.mock('@coderline/alphatab', () => {
     },
     exporter: {
       Gp7Exporter: class {
-        export(partitura: unknown) {
-          estado.exportado = partitura;
-          return new Uint8Array([7, 7, 7]);
+        export(partitura: { tracks: unknown[] }) {
+          estado.exportado = { ...partitura, tracks: [...partitura.tracks] };
+          // Tres bytes por pista: así se puede probar lo que cabe.
+          return new Uint8Array(3 * partitura.tracks.length).fill(7);
         }
       },
     },
   };
 });
 
-const { abrirLaHoja, MARGEN_DE_LA_MARCA, mirarElFichero, quedarseConUnaPista } =
+const { abrirLaHoja, MARGEN_DE_LA_MARCA, mirarElFichero, quedarseConLasQueCaben } =
   await import('./hoja-importada');
 
 const COLORES = { cifras: '#111111', lineas: '#222222', barras: '#333333', apagado: '#444444' };
@@ -429,19 +430,33 @@ describe('mirar un fichero sin pintarlo', () => {
   });
 });
 
-describe('quedarse con una pista', () => {
-  it('exporta un Guitar Pro con esa sola, puesta la primera', async () => {
-    const bytes = await quedarseConUnaPista(FICHERO, 1);
+describe('quedarse con las pistas que caben', () => {
+  const exportadas = () => (estado.exportado as typeof PARTITURA).tracks.map((una) => una.name);
 
-    expect(bytes).toEqual(new Uint8Array([7, 7, 7]));
-    expect((estado.exportado as typeof PARTITURA).tracks).toMatchObject([
-      { index: 0, name: 'Bajo' },
-    ]);
-    expect((estado.exportado as typeof PARTITURA).tracks).toHaveLength(1);
+  it('si caben todas van todas, la elegida la primera', async () => {
+    const cabe = await quedarseConLasQueCaben(FICHERO, 1, 100);
+
+    expect(cabe.guardadas).toBe(cabe.total);
+    expect(cabe.fichero).toHaveLength(3 * cabe.total);
+    expect(exportadas()[0]).toBe('Bajo');
+    expect((estado.exportado as typeof PARTITURA).tracks.map((una) => una.index)).toEqual(
+      exportadas().map((_, indice) => indice),
+    );
+  });
+
+  it('si no caben se sueltan desde el final, y la elegida va aunque no quepa', async () => {
+    const dos = await quedarseConLasQueCaben(FICHERO, 0, 6);
+    expect(dos.guardadas).toBe(2);
+    expect(dos.fichero).toHaveLength(6);
+
+    const una = await quedarseConLasQueCaben(FICHERO, 1, 0);
+    expect(una.guardadas).toBe(1);
+    expect(exportadas()).toEqual(['Bajo']);
   });
 
   it('si la pista no existe, devuelve el fichero como vino', async () => {
-    expect(await quedarseConUnaPista(FICHERO, 9)).toBe(FICHERO);
+    const cabe = await quedarseConLasQueCaben(FICHERO, 9, 100);
+    expect(cabe.fichero).toBe(FICHERO);
     expect(estado.exportado).toBeNull();
   });
 });

@@ -7,9 +7,9 @@
  * fichero de Guitar Pro que lee alphaTab, guardado tal cual (adr/0207).
  *
  * **El vídeo no se guarda**: se guarda su identificador, once caracteres, y
- * quien lo sirve es YouTube cada vez. **La tablatura sí**, y solo la pista que
- * se va a tocar: así pesa poco y a la cuenta sube lo mínimo de una obra que no
- * es de quien la sube.
+ * quien lo sirve es YouTube cada vez. **La tablatura sí**: la pista que se toca
+ * y, detrás, las demás que quepan en `MAX_FICHERO`, para poder cambiar de pista
+ * (adr/0240).
  */
 
 import { isRecordOrEmpty } from '@core/parse';
@@ -222,7 +222,7 @@ export interface ResumenDeTutorial extends Sincronia {
 }
 
 export interface Tutorial extends ResumenDeTutorial {
-  /** La pista que se toca, como fichero de Guitar Pro en base64. */
+  /** Las pistas que caben, la que se toca delante, como Guitar Pro en base64. */
   readonly fichero: string;
 }
 
