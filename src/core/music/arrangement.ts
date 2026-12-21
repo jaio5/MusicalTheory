@@ -35,7 +35,7 @@ import {
   simboloDeEspecie,
   type EspecieDeBloque,
 } from './chords';
-import type { PitchClass } from './notes';
+import { normalizePitchClass, type PitchClass } from './notes';
 import { voiceForPlayback, type PlaybackStep, type TimedEvent } from './playback';
 import {
   degreeInMode,
@@ -61,6 +61,8 @@ import {
   capoEnSuSitio,
   leerCapo,
   MAX_BARS,
+  MAX_VUELTAS,
+  esSubida,
   MAX_SECTIONS,
   MAX_SECTION_DEGREES,
   MAX_SECTION_NAME,
@@ -70,6 +72,7 @@ import {
   tieneAlgo,
   type FormaFijada,
   type SectionRole,
+  type Subida,
   type Song,
   type SongSection,
 } from './song';
@@ -294,6 +297,35 @@ export interface Part {
    * guardado antes de existir esto se sigue leyendo sin tocarlo.
    */
   readonly repeats?: number;
+  /**
+   * Cuántos semitonos por encima de la tonalidad de la canción suena la parte
+   * (adr/0252): el último estribillo, un tono arriba.
+   *
+   * **Sube todo lo que hay dentro y no cambia nada de lo escrito**: los bloques
+   * siguen diciendo sus grados y las notas sus semitonos sobre la tónica, solo que
+   * la tónica de esta parte es otra (`tonicaDe`). Así una copia del estribillo
+   * sube con un solo dato, y quitarlo la devuelve a donde estaba.
+   *
+   * Opcional y ausente quiere decir que no sube, como `repeats` ausente es una.
+   */
+  readonly sube?: Subida;
+}
+
+/** Los semitonos que sube una parte sobre la tonalidad de la canción; cero si no sube. */
+export function subeDe(part: Pick<Part, 'sube'>): number {
+  return part.sube ?? 0;
+}
+
+/**
+ * La tónica con la que se leen los grados de una parte: la de la canción, más lo
+ * que la parte sube (adr/0252).
+ *
+ * Es una clase de altura, para escribir y resolver acordes. **Para una altura
+ * que suena no vale**: al pasar de Si a Do daría una séptima abajo. Ahí se suma
+ * `subeDe` al número MIDI.
+ */
+export function tonicaDe(tonic: PitchClass, part: Pick<Part, 'sube'>): PitchClass {
+  return normalizePitchClass(tonic + subeDe(part));
 }
 
 export interface Arrangement {
@@ -448,7 +480,7 @@ export function repeatsOf(part: Part): number {
  * para una canción, y un número grande aquí solo sirve para dejar sonando diez
  * minutos de lo mismo sin querer.
  */
-export const MAX_REPEATS = 4;
+export const MAX_REPEATS = MAX_VUELTAS;
 
 /** Cuántos pulsos ocupa una parte **escrita**, sin contar las vueltas. */
 export function partBeats(part: Part): number {
@@ -490,6 +522,24 @@ export function setRepeats(arrangement: Arrangement, partId: string, repeats: nu
   return mapPart(arrangement, partId, (part) => {
     const siguiente = Math.min(MAX_REPEATS, Math.max(1, Math.round(repeats)));
     return siguiente === repeatsOf(part) ? part : { ...part, repeats: siguiente };
+  });
+}
+
+/**
+ * Sube una parte medio tono o un tono, o la devuelve a la tonalidad con cero
+ * (adr/0252). Cualquier otro número no cambia nada.
+ */
+export function setSube(arrangement: Arrangement, partId: string, sube: number): Arrangement {
+  return mapPart(arrangement, partId, (part) => {
+    if (sube === subeDe(part)) {
+      return part;
+    }
+    if (sube === 0) {
+      const sinSubir: { -readonly [K in keyof Part]: Part[K] } = { ...part };
+      delete sinSubir.sube;
+      return sinSubir;
+    }
+    return esSubida(sube) ? { ...part, sube } : part;
   });
 }
 
@@ -883,7 +933,7 @@ export function playbackStepsOf(
   // enciende en pantalla deja de ser el que suena.
   return recorrido(arrangement, partId).flatMap(({ part }) =>
     part.blocks.map((block) => {
-      const chord = blockChord(tonic, mode, block);
+      const chord = blockChord(tonicaDe(tonic, part), mode, block);
       return { notes: chord.notes, root: chord.root, beats: block.beats };
     }),
   );
@@ -982,8 +1032,8 @@ export function tramosDe(
     let enPulsos = desde;
     const acordes = part.blocks.map((block) => {
       // Con `blockChord` y no con el grado a secas: si el bloque lleva séptima,
-      // tiene que sonar la séptima.
-      const chord = blockChord(tonic, mode, block);
+      // tiene que sonar la séptima. Y con la tónica de la parte, que puede subir.
+      const chord = blockChord(tonicaDe(tonic, part), mode, block);
       const acorde: AcordeEnElTiempo = {
         blockId: block.id,
         startBeat: enPulsos,
@@ -1029,7 +1079,8 @@ export function soundOf(
         events.push({
           startBeat: tramo.startBeat + note.start,
           beats: note.length,
-          midis: [midiOf(note, tonic)],
+          // Lo que sube la parte se suma a la altura, no a la tónica: no da la vuelta.
+          midis: [midiOf(note, tonic) + subeDe(tramo.part)],
           instrumento: 'punteo',
         });
         owners.push(null);
@@ -1434,6 +1485,11 @@ export function arrangementFromSong(
         // `parseSong` no sabe cuánto dura una parte: eso es de aquí.
         .filter(cabeEnLaParte),
       bars: Math.max(BARS_POR_DEFECTO, section.bars ?? 0),
+      // El papel, las vueltas y la subida vuelven con la parte. El papel se
+      // guardaba y no volvía: un estribillo se abría como una idea.
+      ...(section.role === undefined ? {} : { role: section.role }),
+      ...(section.vueltas === undefined ? {} : { repeats: section.vueltas }),
+      ...(section.sube === undefined ? {} : { sube: section.sube }),
     })),
     // El capo vuelve con la canción, y sin campo si es cero: abrir una canción
     // sin capo da el mismo montaje que antes de que existiera.
@@ -1513,6 +1569,9 @@ export function sectionsFromArrangement(
           // `idea` no se escribe, por lo mismo que el resto: es el valor por
           // omisión y escribirlo haría crecer la canción sin decir nada.
           ...(part.role === undefined || part.role === DEFAULT_ROLE ? {} : { role: part.role }),
+          // Las vueltas y la subida, igual: una y ninguna son lo de siempre.
+          ...(repeatsOf(part) === 1 ? {} : { vueltas: repeatsOf(part) }),
+          ...(part.sube === undefined ? {} : { sube: part.sube }),
           // Solo si se ha alargado a mano: una parte de cuatro compases es lo de
           // fábrica y no hace falta escribirlo.
           ...(part.bars === BARS_POR_DEFECTO ? {} : { bars: part.bars }),
@@ -1814,6 +1873,7 @@ function leerParte(raw: unknown, vistos: IdsVistos): Part | null {
     : BARS_POR_DEFECTO;
   const role = raw['role'];
   const repeats = raw['repeats'];
+  const sube = raw['sube'];
   return {
     id: idLibre(raw['id'], vistos.partes),
     name: nombreDeParte(raw['name']) ?? 'Parte',
@@ -1824,6 +1884,7 @@ function leerParte(raw: unknown, vistos: IdsVistos): Part | null {
     ...(esNumero(repeats)
       ? { repeats: Math.min(MAX_REPEATS, Math.max(1, Math.round(repeats))) }
       : {}),
+    ...(esSubida(sube) ? { sube } : {}),
   };
 }
 

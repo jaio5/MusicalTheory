@@ -201,6 +201,18 @@ export interface SongSection {
    * reabrir dejaría la partitura encogida a lo que hay dentro.
    */
   readonly bars?: number;
+  /**
+   * Cuántas vueltas se da a la parte, si son más de una: el `repeats` del lienzo.
+   *
+   * No se guardaba, y un estribillo que iba dos veces volvía de la cuenta yendo
+   * una. Ausente quiere decir una, como allí.
+   */
+  readonly vueltas?: number;
+  /**
+   * Cuántos semitonos por encima de la tonalidad suena la parte, si sube
+   * (adr/0252). Ausente quiere decir que va en la tonalidad de la canción.
+   */
+  readonly sube?: Subida;
 }
 
 /**
@@ -272,6 +284,20 @@ export const MAX_SECTION_DEGREES = 32;
  * Treinta y dos compases: más que eso no es una parte, es la canción.
  */
 export const MAX_BARS = 32;
+
+/** Las vueltas que caben en una parte: cuatro, las mismas que en el lienzo (`MAX_REPEATS`). */
+export const MAX_VUELTAS = 4;
+
+/**
+ * Lo que puede subir una parte sobre la tonalidad de la canción, en semitonos
+ * (adr/0252): medio tono o un tono, que es la subida del último estribillo.
+ */
+export const SUBIDAS = [1, 2] as const;
+export type Subida = (typeof SUBIDAS)[number];
+
+export function esSubida(value: unknown): value is Subida {
+  return SUBIDAS.some((una) => una === value);
+}
 
 /**
  * El traste más alto donde se pone el capo.
@@ -590,6 +616,8 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
         const formas = asFormas(record['formas'], degrees.length);
         const compasesPorBloque = asCompasesPorBloque(record['compasesPorBloque'], degrees.length);
         const bars = record['bars'];
+        const vueltas = record['vueltas'];
+        const sube = record['sube'];
 
         // Se omite lo que no dice nada, igual que al escribir. Leer y guardar
         // tienen que dar lo mismo, o una canción crecería sola cada vez que se
@@ -609,6 +637,11 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
           ...(formas.some((forma) => forma !== null) ? { formas } : {}),
           // Solo si agrupa de verdad: con un bloque por compás no dice nada.
           ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
+          // Una vuelta es lo de siempre y no se escribe; más de cuatro no caben.
+          ...(typeof vueltas === 'number' && Number.isFinite(vueltas) && Math.round(vueltas) > 1
+            ? { vueltas: Math.min(MAX_VUELTAS, Math.round(vueltas)) }
+            : {}),
+          ...(esSubida(sube) ? { sube } : {}),
         };
       })
       // Una sección sin acordes ni notas no es una sección: es una fila vacía que

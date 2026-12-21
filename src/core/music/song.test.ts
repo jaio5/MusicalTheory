@@ -17,6 +17,7 @@ import {
   MAX_SECTION_DEGREES,
   MAX_SECTIONS,
   MAX_SONG_NAME,
+  esSubida,
   parseSong,
   resolveSection,
   songLength,
@@ -629,6 +630,25 @@ describe('una cancion guardada con la forma cambiada', () => {
     expect(seccion({ bars: 0 })?.sections[0]?.bars).toBeUndefined();
     expect(seccion({ bars: Number.POSITIVE_INFINITY })?.sections[0]?.bars).toBeUndefined();
     expect(seccion({ bars: 3.4 })?.sections[0]?.bars).toBe(3);
+  });
+
+  it('las vueltas se leen de dos a cuatro, y una o un disparate no se escriben', () => {
+    expect(seccion({ vueltas: 2 })?.sections[0]?.vueltas).toBe(2);
+    expect(seccion({ vueltas: 9 })?.sections[0]?.vueltas).toBe(4);
+    expect(seccion({ vueltas: 2.6 })?.sections[0]?.vueltas).toBe(3);
+    for (const vueltas of [1, 0, 1.2, 'dos', Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(seccion({ vueltas })?.sections[0]).not.toHaveProperty('vueltas');
+    }
+  });
+
+  it('una parte sube medio tono o un tono, y nada más', () => {
+    expect(seccion({ sube: 1 })?.sections[0]?.sube).toBe(1);
+    expect(seccion({ sube: 2 })?.sections[0]?.sube).toBe(2);
+    for (const sube of [0, 3, 1.5, -1, '2', null]) {
+      expect(seccion({ sube })?.sections[0]).not.toHaveProperty('sube');
+    }
+    expect(esSubida(2)).toBe(true);
+    expect(esSubida(12)).toBe(false);
   });
 
   /**
