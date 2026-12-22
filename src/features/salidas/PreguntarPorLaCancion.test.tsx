@@ -206,6 +206,17 @@ describe('la pregunta siguiente', () => {
       consejo: RESPUESTA.consejo,
       puso: false,
     });
+
+    // La tercera lleva la anterior y, de la de antes de esa, la pregunta (adr/0264).
+    fetchCancion.mockResolvedValueOnce(contesta({ consejo: 'Repite el final.', variantes: [] }));
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+    await screen.findByText('Repite el final.');
+    expect(fetchCancion.mock.calls[2]![0].anterior).toEqual({
+      pregunta: '¿Cómo la acabo?',
+      consejo: 'Acaba en Do mayor.',
+      puso: false,
+      antes: '¿Qué le falta?',
+    });
   });
 
   it('si se puso una variante, la siguiente lo cuenta', async () => {

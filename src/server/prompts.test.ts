@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest';
 import {
   ARMAZON_DE_LO_ANTERIOR_EN_TOKENS,
   MAX_CONSEJO_ANTERIOR,
+  MAX_CONSEJO_ANTERIOR_CON_ANTES,
+  MAX_PREGUNTA_ANTERIOR_CON_ANTES,
+  MAX_PREGUNTA_DE_ANTES,
   MAX_PREGUNTA_ANTERIOR,
   RESERVA_DE_LO_ANTERIOR_EN_TOKENS,
   MAX_PREGUNTA_POR_LA_CANCION,
@@ -34,6 +37,7 @@ import {
   CANCION_SYSTEM_PROMPT,
   cancionSchema,
   AHORA_PREGUNTA,
+  ANTES_DE_ESO_PREGUNTO,
   ANTES_DE_LO_ANTERIOR,
   PUSO_ALGO,
   RECORDATORIO_DE_LA_CANCION,
@@ -199,6 +203,24 @@ describe('el presupuesto de tokens de preguntar por la canción', () => {
       (MAX_PREGUNTA_ANTERIOR + MAX_CONSEJO_ANTERIOR) * 2 + ARMAZON_DE_LO_ANTERIOR_EN_TOKENS,
     );
     expect(RESERVA_DE_LO_ANTERIOR_EN_TOKENS).toBeLessThan(TOPE_DE_LA_CANCION_EN_TOKENS / 2);
+  });
+
+  /**
+   * Con la pregunta de dos veces atrás (adr/0264) el armazón gana una línea y las
+   * letras bajan: juntas siguen dentro de la misma reserva, que es la que se guarda.
+   */
+  it('con la pregunta de antes de esa, todo cabe en la misma reserva', () => {
+    const marca = marcaConClave('PREGUNTA', 'ffffff');
+    const armazon = estimatedTokens(
+      ANTES_DE_LO_ANTERIOR,
+      `${marca}\n${ANTES_DE_ESO_PREGUNTO} \nPreguntó: \nLe contestaste: \n${marca}`,
+      PUSO_ALGO,
+      AHORA_PREGUNTA,
+      '\n\n\n',
+    );
+    const letras =
+      MAX_PREGUNTA_DE_ANTES + MAX_PREGUNTA_ANTERIOR_CON_ANTES + MAX_CONSEJO_ANTERIOR_CON_ANTES;
+    expect(armazon + letras * 2).toBeLessThanOrEqual(RESERVA_DE_LO_ANTERIOR_EN_TOKENS);
   });
 
   it('la salida tiene sitio para el consejo y tres variantes', () => {

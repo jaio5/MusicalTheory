@@ -21,7 +21,10 @@
 import { aiError, type AiError, type AiErrorCode } from '@core/ai-errors';
 import {
   MAX_CONSEJO_ANTERIOR,
+  MAX_CONSEJO_ANTERIOR_CON_ANTES,
   MAX_PREGUNTA_ANTERIOR,
+  MAX_PREGUNTA_ANTERIOR_CON_ANTES,
+  MAX_PREGUNTA_DE_ANTES,
   MAX_PREGUNTA_POR_LA_CANCION,
   MAX_VARIANTES,
   RESERVA_DE_LO_ANTERIOR_EN_TOKENS,
@@ -57,7 +60,15 @@ import {
 import { isRecord } from '@core/parse';
 import { copiaLasInstrucciones, esUnCebo } from '@core/prosa-del-modelo';
 
-export { MAX_CONSEJO_ANTERIOR, MAX_PREGUNTA_ANTERIOR, MAX_PREGUNTA_POR_LA_CANCION, MAX_VARIANTES };
+export {
+  MAX_CONSEJO_ANTERIOR,
+  MAX_CONSEJO_ANTERIOR_CON_ANTES,
+  MAX_PREGUNTA_ANTERIOR,
+  MAX_PREGUNTA_ANTERIOR_CON_ANTES,
+  MAX_PREGUNTA_DE_ANTES,
+  MAX_PREGUNTA_POR_LA_CANCION,
+  MAX_VARIANTES,
+};
 
 /**
  * La palabra de la marca que encierra la pregunta en el prompt. **La misma que la
@@ -108,6 +119,11 @@ export interface LoAnterior {
   readonly pregunta: string;
   readonly consejo: string;
   readonly puso: boolean;
+  /**
+   * Lo que se preguntó **antes de esa** (adr/0264), si la conversación ya venía
+   * de una pregunta más atrás. Solo la pregunta: su consejo ya no viaja.
+   */
+  readonly antes?: string;
 }
 
 export interface PeticionPorLaCancion {
@@ -251,11 +267,22 @@ export function leerLoAnterior(crudo: unknown): LoAnterior | null {
   ) {
     return null;
   }
-  const pregunta = deAntes(crudo['pregunta'], MAX_PREGUNTA_ANTERIOR);
-  const consejo = deAntes(crudo['consejo'], MAX_CONSEJO_ANTERIOR);
+  // Con la pregunta de dos veces atrás, las tres se reparten el mismo sitio
+  // (adr/0264): la reserva es una, y recordar más no puede costar más.
+  const antes =
+    typeof crudo['antes'] === 'string' ? deAntes(crudo['antes'], MAX_PREGUNTA_DE_ANTES) : '';
+  const hayAntes = antes !== '';
+  const pregunta = deAntes(
+    crudo['pregunta'],
+    hayAntes ? MAX_PREGUNTA_ANTERIOR_CON_ANTES : MAX_PREGUNTA_ANTERIOR,
+  );
+  const consejo = deAntes(
+    crudo['consejo'],
+    hayAntes ? MAX_CONSEJO_ANTERIOR_CON_ANTES : MAX_CONSEJO_ANTERIOR,
+  );
   return pregunta === '' || consejo === ''
     ? null
-    : { pregunta, consejo, puso: crudo['puso'] === true };
+    : { pregunta, consejo, puso: crudo['puso'] === true, ...(hayAntes ? { antes } : {}) };
 }
 
 /**
@@ -265,7 +292,12 @@ export function leerLoAnterior(crudo: unknown): LoAnterior | null {
  * canción que va a viajar.
  */
 export function loAnteriorDe(
-  llegado: { readonly pregunta: string; readonly respuesta: RespuestaPorLaCancion } | null,
+  llegado: {
+    readonly pregunta: string;
+    readonly respuesta: RespuestaPorLaCancion;
+    /** La pregunta de la vez de antes, si esta ya seguía una conversación. */
+    readonly antes?: string;
+  } | null,
   puso: boolean,
   cancion: CancionParaLaIa,
 ): LoAnterior | null {
@@ -277,7 +309,12 @@ export function loAnteriorDe(
   ) {
     return null;
   }
-  return leerLoAnterior({ pregunta: llegado.pregunta, consejo: llegado.respuesta.consejo, puso });
+  return leerLoAnterior({
+    pregunta: llegado.pregunta,
+    consejo: llegado.respuesta.consejo,
+    puso,
+    antes: llegado.antes,
+  });
 }
 
 /** Si la canción tiene algo sobre lo que opinar: al menos un acorde o una nota. */

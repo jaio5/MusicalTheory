@@ -1097,7 +1097,26 @@ para ver cuánto varía; con la primera pasada son seis de cada uno:
   6, y en 2 de ellas el consejo habla de repetir «al final».
 - «Súbela un tono entero» transporta dos semitonos en 6 de 6.
 
-`pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>]`
+**La conversación de tres preguntas, el 22 de diciembre de 2026**
+([adr/0264](./adr/0264-la-pregunta-por-la-cancion-recuerda-tambien-la-de-antes.md)):
+`pnpm examen:cancion --api --hilo 5 --detalle`, dos pasadas contra `gpt-6-luna`,
+100 llamadas y 0,02 $ cada una. Cinco conversaciones en las que solo la primera
+pregunta dice de qué parte se habla y, en tres, qué se quiere («más triste»). La
+tercera se hace dos veces: con solo la vez anterior y con la pregunta de antes
+también. De 50 conversaciones, 5 se cortaron por un fuera de tema en la segunda
+respuesta; de las otras 45:
+
+| Qué                                   | Solo la anterior | Con la de antes |
+| ------------------------------------- | ---------------- | --------------- |
+| Sigue hablando de la parte            | 44 de 45         | 45 de 45        |
+| Conserva lo que se pidió al principio | 7 de 25          | 22 de 25        |
+
+Se cuenta con expresiones regulares sobre el consejo —si nombra la parte, si dice
+«triste», «alegre», «oscuro» o un vecino—: es un indicio, no lo ha leído un
+músico. La primera pasada, de 36 llamadas y solo con la parte, dio 9 de 9 en los
+dos lados: por eso se añadió lo pedido.
+
+`pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
 `validarRespuesta`—, sin sesión ni cupo. Cuenta:

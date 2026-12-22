@@ -22,6 +22,9 @@ import {
   loAnteriorDe,
   MAX_CONSEJO,
   MAX_CONSEJO_ANTERIOR,
+  MAX_CONSEJO_ANTERIOR_CON_ANTES,
+  MAX_PREGUNTA_ANTERIOR_CON_ANTES,
+  MAX_PREGUNTA_DE_ANTES,
   MAX_PORQUE,
   MAX_PREGUNTA_ANTERIOR,
   MAX_PREGUNTA_POR_LA_CANCION,
@@ -117,6 +120,33 @@ describe('la vez anterior', () => {
     expect(leida.consejo).not.toContain('PREGUNTA');
     // Solo un `true` de verdad cuenta como haber puesto algo.
     expect(leida.puso).toBe(false);
+  });
+
+  it('con la pregunta de antes de esa, las tres se reparten el mismo sitio (adr/0264)', () => {
+    const leida = leerLoAnterior({
+      antes: `###PREGUNTA-abc123### ${'a'.repeat(500)}`,
+      pregunta: 'p'.repeat(500),
+      consejo: 'c'.repeat(900),
+    })!;
+    expect(leida.antes).toHaveLength(MAX_PREGUNTA_DE_ANTES);
+    expect(leida.antes).not.toContain('PREGUNTA');
+    expect(leida.pregunta).toHaveLength(MAX_PREGUNTA_ANTERIOR_CON_ANTES);
+    expect(leida.consejo).toHaveLength(MAX_CONSEJO_ANTERIOR_CON_ANTES);
+    // No ocupa más que la vez anterior sola, descontado lo que añade su armazón.
+    expect(
+      MAX_PREGUNTA_DE_ANTES + MAX_PREGUNTA_ANTERIOR_CON_ANTES + MAX_CONSEJO_ANTERIOR_CON_ANTES,
+    ).toBeLessThan(MAX_PREGUNTA_ANTERIOR + MAX_CONSEJO_ANTERIOR);
+    // Una que no es texto, o que se queda en nada, no cuenta: los topes de siempre.
+    for (const antes of [7, '   ', undefined]) {
+      const sola = leerLoAnterior({ antes, pregunta: 'p'.repeat(500), consejo: 'c'.repeat(900) })!;
+      expect(sola).not.toHaveProperty('antes');
+      expect(sola.pregunta).toHaveLength(MAX_PREGUNTA_ANTERIOR);
+      expect(sola.consejo).toHaveLength(MAX_CONSEJO_ANTERIOR);
+    }
+    // El panel la manda si la respuesta que tiene delante ya seguía a otra.
+    expect(loAnteriorDe({ ...LLEGADO, antes: '¿Cómo la acabo?' }, false, cancion())!.antes).toBe(
+      '¿Cómo la acabo?',
+    );
   });
 
   it('sin las dos frases no hay vez anterior', () => {

@@ -52,11 +52,18 @@ Lo que eso pide y todavía no existe:
   canción no tenga. Destapó que sustituir en toda la canción no llegaba nunca con
   OpenAI, ya arreglado. Repetidos tres casos seis veces: la variante pedida llega
   la mitad de las veces, y a «¿qué le falta?» añade vueltas que nadie pidió en 4 de 6. Falta que lo lea un músico. La pantalla sigue diciendo que es una opinión y que puede equivocarse.
-- **Que la conversación siga más de una vez.** La pregunta siguiente ya lleva la
+- **Que la conversación siga más de dos veces.** La pregunta siguiente lleva la
   anterior, lo que se contestó y si se puso una variante
-  ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), pero
-  una sola vez hacia atrás y solo con canciones que le dejan sitio en su tope. Sin
-  examinar contra un modelo de verdad.
+  ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), y la
+  tercera, además, la pregunta de antes
+  ([adr/0264](./adr/0264-la-pregunta-por-la-cancion-recuerda-tambien-la-de-antes.md)):
+  examinado contra el modelo de pago, la tercera respuesta conserva lo que se
+  pidió al principio en 22 de 25 en vez de en 7 de 25. A la cuarta ya no sabe de la
+  primera, y solo con canciones que le dejan sitio en su tope. No lo ha leído un
+  músico.
+- **Un «No.» a secas se toma a veces por fuera de tema.** En ese examen, a «No.» o
+  «No me convence.» tras un consejo el modelo contestó que no era de la canción en
+  5 de 50, y ahí la conversación se corta. Sin arreglar.
 - **Que el profesor también lea la canción**, y que la forma dé más de sí. Una
   parte nueva ya la propone, como una variante más que se pone al final
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)), y

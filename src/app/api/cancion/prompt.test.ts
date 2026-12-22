@@ -133,6 +133,16 @@ describe('la vez anterior', () => {
     expect(trozos[3]).toContain('¿Cómo la acabo?');
   });
 
+  it('la pregunta de antes de esa va dentro de las mismas marcas, la primera (adr/0264)', () => {
+    const prompt = promptDeLaCancion(
+      leerPeticion({ ...cuerpo(), anterior: { ...ANTERIOR, antes: '¿Y el estribillo?' } })!,
+      () => 'abc123',
+    );
+    expect(prompt.split('###PREGUNTA-abc123###')[1]).toBe(
+      '\nAntes de eso preguntó: ¿Y el estribillo?\nPreguntó: ¿Qué le falta?\nLe contestaste: Tu estrofa no descansa. Prueba a acabar en Am.\n',
+    );
+  });
+
   it('si no puso nada, no se dice que lo puso; y una marca escrita dentro se borra', () => {
     const prompt = promptDeLaCancion(
       leerPeticion({
