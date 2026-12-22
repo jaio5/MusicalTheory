@@ -25,6 +25,7 @@ import {
   ritmoDelNivel,
   ritmoConCambios,
   ritmoConEquivalencia,
+  ritmoConGrupo,
   ritmoEnAmalgama,
   BPM_DE_LA_CORCHEA_EN_AMALGAMA,
   type NivelPractico,
@@ -330,6 +331,63 @@ describe('leer un ritmo', () => {
     // Cuatro golpes iguales que llenan una negra con puntillo.
     expect(CELDAS.cuatrillo.golpes).toHaveLength(4);
     expect(CELDAS.cuatrillo.golpes.reduce((suma, golpe) => suma + golpe.negras, 0)).toBe(1.5);
+  });
+
+  it('el quintillo y el seisillo se leen desde 4.º, uno por lectura y con la toma frenada (adr/0277)', () => {
+    for (const curso of ['elemental-1', 'elemental-2', 'elemental-3']) {
+      expect(ritmoConGrupo(NIVELES_PRACTICOS[curso]!, 2, 'x')).toBeNull();
+    }
+    // Lo que dura una semicorchea al tempo más rápido al que se leen.
+    const semicorchea = 60_000 / BPM_CON_SEMICORCHEAS / 4;
+    const vistos = new Set<string>();
+    for (const curso of ['elemental-4', 'profesional-1', 'profesional-2']) {
+      const nivel = NIVELES_PRACTICOS[curso]!;
+      for (const sal of SALES) {
+        for (const compases of [1, nivel.ritmo.compases]) {
+          const ejercicio = ritmoConGrupo(nivel, compases, sal)!;
+          const grupos = ejercicio.ritmo.filter(
+            (celda) => celda === 'quintillo' || celda === 'seisillo',
+          );
+          expect(grupos).toHaveLength(1);
+          vistos.add(grupos[0]!);
+          expect(ejercicio.compuesto).toBe(false);
+          expect(ejercicio.enunciado).toContain(`un ${grupos[0]}`);
+          expect(ejercicio.bpm).toBeLessThanOrEqual(grupos[0] === 'seisillo' ? 48 : 57);
+          // Los compases se llenan enteros, y lo primero suena.
+          const negras = golpesDe(ejercicio.ritmo).reduce((suma, golpe) => suma + golpe.negras, 0);
+          expect(negras).toBeCloseTo(ejercicio.pulsosPorCompas * compases);
+          expect(CELDAS[ejercicio.ritmo[0]!].golpes[0]!.suena).toBe(true);
+          // Ningún toque más seguido que una semicorchea a 72, con el redondeo.
+          const golpes = golpesEsperados(ejercicio);
+          const huecos = golpes.slice(1).map((golpe, indice) => golpe - golpes[indice]!);
+          expect(Math.min(...huecos)).toBeGreaterThanOrEqual(semicorchea - 2);
+          expect(toleranciaDelPulso(ejercicio)).toBeLessThan(0.5 * Math.min(...huecos));
+        }
+        // Las demás lecturas no los llevan: seguirían todas frenadas.
+        const corriente = ritmoDelNivel(nivel, nivel.ritmo.compases, sal).ritmo;
+        expect(corriente).not.toContain('quintillo');
+        expect(corriente).not.toContain('seisillo');
+      }
+    }
+    expect([...vistos].sort()).toEqual(['quintillo', 'seisillo']);
+  });
+
+  it('la última lectura de Aprende lleva el grupo donde el curso lo lee (adr/0277)', () => {
+    const lecturas = (unidad: string, curso: string, momento: (typeof MOMENTOS)[number]) =>
+      pasosDeLaPractica(
+        findUnit(unidad)!.unit as PracticaUnit,
+        NIVELES_PRACTICOS[curso]!,
+        momento,
+      ).map((paso) => paso.ejercicio as Extract<Ejercicio, { tipo: 'leer-ritmo' }>);
+    const conGrupo = (lectura: { readonly ritmo: readonly string[] }) =>
+      lectura.ritmo.includes('quintillo') || lectura.ritmo.includes('seisillo');
+    for (const momento of MOMENTOS) {
+      const deCuarto = lecturas('e4-leer-ritmo', 'elemental-4', momento);
+      expect(deCuarto.map(conGrupo)).toEqual(
+        deCuarto.map((_, indice) => momento === 'aprende' && indice === deCuarto.length - 1),
+      );
+      expect(lecturas('e3-leer-ritmo', 'elemental-3', momento).some(conGrupo)).toBe(false);
+    }
   });
 
   it('las semicorcheas se leen desde 3.º, y nunca más deprisa de lo que da un dedo', () => {

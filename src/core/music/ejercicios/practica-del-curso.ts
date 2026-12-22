@@ -88,6 +88,8 @@ export interface NivelPractico {
     /** La negra por minuto, y la negra con puntillo en los compuestos. */
     readonly bpm: number;
     readonly bpmCompuesto: number;
+    /** Los grupos de más de cuatro en un pulso, que se leen en una lectura suya (adr/0277). */
+    readonly grupos?: readonly Celda[];
   };
   readonly melodia: {
     readonly tonalidades: readonly Tonalidad[];
@@ -197,6 +199,12 @@ const DE_LOS_ALTOS: readonly Celda[] = [
   'tresillo',
   ...SEMICORCHEAS,
 ];
+/**
+ * Los grupos de más de cuatro en un pulso simple (adr/0277). No van con las demás
+ * celdas: frenan la toma (`topeDelDedo`), y repartidos al azar frenarían casi
+ * todas las lecturas del curso. Sale uno, en una lectura suya (`ritmoConGrupo`).
+ */
+const GRUPOS_DE_MAS: readonly Celda[] = ['quintillo', 'seisillo'];
 const COMPUESTAS: readonly Celda[] = ['tresCorcheas', 'negraYCorchea', 'negraConPuntillo'];
 /** El 5/8 y el 7/8, con el grupo de tres delante o detrás (adr/0263). */
 const AMALGAMAS: readonly (readonly number[])[] = [
@@ -285,6 +293,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
   'elemental-4': {
     ritmo: {
       simples: DE_LOS_ALTOS,
+      grupos: GRUPOS_DE_MAS,
       compuestas: COMPUESTAS_CON_GRUPOS,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
@@ -307,6 +316,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
   'profesional-1': {
     ritmo: {
       simples: DE_LOS_ALTOS,
+      grupos: GRUPOS_DE_MAS,
       compuestas: COMPUESTAS_CON_GRUPOS,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
@@ -330,6 +340,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
   'profesional-2': {
     ritmo: {
       simples: DE_LOS_ALTOS,
+      grupos: GRUPOS_DE_MAS,
       compuestas: COMPUESTAS_CON_GRUPOS,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
@@ -367,9 +378,22 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
  */
 export const BPM_CON_SEMICORCHEAS = 72;
 
-/** Si alguna nota de la celda dura menos que una corchea de tresillo. */
-function tieneSemicorcheas(celda: Celda): boolean {
-  return CELDAS[celda].golpes.some((golpe) => golpe.negras < 0.3);
+/**
+ * El tempo más rápido al que se leen unas celdas, o infinito si ninguna pide
+ * frenar: que la nota más corta no baje de lo que dura una semicorchea a 72
+ * (adr/0225). Con semicorcheas son 72; con un quintillo, 57; con un seisillo, 48
+ * (adr/0277).
+ */
+function topeDelDedo(celdas: readonly Celda[]): number {
+  const cortas = celdas
+    .flatMap((celda) => CELDAS[celda].golpes)
+    .map((golpe) => golpe.negras)
+    // Lo que dura menos que una corchea de tresillo.
+    .filter((negras) => negras < 0.3);
+  return Math.min(
+    Infinity,
+    ...cortas.map((negras) => Math.floor(negras * 4 * BPM_CON_SEMICORCHEAS + 1e-9)),
+  );
 }
 
 /** Cuántas negras dura una celda. */
@@ -387,7 +411,8 @@ const EMPIEZA_CALLANDO: ReadonlySet<Celda> = new Set(['silencio', 'contratiempo'
 function compas(celdas: readonly Celda[], negras: number, sal: string, primero: boolean): Celda[] {
   const out: Celda[] = [];
   let quedan = negras;
-  while (quedan > 0) {
+  // Con margen: seis sextos de negra no suman uno justo.
+  while (quedan > 1e-9) {
     const caben = barajada(celdas, semillaDe(`${sal}|${out.length}`)).filter(
       (celda) =>
         negrasDe(celda) <= quedan + 1e-9 &&
@@ -415,12 +440,7 @@ export function ritmoDelNivel(nivel: NivelPractico, compases: number, sal: strin
   const porCompas = Array.from({ length: compases }, (_, indice) =>
     compas(celdas, negras, `${sal}|${indice}`, indice === 0),
   );
-  const deprisa = porCompas.flat().some(tieneSemicorcheas);
-  const bpm = compuesto
-    ? ritmo.bpmCompuesto
-    : deprisa
-      ? Math.min(ritmo.bpm, BPM_CON_SEMICORCHEAS)
-      : ritmo.bpm;
+  const bpm = compuesto ? ritmo.bpmCompuesto : Math.min(ritmo.bpm, topeDelDedo(porCompas.flat()));
   const cifra = compuesto ? `${pulsos * 3}/8` : `${pulsos}/4`;
   return {
     tipo: 'leer-ritmo',
@@ -430,6 +450,46 @@ export function ritmoDelNivel(nivel: NivelPractico, compases: number, sal: strin
     pulsosPorCompas: pulsos,
     bpm,
     porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} ${compuesto ? 'la negra con puntillo' : 'la negra'}: un toque por cada nota y ninguno en los silencios.`,
+  };
+}
+
+/** Cuántas notas pone cada grupo en un pulso, dicho con letra. */
+const NOTAS_DEL_GRUPO: Partial<Record<Celda, string>> = { quintillo: 'cinco', seisillo: 'seis' };
+
+/**
+ * Un ritmo en compás simple con **un** quintillo o un seisillo (adr/0277), o nulo
+ * si el curso no los lee. El grupo llena un pulso de un compás, y lo demás se
+ * llena con las celdas del curso; la toma va al tempo que deja el grupo.
+ */
+export function ritmoConGrupo(
+  nivel: NivelPractico,
+  compases: number,
+  sal: string,
+): LeerRitmo | null {
+  const { grupos, simples } = nivel.ritmo;
+  if (grupos === undefined) {
+    return null;
+  }
+  const semilla = semillaDe(`${sal}|grupo`);
+  const grupo = grupos[semilla % grupos.length]!;
+  const pulsos = [2, 3, 4][Math.floor(semilla / grupos.length) % 3]!;
+  const suyo = semillaDe(`${sal}|donde`) % compases;
+  const porCompas = Array.from({ length: compases }, (_, indice) => {
+    if (indice !== suyo) {
+      return compas(simples, pulsos, `${sal}|${indice}`, indice === 0);
+    }
+    // El grupo abre su compás: suena, así que también vale para empezar.
+    return [grupo, ...compas(simples, pulsos - 1, `${sal}|${indice}`, false)];
+  });
+  const bpm = Math.min(nivel.ritmo.bpm, topeDelDedo(porCompas.flat()));
+  return {
+    tipo: 'leer-ritmo',
+    enunciado: `Lee el ritmo en ${pulsos}/4, que lleva un ${grupo}: ${NOTAS_DEL_GRUPO[grupo]} notas iguales en un pulso. Púlsalo a su tiempo, después del compás de entrada.`,
+    ritmo: porCompas.flat(),
+    compuesto: false,
+    pulsosPorCompas: pulsos,
+    bpm,
+    porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} la negra: el ${grupo} reparte ${NOTAS_DEL_GRUPO[grupo]} notas iguales en un pulso, y por eso va más despacio.`,
   };
 }
 
@@ -494,9 +554,7 @@ export function ritmoConCambios(
   const porCompas = medidas.map((negras, indice) =>
     compas(simples, negras, `${sal}|${indice}`, indice === 0),
   );
-  const bpm = porCompas.flat().some(tieneSemicorcheas)
-    ? Math.min(nivel.ritmo.bpm, BPM_CON_SEMICORCHEAS)
-    : nivel.ritmo.bpm;
+  const bpm = Math.min(nivel.ritmo.bpm, topeDelDedo(porCompas.flat()));
   return {
     tipo: 'leer-ritmo',
     enunciado: `Lee el ritmo, que cambia de compás: ${enLista(medidas.map((negras) => `${negras}/4`))}. La negra no cambia. Púlsalo a su tiempo, después de un compás de entrada de ${uno}/4.`,
@@ -539,11 +597,7 @@ export function ritmoConEquivalencia(
     ),
   );
   // El pulso es uno solo: el más lento de los dos, y el de las semicorcheas si las hay.
-  const bpm = Math.min(
-    nivel.ritmo.bpm,
-    nivel.ritmo.bpmCompuesto,
-    ...(porCompas.flat().some(tieneSemicorcheas) ? [BPM_CON_SEMICORCHEAS] : []),
-  );
+  const bpm = Math.min(nivel.ritmo.bpm, nivel.ritmo.bpmCompuesto, topeDelDedo(porCompas.flat()));
   const cifra = (compuesto: boolean) => (compuesto ? `${pulsos * 3}/8` : `${pulsos}/4`);
   return {
     tipo: 'leer-ritmo',
@@ -1112,10 +1166,16 @@ export function pasosDeLaPractica(
           momento === 'practica' && indice === 1
             ? ritmoConEquivalencia(nivel, compases, salDe(indice))
             : null;
+        // Y la última de Aprende, con un quintillo o un seisillo (adr/0277).
+        const conGrupo =
+          momento === 'aprende' && indice === cuantos - 1
+            ? ritmoConGrupo(nivel, compases, salDe(indice))
+            : null;
         return (
           enAmalgama ??
           conCambios ??
           conEquivalencia ??
+          conGrupo ??
           ritmoDelNivel(nivel, compases, salDe(indice))
         );
       });

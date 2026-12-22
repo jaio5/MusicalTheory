@@ -412,6 +412,18 @@ describe('el ritmo en una línea', () => {
     expect(celda(2)).not.toHaveAttribute('class');
   });
 
+  it('un quintillo y un seisillo son semicorcheas barradas con su número (adr/0277)', () => {
+    for (const cuantos of [5, 6]) {
+      const { container } = render(
+        <FiguraRitmica golpes={Array.from({ length: cuantos }, () => suena(1 / cuantos))} />,
+      );
+      expect(container.querySelectorAll(`[data-barra="${cuantos}"]`)).toHaveLength(1);
+      // Dos barras: son semicorcheas.
+      expect(container.querySelectorAll('[data-barra] rect')).toHaveLength(2);
+      expect(container.querySelector('text')).toHaveTextContent(String(cuantos));
+    }
+  });
+
   it('un cuatrillo son cuatro corcheas barradas con su cuatro (adr/0274)', () => {
     const cuatrillo = render(
       <FiguraRitmica golpes={[suena(0.375), suena(0.375), suena(0.375), suena(0.375)]} />,
