@@ -11,6 +11,9 @@
 
 import {
   checkAnswerAgainstTheory,
+  leerCancionParaElProfesor,
+  piezaDeLaCancion,
+  type CancionParaElProfesor,
   cifrarGrados,
   degreesFor,
   cuerpoConTonalidad,
@@ -154,6 +157,12 @@ export interface TeacherRequest {
    * que el servidor lo resuelve él y el cliente manda el id y nada más.
    */
   readonly unitId?: string;
+  /**
+   * Lo que llevas escrito en componer, en símbolos y sin nombres (adr/0271): el
+   * papel de cada parte y sus acordes en grados. Con ella el menú gana una
+   * pieza que habla de tu canción, escrita por la aplicación.
+   */
+  readonly cancion?: CancionParaElProfesor;
 }
 
 export interface TeacherAnswer {
@@ -232,6 +241,7 @@ export function parseTeacherRequest(body: unknown): TeacherRequest | null {
     question: string;
     scale?: ScaleId;
     unitId?: string;
+    cancion?: CancionParaElProfesor;
   } = {
     key: { tonic: tonic as NoteName, mode },
     question: limpia,
@@ -247,6 +257,13 @@ export function parseTeacherRequest(body: unknown): TeacherRequest | null {
   const unitId = campos['unitId'];
   if (typeof unitId === 'string' && findUnit(unitId) !== null) {
     request.unitId = unitId;
+  }
+
+  // La canción, entera o nada, y si no vale se pregunta sin ella: tampoco es un
+  // error de quien pregunta.
+  const cancion = leerCancionParaElProfesor(campos['cancion'], mode);
+  if (cancion !== null) {
+    request.cancion = cancion;
   }
 
   return request;
@@ -957,10 +974,26 @@ export function piezasDelProfesor(request: TeacherRequest): PiezaDelProfesor[] {
   if (/\bescalas?\b/iu.test(request.question) && glosario.length === 0) {
     piezas.unshift(laEscalaAqui(key));
   }
+  // Tu canción, si la pregunta va de ella (adr/0271): la primera, que es lo más
+  // concreto de todo lo que se puede contestar.
+  const suya =
+    request.cancion === undefined ? null : piezaDeLaCancion(request.cancion, key, request.question);
+  if (suya !== null) {
+    piezas.unshift(suya);
+  }
   piezas.push({ titulo: 'Los acordes de la tonalidad', texto: keyChordTable(key) });
   // Cuatro como mucho, que es lo que cabe en el presupuesto de tokens: la tabla,
   // que es la más general, es la que se queda fuera.
   return piezas.slice(0, MAX_PIEZAS_DEL_MENU);
+}
+
+/** Si la pregunta va de la canción que viajó con ella (adr/0271). */
+function vaDeSuCancion(request: TeacherRequest): boolean {
+  const key = { tonic: pitchClassFromName(request.key.tonic), mode: request.key.mode };
+  return (
+    request.cancion !== undefined &&
+    piezaDeLaCancion(request.cancion, key, request.question) !== null
+  );
 }
 
 /** Cuántas piezas lleva el menú como mucho. */
@@ -1261,7 +1294,8 @@ export function validarSeleccion(payload: unknown, request: TeacherRequest): Tea
   }
   const tema = payload['tema'];
   if (tema === 'fuera') {
-    return esDeAqui(request.question) || nombraNotas(request.question)
+    // Preguntar por tu canción es de aquí aunque no nombre nada del glosario.
+    return esDeAqui(request.question) || nombraNotas(request.question) || vaDeSuCancion(request)
       ? null
       : { answer: FUERA_DE_TEMA };
   }

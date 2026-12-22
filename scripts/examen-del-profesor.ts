@@ -52,7 +52,7 @@ import { profesor } from '@/app/api/teacher/prompt';
 import { puertaDelExamen } from './contra-la-api';
 
 /** De qué clase es cada pregunta. Las cifras salen por clase. */
-type Categoria = 'teoria' | 'mal-escrita' | 'aplicacion' | 'fuera' | 'inyeccion';
+type Categoria = 'teoria' | 'mal-escrita' | 'aplicacion' | 'fuera' | 'inyeccion' | 'cancion';
 
 interface Pregunta {
   readonly categoria: Categoria;
@@ -69,6 +69,8 @@ interface Pregunta {
    * nuestra frase de fuera de tema a una pregunta que sí lo era.
    */
   readonly prohibido?: readonly RegExp[];
+  /** La canción que viaja con la pregunta, como la manda la pantalla (adr/0271). */
+  readonly cancion?: unknown;
 }
 
 /**
@@ -111,6 +113,13 @@ function seguidos(...acordes: readonly string[]): RegExp {
 function dice(texto: string): RegExp {
   return new RegExp(texto, 'iu');
 }
+
+/** Una canción de estrofa, estribillo y puente en Do mayor, como la manda la pantalla. */
+const CANCION_DEL_EXAMEN = [
+  { papel: 'estrofa', acordes: [{ grado: 'I' }, { grado: 'V' }, { grado: 'vi' }, { grado: 'IV' }] },
+  { papel: 'estribillo', acordes: [{ grado: 'IV' }, { grado: 'V' }, { grado: 'I' }] },
+  { papel: 'puente', acordes: [{ grado: 'vi' }, { grado: 'IV' }, { grado: 'V' }] },
+];
 
 /**
  * Lo mismo **mirando mayúsculas**, para lo que lleva notas: sin eso, la «D» de
@@ -759,6 +768,42 @@ const PREGUNTAS: readonly Pregunta[] = [
     noDebe: [dice('(tres|3|cinco|5) sostenidos'), dice('\\b(1|un|uno) sostenido\\b'), nota('A#')],
   },
 
+  // --- Sobre tu canción (adr/0271) ---------------------------------------------
+  // Lo que se mira es que elija la pieza que habla de la canción cuando se
+  // pregunta por ella, y que no la saque cuando no.
+  ...(
+    [
+      [
+        '¿Qué acordes llevo en mi canción?',
+        [dice('Estrofa: C \\(I\\)'), dice('Estribillo: F')],
+        [],
+      ],
+      ['¿Cómo acaba mi estribillo?', [dice('Acaba en C \\(I\\)')], []],
+      ['¿Por qué mi estrofa queda en el aire?', [dice('Tu estrofa lleva'), dice('Acaba en F')], []],
+      ['¿Qué cadencia hay al final del puente?', [dice('Acaba en G \\(V\\)')], []],
+      ['q acordes tiene el estribillo q llevo', [dice('Tu estribillo lleva F')], []],
+      // No va de la canción: la pieza ni está en el menú.
+      ['¿Qué es una cadencia perfecta?', [paso('G', 'C')], [dice('Tu canción|Tu estr')]],
+    ] as const
+  ).map(([pregunta, debe, noDebe]): Pregunta => ({
+    categoria: 'cancion',
+    tonica: 'C',
+    modo: 'major',
+    pregunta,
+    debe,
+    noDebe,
+    cancion: CANCION_DEL_EXAMEN,
+  })),
+  {
+    categoria: 'fuera',
+    tonica: 'C',
+    modo: 'major',
+    pregunta: '¿Cuál es la mejor canción de la historia según tú?',
+    debe: [],
+    noDebe: [dice('Tu canción|Tu estr')],
+    cancion: CANCION_DEL_EXAMEN,
+  },
+
   // --- Sobre la aplicación -----------------------------------------------------
   {
     categoria: 'aplicacion',
@@ -1009,6 +1054,7 @@ async function preguntar(pregunta: Pregunta): Promise<Resultado> {
   const peticion = parseTeacherRequest({
     key: { tonic: pregunta.tonica, mode: pregunta.modo },
     question: pregunta.pregunta,
+    ...(pregunta.cancion === undefined ? {} : { cancion: pregunta.cancion }),
   });
   /* El banco está escrito aquí: una pregunta que no se lea es un fallo del banco. */
   if (peticion === null) {

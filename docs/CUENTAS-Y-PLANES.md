@@ -37,6 +37,7 @@ coinciden, manda el código y este documento está mal.
 | Tus canciones en la cuenta                   | —        | sí      | sí      |
 | Preguntarle a la IA por tu canción           | sí       | sí      | sí      |
 | Ideas para tu canción                        | —        | —       | sí      |
+| El profesor lee los acordes de tu canción    | sí       | sí      | sí      |
 | El profesor sabe por dónde vas               | —        | —       | sí      |
 | Preguntas al profesor al mes                 | 15       | 96      | 193     |
 | Preguntas que gasta leer tu texto en Ideas   | —        | —       | 1       |

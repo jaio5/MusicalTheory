@@ -1147,6 +1147,13 @@ solo se queja de ella. 75 de 75 en una pasada de cinco —15 de 15 quitando la
 parte dicha, 5 de 5 sin proponerlo en el control—, y los diecinueve casos
 generales, 19 de 19 con el prompt recortado. 95 llamadas y 0,019 $.
 
+**El profesor y tu canción, el mismo día**
+([adr/0271](./adr/0271-el-profesor-lee-tu-cancion-con-una-pieza-mas-del-menu.md)):
+`pnpm examen:profesor --api --solo cancion`, seis preguntas con una canción de
+estrofa, estribillo y puente viajando con ellas. 6 de 6 contra `gpt-6-luna`: elige
+la pieza de la canción cuando se pregunta por ella. Seis llamadas, menos de un
+céntimo; una pasada y una canción.
+
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
