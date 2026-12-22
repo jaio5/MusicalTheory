@@ -56,7 +56,9 @@ El prompt de sistema gana una frase y el peor caso medido se queda dentro.
   escritos: doce partes de dieciséis acordes son 627 tokens y la conservan; doce de
   treinta y dos, 867, y no. Con punteos largos no se ha medido.
 - **Una vez, no la conversación entera.** A la tercera pregunta ya no sabe de la
-  primera.
+  primera. Desde el
+  [adr/0264](./0264-la-pregunta-por-la-cancion-recuerda-tambien-la-de-antes.md)
+  lleva también la pregunta de antes, en la misma reserva.
 - De lo hecho solo cuenta la variante puesta; un cambio a toda la canción
   (adr/0209) no se dice, aunque la canción que viaja ya lo lleva.
 - El consejo anterior llega recortado a 160 letras: de uno largo, el principio.

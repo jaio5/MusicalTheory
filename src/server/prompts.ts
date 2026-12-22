@@ -279,6 +279,8 @@ export const ANTES_DE_LO_ANTERIOR =
 export const PUSO_ALGO =
   'Después puso en su canción una de las variantes que le propusiste: ya está en la de arriba.';
 export const AHORA_PREGUNTA = 'Ahora pregunta:';
+/** Delante de la pregunta de dos veces atrás, dentro de las marcas (adr/0264). */
+export const ANTES_DE_ESO_PREGUNTO = 'Antes de eso preguntó:';
 
 /**
  * La forma de la respuesta: el tema, el consejo y las variantes.

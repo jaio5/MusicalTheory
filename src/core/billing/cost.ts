@@ -342,6 +342,16 @@ export const MAX_PREGUNTA_POR_LA_CANCION = 240;
 export const MAX_PREGUNTA_ANTERIOR = 80;
 export const MAX_CONSEJO_ANTERIOR = 160;
 
+/**
+ * Con **la pregunta de antes de esa** (adr/0264), las tres piezas se reparten el
+ * mismo sitio: la pregunta de dos veces atrás, la anterior y su consejo. Suman
+ * veinte letras menos que las dos de arriba, que es lo que ocupa de más su
+ * armazón, así que la reserva no cambia y una pregunta sigue costando lo mismo.
+ */
+export const MAX_PREGUNTA_DE_ANTES = 60;
+export const MAX_PREGUNTA_ANTERIOR_CON_ANTES = 60;
+export const MAX_CONSEJO_ANTERIOR_CON_ANTES = 100;
+
 /** Cuántas variantes de una parte pueden volver con el consejo. Como las ideas: tres. */
 export const MAX_VARIANTES = 3;
 

@@ -18,6 +18,7 @@ import { leerCancionParaLaIa } from '@server/cancion-para-la-ia';
 import { SIN_IA } from '@server/fake-model';
 import {
   AHORA_PREGUNTA,
+  ANTES_DE_ESO_PREGUNTO,
   ANTES_DE_LO_ANTERIOR,
   CANCION_SYSTEM_PROMPT,
   cancionSchema,
@@ -60,7 +61,8 @@ function loAnteriorEnTexto(
   return [
     ANTES_DE_LO_ANTERIOR,
     entreMarcas(
-      `Preguntó: ${anterior.pregunta}\nLe contestaste: ${anterior.consejo}`,
+      // Lo de dos veces atrás, solo la pregunta (adr/0264): da el hilo.
+      `${anterior.antes === undefined ? '' : `${ANTES_DE_ESO_PREGUNTO} ${anterior.antes}\n`}Preguntó: ${anterior.pregunta}\nLe contestaste: ${anterior.consejo}`,
       PALABRA_DE_LA_PREGUNTA,
       clave,
     ),

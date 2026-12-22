@@ -258,11 +258,11 @@ export default function Privacidad() {
           pregunta y símbolos de música: la tonalidad, la escala, los grados de tu canción y, con el
           plan Medio, qué unidades llevas hechas. Si preguntas por tu canción viaja entera, también
           en símbolos: sus acordes, las notas del punteo con su sitio en el mástil y los nombres que
-          hayas puesto a sus partes; y si sigues preguntando, tu pregunta anterior y lo que te
-          contestó la IA, recortadas. Nunca audio, ni tu correo ni tu nombre. No escribas en la
-          pregunta ni en esos nombres nada personal: no hace falta para contestarte. Se manda para
-          contestarte, que es lo que pides (RGPD art. 6.1.b), y aquí no se guarda la pregunta: solo
-          que la hiciste, para el cupo.
+          hayas puesto a sus partes; y si sigues preguntando, tus dos preguntas anteriores y lo
+          último que te contestó la IA, recortadas. Nunca audio, ni tu correo ni tu nombre. No
+          escribas en la pregunta ni en esos nombres nada personal: no hace falta para contestarte.
+          Se manda para contestarte, que es lo que pides (RGPD art. 6.1.b), y aquí no se guarda la
+          pregunta: solo que la hiciste, para el cupo.
         </p>
         <p className={`${TEXTO} mt-3`}>
           {modelo === 'anthropic' &&

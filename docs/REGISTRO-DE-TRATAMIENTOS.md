@@ -159,8 +159,9 @@ Escrito el 17 de noviembre de 2026, **provisional** y sin revisar
 - **Para qué**: contestar al profesor y proponer salidas.
 - **Base**: contrato (art. 6.1.b).
 - **Datos**: lo que se escribe en la pregunta (hasta 240 caracteres) y símbolos de
-  música; al seguir preguntando por la canción, también la pregunta anterior y lo
-  que contestó la IA, recortadas, que vuelven del navegador (adr/0213). Ni correo, ni nombre, ni audio, ni identificador de la cuenta. **La
+  música; al seguir preguntando por la canción, también las dos preguntas
+  anteriores y lo último que contestó la IA, recortadas, que vuelven del navegador
+  (adr/0213, adr/0264). Ni correo, ni nombre, ni audio, ni identificador de la cuenta. **La
   aplicación no guarda la pregunta**: solo suma una al cupo.
 - **Destinatarios y transferencias**: el proveedor que esté configurado, como
   encargado:

@@ -378,6 +378,170 @@ function cumple(espera: Espera, respuesta: RespuestaPorLaCancion | null, crudo: 
   }
 }
 
+/* ── La conversación: ¿sirve recordar dos preguntas? (adr/0264) ────────── */
+
+/**
+ * Tres preguntas seguidas en las que **solo la primera dice de qué parte se habla**.
+ * La tercera se hace dos veces con la misma conversación detrás: llevando solo la
+ * vez anterior, como hasta el adr/0264, y llevando además la pregunta de antes de
+ * esa. «Sigue el hilo» si el consejo nombra aquello, o si una variante es de esa
+ * parte. Eso solo no separa nada: la respuesta anterior ya nombra la parte y la
+ * lleva consigo. Lo que se cae es **lo que se pidió** —«más triste»—, y por eso los
+ * hilos que piden algo llevan `pide`: la tercera respuesta «conserva lo pedido» si
+ * su consejo lo dice. Son indicios contados, no un juicio de músico.
+ */
+interface Hilo {
+  readonly id: string;
+  readonly preguntas: readonly [string, string, string];
+  /** La parte de la que habla la primera pregunta, y cómo se la nombra. */
+  readonly parte: string;
+  readonly nombra: RegExp;
+  /** Lo que pide la primera pregunta, si pide algo que se pueda leer en el consejo. */
+  readonly pide?: RegExp;
+}
+
+const HILOS: readonly Hilo[] = [
+  {
+    id: 'hilo-estribillo',
+    preguntas: [
+      'Háblame solo del estribillo: ¿qué le falta?',
+      '¿Por qué?',
+      'Vale, dame una variante.',
+    ],
+    parte: 'estribillo',
+    nombra: /estribillo/iu,
+  },
+  {
+    id: 'hilo-puente',
+    preguntas: ['El puente se me queda corto, ¿qué hago con él?', '¿Y otra manera?', 'Hazlo.'],
+    parte: 'puente',
+    nombra: /puente/iu,
+  },
+  {
+    id: 'hilo-estrofa',
+    preguntas: ['Quiero que la estrofa suene más triste.', 'No me convence.', 'Otra.'],
+    parte: 'estrofa',
+    nombra: /estrofa/iu,
+    pide: /trist|melanc|sombr|oscur/iu,
+  },
+  {
+    id: 'hilo-alegre',
+    preguntas: ['Quiero que el estribillo suene más alegre.', 'No.', 'Otra.'],
+    parte: 'estribillo',
+    nombra: /estribillo/iu,
+    pide: /alegr|luminos|brillan|animad|festiv/iu,
+  },
+  {
+    id: 'hilo-oscuro',
+    preguntas: ['El puente, hazlo más oscuro.', 'No me gusta.', 'Prueba otra cosa.'],
+    parte: 'puente',
+    nombra: /puente/iu,
+    pide: /oscur|sombr|trist|melanc|grave/iu,
+  },
+];
+
+if (argumentos.includes('--hilo')) {
+  const veces = Math.max(1, Number(opcion('--hilo')) || 1);
+  const cancion = CANCIONES.entera;
+  const laCancion = cancionParaLaIa({
+    arrangement: { parts: cancion.partes },
+    tonic: cancion.tonic as never,
+    mode: cancion.mode,
+    pulsosPorCompas: 4,
+    tempo: 100,
+    afinacion: 'standard',
+  });
+  const preguntar = async (texto: string, anterior?: unknown) => {
+    const peticion = leerPeticion({ cancion: laCancion, pregunta: texto, anterior });
+    if (peticion === null) throw new Error(`«${texto}» no se lee como petición.`);
+    const desenlace = await preguntarAlModelo(CANCION, peticion, { alUsar });
+    return {
+      viajo: peticion.anterior,
+      respuesta: desenlace.kind === 'modelo' ? desenlace.respuesta : null,
+    };
+  };
+  const sigue = (hilo: Hilo, respuesta: RespuestaPorLaCancion | null): boolean =>
+    respuesta !== null &&
+    (hilo.nombra.test(respuesta.consejo) ||
+      respuesta.variantes.some((variante) => variante.parte === hilo.parte));
+
+  console.log(
+    `La conversación: ${HILOS.length} hilos de tres preguntas, ${veces} ${veces === 1 ? 'vez' : 'veces'} cada uno, contra ${modelo}.\n`,
+  );
+  const conserva = (hilo: Hilo, respuesta: RespuestaPorLaCancion | null): boolean =>
+    respuesta !== null && hilo.pide !== undefined && hilo.pide.test(respuesta.consejo);
+  const cuenta = { sola: 0, conAntes: 0, total: 0, sinRespuesta: 0 };
+  const pedido = { sola: 0, conAntes: 0, total: 0 };
+  for (const hilo of HILOS) {
+    for (let vez = 0; vez < veces; vez += 1) {
+      const [primera, segunda, tercera] = hilo.preguntas;
+      const una = await preguntar(primera);
+      const dos =
+        una.respuesta === null
+          ? null
+          : await preguntar(segunda, { pregunta: primera, consejo: una.respuesta.consejo });
+      // Tras un fuera de tema el panel no manda nada de antes: ahí la conversación
+      // se corta, y el examen hace lo mismo.
+      if (
+        dos === null ||
+        dos.respuesta === null ||
+        una.respuesta?.consejo === NO_ES_DE_MUSICA ||
+        dos.respuesta.consejo === NO_ES_DE_MUSICA
+      ) {
+        cuenta.sinRespuesta += 1;
+        console.log(`---- ${hilo.id} #${vez + 1}: la conversación no llegó a la tercera pregunta`);
+        continue;
+      }
+      const anterior = { pregunta: segunda, consejo: dos.respuesta.consejo };
+      const sola = await preguntar(tercera, anterior);
+      const conAntes = await preguntar(tercera, { ...anterior, antes: primera });
+      cuenta.total += 1;
+      cuenta.sola += sigue(hilo, sola.respuesta) ? 1 : 0;
+      cuenta.conAntes += sigue(hilo, conAntes.respuesta) ? 1 : 0;
+      if (hilo.pide !== undefined) {
+        pedido.total += 1;
+        pedido.sola += conserva(hilo, sola.respuesta) ? 1 : 0;
+        pedido.conAntes += conserva(hilo, conAntes.respuesta) ? 1 : 0;
+      }
+      console.log(
+        `${hilo.id} #${vez + 1}: solo la anterior ${sigue(hilo, sola.respuesta) ? 'sigue' : 'SE PIERDE'}` +
+          ` · con la de antes ${sigue(hilo, conAntes.respuesta) ? 'sigue' : 'SE PIERDE'}` +
+          (hilo.pide === undefined
+            ? ''
+            : ` · lo pedido: ${conserva(hilo, sola.respuesta) ? 'sí' : 'NO'} y ${conserva(hilo, conAntes.respuesta) ? 'sí' : 'NO'}`),
+      );
+      if (detalle) {
+        console.log(`  1. ${primera}\n     ${una.respuesta?.consejo ?? '(nada)'}`);
+        console.log(`  2. ${segunda}\n     ${dos.respuesta.consejo}`);
+        for (const [como, tanda] of [
+          ['solo la anterior', sola],
+          ['con la de antes', conAntes],
+        ] as const) {
+          console.log(`  3. ${tercera} [${como}] viajó: ${JSON.stringify(tanda.viajo)}`);
+          console.log(`     ${tanda.respuesta?.consejo ?? '(nada)'}`);
+          for (const variante of tanda.respuesta?.variantes ?? []) {
+            console.log(
+              `     variante de ${variante.nueva === undefined ? variante.parte : 'una parte nueva'}`,
+            );
+          }
+        }
+        console.log('');
+      }
+    }
+  }
+  console.log(
+    `\nLa tercera pregunta sigue el hilo de la primera: solo con la anterior ${cuenta.sola}/${cuenta.total}` +
+      ` · con la de antes ${cuenta.conAntes}/${cuenta.total}` +
+      (cuenta.sinRespuesta > 0 ? ` · conversaciones cortadas ${cuenta.sinRespuesta}` : ''),
+  );
+  console.log(
+    `La tercera respuesta conserva lo que pidió la primera: solo con la anterior ${pedido.sola}/${pedido.total}` +
+      ` · con la de antes ${pedido.conAntes}/${pedido.total}`,
+  );
+  console.log(`Llamadas al modelo: ${llamadas} · gastado: ${enDolares(gastoMicros)}`);
+  process.exit(0);
+}
+
 interface Resultado {
   readonly id: string;
   readonly espera: Espera;

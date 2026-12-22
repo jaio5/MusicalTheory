@@ -1183,6 +1183,14 @@ aplicación fuera. **Solo viaja si la canción le deja 565 tokens de su tope**
 `anterior` que no vale o no cabe se deja fuera y la pregunta sigue. Tras un aviso
 de la aplicación o un fuera de tema no se manda.
 
+**Y la pregunta de antes**
+([adr/0264](./adr/0264-la-pregunta-por-la-cancion-recuerda-tambien-la-de-antes.md)):
+a la tercera pregunta `anterior` lleva además `antes`, la pregunta de la vez
+anterior a la anterior, sin su respuesta. Con ella los topes bajan a 60 letras
+cada pregunta y 100 el consejo, que suman menos que 80 y 160: cabe en la misma
+reserva. En el prompt va la primera dentro de las marcas, tras «Antes de eso
+preguntó:».
+
 **Lo que vuelve y cómo se comprueba** (`features/salidas/pregunta-por-la-cancion.ts`,
 `validarRespuesta`):
 

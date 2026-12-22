@@ -98,6 +98,8 @@ export function PreguntarPorLaCancion({
   const [llegado, setLlegado] = useState<{
     readonly pregunta: string;
     readonly respuesta: RespuestaPorLaCancion;
+    /** La pregunta de la vez de antes, si esta ya seguía una conversación (adr/0264). */
+    readonly antes?: string;
   } | null>(null);
   const [sonando, setSonando] = useState<Variante | null>(null);
   const [puesta, setPuesta] = useState<Variante | null>(null);
@@ -154,7 +156,12 @@ export function PreguntarPorLaCancion({
         setError(ERRORES_DE_LA_CANCION.unparseable_response);
         return;
       }
-      setLlegado({ pregunta, respuesta: payload });
+      // Si esta seguía a otra, la de antes se guarda para la siguiente (adr/0264).
+      setLlegado({
+        pregunta,
+        respuesta: payload,
+        ...(anterior === null ? {} : { antes: anterior.pregunta }),
+      });
     } catch {
       setError(ERRORES_DE_LA_CANCION.model_unavailable);
     } finally {
