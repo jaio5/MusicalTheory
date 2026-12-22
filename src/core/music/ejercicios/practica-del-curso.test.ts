@@ -151,6 +151,32 @@ describe('leer un ritmo', () => {
     );
   });
 
+  it('el dosillo se lee desde 4.º, solo en compuesto y llenando un pulso (adr/0265)', () => {
+    const conDosillo = (curso: string) =>
+      SALES.map((sal) => ritmoDelNivel(NIVELES_PRACTICOS[curso]!, 2, sal)).filter((ejercicio) =>
+        ejercicio.ritmo.includes('dosillo'),
+      );
+    for (const curso of ['elemental-1', 'elemental-2', 'elemental-3']) {
+      expect(conDosillo(curso)).toEqual([]);
+    }
+    for (const curso of ['elemental-4', 'profesional-1', 'profesional-2']) {
+      const vistos = conDosillo(curso);
+      expect(vistos.length).toBeGreaterThan(0);
+      expect(vistos.every((ejercicio) => ejercicio.compuesto)).toBe(true);
+      // La amalgama cuenta corcheas: ahí un dosillo no tiene pulso que llenar.
+      expect(
+        SALES.every(
+          (sal) => !ritmoEnAmalgama(NIVELES_PRACTICOS[curso]!, 2, sal)!.ritmo.includes('dosillo'),
+        ),
+      ).toBe(true);
+    }
+    // Dos golpes iguales en una negra con puntillo.
+    expect(CELDAS.dosillo.golpes).toEqual([
+      { negras: 0.75, suena: true },
+      { negras: 0.75, suena: true },
+    ]);
+  });
+
   it('las semicorcheas se leen desde 3.º, y nunca más deprisa de lo que da un dedo', () => {
     const conSemicorcheas = (curso: string) =>
       SALES.map((sal) => ritmoDelNivel(NIVELES_PRACTICOS[curso]!, 2, sal)).filter((ejercicio) =>
