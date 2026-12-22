@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { COURSES, findUnit, type PracticaUnit, type QuePractica } from '../curriculum';
-import { CELDAS, golpesDe } from '../ear';
+import { CELDAS, golpesDe, programaDe } from '../ear';
+import type { PitchClass } from '../notes';
+import { pasoEnElPentagrama } from '../pentagrama';
 
 import { lessonNotes } from '../lessons';
 
@@ -23,7 +25,7 @@ import {
   ritmoDelNivel,
   type NivelPractico,
 } from './practica-del-curso';
-import { dictadoEscrito, toleranciaDelPulso } from './practicos';
+import { dictadoEscrito, melodiaEscrita, toleranciaDelPulso } from './practicos';
 import { MOMENTOS, type Ejercicio } from './tipos';
 
 /**
@@ -939,5 +941,88 @@ describe('una práctica fuera de los cursos de Lenguaje', () => {
       destreza: 'entonacion',
     };
     expect(() => leccionesDeLaUnidad(fuera, 0, 'major', lessonNotes)).toThrow(/sin nivel práctico/);
+  });
+});
+
+/**
+ * El dictado en clave de fa (adr/0262): el segundo de cada lección desde 3.º del
+ * Elemental, escrito en las mismas líneas que el de sol y sonando donde se escribe.
+ */
+describe('el dictado en clave de fa', () => {
+  const dictados = (unidad: string, curso: string) =>
+    MOMENTOS.map((momento) =>
+      pasosDeLaPractica(
+        findUnit(unidad)!.unit as PracticaUnit,
+        NIVELES_PRACTICOS[curso]!,
+        momento,
+      ).map((paso) => paso.ejercicio as Extract<Ejercicio, { tipo: 'dictado-melodico' }>),
+    );
+
+  it('es el segundo de cada lección desde 3.º del Elemental, y antes ninguno', () => {
+    for (const [unidad, curso] of [
+      ['e3-dictado', 'elemental-3'],
+      ['e4-dictado', 'elemental-4'],
+      ['p1-dictado', 'profesional-1'],
+      ['p2-dictado', 'profesional-2'],
+    ] as const) {
+      for (const leccion of dictados(unidad, curso)) {
+        expect(leccion.map((dictado, indice) => [indice, dictado.clave])).toEqual(
+          leccion.map((_, indice) => [indice, indice === 1 ? 'fa' : 'sol']),
+        );
+        expect(leccion[1]!.enunciado).toMatch(/Va en clave de fa, y suena grave\.$/);
+        expect(leccion[0]!.enunciado).not.toMatch(/clave de fa/);
+      }
+    }
+    for (const [unidad, curso] of [
+      ['e1-dictado', 'elemental-1'],
+      ['e2-dictado', 'elemental-2'],
+    ] as const) {
+      expect(
+        dictados(unidad, curso)
+          .flat()
+          .every((dictado) => dictado.clave === 'sol'),
+      ).toBe(true);
+    }
+  });
+
+  it('en las doce tónicas y los dos modos ocupa las mismas líneas que en sol y suena donde se escribe', () => {
+    const melodia = melodiaDelNivel(NIVELES_PRACTICOS['elemental-4']!, 7, 'fa').oido;
+    for (const mode of ['major', 'minor'] as const) {
+      // La misma melodía con la casa de cada modo.
+      const oido = {
+        ...melodia,
+        degrees: [mode === 'major' ? ('I' as const) : ('i' as const), ...melodia.degrees.slice(1)],
+      };
+      for (let tonic = 0; tonic < 12; tonic += 1) {
+        const enSol = dictadoEscrito(oido, tonic as PitchClass, mode);
+        const enFa = dictadoEscrito(oido, tonic as PitchClass, mode, false, 'fa');
+        expect(enFa.clave).toBe('fa');
+        expect(enFa.armadura).toEqual(enSol.armadura);
+        // Las mismas letras y alteraciones, una o dos octavas abajo.
+        const octavas = enSol.notas[0]!.octave - enFa.notas[0]!.octave;
+        expect([1, 2]).toContain(octavas);
+        expect(enFa.notas).toEqual(
+          enSol.notas.map((nota) => ({ ...nota, octave: nota.octave - octavas })),
+        );
+        // La tónica cae donde cae en sol: entre la segunda adicional de abajo y la tercera línea.
+        const tonica = (dictado: typeof enSol, clave: 'sol' | 'fa') => {
+          const primera = dictado.notas[0]!;
+          const grado = melodiaEscrita(oido, tonic as PitchClass, mode).grados[0]!;
+          return pasoEnElPentagrama(primera, clave) - (grado - 1);
+        };
+        expect(tonica(enFa, 'fa')).toBeGreaterThanOrEqual(-2);
+        expect(tonica(enFa, 'fa')).toBeLessThanOrEqual(4);
+        // Lleva la tonalidad en la que está escrito, para sonar en ella.
+        expect(enSol.oido.en).toEqual({ tonic, mode });
+        expect(enFa.oido.en).toEqual({ tonic, mode });
+        // Y suena esas octavas abajo: la casa no baja, la melodía sí.
+        const arriba = programaDe(enSol.oido, tonic as PitchClass, mode, 60);
+        const abajo = programaDe(enFa.oido, tonic as PitchClass, mode, 60);
+        expect(abajo[0]!.midis).toEqual(arriba[0]!.midis);
+        expect(abajo.slice(1).map((paso) => paso.midis)).toEqual(
+          arriba.slice(1).map((paso) => paso.midis.map((midi) => midi - 12 * octavas)),
+        );
+      }
+    }
   });
 });

@@ -99,6 +99,11 @@ export interface NivelPractico {
      */
     readonly sinTritono?: true;
     /**
+     * Si el segundo dictado de cada lección va en clave de fa (adr/0262): desde
+     * 3.º del Elemental, con la clave ya leída dos cursos.
+     */
+    readonly dictadoEnFa?: true;
+    /**
      * El cromatismo (adr/0251, y en menor adr/0255): una nota fuera de la escala por
      * melodía, como floreo o como nota de paso que sube; con `baja`, también de paso
      * bajando.
@@ -233,6 +238,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       salto: 5,
       sensible: { cuantas: 2, avisa: true },
       sinTritono: true,
+      dictadoEnFa: true,
     },
     lectura: { claves: ['sol', 'fa', 'do3'], notas: 10, adicionales: 2, segundosPorNota: 2.5 },
   },
@@ -252,6 +258,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       salto: 7,
       sensible: { cuantas: 3, avisa: true, melodica: true },
       sinTritono: true,
+      dictadoEnFa: true,
     },
     lectura: { claves: CUATRO_CLAVES, notas: 12, adicionales: 2, segundosPorNota: 2 },
   },
@@ -271,6 +278,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       salto: 7,
       sensible: { cuantas: 3, avisa: false, melodica: true },
       cromatismo: { baja: false },
+      dictadoEnFa: true,
     },
     lectura: { claves: CUATRO_CLAVES, notas: 14, adicionales: 3, segundosPorNota: 2 },
   },
@@ -290,6 +298,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       salto: 7,
       sensible: { cuantas: 3, avisa: false, melodica: true },
       cromatismo: { baja: true },
+      dictadoEnFa: true,
     },
     lectura: {
       claves: SIETE_CLAVES,
@@ -936,7 +945,14 @@ export function pasosDeLaPractica(
           salDe(indice),
           loQueSePide(indice),
         );
-        return dictadoEscrito(oido, tonalidad.tonic, tonalidad.mode, nivel.melodia.sensible?.avisa);
+        return dictadoEscrito(
+          oido,
+          tonalidad.tonic,
+          tonalidad.mode,
+          nivel.melodia.sensible?.avisa,
+          // El segundo de cada lección, en clave de fa (adr/0262).
+          nivel.melodia.dictadoEnFa === true && indice === 1 ? 'fa' : 'sol',
+        );
       });
       break;
     case 'leer-notas':

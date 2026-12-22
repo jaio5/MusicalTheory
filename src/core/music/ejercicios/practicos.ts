@@ -272,14 +272,31 @@ export function melodiaEscrita(
   return { notas, alturas, grados, alzadas };
 }
 
-/** El dictado melódico escrito, de un dictado de oído: suena igual y se escribe. */
+/**
+ * Las octavas que baja un dictado en clave de fa (adr/0262): una si la tónica es
+ * Do o Re, dos desde Mi. Así la tónica cae entre el Mi2 y el Re3 y la melodía
+ * ocupa las mismas líneas y espacios que en clave de sol, del Do4 al Si4.
+ */
+function octavasEnFa(tonic: PitchClass, mode: KeyMode): 1 | 2 {
+  const letra = keyTonic(tonic, mode).letter;
+  return letra === 'C' || letra === 'D' ? 1 : 2;
+}
+
+/**
+ * El dictado melódico escrito, de un dictado de oído: suena igual y se escribe.
+ * En clave de fa (adr/0262) se escribe una o dos octavas más abajo, y suena ahí.
+ */
 export function dictadoEscrito(
   oido: EarExercise,
   tonic: PitchClass,
   mode: KeyMode,
   avisaDeLaSensible = false,
+  clave: 'sol' | 'fa' = 'sol',
 ): DictadoMelodico {
-  const { notas, grados, alzadas } = melodiaEscrita(oido, tonic, mode);
+  const arriba = melodiaEscrita(oido, tonic, mode);
+  const { grados, alzadas } = arriba;
+  const octavas = clave === 'fa' ? octavasEnFa(tonic, mode) : 0;
+  const notas = arriba.notas.map((nota) => ({ ...nota, octave: nota.octave - octavas }));
   const nombreDeLaAlzada = (grado: number): string | undefined => {
     const nota = notas[grados.findIndex((uno, i) => alzadas[i] !== 0 && (uno - 1) % 7 === grado)];
     // Alzada sobre un bemol de la armadura queda natural: se dice, que el nombre solo no lo cuenta.
@@ -300,9 +317,15 @@ export function dictadoEscrito(
           ? ` Lleva la sensible, ${sensible}: la armadura no la pone, escríbele su alteración.`
           : // La menor melódica (adr/0249): dos alteraciones seguidas, y se dicen las dos.
             ` Sube por la menor melódica, con ${sexto} y ${sensible}: la armadura no los pone, escríbeles su alteración.`
-        : ''),
-    oido,
-    clave: 'sol',
+        : '') +
+      (clave === 'fa' ? ' Va en clave de fa, y suena grave.' : ''),
+    oido: {
+      ...oido,
+      // Suena en la tonalidad en la que está escrito, no en la de la sesión.
+      en: { tonic, mode },
+      ...(octavas === 0 ? {} : { baja: octavas === 1 ? (12 as const) : (24 as const) }),
+    },
+    clave,
     armadura: keySignature(tonic, mode),
     notas,
     dadas: 1,
@@ -340,6 +363,8 @@ export function cantarLaMelodia(
       prompt: 'La cadencia y la primera nota.',
       choices: [],
       why: '',
+      // La cadencia suena en la tonalidad de la melodía, no en la de la sesión.
+      en: { tonic, mode },
     },
     toleranciaCents: TOLERANCIA_AL_CANTAR,
     porque: oido.why,

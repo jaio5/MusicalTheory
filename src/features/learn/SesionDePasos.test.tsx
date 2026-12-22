@@ -384,6 +384,38 @@ describe('los tipos de la cola', () => {
   });
 });
 
+describe('un ejercicio que trae su tonalidad (adr/0262)', () => {
+  it('suena en ella y no en la de la sesión, con las notas sueltas donde se escriben', async () => {
+    const play = vi.spyOn(WebAudioProgressionPlayer.prototype, 'play').mockResolvedValue(undefined);
+    pintar([
+      paso('vf:mi-menor', {
+        tipo: 'verdadero-o-falso',
+        enunciado: 'Primero la casa y luego la melodía.',
+        propuesta: 'Sube',
+        verdadera: true,
+        porque: '',
+        // En Mi menor y dos octavas abajo: la casa de menor no existe en Do mayor.
+        oido: {
+          ...OIDO,
+          degrees: ['i', { notes: [1] }, { notes: [3] }],
+          reference: 1,
+          en: { tonic: 4, mode: 'minor' },
+          baja: 24,
+        },
+      }),
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Escuchar' }));
+
+    const programa = play.mock.calls.at(-1)![0] as readonly { midis: readonly number[] }[];
+    const clases = (midis: readonly number[]) =>
+      [...new Set(midis.map((midi) => midi % 12))].sort((x, y) => x - y);
+    // Mi menor: Mi, Sol y Si. Y la melodía, Mi2 y Sol2.
+    expect(clases(programa[0]!.midis)).toEqual([4, 7, 11]);
+    expect(programa.slice(1).map((uno) => uno.midis)).toEqual([[40], [43]]);
+  });
+});
+
 describe('tocar un tramo', () => {
   const ESCALA = createExercise(0, 'major', 'major').steps;
   const TRAMO = paso(
