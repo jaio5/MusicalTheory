@@ -8,7 +8,8 @@ import { LECCIONES_POR_UNIDAD, type Asignatura } from '@core/music';
  * Es lo que pinta el nodo y nada más: quien decide si se puede entrar es
  * `unitAccess`, y el nombre accesible lo pone el botón.
  */
-export type EstadoDelNodo = 'hecha' | 'agrietada' | 'aqui' | 'activa' | 'abierta' | 'cerrada';
+export type EstadoDelNodo =
+  'hecha' | 'redonda' | 'agrietada' | 'aqui' | 'activa' | 'abierta' | 'cerrada';
 
 /**
  * **La forma dice la asignatura**, y no el color: los colores ya dicen el estado
@@ -56,6 +57,7 @@ const ROMBO = poligono(4, 39);
 /** El trazo de la forma, del relleno al borde, según el estado. */
 const TRAZO: Readonly<Record<EstadoDelNodo, string>> = {
   hecha: 'fill-tube/20 stroke-tube',
+  redonda: 'fill-brass/20 stroke-brass-bright',
   agrietada: 'fill-surface stroke-oxblood-bright',
   aqui: 'fill-surface-raised stroke-brass-bright',
   activa: 'fill-surface-raised stroke-brass-bright',
@@ -114,6 +116,9 @@ function arco(i: number): string {
  * había empezado. Se encienden en verde cuando la unidad está hecha y en latón
  * mientras va a medias. En lo cerrado no se pintan: no hay nada que contar.
  *
+ * **La redonda cierra las tres en un aro entero**, del color de acento: el reto son las tres
+ * lecciones del tirón, y el aro sin huecos lo dice sin fiarlo al color (adr/0258).
+ *
  * SVG y no cajas con borde redondeado: un rombo y un hexágono con borde no salen
  * de un `rounded`, y así las cuatro formas comparten trazo, relleno y halo.
  */
@@ -153,7 +158,19 @@ export function FormaDelNodo({
       <g strokeWidth={grueso}>
         <Forma asignatura={asignatura} clases={TRAZO[estado]} />
       </g>
-      {lecciones !== null &&
+      {estado === 'redonda' && (
+        <circle
+          cx={50}
+          cy={50}
+          r={47}
+          fill="none"
+          strokeWidth={4}
+          data-aro="entero"
+          className="stroke-brass-bright"
+        />
+      )}
+      {estado !== 'redonda' &&
+        lecciones !== null &&
         Array.from({ length: LECCIONES_POR_UNIDAD }, (_, i) => (
           <path
             key={i}

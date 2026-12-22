@@ -47,12 +47,19 @@ export interface EnLaLeccion {
    * vuelve, que es la lección.
    */
   readonly sinVolver?: boolean;
+  /**
+   * Si **el primer fallo la acaba**: el reto de la unidad, que es del tirón
+   * (adr/0258). Lo que quedaba no se hace, y `fallados` dice que no salió.
+   */
+  readonly alPrimerFallo?: boolean;
 }
 
 /** Cómo se hace una lista de pasos: de partida, como una lección. */
 export interface ComoSeHace {
   /** Lo fallado se da por contestado y no vuelve al final (adr/0167). */
   readonly sinVolver?: boolean;
+  /** El primer fallo acaba la lista (adr/0258). */
+  readonly alPrimerFallo?: boolean;
 }
 
 export function empezarLeccion(leccion: ConPasos, como: ComoSeHace = {}): EnLaLeccion {
@@ -65,6 +72,7 @@ export function empezarLeccion(leccion: ConPasos, como: ComoSeHace = {}): EnLaLe
     seguidas: 0,
     saltados: 0,
     ...(como.sinVolver === true ? { sinVolver: true } : {}),
+    ...(como.alPrimerFallo === true ? { alPrimerFallo: true } : {}),
   };
 }
 
@@ -95,8 +103,9 @@ export function avanceDeLaLeccion(estado: EnLaLeccion): number {
  * Sigue: una tarjeta se da por leída; un ejercicio necesita saber si se acertó.
  *
  * Acertado, sale de la cola. Fallado, vuelve al final con otra cara; **sin
- * volver** (el simulacro), sale también, apuntado como fallado. Con la lección
- * terminada no hace nada.
+ * volver** (el simulacro), sale también, apuntado como fallado; y **al primer
+ * fallo** (el reto de la unidad) se acaba ahí, con lo que quedaba sin hacer. Con
+ * la lección terminada no hace nada.
  */
 export function seguir(estado: EnLaLeccion, acierto = true): EnLaLeccion {
   const [actual, ...resto] = estado.cola;
@@ -116,6 +125,9 @@ export function seguir(estado: EnLaLeccion, acierto = true): EnLaLeccion {
   const fallados = estado.fallados.includes(actual.id)
     ? estado.fallados
     : [...estado.fallados, actual.id];
+  if (estado.alPrimerFallo === true) {
+    return { ...estado, cola: [], fallados, seguidas: 0 };
+  }
   if (estado.sinVolver === true) {
     return { ...estado, cola: resto, hechos: estado.hechos + 1, fallados, seguidas: 0 };
   }

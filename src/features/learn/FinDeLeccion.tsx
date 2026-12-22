@@ -63,6 +63,7 @@ export function FinDeLeccion({
   onContinuar,
   continuar,
   onRepetir,
+  onReto,
 }: {
   readonly unit: Unit;
   readonly course: Course;
@@ -81,6 +82,8 @@ export function FinDeLeccion({
   /** Qué dice «Continuar»: la siguiente lección o la siguiente unidad. */
   readonly continuar: string;
   readonly onRepetir: () => void;
+  /** Abre el reto de la unidad; solo llega con la unidad hecha y sin redondear (adr/0258). */
+  readonly onReto?: () => void;
 }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -130,6 +133,11 @@ export function FinDeLeccion({
           <Button onClick={onContinuar} className="w-full">
             {continuar}
           </Button>
+          {onReto !== undefined && (
+            <Button variant="quiet" onClick={onReto}>
+              El reto de la unidad
+            </Button>
+          )}
           <Link href="/aprender" className={estiloBoton('quiet')}>
             Volver al camino
           </Link>

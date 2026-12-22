@@ -18,6 +18,7 @@ import {
   enNotacion,
   findUnit,
   isUnitCracked,
+  estaRedonda,
   isUnitDone,
   leccionesHechas,
   nextUnit,
@@ -254,6 +255,7 @@ export function LearnPath({
       access: acceso,
       lecciones: leccionesHechas(progress, unit.id),
       cracked: day !== null && isUnitCracked(progress.review, unit.id, day),
+      redonda: estaRedonda(progress, unit.id),
       here: siguiente === unit.id,
       active: active === unit.id,
       explained: explicada === unit.id,
@@ -640,10 +642,16 @@ function materiaDe(unit: Unit): string {
 /** El estado que pinta el dibujo del nodo. */
 function estadoDelNodo(
   access: UnitAccess,
-  { cracked, here, active }: { cracked: boolean; here: boolean; active: boolean },
+  {
+    cracked,
+    here,
+    active,
+    redonda,
+  }: { cracked: boolean; here: boolean; active: boolean; redonda: boolean },
 ): EstadoDelNodo {
   if (access === 'hecha') {
-    return cracked ? 'agrietada' : 'hecha';
+    // Lo que espera repaso se dice antes que el aro: es lo que pide hacer algo.
+    return cracked ? 'agrietada' : redonda ? 'redonda' : 'hecha';
   }
   if (access === 'abierta') {
     return here ? 'aqui' : active ? 'activa' : 'abierta';
@@ -654,6 +662,7 @@ function estadoDelNodo(
 /** El color del icono de dentro, que acompaña al trazo de la forma. */
 const TINTA: Readonly<Record<EstadoDelNodo, string>> = {
   hecha: 'text-tube-bright',
+  redonda: 'text-brass-bright',
   agrietada: 'text-oxblood-bright',
   aqui: 'text-brass-bright',
   activa: 'text-brass-bright',
@@ -669,6 +678,8 @@ interface PropsDelNodo {
   /** Las lecciones hechas de la unidad, de 0 a 3. */
   readonly lecciones: number;
   readonly cracked: boolean;
+  /** Si tiene su reto ganado (adr/0258). */
+  readonly redonda: boolean;
   readonly here: boolean;
   readonly active: boolean;
   /** Si se acaba de tocar y toca decir qué la abre. */
@@ -690,6 +701,7 @@ function UnitNode({
   access,
   lecciones,
   cracked,
+  redonda,
   here,
   active,
   explained,
@@ -702,7 +714,7 @@ function UnitNode({
 }: PropsDelNodo) {
   const entrable = access === 'abierta' || access === 'hecha';
   const compacto = tema !== undefined;
-  const estado = estadoDelNodo(access, { cracked, here, active });
+  const estado = estadoDelNodo(access, { cracked, here, active, redonda });
   // **El candado solo lo lleva el plan**, y es la llave de siempre: lo cerrado
   // por temario se queda en su contorno con el icono de lo que viene, que es lo
   // que se mira en lo cerrado. Setenta candados grises eran un muro.
@@ -711,7 +723,7 @@ function UnitNode({
       ? IconoLlave
       : estado === 'agrietada'
         ? IconoGrieta
-        : estado === 'hecha'
+        : estado === 'hecha' || estado === 'redonda'
           ? IconoAcierto
           : null;
   const grande = here && !compacto;
@@ -749,8 +761,8 @@ function UnitNode({
           onClick={() => (entrable ? onPick(unit.id) : onExplain(unit.id))}
           aria-current={active}
           aria-label={`${titulo}${COMO_SE_LEE[access]}${cracked ? ', para repasar' : ''}${
-            aMedias ? `, ${lecciones} de ${LECCIONES_POR_UNIDAD} lecciones` : ''
-          }`}
+            estado === 'redonda' ? ', redonda' : ''
+          }${aMedias ? `, ${lecciones} de ${LECCIONES_POR_UNIDAD} lecciones` : ''}`}
           title={
             access === 'por-plan'
               ? `El Grado Profesional entra con el plan ${PLAN_DEL_PROFESIONAL}`
@@ -758,7 +770,9 @@ function UnitNode({
                 ? 'Termina la unidad anterior para abrir esta'
                 : cracked
                   ? 'Superada, pero hay preguntas de esta unidad esperando repaso'
-                  : titulo
+                  : estado === 'redonda'
+                    ? `${titulo}: superada y con su reto ganado`
+                    : titulo
           }
           className={`relative flex shrink-0 items-center justify-center rounded-full transition-transform duration-150 ${
             entrable ? 'cursor-pointer hover:scale-105 active:scale-100' : 'cursor-default'

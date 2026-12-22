@@ -228,6 +228,14 @@ export interface Progress {
    * (`startCourseAt`), y no un acumulado.
    */
   readonly metaDiariaAt: string | null;
+  /**
+   * Las unidades **redondas**: hechas y, además, con su reto ganado —todas sus
+   * preguntas seguidas y sin un fallo— ([adr/0258](../../../docs/adr/0258-el-reto-de-la-unidad-es-del-tiron.md)).
+   *
+   * No da XP ni abre nada: es una marca en el camino. Siempre son unidades de
+   * `done`; una redonda sin hacer no se cree.
+   */
+  readonly redondas: readonly string[];
 }
 
 /** Las tres metas que se pueden elegir: Suave, Normal e Intensa. */
@@ -257,6 +265,7 @@ export const EMPTY_PROGRESS: Progress = {
   lecciones: {},
   metaDiaria: 40,
   metaDiariaAt: null,
+  redondas: [],
 };
 
 /**
@@ -352,6 +361,24 @@ export const MAX_COMPOSE_XP = DAILY_GOAL_XP;
 
 export function isUnitDone(progress: Progress, unitId: string): boolean {
   return progress.done.includes(unitId);
+}
+
+/** Si la unidad tiene su reto ganado (adr/0258). */
+export function estaRedonda(progress: Progress, unitId: string): boolean {
+  return progress.redondas.includes(unitId);
+}
+
+/**
+ * Redondea una unidad: su reto se ha ganado. **Solo una hecha se redondea**, y una vez:
+ * con la unidad sin hacer o ya redonda devuelve el mismo avance, para que quien
+ * llama sepa que no hay nada que guardar. No toca el XP, la racha ni el día: el
+ * reto no se paga, se luce (adr/0258).
+ */
+export function redondearUnidad(progress: Progress, unitId: string): Progress {
+  if (!isUnitDone(progress, unitId) || estaRedonda(progress, unitId)) {
+    return progress;
+  }
+  return { ...progress, redondas: [...progress.redondas, unitId] };
 }
 
 /**
@@ -949,6 +976,8 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     startCourseAt: mergeStartCourseAt(a, b),
     lecciones: mergeLecciones(a.lecciones, b.lecciones, done),
     ...mergeMeta(a, b),
+    // Un acumulado, como lo hecho: lo redondeado en un aparato lo está en los dos.
+    redondas: [...new Set([...a.redondas, ...b.redondas])].filter((id) => done.includes(id)),
   };
 }
 
@@ -1203,6 +1232,8 @@ export function parseProgress(raw: unknown, posiciones?: ContarPosiciones, hoy?:
     lecciones: asLecciones(record['lecciones'], done),
     metaDiaria: asMetaDiaria(record['metaDiaria']) ?? DAILY_GOAL_XP,
     metaDiariaAt: asInstante(record['metaDiariaAt'], manana),
+    // Solo las hechas: lo guardado antes de que hubiera reto no trae el campo.
+    redondas: [...new Set(asStrings(record['redondas']).filter((id) => done.includes(id)))],
   };
 
   return { ...base, badges: medallasCreibles(base, new Set(asStrings(record['badges']))) };
