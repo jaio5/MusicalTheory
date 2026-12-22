@@ -3,8 +3,14 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { writtenBlock, type Arrangement, type ScheduledStep } from '@core/music';
-import type { NivelesDeLaMezcla, ProgressionPlayer } from '@audio/progression-player';
+import type {
+  ArranqueDelSonido,
+  CapaSonora,
+  NivelesDeLaMezcla,
+  ProgressionPlayer,
+} from '@audio/progression-player';
 
+import { useCapas } from '@state/capas';
 import { useSessionStore } from '@state/session-store';
 
 import { mezclaDe, useArrangementPlayer } from './use-arrangement-player';
@@ -22,9 +28,22 @@ class ReproductorFalso implements ProgressionPlayer {
   avisar: ((index: number | null) => void) | undefined;
   parado = 0;
   mezclas: NivelesDeLaMezcla[] = [];
+  /** Las capas que se le han dicho, cada vez, y cómo se han mezclado. */
+  capasDichas: (readonly CapaSonora[])[] = [];
+  mezclasDeCapas: Readonly<Record<string, number>>[] = [];
+  arrancado: ArranqueDelSonido | null = null;
 
   mezclar(niveles: NivelesDeLaMezcla) {
     this.mezclas.push(niveles);
+  }
+  capas(capas: readonly CapaSonora[]) {
+    this.capasDichas.push(capas);
+  }
+  mezclarCapas(niveles: Readonly<Record<string, number>>) {
+    this.mezclasDeCapas.push(niveles);
+  }
+  arranque() {
+    return this.arrancado;
   }
 
   async play(steps: readonly ScheduledStep[], onStep?: (index: number | null) => void) {
@@ -422,5 +441,196 @@ describe('cuánto suena cada instrumento', () => {
       bajo: 0,
       bateria: 0,
     });
+  });
+});
+
+describe('con capas grabadas encima (adr/0278)', () => {
+  const grabada = (bpm = 100) => ({
+    samples: new Float32Array(10),
+    sampleRate: 48_000,
+    segundos: 12,
+    desfaseMs: 2400,
+    bpm,
+  });
+
+  afterEach(() => {
+    useCapas.getState().acciones.vaciar();
+  });
+
+  it('la cancion entera suena con sus capas, cada una en su sitio', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+
+    expect(player.capasDichas.at(-1)).toMatchObject([{ entraMs: -2400, nivel: 1 }]);
+  });
+
+  it('una parte suelta suena sin ellas: se grabaron sobre la cancion entera', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle('estribillo'));
+
+    expect(player.capasDichas.at(-1)).toEqual([]);
+  });
+
+  it('la grabada a otro tempo no suena', () => {
+    useCapas.getState().acciones.anadir(grabada(90));
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle(null));
+
+    expect(player.capasDichas.at(-1)).toEqual([]);
+  });
+
+  it('mover el volumen de una mientras suena se oye al momento', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    const { id } = useCapas.getState().capas[0]!;
+    const { player, vista } = montar();
+    act(() => vista.result.current.toggle(null));
+
+    act(() => useCapas.getState().acciones.ponerVolumen(id, 0.3));
+
+    expect(player.mezclasDeCapas.at(-1)).toEqual({ [id]: 0.3 });
+  });
+
+  it('parada, mover una capa no toca el reproductor', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    const { player } = montar();
+
+    act(() => useCapas.getState().acciones.alternar(useCapas.getState().capas[0]!.id));
+
+    expect(player.mezclasDeCapas).toHaveLength(0);
+  });
+});
+
+describe('grabar encima', () => {
+  afterEach(() => {
+    useCapas.getState().acciones.vaciar();
+  });
+
+  it('suena entera, con un compas de clics delante y lo demas corrido', () => {
+    const { player, vista } = montar();
+
+    let empezo = false;
+    act(() => {
+      empezo = vista.result.current.grabarEncima();
+    });
+
+    expect(empezo).toBe(true);
+    expect(vista.result.current.playing).toBe(true);
+    expect(vista.result.current.playingPartId).toBeNull();
+    const clics = player.pasos.filter((paso) => paso.claqueta === true);
+    // A 100, cuatro pulsos de 600 ms.
+    expect(clics.map((clic) => clic.startMs)).toEqual([0, 600, 1200, 1800]);
+    expect(player.pasos.find((paso) => paso.claqueta !== true)!.startMs).toBe(2400);
+  });
+
+  it('un clic no enciende ningun bloque ni mueve el reloj', () => {
+    const { player, vista } = montar();
+    act(() => {
+      vista.result.current.grabarEncima();
+    });
+
+    act(() => player.avisar?.(-1));
+
+    expect(vista.result.current.cabezal.valor).toBe('a');
+    expect(vista.result.current.reloj.valor).toBeNull();
+  });
+
+  it('y despues de los clics, el reloj va con la cancion y no con la entrada', () => {
+    const { player, vista } = montar();
+    act(() => {
+      vista.result.current.grabarEncima();
+    });
+
+    act(() => player.avisar?.(0));
+
+    expect(vista.result.current.reloj.valor).toMatchObject({ pulso: 0 });
+  });
+
+  it('si ya sonaba, lo corta y empieza: no es el boton de callar', () => {
+    const { vista } = montar();
+    act(() => vista.result.current.toggle(null));
+
+    act(() => {
+      vista.result.current.grabarEncima();
+    });
+
+    expect(vista.result.current.playing).toBe(true);
+  });
+
+  it('las capas que ya habia suenan corridas ese compas', () => {
+    useCapas.getState().acciones.anadir({
+      samples: new Float32Array(10),
+      sampleRate: 48_000,
+      segundos: 12,
+      desfaseMs: 2400,
+      bpm: 100,
+    });
+    const { player, vista } = montar();
+
+    act(() => {
+      vista.result.current.grabarEncima();
+    });
+
+    expect(player.capasDichas.at(-1)).toMatchObject([{ entraMs: 0 }]);
+  });
+
+  it('sin tonalidad o sin nada escrito no empieza', () => {
+    const sinTono = montar(MONTAJE, null);
+    const enBlanco = montar({ parts: [] });
+
+    expect(sinTono.vista.result.current.grabarEncima()).toBe(false);
+    expect(enBlanco.vista.result.current.grabarEncima()).toBe(false);
+  });
+});
+
+describe('cuando arranco lo que suena', () => {
+  it('sin haber sonado nada no se sabe', () => {
+    const { vista } = montar();
+
+    expect(vista.result.current.arranque()).toBeNull();
+  });
+
+  it('es el del reproductor, con lo que duro el compas de entrada', () => {
+    const { player, vista } = montar();
+    act(() => {
+      vista.result.current.grabarEncima();
+    });
+    player.arrancado = { empezoEn: 5000, salidaMs: 20 };
+
+    expect(vista.result.current.arranque()).toEqual({
+      empezoEn: 5000,
+      salidaMs: 20,
+      entradaMs: 2400,
+    });
+  });
+
+  it('si el reproductor aun no ha arrancado, nulo', () => {
+    const { vista } = montar();
+    act(() => vista.result.current.toggle(null));
+
+    expect(vista.result.current.arranque()).toBeNull();
+  });
+
+  it('lo que no llega a sonar borra el arranque de la escucha anterior', () => {
+    const player = new ReproductorFalso();
+    player.arrancado = { empezoEn: 5000, salidaMs: 20 };
+    let montaje: Arrangement = MONTAJE;
+    const vista = renderHook(() =>
+      useArrangementPlayer(montaje, 0 as never, 'major', 100, true, () => player),
+    );
+    act(() => vista.result.current.toggle(null));
+    expect(vista.result.current.arranque()).not.toBeNull();
+
+    montaje = { parts: [] };
+    vista.rerender();
+    act(() => {
+      vista.result.current.grabarEncima();
+    });
+
+    expect(vista.result.current.arranque()).toBeNull();
   });
 });

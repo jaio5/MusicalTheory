@@ -267,6 +267,9 @@ describe('Los desplegables', () => {
       // El capo, en la misma barra y por lo mismo que la banda (adr/0065,
       // adr/0171).
       'src/features/arrange/MandoDelCapo.tsx',
+      // Las capas, junto a la banda y por lo mismo: son las pistas que toca
+      // uno mismo (adr/0065, adr/0278).
+      'src/features/arrange/MandoDeLasCapas.tsx',
       // «Hoja», en el transporte del lienzo: la misma fila que se desplaza de
       // lado en un teléfono, y dentro van la banda y el capo (adr/0202).
       'src/features/arrange/BarraDelLienzo.tsx',

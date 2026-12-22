@@ -205,6 +205,30 @@ La descarga dispara un `<a download>` con nombre del tipo
 `URL.revokeObjectURL` al empezar la siguiente toma, al descartarla o al salir de
 la pantalla: un objeto grande retenido es memoria que no vuelve.
 
+## Las capas: grabar encima de la canción
+
+Desde «Hoja» → «Capas», en `/componer`, se graba una toma **mientras suena la
+canción entera**, con un compás de clics delante, y se queda como una pista más:
+suena al escuchar la canción, con su volumen y su interruptor
+([adr/0278](./adr/0278-las-capas-se-graban-encima-de-la-cancion.md)).
+
+- **Se graba del mismo micro**, con la grabadora de la entrada
+  (`audio/recorder.ts`): si estaba abierto se usa y se deja abierto, y si no, se
+  abre y se cierra al acabar. Corta a los tres minutos.
+- **Acaba cuando la canción deja de sonar**: con «Parar» o con su último compás.
+- **Dónde cae se calcula y se puede mover.** El compás uno de la grabación sale
+  de cuándo arrancó cada reloj y de las latencias de salida y de entrada que da el
+  navegador (`desfaseDeLaCapa`); como son estimaciones, cada capa se adelanta o
+  se atrasa a mano, de 10 en 10 ms. No está oído con altavoces ni con un micro de
+  verdad.
+- **Con auriculares.** La cancelación de eco va apagada (más arriba), así que por
+  los altavoces la canción y los clics entran en la capa.
+- **Viven en la pestaña.** Son muestras en memoria: no se guardan, no viajan con
+  la canción a la cuenta y no salen del equipo. Al recargar se pierden. Caben
+  cuatro; tres minutos de una son unos 35 MB.
+- Una capa grabada a otro tempo no suena, y al escuchar una parte suelta tampoco:
+  se grabó sobre la canción entera.
+
 ## Coste y límites
 
 - **La toma vive en memoria y no se guarda.** Al descartarla o al recargar, se

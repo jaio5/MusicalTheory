@@ -53,6 +53,7 @@ export * from './retos';
 export * from './citas';
 export * from './playback';
 export * from './banda';
+export * from './capas';
 export * from './midi';
 export * from './copia-de-la-cancion';
 export * from './glossary';

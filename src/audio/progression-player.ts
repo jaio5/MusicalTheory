@@ -36,8 +36,47 @@ export interface ProgressionPlayer {
    * suena todo a su volumen.
    */
   mezclar?(niveles: NivelesDeLaMezcla): void;
+  /**
+   * Las capas grabadas que sonarán con lo siguiente que se toque (adr/0278). Se
+   * dicen antes de `play`, que las coloca contra el mismo reloj que los acordes;
+   * una lista vacía las quita. Quien no lo tenga suena sin capas.
+   */
+  capas?(capas: readonly CapaSonora[]): void;
+  /** El volumen de cada capa por su id, de 0 a 1. Se oye al momento, como `mezclar`. */
+  mezclarCapas?(niveles: Readonly<Record<string, number>>): void;
+  /**
+   * Cuándo arrancó lo último que se tocó, o nulo si no ha sonado nada. Lo pide
+   * quien graba encima: sin saber cuándo sonó el compás uno no hay manera de
+   * colocar después la capa en su sitio.
+   */
+  arranque?(): ArranqueDelSonido | null;
   stop(): void;
   dispose(): Promise<void>;
+}
+
+/**
+ * Una capa grabada, lista para sonar: sus muestras en un canal y dónde entra.
+ *
+ * `entraMs` es el instante, contado desde que arranca lo que se toca, en que
+ * sonaría **su primera muestra**. Negativo quiere decir que la grabación empezó
+ * antes que la canción —es lo normal: se graba desde antes del compás de
+ * entrada— y entonces se salta ese trozo en vez de retrasar nada.
+ */
+export interface CapaSonora {
+  readonly id: string;
+  readonly samples: Float32Array<ArrayBuffer>;
+  readonly sampleRate: number;
+  readonly entraMs: number;
+  /** Su volumen, de 0 a 1. */
+  readonly nivel: number;
+}
+
+/** Cuándo arrancó el sonido y cuánto tarda en salir por el altavoz. */
+export interface ArranqueDelSonido {
+  /** El instante de `performance.now()` en que se programó el segundo cero. */
+  readonly empezoEn: number;
+  /** Lo que tarda en oírse lo programado, en milisegundos. Cero si el navegador no lo dice. */
+  readonly salidaMs: number;
 }
 
 /** Cuánto suena cada instrumento, de 0 a 1. */
@@ -133,6 +172,41 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
    */
   #salidas = new Map<Instrumento, GainNode>();
   #niveles: Partial<Record<Instrumento, number>> = {};
+  /** Las capas que sonarán con el siguiente `play`, y las que suenan ahora. */
+  #capas: readonly CapaSonora[] = [];
+  #fuentesDeCapas: AudioScheduledSourceNode[] = [];
+  #salidasDeCapas = new Map<string, GainNode>();
+  /**
+   * El buffer de cada capa, por sus muestras: hacerlo es copiar minutos de
+   * sonido, y se escucha muchas veces la misma. Débil, para que quitar una capa
+   * suelte también su copia.
+   */
+  #buffers = new WeakMap<Float32Array, AudioBuffer>();
+  #arranque: ArranqueDelSonido | null = null;
+
+  capas(capas: readonly CapaSonora[]): void {
+    this.#capas = capas;
+  }
+
+  mezclarCapas(niveles: Readonly<Record<string, number>>): void {
+    const context = this.#context;
+    if (context === null) {
+      return;
+    }
+    for (const [id, salida] of this.#salidasDeCapas) {
+      const nivel = niveles[id];
+      if (nivel === undefined) {
+        continue;
+      }
+      const ahora = context.currentTime;
+      salida.gain.setValueAtTime(salida.gain.value, ahora);
+      salida.gain.linearRampToValueAtTime(nivel, ahora + MEZCLA_S);
+    }
+  }
+
+  arranque(): ArranqueDelSonido | null {
+    return this.#arranque;
+  }
 
   mezclar(niveles: NivelesDeLaMezcla): void {
     this.#niveles = { ...this.#niveles, ...niveles };
@@ -169,17 +243,28 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     }
 
     this.stop();
+    // Hasta que no arranque esto, no hay arranque que valga: el de lo anterior
+    // colocaría mal una capa grabada sobre lo que aún no ha sonado.
+    this.#arranque = null;
 
     // Se crea en el primer uso, que siempre viene de una pulsación: creado
     // antes, la política de autoreproducción lo deja suspendido.
     const context = await contextoDespierto(this.#context);
     if (context !== this.#context) {
-      // Las salidas eran del contexto anterior.
+      // Las salidas eran del contexto anterior, y los buffers de las capas también.
       this.#salidas.clear();
+      this.#buffers = new WeakMap();
     }
     this.#context = context;
 
     const empieza = context.currentTime;
+    // `outputLatency` es lo que de verdad tarda en oírse; Safari solo da la base.
+    const salida = context.outputLatency || context.baseLatency || 0;
+    this.#arranque = { empezoEn: performance.now(), salidaMs: salida * 1000 };
+
+    for (const capa of this.#capas) {
+      this.#capa(context, capa, empieza);
+    }
 
     for (const step of steps) {
       const desde = empieza + step.startMs / 1000;
@@ -187,7 +272,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
 
       if (step.instrumento === 'bateria') {
         for (const golpe of step.midis) {
-          this.#golpe(context, golpe, desde, step.fuerza ?? 1);
+          this.#golpe(context, golpe, desde, step.fuerza ?? 1, step.claqueta === true);
         }
       } else if (step.instrumento === 'bajo') {
         for (const midi of step.midis) {
@@ -215,6 +300,33 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
         onStep?.(null);
       }, acaba),
     );
+  }
+
+  /**
+   * Una capa grabada, colocada contra el mismo reloj que los acordes: con dos
+   * relojes, la capa y la banda se irían separando a lo largo de la canción.
+   */
+  #capa(context: AudioContext, capa: CapaSonora, empieza: number): void {
+    let buffer = this.#buffers.get(capa.samples);
+    if (buffer === undefined) {
+      buffer = context.createBuffer(1, capa.samples.length, capa.sampleRate);
+      buffer.copyToChannel(capa.samples, 0);
+      this.#buffers.set(capa.samples, buffer);
+    }
+
+    const fuente = context.createBufferSource();
+    fuente.buffer = buffer;
+    const salida = context.createGain();
+    salida.gain.value = capa.nivel;
+    fuente.connect(salida).connect(context.destination);
+
+    if (capa.entraMs >= 0) {
+      fuente.start(empieza + capa.entraMs / 1000);
+    } else {
+      fuente.start(empieza, -capa.entraMs / 1000);
+    }
+    this.#fuentesDeCapas.push(fuente);
+    this.#salidasDeCapas.set(capa.id, salida);
   }
 
   /** Las notas de un acorde o del punteo: un triángulo con su envolvente. */
@@ -273,11 +385,19 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
   }
 
   /** Un golpe de batería. Uno que no se conoce no suena: mejor eso que otro. */
-  #golpe(context: AudioContext, golpe: number, desde: number, fuerza: number): void {
+  #golpe(
+    context: AudioContext,
+    golpe: number,
+    desde: number,
+    fuerza: number,
+    /** El clic de entrada no pasa por la batería: apagada, la entrada se quedaría muda. */
+    claqueta = false,
+  ): void {
     const parche = PARCHES[golpe];
     if (parche === undefined) {
       return;
     }
+    const salida = claqueta ? context.destination : this.#salidaDe(context, 'bateria');
     const hasta = desde + parche.dura;
 
     if (parche.cuerpo !== undefined) {
@@ -290,7 +410,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       gain.gain.setValueAtTime(parche.cuerpo.volumen * fuerza, desde);
       gain.gain.exponentialRampToValueAtTime(CASI_CERO, hasta);
 
-      oscillator.connect(gain).connect(this.#salidaDe(context, 'bateria'));
+      oscillator.connect(gain).connect(salida);
       oscillator.start(desde);
       oscillator.stop(hasta);
       this.#oscillators.push(oscillator);
@@ -308,7 +428,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       gain.gain.setValueAtTime(parche.ruido.volumen * fuerza, desde);
       gain.gain.exponentialRampToValueAtTime(CASI_CERO, hasta);
 
-      fuente.connect(filtro).connect(gain).connect(this.#salidaDe(context, 'bateria'));
+      fuente.connect(filtro).connect(gain).connect(salida);
       fuente.start(desde);
       fuente.stop(hasta);
       this.#oscillators.push(fuente);
@@ -340,6 +460,15 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     this.#oscillators = [];
     for (const oscillator of sonando) {
       pararOscilador(oscillator);
+    }
+
+    // Las capas no se sueltan al acabar la canción como los osciladores: una
+    // grabación puede durar un poco más que lo escrito, y esa cola se corta aquí.
+    const capas = this.#fuentesDeCapas;
+    this.#fuentesDeCapas = [];
+    this.#salidasDeCapas.clear();
+    for (const fuente of capas) {
+      pararOscilador(fuente);
     }
   }
 

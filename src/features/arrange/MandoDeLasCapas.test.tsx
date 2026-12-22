@@ -1,0 +1,192 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AJUSTE_MAX_MS, MAX_CAPAS } from '@core/music';
+import { useCapas } from '@state/capas';
+import { useSessionStore } from '@state/session-store';
+
+import { loMovido, MandoDeLasCapas } from './MandoDeLasCapas';
+import type { CapaEncima } from './use-capa-encima';
+
+/**
+ * El mando de las capas: grabar una, y de cada una el interruptor, el volumen,
+ * moverla a mano y quitarla.
+ *
+ * El `popover` no existe en jsdom, así que el panel está siempre en el árbol y
+ * se pulsa directamente, como en el mando de la banda.
+ */
+
+const grabada = (bpm = 100) => ({
+  samples: new Float32Array(10),
+  sampleRate: 48_000,
+  segundos: 75,
+  desfaseMs: 2400,
+  bpm,
+});
+
+function pintar(cambios: Partial<CapaEncima> = {}) {
+  const capa: CapaEncima = {
+    fase: 'quieto',
+    mensaje: null,
+    grabar: vi.fn(async () => true),
+    ...cambios,
+  };
+  const onGrabando = vi.fn();
+  render(<MandoDeLasCapas capa={capa} onGrabando={onGrabando} />);
+  return { capa, onGrabando };
+}
+
+const boton = (name: string | RegExp) =>
+  screen.getByRole('button', { name, hidden: true }) as HTMLButtonElement;
+const capas = () => useCapas.getState().capas;
+
+beforeEach(() => {
+  useSessionStore.getState().actions.setTempo(100, 4);
+  useCapas.getState().acciones.vaciar();
+});
+
+afterEach(() => {
+  useCapas.getState().acciones.vaciar();
+});
+
+describe('sin capas', () => {
+  it('el boton que abre el panel lo dice, y no hay lista', () => {
+    pintar();
+
+    // Lo abre el navegador por `popoverTarget`: pulsarlo aquí no hace nada más.
+    fireEvent.click(screen.getByRole('button', { name: 'Capas, ninguna grabada' }));
+    expect(screen.queryByRole('list', { hidden: true })).toBeNull();
+    expect(screen.getByText(/Con auriculares/)).toBeTruthy();
+    expect(screen.getByText(/el sonido no sale de este equipo/)).toBeTruthy();
+  });
+
+  it('grabar una avisa a quien lo pinta cuando ha empezado', async () => {
+    const { capa, onGrabando } = pintar();
+
+    await act(async () => {
+      fireEvent.click(boton('Grabar una capa'));
+    });
+
+    expect(capa.grabar).toHaveBeenCalledTimes(1);
+    expect(onGrabando).toHaveBeenCalledTimes(1);
+  });
+
+  it('si no empieza, no avisa y dice por que', async () => {
+    const { onGrabando } = pintar({
+      grabar: vi.fn(async () => false),
+      mensaje: 'No se ha podido abrir el micrófono.',
+    });
+
+    await act(async () => {
+      fireEvent.click(boton('Grabar una capa'));
+    });
+
+    expect(onGrabando).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert', { hidden: true }).textContent).toBe(
+      'No se ha podido abrir el micrófono.',
+    );
+  });
+
+  it('mientras graba no se puede empezar otra', () => {
+    pintar({ fase: 'grabando' });
+
+    expect(boton('Grabar una capa').disabled).toBe(true);
+  });
+});
+
+describe('con capas grabadas', () => {
+  it('el boton dice cuantas, y cada una su nombre y lo que dura', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    pintar();
+
+    expect(screen.getByRole('button', { name: 'Capas: 1' })).toBeTruthy();
+    expect(boton('Capa 1, 1:15').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('se calla y vuelve, y callada no se le mueve el volumen', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    pintar();
+
+    fireEvent.click(boton('Capa 1, 1:15'));
+
+    expect(capas()[0]!.suena).toBe(false);
+    expect((screen.getByLabelText('Volumen: Capa 1') as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it('el volumen va en tantos por ciento', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    pintar();
+
+    fireEvent.change(screen.getByLabelText('Volumen: Capa 1'), { target: { value: '35' } });
+
+    expect(capas()[0]!.volumen).toBe(0.35);
+    expect(screen.getByLabelText('Volumen: Capa 1').getAttribute('aria-valuetext')).toBe(
+      '35 por ciento',
+    );
+  });
+
+  it('se mueve a mano de diez en diez, y lo dice', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    pintar();
+    expect(screen.getByText('en su sitio')).toBeTruthy();
+
+    fireEvent.click(boton('Atrasar Capa 1'));
+    fireEvent.click(boton('Atrasar Capa 1'));
+    expect(screen.getByText('20 ms después')).toBeTruthy();
+
+    fireEvent.click(boton('Adelantar Capa 1'));
+    fireEvent.click(boton('Adelantar Capa 1'));
+    fireEvent.click(boton('Adelantar Capa 1'));
+    expect(screen.getByText('10 ms antes')).toBeTruthy();
+  });
+
+  it('en el tope no se mueve mas hacia ese lado', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    useCapas.getState().acciones.ajustar(capas()[0]!.id, AJUSTE_MAX_MS);
+    pintar();
+    expect(boton('Atrasar Capa 1').disabled).toBe(true);
+    expect(boton('Adelantar Capa 1').disabled).toBe(false);
+
+    act(() => useCapas.getState().acciones.ajustar(capas()[0]!.id, -AJUSTE_MAX_MS));
+    expect(boton('Adelantar Capa 1').disabled).toBe(true);
+  });
+
+  it('se quita', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    pintar();
+
+    fireEvent.click(boton('Quitar Capa 1'));
+
+    expect(capas()).toHaveLength(0);
+  });
+
+  it('la grabada a otro tempo lo dice en vez de dejarse mover', () => {
+    useCapas.getState().acciones.anadir(grabada(92));
+    pintar();
+
+    expect(screen.getByText(/Grabada a 92/)).toBeTruthy();
+    expect(boton('Capa 1, 1:15').disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Atrasar Capa 1', hidden: true })).toBeNull();
+  });
+
+  it('con las que caben, no deja grabar otra y lo dice', () => {
+    for (let i = 0; i < MAX_CAPAS; i += 1) {
+      useCapas.getState().acciones.anadir(grabada());
+    }
+    pintar();
+
+    expect(boton('Grabar una capa').disabled).toBe(true);
+    expect(screen.getByText(`Caben ${MAX_CAPAS}: quita una para grabar otra.`)).toBeTruthy();
+  });
+});
+
+describe('lo movido, dicho', () => {
+  it.each([
+    [0, 'en su sitio'],
+    [-30, '30 ms antes'],
+    [40, '40 ms después'],
+  ])('%i es «%s»', (ajuste, frase) => {
+    expect(loMovido(ajuste)).toBe(frase);
+  });
+});

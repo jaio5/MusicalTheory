@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { midiToFrequency, type ScheduledStep } from '@core/music';
 
-import { ponerAudioFalso, quitarAudioFalso, type ContextoDeAudioFalso } from './para-tests';
+import {
+  ponerAudioFalso,
+  quitarAudioFalso,
+  type ContextoDeAudioFalso,
+  type GananciaConValor,
+} from './para-tests';
 import { WebAudioProgressionPlayer } from './progression-player';
 
 /**
@@ -364,5 +369,152 @@ describe('la mezcla', () => {
     const nuevas = otro.salidas.filter((uno) => uno.destino === otro.destination);
     expect(nuevas).toHaveLength(4);
     expect(nuevas[0]!.gain.value).toBe(0);
+  });
+});
+
+describe('las capas grabadas', () => {
+  const muestras = (largo: number) => new Float32Array(largo).fill(0.5);
+  const capa = (id: string, entraMs: number, nivel = 1) => ({
+    id,
+    samples: muestras(48_000),
+    sampleRate: 48_000,
+    entraMs,
+    nivel,
+  });
+
+  it('sin capas dichas no suena ninguna', async () => {
+    await new WebAudioProgressionPlayer().play(PROGRESION);
+
+    expect(contexto.fuentes).toHaveLength(0);
+  });
+
+  it('la que empezo a grabarse antes que la cancion se salta ese trozo', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.capas([capa('a', -250)]);
+    contexto.currentTime = 3;
+    await reproductor.play(PROGRESION);
+
+    expect(contexto.fuentes).toHaveLength(1);
+    expect(contexto.fuentes[0]).toMatchObject({ empiezaEn: 3, desde: 0.25 });
+    expect(contexto.fuentes[0]!.pico).toBe(0.5);
+  });
+
+  it('la que entra despues se retrasa contra el mismo reloj', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.capas([capa('a', 500)]);
+    contexto.currentTime = 3;
+    await reproductor.play(PROGRESION);
+
+    expect(contexto.fuentes[0]).toMatchObject({ empiezaEn: 3.5, desde: null });
+  });
+
+  it('cada una sale a su volumen, y se mueve mientras suena', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.capas([capa('a', 0, 0.4), capa('b', 0, 1)]);
+    await reproductor.play(PROGRESION);
+    const deCapas = () => contexto.fuentes.map((fuente) => fuente.salida as GananciaConValor);
+    expect(deCapas().map((salida) => salida.gain.value)).toEqual([0.4, 1]);
+
+    contexto.currentTime = 2;
+    reproductor.mezclarCapas({ a: 0 });
+
+    const [a, b] = deCapas();
+    expect(a!.gain.cambios.at(-1)).toEqual({ clase: 'rampa', valor: 0, cuando: 2.03 });
+    // La que no se nombra se queda como estaba.
+    expect(b!.gain.cambios).toHaveLength(0);
+  });
+
+  it('mezclar capas sin haber sonado nada no hace nada', () => {
+    expect(() => new WebAudioProgressionPlayer().mezclarCapas({ a: 0 })).not.toThrow();
+  });
+
+  it('el buffer de una capa se hace una vez y vale para volver a escuchar', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.capas([capa('a', 0)]);
+    await reproductor.play(PROGRESION);
+    await reproductor.play(PROGRESION);
+
+    expect(contexto.buffers).toBe(1);
+    expect(contexto.fuentes).toHaveLength(2);
+    // Volver a escuchar corta la de antes.
+    expect(contexto.fuentes[0]!.cortes).toBe(1);
+  });
+
+  it('con otro contexto el buffer se rehace', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    const capas = [capa('a', 0)];
+    reproductor.capas(capas);
+    await reproductor.play(PROGRESION);
+    await reproductor.dispose();
+    const otro = ponerAudioFalso();
+    await reproductor.play(PROGRESION);
+
+    expect(otro.buffers).toBe(1);
+  });
+
+  it('parar corta tambien las capas, que no se sueltan al acabar la cancion', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.capas([capa('a', 0)]);
+    await reproductor.play(PROGRESION);
+    vi.advanceTimersByTime(3000);
+    reproductor.stop();
+
+    expect(contexto.fuentes[0]!.cortes).toBe(1);
+  });
+
+  it('quitar las capas las quita de lo siguiente que suene', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.capas([capa('a', 0)]);
+    reproductor.capas([]);
+    await reproductor.play(PROGRESION);
+
+    expect(contexto.fuentes).toHaveLength(0);
+  });
+});
+
+describe('cuando arranco el sonido', () => {
+  it('antes de sonar nada no se sabe', () => {
+    expect(new WebAudioProgressionPlayer().arranque()).toBeNull();
+  });
+
+  it('dice el instante y lo que tarda en salir por el altavoz', async () => {
+    vi.setSystemTime(0);
+    contexto.outputLatency = 0.02;
+    const reproductor = new WebAudioProgressionPlayer();
+    const antes = performance.now();
+    await reproductor.play(PROGRESION);
+
+    expect(reproductor.arranque()).toEqual({ empezoEn: antes, salidaMs: 20 });
+  });
+
+  it('sin la latencia de salida vale la base, que es lo que da Safari', async () => {
+    contexto.baseLatency = 0.005;
+    const reproductor = new WebAudioProgressionPlayer();
+    await reproductor.play(PROGRESION);
+
+    expect(reproductor.arranque()!.salidaMs).toBe(5);
+  });
+});
+
+describe('el clic del compas de entrada', () => {
+  it('suena aunque la bateria este apagada: no pasa por su salida', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.mezclar({ bateria: 0 });
+    await reproductor.play([
+      {
+        index: -1,
+        startMs: 0,
+        durationMs: 100,
+        midis: [37],
+        instrumento: 'bateria',
+        claqueta: true,
+      },
+    ]);
+
+    // El aro es ruido filtrado: fuente, filtro, su ganancia y el altavoz, sin
+    // la salida de la batería en medio.
+    expect(contexto.fuentes).toHaveLength(1);
+    const ganancia = contexto.filtros[0]!.salida as GananciaConValor;
+    expect(ganancia.destino).toBe(contexto.destination);
   });
 });

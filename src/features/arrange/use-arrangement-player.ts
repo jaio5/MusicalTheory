@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useProgressionPlayer } from '@state/use-progression-player';
+import { capasQueSuenan, nivelesDeLasCapas, useCapas } from '@state/capas';
 import { useSessionStore } from '@state/session-store';
+import type { ArranqueDeLaCancion } from '@state/use-grabar-capa';
 import { volumenDeLaPista, type BandaGuardada } from '@state/workspace';
 
 import {
   clampBpm,
+  compasDeEntradaMs,
+  conCompasDeEntrada,
   loQueSuena,
   msPerBeat,
   scheduleEvents,
@@ -40,6 +44,11 @@ import { crearCabezal, crearReloj, type Cabezal, type Reloj } from './cabezal';
  * momento (adr/0227). Encender la banda entera o cambiar de estilo sí pide volver
  * a escuchar: lo programado es otra cosa.
  *
+ * Y las capas (adr/0278): con la canción entera suenan también las tomas
+ * grabadas encima, por el mismo reproductor y contra el mismo reloj. Con una
+ * parte suelta no: una capa se grabó sobre la canción entera, y su sitio dentro
+ * de una parte no es el principio de la grabación.
+ *
  * El `AudioContext` se crea al primer play y no antes: un contexto abierto sin
  * pulsar nada lo bloquea el navegador, y además gasta batería en una pantalla
  * donde se puede estar solo mirando.
@@ -57,6 +66,18 @@ export interface ArrangementPlayback {
   readonly reloj: Reloj;
   /** Suena eso; si ya sonaba lo mismo, se calla. */
   toggle(partId: string | null): void;
+  /**
+   * Suena la canción entera **desde el principio y con un compás de entrada**,
+   * que es lo que hace falta para grabar encima: sin los clics no hay manera de
+   * entrar en el uno. Si ya sonaba algo, lo corta y empieza. Dice si ha
+   * empezado: sin tonalidad o sin nada escrito no hay sobre qué grabar.
+   */
+  grabarEncima(): boolean;
+  /**
+   * Cuándo arrancó lo último que sonó, para colocar lo grabado encima. Nulo si
+   * no llegó a arrancar. Se pregunta al acabar, no al pintar.
+   */
+  arranque(): ArranqueDeLaCancion | null;
   stop(): void;
 }
 
@@ -105,8 +126,11 @@ export function useArrangementPlayer(
   const banda = useSessionStore((state) => state.banda);
   const estilo = useSessionStore((state) => state.styleId);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
+  const capas = useCapas((state) => state.capas);
   /** Si lo que suena se programó con la banda: decide qué mueve cada interruptor. */
   const conBanda = useRef(false);
+  /** El reproductor de lo último que sonó y lo que duró su compás de entrada. */
+  const sonado = useRef<{ player: ProgressionPlayer; entradaMs: number } | null>(null);
 
   // Mover un interruptor de la banda mientras suena se oye al momento.
   useEffect(() => {
@@ -114,6 +138,13 @@ export function useArrangementPlayer(
       pedir().mezclar?.(mezclaDe(banda, conBanda.current));
     }
   }, [banda, pedir, playing]);
+
+  // Y el volumen de una capa, lo mismo.
+  useEffect(() => {
+    if (playing) {
+      pedir().mezclarCapas?.(nivelesDeLasCapas(capas));
+    }
+  }, [capas, pedir, playing]);
 
   const stop = useCallback(() => {
     parar();
@@ -125,18 +156,14 @@ export function useArrangementPlayer(
     // `useProgressionPlayer`. Van en la lista para que ESLint pueda comprobarlo.
   }, [cabezal, parar, reloj]);
 
-  const toggle = useCallback(
-    (partId: string | null) => {
+  const sonar = useCallback(
+    (partId: string | null, conEntrada: boolean): boolean => {
+      // Lo anterior ya no vale para colocar nada: si esto no llega a sonar, que
+      // no quede el arranque de otra escucha.
+      sonado.current = null;
       if (tonic === null) {
-        return;
+        return false;
       }
-      // El mismo botón para sonar y para callar: escuchando dos partes seguidas,
-      // lo que se quiere hacer con la que suena es cortarla.
-      if (playing && playingPartId === partId) {
-        stop();
-        return;
-      }
-
       const { events, owners } = loQueSuena(
         arrangement,
         tonic,
@@ -146,48 +173,61 @@ export function useArrangementPlayer(
         withMelody,
       );
       if (events.length === 0) {
-        return;
+        return false;
       }
+
+      const msPorPulso = msPerBeat(clampBpm(bpm));
+      const entradaMs = conEntrada ? compasDeEntradaMs(beatsPerBar, msPorPulso) : 0;
 
       const player = pedir();
       conBanda.current = banda.encendida;
       player.mezclar?.(mezclaDe(banda, banda.encendida));
+      // Las capas, solo con la canción entera: se grabaron sobre ella.
+      player.capas?.(partId === null ? capasQueSuenan(capas, clampBpm(bpm), entradaMs) : []);
+      sonado.current = { player, entradaMs };
 
       setPlaying(true);
       setPlayingPartId(partId);
       cabezal.cambiarA(owners.find((dueño) => dueño !== null) ?? null);
 
       const pasos = scheduleEvents(events, bpm);
-      const msPorPulso = msPerBeat(clampBpm(bpm));
       const tramos = tramosDe(arrangement, tonic, mode, partId).map((tramo) => ({
         partId: tramo.part.id,
         desde: tramo.startBeat,
         pulsos: tramo.beats,
       }));
 
-      void player.play(pasos, (step) => {
-        if (step === null) {
-          setPlaying(false);
-          setPlayingPartId(null);
-          cabezal.cambiarA(null);
-          reloj.cambiarA(null);
-          return;
-        }
-        const dueño = owners[step];
-        if (dueño !== null && dueño !== undefined) {
-          cabezal.cambiarA(dueño);
-        }
-        const paso = pasos[step];
-        if (paso === undefined) {
-          return;
-        }
-        reloj.cambiarA({
-          pulso: paso.startMs / msPorPulso,
-          cuando: performance.now(),
-          msPorPulso,
-          tramos,
-        });
-      });
+      void player.play(
+        conEntrada ? conCompasDeEntrada(pasos, beatsPerBar, msPorPulso) : pasos,
+        (step) => {
+          if (step === null) {
+            setPlaying(false);
+            setPlayingPartId(null);
+            cabezal.cambiarA(null);
+            reloj.cambiarA(null);
+            return;
+          }
+          // Un clic del compás de entrada: no es de ningún bloque.
+          if (step < 0) {
+            return;
+          }
+          const dueño = owners[step];
+          if (dueño !== null && dueño !== undefined) {
+            cabezal.cambiarA(dueño);
+          }
+          const paso = pasos[step];
+          if (paso === undefined) {
+            return;
+          }
+          reloj.cambiarA({
+            pulso: paso.startMs / msPorPulso,
+            cuando: performance.now(),
+            msPorPulso,
+            tramos,
+          });
+        },
+      );
+      return true;
     },
     [
       arrangement,
@@ -195,17 +235,38 @@ export function useArrangementPlayer(
       beatsPerBar,
       bpm,
       cabezal,
+      capas,
       estilo,
       mode,
       pedir,
-      playing,
-      playingPartId,
       reloj,
-      stop,
       tonic,
       withMelody,
     ],
   );
 
-  return { playing, playingPartId, cabezal, reloj, toggle, stop };
+  const toggle = useCallback(
+    (partId: string | null) => {
+      // El mismo botón para sonar y para callar: escuchando dos partes seguidas,
+      // lo que se quiere hacer con la que suena es cortarla.
+      if (playing && playingPartId === partId) {
+        stop();
+        return;
+      }
+      sonar(partId, false);
+    },
+    [playing, playingPartId, sonar, stop],
+  );
+
+  const grabarEncima = useCallback(() => sonar(null, true), [sonar]);
+
+  const arranque = useCallback((): ArranqueDeLaCancion | null => {
+    const ultimo = sonado.current;
+    const arrancado = ultimo?.player.arranque?.() ?? null;
+    return ultimo === null || arrancado === null
+      ? null
+      : { ...arrancado, entradaMs: ultimo.entradaMs };
+  }, []);
+
+  return { playing, playingPartId, cabezal, reloj, toggle, grabarEncima, arranque, stop };
 }

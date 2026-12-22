@@ -1,0 +1,221 @@
+'use client';
+
+import { useId } from 'react';
+
+import { AJUSTE_MAX_MS, clampBpm, MAX_CAPAS, PASO_DEL_AJUSTE_MS } from '@core/music';
+import { useCapas, vaAlTempo, type Capa } from '@state/capas';
+import { useSessionStore } from '@state/session-store';
+import { Button } from '@ui/Button';
+import { Chip } from '@ui/Chip';
+import { IconoMicro, IconoPapelera } from '@ui/icons';
+import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
+
+import type { CapaEncima } from './use-capa-encima';
+
+/** Lo que se ha movido una capa, dicho: «en su sitio», «20 ms antes». */
+export function loMovido(ajusteMs: number): string {
+  if (ajusteMs === 0) {
+    return 'en su sitio';
+  }
+  return `${Math.abs(ajusteMs)} ms ${ajusteMs < 0 ? 'antes' : 'después'}`;
+}
+
+/** Lo que dura una capa, en minutos y segundos. */
+function duracion(segundos: number): string {
+  const entero = Math.round(segundos);
+  return `${Math.floor(entero / 60)}:${String(entero % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Las capas: grabar tomas encima de la canción y mezclarlas con la banda
+ * ([adr/0278](../../../docs/adr/0278-las-capas-se-graban-encima-de-la-cancion.md)).
+ *
+ * **Es un `popover`**, como el mando de la banda y por lo mismo (adr/0065): vive
+ * en la hoja de la barra. Y está a su lado porque es su continuación: la banda
+ * son las pistas que toca la aplicación; las capas, las que tocas tú.
+ *
+ * Cada capa lleva lo que la banda en sus pistas —el interruptor y el volumen,
+ * que se oyen al momento— y una cosa más, **moverla a mano**: dónde cae una
+ * grabación sale de dos latencias que el navegador estima, y la última palabra
+ * la tiene el oído.
+ */
+export function MandoDeLasCapas({
+  capa,
+  onGrabando,
+}: {
+  readonly capa: CapaEncima;
+  /** Ha empezado a grabar: quien lo pinta quita de en medio lo que tape la hoja. */
+  readonly onGrabando: () => void;
+}) {
+  const capas = useCapas((state) => state.capas);
+  const acciones = useCapas((state) => state.acciones);
+  const bpm = useSessionStore((state) => clampBpm(state.bpm));
+  const panel = useId();
+
+  const llenas = capas.length >= MAX_CAPAS;
+  const ocupado = capa.fase !== 'quieto';
+
+  return (
+    <>
+      <Chip
+        // Lo abre el navegador por `popoverTarget`: el clic no tiene más que hacer.
+        onClick={() => undefined}
+        tamano="compacto"
+        title="Tomas grabadas encima de la canción, cada una con su volumen"
+        ariaLabel={capas.length === 0 ? 'Capas, ninguna grabada' : `Capas: ${capas.length}`}
+        popoverTarget={panel}
+      >
+        {capas.length === 0 ? 'Capas' : `Capas: ${capas.length}`}
+      </Chip>
+
+      <div
+        id={panel}
+        popover="auto"
+        aria-label="Las capas"
+        // Si el tabulador se sale, se cierra (adr/0084).
+        onBlur={cerrarAlSalirElFoco}
+        className="superficie-alta text-text backdrop:bg-night/50 m-auto max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto p-4"
+      >
+        <div className="flex flex-col gap-3">
+          <p className="rotulo">Las capas</p>
+          <p className="text-text-muted">
+            Suena la canción con un compás de entrada y lo que toques se queda encima, como una
+            pista más. Hasta tres minutos.
+          </p>
+
+          <Button
+            onClick={() => {
+              void capa.grabar().then((grabando) => {
+                if (grabando) {
+                  onGrabando();
+                }
+              });
+            }}
+            disabled={ocupado || llenas}
+            className="self-start"
+          >
+            <IconoMicro />
+            Grabar una capa
+          </Button>
+          <p className="text-text-muted">
+            {llenas
+              ? `Caben ${MAX_CAPAS}: quita una para grabar otra.`
+              : 'Con auriculares: por los altavoces, la canción se cuela en la grabación.'}
+          </p>
+          {capa.mensaje !== null && (
+            <p role="alert" className="text-oxblood-bright">
+              {capa.mensaje}
+            </p>
+          )}
+
+          {capas.length > 0 && (
+            <ul aria-label="Las capas grabadas" className="flex flex-col gap-3">
+              {capas.map((una) => (
+                <FilaDeCapa
+                  key={una.id}
+                  capa={una}
+                  alTempo={vaAlTempo(una, bpm)}
+                  onAlternar={() => acciones.alternar(una.id)}
+                  onVolumen={(volumen) => acciones.ponerVolumen(una.id, volumen)}
+                  onAjustar={(ajusteMs) => acciones.ajustar(una.id, ajusteMs)}
+                  onQuitar={() => acciones.quitar(una.id)}
+                />
+              ))}
+            </ul>
+          )}
+
+          <p className="text-text-muted">
+            Las capas suenan al escuchar la canción entera. Viven en esta pestaña: al recargar se
+            pierden, y el sonido no sale de este equipo.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function FilaDeCapa({
+  capa,
+  alTempo,
+  onAlternar,
+  onVolumen,
+  onAjustar,
+  onQuitar,
+}: {
+  readonly capa: Capa;
+  readonly alTempo: boolean;
+  readonly onAlternar: () => void;
+  readonly onVolumen: (volumen: number) => void;
+  readonly onAjustar: (ajusteMs: number) => void;
+  readonly onQuitar: () => void;
+}) {
+  const volumen = Math.round(capa.volumen * 100);
+  return (
+    <li className="border-border flex flex-col gap-1 border-t pt-2">
+      <div className="flex items-center gap-3">
+        <Chip
+          onClick={onAlternar}
+          pressed={capa.suena}
+          disabled={!alTempo}
+          tone="quiet"
+          tamano="compacto"
+          ariaLabel={`${capa.nombre}, ${duracion(capa.segundos)}`}
+          className="w-[7.5rem] shrink-0"
+        >
+          {capa.nombre}
+        </Chip>
+        <input
+          aria-label={`Volumen: ${capa.nombre}`}
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={volumen}
+          disabled={!alTempo || !capa.suena}
+          onChange={(evento) => onVolumen(Number(evento.target.value) / 100)}
+          aria-valuetext={`${volumen} por ciento`}
+          className="accent-brass min-h-tap min-w-0 flex-1 disabled:opacity-50"
+        />
+        <Button
+          variant="quiet"
+          tamano="compacto"
+          onClick={onQuitar}
+          aria-label={`Quitar ${capa.nombre}`}
+          title="Quitar esta capa"
+        >
+          <IconoPapelera />
+        </Button>
+      </div>
+
+      {alTempo ? (
+        <div role="group" aria-label={`Mover ${capa.nombre}`} className="flex items-center gap-2">
+          <Chip
+            onClick={() => onAjustar(capa.ajusteMs - PASO_DEL_AJUSTE_MS)}
+            disabled={capa.ajusteMs <= -AJUSTE_MAX_MS}
+            tone="quiet"
+            tamano="compacto"
+            ariaLabel={`Adelantar ${capa.nombre}`}
+          >
+            Antes
+          </Chip>
+          <Chip
+            onClick={() => onAjustar(capa.ajusteMs + PASO_DEL_AJUSTE_MS)}
+            disabled={capa.ajusteMs >= AJUSTE_MAX_MS}
+            tone="quiet"
+            tamano="compacto"
+            ariaLabel={`Atrasar ${capa.nombre}`}
+          >
+            Después
+          </Chip>
+          <span className="text-text-muted" aria-live="polite">
+            {loMovido(capa.ajusteMs)}
+          </span>
+        </div>
+      ) : (
+        <p className="text-text-muted">
+          Grabada a {Math.round(capa.bpm)}: con la canción a otro tempo no suena.
+        </p>
+      )}
+    </li>
+  );
+}

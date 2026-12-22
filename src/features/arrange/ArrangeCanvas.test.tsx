@@ -2914,7 +2914,9 @@ describe('la columna de al lado y la barra vacía', () => {
 
     await userEvent.click(propuestas()[0]!);
     const barra = screen.getByRole('button', { name: 'Escuchar la canción' }).parentElement!;
-    expect(within(barra).getByText(/compás|compases/)).toHaveClass('font-mono');
+    // La cuenta, entera: la hoja de la barra también habla de un compás, el de
+    // entrada de las capas (adr/0278).
+    expect(within(barra).getByText(/^\d+ (compás|compases)$/)).toHaveClass('font-mono');
   });
 });
 
