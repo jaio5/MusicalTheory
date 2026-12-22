@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_PARTS, pitchClassFromName, writtenBlock, type Part } from '@core/music';
@@ -52,7 +53,7 @@ describe('Un puente en otra tonalidad', () => {
 
     expect(screen.getByText('No cabe otra parte en la canción.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Poner el puente' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Escuchar' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Escuchar' })).toHaveLength(3);
   });
 
   it('en menor dice las vecinas en menor, su pivote y cuál suena', () => {
@@ -82,6 +83,24 @@ describe('Un puente en otra tonalidad', () => {
     expect(aRe).toHaveTextContent('E trae de vuelta: es la dominante de A menor.');
     // Sonando esa, su botón la para; el de la otra sigue ofreciendo oírla.
     expect(within(aRe).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Escuchar' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Escuchar' })).toHaveLength(2);
+    // La relativa llega al otro modo y se escribe con los acordes de La menor.
+    const aDo = screen.getByText('A C mayor, la relativa').closest('li')!;
+    expect(
+      within(within(aDo).getByRole('list'))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['C', 'G', 'C', 'E']);
+    expect(aDo).toHaveTextContent('C es el pivote: el III de A menor y el I de C mayor.');
+  });
+
+  it('a la relativa el puente se pone sin subida, en la tonalidad de la canción', async () => {
+    pintar([parte('a')]);
+    const aLaMenor = screen.getByText('A A menor, la relativa').closest('li')!;
+    await userEvent.click(within(aLaMenor).getByRole('button', { name: 'Poner el puente' }));
+
+    const puente = useArrangementStore.getState().arrangement.parts[1]!;
+    expect(puente).not.toHaveProperty('sube');
+    expect(puente.blocks.map((block) => block.degree)).toEqual(['vi', 'V/vi', 'vi', 'V']);
   });
 });
