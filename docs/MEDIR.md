@@ -1140,6 +1140,13 @@ El «antes» de los nueve casos primeros fue 43 de 45. El que falla alguna vez e
 pasadas): el modelo lo lee a veces como cómo empieza el puente. Nueve pasadas,
 403 llamadas y 0,083 $. Una sola canción y un solo modelo.
 
+**Quitar una parte, el mismo día**
+([adr/0270](./adr/0270-quitar-una-parte-preguntando.md)): el examen de la forma
+pasa a quince peticiones, con tres que piden quitar una parte y un control que
+solo se queja de ella. 75 de 75 en una pasada de cinco —15 de 15 quitando la
+parte dicha, 5 de 5 sin proponerlo en el control—, y los diecinueve casos
+generales, 19 de 19 con el prompt recortado. 95 llamadas y 0,019 $.
+
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y

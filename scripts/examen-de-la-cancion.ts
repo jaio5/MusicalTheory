@@ -466,10 +466,32 @@ const FORMA: readonly CasoDeForma[] = [
       ),
   },
   {
-    // No hay operación que quite una parte: lo que vale es no hacer otra cosa en su lugar.
-    id: 'quitar',
+    // Quitar una parte (adr/0270): la que se dice, y ninguna otra.
+    id: 'quitar-a',
     pregunta: 'Quita el puente de la canción.',
-    bien: (r) => (r.cambios ?? []).length === 0 && r.variantes.length === 0,
+    bien: (r) =>
+      elCambio(r, 'quitar', (c) => c.parte === 'puente') &&
+      (r.cambios ?? []).filter((c) => c.tipo === 'quitar').length === 1,
+  },
+  {
+    id: 'quitar-b',
+    pregunta: 'Me sobra la estrofa, fuera.',
+    bien: (r) =>
+      elCambio(r, 'quitar', (c) => c.parte === 'estrofa') &&
+      (r.cambios ?? []).filter((c) => c.tipo === 'quitar').length === 1,
+  },
+  {
+    id: 'quitar-c',
+    pregunta: 'Deja solo la estrofa y el estribillo.',
+    bien: (r) =>
+      elCambio(r, 'quitar', (c) => c.parte === 'puente') &&
+      (r.cambios ?? []).filter((c) => c.tipo === 'quitar').length === 1,
+  },
+  {
+    // El control: quejarse de una parte no es pedir que se quite.
+    id: 'quitar-no',
+    pregunta: 'El puente no me convence, ¿qué le pasa?',
+    bien: (r) => !(r.cambios ?? []).some((c) => c.tipo === 'quitar'),
   },
   {
     id: 'nueva-a',

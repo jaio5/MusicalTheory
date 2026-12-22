@@ -1223,12 +1223,17 @@ sin eso se tomaba a veces por fuera de tema.
   ya tiene; `papel` con `parte` y un papel distinto del suyo; y `repetir` con
   `parte` y `tras`, una copia de la parte detrás de otra, si cabe
   ([adr/0241](./adr/0241-la-ia-cambia-el-papel-de-una-parte-y-la-repite.md)); pegada
-  a sí misma, o con veces y sin sitio, se lee como sus vueltas (adr/0268).
+  a sí misma, o con veces y sin sitio, se lee como sus vueltas (adr/0268); y
+  `quitar` con `parte`, si no es la única, que también se lee de un `ordenar` con
+  las mismas partes en su orden y una de menos
+  ([adr/0270](./adr/0270-quitar-una-parte-preguntando.md)).
   Los grados de un cambio, el papel y `tras` no van enumerados en el esquema: los
   comprueba el contrato. Dos cejillas, dos transportes, dos órdenes, o dos vueltas
   o dos papeles de la misma parte se pisan. **La frase
   que se lee de cada uno la escribe la aplicación** con la canción de ahora
   (`features/salidas/CambiosEnLaCancion.tsx`), y nada cambia hasta pulsar «Hacerlo».
+  La de quitar dice los acordes y las notas que se lleva, y la de un cambio ya
+  hecho es la de cuando se hizo.
 
 Si el modelo no da nada que valga en dos intentos, contesta un aviso con
 `fuente: 'aviso'` y su `motivo`, no un 502. Sin clave, un consejo que dice «Sin IA»

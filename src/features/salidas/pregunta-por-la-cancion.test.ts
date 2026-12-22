@@ -600,7 +600,9 @@ describe('los cambios a toda la canción', () => {
 
     it.each([
       ['el orden que ya tienen', { tipo: 'ordenar', orden: ['P1', 'P2'] }],
-      ['un orden al que le falta una parte', { tipo: 'ordenar', orden: ['P2'] }],
+      ['un orden vacío', { tipo: 'ordenar', orden: [] }],
+      ['quitar una parte que no hay', { tipo: 'quitar', parte: 'P9' }],
+      ['quitar sin parte', { tipo: 'quitar' }],
       ['un orden que repite una parte', { tipo: 'ordenar', orden: ['P2', 'P2'] }],
       ['un orden con una parte que no hay', { tipo: 'ordenar', orden: ['P2', 'P9'] }],
       ['un orden con algo que no es una parte', { tipo: 'ordenar', orden: ['P2', 7] }],
@@ -611,6 +613,23 @@ describe('los cambios a toda la canción', () => {
       ['vueltas sin parte', { tipo: 'vueltas', veces: 2 }],
     ])('%s no pasa', (_caso, cambio) => {
       expect(con([cambio])).not.toHaveProperty('cambios');
+    });
+
+    /** Quitar una parte (adr/0270): con su nombre, o como un orden que la deja fuera. */
+    it('quitar pasa con una parte que hay, y un orden con una de menos también es quitarla', () => {
+      expect(con([{ tipo: 'quitar', parte: 'P2' }]).cambios).toEqual([
+        { tipo: 'quitar', parte: 'coro' },
+      ]);
+      expect(con([{ tipo: 'ordenar', orden: ['P2'] }]).cambios).toEqual([
+        { tipo: 'quitar', parte: 'estrofa' },
+      ]);
+      // La misma parte quitada dos veces es un cambio, no dos.
+      expect(
+        con([
+          { tipo: 'quitar', parte: 'P1' },
+          { tipo: 'ordenar', orden: ['P2'] },
+        ]).cambios,
+      ).toEqual([{ tipo: 'quitar', parte: 'estrofa' }]);
     });
 
     it('dos órdenes se pisan, y dos vueltas de la misma parte también', () => {
@@ -707,6 +726,20 @@ describe('los cambios a toda la canción', () => {
       const montaje = { parts: [DUDOSA, { ...CORO, name: 'Parte 2' }] };
       const conPapel = hacer(montaje, { tipo: 'papel', parte: 'coro', papel: 'estribillo' });
       expect(conPapel.parts[1]).toMatchObject({ role: 'estribillo', name: 'Estribillo' });
+
+      // Quitar (adr/0270): la parte fuera; la única, o una que no está, deja todo igual.
+      expect(hacer(montaje, { tipo: 'quitar', parte: 'coro' }).parts.map((p) => p.id)).toEqual([
+        'estrofa',
+      ]);
+      expect(hacer(montaje, { tipo: 'quitar', parte: 'no-esta' })).toBe(montaje);
+      const sola = { parts: [DUDOSA] };
+      expect(hacer(sola, { tipo: 'quitar', parte: 'estrofa' })).toBe(sola);
+      expect(
+        validarRespuesta(
+          { ...BIEN, variantes: [], cambios: [{ tipo: 'quitar', parte: 'P1' }] },
+          { cancion: cancion([DUDOSA]), pregunta: 'x' },
+        ),
+      ).not.toHaveProperty('cambios');
 
       const repetida = hacer(montaje, { tipo: 'repetir', parte: 'estrofa', tras: 'coro' });
       expect(repetida.parts.map((parte) => parte.name)).toEqual([
