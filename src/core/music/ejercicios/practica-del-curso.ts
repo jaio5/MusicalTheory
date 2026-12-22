@@ -73,6 +73,11 @@ export interface NivelPractico {
      * grupos de corcheas: `[3, 2]` es un 5/8. Sin esto no lee ninguno.
      */
     readonly amalgamas?: readonly (readonly number[])[];
+    /**
+     * Los cambios de compás que el curso lee (adr/0266): de cuál a cuál, en negras
+     * por compás. `[2, 3]` alterna 2/4 y 3/4. Sin esto no lee ninguno.
+     */
+    readonly cambios?: readonly (readonly [number, number])[];
     /** Compases de una lectura de Practica; Aprende lee uno menos, Úsalo uno más. */
     readonly compases: number;
     /** La negra por minuto, y la negra con puntillo en los compuestos. */
@@ -195,6 +200,13 @@ const AMALGAMAS: readonly (readonly number[])[] = [
   [2, 2, 3],
   [3, 2, 2],
 ];
+/** De qué compás a cuál se cambia, con la negra igual (adr/0266). */
+const CAMBIOS: readonly (readonly [number, number])[] = [
+  [2, 3],
+  [3, 2],
+  [3, 4],
+  [4, 3],
+];
 /** Lo que llena un grupo de dos corcheas y uno de tres en un compás de amalgama. */
 const GRUPO_DE_DOS: readonly Celda[] = ['negra', 'dosCorcheas'];
 const GRUPO_DE_TRES: readonly Celda[] = COMPUESTAS;
@@ -270,6 +282,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       compuestas: COMPUESTAS_CON_DOSILLO,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
+      cambios: CAMBIOS,
       compases: 3,
       bpm: 84,
       bpmCompuesto: 60,
@@ -291,6 +304,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       compuestas: COMPUESTAS_CON_DOSILLO,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
+      cambios: CAMBIOS,
       compases: 3,
       bpm: 92,
       bpmCompuesto: 66,
@@ -312,6 +326,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       compuestas: COMPUESTAS_CON_DOSILLO,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
+      cambios: CAMBIOS,
       compases: 4,
       bpm: 100,
       bpmCompuesto: 72,
@@ -447,6 +462,48 @@ export function ritmoEnAmalgama(
     amalgama: grupos,
     porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} la corchea: los grupos de un ${pulsos}/8 no duran lo mismo, y lo que no cambia es la corchea.`,
   };
+}
+
+/**
+ * Un ritmo que cambia de compás (adr/0266), o nulo si el curso no los lee. Los
+ * dos compases se alternan, la negra vale lo mismo en los dos y la entrada se
+ * cuenta en el primero.
+ */
+export function ritmoConCambios(
+  nivel: NivelPractico,
+  compases: number,
+  sal: string,
+): LeerRitmo | null {
+  const { cambios, simples } = nivel.ritmo;
+  if (cambios === undefined) {
+    return null;
+  }
+  const [uno, otro] = cambios[semillaDe(`${sal}|cambios`) % cambios.length]!;
+  // Con un compás solo no hay cambio que leer.
+  const medidas = Array.from({ length: Math.max(2, compases) }, (_, indice) =>
+    indice % 2 === 0 ? uno : otro,
+  );
+  const porCompas = medidas.map((negras, indice) =>
+    compas(simples, negras, `${sal}|${indice}`, indice === 0),
+  );
+  const bpm = porCompas.flat().some(tieneSemicorcheas)
+    ? Math.min(nivel.ritmo.bpm, BPM_CON_SEMICORCHEAS)
+    : nivel.ritmo.bpm;
+  return {
+    tipo: 'leer-ritmo',
+    enunciado: `Lee el ritmo, que cambia de compás: ${enLista(medidas.map((negras) => `${negras}/4`))}. La negra no cambia. Púlsalo a su tiempo, después de un compás de entrada de ${uno}/4.`,
+    ritmo: porCompas.flat(),
+    compuesto: false,
+    pulsosPorCompas: uno,
+    bpm,
+    cambios: medidas,
+    porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} la negra: al cambiar de compás cambia cuántas negras caben y dónde cae el acento, no lo que dura cada una.`,
+  };
+}
+
+/** «2/4, 3/4 y 2/4». */
+function enLista(cosas: readonly string[]): string {
+  return `${cosas.slice(0, -1).join(', ')} y ${cosas.at(-1)}`;
 }
 
 /** Los semitonos de un grado sobre la tónica, en mayor o en menor natural. */
@@ -989,7 +1046,12 @@ export function pasosDeLaPractica(
           momento !== 'aprende' && indice === cuantos - 1
             ? ritmoEnAmalgama(nivel, compases, salDe(indice))
             : null;
-        return enAmalgama ?? ritmoDelNivel(nivel, compases, salDe(indice));
+        // Y la primera, con cambios de compás (adr/0266), por lo mismo.
+        const conCambios =
+          momento !== 'aprende' && indice === 0
+            ? ritmoConCambios(nivel, compases, salDe(indice))
+            : null;
+        return enAmalgama ?? conCambios ?? ritmoDelNivel(nivel, compases, salDe(indice));
       });
       break;
     case 'cantar':

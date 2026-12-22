@@ -207,6 +207,12 @@ export interface LeerRitmo {
    * El pulso es la corchea, que es lo único igual de un grupo a otro.
    */
   readonly amalgama?: readonly number[];
+  /**
+   * Cambios de compás (adr/0266): las negras de cada compás, `[2, 3, 2]` si va de
+   * 2/4 a 3/4 y vuelve. La negra no cambia, y `pulsosPorCompas` es el primero, que
+   * es el que mide la entrada.
+   */
+  readonly cambios?: readonly number[];
   readonly porque: string;
 }
 

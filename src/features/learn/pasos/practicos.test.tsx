@@ -196,6 +196,65 @@ describe('leer un ritmo pulsando', () => {
   });
 });
 
+describe('leer un ritmo que cambia de compás (adr/0266)', () => {
+  it('el metrónomo recibe la entrada y cada compás, las luces siguen al que suena y acaba al final', async () => {
+    const metronomo = new MetronomoFalso();
+    const onResponder = vi.fn();
+    const { container } = render(
+      <LeerUnRitmo
+        ejercicio={{
+          ...RITMO,
+          ritmo: ['negra', 'negra', 'negra', 'negra', 'negra'],
+          pulsosPorCompas: 2,
+          cambios: [2, 3],
+        }}
+        corregido={false}
+        onResponder={onResponder}
+        {...comun}
+        crearMetronomo={() => metronomo}
+        ahora={() => 0}
+      />,
+    );
+    expect(screen.getByRole('img')).toHaveAccessibleName(
+      'Ritmo en 2/4, 3/4: negra, negra, negra, negra, negra',
+    );
+    expect(
+      [...container.querySelectorAll('[data-cifra-de-compas]')].map((cifra) =>
+        cifra.getAttribute('data-cifra-de-compas'),
+      ),
+    ).toEqual(['2/4', '3/4']);
+    expect(container.querySelectorAll('[data-barra-de-compas]')).toHaveLength(1);
+    const luces = () => container.querySelectorAll('[data-pulso]').length;
+    expect(luces()).toBe(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    expect(metronomo.opciones).toMatchObject({ beatsPerBar: 2, compases: [2, 2, 3] });
+    // La entrada, de dos.
+    metronomo.pulso(0, 0);
+    metronomo.pulso(1);
+    expect(screen.getByText('Entrada')).toBeInTheDocument();
+    // El primer compás, de dos.
+    metronomo.pulso(0);
+    expect(screen.getByText('Ahora')).toBeInTheDocument();
+    expect(luces()).toBe(2);
+    metronomo.pulso(1);
+    // El segundo, de tres: las luces cambian con él.
+    metronomo.pulso(0);
+    expect(luces()).toBe(3);
+    metronomo.pulso(1);
+    metronomo.pulso(2);
+    expect(metronomo.parado).toBe(0);
+    // Siete pulsos son todo: el octavo cierra la toma.
+    metronomo.pulso(0);
+    expect(metronomo.parado).toBe(1);
+    expect(onResponder).toHaveBeenLastCalledWith({ tipo: 'pulsos', instantes: [] });
+
+    // Otra vez: las luces vuelven a las de la entrada.
+    await userEvent.click(screen.getByRole('button', { name: 'Otra vez' }));
+    expect(luces()).toBe(2);
+  });
+});
+
 function sostener(midi: number, desde: number) {
   const { actions } = useSessionStore.getState();
   act(() => {

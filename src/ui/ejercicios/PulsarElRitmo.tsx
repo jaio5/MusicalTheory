@@ -41,6 +41,7 @@ export function PulsarElRitmo({
   celdas,
   pulsosPorCompas,
   negrasPorCompas,
+  cambios,
   compases,
   fase,
   pulso,
@@ -55,6 +56,8 @@ export function PulsarElRitmo({
   readonly pulsosPorCompas: number;
   /** Lo que mide el compás escrito, en negras: tres en un seis por ocho. */
   readonly negrasPorCompas: number;
+  /** Si cambia de compás, las negras de cada uno: el dibujo pone la cifra donde cambia. */
+  readonly cambios?: readonly number[] | undefined;
   readonly compases: number;
   readonly fase: FaseDelRitmo;
   /** El pulso que suena ahora dentro del compás, de 0 en adelante, o nulo. */
@@ -74,6 +77,7 @@ export function PulsarElRitmo({
         <PentagramaDeRitmo
           celdas={celdas}
           pulsos={negrasPorCompas}
+          cambios={cambios}
           compases={compases}
           className="w-full"
         />
