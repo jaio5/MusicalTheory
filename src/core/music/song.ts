@@ -296,10 +296,12 @@ export const MAX_BARS = 32;
 export const MAX_VUELTAS = 4;
 
 /**
- * Lo que puede subir una parte sobre la tonalidad de la canción, en semitonos
- * (adr/0252): medio tono o un tono, que es la subida del último estribillo.
+ * Lo que puede subir una parte sobre la tonalidad de la canción, en semitonos:
+ * medio tono o un tono, que es la subida del último estribillo (adr/0252), y la
+ * cuarta o la quinta, que la llevan a la tonalidad de la subdominante o de la
+ * dominante, las dos vecinas con otra armadura (adr/0259).
  */
-export const SUBIDAS = [1, 2] as const;
+export const SUBIDAS = [1, 2, 5, 7] as const;
 export type Subida = (typeof SUBIDAS)[number];
 
 export function esSubida(value: unknown): value is Subida {

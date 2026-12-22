@@ -3093,7 +3093,13 @@ describe('el tono de una parte', () => {
       within(tono)
         .getAllByRole('option')
         .map((opcion) => opcion.textContent),
-    ).toEqual(['C mayor', 'Db mayor (+½ tono)', 'D mayor (+1 tono)']);
+    ).toEqual([
+      'C mayor',
+      'Db mayor (+½ tono)',
+      'D mayor (+1 tono)',
+      'F mayor (subdominante)',
+      'G mayor (dominante)',
+    ]);
     await userEvent.selectOptions(tono, '2');
 
     expect(useArrangementStore.getState().arrangement.parts[0]?.sube).toBe(2);

@@ -20,6 +20,7 @@ import {
   setSube,
   repetirMasArriba,
   enSuTono,
+  subidaEnCorto,
   textoDeLaSubida,
   subeDe,
   tonicaDe,
@@ -576,6 +577,27 @@ describe('una parte que sube de tono', () => {
     expect(estribillo?.acordes[0]).toMatchObject({ root: 9, notes: [9, 1, 4] });
   });
 
+  // Las dos vecinas con otra armadura (adr/0259): la parte entera en Sol o en Fa.
+  it('en la dominante y en la subdominante suenan sus acordes en la tonalidad vecina', () => {
+    const DO = pitchClassFromName('C');
+    const raizDelEstribillo = (sube: number) =>
+      playbackStepsOf(setSube(montaje(), 'estribillo', sube), DO, 'major').at(-1)?.root;
+    // El V del estribillo: Sol en Do, Re en Sol y Do en Fa.
+    expect(raizDelEstribillo(7)).toBe(2);
+    expect(raizDelEstribillo(5)).toBe(0);
+    const vecina = setSube(montaje(), 'estribillo', 7);
+    expect(leerMontaje(JSON.parse(JSON.stringify(vecina)))).toEqual(vecina);
+    // Y el punteo va una quinta arriba, sin bajar al dar la vuelta la tónica.
+    const SI = pitchClassFromName('B');
+    const punteo = (arreglo: Arrangement) =>
+      soundOf(arreglo, SI, 'major', 'estribillo')
+        .events.filter((evento) => evento.instrumento === 'punteo')
+        .map((evento) => evento.midis[0]);
+    expect(punteo(setSube(conPunteo(), 'estribillo', 7))).toEqual(
+      punteo(conPunteo()).map((midi) => midi! + 7),
+    );
+  });
+
   it('su punteo sube con ella, también cuando la tónica da la vuelta', () => {
     const SI = pitchClassFromName('B');
     const punteo = (arreglo: Arrangement) =>
@@ -600,7 +622,7 @@ describe('una parte que sube de tono', () => {
     expect(copiado.parts[2]?.sube).toBe(1);
     expect(leerMontaje(JSON.parse(JSON.stringify(subido)))).toEqual(subido);
     // Una subida que no existe se lee como que no sube.
-    const roto = { parts: [{ ...montaje().parts[0], sube: 7 }] };
+    const roto = { parts: [{ ...montaje().parts[0], sube: 4 }] };
     expect('sube' in leerMontaje(roto)!.parts[0]!).toBe(false);
   });
 
@@ -1927,7 +1949,16 @@ describe('una parte leída en su tono', () => {
   it('la subida se dice con palabras, y sin subida no se dice nada', () => {
     expect(textoDeLaSubida(1)).toBe('medio tono arriba');
     expect(textoDeLaSubida(2)).toBe('un tono arriba');
+    expect(textoDeLaSubida(5)).toBe('en la subdominante');
+    expect(textoDeLaSubida(7)).toBe('en la dominante');
     expect(textoDeLaSubida(0)).toBeNull();
+    expect(textoDeLaSubida(4)).toBeNull();
+    expect([1, 2, 5, 7].map((sube) => subidaEnCorto(sube as 1 | 2 | 5 | 7))).toEqual([
+      '+½ tono',
+      '+1 tono',
+      'subdominante',
+      'dominante',
+    ]);
   });
 });
 

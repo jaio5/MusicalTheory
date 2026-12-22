@@ -22,9 +22,11 @@ import {
   type DegreeSymbol,
   type EspecieDeBloque,
   type InspiracionId,
+  type Modulacion,
   type Part,
   type Rumbo,
   type StyleId,
+  type Subida,
 } from '@core/music';
 import type { ProgressionPlayer } from '@audio/progression-player';
 import { mandarOtraVezLaConfirmacion, useAccount } from '@state/account';
@@ -48,6 +50,7 @@ import { Vacio } from '@ui/Vacio';
 
 import { aplicarSalida, type FuenteDeLasSalidas } from './aplicar-salida';
 import { OtraVezMasArriba } from './OtraVezMasArriba';
+import { ParteEnLaVecina } from './ParteEnLaVecina';
 import type { RespuestaDeSalidas, SalidaPropuesta, SalidasErrorCode } from './contract';
 import { ConsejoDeMusico } from './ConsejoDeMusico';
 import { Idea, type CompasTuyo } from './Idea';
@@ -215,7 +218,7 @@ export function Ideas({
    * encendían a la vez y se paraban la una a la otra (adr/0115).
    */
   const [sonando, setSonando] = useState<{
-    cual: SalidaPropuesta | 'mia' | 'arriba';
+    cual: SalidaPropuesta | 'mia' | 'arriba' | Modulacion['a'];
     desde: SalidaPropuesta | null;
     step: number | null;
   } | null>(null);
@@ -363,11 +366,14 @@ export function Ideas({
    * ideas seguidas, lo que se quiere hacer con la que suena es cortarla.
    */
   async function escuchar(
-    cual: SalidaPropuesta | 'mia' | 'arriba',
+    cual: SalidaPropuesta | 'mia' | 'arriba' | Modulacion['a'],
     pasos: readonly PasoQueSuena[],
     desde: SalidaPropuesta | null = null,
-    /** Desde qué paso suena un tono arriba: la parte repetida (adr/0254). */
-    arribaDesde = Number.POSITIVE_INFINITY,
+    /**
+     * Desde qué paso suena más arriba y cuánto: la parte repetida un tono arriba
+     * (adr/0254) o el puente en la vecina (adr/0259).
+     */
+    arriba: { readonly desde: number; readonly sube: Subida } | null = null,
   ) {
     /* v8 ignore next 3 -- sin tonalidad no hay nada que escuchar en pantalla */
     if (activeKey === null) {
@@ -382,7 +388,9 @@ export function Ideas({
       pasos.map((step, indice) => {
         // Con su especie: un G7 tiene que sonar con su séptima.
         const chord = blockChord(
-          indice < arribaDesde ? activeKey.tonic : tonicaDe(activeKey.tonic, { sube: 2 }),
+          arriba === null || indice < arriba.desde
+            ? activeKey.tonic
+            : tonicaDe(activeKey.tonic, arriba),
           activeKey.mode,
           writtenBlock('', step.degree, step.beats, step.especie),
         );
@@ -589,7 +597,32 @@ export function Ideas({
               'arriba',
               [...llegado.peticion.progression, ...llegado.peticion.progression],
               null,
-              llegado.peticion.progression.length,
+              { desde: llegado.peticion.progression.length, sube: 2 },
+            )
+          }
+        />
+      ) : null;
+
+    // El puente en la vecina (adr/0259), con lo mismo: continuar una parte.
+    const enLaVecina =
+      llegado?.fuente.tipo === 'parte' && peticion?.kind === 'continuar' ? (
+        <ParteEnLaVecina
+          partId={llegado.fuente.partId}
+          tonalidad={tonalidad}
+          pulsosPorCompas={beatsPerBar}
+          suena={
+            sonando?.cual === 'dominante' || sonando?.cual === 'subdominante' ? sonando.cual : null
+          }
+          // Lo tuyo y, detrás, el puente: el cambio se oye al llegar.
+          onEscuchar={(modulacion) =>
+            void escuchar(
+              modulacion.a,
+              [
+                ...llegado.peticion.progression,
+                ...modulacion.degrees.map((degree) => ({ degree, beats: beatsPerBar })),
+              ],
+              null,
+              { desde: llegado.peticion.progression.length, sube: modulacion.sube },
             )
           }
         />
@@ -687,6 +720,7 @@ export function Ideas({
               ))}
             </ul>
             {!pideSubir && masArriba}
+            {enLaVecina}
             <div>
               <Button variant="quiet" onClick={() => void pedirIdeas()}>
                 Pedir otras
