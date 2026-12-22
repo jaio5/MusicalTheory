@@ -78,7 +78,8 @@ describe('Un puente en otra tonalidad', () => {
       within(within(aRe).getByRole('list'))
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['F', 'Gm', 'A', 'Dm']);
+    ).toEqual(['F', 'A', 'Dm', 'E']);
+    expect(aRe).toHaveTextContent('E trae de vuelta: es la dominante de A menor.');
     // Sonando esa, su botón la para; el de la otra sigue ofreciendo oírla.
     expect(within(aRe).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Escuchar' })).toHaveLength(1);

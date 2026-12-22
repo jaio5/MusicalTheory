@@ -62,10 +62,26 @@ describe('las modulaciones a la vecina', () => {
       const vecina = tonicaDe(pitchClassFromName(tonica), una);
       return una.degrees.map((degree) => blockChord(vecina, mode, { degree }).symbol);
     };
-    expect(acordes('C', 'major', 0)).toEqual(['Am', 'D', 'G', 'Em']);
-    expect(acordes('C', 'major', 1)).toEqual(['Dm', 'Bb', 'C', 'F']);
-    expect(acordes('A', 'minor', 0)).toEqual(['Am', 'B', 'Em', 'C']);
-    expect(acordes('A', 'minor', 1)).toEqual(['F', 'Gm', 'A', 'Dm']);
+    expect(acordes('C', 'major', 0)).toEqual(['Am', 'Em', 'D', 'G']);
+    expect(acordes('C', 'major', 1)).toEqual(['Dm', 'C', 'F', 'G']);
+    expect(acordes('A', 'minor', 0)).toEqual(['Am', 'B', 'Em', 'E']);
+    expect(acordes('A', 'minor', 1)).toEqual(['F', 'A', 'Dm', 'E']);
+  });
+
+  it('acaba en la dominante de la tonalidad de la canción (adr/0260)', () => {
+    for (const mode of MODOS) {
+      for (const tonic of TONICAS) {
+        for (const una of modulaciones(mode)) {
+          const vuelta = resolveDegree(tonicaDe(tonic, una), mode, una.vuelta);
+          const dominante = resolveDegree(tonic, mode, 'V');
+          expect([vuelta.root, [...vuelta.notes].sort()]).toEqual([
+            dominante.root,
+            [...dominante.notes].sort(),
+          ]);
+          expect(una.degrees.at(-1)).toBe(una.vuelta);
+        }
+      }
+    }
   });
 });
 
@@ -84,9 +100,9 @@ describe('poner la parte nueva en la vecina', () => {
     expect(nueva).toMatchObject({ name: 'Puente', role: 'puente', bars: 4, sube: 7, notes: [] });
     expect(nueva.blocks.map((block) => [block.degree, block.beats, block.source])).toEqual([
       ['ii', 4, 'written'],
+      ['vi', 4, 'written'],
       ['V', 4, 'written'],
       ['I', 4, 'written'],
-      ['vi', 4, 'written'],
     ]);
     // En tres por cuatro, tres pulsos por compás.
     expect(

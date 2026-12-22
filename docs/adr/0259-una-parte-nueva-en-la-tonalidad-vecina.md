@@ -28,9 +28,10 @@ tonalidad»** (`features/salidas/ParteEnLaVecina.tsx`), detrás de las ideas y d
 «Otra vez, un tono arriba». Ofrece los dos caminos (`modulaciones`), y de cada uno:
 
 - **Cuatro acordes, uno por compás, escritos en la vecina**: el pivote, la
-  dominante de la tonalidad nueva y su tónica. Desde Do mayor, a Sol:
-  Am – D – G – Em; a Fa: Dm – B♭ – C – F. Desde La menor, a Mi menor:
-  Am – B – Em – C; a Re menor: F – Gm – A – Dm.
+  dominante de la tonalidad nueva, su tónica y, al final, la vuelta
+  ([adr/0260](./0260-el-puente-acaba-en-la-dominante-de-la-cancion.md)). Desde Do
+  mayor, a Sol: Am – Em – D – G; a Fa: Dm – C – F – G. Desde La menor, a Mi menor:
+  Am – B – Em – E; a Re menor: F – A – Dm – E.
 - **Cuál es el pivote y qué es en cada tonalidad**: «Am es el pivote: el vi de C
   mayor y el ii de G mayor».
 - **Se escucha** detrás de lo tuyo, y **«Poner el puente»** añade la parte detrás
@@ -43,9 +44,8 @@ ni toca el prompt.
 
 ## Consecuencias
 
-- **La vuelta no se escribe.** El puente acaba en la vecina y la parte siguiente
-  empieza en la tonalidad de la canción; desde la dominante cae sola, desde la
-  subdominante no siempre.
+- **La vuelta va escrita**: el puente acaba en la dominante de la tonalidad de la
+  canción ([adr/0260](./0260-el-puente-acaba-en-la-dominante-de-la-cancion.md)).
 - La parte va **más arriba**, una cuarta o una quinta, no más abajo: el punteo que
   se le escriba se lee donde suena (adr/0253).
 - La IA sigue sin saber que una parte está en otro tono (decidido el 22 de
@@ -55,7 +55,8 @@ ni toca el prompt.
   «G mayor (dominante)» lee su I como Sol. La tarjeta de Ideas, también a 1280 y
   390, con una cuenta de prueba en la base local: desde C mayor enseña los dos
   puentes con su pivote, y «Poner el puente» deja la parte «Puente» en «G mayor
-  (dominante)», sin errores en la consola. «Escuchar» no se ha oído.
+  (dominante)», sin errores en la consola. «Escuchar» arranca el sonido, pasa a
+  «Parar» y vuelve solo al acabar; nadie lo ha oído.
 - Las pruebas comprueban, en las doce tónicas y los dos modos, que el pivote es
   el mismo acorde en las dos tonalidades. Sin probar con personas ni con el oído
   de un profesor.
