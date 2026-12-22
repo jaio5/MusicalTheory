@@ -412,6 +412,20 @@ describe('el ritmo en una línea', () => {
     expect(celda(2)).not.toHaveAttribute('class');
   });
 
+  it('un cuatrillo son cuatro corcheas barradas con su cuatro (adr/0274)', () => {
+    const cuatrillo = render(
+      <FiguraRitmica golpes={[suena(0.375), suena(0.375), suena(0.375), suena(0.375)]} />,
+    ).container;
+    expect(cuatrillo.querySelectorAll('[data-barra="4"]')).toHaveLength(1);
+    // Una barra sola: son corcheas, no semicorcheas con puntillo.
+    expect(cuatrillo.querySelectorAll('[data-barra] rect')).toHaveLength(1);
+    expect(cuatrillo.querySelector('text')).toHaveTextContent('4');
+    expect(cuatrillo.querySelectorAll('[data-puntillo]')).toHaveLength(0);
+    // Tres corcheas de un compuesto siguen sin número.
+    const tres = render(<FiguraRitmica golpes={[suena(0.5), suena(0.5), suena(0.5)]} />).container;
+    expect(tres.querySelector('text')).toBeNull();
+  });
+
   it('un dosillo son dos corcheas con su dos, sin puntillo (adr/0265)', () => {
     const dosillo = render(<FiguraRitmica golpes={[suena(0.75), suena(0.75)]} />).container;
     expect(dosillo.querySelectorAll('[data-barra="2"]')).toHaveLength(1);

@@ -301,6 +301,37 @@ describe('leer un ritmo', () => {
     expect(esperados).toEqual([0, 1000, 2000, 2333, 2667, 3000]);
   });
 
+  it('el cuatrillo se lee desde 4.º, en compuesto, y no más deprisa que una semicorchea (adr/0274)', () => {
+    const conCuatrillo = (curso: string) =>
+      SALES.map((sal) => ritmoDelNivel(NIVELES_PRACTICOS[curso]!, 2, sal)).filter((ejercicio) =>
+        ejercicio.ritmo.includes('cuatrillo'),
+      );
+    for (const curso of ['elemental-1', 'elemental-2', 'elemental-3']) {
+      expect(conCuatrillo(curso)).toEqual([]);
+    }
+    // Lo que dura una semicorchea al tempo más rápido al que se leen.
+    const semicorchea = 60_000 / BPM_CON_SEMICORCHEAS / 4;
+    for (const curso of ['elemental-4', 'profesional-1', 'profesional-2']) {
+      const vistos = conCuatrillo(curso);
+      expect(vistos.length).toBeGreaterThan(0);
+      for (const ejercicio of vistos) {
+        expect(ejercicio.compuesto).toBe(true);
+        const golpes = golpesEsperados(ejercicio);
+        const huecos = golpes.slice(1).map((golpe, indice) => golpe - golpes[indice]!);
+        expect(Math.min(...huecos)).toBeGreaterThanOrEqual(semicorchea - 1);
+        expect(toleranciaDelPulso(ejercicio)).toBeLessThan(0.5 * Math.min(...huecos));
+      }
+      expect(
+        SALES.every(
+          (sal) => !ritmoEnAmalgama(NIVELES_PRACTICOS[curso]!, 2, sal)!.ritmo.includes('cuatrillo'),
+        ),
+      ).toBe(true);
+    }
+    // Cuatro golpes iguales que llenan una negra con puntillo.
+    expect(CELDAS.cuatrillo.golpes).toHaveLength(4);
+    expect(CELDAS.cuatrillo.golpes.reduce((suma, golpe) => suma + golpe.negras, 0)).toBe(1.5);
+  });
+
   it('las semicorcheas se leen desde 3.º, y nunca más deprisa de lo que da un dedo', () => {
     const conSemicorcheas = (curso: string) =>
       SALES.map((sal) => ritmoDelNivel(NIVELES_PRACTICOS[curso]!, 2, sal)).filter((ejercicio) =>

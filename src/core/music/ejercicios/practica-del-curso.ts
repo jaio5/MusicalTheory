@@ -217,9 +217,10 @@ const GRUPO_DE_DOS: readonly Celda[] = ['negra', 'dosCorcheas'];
 const GRUPO_DE_TRES: readonly Celda[] = COMPUESTAS;
 /**
  * Desde 4.º, que es donde se explican los grupos artificiales, el compuesto lee
- * también el dosillo (adr/0265). En la amalgama no: su pulso es la corchea.
+ * también el dosillo (adr/0265) y el cuatrillo (adr/0274). En la amalgama no: su
+ * pulso es la corchea.
  */
-const COMPUESTAS_CON_DOSILLO: readonly Celda[] = [...COMPUESTAS, 'dosillo'];
+const COMPUESTAS_CON_GRUPOS: readonly Celda[] = [...COMPUESTAS, 'dosillo', 'cuatrillo'];
 /** La corchea de una amalgama no pasa de aquí: la negra a 72, como con semicorcheas. */
 export const BPM_DE_LA_CORCHEA_EN_AMALGAMA = 144;
 
@@ -284,7 +285,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
   'elemental-4': {
     ritmo: {
       simples: DE_LOS_ALTOS,
-      compuestas: COMPUESTAS_CON_DOSILLO,
+      compuestas: COMPUESTAS_CON_GRUPOS,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
       cambios: CAMBIOS,
@@ -306,7 +307,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
   'profesional-1': {
     ritmo: {
       simples: DE_LOS_ALTOS,
-      compuestas: COMPUESTAS_CON_DOSILLO,
+      compuestas: COMPUESTAS_CON_GRUPOS,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
       cambios: CAMBIOS,
@@ -329,7 +330,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
   'profesional-2': {
     ritmo: {
       simples: DE_LOS_ALTOS,
-      compuestas: COMPUESTAS_CON_DOSILLO,
+      compuestas: COMPUESTAS_CON_GRUPOS,
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
       cambios: CAMBIOS,
