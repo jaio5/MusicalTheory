@@ -1,6 +1,6 @@
 import { blocksInOrder, findBlock, repeatsOf, type Arrangement } from './arrangement';
 import type { EspecieDeBloque } from './chords';
-import type { Subida } from './song';
+import { nombreConPapel, type Subida } from './song';
 import type { PitchClass } from './notes';
 import type { DegreeSymbol, ResolvedChord } from './progressions';
 
@@ -47,6 +47,13 @@ export interface PasoDeEnsayo {
    * `tonicaDe(tonic, paso)` (adr/0253).
    */
   readonly sube?: Subida;
+  /**
+   * La parte que empieza con este acorde, con su papel: «Estribillo» (adr/0269).
+   *
+   * Solo lo lleva **el primero de cada pasada**: es el rótulo de «aquí entra el
+   * estribillo», que es lo que se quiere saber un compás antes de que entre.
+   */
+  readonly entra?: string;
   /** En qué compás entra, contando desde uno. Es lo que se dice en pantalla. */
   readonly bar: number;
   readonly beats: number;
@@ -109,6 +116,9 @@ export function guionDeEnsayo(
       degree: encontrado.block.degree,
       ...(encontrado.block.especie === undefined ? {} : { especie: encontrado.block.especie }),
       ...(encontrado.part.sube === undefined ? {} : { sube: encontrado.part.sube }),
+      ...(encontrado.part.blocks[0]?.id === sitio.blockId
+        ? { entra: nombreConPapel(encontrado.part) }
+        : {}),
       bar: Math.floor(pulsos / porCompas) + 1,
       beats: encontrado.block.beats,
     };

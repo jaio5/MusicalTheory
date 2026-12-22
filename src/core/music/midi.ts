@@ -71,6 +71,14 @@ export interface OpcionesMidi {
   readonly nombre: string;
   readonly bpm: number;
   readonly beatsPerBar: number;
+  /**
+   * Dónde entra cada parte, en pulsos, y cómo se llama (adr/0269).
+   *
+   * Van al fichero como marcas, que es lo que un secuenciador pinta encima de
+   * la pista: «Estrofa», «Estribillo». Sin ellas la canción llega como una
+   * tira de notas sin forma.
+   */
+  readonly marcas?: readonly { readonly beat: number; readonly texto: string }[];
 }
 
 /**
@@ -110,7 +118,10 @@ function letras(texto: string): number[] {
  * Se cuenta en bytes y no en letras: una `ñ` ocupa dos.
  */
 function nombreCorto(nombre: string): number[] {
-  const bytes = letras(nombre).filter((codigo) => codigo < 128);
+  // Las tildes se quitan antes de tirar lo que no es ASCII: «Canción» llegaba
+  // como «Cancin», y es mejor una letra sin tilde que una palabra sin letra.
+  const sinTildes = nombre.normalize('NFD').replace(/\p{M}/gu, '');
+  const bytes = letras(sinTildes).filter((codigo) => codigo < 128);
   return bytes.slice(0, 127);
 }
 
@@ -158,7 +169,7 @@ function toques(eventos: readonly TimedEvent[]): Toque[] {
  */
 export function ficheroMidi(
   eventos: readonly TimedEvent[],
-  { nombre, bpm, beatsPerBar }: OpcionesMidi,
+  { nombre, bpm, beatsPerBar, marcas = [] }: OpcionesMidi,
 ): Uint8Array {
   const pista: number[] = [];
 
@@ -186,12 +197,33 @@ export function ficheroMidi(
     pista.push(...variable(0), 0xc0 | CANAL.punteo, PROGRAMA_DEL_PUNTEO);
   }
 
+  // Las marcas de las partes, cada una en su sitio y **antes** de lo que suena
+  // en ese mismo instante: la marca dice qué empieza, y va delante.
+  const pendientes = marcas
+    .map((marca) => ({ tick: Math.round(marca.beat * TICKS), texto: marca.texto }))
+    .sort((una, otra) => una.tick - otra.tick);
   let anterior = 0;
+  const marcarHasta = (tick: number) => {
+    while (pendientes[0] !== undefined && pendientes[0].tick <= tick) {
+      const marca = pendientes.shift()!;
+      const texto = nombreCorto(marca.texto);
+      pista.push(
+        ...variable(marca.tick - anterior),
+        0xff,
+        0x06,
+        ...variable(texto.length),
+        ...texto,
+      );
+      anterior = marca.tick;
+    }
+  };
   for (const toque of toques(eventos)) {
+    marcarHasta(toque.tick);
     pista.push(...variable(toque.tick - anterior));
     pista.push((toque.enciende ? 0x90 : 0x80) | toque.canal, toque.midi & 0x7f, toque.velocidad);
     anterior = toque.tick;
   }
+  // Una marca detrás de la última nota no señala nada que suene: no se escribe.
 
   meta(0x2f, []);
 

@@ -10,14 +10,18 @@ import {
   afinacionDe,
   capoDe,
   enSuTono,
+  entradasDeLasPartes,
   escribirCopia,
   ficheroMidi,
   keyName,
   loQueSuena,
   nombreDeFichero,
+  nombreConPapel,
   nombreDeLaCopia,
   notasDeLaCancion,
   repeatsOf,
+  roleInfo,
+  roleOf,
   subeDe,
   textoDeLaSubida,
   type Arrangement,
@@ -73,7 +77,14 @@ export function descargarLaCancion(): boolean {
   // Siempre hay un nombre: el almacén pone «Parte 1» a la que se crea sin él, y
   // si alguna vez llegara vacío, `nombreDeFichero` ya devuelve «cancion.mid».
   descargarBytes(
-    ficheroMidi(events, { nombre: titulo, bpm: sesion.bpm, beatsPerBar: sesion.beatsPerBar }),
+    ficheroMidi(events, {
+      nombre: titulo,
+      bpm: sesion.bpm,
+      beatsPerBar: sesion.beatsPerBar,
+      // Dónde entra cada parte y qué es, para que el secuenciador lo pinte
+      // encima de la pista (adr/0269).
+      marcas: entradasDeLasPartes(arrangement).map(({ beat, nombre }) => ({ beat, texto: nombre })),
+    }),
     nombreDeFichero(titulo),
     TIPO_MIDI,
   );
@@ -191,7 +202,17 @@ export function textoDeLaTab(
       // La parte que se llama como la canción no repite su nombre: en el lienzo
       // el título **es** el de la primera parte, y salían dos «Estrofa»
       // seguidos. Las vueltas sí se dicen, que son de la parte.
-      const nombre = parte.name === cabecera.titulo ? null : parte.name;
+      //
+      // **Con su papel delante** si el nombre no lo dice (adr/0269): «Estribillo:
+      // La de la playa», como se rotula una hoja de acordes. Y la que se llama
+      // como la canción lleva solo el papel, que el título ya está arriba.
+      const conPapel = nombreConPapel(parte);
+      const nombre =
+        parte.name !== cabecera.titulo
+          ? conPapel
+          : conPapel === parte.name
+            ? null
+            : roleInfo(roleOf(parte)).name;
       const conVueltas = vueltas > 1 ? `(x${vueltas})` : null;
       const arriba = textoDeLaSubida(subeDe(guardada));
       const titulo = [nombre, conVueltas, arriba === null ? null : `(${arriba})`]

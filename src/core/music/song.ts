@@ -415,6 +415,37 @@ export function nameForRole(current: string, index: number, role: SectionRole): 
   return role === DEFAULT_ROLE ? defaultSectionName(index) : roleInfo(role).name;
 }
 
+/** Sin tildes y en minúscula: para saber si un nombre ya dice su papel. */
+function llano(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/**
+ * El nombre de una parte **con su papel delante**, para donde no hay un
+ * selector que lo diga: la tab en texto, la partitura que se exporta, las
+ * marcas del MIDI y el ensayo (adr/0269).
+ *
+ * «La de la playa» con papel de estribillo se escribe «Estribillo: La de la
+ * playa», que es como se rotula una hoja de acordes. **No se repite**: si el
+ * nombre ya dice el papel —«Estribillo», «Estribillo final»— se queda como
+ * está, y una idea no lleva nada, porque «Una idea» es no haberlo decidido.
+ */
+export function nombreConPapel(section: {
+  readonly name: string;
+  readonly role?: SectionRole;
+}): string {
+  const nombre = section.name.trim();
+  const role = roleOf(section);
+  if (role === DEFAULT_ROLE) {
+    return nombre;
+  }
+  const papel = roleInfo(role).name;
+  if (nombre === '') {
+    return papel;
+  }
+  return llano(nombre).includes(llano(papel)) ? nombre : `${papel}: ${nombre}`;
+}
+
 function trimTo(value: unknown, limit: number): string {
   return typeof value === 'string' ? value.trim().slice(0, limit) : '';
 }

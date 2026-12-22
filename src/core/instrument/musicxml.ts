@@ -16,7 +16,8 @@
  *   la guitarra: las alturas del fichero son las que suenan, y la clave dice que
  *   se leen una octava arriba.
  * - **Las vueltas se escriben enteras**, como suena la canción, y cada pasada
- *   lleva el nombre de su parte encima. Las barras de repetición dejarían cada
+ *   lleva el nombre de su parte encima, con su papel delante si el nombre no
+ *   lo dice ya (adr/0269). Las barras de repetición dejarían cada
  *   parte en su sitio solo si las vueltas fueran consecutivas, y no lo son
  *   siempre.
  * - **La rejilla es la semicorchea**: lo que no cae en ella se lleva a la más
@@ -39,6 +40,7 @@ import {
   enSuTono,
   keySignature,
   midiOf,
+  nombreConPapel,
   normalizePitchClass,
   noteName,
   repeatsOf,
@@ -260,7 +262,7 @@ function pasadasDe(arrangement: Arrangement, cabecera: CabeceraDeLaPartitura): P
       ...notas.map((nota) => nota.hasta),
     );
     const divisiones = Math.max(compas, Math.ceil(ocupa / compas) * compas);
-    const pasada = { nombre: parte.name, tonic, divisiones, cifrados, notas };
+    const pasada = { nombre: nombreConPapel(parte), tonic, divisiones, cifrados, notas };
     return Array.from({ length: repeatsOf(parte) }, () => pasada);
   });
 }

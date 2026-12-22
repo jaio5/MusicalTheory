@@ -13,6 +13,7 @@ import {
   MAX_CAPO,
   tieneAlgo,
   nameForRole,
+  nombreConPapel,
   roleInfo,
   roleOf,
   MAX_SECTION_DEGREES,
@@ -747,5 +748,27 @@ describe('lo que la canción guarda para la tablatura', () => {
     expect(con({ degrees: ['I'], lead: [[MIN_OFFSET - 1, 0, 1]] })?.sections[0]).not.toHaveProperty(
       'lead',
     );
+  });
+});
+
+describe('el nombre de una parte con su papel (adr/0269)', () => {
+  it('pone el papel delante cuando el nombre no lo dice', () => {
+    expect(nombreConPapel({ name: 'La de la playa', role: 'estribillo' })).toBe(
+      'Estribillo: La de la playa',
+    );
+  });
+
+  it('no lo repite si el nombre ya lo dice, con tildes o sin ellas', () => {
+    expect(nombreConPapel({ name: 'Estribillo', role: 'estribillo' })).toBe('Estribillo');
+    expect(nombreConPapel({ name: 'ESTRIBILLO final', role: 'estribillo' })).toBe(
+      'ESTRIBILLO final',
+    );
+    expect(nombreConPapel({ name: 'el pre-estribillo', role: 'pre' })).toBe('el pre-estribillo');
+  });
+
+  it('una idea se queda con su nombre, y un nombre vacío con su papel', () => {
+    expect(nombreConPapel({ name: ' Parte 2 ' })).toBe('Parte 2');
+    expect(nombreConPapel({ name: 'Parte 2', role: 'idea' })).toBe('Parte 2');
+    expect(nombreConPapel({ name: '  ', role: 'puente' })).toBe('Puente');
   });
 });

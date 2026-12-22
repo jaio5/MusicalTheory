@@ -183,3 +183,51 @@ describe('El nombre del fichero', () => {
     expect(nombreDeFichero('Canción: la buena', 'caos.json')).toBe('cancion-la-buena.caos.json');
   });
 });
+
+describe('las marcas de las partes (adr/0269)', () => {
+  /** Dónde está cada marca del fichero y qué dice. */
+  function marcasDe(fichero: Uint8Array): string[] {
+    const textos: string[] = [];
+    for (let i = 0; i < fichero.length - 2; i += 1) {
+      if (fichero[i] === 0xff && fichero[i + 1] === 0x06) {
+        const largo = fichero[i + 2]!;
+        textos.push(String.fromCharCode(...fichero.slice(i + 3, i + 3 + largo)));
+      }
+    }
+    return textos;
+  }
+
+  it('escribe cada marca en su sitio, delante de lo que suena ahí y sin tildes', () => {
+    const fichero = ficheroMidi(
+      [
+        { startBeat: 0, beats: 4, midis: [60] },
+        { startBeat: 4, beats: 4, midis: [62] },
+      ],
+      {
+        ...OPCIONES,
+        // Desordenadas a propósito: se escriben por su sitio, no por su orden.
+        marcas: [
+          { beat: 4, texto: 'Estribillo: Canción' },
+          { beat: 0, texto: 'Estrofa' },
+        ],
+      },
+    );
+
+    expect(marcasDe(fichero)).toEqual(['Estrofa', 'Estribillo: Cancion']);
+    // La segunda marca va antes del encendido del Re, que suena en ese instante.
+    const marca = fichero.lastIndexOf(0x06);
+    const re = fichero.findIndex((byte, i) => byte === 0x90 && fichero[i + 1] === 62);
+    expect(marca).toBeLessThan(re);
+    // Y sigue acabando donde acaba una pista.
+    expect([...fichero.slice(-3)]).toEqual([0xff, 0x2f, 0x00]);
+  });
+
+  it('una marca detrás de la última nota no se escribe', () => {
+    const fichero = ficheroMidi([{ startBeat: 0, beats: 1, midis: [60] }], {
+      ...OPCIONES,
+      marcas: [{ beat: 40, texto: 'Final' }],
+    });
+
+    expect(marcasDe(fichero)).toEqual([]);
+  });
+});

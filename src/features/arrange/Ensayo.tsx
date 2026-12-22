@@ -126,6 +126,23 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
     }).symbol;
   };
 
+  /**
+   * La parte por la que se va y, si el acorde siguiente abre otra, cuál viene
+   * (adr/0269). **Solo con más de una parte con acordes**: con una sola,
+   * «Parte 1» encima del acorde no dice nada que no se sepa.
+   */
+  const partes = arrangement.parts.filter((part) => part.blocks.length > 0).length > 1;
+  const parteDe = (indice: number): string | null => {
+    for (let i = Math.min(indice, guion.length - 1); i >= 0; i -= 1) {
+      const entra = guion[i]?.entra;
+      if (entra !== undefined) {
+        return entra;
+      }
+    }
+    /* v8 ignore next -- el primer paso de un guion siempre abre una parte */
+    return null;
+  };
+
   const ensayando = fase === 'ensayando';
   /** Contando los dos compases de entrada: el micro ya está abierto y nada puntúa. */
   const contando = fase === 'preparando' && cuenta !== null && cuenta > 0;
@@ -148,6 +165,18 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
               ([adr/0072](../../../docs/adr/0072-la-claqueta-suena-toda-la-toma.md)).
               El acorde se puede leer aquí cuando se quiera; lo que no se hace es
               decirlo encima de la toma. */}
+            {/* Por qué parte vas y cuál entra en el acorde siguiente: «ahora viene
+              el estribillo» es lo que se quiere saber un compás antes, igual
+              que el acorde. Con palabras y una flecha, no con un color. */}
+            {partes && (
+              <p data-papel className="text-text font-medium">
+                {parteDe(paso)}
+                {guion[paso + 1]?.entra !== undefined &&
+                  guion[paso + 1]?.entra !== parteDe(paso) && (
+                    <span className="text-text-muted font-normal"> → {guion[paso + 1]?.entra}</span>
+                  )}
+              </p>
+            )}
             <div className="flex items-baseline justify-center gap-6">
               <span className="font-display text-brass-bright text-6xl leading-none">
                 {cifrado(paso)}
@@ -297,6 +326,17 @@ export const Ensayo = memo(function Ensayo({ deps = SIN_DEPS }: { readonly deps?
                       }
                     </span>
                     <span className="text-text-muted font-mono text-xs">c. {sitio.bar}</span>
+                    {/* Dónde entra cada parte, debajo y no encima: así los
+                    acordes siguen en la misma línea con o sin rótulo. */}
+                    {partes && sitio.entra !== undefined && (
+                      <span
+                        data-papel
+                        title={sitio.entra}
+                        className="text-text max-w-32 truncate text-xs font-medium"
+                      >
+                        {sitio.entra}
+                      </span>
+                    )}
                   </li>
                 ))}
             </ol>

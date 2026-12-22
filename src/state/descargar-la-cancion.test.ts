@@ -342,6 +342,45 @@ describe('descargar la tablatura en texto', () => {
   });
 });
 
+describe('el papel de una parte en lo que se baja (adr/0269)', () => {
+  const nota = { id: 'n', offset: 4, start: 0, length: 1 };
+
+  it('la tab en texto pone el papel delante del nombre, y solo el papel si se llama como la canción', () => {
+    const texto = textoDeLaTab(
+      {
+        parts: [
+          { ...parte('a', 'Mi riff', false), role: 'intro', notes: [nota] },
+          { ...parte('b', 'La de la playa', false), role: 'estribillo', notes: [nota] },
+        ],
+      },
+      { titulo: 'Mi riff', tonic: 0, mode: 'major', bpm: 92 },
+      4,
+    )!;
+
+    expect(texto).toContain('\n\nIntro\n');
+    expect(texto).toContain('Estribillo: La de la playa\n');
+    expect(texto.match(/Mi riff/g)).toHaveLength(1);
+  });
+
+  it('el MIDI lleva una marca donde entra cada parte', () => {
+    useArrangementStore.setState({
+      arrangement: {
+        parts: [
+          parte('a', 'Estrofa', true),
+          { ...parte('b', 'La de la playa', true), role: 'estribillo' },
+        ],
+      },
+    });
+
+    expect(descargarLaCancion()).toBe(true);
+
+    const fichero = descargarBytes.mock.calls[0]![0] as Uint8Array;
+    const texto = String.fromCharCode(...fichero);
+    expect(texto).toContain('\u00ff\u0006\u0007Estrofa');
+    expect(texto).toContain('Estribillo: La de la playa');
+  });
+});
+
 describe('la tab de una canción guardada', () => {
   const RIFF: Song = {
     id: 'r',

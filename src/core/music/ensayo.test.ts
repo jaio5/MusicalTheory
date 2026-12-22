@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { blockChord, setRepeats, writtenBlock, type Arrangement } from './arrangement';
+import {
+  blockChord,
+  entradasDeLasPartes,
+  setRepeats,
+  writtenBlock,
+  type Arrangement,
+} from './arrangement';
 import { resolveDegree } from './progressions';
 import {
   comoSalio,
@@ -277,5 +283,48 @@ describe('una parte que sube de tono, en el ensayo (adr/0253)', () => {
     });
     // Sin subida, el campo no está.
     expect('sube' in guionDeEnsayo(montaje(), 4)[0]!).toBe(false);
+  });
+});
+
+describe('dónde entra cada parte (adr/0269)', () => {
+  function dosPartes(): Arrangement {
+    return {
+      parts: [
+        ...setRepeats(montaje(), 'estrofa', 2).parts,
+        { id: 'vacia', name: 'Parte 2', blocks: [], notes: [], bars: 2 },
+        {
+          id: 'coro',
+          name: 'La de la playa',
+          role: 'estribillo',
+          blocks: [writtenBlock('e', 'IV', 4), writtenBlock('f', 'V', 4)],
+          notes: [],
+          bars: 2,
+        },
+      ],
+    };
+  }
+
+  it('el guion rotula el primer acorde de cada pasada con la parte y su papel', () => {
+    const guion = guionDeEnsayo(dosPartes(), 4);
+
+    expect(guion.map((paso) => paso.entra)).toEqual([
+      'Estrofa',
+      undefined,
+      undefined,
+      undefined,
+      'Estrofa',
+      undefined,
+      undefined,
+      undefined,
+      'Estribillo: La de la playa',
+      undefined,
+    ]);
+  });
+
+  it('las entradas van en pulsos, una por parte, y la vacía no entra', () => {
+    expect(entradasDeLasPartes(dosPartes())).toEqual([
+      { beat: 0, nombre: 'Estrofa' },
+      { beat: 32, nombre: 'Estribillo: La de la playa' },
+    ]);
   });
 });

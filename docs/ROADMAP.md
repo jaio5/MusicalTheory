@@ -516,9 +516,12 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   es estrofa, estribillo o solo una idea, que es lo que viaja al prompt. Que la
   frase llega, lo dice un test; que cambie lo que contesta, no lo sabe nadie
   hasta medir contra la API, que es lo primero de esta lista.
-- **El papel de una parte no lo lee nada más que la IA.** Ni las lecciones, ni la
-  partitura, ni las salidas ya recibidas. Un estribillo y una estrofa se dibujan
-  igual y se tratan igual en todo lo demás.
+- **El papel de una parte lo leen la IA, lo que se exporta y el ensayo.** La tab
+  en texto, la partitura en MusicXML y las marcas del MIDI lo escriben delante
+  del nombre, y Ensayar dice por qué parte vas y cuál entra
+  ([adr/0269](./adr/0269-el-papel-de-una-parte-se-lee-donde-no-hay-selector.md)).
+  Las lecciones y las salidas ya recibidas siguen sin leerlo, y en la hoja un
+  estribillo y una estrofa se dibujan igual: lo dice el selector «Sección».
 
 ## 6. Que no estorbe
 
