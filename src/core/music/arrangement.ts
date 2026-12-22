@@ -71,6 +71,7 @@ import {
   defaultSectionName,
   esFormaFijada,
   nameForRole,
+  roleInfo,
   tieneAlgo,
   type FormaFijada,
   type SectionRole,
@@ -301,7 +302,8 @@ export interface Part {
   readonly repeats?: number;
   /**
    * Cuántos semitonos por encima de la tonalidad de la canción suena la parte
-   * (adr/0252): el último estribillo, un tono arriba.
+   * (adr/0252): el último estribillo, un tono arriba; o el puente, en la
+   * tonalidad de la dominante (adr/0259).
    *
    * **Sube todo lo que hay dentro y no cambia nada de lo escrito**: los bloques
    * siguen diciendo sus grados y las notas sus semitonos sobre la tónica, solo que
@@ -330,15 +332,25 @@ export function tonicaDe(tonic: PitchClass, part: Pick<Part, 'sube'>): PitchClas
   return normalizePitchClass(tonic + subeDe(part));
 }
 
+/** Cómo se dice cada subida: en la hoja y lo exportado, y en el selector de la parte. */
+const DICHO: Readonly<Record<Subida, { readonly largo: string; readonly corto: string }>> = {
+  1: { largo: 'medio tono arriba', corto: '+½ tono' },
+  2: { largo: 'un tono arriba', corto: '+1 tono' },
+  5: { largo: 'en la subdominante', corto: 'subdominante' },
+  7: { largo: 'en la dominante', corto: 'dominante' },
+};
+
 /**
  * Cómo se dice lo que sube una parte, para la hoja y para lo que se exporta:
- * «medio tono arriba», «un tono arriba», o nulo si no sube.
+ * «medio tono arriba», «un tono arriba», «en la dominante»… o nulo si no sube.
  */
 export function textoDeLaSubida(sube: number): string | null {
-  if (sube === 1) {
-    return 'medio tono arriba';
-  }
-  return sube === 2 ? 'un tono arriba' : null;
+  return esSubida(sube) ? DICHO[sube].largo : null;
+}
+
+/** Lo mismo en corto, para ir entre paréntesis tras la tonalidad: «+1 tono», «dominante». */
+export function subidaEnCorto(sube: Subida): string {
+  return DICHO[sube].corto;
 }
 
 /** Una parte tal como se lee en su propio tono (`enSuTono`). */
@@ -843,6 +855,41 @@ export function copyPart(
   return conPartes(arrangement, [
     ...arrangement.parts.slice(0, tras + 1),
     copia,
+    ...arrangement.parts.slice(tras + 1),
+  ]);
+}
+
+/**
+ * Una parte nueva detrás de otra, **en una tonalidad vecina** (adr/0259): sus
+ * grados van escritos en la vecina, uno por compás, y la parte lleva la subida
+ * que la pone allí. Es un puente: se va a otro sitio para que la vuelta suene a
+ * vuelta.
+ *
+ * Devuelve el mismo montaje si la parte de antes no está o ya no cabe otra.
+ */
+export function ponerParteEnLaVecina(
+  arrangement: Arrangement,
+  afterId: string,
+  vecina: { readonly sube: Subida; readonly degrees: readonly DegreeSymbol[] },
+  nuevoId: (prefijo: string) => string,
+  beatsPerBar: number = DEFAULT_BEATS_PER_BAR,
+): Arrangement {
+  const tras = arrangement.parts.findIndex((una) => una.id === afterId);
+  if (tras === -1 || arrangement.parts.length >= MAX_PARTS) {
+    return arrangement;
+  }
+  const nueva: Part = {
+    id: nuevoId('parte'),
+    name: roleInfo('puente').name,
+    role: 'puente',
+    blocks: vecina.degrees.map((degree) => writtenBlock(nuevoId('bloque'), degree, beatsPerBar)),
+    notes: [],
+    bars: vecina.degrees.length,
+    sube: vecina.sube,
+  };
+  return conPartes(arrangement, [
+    ...arrangement.parts.slice(0, tras + 1),
+    nueva,
     ...arrangement.parts.slice(tras + 1),
   ]);
 }

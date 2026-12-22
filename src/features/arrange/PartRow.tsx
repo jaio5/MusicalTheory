@@ -7,6 +7,7 @@ import {
   MAX_BARS,
   ROLES,
   SUBIDAS,
+  subidaEnCorto,
   drawnBars,
   enSuTono,
   keyName,
@@ -349,8 +350,9 @@ export const PartRow = memo(function PartRow({
         </span>
 
         {/*
-          El tono de la parte: el de la canción, o medio tono o un tono arriba,
-          que es como se repite un estribillo para acabar (adr/0252). **Dice la
+          El tono de la parte: el de la canción, medio tono o un tono arriba,
+          que es como se repite un estribillo para acabar (adr/0252), o una de
+          las dos vecinas con otra armadura (adr/0259). **Dice la
           tonalidad y no la distancia**: quien toca busca «en Re», no «+2».
         */}
         <span className="flex items-center gap-1.5">
@@ -367,7 +369,7 @@ export const PartRow = memo(function PartRow({
             <option value={0}>{keyName(deLaCancion, mode)}</option>
             {SUBIDAS.map((sube) => (
               <option key={sube} value={sube}>
-                {`${keyName(tonicaDe(deLaCancion, { sube }), mode)} (${sube === 1 ? '+½ tono' : '+1 tono'})`}
+                {`${keyName(tonicaDe(deLaCancion, { sube }), mode)} (${subidaEnCorto(sube)})`}
               </option>
             ))}
           </Field>

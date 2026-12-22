@@ -1,0 +1,71 @@
+/**
+ * Modular a una tonalidad vecina con un acorde pivote
+ * ([adr/0259](../../../docs/adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)).
+ *
+ * **Un pivote es un acorde que está en las dos tonalidades**: se oye como de la
+ * que se deja y, por lo que viene detrás, resulta ser de la que llega. Aquí van
+ * las dos vecinas que cambian la armadura —la de la dominante y la de la
+ * subdominante—, cada una con su pivote y la parte que la asienta: el pivote, la
+ * dominante de la tonalidad nueva y su tónica.
+ *
+ * Las relativas no están: tienen las mismas notas y los mismos acordes, y una
+ * parte que descansa en el vi ya se escribe sin cambiar nada.
+ */
+
+import type { KeyMode } from './keys';
+import type { DegreeSymbol } from './progressions';
+import type { Subida } from './song';
+
+export interface Modulacion {
+  /** A dónde va: la vecina una quinta arriba o una cuarta arriba. */
+  readonly a: 'dominante' | 'subdominante';
+  /** Lo que sube la parte nueva sobre la tonalidad de la canción (`Part.sube`). */
+  readonly sube: Extract<Subida, 5 | 7>;
+  /** El pivote, dicho como grado de la tonalidad que se deja y de la que llega. */
+  readonly pivote: { readonly antes: DegreeSymbol; readonly despues: DegreeSymbol };
+  /**
+   * Los grados de la parte nueva, **escritos en la vecina**, uno por compás. El
+   * primero es el pivote y la dominante nueva va antes que su tónica.
+   */
+  readonly degrees: readonly DegreeSymbol[];
+}
+
+const MODULACIONES: Readonly<Record<KeyMode, readonly Modulacion[]>> = {
+  major: [
+    // De Do a Sol: Am es vi allí y ii aquí. Am – D – G – Em.
+    {
+      a: 'dominante',
+      sube: 7,
+      pivote: { antes: 'vi', despues: 'ii' },
+      degrees: ['ii', 'V', 'I', 'vi'],
+    },
+    // De Do a Fa: Dm es ii allí y vi aquí. Dm – Bb – C – F.
+    {
+      a: 'subdominante',
+      sube: 5,
+      pivote: { antes: 'ii', despues: 'vi' },
+      degrees: ['vi', 'IV', 'V', 'I'],
+    },
+  ],
+  minor: [
+    // De La menor a Mi menor: la tónica que se deja es el iv. Am – B – Em – C.
+    {
+      a: 'dominante',
+      sube: 7,
+      pivote: { antes: 'i', despues: 'iv' },
+      degrees: ['iv', 'V', 'i', 'VI'],
+    },
+    // De La menor a Re menor: Fa es VI allí y III aquí. F – Gm – A – Dm.
+    {
+      a: 'subdominante',
+      sube: 5,
+      pivote: { antes: 'VI', despues: 'III' },
+      degrees: ['III', 'iv', 'V', 'i'],
+    },
+  ],
+};
+
+/** Las dos modulaciones que se proponen desde una tonalidad de este modo. */
+export function modulaciones(mode: KeyMode): readonly Modulacion[] {
+  return MODULACIONES[mode];
+}

@@ -268,22 +268,25 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   del dominio sin modelo— y con la regla del
   [adr/0033](./adr/0033-el-copiloto-propone-y-no-escribe.md): nada entra sin
   aceptarlo.
-- **Cambiar de tonalidad es lo siguiente de Ideas** (decidido el 22 de diciembre
-  de 2026): proponer una parte nueva en una tonalidad vecina con su acorde pivote.
-  `circle-of-fifths.ts` ya sabría comprobar que la vecina es vecina y que el
-  pivote existe en las dos; no está empezado.
+- **Cambiar de tonalidad ya es un camino de Ideas**: un puente en la tonalidad
+  de la dominante o de la subdominante, con su acorde pivote
+  ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). Queda
+  escribir la vuelta a la tonalidad de la canción, y las relativas, que piden un
+  modo por parte.
 - **Lo que queda de Ideas**
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
-  - **Modular a una tonalidad vecina**, con su acorde pivote. Lo que hay es subir
-    una parte medio tono o un tono
+  - **Modular**: una parte sube medio tono o un tono
     ([adr/0252](./adr/0252-una-parte-puede-sonar-mas-arriba.md),
-    [adr/0253](./adr/0253-la-parte-se-lee-en-su-tono.md)), y que Ideas proponga
+    [adr/0253](./adr/0253-la-parte-se-lee-en-su-tono.md)), Ideas propone
     repetirla un tono arriba
-    ([adr/0254](./adr/0254-ideas-propone-repetir-un-tono-arriba.md)); dentro de la
-    parte, `que-suba` sigue siendo la dominante de la dominante o un color de
-    tensión. **La IA no sabe que una parte sube**, y se queda así (decidido el 22
-    de diciembre de 2026): decírselo no cabe en el tope del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al
+    ([adr/0254](./adr/0254-ideas-propone-repetir-un-tono-arriba.md)) y un puente
+    en la tonalidad de la dominante o de la subdominante, con su pivote
+    ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). Faltan la
+    vuelta escrita y las relativas con su modo. Dentro de la parte, `que-suba`
+    sigue siendo la dominante de la dominante o un color de tensión. **La IA no
+    sabe que una parte sube**, y se queda así (decidido el 22 de diciembre de
+    2026): decírselo no cabe en el tope del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al
     continuar: baja la andaluza de la relativa menor
     ([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md));
     al retocar no, y la pantalla lo dice con el aviso.

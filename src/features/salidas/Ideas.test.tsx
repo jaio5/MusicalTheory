@@ -911,6 +911,112 @@ describe('otros orígenes de la canción', () => {
   });
 });
 
+/** Un puente en la tonalidad vecina, con su pivote (adr/0259): también del dominio. */
+describe('un puente en otra tonalidad', () => {
+  beforeEach(() => {
+    enDo();
+    cancion(parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV']));
+  });
+
+  const tarjeta = () => screen.getByRole('region', { name: 'Un puente en otra tonalidad' });
+  const partes = () => useArrangementStore.getState().arrangement.parts;
+  const camino = (texto: string) => within(tarjeta()).getByText(texto).closest('li')!;
+
+  async function pedir(crear?: () => ReturnType<typeof reproductor>) {
+    pintar({
+      fetchSalidas: vi.fn(async () => contesta({ salidas: [SEGUIR] })),
+      ...(crear === undefined ? {} : { createPlayer: crear }),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir ideas' }));
+    await screen.findByRole('heading', { name: /para «Estrofa»/ });
+  }
+
+  it('al seguir se ofrecen las dos vecinas detrás de todo, cada una con su pivote', async () => {
+    await pedir();
+
+    expect(tarjeta()).toHaveTextContent('Va detrás de «Estrofa»');
+    const aSol = camino('A G mayor, la de la dominante');
+    expect(
+      within(within(aSol).getByRole('list', { name: 'El puente en G mayor' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Am', 'D', 'G', 'Em']);
+    expect(aSol).toHaveTextContent('Am es el pivote: el vi de C mayor y el ii de G mayor.');
+    expect(camino('A F mayor, la de la subdominante')).toHaveTextContent(
+      'Dm es el pivote: el ii de C mayor y el vi de F mayor.',
+    );
+    const arriba = screen.getByRole('region', { name: 'Otra vez, un tono arriba' });
+    expect(
+      arriba.compareDocumentPosition(tarjeta()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('ponerlo añade el puente detrás, en la vecina, y se deshace', async () => {
+    await pedir();
+
+    await userEvent.click(
+      within(camino('A G mayor, la de la dominante')).getByRole('button', {
+        name: 'Poner el puente',
+      }),
+    );
+
+    expect(partes().map((una) => [una.name, una.sube])).toEqual([
+      ['Estrofa', undefined],
+      ['Puente', 7],
+    ]);
+    expect(partes()[1]!.blocks.map((block) => block.degree)).toEqual(['ii', 'V', 'I', 'vi']);
+    expect(within(tarjeta()).getByText('Puesto en tu canción.')).toBeInTheDocument();
+    // Con uno puesto, el otro no se ofrece hasta deshacer.
+    expect(within(tarjeta()).queryByRole('button', { name: 'Poner el puente' })).toBeNull();
+
+    await userEvent.click(within(tarjeta()).getByRole('button', { name: 'Deshacer' }));
+    expect(partes()).toHaveLength(1);
+    expect(within(tarjeta()).getAllByRole('button', { name: 'Poner el puente' })).toHaveLength(2);
+  });
+
+  it('si la canción cambió por otro lado, deshacer no deshace lo ajeno', async () => {
+    await pedir();
+    await userEvent.click(
+      within(camino('A F mayor, la de la subdominante')).getByRole('button', {
+        name: 'Poner el puente',
+      }),
+    );
+    expect(partes()[1]!.sube).toBe(5);
+    act(() => useArrangementStore.getState().actions.addPart('Final'));
+
+    await userEvent.click(within(tarjeta()).getByRole('button', { name: 'Deshacer' }));
+
+    expect(partes()).toHaveLength(3);
+  });
+
+  it('se oye antes de ponerlo: lo tuyo y, detrás, el puente en la vecina', async () => {
+    const suena = reproductor();
+    await pedir(() => suena);
+
+    const aSol = camino('A G mayor, la de la dominante');
+    await userEvent.click(within(aSol).getByRole('button', { name: 'Escuchar' }));
+
+    const programa = suena.play.mock.calls[0]![0] as readonly { midis: readonly number[] }[];
+    expect(programa).toHaveLength(8);
+    const clases = (paso: { midis: readonly number[] }) =>
+      [...new Set(paso.midis.map((midi) => midi % 12))].sort((a, b) => a - b);
+    // Do mayor lo primero; el puente empieza en La menor y trae Re mayor, con su Fa sostenido.
+    expect(clases(programa[0]!)).toEqual([0, 4, 7]);
+    expect(clases(programa[4]!)).toEqual([0, 4, 9]);
+    expect(clases(programa[5]!)).toEqual([2, 6, 9]);
+    expect(within(aSol).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
+    const aFa = camino('A F mayor, la de la subdominante');
+    // Pedir la otra cambia a ella: ahora la que se para es la de Fa.
+    await userEvent.click(within(aFa).getByRole('button', { name: 'Escuchar' }));
+    expect(within(aFa).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
+    expect(within(aSol).getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
+    const otro = suena.play.mock.calls[1]![0] as readonly { midis: readonly number[] }[];
+    // Re menor y, detrás, Si bemol mayor.
+    expect(clases(otro[4]!)).toEqual([2, 5, 9]);
+    expect(clases(otro[5]!)).toEqual([2, 5, 10]);
+  });
+});
+
 /** La parte otra vez, un tono arriba (adr/0254): la propone el dominio, sin el menú. */
 describe('repetir la parte un tono arriba', () => {
   beforeEach(() => {
