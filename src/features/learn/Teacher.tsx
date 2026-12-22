@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
-import { noteName } from '@core/music';
+import { cancionParaElProfesor, noteName } from '@core/music';
+import { useArrangementStore } from '@state/arrangement-store';
 import { mandarOtraVezLaConfirmacion, useAccount } from '@state/account';
 import { selectActiveKey, selectEscala, useSessionStore } from '@state/session-store';
 import { Button, estiloBoton } from '@ui/Button';
@@ -26,6 +27,9 @@ import { useEnLinea } from '@state/use-en-linea';
  * Sin red la pregunta no sale de este aparato, y decirlo como «no hemos podido
  * contactar con el profesor» culpaba al modelo y mandaba a esperar un minuto.
  */
+/** La pregunta que enseña que el profesor lee lo que llevas en componer (adr/0271). */
+const DE_TU_CANCION = '¿Qué acordes llevo en mi canción?';
+
 const SIN_CONEXION =
   'Sin conexión: la pregunta no ha salido de este aparato. Pregunta otra vez cuando vuelva la red.';
 
@@ -76,13 +80,18 @@ export interface TeacherProps {
 /**
  * El profesor: preguntas de teoría contestadas en la tonalidad en la que estás.
  *
- * Lo que viaja al modelo es la tonalidad, la escala y lo que escribas. El audio
- * no sale del equipo, y esta pantalla no lo toca.
+ * Lo que viaja al modelo es la tonalidad, la escala, lo que escribas y, si
+ * llevas una canción en componer, sus acordes en grados con el papel de cada
+ * parte, sin nombres (adr/0271). El audio no sale del equipo, y esta pantalla no
+ * lo toca.
  */
 export function Teacher({ unitId, compact = false }: TeacherProps = {}) {
   const { account, accounts, signedIn, refresh } = useAccount();
   const activeKey = useSessionStore(selectActiveKey);
   const scaleId = useSessionStore(selectEscala);
+  const montaje = useArrangementStore((state) => state.arrangement);
+  /** Lo que llevas en componer, por si preguntas por ello: vacía si no hay acordes. */
+  const cancion = useMemo(() => cancionParaElProfesor(montaje), [montaje]);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<TeacherAnswer | null>(null);
   // Con su código, no solo la frase: es lo que decide si debajo hay algo que
@@ -142,6 +151,7 @@ export function Teacher({ unitId, compact = false }: TeacherProps = {}) {
           question: text,
           scale: scaleId,
           ...(unitId === undefined ? {} : { unitId }),
+          ...(cancion.length === 0 ? {} : { cancion }),
         }),
       });
 
@@ -290,6 +300,23 @@ export function Teacher({ unitId, compact = false }: TeacherProps = {}) {
             <span className="text-text-muted"> · {account.aiLeftMonth} este mes</span>
           )}
         </p>
+      )}
+
+      {/* Que se sepa que se puede: nada en la pantalla decía que el profesor ve
+          lo que llevas escrito. Solo con canción, y es una pregunta que se pulsa,
+          no una explicación. */}
+      {cancion.length > 0 && answer === null && message === null && !asking && (
+        <Chip
+          tone="quiet"
+          tamano="compacto"
+          className="self-start text-left"
+          onClick={() => {
+            setQuestion(DE_TU_CANCION);
+            void ask(DE_TU_CANCION);
+          }}
+        >
+          {DE_TU_CANCION}
+        </Chip>
       )}
 
       {!compact && answer === null && message === null && !asking && (

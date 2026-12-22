@@ -957,3 +957,46 @@ describe('el profesor verificado (adr/0127)', () => {
     expect(respuesta!.fuente).toBeUndefined();
   });
 });
+
+describe('el profesor lee tu canción (adr/0271)', () => {
+  const CANCION = [
+    { papel: 'estrofa', acordes: [{ grado: 'I' }, { grado: 'V' }] },
+    { papel: 'estribillo', acordes: [{ grado: 'IV' }, { grado: 'I' }] },
+  ];
+  const pide = (question: string, cancion: unknown = CANCION) =>
+    parseTeacherRequest({ key: { tonic: 'C', mode: 'major' }, question, cancion })!;
+
+  it('la canción entra comprobada, y una que no vale se deja fuera sin tirar la pregunta', () => {
+    expect(pide('¿Cómo acaba mi estribillo?').cancion).toEqual(CANCION);
+    const sin = pide('¿Cómo acaba mi estribillo?', [{ papel: 'coda', acordes: [] }]);
+    expect(sin.question).toBe('¿Cómo acaba mi estribillo?');
+    expect(sin).not.toHaveProperty('cancion');
+  });
+
+  it('si la pregunta va de ella, su pieza es la primera del menú; si no, no está', () => {
+    const menu = piezasDelProfesor(pide('¿Cómo acaba mi estribillo?'));
+    expect(menu[0]).toEqual({
+      titulo: 'Tu estribillo',
+      texto: 'Tu estribillo lleva F (IV), C (I). Acaba en C (I), que hace de tónica: reposo.',
+    });
+    expect(menu.length).toBeLessThanOrEqual(4);
+
+    const titulos = (peticion: TeacherRequest) => piezasDelProfesor(peticion).map((p) => p.titulo);
+    expect(titulos(pide('¿Qué es una cadencia?'))).not.toContain('Tu canción');
+    // Y sin canción, la misma pregunta no inventa una.
+    expect(titulos({ ...IN_C, question: '¿Cómo acaba mi estribillo?' })[0]).not.toMatch(/^Tu /u);
+  });
+
+  it('lo que se lee es la pieza, y un «fuera» del modelo no vale para tu canción', () => {
+    const peticion = pide('¿Qué acordes llevo en mi canción?');
+
+    expect(validarSeleccion({ tema: 'musica', piezas: [1] }, peticion)!.answer).toBe(
+      'Tu canción, en C mayor. Estrofa: C (I), G (V). Estribillo: F (IV), C (I).',
+    );
+    expect(validarSeleccion({ tema: 'fuera', piezas: [] }, peticion)).toBeNull();
+    // Sin canción, la misma pregunta sí puede quedar fuera.
+    expect(
+      validarSeleccion({ tema: 'fuera', piezas: [] }, { ...IN_C, question: '¿Y mi coche?' }),
+    ).toEqual({ answer: FUERA_DE_TEMA });
+  });
+});

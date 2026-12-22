@@ -721,7 +721,13 @@ profesor **no escribe la respuesta**. La ruta usa siempre el modo verificado
   forma una lista de notas, lo que comparten dos acordes, la escala de la tonalidad,
   una fórmula de grados o de cifrados, la nota por la que se pregunta, o el acorde
   nombrado —qué es y a dónde suele ir, con los porqués del grafo—; y la tabla de
-  acordes.
+  acordes. **Y tu canción, si la pregunta va de ella**
+  ([adr/0271](./adr/0271-el-profesor-lee-tu-cancion-con-una-pieza-mas-del-menu.md)):
+  con la pregunta viajan las partes que tienen acordes —papel, grados con su
+  especie y lo que suben, sin nombres— y `piezaDeLaCancion`
+  (`core/music/cancion-para-el-profesor.ts`) escribe la primera pieza del menú: una
+  parte con sus acordes y en qué acaba, o la canción con cada parte en una línea,
+  en 280 letras como mucho.
 - **El modelo solo elige números.** `seleccionSchema` ata la salida: el tema, las
   piezas como enumerado de las que hay y un ejemplo en grados como enumerado de los
   válidos. `validarSeleccion` compone la respuesta con las piezas elegidas, así que

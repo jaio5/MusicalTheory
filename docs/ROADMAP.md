@@ -61,7 +61,13 @@ Lo que eso pide y todavía no existe:
   pidió al principio en 22 de 25 en vez de en 7 de 25. A la cuarta ya no sabe de la
   primera, y solo con canciones que le dejan sitio en su tope. No lo ha leído un
   músico.
-- **Que el profesor también lea la canción**, y que la forma dé más de sí. Una
+- **El profesor ya lee la canción**: si preguntas por ella o por una de sus
+  partes, contesta con sus acordes y en qué acaba, escrito por la aplicación y
+  sin subir lo que cuesta
+  ([adr/0271](./adr/0271-el-profesor-lee-tu-cancion-con-una-pieza-mas-del-menu.md)).
+  No dice si está bien ni qué cambiar, y no está examinado contra un modelo de
+  pago.
+- **Que la forma dé más de sí.** Una
   parte nueva ya la propone, como una variante más que se pone al final
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)), y
   la forma también: ordenar las partes y cambiar sus vueltas
@@ -263,8 +269,9 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   - **Medir contra la API**, y no solo con `qwen3:8b`.
 - **`TOKEN_BUDGETS.salidas.output` está en 900 y bastan unos 300.** Bajarlo sube
   los cupos de Medio: decisión de precio, no de código.
-- **El presupuesto del profesor está lleno: 700 de 700 tokens.** No cabe otra frase
-  en el prompt sin subirlo, y subirlo baja los cupos.
+- **El presupuesto del profesor está casi lleno: 693 de 700 tokens** en el peor
+  caso, con la pieza de tu canción en el menú (adr/0271). No cabe otra frase en
+  el prompt sin subirlo, y subirlo baja los cupos.
 - **El copiloto en línea se retiró**
   ([adr/0119](./adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)):
   nadie llenaba los bloques fantasma desde que se fue el panel de ideas. Si

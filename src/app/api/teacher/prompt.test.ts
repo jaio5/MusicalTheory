@@ -6,6 +6,7 @@ import {
   degreesFor,
   GLOSSARY,
   keyChordTable,
+  MAX_LETRAS_DE_LA_CANCION_DEL_PROFESOR,
   pitchClassFromName,
   SHARP_NAMES,
   theoryReference,
@@ -146,12 +147,18 @@ describe('el profesor verificado, en el presupuesto de tokens (adr/0127)', () =>
     const nota = peor(() => SHARP_NAMES.map((n) => `¿Qué grado es la nota ${n}?`), 'Qué es ');
     const progresiones = peor(() => ['¿Y esto?'], 'Progresiones');
     const tabla = masLargo(tonalidades.map((key) => keyChordTable(clase(key))));
+    const cancion = 'x'.repeat(MAX_LETRAS_DE_LA_CANCION_DEL_PROFESOR);
     // Las combinaciones que puede dar `piezasDelProfesor`, de cuatro como mucho.
     const menus = [
       [g1!, g2!, acorde, despues],
       [progresiones, acorde, despues, tabla],
       [g1!, g2!, nota, tabla],
       [progresiones, nota, tabla],
+      // Con tu canción delante (adr/0271), que es la primera y echa a la última:
+      // su pieza en su tope, con lo más largo que puede acompañarla.
+      [cancion, g1!, g2!, acorde],
+      [cancion, nota, g1!, g2!],
+      [cancion, progresiones, acorde, despues],
     ];
     const marca = marcaConClave('PREGUNTA', 'ffffff');
     const cabecera = masLargo(

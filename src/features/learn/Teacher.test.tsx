@@ -6,7 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ANONYMOUS, type Account } from '@core/billing';
-import { pitchClassFromName } from '@core/music';
+import { pitchClassFromName, writtenBlock } from '@core/music';
+import { useArrangementStore } from '@state/arrangement-store';
 import { AccountProvider } from '@state/account';
 import { useSessionStore } from '@state/session-store';
 
@@ -70,6 +71,7 @@ beforeEach(() => {
   fetchFalso.mockResolvedValue(respuesta(200, { answer: 'Porque tiene la sensible.' }));
   vi.stubGlobal('fetch', fetchFalso);
   conTonalidad();
+  useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
 });
 
 afterEach(() => {
@@ -481,5 +483,60 @@ describe('las preguntas de arranque', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /el V tira tanto/ })).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe('con una canción en componer (adr/0271)', () => {
+  beforeEach(() => {
+    useArrangementStore.setState({
+      arrangement: {
+        parts: [
+          {
+            id: 'coro',
+            name: 'La de la playa',
+            role: 'estribillo',
+            bars: 2,
+            notes: [],
+            blocks: [writtenBlock('a', 'i', 4), writtenBlock('b', 'V', 4)],
+          },
+        ],
+      },
+      past: [],
+    });
+  });
+
+  it('la pregunta lleva sus acordes en grados con el papel, y nunca el nombre', async () => {
+    pintar();
+    await preguntar('¿Cómo acaba mi estribillo?');
+
+    const cuerpo = (fetchFalso.mock.calls[0]![1] as { body: string }).body;
+    expect(JSON.parse(cuerpo)).toMatchObject({
+      cancion: [{ papel: 'estribillo', acordes: [{ grado: 'i' }, { grado: 'V' }] }],
+    });
+    expect(cuerpo).not.toContain('playa');
+  });
+
+  it('ofrece preguntar por ella, también dentro del muñeco, y al pulsar se pregunta', async () => {
+    pintar(CON_CUENTA, { compact: true });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '¿Qué acordes llevo en mi canción?' }),
+    );
+
+    const enviado = JSON.parse((fetchFalso.mock.calls[0]![1] as { body: string }).body) as {
+      question: string;
+    };
+    expect(enviado.question).toBe('¿Qué acordes llevo en mi canción?');
+  });
+
+  it('sin canción no viaja nada ni se ofrece', async () => {
+    useArrangementStore.setState({ arrangement: { parts: [] }, past: [] });
+    pintar();
+    expect(
+      screen.queryByRole('button', { name: '¿Qué acordes llevo en mi canción?' }),
+    ).not.toBeInTheDocument();
+
+    await preguntar();
+    expect((fetchFalso.mock.calls[0]![1] as { body: string }).body).not.toContain('cancion');
   });
 });
