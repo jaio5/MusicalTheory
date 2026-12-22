@@ -122,7 +122,7 @@ describe('la pieza de la canción en el menú del profesor (adr/0271)', () => {
     expect(piezaDeLaCancion(CANCION, C, '¿Cómo acaba mi estribillo?')).toEqual({
       titulo: 'Tu estribillo',
       texto:
-        'Tu estribillo lleva F (IV), G (V), C (I). Acaba en C (I), que hace de tónica: reposo.',
+        'Tu estribillo lleva F (IV), G (V), C (I). Acaba con G (V) → C (I), una cadencia auténtica: cierra la frase.',
     });
     expect(piezaDeLaCancion(CANCION, C, '¿Por qué la estrofa queda en el aire?')!.texto).toBe(
       'Tu estrofa lleva C (I), G (V), Am (vi), F (IV). Acaba en F (IV), que hace de subdominante: se aleja.',
@@ -136,7 +136,7 @@ describe('la pieza de la canción en el menú del profesor (adr/0271)', () => {
       '¿Qué lleva el estribillo?',
     )!;
     expect(pieza.texto).toBe(
-      'Tu estribillo, un tono arriba (D mayor), lleva G (IV), A (V), D (I). Acaba en D (I), que hace de tónica: reposo.',
+      'Tu estribillo, un tono arriba (D mayor), lleva G (IV), A (V), D (I). Acaba con A (V) → D (I), una cadencia auténtica: cierra la frase.',
     );
     // Y en la canción entera, igual.
     expect(piezaDeLaCancion([{ ...CANCION[1]!, sube: 2 }], C, 'mi canción')!.texto).toBe(
@@ -208,5 +208,110 @@ describe('la pieza de la canción en el menú del profesor (adr/0271)', () => {
       'mi canción',
     )!.texto;
     expect(dos).toMatch(/Estrofa: [^.]*\. Y 1 parte más\.$/u);
+  });
+});
+
+describe('la cadencia con la que acaba una parte (adr/0272)', () => {
+  const acaba = (
+    mode: 'major' | 'minor',
+    ...acordes: CancionParaElProfesor[number]['acordes']
+  ): string =>
+    piezaDeLaCancion(
+      [{ papel: 'puente', acordes }],
+      { tonic: pitchClassFromName(mode === 'major' ? 'C' : 'A'), mode },
+      '¿cómo acaba mi puente?',
+    )!.texto.replace(/^.*?\. /u, '');
+
+  it('dice su nombre y lo que hace, con los dos acordes', () => {
+    expect(acaba('major', { grado: 'IV' }, { grado: 'I' })).toBe(
+      'Acaba con F (IV) → C (I), una cadencia plagal: un cierre suave, sin tensión.',
+    );
+    expect(acaba('major', { grado: 'V' }, { grado: 'vi' })).toBe(
+      'Acaba con G (V) → Am (vi), una cadencia rota: la dominante cae en el sexto grado en vez de en la tónica.',
+    );
+    expect(acaba('major', { grado: 'IV' }, { grado: 'V' })).toBe(
+      'Acaba con F (IV) → G (V), una semicadencia: deja la frase abierta, pidiendo seguir.',
+    );
+    // El V con su séptima sigue siendo el V.
+    expect(acaba('minor', { grado: 'V', especie: 'dominant7' }, { grado: 'i' })).toBe(
+      'Acaba con E7 (V) → Am (i), una cadencia auténtica: cierra la frase.',
+    );
+    expect(acaba('minor', { grado: 'iv' }, { grado: 'i' })).toMatch(/una cadencia plagal/u);
+    expect(acaba('minor', { grado: 'V' }, { grado: 'VI' })).toMatch(/una cadencia rota/u);
+    expect(acaba('minor', { grado: 'i' }, { grado: 'v' })).toMatch(/una semicadencia/u);
+  });
+
+  it('sin cadencia, o con una especie escrita encima, se queda en el último acorde', () => {
+    // Dos acordes que no hacen ninguna.
+    expect(acaba('major', { grado: 'I' }, { grado: 'IV' })).toMatch(
+      /^Acaba en F \(IV\), que hace/u,
+    );
+    // Un solo acorde no es una cadencia.
+    expect(acaba('major', { grado: 'V' })).toMatch(/^Acaba en G \(V\), que hace de dominante/u);
+    // De una dominante a la otra no se llega a ningún sitio.
+    expect(acaba('minor', { grado: 'v' }, { grado: 'V' })).toMatch(/^Acaba en E \(V\)/u);
+    // Con especie en el último, o en el penúltimo que no sea la séptima del V.
+    expect(acaba('major', { grado: 'V' }, { grado: 'I', especie: 'major7' })).toBe(
+      'Acaba en Cmaj7 (I).',
+    );
+    expect(acaba('major', { grado: 'IV', especie: 'major7' }, { grado: 'I' })).toMatch(
+      /^Acaba en C \(I\), que hace de tónica/u,
+    );
+    expect(acaba('major', { grado: 'IV', especie: 'dominant7' }, { grado: 'I' })).toMatch(
+      /^Acaba en C \(I\)/u,
+    );
+  });
+});
+
+describe('dos partes a la vez (adr/0272)', () => {
+  it('lo que lleva cada una y los acordes que comparten', () => {
+    expect(piezaDeLaCancion(CANCION, C, '¿En qué se parecen mi estrofa y el estribillo?')).toEqual({
+      titulo: 'Tu estrofa y tu estribillo',
+      texto:
+        'Tu estrofa lleva C (I), G (V), Am (vi), F (IV) y tu estribillo, F (IV), G (V), C (I). Comparten C, G y F.',
+    });
+  });
+
+  it('uno solo, ninguno, y por lo que suena cuando una sube de tono', () => {
+    const con = (otra: CancionParaElProfesor[number]) =>
+      piezaDeLaCancion([CANCION[0]!, otra], C, 'mi estrofa y mi puente')!.texto.replace(
+        /^.*\. /u,
+        '',
+      );
+
+    expect(con({ papel: 'puente', acordes: [{ grado: 'ii' }, { grado: 'IV' }] })).toBe(
+      'Comparten F.',
+    );
+    expect(con({ papel: 'puente', acordes: [{ grado: 'ii' }, { grado: 'iii' }] })).toBe(
+      'No comparten ningún acorde.',
+    );
+    // Un tono arriba, el I del puente es D y el IV es G: G sí está en la estrofa.
+    expect(con({ papel: 'puente', sube: 2, acordes: [{ grado: 'I' }, { grado: 'IV' }] })).toBe(
+      'Comparten G.',
+    );
+    // Con especie, Fmaj7 no es F.
+    expect(con({ papel: 'puente', acordes: [{ grado: 'IV', especie: 'major7' }] })).toBe(
+      'No comparten ningún acorde.',
+    );
+  });
+
+  it('un papel que la canción no tiene no cuenta, y dos partes largas caben', () => {
+    // «el solo» no está: se contesta por el estribillo, como si no se hubiera dicho.
+    expect(piezaDeLaCancion(CANCION, C, '¿el estribillo o el solo?')!.titulo).toBe('Tu estribillo');
+    const larga = (papel: 'estrofa' | 'estribillo') => ({
+      papel,
+      acordes: Array.from({ length: MAX_ACORDES_PARA_EL_PROFESOR }, (_, i) => ({
+        grado: degreesFor('major')[i % degreesFor('major').length]!,
+        especie: 'augmentedMajor7' as const,
+      })),
+    });
+    const texto = piezaDeLaCancion(
+      [larga('estrofa'), larga('estribillo')],
+      { tonic: pitchClassFromName('F#'), mode: 'major' },
+      'mi estrofa y mi estribillo',
+    )!.texto;
+    expect(texto.length).toBeLessThanOrEqual(MAX_LETRAS_DE_LA_CANCION_DEL_PROFESOR);
+    expect(texto).toContain(', … y tu estribillo, ');
+    expect(texto).toMatch(/, …\. Comparten /u);
   });
 });

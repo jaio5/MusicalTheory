@@ -65,7 +65,10 @@ Lo que eso pide y todavía no existe:
   partes, contesta con sus acordes y en qué acaba, escrito por la aplicación y
   sin subir lo que cuesta
   ([adr/0271](./adr/0271-el-profesor-lee-tu-cancion-con-una-pieza-mas-del-menu.md)).
-  No dice si está bien ni qué cambiar. Contra el modelo de pago, 6 de 6 en una
+  Dice también la cadencia con la que acaba una parte y qué acordes comparten
+  dos
+  ([adr/0272](./adr/0272-el-profesor-dice-la-cadencia-y-lo-que-comparten-dos-partes.md)).
+  No dice si está bien ni qué cambiar. Contra el modelo de pago, 7 de 7 en una
   pasada con una sola canción.
 - **Que la forma dé más de sí.** Una
   parte nueva ya la propone, como una variante más que se pone al final

@@ -23,6 +23,7 @@ import {
   type Arrangement,
 } from './arrangement';
 import { esEspecieDeBloque, type EspecieDeBloque } from './chords';
+import { cadenciaDe, type CadenciaReconocida } from './glossary';
 import { HARMONIC_ROLES, roleOfDegreeSymbol } from './harmonic-function';
 import { keyName, type KeyMode } from './keys';
 import type { PitchClass } from './notes';
@@ -174,17 +175,13 @@ function enPlural(nombre: string): string {
   return /[aeiou]$/u.test(nombre) ? `${nombre}s` : `${nombre}es`;
 }
 
-/** El papel por el que pregunta, si nombra uno: «mi estribillo», «el puente». */
-function papelPreguntado(pregunta: string): Exclude<SectionRole, 'idea'> | null {
-  for (const [papel, palabra] of Object.entries(PALABRAS_DEL_PAPEL)) {
-    // «pre-estribillo» antes que «estribillo»: el orden de la tabla lo da.
-    if (
-      new RegExp(`\\b(?:mi|mis|el|la|los|las|del|al|este|esta) ${palabra}\\b`, 'u').test(pregunta)
-    ) {
-      return papel as Exclude<SectionRole, 'idea'>;
-    }
-  }
-  return null;
+/** Los papeles por los que pregunta, en el orden de la tabla: «mi estribillo», «el puente». */
+function papelesPreguntados(pregunta: string): Exclude<SectionRole, 'idea'>[] {
+  return Object.entries(PALABRAS_DEL_PAPEL)
+    .filter(([, palabra]) =>
+      new RegExp(`\\b(?:mi|mis|el|la|los|las|del|al|este|esta) ${palabra}\\b`, 'u').test(pregunta),
+    )
+    .map(([papel]) => papel as Exclude<SectionRole, 'idea'>);
 }
 
 interface Tonalidad {
@@ -240,11 +237,7 @@ function linea(nombre: string, parte: ParteParaElProfesor, key: Tonalidad, sitio
 }
 
 /** Varias partes, las que quepan, y cuántas se quedan fuera. */
-function variasPartes(
-  cabeza: string,
-  partes: readonly { readonly nombre: string; readonly parte: ParteParaElProfesor }[],
-  key: Tonalidad,
-): string {
+function variasPartes(cabeza: string, partes: readonly ParteConNombre[], key: Tonalidad): string {
   let texto = cabeza;
   for (const [i, { nombre, parte }] of partes.entries()) {
     const quedan = partes.length - i - 1;
@@ -262,8 +255,45 @@ function variasPartes(
   return texto;
 }
 
-/** En qué acaba una parte y qué papel hace ese acorde: lo que deja abierta o cerrada la frase. */
+/** Lo que se dice de cada cadencia: su nombre y lo que hace, con las palabras del glosario. */
+const DICHO_DE_LA_CADENCIA: Readonly<Record<CadenciaReconocida, string>> = {
+  autentica: 'una cadencia auténtica: cierra la frase',
+  plagal: 'una cadencia plagal: un cierre suave, sin tensión',
+  rota: 'una cadencia rota: la dominante cae en el sexto grado en vez de en la tónica',
+  semicadencia: 'una semicadencia: deja la frase abierta, pidiendo seguir',
+};
+
+/**
+ * La cadencia con la que acaba una parte, si sus dos últimos acordes hacen una
+ * (adr/0272). Solo con acordes sin especie escrita —o el V con su séptima de
+ * dominante, que sigue siendo el V—: con otra encima ya no son los de la tabla.
+ */
+function cadenciaFinal(parte: ParteParaElProfesor, key: Tonalidad): string | null {
+  const [penultimo, ultimo] = parte.acordes.slice(-2);
+  if (
+    penultimo === undefined ||
+    ultimo === undefined ||
+    ultimo.especie !== undefined ||
+    (penultimo.especie !== undefined &&
+      !(penultimo.especie === 'dominant7' && penultimo.grado === 'V'))
+  ) {
+    return null;
+  }
+  const cadencia = cadenciaDe(key.mode, penultimo.grado, ultimo.grado);
+  return cadencia === null
+    ? null
+    : `Acaba con ${dicho(penultimo, parte, key)} → ${dicho(ultimo, parte, key)}, ${DICHO_DE_LA_CADENCIA[cadencia]}.`;
+}
+
+/**
+ * En qué acaba una parte: la cadencia, si la hay; si no, su último acorde y el
+ * papel que hace, que es lo que deja abierta o cerrada la frase.
+ */
 function comoAcaba(parte: ParteParaElProfesor, key: Tonalidad): string {
+  const cadencia = cadenciaFinal(parte, key);
+  if (cadencia !== null) {
+    return cadencia;
+  }
   const ultimo = parte.acordes.at(-1)!;
   const cabeza = `Acaba en ${dicho(ultimo, parte, key)}`;
   // Con una especie escrita encima no se dice el papel: un I con séptima de
@@ -280,11 +310,62 @@ function comoAcaba(parte: ParteParaElProfesor, key: Tonalidad): string {
   return `${cabeza}, que hace de ${papel.name.toLowerCase()}: ${papel.what.split('.')[0]!.toLowerCase()}.`;
 }
 
+interface ParteConNombre {
+  readonly nombre: string;
+  readonly parte: ParteParaElProfesor;
+}
+
+/** «C, G y F»: una lista dicha como se dice. */
+function enumerar(cosas: readonly string[]): string {
+  return cosas.length === 1 ? cosas[0]! : `${cosas.slice(0, -1).join(', ')} y ${cosas.at(-1)!}`;
+}
+
+/**
+ * Dos partes a la vez (adr/0272): lo que lleva cada una y qué acordes comparten.
+ *
+ * Se comparan **por el acorde que suena y no por el grado**: con una de las dos
+ * subida de tono, el mismo grado ya no es el mismo acorde.
+ */
+function dosPartes(
+  una: ParteConNombre,
+  otra: ParteConNombre,
+  key: Tonalidad,
+): { readonly titulo: string; readonly texto: string } {
+  const suena = (parte: ParteParaElProfesor) =>
+    parte.acordes.map(
+      (acorde) =>
+        blockChord(tonicaDe(key.tonic, parte), key.mode, {
+          degree: acorde.grado,
+          ...(acorde.especie === undefined ? {} : { especie: acorde.especie }),
+        }).symbol,
+    );
+  const deLaOtra = new Set(suena(otra.parte));
+  const comunes = [...new Set(suena(una.parte).filter((simbolo) => deLaOtra.has(simbolo)))];
+  const final =
+    comunes.length === 0 ? 'No comparten ningún acorde.' : `Comparten ${enumerar(comunes)}.`;
+  const [suya, deOtra] = [una, otra].map(({ nombre }) => `tu ${nombre.toLowerCase()}`);
+  const cabeza = `T${suya!.slice(1)} lleva `;
+  const medio = ` y ${deOtra!}, `;
+  // El sitio que queda, a medias entre las dos listas.
+  const sitio = Math.floor(
+    (MAX_LETRAS_DE_LA_CANCION_DEL_PROFESOR - cabeza.length - medio.length - final.length - 2) / 2,
+  );
+  const lista = ({ parte }: ParteConNombre) =>
+    acordesQueCaben(
+      parte.acordes.map((acorde) => dicho(acorde, parte, key)),
+      sitio,
+    );
+  return {
+    titulo: `T${suya!.slice(1)} y ${deOtra!}`,
+    texto: `${cabeza}${lista(una)}${medio}${lista(otra)}. ${final}`,
+  };
+}
+
 /**
  * La pieza del menú que habla de tu canción, o nulo si la pregunta no va de ella.
  *
  * Si nombra un papel que tu canción tiene —«mi estribillo»—, esa parte con sus
- * acordes y en qué acaba. Si pregunta por la canción —«lo que llevo»—, todas las
+ * acordes y en qué acaba; si nombra dos, las dos y lo que comparten (adr/0272). Si pregunta por la canción —«lo que llevo»—, todas las
  * partes que quepan. Todo sale de los grados que viajaron: no hay una palabra
  * que no haya escrito la aplicación.
  */
@@ -295,8 +376,15 @@ export function piezaDeLaCancion(
 ): { readonly titulo: string; readonly texto: string } | null {
   const leida = llano(pregunta);
   const todas = nombres(cancion).map((nombre, i) => ({ nombre, parte: cancion[i]! }));
-  const papel = papelPreguntado(leida);
-  const suyas = todas.filter(({ parte }) => parte.papel === papel);
+  const papeles = papelesPreguntados(leida);
+  // Dos papeles que la canción tiene: se pregunta por las dos partes a la vez.
+  const [una, otra] = papeles.flatMap(
+    (papel) => todas.find(({ parte }) => parte.papel === papel) ?? [],
+  );
+  if (una !== undefined && otra !== undefined) {
+    return dosPartes(una, otra, key);
+  }
+  const suyas = todas.filter(({ parte }) => parte.papel === papeles[0]);
 
   if (suyas.length === 1) {
     const { nombre, parte } = suyas[0]!;

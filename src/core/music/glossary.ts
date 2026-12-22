@@ -443,6 +443,37 @@ const HALF_CADENCE = {
   minor: ['V', 'v'],
 } as const satisfies Record<KeyMode, readonly DegreeSymbol[]>;
 
+/** Las cadencias que se reconocen por sus dos acordes, sin mirar cómo van colocados. */
+export type CadenciaReconocida = 'autentica' | 'plagal' | 'rota' | 'semicadencia';
+
+/**
+ * Qué cadencia hacen dos grados seguidos, o nulo si ninguna (adr/0272).
+ *
+ * Con las mismas tablas que usan las entradas del glosario, para que lo que el
+ * profesor dice de tu canción y lo que define no puedan separarse. «Auténtica» y
+ * no «perfecta»: perfecta o imperfecta depende de cómo van colocados los acordes,
+ * y aquí solo se sabe cuáles son.
+ */
+export function cadenciaDe(
+  mode: KeyMode,
+  penultimo: DegreeSymbol,
+  ultimo: DegreeSymbol,
+): CadenciaReconocida | null {
+  const es = (tabla: Readonly<Record<KeyMode, readonly DegreeSymbol[]>>) =>
+    tabla[mode][0] === penultimo && tabla[mode][1] === ultimo;
+  if (es(CADENCE_PERFECT)) {
+    return 'autentica';
+  }
+  if (es(CADENCE_PLAGAL)) {
+    return 'plagal';
+  }
+  if (es(CADENCE_DECEPTIVE)) {
+    return 'rota';
+  }
+  const dominantes: readonly DegreeSymbol[] = HALF_CADENCE[mode];
+  return dominantes.includes(ultimo) && !dominantes.includes(penultimo) ? 'semicadencia' : null;
+}
+
 /** «V → I: G → C», con los grados y los acordes de la tonalidad. */
 function progression(key: TheoryKey, degrees: readonly DegreeSymbol[]): string {
   return `${degrees.join(' → ')}: ${degrees.map((degree) => chord(key, degree)).join(' → ')}`;
