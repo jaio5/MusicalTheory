@@ -972,7 +972,7 @@ describe('un puente en otra tonalidad', () => {
 
     await userEvent.click(within(tarjeta()).getByRole('button', { name: 'Deshacer' }));
     expect(partes()).toHaveLength(1);
-    expect(within(tarjeta()).getAllByRole('button', { name: 'Poner el puente' })).toHaveLength(2);
+    expect(within(tarjeta()).getAllByRole('button', { name: 'Poner el puente' })).toHaveLength(3);
   });
 
   it('si la canción cambió por otro lado, deshacer no deshace lo ajeno', async () => {
@@ -1017,6 +1017,13 @@ describe('un puente en otra tonalidad', () => {
     // Re menor y, al final, Sol mayor: no es de Fa, y trae de vuelta a Do.
     expect(clases(otro[4]!)).toEqual([2, 5, 9]);
     expect(clases(otro[7]!)).toEqual([2, 7, 11]);
+    // A la relativa suena sin subir (adr/0261): La menor y su dominante, Mi mayor.
+    const aLaMenor = camino('A A menor, la relativa');
+    await userEvent.click(within(aLaMenor).getByRole('button', { name: 'Escuchar' }));
+    expect(within(aLaMenor).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
+    const tercero = suena.play.mock.calls[2]![0] as readonly { midis: readonly number[] }[];
+    expect(clases(tercero[4]!)).toEqual([0, 4, 9]);
+    expect(clases(tercero[5]!)).toEqual([4, 8, 11]);
   });
 });
 

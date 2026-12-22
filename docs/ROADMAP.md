@@ -273,7 +273,9 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). El puente
   acaba en la dominante de la canción, que lo trae de vuelta
   ([adr/0260](./adr/0260-el-puente-acaba-en-la-dominante-de-la-cancion.md)).
-  Quedan las relativas, que piden un modo por parte.
+  Y hay un tercer camino, a la relativa, escrito con los grados de la canción
+  ([adr/0261](./adr/0261-el-puente-en-la-relativa-no-cambia-el-tono-de-la-parte.md)).
+  Ninguno de los tres lo ha oído un músico.
 - **Lo que queda de Ideas**
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
@@ -286,7 +288,8 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). La vuelta
     va escrita
     ([adr/0260](./adr/0260-el-puente-acaba-en-la-dominante-de-la-cancion.md));
-    faltan las relativas con su modo. Dentro de la parte, `que-suba`
+    y la relativa también, sin modo por parte
+    ([adr/0261](./adr/0261-el-puente-en-la-relativa-no-cambia-el-tono-de-la-parte.md)). Dentro de la parte, `que-suba`
     sigue siendo la dominante de la dominante o un color de tensión. **La IA no
     sabe que una parte sube**, y se queda así (decidido el 22 de diciembre de
     2026): decírselo no cabe en el tope del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al

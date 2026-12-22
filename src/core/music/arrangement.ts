@@ -862,7 +862,7 @@ export function copyPart(
 /**
  * Una parte nueva detrás de otra, **en una tonalidad vecina** (adr/0259): sus
  * grados van escritos en la vecina, uno por compás, y la parte lleva la subida
- * que la pone allí. Es un puente: se va a otro sitio para que la vuelta suene a
+ * que la pone allí —o ninguna, si va a la relativa (adr/0261)—. Es un puente: se va a otro sitio para que la vuelta suene a
  * vuelta.
  *
  * Devuelve el mismo montaje si la parte de antes no está o ya no cabe otra.
@@ -870,7 +870,7 @@ export function copyPart(
 export function ponerParteEnLaVecina(
   arrangement: Arrangement,
   afterId: string,
-  vecina: { readonly sube: Subida; readonly degrees: readonly DegreeSymbol[] },
+  vecina: { readonly sube?: Subida; readonly degrees: readonly DegreeSymbol[] },
   nuevoId: (prefijo: string) => string,
   beatsPerBar: number = DEFAULT_BEATS_PER_BAR,
 ): Arrangement {
@@ -885,7 +885,8 @@ export function ponerParteEnLaVecina(
     blocks: vecina.degrees.map((degree) => writtenBlock(nuevoId('bloque'), degree, beatsPerBar)),
     notes: [],
     bars: vecina.degrees.length,
-    sube: vecina.sube,
+    // A la relativa no sube (adr/0261): se escribe en la tonalidad de la canción.
+    ...(vecina.sube === undefined ? {} : { sube: vecina.sube }),
   };
   return conPartes(arrangement, [
     ...arrangement.parts.slice(0, tras + 1),

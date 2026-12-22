@@ -7,7 +7,7 @@ import {
   tonicaDe,
   type Arrangement,
 } from './arrangement';
-import { modulaciones } from './modular';
+import { modulaciones, tonalidadDeLlegada } from './modular';
 import { pitchClassFromName, type NoteName, type PitchClass } from './notes';
 import { resolveDegree } from './progressions';
 
@@ -20,13 +20,25 @@ const MODOS = ['major', 'minor'] as const;
 const TONICAS = Array.from({ length: 12 }, (_, tonic) => tonic as PitchClass);
 
 describe('las modulaciones a la vecina', () => {
-  it('son dos por modo: a la dominante y a la subdominante', () => {
+  it('son tres por modo: a la dominante, a la subdominante y a la relativa', () => {
     for (const mode of MODOS) {
       expect(modulaciones(mode).map((una) => [una.a, una.sube])).toEqual([
         ['dominante', 7],
         ['subdominante', 5],
+        ['relativa', undefined],
       ]);
     }
+  });
+
+  it('la relativa llega al otro modo y las vecinas se quedan en el suyo (adr/0261)', () => {
+    const [aSol, aFa, aLaMenor] = modulaciones('major');
+    expect(tonalidadDeLlegada(0, 'major', aSol!)).toEqual({ tonic: 7, mode: 'major' });
+    expect(tonalidadDeLlegada(0, 'major', aFa!)).toEqual({ tonic: 5, mode: 'major' });
+    expect(tonalidadDeLlegada(0, 'major', aLaMenor!)).toEqual({ tonic: 9, mode: 'minor' });
+    expect(tonalidadDeLlegada(9, 'minor', modulaciones('minor')[2]!)).toEqual({
+      tonic: 0,
+      mode: 'major',
+    });
   });
 
   it('el pivote es el mismo acorde en la tonalidad que se deja y en la que llega', () => {
@@ -34,24 +46,40 @@ describe('las modulaciones a la vecina', () => {
       for (const tonic of TONICAS) {
         for (const una of modulaciones(mode)) {
           const antes = resolveDegree(tonic, mode, una.pivote.antes);
-          const despues = resolveDegree(tonicaDe(tonic, una), mode, una.pivote.despues);
+          const llegada = tonalidadDeLlegada(tonic, mode, una);
+          const despues = resolveDegree(llegada.tonic, llegada.mode, una.pivote.despues);
           expect([despues.root, [...despues.notes].sort()]).toEqual([
             antes.root,
             [...antes.notes].sort(),
           ]);
-          // Y es por donde empieza la parte nueva.
-          expect(una.degrees[0]).toBe(una.pivote.despues);
+          // Y es por donde empieza la parte nueva, dicho en el tono en que se escribe.
+          expect(una.degrees[0]).toBe(
+            una.sube === undefined ? una.pivote.antes : una.pivote.despues,
+          );
         }
       }
     }
   });
 
-  it('la parte nueva trae la dominante de la vecina y, detrás, su tónica', () => {
+  it('la parte nueva trae la dominante de la tonalidad a la que va y, detrás, su tónica', () => {
     for (const mode of MODOS) {
-      for (const una of modulaciones(mode)) {
-        const v = una.degrees.indexOf('V');
-        expect(v).toBeGreaterThan(0);
-        expect(una.degrees[v + 1]).toBe(mode === 'major' ? 'I' : 'i');
+      for (const tonic of TONICAS) {
+        for (const una of modulaciones(mode)) {
+          const llegada = tonalidadDeLlegada(tonic, mode, una);
+          const dominante = resolveDegree(llegada.tonic, llegada.mode, 'V');
+          const tonica = resolveDegree(
+            llegada.tonic,
+            llegada.mode,
+            llegada.mode === 'major' ? 'I' : 'i',
+          );
+          const acordes = una.degrees.map((degree) =>
+            resolveDegree(tonicaDe(tonic, una), mode, degree),
+          );
+          const notas = (acorde: { notes: readonly number[] }) => [...acorde.notes].sort().join();
+          const v = acordes.findIndex((acorde) => notas(acorde) === notas(dominante));
+          expect(v).toBeGreaterThan(0);
+          expect(notas(acordes[v + 1]!)).toBe(notas(tonica));
+        }
       }
     }
   });
@@ -66,6 +94,9 @@ describe('las modulaciones a la vecina', () => {
     expect(acordes('C', 'major', 1)).toEqual(['Dm', 'C', 'F', 'G']);
     expect(acordes('A', 'minor', 0)).toEqual(['Am', 'B', 'Em', 'E']);
     expect(acordes('A', 'minor', 1)).toEqual(['F', 'A', 'Dm', 'E']);
+    // A la relativa, con los grados de la propia tonalidad.
+    expect(acordes('C', 'major', 2)).toEqual(['Am', 'E', 'Am', 'G']);
+    expect(acordes('A', 'minor', 2)).toEqual(['C', 'G', 'C', 'E']);
   });
 
   it('acaba en la dominante de la tonalidad de la canción (adr/0260)', () => {
@@ -108,6 +139,14 @@ describe('poner la parte nueva en la vecina', () => {
     expect(
       ponerParteEnLaVecina(montaje, 'estrofa', una, nuevoId, 3).parts[1]!.blocks[0]!.beats,
     ).toBe(3);
+  });
+
+  it('a la relativa la parte no lleva subida: va en la tonalidad de la canción', () => {
+    n = 0;
+    const nueva = ponerParteEnLaVecina(montaje, 'estrofa', modulaciones('major')[2]!, nuevoId)
+      .parts[1]!;
+    expect(nueva).not.toHaveProperty('sube');
+    expect(nueva.blocks.map((block) => block.degree)).toEqual(['vi', 'V/vi', 'vi', 'V']);
   });
 
   it('sin la parte de antes, o sin sitio, deja la canción como estaba', () => {

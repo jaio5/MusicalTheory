@@ -25,7 +25,10 @@ selector «Tono» de la fila las ofrece por su nombre («G mayor (dominante)»).
 
 **En las ideas para seguir una parte sale una tarjeta más, «Un puente en otra
 tonalidad»** (`features/salidas/ParteEnLaVecina.tsx`), detrás de las ideas y de
-«Otra vez, un tono arriba». Ofrece los dos caminos (`modulaciones`), y de cada uno:
+«Otra vez, un tono arriba». Ofrece los dos caminos (`modulaciones`) —y un tercero,
+a la relativa, que no cambia el tono de la parte
+([adr/0261](./0261-el-puente-en-la-relativa-no-cambia-el-tono-de-la-parte.md))—, y
+de cada uno:
 
 - **Cuatro acordes, uno por compás, escritos en la vecina**: el pivote, la
   dominante de la tonalidad nueva, su tónica y, al final, la vuelta

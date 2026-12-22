@@ -9,6 +9,7 @@ import {
   modulaciones,
   ponerParteEnLaVecina,
   subeDe,
+  tonalidadDeLlegada,
   tonicaDe,
   type Arrangement,
   type KeyMode,
@@ -32,7 +33,8 @@ export interface ParteEnLaVecinaProps {
  * **Un puente en una tonalidad vecina**, con su acorde pivote
  * ([adr/0259](../../../docs/adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)).
  *
- * Dos caminos, a la tonalidad de la dominante y a la de la subdominante: cada
+ * Tres caminos, a la tonalidad de la dominante, a la de la subdominante y a la
+ * relativa (adr/0261): cada
  * uno enseña los cuatro acordes de la parte nueva, dice cuál es el pivote y qué
  * es en cada tonalidad y cuál trae de vuelta (adr/0260), y se escucha detrás de
  * lo tuyo antes de ponerlo. Como
@@ -91,15 +93,18 @@ export function ParteEnLaVecina({
 
       <ul className="flex flex-col gap-4">
         {modulaciones(mode).map((modulacion) => {
-          const vecina = tonicaDe(tonic, modulacion);
-          const nombre = keyName(vecina, mode);
+          const llegada = tonalidadDeLlegada(tonic, mode, modulacion);
+          const nombre = keyName(llegada.tonic, llegada.mode);
+          // Los grados van en el tono de la parte: la vecina, o el de la canción
+          // si el puente va a la relativa (adr/0261).
           const acordes = modulacion.degrees.map(
-            (degree) => blockChord(vecina, mode, { degree }).symbol,
+            (degree) => blockChord(tonicaDe(tonic, modulacion), mode, { degree }).symbol,
           );
           return (
             <li key={modulacion.a} className="flex flex-col gap-2">
               <p className="text-text font-medium">
-                A {nombre}, la de la {modulacion.a}
+                A {nombre}, la {modulacion.a === 'relativa' ? '' : 'de la '}
+                {modulacion.a}
               </p>
               <ol aria-label={`El puente en ${nombre}`} className="flex flex-wrap gap-1.5">
                 {acordes.map((acorde, indice) => (

@@ -611,7 +611,11 @@ export function Ideas({
           tonalidad={tonalidad}
           pulsosPorCompas={beatsPerBar}
           suena={
-            sonando?.cual === 'dominante' || sonando?.cual === 'subdominante' ? sonando.cual : null
+            sonando?.cual === 'dominante' ||
+            sonando?.cual === 'subdominante' ||
+            sonando?.cual === 'relativa'
+              ? sonando.cual
+              : null
           }
           // Lo tuyo y, detrás, el puente: el cambio se oye al llegar.
           onEscuchar={(modulacion) =>
@@ -622,7 +626,10 @@ export function Ideas({
                 ...modulacion.degrees.map((degree) => ({ degree, beats: beatsPerBar })),
               ],
               null,
-              { desde: llegado.peticion.progression.length, sube: modulacion.sube },
+              // A la relativa no sube: suena en la tonalidad de la canción.
+              modulacion.sube === undefined
+                ? null
+                : { desde: llegado.peticion.progression.length, sube: modulacion.sube },
             )
           }
         />
