@@ -1123,7 +1123,24 @@ entonces («un "no" a secas va de su canción»), tres pasadas más el mismo dí
 examen hace al final— sigue fuera en 10 de 10. Lo pedido se conservó en 38 de 45
 con la pregunta de antes y en 6 de 45 sin ella.
 
-`pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>]`
+**La forma, el 22 de diciembre de 2026**
+([adr/0268](./adr/0268-la-forma-se-examina-y-ordenar-admite-partes-que-vuelven.md)):
+`pnpm examen:cancion --api --forma 5`, doce peticiones de forma sobre una canción
+de estrofa, estribillo y puente, cinco veces cada una contra `gpt-6-luna`. Mira lo
+que dice el cambio ya pasado por el dominio, no solo su tipo.
+
+| Qué                                                              | Antes             | Después  |
+| ---------------------------------------------------------------- | ----------------- | -------- |
+| Una forma con partes que vuelven (estrofa, estribillo, estrofa…) | 0 de 5            | 20 de 20 |
+| «Que el estribillo se toque dos veces seguidas»                  | 3 de 5 en la peor | 15 de 15 |
+| Los doce casos, en la última pasada                              | —                 | 59 de 60 |
+
+El «antes» de los nueve casos primeros fue 43 de 45. El que falla alguna vez es
+«Empieza por el puente y deja lo demás como está» (47 de 55 entre todas las
+pasadas): el modelo lo lee a veces como cómo empieza el puente. Nueve pasadas,
+403 llamadas y 0,083 $. Una sola canción y un solo modelo.
+
+`pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
 `validarRespuesta`—, sin sesión ni cupo. Cuenta:

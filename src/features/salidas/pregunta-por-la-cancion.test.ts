@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cancionParaLaIa,
   MAX_PARTS,
+  MAX_REPEATS,
   roleOf,
   type Arrangement,
   type Block,
@@ -16,6 +17,7 @@ import {
   ERRORES_DE_LA_CANCION,
   errorDeLaCancion,
   hacerCambio,
+  ordenaEstasPartes,
   hayCancion,
   leerLoAnterior,
   leerPregunta,
@@ -655,13 +657,32 @@ describe('los cambios a toda la canción', () => {
       ['un papel que no existe', { tipo: 'papel', parte: 'P2', papel: 'coda' }],
       ['el papel que ya tiene', { tipo: 'papel', parte: 'P2', papel: roleOf(CORO) }],
       ['el papel de una parte que no hay', { tipo: 'papel', parte: 'P9', papel: 'estribillo' }],
-      ['repetir una parte detrás de sí misma', { tipo: 'repetir', parte: 'P1', tras: 'P1' }],
-      ['repetir una parte delante de sí misma', { tipo: 'repetir', parte: 'P2', tras: 'P1' }],
       ['repetir una parte que no hay', { tipo: 'repetir', parte: 'P9', tras: 'P1' }],
       ['repetir detrás de una que no hay', { tipo: 'repetir', parte: 'P1', tras: 'P9' }],
       ['repetir sin decir detrás de cuál', { tipo: 'repetir', parte: 'P1' }],
     ])('%s se tira solo', (_, cambio) => {
       expect(con([cambio])).not.toHaveProperty('cambios');
+    });
+
+    it('repetir una parte pegada a sí misma es tocarla una vez más seguida: sus vueltas (adr/0268)', () => {
+      // Detrás de sí misma, o detrás de la que tiene delante.
+      expect(con([{ tipo: 'repetir', parte: 'P1', tras: 'P1' }]).cambios).toEqual([
+        { tipo: 'vueltas', parte: 'estrofa', veces: 2 },
+      ]);
+      expect(con([{ tipo: 'repetir', parte: 'P2', tras: 'P1' }]).cambios).toEqual([
+        { tipo: 'vueltas', parte: 'coro', veces: 2 },
+      ]);
+      // Sin sitio y con sus veces, las veces son las vueltas; las que ya tiene, nada.
+      expect(con([{ tipo: 'repetir', parte: 'P2', veces: 3, tras: null }]).cambios).toEqual([
+        { tipo: 'vueltas', parte: 'coro', veces: 3 },
+      ]);
+      expect(con([{ tipo: 'repetir', parte: 'P2', veces: 1 }])).not.toHaveProperty('cambios');
+      // Con las vueltas ya en el tope no cabe otra.
+      const alTope = validarRespuesta(
+        { ...BIEN, variantes: [], cambios: [{ tipo: 'repetir', parte: 'P2', tras: 'P2' }] },
+        { cancion: cancion([DUDOSA, { ...CORO, repeats: MAX_REPEATS }]), pregunta: 'x' },
+      );
+      expect(alTope).not.toHaveProperty('cambios');
     });
 
     it('con el lienzo lleno, repetir no pasa', () => {
@@ -702,6 +723,44 @@ describe('los cambios a toda la canción', () => {
       // Con una de las dos ya quitada, la canción se queda como está.
       const sinCoro = { parts: [DUDOSA] };
       expect(hacer(sinCoro, { tipo: 'repetir', parte: 'estrofa', tras: 'coro' })).toBe(sinCoro);
+    });
+
+    it('un orden que repite partes pasa, y cada vuelta de más se hace como una copia (adr/0268)', () => {
+      // «Estrofa, coro, estrofa, coro»: así lo escribe un modelo al que se le pide.
+      expect(con([{ tipo: 'ordenar', orden: ['P1', 'P2', 'P1', 'P2'] }]).cambios).toEqual([
+        { tipo: 'ordenar', orden: ['estrofa', 'coro', 'estrofa', 'coro'] },
+      ]);
+      // Dos veces seguidas son sus vueltas, no una copia; y más de las que caben, tampoco.
+      expect(con([{ tipo: 'ordenar', orden: ['P1', 'P2', 'P2'] }]).cambios).toBeUndefined();
+      const muchas = Array.from({ length: MAX_PARTS + 1 }, (_, i) => (i % 2 === 0 ? 'P1' : 'P2'));
+      expect(con([{ tipo: 'ordenar', orden: muchas }]).cambios).toBeUndefined();
+
+      const montaje = { parts: [DUDOSA, CORO] };
+      const hecho = hacer(montaje, {
+        tipo: 'ordenar',
+        orden: ['coro', 'estrofa', 'coro', 'estrofa'],
+      });
+      expect(hecho.parts.map((parte) => parte.name)).toEqual([
+        CORO.name,
+        DUDOSA.name,
+        CORO.name,
+        DUDOSA.name,
+      ]);
+      // Las dos primeras son las de siempre; las otras, copias con sus ids nuevos.
+      expect(hecho.parts.slice(0, 2)).toEqual([CORO, DUDOSA]);
+      expect(new Set(hecho.parts.map((parte) => parte.id)).size).toBe(4);
+      expect(hecho.parts[2]!.blocks.map((block) => block.degree)).toEqual(
+        CORO.blocks.map((block) => block.degree),
+      );
+      expect(ordenaEstasPartes(montaje, ['coro', 'estrofa', 'coro'])).toBe(true);
+      expect(ordenaEstasPartes(montaje, ['coro', 'coro'])).toBe(false);
+      expect(ordenaEstasPartes(montaje, ['coro', 'estrofa', 'otra'])).toBe(false);
+      expect(
+        ordenaEstasPartes(
+          montaje,
+          muchas.map((p) => (p === 'P1' ? 'estrofa' : 'coro')),
+        ),
+      ).toBe(false);
     });
 
     it('si las partes ya no son las que se ordenaron, la canción se queda como está', () => {

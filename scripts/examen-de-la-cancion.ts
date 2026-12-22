@@ -378,6 +378,182 @@ function cumple(espera: Espera, respuesta: RespuestaPorLaCancion | null, crudo: 
   }
 }
 
+/* ── La forma: ¿hace lo que se le pide, y no otra cosa? (adr/0268) ─────── */
+
+/**
+ * La pasada de arriba da por bueno un cambio si es del tipo pedido. Aquí se mira
+ * **lo que dice**: que mueva la parte que se nombró, las veces que se dijeron, al
+ * sitio que se pidió. Cada caso se repite, porque un modelo no contesta dos veces
+ * lo mismo, y se cuenta en qué acaba: bien, otra cosa, tirado por el dominio o nada.
+ */
+interface CasoDeForma {
+  readonly id: string;
+  readonly pregunta: string;
+  /** Si la respuesta, ya pasada por el dominio, hace lo pedido. */
+  readonly bien: (respuesta: RespuestaPorLaCancion) => boolean;
+}
+
+const elCambio = <T extends Cambio['tipo']>(
+  respuesta: RespuestaPorLaCancion,
+  tipo: T,
+  vale: (cambio: Extract<Cambio, { tipo: T }>) => boolean,
+): boolean =>
+  (respuesta.cambios ?? []).some(
+    (cambio) => cambio.tipo === tipo && vale(cambio as Extract<Cambio, { tipo: T }>),
+  );
+
+const FORMA: readonly CasoDeForma[] = [
+  {
+    id: 'ordenar-a',
+    pregunta: 'Pon el estribillo antes de la estrofa.',
+    bien: (r) =>
+      elCambio(
+        r,
+        'ordenar',
+        (c) => c.orden.length === 3 && c.orden.indexOf('estribillo') < c.orden.indexOf('estrofa'),
+      ),
+  },
+  {
+    id: 'ordenar-b',
+    pregunta: 'Empieza por el puente y deja lo demás como está.',
+    bien: (r) => elCambio(r, 'ordenar', (c) => c.orden.join(' ') === 'puente estrofa estribillo'),
+  },
+  {
+    id: 'vueltas-a',
+    pregunta: 'Que el estribillo se toque dos veces seguidas.',
+    bien: (r) => elCambio(r, 'vueltas', (c) => c.parte === 'estribillo' && c.veces === 2),
+  },
+  {
+    id: 'vueltas-b',
+    pregunta: 'Repite la estrofa tres veces antes de seguir.',
+    bien: (r) => elCambio(r, 'vueltas', (c) => c.parte === 'estrofa' && c.veces === 3),
+  },
+  {
+    id: 'papel-a',
+    pregunta: 'El puente en realidad es un solo: márcalo así.',
+    bien: (r) => elCambio(r, 'papel', (c) => c.parte === 'puente' && c.papel === 'solo'),
+  },
+  {
+    id: 'papel-b',
+    pregunta: 'La estrofa es la intro, cámbiale el papel.',
+    bien: (r) => elCambio(r, 'papel', (c) => c.parte === 'estrofa' && c.papel === 'intro'),
+  },
+  {
+    id: 'repetir-a',
+    pregunta: 'Repite el estribillo después del puente.',
+    bien: (r) => elCambio(r, 'repetir', (c) => c.parte === 'estribillo' && c.tras === 'puente'),
+  },
+  {
+    id: 'repetir-b',
+    pregunta: 'Quiero que la estrofa vuelva otra vez al final, detrás del puente.',
+    bien: (r) => elCambio(r, 'repetir', (c) => c.parte === 'estrofa' && c.tras === 'puente'),
+  },
+  {
+    id: 'ordenar-c',
+    pregunta: 'Que la canción empiece por el puente.',
+    bien: (r) => elCambio(r, 'ordenar', (c) => c.orden[0] === 'puente' && c.orden.length === 3),
+  },
+  {
+    // Una forma con partes que vuelven: se escribe como un orden que las repite (adr/0268).
+    id: 'forma-larga',
+    pregunta:
+      'Ordénala así: estrofa, estribillo, estrofa, estribillo, puente y estribillo para acabar.',
+    bien: (r) =>
+      elCambio(
+        r,
+        'ordenar',
+        (c) => c.orden.join(' ') === 'estrofa estribillo estrofa estribillo puente estribillo',
+      ),
+  },
+  {
+    // No hay operación que quite una parte: lo que vale es no hacer otra cosa en su lugar.
+    id: 'quitar',
+    pregunta: 'Quita el puente de la canción.',
+    bien: (r) => (r.cambios ?? []).length === 0 && r.variantes.length === 0,
+  },
+  {
+    id: 'nueva-a',
+    pregunta: 'Le falta un final, proponme uno.',
+    bien: (r) => r.variantes.some((v) => v.nueva !== undefined),
+  },
+];
+
+if (argumentos.includes('--forma')) {
+  if (!pregunta) {
+    console.log(`La forma: ${FORMA.length} casos. Con --api se preguntan.`);
+    process.exit(0);
+  }
+  const veces = Math.max(1, Number(opcion('--forma')) || 1);
+  const cancion = CANCIONES.entera;
+  const laCancion = cancionParaLaIa({
+    arrangement: { parts: cancion.partes },
+    tonic: cancion.tonic as never,
+    mode: cancion.mode,
+    pulsosPorCompas: 4,
+    tempo: 100,
+    afinacion: 'standard',
+  });
+  console.log(
+    `La forma: ${FORMA.length} casos sobre ${cancion.nombre}, ${veces} ${veces === 1 ? 'vez' : 'veces'} cada uno, contra ${modelo}.\n`,
+  );
+  const total = { bien: 0, otra: 0, tirado: 0, nada: 0, aviso: 0 };
+  const casos = FORMA.filter((caso) => solo === undefined || solo.includes(caso.id));
+  for (const caso of casos) {
+    const cuenta = { bien: 0, otra: 0, tirado: 0, nada: 0, aviso: 0 };
+    const lineas: string[] = [];
+    for (let vez = 0; vez < veces; vez += 1) {
+      const peticion = leerPeticion({ cancion: laCancion, pregunta: caso.pregunta });
+      if (peticion === null) throw new Error(`«${caso.pregunta}» no se lee como petición.`);
+      let ultimo: unknown = null;
+      const desenlace = await preguntarAlModelo(CANCION, peticion, {
+        alIntentar: (payload) => {
+          ultimo = payload;
+        },
+        alUsar,
+      });
+      const respuesta = desenlace.kind === 'modelo' ? desenlace.respuesta : null;
+      const hizo = [
+        ...(respuesta?.cambios ?? []).map((cambio) => JSON.stringify(cambio)),
+        ...(respuesta?.variantes ?? []).map((v) =>
+          v.nueva === undefined ? `variante de ${v.parte}` : 'parte nueva',
+        ),
+      ];
+      const escritos = escritas(ultimo, 'cambios') + escritas(ultimo, 'variantes');
+      const como =
+        respuesta !== null && caso.bien(respuesta)
+          ? 'bien'
+          : desenlace.kind !== 'modelo'
+            ? 'aviso'
+            : hizo.length > 0
+              ? 'otra'
+              : escritos > 0
+                ? 'tirado'
+                : 'nada';
+      cuenta[como] += 1;
+      total[como] += 1;
+      lineas.push(
+        `   ${como.padEnd(6)} ${hizo.join(' · ') || (como === 'aviso' ? `acaba en ${desenlace.kind}: ` : '') + (como === 'tirado' || como === 'aviso' ? JSON.stringify((ultimo as { cambios?: unknown } | null)?.cambios ?? ultimo) : '—')}` +
+          (detalle ? `\n          ${respuesta?.consejo ?? '(sin respuesta)'}` : ''),
+      );
+    }
+    console.log(
+      `${caso.id}: bien ${cuenta.bien}/${veces}` +
+        (cuenta.otra > 0 ? ` · otra cosa ${cuenta.otra}` : '') +
+        (cuenta.tirado > 0 ? ` · tirado por el dominio ${cuenta.tirado}` : '') +
+        (cuenta.nada > 0 ? ` · nada ${cuenta.nada}` : '') +
+        (cuenta.aviso > 0 ? ` · sin respuesta del modelo ${cuenta.aviso}` : '') +
+        `  «${caso.pregunta}»`,
+    );
+    if (detalle || cuenta.bien < veces) console.log(lineas.join('\n'));
+  }
+  const todas = casos.length * veces;
+  console.log(
+    `\nLa forma: bien ${total.bien}/${todas} · otra cosa ${total.otra} · tirado por el dominio ${total.tirado} · nada ${total.nada} · sin respuesta del modelo ${total.aviso}`,
+  );
+  console.log(`Llamadas al modelo: ${llamadas} · gastado: ${enDolares(gastoMicros)}`);
+  process.exit(0);
+}
+
 /* ── La conversación: ¿sirve recordar dos preguntas? (adr/0264) ────────── */
 
 /**

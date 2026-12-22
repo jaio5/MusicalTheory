@@ -127,6 +127,38 @@ describe('la forma', () => {
     expect(estado().arrangement.parts.map((parte) => parte.id)).toEqual(['estrofa', 'coro']);
   });
 
+  it('un orden que repite partes dice que las copia, lo hace y se deshace (adr/0268)', async () => {
+    render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'ordenar', orden: ['estrofa', 'coro', 'estrofa', 'coro'] },
+          { tipo: 'ordenar', orden: ['estrofa', 'coro', 'estrofa'] },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Poner las partes en este orden: Estrofa, Coro, Estrofa, Coro. Las que vuelven se copian como partes nuevas.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Poner las partes en este orden: Estrofa, Coro, Estrofa. La que vuelve se copia como una parte más.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Hacerlo' })[0]!);
+    expect(estado().arrangement.parts.map((parte) => parte.name)).toEqual([
+      'Estrofa',
+      'Coro',
+      'Estrofa',
+      'Coro',
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(estado().arrangement.parts.map((parte) => parte.id)).toEqual(['estrofa', 'coro']);
+  });
+
   it('las vueltas se dicen en veces, y una sola con sus palabras', async () => {
     useArrangementStore.setState({
       arrangement: { parts: [ESTROFA, { ...CORO, repeats: 2 }] },
