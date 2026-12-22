@@ -938,9 +938,14 @@ export function piezasDelProfesor(request: TeacherRequest): PiezaDelProfesor[] {
     titulo: entrada.title,
     texto: theoryReference(entrada, key),
   }));
+  const suya =
+    request.cancion === undefined ? null : piezaDeLaCancion(request.cancion, key, request.question);
   // Sin nada del glosario, las progresiones del catálogo: «¿qué progresión pop
   // puedo tocar?» no casa con ninguna entrada y tiene respuesta en el catálogo.
-  if (glosario.length === 0) {
+  // **Con tu canción en el menú, no**: las progresiones y la tabla están para que
+  // siempre haya algo que elegir, y el modelo las elegía de relleno detrás de la
+  // pieza de la canción (adr/0271).
+  if (glosario.length === 0 && suya === null) {
     piezas.push(progresionesDe(key));
   }
   // Una nota por la que se pregunta va antes que un acorde: «¿qué grado es C#?»
@@ -975,13 +980,12 @@ export function piezasDelProfesor(request: TeacherRequest): PiezaDelProfesor[] {
     piezas.unshift(laEscalaAqui(key));
   }
   // Tu canción, si la pregunta va de ella (adr/0271): la primera, que es lo más
-  // concreto de todo lo que se puede contestar.
-  const suya =
-    request.cancion === undefined ? null : piezaDeLaCancion(request.cancion, key, request.question);
+  // concreto de todo lo que se puede contestar, y sin la tabla detrás.
   if (suya !== null) {
     piezas.unshift(suya);
+  } else {
+    piezas.push({ titulo: 'Los acordes de la tonalidad', texto: keyChordTable(key) });
   }
-  piezas.push({ titulo: 'Los acordes de la tonalidad', texto: keyChordTable(key) });
   // Cuatro como mucho, que es lo que cabe en el presupuesto de tokens: la tabla,
   // que es la más general, es la que se queda fuera.
   return piezas.slice(0, MAX_PIEZAS_DEL_MENU);
@@ -1310,12 +1314,19 @@ export function validarSeleccion(payload: unknown, request: TeacherRequest): Tea
           Number.isInteger(numero) && menu[(numero as number) - 1] !== undefined,
       ),
     ),
-  ].slice(0, MAX_PIEZAS_ELEGIDAS);
+  ];
   if (elegidas.length === 0) {
     return null;
   }
+  // Si la pregunta va de tu canción, su pieza se lee siempre y la primera, la
+  // elija o no: un modelo contestó «¿qué cadencia hay al final de mi
+  // estribillo?» solo con la definición de cadencia (adr/0271).
+  const leidas = (vaDeSuCancion(request) ? [...new Set([1, ...elegidas])] : elegidas).slice(
+    0,
+    MAX_PIEZAS_ELEGIDAS,
+  );
   const result: { answer: string; example?: TeacherAnswer['example']; fuente?: 'glosario' } = {
-    answer: elegidas.map((numero) => menu[numero - 1]!.texto).join(' '),
+    answer: leidas.map((numero) => menu[numero - 1]!.texto).join(' '),
   };
   const ejemplo = payload['ejemplo'];
   if (isRecord(ejemplo) && Array.isArray(ejemplo['degrees'])) {

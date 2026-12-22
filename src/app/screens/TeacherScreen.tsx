@@ -107,7 +107,8 @@ export function TeacherScreen() {
         {can(plan.id, 'salidas') && (
           <>, y de ahí salen también las ideas de componer: {gastoDeLasIdeas(account.aiModel)}</>
         )}
-        . A la IA solo viajan símbolos: la tonalidad, la escala y lo que escribas. Nada de audio.
+        . A la IA solo viajan símbolos: la tonalidad, la escala, los acordes de tu canción en grados
+        y lo que escribas. Nada de audio.
       </p>
     </>
   ) : undefined;
