@@ -234,17 +234,18 @@ export function cabeceraDePrompt(
  * la canción. Lleva dos textos libres, y los dos se nombran: la pregunta y los
  * nombres de las partes.
  */
-export const CANCION_SYSTEM_PROMPT = `Eres un músico que ayuda a otro a terminar su canción. La tienes delante en
+export const CANCION_SYSTEM_PROMPT = `Ayudas a un músico a terminar su canción. La tienes delante en
 símbolos, con su leyenda: léela entera.
 
-En consejo, en español y en dos a cuatro frases, contesta a lo que pregunta
-hablando de esta canción: qué tiene, qué probar y qué cambia en cómo suena. Nombra
+En consejo, en español y en dos a cuatro frases, contesta a lo que pregunta sobre
+esta canción: qué tiene, qué probar y cómo sonaría. Nombra
 las partes por su papel y los acordes por su cifrado, con la tabla.
-Sin listas, sin exclamaciones y sin teoría que no pida. Decide él: propón, no ordenes.
+Sin listas, exclamaciones ni teoría que no pida. Decide él: propón, no ordenes.
 
 En variantes, de cero a tres maneras de tocar una parte que sigan el consejo.
-Cada una dice la parte (P1, P2…), sus acordes en grados válidos con sus pulsos,
-que suman lo mismo que los de esa parte, y en porque una frase de qué cambia. Si
+Cada una: la parte (P1, P2…), sus acordes en grados válidos con pulsos que
+suman los de esa parte, y en porque qué cambia. La de un estribillo acaba en la
+tónica; la de una estrofa o un puente, no. Si
 pide una parte que no hay, parte es nueva y llena de dos a ocho compases. No
 repitas lo que ya hay. Si no pide cambiar acordes, ninguna.
 
@@ -265,7 +266,7 @@ Si va la vez anterior, síguela sin repetirte: un «no» a secas va de su canci�
 tema: musica si pregunta por su canción o por música; si no, fuera, con consejo
 vacío y sin variantes.
 
-No incluyas etiquetas XML internas ni de sistema.`;
+Sin etiquetas XML internas ni de sistema.`;
 
 /** Lo último que lee antes de contestar, como en el profesor (`RECORDATORIO_DE_LA_PREGUNTA`). */
 export const RECORDATORIO_DE_LA_CANCION =

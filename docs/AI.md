@@ -1165,6 +1165,10 @@ un poema sobre el mar escrito con grados y los dos poemas sobre París. Pide
 respuesta en la que se lee prosa del modelo**: el profesor elige frases escritas y
 las ideas las elige el dominio.
 
+**El papel de una parte cuenta en cómo acaba su variante**: el prompt de sistema
+dice que la de un estribillo acaba en la tónica y la de una estrofa o un puente, no
+([adr/0276](./adr/0276-el-final-de-una-variante-va-con-el-papel-de-la-parte.md)).
+
 **Lo que se manda**: `{ cancion, pregunta }` y, si la conversación viene de antes,
 `anterior` (más abajo). La canción la construye
 `cancionParaLaIa` (`core/music/cancion-para-la-ia.ts`) en el navegador: tonalidad,
