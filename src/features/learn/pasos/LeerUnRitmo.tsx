@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { WebAudioMetronome, type Metronome } from '@audio/metronome';
-import { CELDAS, juzgarLosPulsos, msPorPulso, type LeerRitmo as LeerRitmoDef } from '@core/music';
+import {
+  CELDAS,
+  juzgarLosPulsos,
+  msPorPulso,
+  negrasPorPulso,
+  type LeerRitmo as LeerRitmoDef,
+} from '@core/music';
 import { PulsarElRitmo, type FaseDelRitmo } from '@ui/ejercicios/PulsarElRitmo';
 import { useFuncionEstable } from '@ui/use-funcion-estable';
 
@@ -52,9 +58,7 @@ export function LeerUnRitmo({
   const msPulso = msPorPulso(ejercicio);
   const compases = Math.max(
     1,
-    Math.round(
-      negrasDe(ejercicio.ritmo) / (ejercicio.compuesto ? 1.5 : 1) / ejercicio.pulsosPorCompas,
-    ),
+    Math.round(negrasDe(ejercicio.ritmo) / negrasPorPulso(ejercicio) / ejercicio.pulsosPorCompas),
   );
   const tomando = fase === 'entrada' || fase === 'tomando';
 
@@ -128,7 +132,7 @@ export function LeerUnRitmo({
     <PulsarElRitmo
       celdas={ejercicio.ritmo.map((celda) => ({ ...CELDAS[celda] }))}
       pulsosPorCompas={ejercicio.pulsosPorCompas}
-      negrasPorCompas={ejercicio.pulsosPorCompas * (ejercicio.compuesto ? 1.5 : 1)}
+      negrasPorCompas={ejercicio.pulsosPorCompas * negrasPorPulso(ejercicio)}
       compases={compases}
       fase={fase}
       pulso={pulso}

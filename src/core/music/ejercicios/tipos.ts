@@ -197,8 +197,16 @@ export interface LeerRitmo {
   readonly compuesto: boolean;
   /** Pulsos por compás: el de entrada tiene los mismos. */
   readonly pulsosPorCompas: number;
-  /** Pulsos por minuto: negras, o negras con puntillo si es compuesto. */
+  /**
+   * Pulsos por minuto: negras, negras con puntillo si es compuesto, o corcheas
+   * si es de amalgama.
+   */
   readonly bpm: number;
+  /**
+   * Compás de amalgama (adr/0263): las corcheas de cada grupo, `[3, 2]` en un 5/8.
+   * El pulso es la corchea, que es lo único igual de un grupo a otro.
+   */
+  readonly amalgama?: readonly number[];
   readonly porque: string;
 }
 

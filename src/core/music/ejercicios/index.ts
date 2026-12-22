@@ -51,6 +51,7 @@ export {
   marcaDeLaLectura,
   melodiaEscrita,
   msPorPulso,
+  negrasPorPulso,
   practicosDeLaUnidad,
   pulsosBien,
   toleranciaDelPulso,
