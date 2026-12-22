@@ -778,9 +778,18 @@ const PREGUNTAS: readonly Pregunta[] = [
         [dice('Estrofa: C \\(I\\)'), dice('Estribillo: F')],
         [],
       ],
-      ['¿Cómo acaba mi estribillo?', [dice('Acaba en C \\(I\\)')], []],
+      ['¿Cómo acaba mi estribillo?', [dice('G \\(V\\) → C \\(I\\), una cadencia auténtica')], []],
       ['¿Por qué mi estrofa queda en el aire?', [dice('Tu estrofa lleva'), dice('Acaba en F')], []],
-      ['¿Qué cadencia hay al final del puente?', [dice('Acaba en G \\(V\\)')], []],
+      [
+        '¿Qué cadencia hay al final del puente?',
+        [dice('F \\(IV\\) → G \\(V\\), una semicadencia')],
+        [],
+      ],
+      [
+        '¿Qué acordes comparten mi estrofa y mi estribillo?',
+        [dice('Tu estrofa lleva'), dice('Comparten C, G y F')],
+        [],
+      ],
       ['q acordes tiene el estribillo q llevo', [dice('Tu estribillo lleva F')], []],
       // No va de la canción: la pieza ni está en el menú.
       ['¿Qué es una cadencia perfecta?', [paso('G', 'C')], [dice('Tu canción|Tu estr')]],

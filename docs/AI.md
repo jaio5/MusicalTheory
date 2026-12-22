@@ -727,7 +727,11 @@ profesor **no escribe la respuesta**. La ruta usa siempre el modo verificado
   especie y lo que suben, sin nombres— y `piezaDeLaCancion`
   (`core/music/cancion-para-el-profesor.ts`) escribe la primera pieza del menú: una
   parte con sus acordes y en qué acaba, o la canción con cada parte en una línea,
-  en 280 letras como mucho.
+  en 280 letras como mucho. Si los dos últimos acordes de la parte hacen
+  una cadencia —auténtica, plagal, rota o semicadencia, con las tablas del glosario
+  (`cadenciaDe`)— la dice, y si la pregunta nombra dos partes cuenta las dos y qué
+  acordes comparten
+  ([adr/0272](./adr/0272-el-profesor-dice-la-cadencia-y-lo-que-comparten-dos-partes.md)).
 - **El modelo solo elige números.** `seleccionSchema` ata la salida: el tema, las
   piezas como enumerado de las que hay y un ejemplo en grados como enumerado de los
   válidos. `validarSeleccion` compone la respuesta con las piezas elegidas, así que

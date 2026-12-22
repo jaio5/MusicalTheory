@@ -977,7 +977,8 @@ describe('el profesor lee tu canción (adr/0271)', () => {
     const menu = piezasDelProfesor(pide('¿Cómo acaba mi estribillo?'));
     expect(menu[0]).toEqual({
       titulo: 'Tu estribillo',
-      texto: 'Tu estribillo lleva F (IV), C (I). Acaba en C (I), que hace de tónica: reposo.',
+      texto:
+        'Tu estribillo lleva F (IV), C (I). Acaba con F (IV) → C (I), una cadencia plagal: un cierre suave, sin tensión.',
     });
     expect(menu.length).toBeLessThanOrEqual(4);
 
