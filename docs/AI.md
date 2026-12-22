@@ -732,6 +732,9 @@ profesor **no escribe la respuesta**. La ruta usa siempre el modo verificado
   (`cadenciaDe`)— la dice, y si la pregunta nombra dos partes cuenta las dos y qué
   acordes comparten
   ([adr/0272](./adr/0272-el-profesor-dice-la-cadencia-y-lo-que-comparten-dos-partes.md)).
+  Esa pieza se lee siempre y la primera, la elija el modelo o no, y con ella en el
+  menú no entran ni las progresiones del catálogo ni la tabla de acordes
+  ([adr/0273](./adr/0273-la-pieza-de-tu-cancion-se-lee-siempre-y-sin-relleno.md)).
 - **El modelo solo elige números.** `seleccionSchema` ata la salida: el tema, las
   piezas como enumerado de las que hay y un ejemplo en grados como enumerado de los
   válidos. `validarSeleccion` compone la respuesta con las piezas elegidas, así que

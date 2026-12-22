@@ -995,9 +995,34 @@ describe('el profesor lee tu canción (adr/0271)', () => {
       'Tu canción, en C mayor. Estrofa: C (I), G (V). Estribillo: F (IV), C (I).',
     );
     expect(validarSeleccion({ tema: 'fuera', piezas: [] }, peticion)).toBeNull();
+    // Sin relleno detrás: ni las progresiones del catálogo ni la tabla.
+    expect(piezasDelProfesor(peticion).map((pieza) => pieza.titulo)).toEqual(['Tu canción']);
     // Sin canción, la misma pregunta sí puede quedar fuera.
     expect(
       validarSeleccion({ tema: 'fuera', piezas: [] }, { ...IN_C, question: '¿Y mi coche?' }),
     ).toEqual({ answer: FUERA_DE_TEMA });
+  });
+  it('su pieza se lee siempre y la primera, la elija el modelo o no', () => {
+    // Medido contra la API el 22 de diciembre de 2026: a «¿qué cadencia hay al
+    // final de mi estribillo?» el modelo eligió solo la definición de cadencia.
+    const peticion = pide('¿Qué cadencia hay al final de mi estribillo?');
+    const menu = piezasDelProfesor(peticion);
+    expect(menu.map((pieza) => pieza.titulo)).toEqual([
+      'Tu estribillo',
+      'Cadencia',
+      'Estrofa, estribillo y puente',
+    ]);
+
+    const soloLaDefinicion = validarSeleccion({ tema: 'musica', piezas: [2] }, peticion)!.answer;
+    expect(soloLaDefinicion).toBe(`${menu[0]!.texto} ${menu[1]!.texto}`);
+    // Elegida la segunda, no se repite ni cambia de sitio.
+    expect(validarSeleccion({ tema: 'musica', piezas: [2, 1] }, peticion)!.answer).toBe(
+      soloLaDefinicion,
+    );
+    // Y una pregunta que no va de la canción se lee como la eligió el modelo.
+    const otra = pide('¿Qué es una cadencia?');
+    expect(validarSeleccion({ tema: 'musica', piezas: [2] }, otra)!.answer).toBe(
+      piezasDelProfesor(otra)[1]!.texto,
+    );
   });
 });
