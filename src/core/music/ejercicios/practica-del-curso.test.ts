@@ -24,6 +24,7 @@ import {
   pasosDeLaPractica,
   ritmoDelNivel,
   ritmoConCambios,
+  ritmoConEquivalencia,
   ritmoEnAmalgama,
   BPM_DE_LA_CORCHEA_EN_AMALGAMA,
   type NivelPractico,
@@ -31,6 +32,7 @@ import {
 import {
   dictadoEscrito,
   golpesEsperados,
+  msPorPulso,
   melodiaEscrita,
   negrasPorPulso,
   toleranciaDelPulso,
@@ -233,6 +235,70 @@ describe('leer un ritmo', () => {
         ),
       ).toBe(true);
     }
+  });
+
+  it('la equivalencia se lee en el Profesional: simple y compuesto alternados con el pulso igual (adr/0267)', () => {
+    for (const curso of ['elemental-1', 'elemental-2', 'elemental-3', 'elemental-4']) {
+      expect(ritmoConEquivalencia(NIVELES_PRACTICOS[curso]!, 3, 'x')).toBeNull();
+    }
+    for (const curso of ['profesional-1', 'profesional-2']) {
+      const nivel = NIVELES_PRACTICOS[curso]!;
+      const vistos = new Set<string>();
+      for (const sal of SALES) {
+        const ejercicio = ritmoConEquivalencia(nivel, 3, sal)!;
+        const equivalencia = ejercicio.equivalencia!;
+        const pulsos = ejercicio.pulsosPorCompas;
+        vistos.add(`${pulsos}-${equivalencia[0]}`);
+        expect(equivalencia).toEqual([equivalencia[0], !equivalencia[0], equivalencia[0]]);
+        expect(ejercicio.compuesto).toBe(equivalencia[0]);
+        // Cada compás se llena con sus pulsos: negra y media por pulso en el compuesto.
+        const resto = [...ejercicio.ritmo];
+        for (const compuesto of equivalencia) {
+          const mide = pulsos * (compuesto ? 1.5 : 1);
+          let negras = 0;
+          while (negras < mide - 1e-9) {
+            negras += CELDAS[resto.shift()!].golpes.reduce((suma, golpe) => suma + golpe.negras, 0);
+          }
+          expect(negras).toBeCloseTo(mide);
+        }
+        expect(resto).toEqual([]);
+        expect(ejercicio.enunciado).toContain(`${pulsos}/4`);
+        expect(ejercicio.enunciado).toContain(`${pulsos * 3}/8`);
+        expect(ejercicio.bpm).toBeLessThanOrEqual(nivel.ritmo.bpmCompuesto);
+        // Todos los golpes caen dentro de los pulsos que hay, y en orden.
+        const esperados = golpesEsperados(ejercicio);
+        expect([...esperados].sort((a, b) => a - b)).toEqual(esperados);
+        expect(esperados.at(-1)!).toBeLessThan(3 * pulsos * msPorPulso(ejercicio));
+      }
+      // Dos y tres pulsos, empezando por el simple o por el compuesto.
+      expect(vistos.size).toBe(4);
+      expect(ritmoConEquivalencia(nivel, 1, 'x')!.equivalencia).toHaveLength(2);
+    }
+    // Solo la de en medio de Practica.
+    const lecturas = (momento: (typeof MOMENTOS)[number]) =>
+      pasosDeLaPractica(
+        findUnit('p1-leer-ritmo')!.unit as PracticaUnit,
+        NIVELES_PRACTICOS['profesional-1']!,
+        momento,
+      ).map((paso) => (paso.ejercicio as Extract<Ejercicio, { tipo: 'leer-ritmo' }>).equivalencia);
+    expect(lecturas('practica').map((una) => una !== undefined)).toEqual([false, true, false]);
+    expect(lecturas('aprende').every((una) => una === undefined)).toBe(true);
+    expect(lecturas('usalo').every((una) => una === undefined)).toBe(true);
+  });
+
+  it('con equivalencia el pulso dura lo mismo y la negra no', () => {
+    // 2/4 y 6/8 a 60: dos negras, y luego tres corcheas y una negra con puntillo.
+    const esperados = golpesEsperados({
+      tipo: 'leer-ritmo',
+      enunciado: '',
+      ritmo: ['negra', 'negra', 'tresCorcheas', 'negraConPuntillo'],
+      compuesto: false,
+      pulsosPorCompas: 2,
+      bpm: 60,
+      equivalencia: [false, true],
+      porque: '',
+    });
+    expect(esperados).toEqual([0, 1000, 2000, 2333, 2667, 3000]);
   });
 
   it('las semicorcheas se leen desde 3.º, y nunca más deprisa de lo que da un dedo', () => {

@@ -255,6 +255,46 @@ describe('leer un ritmo que cambia de compás (adr/0266)', () => {
   });
 });
 
+describe('leer un ritmo que cambia con equivalencia (adr/0267)', () => {
+  it('los pulsos no cambian, y el dibujo escribe 2/4 y 6/8 con lo que mide cada uno', async () => {
+    const metronomo = new MetronomoFalso();
+    const { container } = render(
+      <LeerUnRitmo
+        ejercicio={{
+          ...RITMO,
+          ritmo: ['negra', 'negra', 'tresCorcheas', 'negraConPuntillo'],
+          pulsosPorCompas: 2,
+          equivalencia: [false, true],
+        }}
+        corregido={false}
+        onResponder={vi.fn()}
+        {...comun}
+        crearMetronomo={() => metronomo}
+        ahora={() => 0}
+      />,
+    );
+    expect(screen.getByRole('img')).toHaveAccessibleName(
+      'Ritmo en 2/4, 6/8: negra, negra, tres corcheas, negra con puntillo',
+    );
+    expect(
+      [...container.querySelectorAll('[data-cifra-de-compas]')].map((cifra) => cifra.textContent),
+    ).toEqual(['24', '68']);
+    expect(container.querySelectorAll('[data-barra-de-compas]')).toHaveLength(1);
+    expect(container.querySelector('[data-hueco]')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    // Un metrónomo de dos, sin lista de compases: el pulso es el mismo.
+    expect(metronomo.opciones).toMatchObject({ beatsPerBar: 2 });
+    expect(metronomo.opciones).not.toHaveProperty('compases');
+    // Entrada y dos compases de dos pulsos: seis, y el séptimo cierra.
+    for (const beat of [0, 1, 0, 1, 0, 1]) metronomo.pulso(beat, 0);
+    expect(container.querySelectorAll('[data-pulso]')).toHaveLength(2);
+    expect(metronomo.parado).toBe(0);
+    metronomo.pulso(0);
+    expect(metronomo.parado).toBe(1);
+  });
+});
+
 function sostener(midi: number, desde: number) {
   const { actions } = useSessionStore.getState();
   act(() => {

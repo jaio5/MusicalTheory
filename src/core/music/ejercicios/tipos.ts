@@ -213,6 +213,13 @@ export interface LeerRitmo {
    * es el que mide la entrada.
    */
   readonly cambios?: readonly number[];
+  /**
+   * Cambio de compás con equivalencia (adr/0267): si cada compás es compuesto.
+   * `[false, true, false]` va de 2/4 a 6/8 y vuelve con «negra = negra con
+   * puntillo»: el pulso no se mueve y cambia en cuántas partes se divide. Todos
+   * tienen `pulsosPorCompas` pulsos, y `compuesto` dice cómo es el primero.
+   */
+  readonly equivalencia?: readonly boolean[];
   readonly porque: string;
 }
 

@@ -42,6 +42,7 @@ export function PulsarElRitmo({
   pulsosPorCompas,
   negrasPorCompas,
   cambios,
+  compuestos,
   compases,
   fase,
   pulso,
@@ -58,6 +59,8 @@ export function PulsarElRitmo({
   readonly negrasPorCompas: number;
   /** Si cambia de compás, las negras de cada uno: el dibujo pone la cifra donde cambia. */
   readonly cambios?: readonly number[] | undefined;
+  /** De esos compases, cuáles son compuestos: su cifra va sobre 8. */
+  readonly compuestos?: readonly boolean[] | undefined;
   readonly compases: number;
   readonly fase: FaseDelRitmo;
   /** El pulso que suena ahora dentro del compás, de 0 en adelante, o nulo. */
@@ -78,6 +81,7 @@ export function PulsarElRitmo({
           celdas={celdas}
           pulsos={negrasPorCompas}
           cambios={cambios}
+          compuestos={compuestos}
           compases={compases}
           className="w-full"
         />

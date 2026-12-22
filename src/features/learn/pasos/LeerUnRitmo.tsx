@@ -56,8 +56,13 @@ export function LeerUnRitmo({
     pulsadas: [],
   });
   const msPulso = msPorPulso(ejercicio);
+  // Con equivalencia (adr/0267) los pulsos son los mismos y lo escrito no: un
+  // compás compuesto mide negra y media por pulso.
+  const escritos =
+    ejercicio.cambios ??
+    ejercicio.equivalencia?.map((compuesto) => ejercicio.pulsosPorCompas * (compuesto ? 1.5 : 1));
   const compases =
-    ejercicio.cambios?.length ??
+    escritos?.length ??
     Math.max(
       1,
       Math.round(negrasDe(ejercicio.ritmo) / negrasPorPulso(ejercicio) / ejercicio.pulsosPorCompas),
@@ -148,7 +153,8 @@ export function LeerUnRitmo({
     <PulsarElRitmo
       celdas={ejercicio.ritmo.map((celda) => ({ ...CELDAS[celda] }))}
       pulsosPorCompas={luces}
-      cambios={ejercicio.cambios}
+      cambios={escritos}
+      compuestos={ejercicio.equivalencia}
       negrasPorCompas={ejercicio.pulsosPorCompas * negrasPorPulso(ejercicio)}
       compases={compases}
       fase={fase}
