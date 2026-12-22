@@ -23,6 +23,7 @@ import {
   NIVELES_PRACTICOS,
   pasosDeLaPractica,
   ritmoDelNivel,
+  ritmoConCambios,
   ritmoEnAmalgama,
   BPM_DE_LA_CORCHEA_EN_AMALGAMA,
   type NivelPractico,
@@ -175,6 +176,63 @@ describe('leer un ritmo', () => {
       { negras: 0.75, suena: true },
       { negras: 0.75, suena: true },
     ]);
+  });
+
+  it('los cambios de compás se leen desde 4.º, alternando dos compases con la negra igual (adr/0266)', () => {
+    for (const curso of ['elemental-1', 'elemental-2', 'elemental-3']) {
+      expect(ritmoConCambios(NIVELES_PRACTICOS[curso]!, 3, 'x')).toBeNull();
+    }
+    for (const curso of ['elemental-4', 'profesional-1', 'profesional-2']) {
+      const nivel = NIVELES_PRACTICOS[curso]!;
+      const pares = new Set<string>();
+      for (const sal of SALES) {
+        const ejercicio = ritmoConCambios(nivel, 3, sal)!;
+        const cambios = ejercicio.cambios!;
+        pares.add(cambios.slice(0, 2).join('-'));
+        expect(cambios).toHaveLength(3);
+        expect(cambios[0]).not.toBe(cambios[1]);
+        expect(cambios[2]).toBe(cambios[0]);
+        expect(ejercicio.pulsosPorCompas).toBe(cambios[0]);
+        // Cada compás se llena entero: ninguna figura cruza la barra.
+        const resto = [...ejercicio.ritmo];
+        for (const medida of cambios) {
+          let negras = 0;
+          while (negras < medida - 1e-9) {
+            negras += CELDAS[resto.shift()!].golpes.reduce((suma, golpe) => suma + golpe.negras, 0);
+          }
+          expect(negras).toBeCloseTo(medida);
+        }
+        expect(resto).toEqual([]);
+        expect(ejercicio.enunciado).toContain(`${cambios[0]}/4, ${cambios[1]}/4 y ${cambios[2]}/4`);
+        expect(ejercicio.bpm).toBeLessThanOrEqual(nivel.ritmo.bpm);
+        if (golpesDe(ejercicio.ritmo).some((golpe) => golpe.negras === 0.25)) {
+          expect(ejercicio.bpm).toBeLessThanOrEqual(BPM_CON_SEMICORCHEAS);
+        }
+      }
+      expect(pares.size).toBe(4);
+      // Con un compás solo no habría cambio: se leen dos.
+      expect(ritmoConCambios(nivel, 1, 'x')!.cambios).toHaveLength(2);
+    }
+  });
+
+  it('la primera lectura de Practica y de Úsalo cambia de compás donde el curso lo lee', () => {
+    const lecturas = (unidad: string, curso: string, momento: (typeof MOMENTOS)[number]) =>
+      pasosDeLaPractica(
+        findUnit(unidad)!.unit as PracticaUnit,
+        NIVELES_PRACTICOS[curso]!,
+        momento,
+      ).map((paso) => paso.ejercicio as Extract<Ejercicio, { tipo: 'leer-ritmo' }>);
+    for (const momento of MOMENTOS) {
+      const deCuarto = lecturas('e4-leer-ritmo', 'elemental-4', momento);
+      expect(deCuarto.map((lectura) => lectura.cambios !== undefined)).toEqual(
+        deCuarto.map((_, indice) => momento !== 'aprende' && indice === 0),
+      );
+      expect(
+        lecturas('e3-leer-ritmo', 'elemental-3', momento).every(
+          (lectura) => lectura.cambios === undefined,
+        ),
+      ).toBe(true);
+    }
   });
 
   it('las semicorcheas se leen desde 3.º, y nunca más deprisa de lo que da un dedo', () => {

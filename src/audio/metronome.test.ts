@@ -96,6 +96,23 @@ describe('llevar el pulso', () => {
     metronomo.stop();
   });
 
+  it('con compases que no miden lo mismo, cada uno acentúa su primero y el último se repite', async () => {
+    const pulsos: number[] = [];
+    const metronomo = new WebAudioMetronome();
+    await metronomo.start({
+      bpm: 240,
+      beatsPerBar: 4,
+      compases: [2, 3, 0],
+      onBeat: (b) => pulsos.push(b),
+    });
+
+    await pasan(2500);
+
+    // Dos, tres, y el de cero se queda en uno, que es el que sigue sonando.
+    expect(pulsos.slice(0, 8)).toEqual([0, 1, 0, 1, 2, 0, 0, 0]);
+    metronomo.stop();
+  });
+
   it('el compas de un solo pulso es el minimo', async () => {
     const pulsos: number[] = [];
     const metronomo = new WebAudioMetronome();

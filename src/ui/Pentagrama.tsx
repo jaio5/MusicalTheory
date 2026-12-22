@@ -443,6 +443,8 @@ const ALTO_FIGURA = Y_LINEA + 20;
 const ANCHO_NEGRA = 34;
 const ANCHO_MINIMO = 22;
 const MARGEN_RITMO = 10;
+/** Lo que ocupa una cifra de compás escrita delante de un compás. */
+const ANCHO_DE_LA_CIFRA = 16;
 /** Lo que avanza cada golpe dentro de una ficha, dure lo que dure (el puntillo cabe). */
 const ANCHO_EN_FICHA = (golpe: Golpe) => (figuraDe(golpe.negras).punto ? 26 : 20);
 
@@ -694,25 +696,39 @@ function colocarRitmo(
   celdas: readonly CeldaDeRitmo[],
   pulsos: number | undefined,
   compases: number,
+  cambios?: readonly number[],
 ) {
   let x = MARGEN_RITMO;
   let negras = 0;
   const barrasDeCompas: number[] = [];
+  // Con cambios de compás (adr/0266): dónde empieza cada uno, en negras, y la
+  // cifra que se escribe delante del primero y de cada uno que mide distinto.
+  const empiezan = (cambios ?? []).map((_, indice) =>
+    cambios!.slice(0, indice).reduce((suma, medida) => suma + medida, 0),
+  );
+  const cifras: { x: number; negras: number }[] = [];
   const dibujadas: { celda: CeldaDeRitmo; desde: number; hasta: number; indice: number }[] = [];
   celdas.forEach((celda, indice) => {
+    const cual = empiezan.findIndex((empieza) => Math.abs(empieza - negras) < 1e-6);
+    if (cual >= 0 && cambios![cual] !== cambios![cual - 1]) {
+      cifras.push({ x: x + 5, negras: cambios![cual]! });
+      x += ANCHO_DE_LA_CIFRA;
+    }
     const desde = x;
     x = colocarCelda(celda.golpes, desde).hasta;
     negras += duracionDe(celda.golpes);
-    if (
-      pulsos !== undefined &&
-      negras < pulsos * compases &&
-      Math.abs(negras / pulsos - Math.round(negras / pulsos)) < 1e-6
-    ) {
+    const acabaUnCompas =
+      cambios === undefined
+        ? pulsos !== undefined &&
+          negras < pulsos * compases &&
+          Math.abs(negras / pulsos - Math.round(negras / pulsos)) < 1e-6
+        : empiezan.some((empieza) => empieza > 0 && Math.abs(empieza - negras) < 1e-6);
+    if (acabaUnCompas) {
       barrasDeCompas.push(x - 4);
     }
     dibujadas.push({ celda, desde, hasta: x, indice });
   });
-  return { dibujadas, barrasDeCompas, x, negras };
+  return { dibujadas, barrasDeCompas, cifras, x, negras };
 }
 
 /**
@@ -732,10 +748,16 @@ export function PentagramaDeRitmo({
   celdas,
   pulsos,
   compases = 1,
+  cambios,
   etiqueta,
   className = '',
 }: {
   readonly celdas: readonly CeldaDeRitmo[];
+  /**
+   * Las negras de cada compás cuando no miden lo mismo (adr/0266): las barras van
+   * donde acaba cada uno y la cifra de compás, delante de cada cambio.
+   */
+  readonly cambios?: readonly number[] | undefined;
   /** Negras por compás. Sin él no hay barras ni hueco: es un ritmo suelto. */
   readonly pulsos?: number;
   readonly compases?: number;
@@ -743,9 +765,19 @@ export function PentagramaDeRitmo({
   readonly etiqueta?: string;
   readonly className?: string;
 }) {
-  const { dibujadas, barrasDeCompas, x, negras } = colocarRitmo(celdas, pulsos, compases);
+  const { dibujadas, barrasDeCompas, cifras, x, negras } = colocarRitmo(
+    celdas,
+    pulsos,
+    compases,
+    cambios,
+  );
 
-  const capacidad = pulsos === undefined ? negras : pulsos * compases;
+  const capacidad =
+    cambios !== undefined
+      ? cambios.reduce((suma, medida) => suma + medida, 0)
+      : pulsos === undefined
+        ? negras
+        : pulsos * compases;
   const queda = Math.max(0, capacidad - negras);
   const anchoHueco = queda * ANCHO_NEGRA;
   const ancho = Math.max(60, x + anchoHueco + MARGEN_RITMO + (pulsos === undefined ? 0 : 6));
@@ -753,7 +785,7 @@ export function PentagramaDeRitmo({
     etiqueta ??
     (celdas.length === 0
       ? 'Ritmo sin escribir'
-      : `Ritmo: ${celdas.map((celda) => celda.nombre).join(', ')}`);
+      : `Ritmo${cambios === undefined ? '' : ` en ${cambios.map((medida) => `${medida}/4`).join(', ')}`}: ${celdas.map((celda) => celda.nombre).join(', ')}`);
 
   return (
     <svg
@@ -806,6 +838,25 @@ export function PentagramaDeRitmo({
               fill="currentColor"
             />
           )}
+        </g>
+      ))}
+      {cifras.map((cifra) => (
+        <g
+          key={cifra.x}
+          data-cifra-de-compas={`${cifra.negras}/4`}
+          fill="currentColor"
+          fontSize={13}
+          fontWeight={700}
+          textAnchor="middle"
+          className="font-display"
+          aria-hidden
+        >
+          <text x={cifra.x} y={Y_LINEA - 3}>
+            {cifra.negras}
+          </text>
+          <text x={cifra.x} y={Y_LINEA + 12}>
+            4
+          </text>
         </g>
       ))}
       {barrasDeCompas.map((xBarra) => (

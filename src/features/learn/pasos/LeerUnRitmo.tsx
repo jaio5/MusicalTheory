@@ -56,10 +56,14 @@ export function LeerUnRitmo({
     pulsadas: [],
   });
   const msPulso = msPorPulso(ejercicio);
-  const compases = Math.max(
-    1,
-    Math.round(negrasDe(ejercicio.ritmo) / negrasPorPulso(ejercicio) / ejercicio.pulsosPorCompas),
-  );
+  const compases =
+    ejercicio.cambios?.length ??
+    Math.max(
+      1,
+      Math.round(negrasDe(ejercicio.ritmo) / negrasPorPulso(ejercicio) / ejercicio.pulsosPorCompas),
+    );
+  // Con cambios de compás (adr/0266) las luces son las del compás que suena.
+  const [luces, setLuces] = useState(ejercicio.pulsosPorCompas);
   const tomando = fase === 'entrada' || fase === 'tomando';
 
   useEffect(() => {
@@ -104,19 +108,31 @@ export function LeerUnRitmo({
     toma.current = { primero: null, pulsadas: [] };
     setInstantes([]);
     setFase('entrada');
+    setLuces(ejercicio.pulsosPorCompas);
     onResponder(null);
     let oidos = 0;
-    const hasta = ejercicio.pulsosPorCompas * (1 + compases);
+    // La entrada y luego cada compás con lo que mide.
+    const medidas = [
+      ejercicio.pulsosPorCompas,
+      ...(ejercicio.cambios ?? Array.from({ length: compases }, () => ejercicio.pulsosPorCompas)),
+    ];
+    const hasta = medidas.reduce((suma, pulsos) => suma + pulsos, 0);
+    let compas = 0;
     metronomo.current ??= crearMetronomo();
     void metronomo.current.start({
       bpm: ejercicio.bpm,
       beatsPerBar: ejercicio.pulsosPorCompas,
+      ...(ejercicio.cambios === undefined ? {} : { compases: medidas }),
       onBeat: (beat, instante) => {
         toma.current.primero ??= instante ?? ahora();
         oidos += 1;
         if (oidos > hasta) {
           terminar();
           return;
+        }
+        if (beat === 0 && oidos > 1) {
+          compas += 1;
+          setLuces(medidas[compas]!);
         }
         setPulso(beat);
         if (oidos === ejercicio.pulsosPorCompas + 1) {
@@ -131,7 +147,8 @@ export function LeerUnRitmo({
   return (
     <PulsarElRitmo
       celdas={ejercicio.ritmo.map((celda) => ({ ...CELDAS[celda] }))}
-      pulsosPorCompas={ejercicio.pulsosPorCompas}
+      pulsosPorCompas={luces}
+      cambios={ejercicio.cambios}
       negrasPorCompas={ejercicio.pulsosPorCompas * negrasPorPulso(ejercicio)}
       compases={compases}
       fase={fase}

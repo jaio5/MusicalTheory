@@ -423,6 +423,39 @@ describe('el ritmo en una línea', () => {
     expect(conPuntillo.querySelector('text')).toBeNull();
   });
 
+  it('con cambios de compás, la cifra va delante de cada cambio y las barras donde acaba cada uno (adr/0266)', () => {
+    const negra = { golpes: [suena(1)], nombre: 'negra' };
+    const { container } = render(
+      <PentagramaDeRitmo
+        celdas={[negra, negra, negra, negra, negra, negra, negra]}
+        pulsos={2}
+        compases={3}
+        cambios={[2, 2, 3]}
+      />,
+    );
+    // Dos compases de 2/4 seguidos llevan una sola cifra; el 3/4, la suya.
+    expect(
+      [...container.querySelectorAll('[data-cifra-de-compas]')].map((cifra) =>
+        cifra.getAttribute('data-cifra-de-compas'),
+      ),
+    ).toEqual(['2/4', '3/4']);
+    expect(container.querySelectorAll('[data-barra-de-compas]')).toHaveLength(2);
+    expect(container.querySelector('[data-hueco]')).toBeNull();
+    expect(container.querySelector('svg')).toHaveAccessibleName(
+      'Ritmo en 2/4, 2/4, 3/4: negra, negra, negra, negra, negra, negra, negra',
+    );
+    // A medio escribir, el hueco es lo que falta de todos los compases.
+    const medio = render(
+      <PentagramaDeRitmo
+        celdas={[negra, negra, negra]}
+        pulsos={2}
+        compases={3}
+        cambios={[2, 2, 3]}
+      />,
+    ).container;
+    expect(medio.querySelector('[data-hueco]')).toHaveAttribute('data-hueco', '4');
+  });
+
   it('una figura para una ficha va callada: la ficha ya se llama como ella', () => {
     const { container } = render(<FiguraRitmica golpes={[suena(1.5)]} className="h-12" />);
     const svg = container.querySelector('svg')!;

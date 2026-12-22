@@ -45,6 +45,11 @@ export interface MetronomeOptions {
   /** Cuántos pulsos por compás. El primero suena más fuerte. */
   readonly beatsPerBar?: number;
   /**
+   * Los pulsos de cada compás, en orden, cuando no miden todos lo mismo (adr/0266).
+   * Manda sobre `beatsPerBar`, y acabada la lista sigue con el último.
+   */
+  readonly compases?: readonly number[];
+  /**
    * Se llama en cada pulso, con el número dentro del compás empezando en 0 y
    * **cuándo suena**, en la escala de `performance.now`. El instante es opcional
    * para quien lo llama a mano —los dobles de los tests—: sin él, quien lo usa
@@ -129,6 +134,8 @@ export class WebAudioMetronome implements Metronome {
   #bpm = 100;
   #volume = 1;
   #beatsPerBar = DEFAULT_BEATS_PER_BAR;
+  /** Lo que mide cada compás que queda por sonar, si no miden todos lo mismo. */
+  #compases: number[] = [];
   #onBeat: ((beat: number, instante?: number) => void) | undefined;
 
   get running(): boolean {
@@ -138,6 +145,7 @@ export class WebAudioMetronome implements Metronome {
   async start({
     bpm,
     beatsPerBar = DEFAULT_BEATS_PER_BAR,
+    compases = [],
     onBeat,
     volume,
   }: MetronomeOptions): Promise<void> {
@@ -147,7 +155,8 @@ export class WebAudioMetronome implements Metronome {
     this.stop();
 
     this.#bpm = clampBpm(bpm);
-    this.#beatsPerBar = Math.max(1, Math.round(beatsPerBar));
+    this.#compases = compases.map((pulsos) => Math.max(1, Math.round(pulsos)));
+    this.#beatsPerBar = this.#compases.shift() ?? Math.max(1, Math.round(beatsPerBar));
     this.#onBeat = onBeat;
     this.#volume = acotarVolumen(volume);
 
@@ -218,6 +227,9 @@ export class WebAudioMetronome implements Metronome {
 
       this.#nextBeatAt += 60 / this.#bpm;
       this.#beat = (this.#beat + 1) % this.#beatsPerBar;
+      if (this.#beat === 0) {
+        this.#beatsPerBar = this.#compases.shift() ?? this.#beatsPerBar;
+      }
     }
   }
 
