@@ -1157,7 +1157,27 @@ la vez
 ([adr/0272](./adr/0272-el-profesor-dice-la-cadencia-y-lo-que-comparten-dos-partes.md)),
 siete preguntas y 7 de 7, otra pasada de menos de un céntimo.
 
-`pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>]`
+**Si el papel de una parte cambia lo que contesta, el mismo día**:
+`pnpm examen:cancion --api --papel 5 --detalle` pasa la misma parte —cuatro
+acordes en Do, llamada «Parte 1»— con cuatro papeles (idea, estrofa, estribillo y
+puente) y dos preguntas, «Hazme una variante de esta parte.» y «¿Qué le falta a
+esta parte?», cinco veces cada una contra `gpt-6-luna`. **El modelo lee el papel
+y no lo usa**:
+
+- **Lo nombra**: con estrofa, estribillo o puente, 29 de 30 respuestas dicen el
+  papel de la parte, y ninguna de las 40 nombra un papel que no es el suyo.
+- **Las variantes no cambian con él**: de las dieciséis que pasaron el dominio,
+  doce acaban en V y una en I, repartidas igual en los cuatro papeles, y la más
+  dada —vi IV I V— sale con los cuatro.
+- **El consejo tampoco**, leído: a «¿qué le falta?» contesta «una melodía o un
+  motivo rítmico» con cualquiera de los cuatro, cambiando solo la palabra.
+- De paso: de las veinte peticiones de variante, quince trajeron una que pasó el
+  dominio (5 de 5 con estribillo, 4 con estrofa, 3 con idea y 3 con puente).
+
+40 llamadas y 0,0076 $. Una pasada, una parte sola, un modelo, y cifras pequeñas:
+dice que el papel no mueve las variantes, no cuánto las movería con otra canción.
+
+`pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>] [--papel <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
 `validarRespuesta`—, sin sesión ni cupo. Cuenta:
