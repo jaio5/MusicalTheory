@@ -485,10 +485,21 @@ function esDeCuatrillo(negras: number): boolean {
   return Math.abs(negras - 0.375) < 1e-6;
 }
 
+/** Un quinto y un sexto de negra: semicorcheas de quintillo y de seisillo (adr/0277). */
+function esDeQuintillo(negras: number): boolean {
+  return Math.abs(negras - 1 / 5) < 1e-6;
+}
+function esDeSeisillo(negras: number): boolean {
+  return Math.abs(negras - 1 / 6) < 1e-6;
+}
+
 /** Lo que dibuja cada golpe: lo de `figuraDe`, con el tresillo y el cuatrillo leídos como corcheas. */
 function rasgos(negras: number) {
   if (esDeTresillo(negras) || esDeCuatrillo(negras)) {
     return { hueca: false, plica: true, corchetes: 1, punto: false };
+  }
+  if (esDeQuintillo(negras) || esDeSeisillo(negras)) {
+    return { hueca: false, plica: true, corchetes: 2, punto: false };
   }
   // Tres cuartos de negra es una corchea con puntillo: `figuraDe` solo pone
   // puntillo a las duraciones que la hoja deja escribir, y esta no lo es.
@@ -635,7 +646,16 @@ function CeldaDibujada({
         const todos = (es: (negras: number) => boolean) =>
           grupo.every((indice) => es(colocados[indice]!.golpe.negras));
         // El número del grupo artificial, si lo es: va encima de la barra.
-        const numero = dosillo ? 2 : todos(esDeTresillo) ? 3 : todos(esDeCuatrillo) ? 4 : null;
+        const numero = dosillo
+          ? 2
+          : ((
+              [
+                [esDeTresillo, 3],
+                [esDeCuatrillo, 4],
+                [esDeQuintillo, 5],
+                [esDeSeisillo, 6],
+              ] as const
+            ).find(([es]) => todos(es))?.[1] ?? null);
         // La segunda barra une las semicorcheas vecinas; una sola entre corcheas
         // lleva un trozo hacia la de al lado, como en cualquier partitura.
         const semi = (posicion: number) =>
