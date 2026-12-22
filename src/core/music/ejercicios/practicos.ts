@@ -76,6 +76,10 @@ export function msPorPulso(ejercicio: LeerRitmo): number {
  * ritmo (el que sigue al compás de entrada). Los silencios no se pulsan.
  */
 export function golpesEsperados(ejercicio: LeerRitmo): readonly number[] {
+  const { equivalencia } = ejercicio;
+  if (equivalencia !== undefined) {
+    return conEquivalencia(ejercicio, equivalencia);
+  }
   const negra = msPorNegra(ejercicio);
   let enNegras = 0;
   const out: number[] = [];
@@ -84,6 +88,28 @@ export function golpesEsperados(ejercicio: LeerRitmo): readonly number[] {
       out.push(Math.round(enNegras * negra));
     }
     enNegras += golpe.negras;
+  }
+  return out;
+}
+
+/**
+ * Con equivalencia (adr/0267) el pulso dura siempre lo mismo y la negra no: en
+ * los compases compuestos caben negra y media en cada pulso. Se cuenta en pulsos,
+ * compás a compás.
+ */
+function conEquivalencia(ejercicio: LeerRitmo, equivalencia: readonly boolean[]): number[] {
+  const pulso = msPorPulso(ejercicio);
+  let enPulsos = 0;
+  let compas = 0;
+  const out: number[] = [];
+  for (const golpe of golpesDe(ejercicio.ritmo)) {
+    if (golpe.suena) {
+      out.push(Math.round(enPulsos * pulso));
+    }
+    enPulsos += golpe.negras / (equivalencia[compas] ? 1.5 : 1);
+    if (enPulsos >= (compas + 1) * ejercicio.pulsosPorCompas - 1e-6) {
+      compas += 1;
+    }
   }
   return out;
 }

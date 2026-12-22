@@ -78,6 +78,11 @@ export interface NivelPractico {
      * por compás. `[2, 3]` alterna 2/4 y 3/4. Sin esto no lee ninguno.
      */
     readonly cambios?: readonly (readonly [number, number])[];
+    /**
+     * Si el curso lee cambios de compás con equivalencia (adr/0267): de simple a
+     * compuesto con el pulso igual. Lo que vale son los pulsos por compás.
+     */
+    readonly equivalencias?: readonly number[];
     /** Compases de una lectura de Practica; Aprende lee uno menos, Úsalo uno más. */
     readonly compases: number;
     /** La negra por minuto, y la negra con puntillo en los compuestos. */
@@ -305,6 +310,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
       cambios: CAMBIOS,
+      equivalencias: [2, 3],
       compases: 3,
       bpm: 92,
       bpmCompuesto: 66,
@@ -327,6 +333,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       pulsosCompuestos: [2, 3, 4],
       amalgamas: AMALGAMAS,
       cambios: CAMBIOS,
+      equivalencias: [2, 3],
       compases: 4,
       bpm: 100,
       bpmCompuesto: 72,
@@ -498,6 +505,54 @@ export function ritmoConCambios(
     bpm,
     cambios: medidas,
     porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} la negra: al cambiar de compás cambia cuántas negras caben y dónde cae el acento, no lo que dura cada una.`,
+  };
+}
+
+/**
+ * Un ritmo que cambia de simple a compuesto con el pulso igual (adr/0267), o nulo
+ * si el curso no lo lee: «negra = negra con puntillo». Los dos compases se
+ * alternan y los dos tienen los mismos pulsos.
+ */
+export function ritmoConEquivalencia(
+  nivel: NivelPractico,
+  compases: number,
+  sal: string,
+): LeerRitmo | null {
+  const { equivalencias, simples, compuestas } = nivel.ritmo;
+  if (equivalencias === undefined) {
+    return null;
+  }
+  const semilla = semillaDe(`${sal}|equivalencia`);
+  const pulsos = equivalencias[semilla % equivalencias.length]!;
+  const empiezaCompuesto = semillaDe(`${sal}|empieza`) % 2 === 1;
+  const equivalencia = Array.from(
+    { length: Math.max(2, compases) },
+    (_, indice) => (indice % 2 === 1) !== empiezaCompuesto,
+  );
+  const porCompas = equivalencia.map((compuesto, indice) =>
+    compas(
+      compuesto ? compuestas : simples,
+      compuesto ? pulsos * 1.5 : pulsos,
+      `${sal}|${indice}`,
+      indice === 0,
+    ),
+  );
+  // El pulso es uno solo: el más lento de los dos, y el de las semicorcheas si las hay.
+  const bpm = Math.min(
+    nivel.ritmo.bpm,
+    nivel.ritmo.bpmCompuesto,
+    ...(porCompas.flat().some(tieneSemicorcheas) ? [BPM_CON_SEMICORCHEAS] : []),
+  );
+  const cifra = (compuesto: boolean) => (compuesto ? `${pulsos * 3}/8` : `${pulsos}/4`);
+  return {
+    tipo: 'leer-ritmo',
+    enunciado: `Lee el ritmo, que cambia de compás: ${enLista(equivalencia.map(cifra))}. Negra igual a negra con puntillo: el pulso no cambia. Púlsalo a su tiempo, después de un compás de entrada de ${cifra(equivalencia[0]!)}.`,
+    ritmo: porCompas.flat(),
+    compuesto: equivalencia[0]!,
+    pulsosPorCompas: pulsos,
+    bpm,
+    equivalencia,
+    porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} el pulso: la negra del ${pulsos}/4 dura lo mismo que la negra con puntillo del ${pulsos * 3}/8, así que el pulso no se mueve y cambia en cuántas partes se divide, en dos o en tres.`,
   };
 }
 
@@ -1051,7 +1106,17 @@ export function pasosDeLaPractica(
           momento !== 'aprende' && indice === 0
             ? ritmoConCambios(nivel, compases, salDe(indice))
             : null;
-        return enAmalgama ?? conCambios ?? ritmoDelNivel(nivel, compases, salDe(indice));
+        // Y la de en medio de Practica, con equivalencia (adr/0267).
+        const conEquivalencia =
+          momento === 'practica' && indice === 1
+            ? ritmoConEquivalencia(nivel, compases, salDe(indice))
+            : null;
+        return (
+          enAmalgama ??
+          conCambios ??
+          conEquivalencia ??
+          ritmoDelNivel(nivel, compases, salDe(indice))
+        );
       });
       break;
     case 'cantar':

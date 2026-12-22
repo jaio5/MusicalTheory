@@ -689,6 +689,14 @@ function duracionDe(golpes: readonly Golpe[]): number {
 }
 
 /**
+ * La cifra de cada compás: sobre 4 lo que mide en negras, o sobre 8 en corcheas
+ * si es compuesto (adr/0267).
+ */
+function cifrasDe(cambios: readonly number[] = [], compuestos: readonly boolean[] = []): string[] {
+  return cambios.map((negras, indice) => (compuestos[indice] ? `${negras * 2}/8` : `${negras}/4`));
+}
+
+/**
  * Dónde va cada celda de un ritmo y dónde caen las barras de compás: una cuenta
  * hecha fuera del pintado, que acumula de izquierda a derecha.
  */
@@ -697,6 +705,7 @@ function colocarRitmo(
   pulsos: number | undefined,
   compases: number,
   cambios?: readonly number[],
+  compuestos?: readonly boolean[],
 ) {
   let x = MARGEN_RITMO;
   let negras = 0;
@@ -706,12 +715,13 @@ function colocarRitmo(
   const empiezan = (cambios ?? []).map((_, indice) =>
     cambios!.slice(0, indice).reduce((suma, medida) => suma + medida, 0),
   );
-  const cifras: { x: number; negras: number }[] = [];
+  const escritas = cifrasDe(cambios, compuestos);
+  const cifras: { x: number; cifra: string }[] = [];
   const dibujadas: { celda: CeldaDeRitmo; desde: number; hasta: number; indice: number }[] = [];
   celdas.forEach((celda, indice) => {
     const cual = empiezan.findIndex((empieza) => Math.abs(empieza - negras) < 1e-6);
-    if (cual >= 0 && cambios![cual] !== cambios![cual - 1]) {
-      cifras.push({ x: x + 5, negras: cambios![cual]! });
+    if (cual >= 0 && escritas[cual] !== escritas[cual - 1]) {
+      cifras.push({ x: x + 5, cifra: escritas[cual]! });
       x += ANCHO_DE_LA_CIFRA;
     }
     const desde = x;
@@ -749,6 +759,7 @@ export function PentagramaDeRitmo({
   pulsos,
   compases = 1,
   cambios,
+  compuestos,
   etiqueta,
   className = '',
 }: {
@@ -758,6 +769,8 @@ export function PentagramaDeRitmo({
    * donde acaba cada uno y la cifra de compás, delante de cada cambio.
    */
   readonly cambios?: readonly number[] | undefined;
+  /** De esos compases, cuáles son compuestos: su cifra va sobre 8 (adr/0267). */
+  readonly compuestos?: readonly boolean[] | undefined;
   /** Negras por compás. Sin él no hay barras ni hueco: es un ritmo suelto. */
   readonly pulsos?: number;
   readonly compases?: number;
@@ -770,6 +783,7 @@ export function PentagramaDeRitmo({
     pulsos,
     compases,
     cambios,
+    compuestos,
   );
 
   const capacidad =
@@ -785,7 +799,7 @@ export function PentagramaDeRitmo({
     etiqueta ??
     (celdas.length === 0
       ? 'Ritmo sin escribir'
-      : `Ritmo${cambios === undefined ? '' : ` en ${cambios.map((medida) => `${medida}/4`).join(', ')}`}: ${celdas.map((celda) => celda.nombre).join(', ')}`);
+      : `Ritmo${cambios === undefined ? '' : ` en ${cifrasDe(cambios, compuestos).join(', ')}`}: ${celdas.map((celda) => celda.nombre).join(', ')}`);
 
   return (
     <svg
@@ -843,7 +857,7 @@ export function PentagramaDeRitmo({
       {cifras.map((cifra) => (
         <g
           key={cifra.x}
-          data-cifra-de-compas={`${cifra.negras}/4`}
+          data-cifra-de-compas={cifra.cifra}
           fill="currentColor"
           fontSize={13}
           fontWeight={700}
@@ -852,10 +866,10 @@ export function PentagramaDeRitmo({
           aria-hidden
         >
           <text x={cifra.x} y={Y_LINEA - 3}>
-            {cifra.negras}
+            {cifra.cifra.split('/')[0]}
           </text>
           <text x={cifra.x} y={Y_LINEA + 12}>
-            4
+            {cifra.cifra.split('/')[1]}
           </text>
         </g>
       ))}
