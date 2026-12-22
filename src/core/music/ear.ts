@@ -206,7 +206,8 @@ export type Celda =
   | 'corcheaConPuntilloYSemicorchea'
   | 'tresCorcheas'
   | 'negraYCorchea'
-  | 'negraConPuntillo';
+  | 'negraConPuntillo'
+  | 'dosillo';
 
 const suena = (negras: number): Golpe => ({ negras, suena: true });
 const calla = (negras: number): Golpe => ({ negras, suena: false });
@@ -245,6 +246,8 @@ export const CELDAS: Readonly<
     nombre: 'corchea con puntillo y semicorchea',
     golpes: [suena(0.75), suena(0.25)],
   },
+  // Dos iguales donde caben tres (adr/0265): cada una dura tres cuartos de negra.
+  dosillo: { nombre: 'dosillo de corcheas', golpes: [suena(0.75), suena(0.75)] },
   // Las del seis por ocho: el pulso es una negra con puntillo, tres corcheas.
   tresCorcheas: { nombre: 'tres corcheas', golpes: [suena(0.5), suena(0.5), suena(0.5)] },
   negraYCorchea: { nombre: 'negra y corchea', golpes: [suena(1), suena(0.5)] },

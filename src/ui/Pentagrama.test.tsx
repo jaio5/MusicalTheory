@@ -412,6 +412,17 @@ describe('el ritmo en una línea', () => {
     expect(celda(2)).not.toHaveAttribute('class');
   });
 
+  it('un dosillo son dos corcheas con su dos, sin puntillo (adr/0265)', () => {
+    const dosillo = render(<FiguraRitmica golpes={[suena(0.75), suena(0.75)]} />).container;
+    expect(dosillo.querySelectorAll('[data-barra="2"]')).toHaveLength(1);
+    expect(dosillo.querySelector('text')).toHaveTextContent('2');
+    expect(dosillo.querySelectorAll('[data-puntillo]')).toHaveLength(0);
+    // La corchea con puntillo de un compás simple sigue llevando el suyo, y ningún número.
+    const conPuntillo = render(<FiguraRitmica golpes={[suena(0.75), suena(0.25)]} />).container;
+    expect(conPuntillo.querySelectorAll('[data-puntillo]')).toHaveLength(1);
+    expect(conPuntillo.querySelector('text')).toBeNull();
+  });
+
   it('una figura para una ficha va callada: la ficha ya se llama como ella', () => {
     const { container } = render(<FiguraRitmica golpes={[suena(1.5)]} className="h-12" />);
     const svg = container.querySelector('svg')!;

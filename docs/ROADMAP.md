@@ -472,8 +472,10 @@ Lo que queda, en el orden en que se hace:
   ([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)).
   Cada curso de Lenguaje tiene ya sus cuatro destrezas, con una unidad de leer un
   ritmo, cantar, dictado y leer notas que sube de curso en curso; pero el ritmo que
-  se pulsa no tiene grupos artificiales más allá del
-  tresillo ni cambios de compás; el 5/8 y el 7/8 se leen desde 4.º, con la corchea de pulso y sin medir con dedos ajenos
+  se pulsa no tiene cambios de compás, y de los grupos artificiales lee el tresillo
+  y, desde 4.º y en compás compuesto, el dosillo
+  ([adr/0265](./adr/0265-el-dosillo-se-lee-en-compas-compuesto.md)), pero no el
+  cuatrillo, el quintillo ni el seisillo; el 5/8 y el 7/8 se leen desde 4.º, con la corchea de pulso y sin medir con dedos ajenos
   ([adr/0263](./adr/0263-el-ritmo-se-lee-tambien-en-amalgama.md)) —las semicorcheas se leen desde 3.º, a
   72 como mucho y sin medir con dedos ajenos
   ([adr/0225](./adr/0225-el-ritmo-que-se-lee-lleva-semicorcheas-y-va-mas-despacio.md))—, las melodías en menor llevan la sensible desde 3.º del Elemental

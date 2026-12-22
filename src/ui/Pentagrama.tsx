@@ -433,7 +433,9 @@ export function Pentagrama({
 */
 
 /** Dónde va la línea: debajo de lo que sube la plica y por encima de las marcas. */
-const Y_LINEA = G.PLICA_LARGO + 10;
+// Catorce y no diez: el número de un tresillo o de un dosillo va encima de la
+// barra, y con diez se salía por arriba del dibujo.
+const Y_LINEA = G.PLICA_LARGO + 14;
 const ALTO_RITMO = Y_LINEA + 26;
 /** Una figura sola no lleva marca debajo: le basta con lo que baja el silencio de negra. */
 const ALTO_FIGURA = Y_LINEA + 20;
@@ -460,6 +462,17 @@ function esDeTresillo(negras: number): boolean {
 
 function anchoDe(golpe: Golpe): number {
   return Math.max(ANCHO_MINIMO, golpe.negras * ANCHO_NEGRA);
+}
+
+/**
+ * Dos golpes de tres cuartos de negra y nada más son un dosillo (adr/0265): se
+ * escriben como dos corcheas con su dos, no como dos corcheas con puntillo.
+ */
+function esUnDosillo(golpes: readonly Golpe[]): boolean {
+  return (
+    golpes.length === 2 &&
+    golpes.every((golpe) => golpe.suena && Math.abs(golpe.negras - 0.75) < 1e-6)
+  );
 }
 
 /** Lo que dibuja cada golpe: lo de `figuraDe`, con el tresillo leído como corchea. */
@@ -551,6 +564,7 @@ function CeldaDibujada({
   const barrado = new Set(barras.flat());
   const finPlica = Y_LINEA - G.PLICA_LARGO;
   const xPlica = (x: number) => x + G.CABEZA_MEDIO_ANCHO;
+  const dosillo = esUnDosillo(golpes);
 
   return (
     <>
@@ -558,7 +572,8 @@ function CeldaDibujada({
         if (!golpe.suena) {
           return <SilencioDeRitmo key={indice} negras={golpe.negras} x={x} />;
         }
-        const { hueca, plica, corchetes, punto } = rasgos(golpe.negras);
+        const { hueca, plica, corchetes, punto: conPunto } = rasgos(golpe.negras);
+        const punto = conPunto && !dosillo;
         return (
           <g key={indice} data-golpe={golpe.negras}>
             <ellipse
@@ -573,6 +588,7 @@ function CeldaDibujada({
             />
             {punto && (
               <circle
+                data-puntillo
                 cx={x + G.CABEZA_MEDIO_ANCHO + 5}
                 cy={Y_LINEA - 3}
                 r={1.6}
@@ -646,7 +662,7 @@ function CeldaDibujada({
                 fill="currentColor"
               />
             ))}
-            {tresillo && (
+            {(tresillo || dosillo) && (
               <text
                 x={(xPlica(primero.x) + xPlica(ultimo.x)) / 2}
                 y={finPlica - 4}
@@ -656,7 +672,7 @@ function CeldaDibujada({
                 className="font-display"
                 aria-hidden
               >
-                3
+                {dosillo ? 2 : 3}
               </text>
             )}
           </g>
