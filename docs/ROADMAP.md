@@ -65,8 +65,8 @@ Lo que eso pide y todavía no existe:
   partes, contesta con sus acordes y en qué acaba, escrito por la aplicación y
   sin subir lo que cuesta
   ([adr/0271](./adr/0271-el-profesor-lee-tu-cancion-con-una-pieza-mas-del-menu.md)).
-  No dice si está bien ni qué cambiar, y no está examinado contra un modelo de
-  pago.
+  No dice si está bien ni qué cambiar. Contra el modelo de pago, 6 de 6 en una
+  pasada con una sola canción.
 - **Que la forma dé más de sí.** Una
   parte nueva ya la propone, como una variante más que se pone al final
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)), y

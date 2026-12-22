@@ -68,5 +68,9 @@ lee todo el que puede preguntar al profesor, con cualquier plan.
 - Si la pregunta nombra dos papeles, la pieza es la del primero de la tabla.
 - La canción que se lee es la del lienzo de este navegador, en la tonalidad de la
   sesión.
-- No se ha examinado contra un modelo de pago: el examen del profesor tiene seis
-  preguntas nuevas (`--solo cancion`) y están sin pasar.
+- Examinado contra `gpt-6-luna` el 22 de diciembre de 2026
+  (`pnpm examen:profesor --api --solo cancion`): seis preguntas sobre una canción
+  de estrofa, estribillo y puente, 6 de 6. En las cinco que van de la canción el
+  modelo elige su pieza la primera —y con «¿qué cadencia hay al final del
+  puente?», también la del glosario—; en la que no, la pieza no está en el menú.
+  Una pasada, una canción y un modelo, menos de un céntimo.
