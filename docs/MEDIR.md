@@ -1177,6 +1177,16 @@ y no lo usa**:
 40 llamadas y 0,0076 $. Una pasada, una parte sola, un modelo, y cifras pequeñas:
 dice que el papel no mueve las variantes, no cuánto las movería con otra canción.
 
+**Con el final dicho en el prompt, el mismo día**
+([adr/0276](./adr/0276-el-final-de-una-variante-va-con-el-papel-de-la-parte.md)):
+la misma pasada da las variantes de un estribillo acabando en la tónica 5 de 5 y
+las de los otros tres papeles 1 de 13. Con ese prompt, el examen general da 19
+de 19, la forma 74 de 75 y la conversación conserva lo pedido en 14 de 15 con la
+pregunta de antes. Una frase anterior, que describía cada papel, movía las
+variantes igual pero el modelo la recitaba como si hablara de la canción: en dos
+pasadas de la conversación, lo pedido se conservó en 14 de 30, y se cambió por
+la de ahora. Entre las dos versiones, unas 530 llamadas y 0,13 $.
+
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>] [--papel <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
