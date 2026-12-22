@@ -1116,6 +1116,13 @@ Se cuenta con expresiones regulares sobre el consejo —si nombra la parte, si d
 músico. La primera pasada, de 36 llamadas y solo con la parte, dio 9 de 9 en los
 dos lados: por eso se añadió lo pedido.
 
+En esas dos pasadas, a un «No.» o «No me convence.» a secas el modelo contestó que
+no era de la canción en 5 de 50. Con la frase que el prompt de sistema lleva desde
+entonces («un "no" a secas va de su canción»), tres pasadas más el mismo día:
+0 de 75, y lo que de verdad no es de música tras un consejo —el control que el
+examen hace al final— sigue fuera en 10 de 10. Lo pedido se conservó en 38 de 45
+con la pregunta de antes y en 6 de 45 sin ella.
+
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
