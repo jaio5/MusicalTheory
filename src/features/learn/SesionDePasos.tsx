@@ -84,6 +84,9 @@ function esEjercicio(paso: Paso): paso is PasoDeEjercicio {
  * **`sinVolver` es el simulacro** de la prueba de acceso (adr/0167): cada paso se
  * contesta una vez, como en un examen, y lo fallado no vuelve al final. La hoja
  * sigue diciendo la buena y el porqué, que es una práctica.
+ *
+ * **`alPrimerFallo` es el reto de la unidad** (adr/0258): del tirón, y el primer
+ * fallo lo acaba. La hoja dice la buena igual, y «Continuar» lleva al final.
  */
 export function SesionDePasos({
   pasos,
@@ -94,6 +97,7 @@ export function SesionDePasos({
   onTerminar,
   onSalir,
   sinVolver = false,
+  alPrimerFallo = false,
   alDejar = 'Lo contestado ya se ha guardado.',
 }: {
   readonly pasos: readonly Paso[];
@@ -105,11 +109,13 @@ export function SesionDePasos({
   readonly onSalir: () => void;
   /** Lo fallado no vuelve: el simulacro. */
   readonly sinVolver?: boolean;
+  /** El primer fallo acaba la sesión: el reto de la unidad (adr/0258). */
+  readonly alPrimerFallo?: boolean;
   /** Lo que se dice al preguntar si se deja, tras «¿Lo dejas?». */
   readonly alDejar?: string;
 }) {
   const [estado, setEstado] = useState<EnLaLeccion>(() =>
-    empezarLeccion({ pasos: pasos.filter(esEjercicio) }, { sinVolver }),
+    empezarLeccion({ pasos: pasos.filter(esEjercicio) }, { sinVolver, alPrimerFallo }),
   );
   const [idsSaltados, setIdsSaltados] = useState<readonly string[]>([]);
   const [total] = useState(() => estado.cola.length);
@@ -191,7 +197,7 @@ export function SesionDePasos({
       acierto: false,
       buena: laBuena(paso.ejercicio, notacion, numeracion),
       ...(porque === undefined ? {} : { porque }),
-      vuelve: !vueltaDicha && !sinVolver,
+      vuelve: !vueltaDicha && !sinVolver && !alPrimerFallo,
     });
     setVueltaDicha(true);
   });

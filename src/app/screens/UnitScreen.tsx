@@ -7,6 +7,7 @@ import { cheapestPlanWith, nextAllowedUnit, unitAccess } from '@core/billing';
 import {
   empezarLeccion,
   escribeEnTonalidad,
+  estaRedonda,
   findUnit,
   LECCIONES_POR_UNIDAD,
   leccionesDeLaUnidad,
@@ -15,6 +16,7 @@ import {
   MOMENTOS,
   NOMBRE_DEL_MOMENTO,
   pedirLaLeccion,
+  retoDeLaUnidad,
   type Course,
   type EscribirLeccion,
   type LessonId,
@@ -53,6 +55,9 @@ const Leccion = lazy(() =>
 );
 const FinDeLeccion = lazy(() =>
   import('@features/learn/FinDeLeccion').then((modulo) => ({ default: modulo.FinDeLeccion })),
+);
+const RetoDeLaUnidad = lazy(() =>
+  import('@features/learn/RetoDeLaUnidad').then((modulo) => ({ default: modulo.RetoDeLaUnidad })),
 );
 
 /** Lo que cambia al elegir otra tonalidad, dicho debajo de la rueda. */
@@ -261,9 +266,10 @@ export function UnitScreen({ unitId }: { readonly unitId: string }) {
   );
 }
 
-/** Lo que se está viendo: una lección, o el final de la que se acaba de hacer. */
+/** Lo que se está viendo: una lección, el final de la que se acaba de hacer o el reto. */
 type Fase =
   | { readonly es: 'leccion' }
+  | { readonly es: 'reto' }
   | {
       readonly es: 'fin';
       readonly resumen: ResumenDeLaLeccion;
@@ -299,7 +305,7 @@ function UnidadPorLecciones({
 }) {
   const irA = useIrA();
   const { account } = useAccount();
-  const { progress, day, completarLeccion, miss } = avance;
+  const { progress, day, completarLeccion, redondear, miss } = avance;
   const avisos = useAvisosSonoros();
   const notacion = useNotacion();
   const tonalidad = useSessionStore(selectTonalidadParaAprender);
@@ -333,6 +339,8 @@ function UnidadPorLecciones({
     [unit, tonalidad, escribir],
   );
   const leccion = lecciones[numero]!;
+  const unidadHecha = hechas >= LECCIONES_POR_UNIDAD;
+  const redonda = estaRedonda(progress, unit.id);
 
   function abrir(otra: number): void {
     setNumero(otra);
@@ -351,6 +359,24 @@ function UnidadPorLecciones({
         : avisos.leccionHecha(tonalidad.tonic));
     }
     setFase({ es: 'fin', resumen, celebrada });
+  }
+
+  // El reto, con la unidad hecha: sus preguntas del tirón (adr/0258).
+  if (fase.es === 'reto') {
+    return (
+      <Suspense fallback={<Abriendo que="el reto" />}>
+        <RetoDeLaUnidad
+          titulo={unit.title}
+          pasos={retoDeLaUnidad(lecciones)}
+          tonic={tonalidad.tonic}
+          mode={tonalidad.mode}
+          yaRedonda={redonda}
+          onGanado={() => redondear(unit.id)}
+          onSeguir={() => irA('/aprender')}
+          onSalir={() => setFase({ es: 'leccion' })}
+        />
+      </Suspense>
+    );
   }
 
   if (fase.es === 'fin') {
@@ -382,6 +408,10 @@ function UnidadPorLecciones({
               irA(siguiente === null ? '/aprender' : `/aprender/${siguiente}`);
             }}
             onRepetir={() => abrir(numero)}
+            // Se ofrece al cerrar la unidad, y mientras no esté redonda.
+            {...(ultima && unidadHecha && !redonda
+              ? { onReto: () => setFase({ es: 'reto' }) }
+              : {})}
           />
         </Suspense>
       </div>
@@ -411,7 +441,13 @@ function UnidadPorLecciones({
         onTerminada={terminada}
         titulo={unit.title}
         encabezado={
-          <MuescasDeLaUnidad numero={numero} hechas={hechas} abierta={abierta} onAbrir={abrir} />
+          <MuescasDeLaUnidad
+            numero={numero}
+            hechas={hechas}
+            abierta={abierta}
+            onAbrir={abrir}
+            {...(unidadHecha ? { reto: { redonda, onAbrir: () => setFase({ es: 'reto' }) } } : {})}
+          />
         }
         {...(escribeEnTonalidad(unit)
           ? {
@@ -437,50 +473,63 @@ function UnidadPorLecciones({
  * Las tres lecciones de la unidad, como tres muescas: hecha, la de ahora o por
  * hacer. **Las hechas y la que toca se pulsan** para ir a ellas; la que aún no
  * toca no, y no se pinta como botón (ESTILO, «lo que no se puede hacer no se
- * ve»: adr/0145).
+ * ve»: adr/0145). **Con la unidad hecha sale además su reto**, que es donde se
+ * vuelve a por él (adr/0258).
  */
 function MuescasDeLaUnidad({
   numero,
   hechas,
   abierta,
   onAbrir,
+  reto,
 }: {
   readonly numero: number;
   readonly hechas: number;
   readonly abierta: number;
   readonly onAbrir: (numero: number) => void;
+  /** El reto de la unidad, si está hecha: si ya se ganó y cómo se abre. */
+  readonly reto?: { readonly redonda: boolean; readonly onAbrir: () => void };
 }) {
   return (
-    <ol aria-label="Lecciones de la unidad" className="flex items-center gap-1">
-      {MOMENTOS.map((momento, indice) => {
-        const hecha = indice < hechas;
-        const nombre = NOMBRE_DEL_MOMENTO[momento];
-        const contenido = (
-          <>
-            {hecha && <IconoAcierto />}
-            {nombre}
-            {hecha && <span className="sr-only">, hecha</span>}
-          </>
-        );
-        return (
-          <li key={momento} aria-current={indice === numero ? 'step' : undefined}>
-            {indice <= abierta && indice !== numero ? (
-              <Chip tone="quiet" tamano="compacto" onClick={() => onAbrir(indice)}>
-                {contenido}
-              </Chip>
-            ) : (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-base [&_svg]:size-4 ${
-                  indice === numero ? 'text-text piloto font-medium' : 'text-text-muted'
-                }`}
-              >
-                {contenido}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    <div className="flex flex-wrap items-center gap-1">
+      <ol aria-label="Lecciones de la unidad" className="flex items-center gap-1">
+        {MOMENTOS.map((momento, indice) => {
+          const hecha = indice < hechas;
+          const nombre = NOMBRE_DEL_MOMENTO[momento];
+          const contenido = (
+            <>
+              {hecha && <IconoAcierto />}
+              {nombre}
+              {hecha && <span className="sr-only">, hecha</span>}
+            </>
+          );
+          return (
+            <li key={momento} aria-current={indice === numero ? 'step' : undefined}>
+              {indice <= abierta && indice !== numero ? (
+                <Chip tone="quiet" tamano="compacto" onClick={() => onAbrir(indice)}>
+                  {contenido}
+                </Chip>
+              ) : (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-base [&_svg]:size-4 ${
+                    indice === numero ? 'text-text piloto font-medium' : 'text-text-muted'
+                  }`}
+                >
+                  {contenido}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {reto !== undefined && (
+        <Chip tone="quiet" tamano="compacto" onClick={reto.onAbrir}>
+          {reto.redonda && <IconoAcierto />}
+          Reto
+          {reto.redonda && <span className="sr-only">, ganado</span>}
+        </Chip>
+      )}
+    </div>
   );
 }
 

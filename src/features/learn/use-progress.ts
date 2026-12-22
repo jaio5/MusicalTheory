@@ -7,6 +7,7 @@ import {
   completarLeccion as completarLaLeccion,
   completeUnit,
   DAILY_GOAL_XP,
+  redondearUnidad,
   EMPTY_PROGRESS,
   elegirMetaDiaria,
   findUnit,
@@ -226,6 +227,24 @@ export function useProgress() {
     [cambiar, push],
   );
 
+  /**
+   * Redondea una unidad: su reto se ha ganado (adr/0258). Dice si cambió algo, que
+   * es que estaba hecha y sin redondear.
+   */
+  const redondear = useCallback(
+    (unitId: string): boolean => {
+      const current = actual.current;
+      const next = redondearUnidad(current, unitId);
+      if (next === current) {
+        return false;
+      }
+      cambiar(next);
+      push(next);
+      return true;
+    },
+    [cambiar, push],
+  );
+
   /** Apunta un fallo para que la pregunta vuelva en el repaso. */
   const miss = useCallback(
     (unitId: string, index: number) => {
@@ -335,6 +354,7 @@ export function useProgress() {
     dismissCelebration: useCallback(() => setCelebration(null), []),
     complete,
     completarLeccion,
+    redondear,
     miss,
     hit,
     finishReview,

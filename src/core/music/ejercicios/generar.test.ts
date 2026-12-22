@@ -7,7 +7,7 @@ import { posicionesDeLaUnidad } from '../posiciones';
 
 import { comprobar } from './en-la-leccion';
 import { NOTAS_POR_TRAMO } from './derivar';
-import { companeras, intercalar, leccionesDeLaUnidad } from './generar';
+import { companeras, intercalar, leccionesDeLaUnidad, retoDeLaUnidad } from './generar';
 import type { PasoDeEjercicio, Tarjeta } from './tipos';
 
 const UNIDADES: readonly Unit[] = COURSES.flatMap((course) => course.units);
@@ -264,6 +264,21 @@ describe('las piezas del generador', () => {
         expect(primera!.ejercicio.tipo, id).toBe('emparejar');
         expect(primera!.origen).toBeNull();
       }
+    }
+  });
+});
+
+describe('el reto de la unidad', () => {
+  it('son los ejercicios de las tres lecciones, en su orden, sin tarjetas y con ids propios', () => {
+    for (const unit of UNIDADES) {
+      const lecciones = leccionesDeLaUnidad(unit, 0, 'major', lessonNotes);
+      const reto = retoDeLaUnidad(lecciones);
+      const deLasTres = ejercicios(lecciones.flatMap((leccion) => leccion.pasos));
+      expect(reto.map((paso) => paso.ejercicio)).toEqual(deLasTres.map((paso) => paso.ejercicio));
+      expect(reto.map((paso) => paso.origen)).toEqual(deLasTres.map((paso) => paso.origen));
+      // Practica repite ids de Aprende: en el reto ninguno se repite.
+      expect(new Set(reto.map((paso) => paso.id)).size).toBe(reto.length);
+      expect(reto.length).toBeGreaterThan(0);
     }
   });
 });

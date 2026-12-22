@@ -14,6 +14,7 @@ import {
   completarLeccion,
   completeUnit,
   findUnit,
+  redondearUnidad,
   missQuestion,
   porAsignatura,
   resumenDe,
@@ -139,6 +140,26 @@ describe('El camino del temario', () => {
     const boton = screen.getByRole('button', { name: /para repasar$/i });
     expect(dibujo(boton)).toHaveAttribute('data-estado', 'agrietada');
     expect(screen.getByText('Para repasar')).toHaveClass('text-oxblood-bright');
+  });
+
+  // Con su reto ganado (adr/0258): el aro entero en vez de las tres muescas.
+  it('una unidad redonda lleva el aro entero, y lo dice', () => {
+    pintar(redondearUnidad(tras([UNIT_ORDER[0]!]), UNIT_ORDER[0]!));
+
+    const boton = screen.getByRole('button', { name: /superada, redonda$/i });
+    expect(boton.title).toMatch(/con su reto ganado$/);
+    expect(dibujo(boton)).toHaveAttribute('data-estado', 'redonda');
+    expect(dibujo(boton).querySelector('[data-aro="entero"]')).not.toBeNull();
+    expect(dibujo(boton).querySelectorAll('[data-muesca]')).toHaveLength(0);
+  });
+
+  // Lo que espera repaso se dice antes que el aro.
+  it('redonda y con algo pendiente sale agrietada', () => {
+    const redonda = redondearUnidad(tras([UNIT_ORDER[0]!]), UNIT_ORDER[0]!);
+    pintar(missQuestion(redonda, UNIT_ORDER[0]!, 0, HOY));
+
+    const boton = screen.getByRole('button', { name: /para repasar$/i });
+    expect(dibujo(boton)).toHaveAttribute('data-estado', 'agrietada');
   });
 
   // La activa que no es la de «aquí» se enciende, para no perderla de vista.

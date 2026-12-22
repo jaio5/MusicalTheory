@@ -303,3 +303,18 @@ export function leccionesDeLaUnidad(
   }));
   return [aprende!, practica!, usalo!];
 }
+
+/**
+ * El reto de una unidad: **los ejercicios de sus tres lecciones, seguidos y sin
+ * las tarjetas** ([adr/0258](../../../../docs/adr/0258-el-reto-de-la-unidad-es-del-tiron.md)).
+ *
+ * Son los mismos pasos, en su orden y con su origen. Cambia el id, que lleva
+ * delante su sitio en el reto: Practica repite preguntas de Aprende con el mismo
+ * id, y dos seguidas iguales no se distinguirían al pintarlas.
+ */
+export function retoDeLaUnidad(lecciones: readonly Leccion[]): readonly PasoDeEjercicio[] {
+  return lecciones
+    .flatMap((leccion) => leccion.pasos)
+    .filter((paso): paso is PasoDeEjercicio => paso.clase === 'ejercicio')
+    .map((paso, sitio) => ({ ...paso, id: `reto-${sitio}|${paso.id}` }));
+}

@@ -553,6 +553,8 @@ por cuenta —sesenta por minuto—, y guardar canciones otro —treinta—.
 Qué hace la fusión (`mergeProgress`, en el dominio y con tests):
 
 - **La unión de las unidades hechas.** Nadie estudió de menos.
+- **La unión de las unidades redondas** —las que tienen su reto ganado,
+  [adr/0258](./adr/0258-el-reto-de-la-unidad-es-del-tiron.md)—, y solo de las hechas.
 - **La racha más larga que siga viva.** Una racha de treinta días que se cortó hace
   un mes no es una racha viva, y no revive al fusionar.
 - **Todas las medallas**, en el orden del catálogo, que ya llegan comprobadas.

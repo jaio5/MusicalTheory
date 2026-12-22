@@ -421,4 +421,26 @@ describe('terminar una lección', () => {
     expect(loadProgress().done).toContain(PRIMERA);
     expect(loadProgress().xpToday).toBe(unidad.xp);
   });
+
+  it('redondea la unidad hecha una vez, y dice si cambió algo', () => {
+    const { result } = montar(CON_SINCRONIA);
+    let cambio = true;
+    // Sin hacer no se redondea.
+    act(() => {
+      cambio = result.current.redondear(PRIMERA);
+    });
+    expect(cambio).toBe(false);
+
+    act(() => {
+      result.current.complete(PRIMERA, true);
+      cambio = result.current.redondear(PRIMERA);
+    });
+    expect(cambio).toBe(true);
+    expect(loadProgress().redondas).toEqual([PRIMERA]);
+
+    act(() => {
+      cambio = result.current.redondear(PRIMERA);
+    });
+    expect(cambio).toBe(false);
+  });
 });

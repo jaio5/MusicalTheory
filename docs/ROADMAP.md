@@ -268,9 +268,10 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   del dominio sin modelo— y con la regla del
   [adr/0033](./adr/0033-el-copiloto-propone-y-no-escribe.md): nada entra sin
   aceptarlo.
-- **Cambiar de tonalidad sería el sexto camino.** `circle-of-fifths.ts` ya sabría
-  comprobar que la vecina es vecina y que el pivote existe en las dos. Descartado
-  por ahora, no para siempre.
+- **Cambiar de tonalidad es lo siguiente de Ideas** (decidido el 22 de diciembre
+  de 2026): proponer una parte nueva en una tonalidad vecina con su acorde pivote.
+  `circle-of-fifths.ts` ya sabría comprobar que la vecina es vecina y que el
+  pivote existe en las dos; no está empezado.
 - **Lo que queda de Ideas**
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
@@ -281,8 +282,8 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     repetirla un tono arriba
     ([adr/0254](./adr/0254-ideas-propone-repetir-un-tono-arriba.md)); dentro de la
     parte, `que-suba` sigue siendo la dominante de la dominante o un color de
-    tensión. **La IA no sabe que una parte sube**: decírselo no cabe en el tope
-    del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al
+    tensión. **La IA no sabe que una parte sube**, y se queda así (decidido el 22
+    de diciembre de 2026): decírselo no cabe en el tope del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al
     continuar: baja la andaluza de la relativa menor
     ([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md));
     al retocar no, y la pantalla lo dice con el aviso.
@@ -366,8 +367,10 @@ con la canción en blanco Ideas y Ensayar esperan
   ([adr/0195](./adr/0195-los-retos-de-componer.md)): ocho retos en orden que se
   superan haciéndolos, y el afinador va cuerda a cuerda. **Aprender jugando**: el
   camino ya es un sendero de nodos en zigzag con la racha y los puntos a la vista
-  ([adr/0165](./adr/0165-el-camino-se-recorre-y-el-dia-se-abre-aparte.md)); los retos dentro de las unidades siguen sin
-  diseño, y los ocho retos de componer no están medidos con personas.
+  ([adr/0165](./adr/0165-el-camino-se-recorre-y-el-dia-se-abre-aparte.md)), y cada unidad hecha tiene su reto, del tirón y sin
+  fallos, que cierra el aro de su nodo
+  ([adr/0258](./adr/0258-el-reto-de-la-unidad-es-del-tiron.md)). Ni ese reto ni
+  los ocho de componer están medidos con personas.
 - **La tarjeta habla solo de cómo acaba la canción** y de lo que tiene dentro; no
   cuenta cadencias por compás ni la forma, que es lo que hace Escribir (ADR 0192).
 

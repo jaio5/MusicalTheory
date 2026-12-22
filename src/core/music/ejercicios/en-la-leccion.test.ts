@@ -104,6 +104,19 @@ describe('hacer una lección', () => {
     expect(empezarLeccion({ pasos: [ELEGIR] }).sinVolver).toBeUndefined();
   });
 
+  it('al primer fallo, como en el reto de la unidad, se acaba ahí', () => {
+    let estado = empezarLeccion({ pasos: [ELEGIR, OIR] }, { alPrimerFallo: true });
+    estado = seguir(estado, true);
+    expect(estado.cola.map((paso) => paso.id)).toEqual(['c']);
+    estado = seguir(estado, false);
+    expect(leccionTerminada(estado)).toBe(true);
+    expect(estado.fallados).toEqual(['c']);
+    expect(estado.aLaPrimera).toBe(1);
+    expect(estado.hechos).toBe(1);
+    expect(estado.seguidas).toBe(0);
+    expect(empezarLeccion({ pasos: [ELEGIR] }).alPrimerFallo).toBeUndefined();
+  });
+
   it('«Ahora sin guitarra» quita lo que queda de tocar y deja la lección pendiente', () => {
     const cantar = ejercicio('d', {
       tipo: 'cantar',

@@ -21,8 +21,10 @@ vi.mock('@features/learn/Leccion', () => ({
     leccion,
     onFallo,
     onTerminada,
+    encabezado,
   }: {
     readonly leccion: { readonly numero: number };
+    readonly encabezado: React.ReactNode;
     readonly onFallo: (unitId: string, index: number) => void;
     readonly onTerminada: (resumen: ResumenDeLaLeccion) => void;
   }) => {
@@ -31,6 +33,7 @@ vi.mock('@features/learn/Leccion', () => ({
     return (
       <>
         <p>Lección {leccion.numero}</p>
+        {encabezado}
         <button type="button" onClick={() => onFallo('e1-notas', 1)}>
           Fallar una
         </button>
@@ -43,6 +46,39 @@ vi.mock('@features/learn/Leccion', () => ({
       </>
     );
   },
+}));
+
+// El reto también se sustituye: lo suyo se prueba en `RetoDeLaUnidad.test.tsx`.
+vi.mock('@features/learn/RetoDeLaUnidad', () => ({
+  RetoDeLaUnidad: ({
+    pasos,
+    yaRedonda,
+    onGanado,
+    onSeguir,
+    onSalir,
+  }: {
+    readonly pasos: readonly unknown[];
+    readonly yaRedonda: boolean;
+    readonly onGanado: () => void;
+    readonly onSeguir: () => void;
+    readonly onSalir: () => void;
+  }) => (
+    <>
+      <p>
+        Reto de {pasos.length}
+        {yaRedonda ? ', ya redonda' : ''}
+      </p>
+      <button type="button" onClick={onGanado}>
+        Ganarlo
+      </button>
+      <button type="button" onClick={onSeguir}>
+        Seguir tras el reto
+      </button>
+      <button type="button" onClick={onSalir}>
+        Ahora no
+      </button>
+    </>
+  ),
 }));
 
 const leccionHecha = vi.fn(async () => true);
@@ -75,6 +111,7 @@ function avance() {
   return JSON.parse(localStorage.getItem('caos-ordenado:aprender') ?? '{}') as {
     readonly lecciones?: Readonly<Record<string, number>>;
     readonly done?: readonly string[];
+    readonly redondas?: readonly string[];
     readonly review?: readonly unknown[];
   };
 }
@@ -175,6 +212,63 @@ describe('al acabar una lección', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Repetirla' }));
     expect(await screen.findByText('Lección 0')).toBeInTheDocument();
+  });
+});
+
+describe('el reto de la unidad', () => {
+  it('se ofrece al cerrarla; ganado, la redondea y lleva al camino', async () => {
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({ ...EMPTY_PROGRESS, lecciones: { [PRIMERA]: 2 } }),
+    );
+    pintar();
+    // A medias no hay reto que abrir.
+    expect(await screen.findByText('Lección 2', {}, LO_DIFERIDO)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reto' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Acabarla' }));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'El reto de la unidad' }, LO_DIFERIDO),
+    );
+    expect(await screen.findByText(/^Reto de \d+$/, {}, LO_DIFERIDO)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ganarlo' }));
+    expect(avance().redondas).toEqual([PRIMERA]);
+    await userEvent.click(screen.getByRole('button', { name: 'Seguir tras el reto' }));
+    expect(empujar).toHaveBeenCalledWith('/aprender');
+  });
+
+  it('con la unidad hecha se abre desde arriba, y «Ahora no» vuelve a la lección', async () => {
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({ ...EMPTY_PROGRESS, done: [PRIMERA] }),
+    );
+    pintar();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reto' }, LO_DIFERIDO));
+    expect(await screen.findByText(/^Reto de \d+$/, {}, LO_DIFERIDO)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ahora no' }));
+    expect(await screen.findByText('Lección 0')).toBeInTheDocument();
+    expect(avance().redondas ?? []).toEqual([]);
+  });
+
+  it('redonda, el final ya no lo ofrece y arriba se dice que está ganado', async () => {
+    localStorage.setItem(
+      'caos-ordenado:aprender',
+      JSON.stringify({ ...EMPTY_PROGRESS, done: [PRIMERA], redondas: [PRIMERA] }),
+    );
+    pintar();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reto, ganado' }, LO_DIFERIDO));
+    expect(await screen.findByText(/, ya redonda$/, {}, LO_DIFERIDO)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ahora no' }));
+
+    // Se rehace la tercera: el final no vuelve a ofrecer el reto.
+    await userEvent.click(await screen.findByRole('button', { name: /Úsalo/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Acabarla' }));
+    expect(
+      await screen.findByRole('button', { name: 'Siguiente unidad' }, LO_DIFERIDO),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'El reto de la unidad' })).toBeNull();
   });
 });
 
