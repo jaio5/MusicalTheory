@@ -2962,6 +2962,43 @@ describe('el papel de una parte', () => {
     expect(selector.closest('label')!.parentElement!.textContent).toMatch(/^Sección/);
     expect(selector).not.toHaveClass('text-xs');
   });
+
+  /**
+   * En la hoja, un estribillo y una estrofa se dibujaban igual: lo decía solo el
+   * selector. El nombre hace de marca de ensayo (adr/0275).
+   */
+  it('el nombre es su marca de ensayo: una idea sin caja, una parte en caja y el estribillo en latón', () => {
+    conTonalidad();
+    const parte = (id: string, name: string, role?: 'estrofa' | 'estribillo') => ({
+      id,
+      name,
+      ...(role === undefined ? {} : { role }),
+      blocks: [writtenBlock(`${id}-a`, 'I', 4)],
+      notes: [],
+      bars: 1,
+    });
+    useArrangementStore.setState({
+      arrangement: {
+        parts: [
+          parte('uno', 'Parte 1'),
+          parte('dos', 'Estrofa', 'estrofa'),
+          parte('tres', 'La de la playa', 'estribillo'),
+        ],
+      },
+    });
+    render(<ArrangeCanvas />);
+
+    const marca = (nombre: string) => screen.getByRole('button', { name: nombre });
+    expect(marca('Parte 1')).toHaveClass('border-transparent');
+    expect(marca('Estrofa')).toHaveClass('border-border-strong', 'text-text');
+    // El papel va delante si el nombre no lo dice, y la región se sigue llamando
+    // como la parte.
+    expect(marca('Estribillo: La de la playa')).toHaveClass(
+      'border-brass-dim',
+      'text-brass-bright',
+    );
+    expect(screen.getByRole('region', { name: 'La de la playa' })).toBeInTheDocument();
+  });
 });
 
 /**

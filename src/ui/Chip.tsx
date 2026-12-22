@@ -52,6 +52,10 @@ const TONOS = {
     'border-transparent text-text-muted enabled:hover:border-border enabled:hover:bg-surface-raised enabled:hover:text-text',
   opcion:
     'border-border-strong bg-surface text-text enabled:hover:border-brass-dim enabled:hover:bg-surface-raised',
+  // La marca de ensayo del estribillo (adr/0275): la misma caja que `opcion`, en
+  // latón. Sin el fondo ni el piloto de lo marcado, que diría «pulsado».
+  realce:
+    'border-brass-dim bg-surface text-brass-bright enabled:hover:border-brass enabled:hover:bg-surface-raised',
   acierto: 'border-tube-bright bg-surface text-tube-bright',
   fallo: 'border-oxblood-bright bg-surface text-oxblood-bright',
 } as const;
