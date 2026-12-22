@@ -940,7 +940,8 @@ describe('un puente en otra tonalidad', () => {
       within(within(aSol).getByRole('list', { name: 'El puente en G mayor' }))
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['Am', 'D', 'G', 'Em']);
+    ).toEqual(['Am', 'Em', 'D', 'G']);
+    expect(aSol).toHaveTextContent('G trae de vuelta: es la dominante de C mayor.');
     expect(aSol).toHaveTextContent('Am es el pivote: el vi de C mayor y el ii de G mayor.');
     expect(camino('A F mayor, la de la subdominante')).toHaveTextContent(
       'Dm es el pivote: el ii de C mayor y el vi de F mayor.',
@@ -964,7 +965,7 @@ describe('un puente en otra tonalidad', () => {
       ['Estrofa', undefined],
       ['Puente', 7],
     ]);
-    expect(partes()[1]!.blocks.map((block) => block.degree)).toEqual(['ii', 'V', 'I', 'vi']);
+    expect(partes()[1]!.blocks.map((block) => block.degree)).toEqual(['ii', 'vi', 'V', 'I']);
     expect(within(tarjeta()).getByText('Puesto en tu canción.')).toBeInTheDocument();
     // Con uno puesto, el otro no se ofrece hasta deshacer.
     expect(within(tarjeta()).queryByRole('button', { name: 'Poner el puente' })).toBeNull();
@@ -1000,10 +1001,12 @@ describe('un puente en otra tonalidad', () => {
     expect(programa).toHaveLength(8);
     const clases = (paso: { midis: readonly number[] }) =>
       [...new Set(paso.midis.map((midi) => midi % 12))].sort((a, b) => a - b);
-    // Do mayor lo primero; el puente empieza en La menor y trae Re mayor, con su Fa sostenido.
+    // Do mayor lo primero; el puente empieza en La menor, trae Re mayor con su Fa
+    // sostenido y acaba en Sol, la dominante de Do.
     expect(clases(programa[0]!)).toEqual([0, 4, 7]);
     expect(clases(programa[4]!)).toEqual([0, 4, 9]);
-    expect(clases(programa[5]!)).toEqual([2, 6, 9]);
+    expect(clases(programa[6]!)).toEqual([2, 6, 9]);
+    expect(clases(programa[7]!)).toEqual([2, 7, 11]);
     expect(within(aSol).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
     const aFa = camino('A F mayor, la de la subdominante');
     // Pedir la otra cambia a ella: ahora la que se para es la de Fa.
@@ -1011,9 +1014,9 @@ describe('un puente en otra tonalidad', () => {
     expect(within(aFa).getByRole('button', { name: 'Parar' })).toBeInTheDocument();
     expect(within(aSol).getByRole('button', { name: 'Escuchar' })).toBeInTheDocument();
     const otro = suena.play.mock.calls[1]![0] as readonly { midis: readonly number[] }[];
-    // Re menor y, detrás, Si bemol mayor.
+    // Re menor y, al final, Sol mayor: no es de Fa, y trae de vuelta a Do.
     expect(clases(otro[4]!)).toEqual([2, 5, 9]);
-    expect(clases(otro[5]!)).toEqual([2, 5, 10]);
+    expect(clases(otro[7]!)).toEqual([2, 7, 11]);
   });
 });
 

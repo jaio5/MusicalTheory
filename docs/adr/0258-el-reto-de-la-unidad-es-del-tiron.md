@@ -49,8 +49,9 @@ mismo `jsonb` del avance, sin migración.
   los tenga a mano no puede redondearla en ese momento.
 - El reto va en la tonalidad en la que se esté estudiando, como la lección.
 - Comprobado en Chromium a 1280 y 390: la entrada, las preguntas, el final al
-  fallar y el nodo redondo. No está probado con personas, ni medido si alguien
-  lo repite.
+  fallar y el nodo redondo; y a 390, el reto de «Las notas y sus alteraciones»
+  contestado entero, que acaba en «Unidad redonda» y la apunta. No está probado
+  con personas, ni medido si alguien lo repite.
 
 ## Alternativas descartadas
 

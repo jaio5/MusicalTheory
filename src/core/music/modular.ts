@@ -8,6 +8,13 @@
  * subdominante—, cada una con su pivote y la parte que la asienta: el pivote, la
  * dominante de la tonalidad nueva y su tónica.
  *
+ * **Y la vuelta va escrita**
+ * ([adr/0260](../../../docs/adr/0260-el-puente-acaba-en-la-dominante-de-la-cancion.md)):
+ * el último acorde es la dominante de la tonalidad de la canción, dicha como
+ * grado de la vecina. Desde la de la dominante es su propia tónica —Sol es el I
+ * de Sol y el V de Do—; desde la de la subdominante, su dominante de la
+ * dominante.
+ *
  * Las relativas no están: tienen las mismas notas y los mismos acordes, y una
  * parte que descansa en el vi ya se escribe sin cambiar nada.
  */
@@ -25,42 +32,55 @@ export interface Modulacion {
   readonly pivote: { readonly antes: DegreeSymbol; readonly despues: DegreeSymbol };
   /**
    * Los grados de la parte nueva, **escritos en la vecina**, uno por compás. El
-   * primero es el pivote y la dominante nueva va antes que su tónica.
+   * primero es el pivote, la dominante nueva va antes que su tónica y el último
+   * es la vuelta.
    */
   readonly degrees: readonly DegreeSymbol[];
+  /**
+   * El acorde que trae de vuelta: la dominante de la tonalidad de la canción,
+   * escrita como grado de la vecina. Es el último de `degrees`.
+   */
+  readonly vuelta: DegreeSymbol;
 }
 
 const MODULACIONES: Readonly<Record<KeyMode, readonly Modulacion[]>> = {
   major: [
-    // De Do a Sol: Am es vi allí y ii aquí. Am – D – G – Em.
+    // De Do a Sol: Am es vi allí y ii aquí. Am – Em – D – G, y ese Sol en el que
+    // cae la cadencia es la dominante de Do.
     {
       a: 'dominante',
       sube: 7,
       pivote: { antes: 'vi', despues: 'ii' },
-      degrees: ['ii', 'V', 'I', 'vi'],
+      degrees: ['ii', 'vi', 'V', 'I'],
+      vuelta: 'I',
     },
-    // De Do a Fa: Dm es ii allí y vi aquí. Dm – Bb – C – F.
+    // De Do a Fa: Dm es ii allí y vi aquí. Dm – C – F – G: el Sol no es de Fa, es
+    // su dominante de la dominante, y en Do es la dominante a secas.
     {
       a: 'subdominante',
       sube: 5,
       pivote: { antes: 'ii', despues: 'vi' },
-      degrees: ['vi', 'IV', 'V', 'I'],
+      degrees: ['vi', 'V', 'I', 'V/V'],
+      vuelta: 'V/V',
     },
   ],
   minor: [
-    // De La menor a Mi menor: la tónica que se deja es el iv. Am – B – Em – C.
+    // De La menor a Mi menor: la tónica que se deja es el iv. Am – B – Em – E: la
+    // tónica nueva se hace mayor y es la dominante de La menor.
     {
       a: 'dominante',
       sube: 7,
       pivote: { antes: 'i', despues: 'iv' },
-      degrees: ['iv', 'V', 'i', 'VI'],
+      degrees: ['iv', 'V', 'i', 'V/iv'],
+      vuelta: 'V/iv',
     },
-    // De La menor a Re menor: Fa es VI allí y III aquí. F – Gm – A – Dm.
+    // De La menor a Re menor: Fa es VI allí y III aquí. F – A – Dm – E.
     {
       a: 'subdominante',
       sube: 5,
       pivote: { antes: 'VI', despues: 'III' },
-      degrees: ['III', 'iv', 'V', 'i'],
+      degrees: ['III', 'V', 'i', 'V/V'],
+      vuelta: 'V/V',
     },
   ],
 };

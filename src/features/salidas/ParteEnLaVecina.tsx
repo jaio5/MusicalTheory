@@ -34,7 +34,8 @@ export interface ParteEnLaVecinaProps {
  *
  * Dos caminos, a la tonalidad de la dominante y a la de la subdominante: cada
  * uno enseña los cuatro acordes de la parte nueva, dice cuál es el pivote y qué
- * es en cada tonalidad, y se escucha detrás de lo tuyo antes de ponerlo. Como
+ * es en cada tonalidad y cuál trae de vuelta (adr/0260), y se escucha detrás de
+ * lo tuyo antes de ponerlo. Como
  * «Otra vez, un tono arriba», lo propone el dominio y no pasa por el menú de
  * salidas: no gasta preguntas y se pone sin esperar.
  */
@@ -115,6 +116,9 @@ export function ParteEnLaVecina({
               <p className="text-text-muted">
                 {acordes[0]} es el pivote: el {modulacion.pivote.antes} de {keyName(tonic, mode)} y
                 el {modulacion.pivote.despues} de {nombre}.
+              </p>
+              <p className="text-text-muted">
+                {acordes.at(-1)} trae de vuelta: es la dominante de {keyName(tonic, mode)}.
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="quiet" tamano="compacto" onClick={() => onEscuchar(modulacion)}>

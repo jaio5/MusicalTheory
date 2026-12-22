@@ -270,9 +270,10 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   aceptarlo.
 - **Cambiar de tonalidad ya es un camino de Ideas**: un puente en la tonalidad
   de la dominante o de la subdominante, con su acorde pivote
-  ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). Queda
-  escribir la vuelta a la tonalidad de la canción, y las relativas, que piden un
-  modo por parte.
+  ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). El puente
+  acaba en la dominante de la canción, que lo trae de vuelta
+  ([adr/0260](./adr/0260-el-puente-acaba-en-la-dominante-de-la-cancion.md)).
+  Quedan las relativas, que piden un modo por parte.
 - **Lo que queda de Ideas**
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
@@ -282,8 +283,10 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     repetirla un tono arriba
     ([adr/0254](./adr/0254-ideas-propone-repetir-un-tono-arriba.md)) y un puente
     en la tonalidad de la dominante o de la subdominante, con su pivote
-    ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). Faltan la
-    vuelta escrita y las relativas con su modo. Dentro de la parte, `que-suba`
+    ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). La vuelta
+    va escrita
+    ([adr/0260](./adr/0260-el-puente-acaba-en-la-dominante-de-la-cancion.md));
+    faltan las relativas con su modo. Dentro de la parte, `que-suba`
     sigue siendo la dominante de la dominante o un color de tensión. **La IA no
     sabe que una parte sube**, y se queda así (decidido el 22 de diciembre de
     2026): decírselo no cabe en el tope del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al
