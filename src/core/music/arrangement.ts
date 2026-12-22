@@ -59,6 +59,7 @@ import type { TuningId } from '../instrument/tunings';
 import {
   DEFAULT_ROLE,
   isSectionRole,
+  nombreConPapel,
   capoEnSuSitio,
   leerAfinacion,
   leerCapo,
@@ -589,6 +590,27 @@ export function partBeats(part: Part): number {
  */
 export function partPlayBeats(part: Part): number {
   return partLength(part) * repeatsOf(part);
+}
+
+/**
+ * Dónde entra cada parte al tocar la canción, en pulsos, con su nombre y su
+ * papel (adr/0269).
+ *
+ * Es lo que un secuenciador enseña como marcas encima de la pista. **Una por
+ * parte y no una por vuelta**: las vueltas son la misma sección sonando otra
+ * vez, y cuatro marcas iguales seguidas no dicen nada. Una parte vacía no entra
+ * en ningún sitio.
+ */
+export function entradasDeLasPartes(
+  arrangement: Arrangement,
+): readonly { readonly beat: number; readonly nombre: string }[] {
+  let pulsos = 0;
+  return arrangement.parts.flatMap((part) => {
+    const dura = partPlayBeats(part);
+    const entrada = { beat: pulsos, nombre: nombreConPapel(part) };
+    pulsos += dura;
+    return dura > 0 ? [entrada] : [];
+  });
 }
 
 /**

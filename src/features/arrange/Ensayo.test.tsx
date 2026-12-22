@@ -590,3 +590,65 @@ describe('sin nada que ensayar', () => {
     expect(useBancoStore.getState().espacio).toBe('tocando');
   });
 });
+
+describe('el ensayo dice por qué parte vas (adr/0269)', () => {
+  /** La estrofa de `cancion()` y, detrás, un estribillo con nombre propio. */
+  function conEstribillo(): void {
+    cancion();
+    useArrangementStore.setState((estado) => ({
+      arrangement: {
+        parts: [
+          ...estado.arrangement.parts,
+          {
+            id: 'coro',
+            name: 'La de la playa',
+            role: 'estribillo',
+            blocks: [writtenBlock('c', 'IV', 4)],
+            notes: [],
+            bars: 1,
+          },
+        ],
+      },
+    }));
+  }
+
+  const rotulos = (caja: HTMLElement) =>
+    [...caja.querySelectorAll('[data-papel]')].map((rotulo) => rotulo.textContent);
+
+  it('antes de empezar rotula dónde entra cada parte, con su papel', () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    conEstribillo();
+    const { container } = render(<Ensayo deps={DEPS} />);
+
+    expect(rotulos(container)).toEqual(['Estrofa', 'Estribillo: La de la playa']);
+  });
+
+  it('mientras suena dice la parte, y la que entra en el acorde siguiente', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    conEstribillo();
+    const { container } = render(<Ensayo deps={DEPS} />);
+
+    await empezarYContar();
+    expect(rotulos(container)).toEqual(['Estrofa']);
+
+    await act(async () => {
+      metronomo.pulsar(4);
+    });
+    expect(rotulos(container)).toEqual(['Estrofa → Estribillo: La de la playa']);
+
+    await act(async () => {
+      metronomo.pulsar(4);
+    });
+    expect(rotulos(container)).toEqual(['Estribillo: La de la playa']);
+  });
+
+  it('con una sola parte no rotula nada, ni antes ni sonando', async () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    cancion();
+    const { container } = render(<Ensayo deps={DEPS} />);
+    expect(rotulos(container)).toEqual([]);
+
+    await empezarYContar();
+    expect(rotulos(container)).toEqual([]);
+  });
+});

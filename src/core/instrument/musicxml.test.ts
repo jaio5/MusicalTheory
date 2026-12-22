@@ -339,3 +339,22 @@ describe('una parte que sube de tono, en MusicXML (adr/0253)', () => {
     expect(cuarto).toContain('<root-step>C</root-step>');
   });
 });
+
+describe('el papel de una parte, en MusicXML (adr/0269)', () => {
+  it('la marca de ensayo lleva el papel delante del nombre', () => {
+    const xml = partituraEnMusicXml(
+      {
+        parts: [
+          parte({
+            name: 'La de la playa',
+            role: 'estribillo',
+            blocks: [writtenBlock('a', 'I', 4)],
+          }),
+        ],
+      } satisfies Arrangement,
+      cabecera(),
+    );
+
+    expect(xml).toContain('<rehearsal>Estribillo: La de la playa</rehearsal>');
+  });
+});
