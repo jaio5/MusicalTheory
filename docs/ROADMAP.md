@@ -61,9 +61,6 @@ Lo que eso pide y todavía no existe:
   pidió al principio en 22 de 25 en vez de en 7 de 25. A la cuarta ya no sabe de la
   primera, y solo con canciones que le dejan sitio en su tope. No lo ha leído un
   músico.
-- **Un «No.» a secas se toma a veces por fuera de tema.** En ese examen, a «No.» o
-  «No me convence.» tras un consejo el modelo contestó que no era de la canción en
-  5 de 50, y ahí la conversación se corta. Sin arreglar.
 - **Que el profesor también lea la canción**, y que la forma dé más de sí. Una
   parte nueva ya la propone, como una variante más que se pone al final
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)), y

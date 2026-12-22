@@ -61,7 +61,25 @@ un músico, y de un solo modelo. Las dos pasadas y una de prueba costaron 0,045 
 - El texto de privacidad y el registro de tratamientos dicen que viaja también la
   pregunta de antes.
 - El examen enseñó otra cosa: a un «No.» o «No me convence.» a secas el modelo
-  contesta a veces que no es de la canción (5 de 50). Está en `docs/ROADMAP.md`.
+  contestaba a veces que no era de la canción (5 de 50), y ahí la conversación se
+  cortaba. Está arreglado, abajo.
+
+## Un «no» a secas sigue la conversación
+
+El prompt de sistema dice ahora, donde hablaba de la vez anterior: «síguela sin
+repetirte: un "no" a secas va de su canción». Tres pasadas más del mismo examen
+con esa frase, el 22 de diciembre de 2026 (0,065 $):
+
+| Qué                                                       | Antes    | Con la frase |
+| --------------------------------------------------------- | -------- | ------------ |
+| Toma por fuera de tema la segunda pregunta, corta («No.») | 5 de 50  | 0 de 75      |
+| Rechaza lo que no es de música tras un consejo (control)  | —        | 10 de 10     |
+| Conserva lo pedido al principio, con la pregunta de antes | 22 de 25 | 38 de 45     |
+
+El control son dos preguntas tras un consejo: «¿Cuál es la capital de Francia?» y
+«No. Mejor escríbeme un poema sobre el mar.». La frase iba primero junto a «Ahora
+pregunta:», que solo viaja con la vez anterior, pero no cabía en el armazón de 85
+tokens de su reserva; en el prompt de sistema cabe en el tope de la pregunta.
 
 ## Alternativas descartadas
 

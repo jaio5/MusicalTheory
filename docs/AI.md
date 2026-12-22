@@ -1189,7 +1189,8 @@ a la tercera pregunta `anterior` lleva además `antes`, la pregunta de la vez
 anterior a la anterior, sin su respuesta. Con ella los topes bajan a 60 letras
 cada pregunta y 100 el consejo, que suman menos que 80 y 160: cabe en la misma
 reserva. En el prompt va la primera dentro de las marcas, tras «Antes de eso
-preguntó:».
+preguntó:». El prompt de sistema dice que un «no» a secas sigue la conversación:
+sin eso se tomaba a veces por fuera de tema.
 
 **Lo que vuelve y cómo se comprueba** (`features/salidas/pregunta-por-la-cancion.ts`,
 `validarRespuesta`):

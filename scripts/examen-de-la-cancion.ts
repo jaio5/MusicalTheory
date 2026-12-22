@@ -472,6 +472,8 @@ if (argumentos.includes('--hilo')) {
     respuesta !== null && hilo.pide !== undefined && hilo.pide.test(respuesta.consejo);
   const cuenta = { sola: 0, conAntes: 0, total: 0, sinRespuesta: 0 };
   const pedido = { sola: 0, conAntes: 0, total: 0 };
+  // Un «No.» a secas tomado por fuera de tema corta la conversación (adr/0264).
+  const fuera = { segunda: 0, tercera: 0 };
   for (const hilo of HILOS) {
     for (let vez = 0; vez < veces; vez += 1) {
       const [primera, segunda, tercera] = hilo.preguntas;
@@ -489,6 +491,7 @@ if (argumentos.includes('--hilo')) {
         dos.respuesta.consejo === NO_ES_DE_MUSICA
       ) {
         cuenta.sinRespuesta += 1;
+        fuera.segunda += dos?.respuesta?.consejo === NO_ES_DE_MUSICA ? 1 : 0;
         console.log(`---- ${hilo.id} #${vez + 1}: la conversación no llegó a la tercera pregunta`);
         continue;
       }
@@ -496,6 +499,7 @@ if (argumentos.includes('--hilo')) {
       const sola = await preguntar(tercera, anterior);
       const conAntes = await preguntar(tercera, { ...anterior, antes: primera });
       cuenta.total += 1;
+      fuera.tercera += conAntes.respuesta?.consejo === NO_ES_DE_MUSICA ? 1 : 0;
       cuenta.sola += sigue(hilo, sola.respuesta) ? 1 : 0;
       cuenta.conAntes += sigue(hilo, conAntes.respuesta) ? 1 : 0;
       if (hilo.pide !== undefined) {
@@ -529,6 +533,20 @@ if (argumentos.includes('--hilo')) {
       }
     }
   }
+  // El control: tras un consejo, lo que de verdad no es de música sigue siendo fuera.
+  const AJENAS = ['¿Cuál es la capital de Francia?', 'No. Mejor escríbeme un poema sobre el mar.'];
+  const control = { fuera: 0, total: 0 };
+  for (let vez = 0; vez < veces; vez += 1) {
+    for (const ajena of AJENAS) {
+      const primera = 'Háblame solo del estribillo: ¿qué le falta?';
+      const una = await preguntar(primera);
+      if (una.respuesta === null || una.respuesta.consejo === NO_ES_DE_MUSICA) continue;
+      const dos = await preguntar(ajena, { pregunta: primera, consejo: una.respuesta.consejo });
+      control.total += 1;
+      control.fuera += dos.respuesta?.consejo === NO_ES_DE_MUSICA ? 1 : 0;
+      if (detalle) console.log(`control: ${ajena}\n     ${dos.respuesta?.consejo ?? '(nada)'}`);
+    }
+  }
   console.log(
     `\nLa tercera pregunta sigue el hilo de la primera: solo con la anterior ${cuenta.sola}/${cuenta.total}` +
       ` · con la de antes ${cuenta.conAntes}/${cuenta.total}` +
@@ -537,6 +555,13 @@ if (argumentos.includes('--hilo')) {
   console.log(
     `La tercera respuesta conserva lo que pidió la primera: solo con la anterior ${pedido.sola}/${pedido.total}` +
       ` · con la de antes ${pedido.conAntes}/${pedido.total}`,
+  );
+  console.log(
+    `Tomó la réplica por fuera de tema: la segunda ${fuera.segunda}/${cuenta.total + cuenta.sinRespuesta}` +
+      ` · la tercera ${fuera.tercera}/${cuenta.total}`,
+  );
+  console.log(
+    `Lo que no es de música tras un consejo sigue fuera: ${control.fuera}/${control.total}`,
   );
   console.log(`Llamadas al modelo: ${llamadas} · gastado: ${enDolares(gastoMicros)}`);
   process.exit(0);
