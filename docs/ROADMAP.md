@@ -534,8 +534,10 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   en texto, la partitura en MusicXML y las marcas del MIDI lo escriben delante
   del nombre, y Ensayar dice por qué parte vas y cuál entra
   ([adr/0269](./adr/0269-el-papel-de-una-parte-se-lee-donde-no-hay-selector.md)).
-  Las lecciones y las salidas ya recibidas siguen sin leerlo, y en la hoja un
-  estribillo y una estrofa se dibujan igual: lo dice el selector «Sección».
+  En la hoja, el nombre de la parte hace de marca de ensayo: en su caja si tiene
+  papel, y en latón si es el estribillo
+  ([adr/0275](./adr/0275-el-nombre-de-una-parte-es-su-marca-de-ensayo.md)).
+  Las lecciones y las salidas ya recibidas siguen sin leerlo.
 
 ## 6. Que no estorbe
 

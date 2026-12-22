@@ -16,6 +16,7 @@ import {
   isDoubtful,
   partLength,
   blockChord,
+  nombreConPapel,
   roleInfo,
   roleOf,
   type KeyMode,
@@ -84,6 +85,22 @@ export function esHoja(punteo: Punteo): boolean {
 export function conPentagrama(punteo: Punteo): boolean {
   return punteo === 'partitura' || punteo === 'partitura-tab';
 }
+
+/**
+ * Cómo se dibuja el nombre de una parte según su papel (adr/0275): una idea, sin
+ * caja; una parte con papel, en su caja, como la marca de ensayo de una
+ * partitura; y el estribillo, además, en latón.
+ */
+type Marca = 'idea' | 'parte' | 'estribillo';
+
+function marcaDe(role: SectionRole): Marca {
+  if (role === 'idea' || role === 'estribillo') {
+    return role;
+  }
+  return 'parte';
+}
+
+const TONO_DE_LA_MARCA = { idea: 'quiet', parte: 'opcion', estribillo: 'realce' } as const;
 
 export interface PartRowProps {
   readonly part: Part;
@@ -301,8 +318,17 @@ export const PartRow = memo(function PartRow({
             }}
           />
         ) : (
-          <Chip onClick={() => setEditando(true)} tone="quiet" tamano="compacto">
-            {part.name}
+          // El nombre es la marca de ensayo de la parte (adr/0275): una idea va
+          // sin caja, una parte con papel la lleva y lo dice delante si el nombre
+          // no lo dice, y el estribillo va en latón, que es lo que se busca al
+          // recorrer una canción larga.
+          <Chip
+            onClick={() => setEditando(true)}
+            tone={TONO_DE_LA_MARCA[marcaDe(roleOf(part))]}
+            tamano="compacto"
+            title="Cambiar el nombre"
+          >
+            <span data-marca={marcaDe(roleOf(part))}>{nombreConPapel(part)}</span>
           </Chip>
         )}
 
