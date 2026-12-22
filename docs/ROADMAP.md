@@ -8,6 +8,47 @@ esto para no confundir lo que estorba hoy con lo que hará falta algún día.
 Lo que ya se hizo, en [HISTORIA.md](./HISTORIA.md). El porqué de cada decisión,
 en [adr/](./adr/).
 
+## En corto
+
+Repasado el 23 de diciembre de 2026. El detalle de cada cosa está más abajo, en su
+apartado.
+
+**Lo que solo puede hacer quien la usa, o alguien de fuera:**
+
+- **Tocar con una guitarra de verdad, en un teléfono y en Safari.** Casi todo lo
+  del micro está medido con grabaciones ajenas o con un WAV: faltan tomas propias
+  ([MEDIR.md](./MEDIR.md)), el micro de un teléfono y el toque en iOS.
+- **Que un músico lea y oiga lo que propone la IA**: los consejos y las variantes
+  de «Pregúntale por tu canción», los arranques de una idea, los puentes a otra
+  tonalidad y los patrones de la banda.
+- **Que la prueben personas**: sesiones y entrevistas, en [VALIDAR.md](./VALIDAR.md).
+- **Publicar y cobrar**: Stripe contra el servicio real y la revisión legal, en
+  [PARA-PUBLICAR.md](./PARA-PUBLICAR.md) y
+  [LEGAL-PARA-REVISAR.md](./LEGAL-PARA-REVISAR.md).
+- **Decisiones de precio**: bajar la salida de las ideas de 900 a 300 tokens, o
+  subir el tope de un prompt, mueve los cupos de los planes.
+- **Material que tiene que venir de fuera**: canciones con sus acordes anotados,
+  un sexto corpus escrito por un músico ajeno, preguntas nuevas para el profesor
+  y una definición citable de la escala menor mixta.
+
+**Lo que se puede hacer aquí, sin esperar a nadie:**
+
+- **Las capas**: grabar tomas encima del arreglo, con su tablatura.
+- **Escribir una inversión** (`C/E`): que un bloque guarde su bajo.
+- **Una nota sola, escrita como nota** en la toma y en diferido, y los power
+  chords en diferido.
+- **Tresillos y ligaduras en la hoja**, y cambiar un acorde por una nota y al
+  revés en la partitura.
+- **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
+  deslizar por una cuerda.
+- **Que la hoja sacada de un sonido sepa dónde cae el compás.**
+- **Lo que el dominio de Ideas no sabe construir**, los arranques a tres por
+  cuatro y la novena sobre la sexta o la séptima.
+- **Que las lecciones y las salidas ya recibidas lean el papel** de una parte, y
+  que las prácticas hechas vuelvan en la cola del repaso.
+- **Cabos de interfaz**: el muñeco del profesor a 390, la pista de que la columna
+  de tonalidad se desplaza y regenerar la escena y la mascota con la paleta.
+
 ## El objetivo
 
 Desde el 14 de diciembre de 2026 hay uno solo, y manda sobre el orden de abajo:
@@ -17,41 +58,22 @@ fuerte es componer: tocas, la aplicación reconoce lo que tocas y la IA te ayuda
 convertirlo en una canción y a moldearla a tu gusto —seguirla, aconsejarte,
 enseñarte variantes, una banda que se suma—, siempre con tu criterio por delante.
 
-Hecho de eso:
-
-- **La IA lee la canción entera y opina**: «Pregúntale por tu canción», en Ideas,
-  manda la canción en símbolos y una pregunta y devuelve un consejo y hasta tres
-  variantes de una parte, que se oyen y se ponen
-  ([adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md)). **Sin examinar
-  contra un modelo de verdad**: está probado con el modelo simulado.
-- **La IA corrige la canción entera** cuando se le pide en llano: pone o quita la
-  cejilla, la transporta, cambia un acorde en todas partes y escribe lo que se oyó
-  con duda; lo que va a hacer se lee antes y se hace al pulsar
-  ([adr/0209](./adr/0209-la-ia-corrige-la-cancion-entera-y-la-aplicacion-lo-hace.md)).
-  Tampoco está examinado contra un modelo de verdad.
-- **La tablatura se edita por trastes**: el número de la nota elegida se cambia con
-  menos y más, con un teclado de trastes en el teléfono o tecleándolo, y lo que
-  dura con cuatro botones
-  ([adr/0210](./adr/0210-la-tablatura-se-edita-por-trastes.md)). Sin probar a mano
-  en un teléfono.
-- **Las herramientas son una pantalla**: `/afinar` lleva afinador, metrónomo y
-  cejilla en tres pestañas
-  ([adr/0211](./adr/0211-las-herramientas-son-una-pantalla-con-pestanas.md)), y la
-  pantalla se llama «Herramientas». **Escuchando, la nota va arriba y las cuerdas
-  debajo** ([adr/0212](./adr/0212-escuchando-la-nota-va-arriba-y-las-cuerdas-debajo.md)):
-  medido con un tono sintético en Chromium, no con una guitarra.
-
 Lo que eso pide y todavía no existe:
 
-- **Examinar lo que aconseja.** Un examen como el del profesor, con canciones y
-  preguntas de verdad contra la API, que diga cuántas veces el consejo afirma algo
-  falso de la canción y cuántas variantes pasan el validador. **El examen se ha
-  pasado una vez** contra `gpt-6-luna` (`pnpm examen:cancion --api`,
-  [MEDIR.md](./MEDIR.md), «4 bis»): hizo lo pedido en 17 de 19, pasaron el dominio
-  las 5 variantes y 7 de 8 cambios, y ningún consejo nombra un acorde que la
-  canción no tenga. Destapó que sustituir en toda la canción no llegaba nunca con
-  OpenAI, ya arreglado. Repetidos tres casos seis veces: la variante pedida llega
-  la mitad de las veces, y a «¿qué le falta?» añade vueltas que nadie pidió en 4 de 6. Falta que lo lea un músico. La pantalla sigue diciendo que es una opinión y que puede equivocarse.
+- **Que un músico lea lo que aconseja.** «Pregúntale por tu canción» lee la canción
+  entera, opina, propone variantes y hace nueve correcciones cerradas
+  ([adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md),
+  [adr/0209](./adr/0209-la-ia-corrige-la-cancion-entera-y-la-aplicacion-lo-hace.md)).
+  Está examinada contra `gpt-6-luna` ([MEDIR.md](./MEDIR.md), «4 bis»): en la
+  última pasada hace lo pedido en 19 de 19 y la forma en 74 de 75. Lo que el
+  examen no cuenta es si el consejo afirma algo falso de la canción o si la
+  variante suena mejor: eso se lee y se oye. De veinte peticiones de variante,
+  quince trajeron una que pasó el dominio. La pantalla sigue diciendo que es una
+  opinión y que puede equivocarse.
+- **La tablatura se edita por trastes** sin haberla probado a mano en un teléfono
+  ([adr/0210](./adr/0210-la-tablatura-se-edita-por-trastes.md)), y el afinador con
+  la nota arriba está medido con un tono sintético en Chromium, no con una guitarra
+  ([adr/0212](./adr/0212-escuchando-la-nota-va-arriba-y-las-cuerdas-debajo.md)).
 - **Que la conversación siga más de dos veces.** La pregunta siguiente lleva la
   anterior, lo que se contestó y si se puso una variante
   ([adr/0213](./adr/0213-la-pregunta-por-la-cancion-recuerda-la-anterior.md)), y la
@@ -110,20 +132,7 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   vivo, aunque al parar la toma se relee con el modelo y eso es lo que se escribe
   ([adr/0234](./adr/0234-la-toma-se-relee-al-parar.md)), sin probar con un micro
   de verdad ni en Safari; y con cuatro guitarristas
-  de entrenamiento, lo que más subiría la cifra son más grabaciones anotadas.
-- **Las plantillas, medidas con guitarras de verdad, tenían el techo en un
-  60–69 %.** Con GuitarSet
-  (una acústica, seis guitarristas, dos micros) escriben bien la tríada
-  el 60 % del tiempo con el U-87 y el 69 % con la pastilla en el ajuste; de lo que
-  falla, el 97 % lleva «?». Con Guitar-TECHS (una eléctrica, acorde a acorde, sin
-  usar para ajustar) da 94–95 %. Lo subió elegir la secuencia con un Viterbi sobre
-  todas las plantillas y quitar la sexta y los suspendidos del diferido
-  ([adr/0156](./adr/0156-el-diferido-elige-entre-todos-los-acordes.md)); croma NNLS
-  y basic-pitch no ganaban lo que cuestan
-  ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
-  Subir de ahí pedía otra manera de oír, no otro ajuste: es el modelo de arriba.
-  El conjunto ciego de GuitarSet ya se gastó, también para el modelo: la próxima
-  medida limpia es con tomas propias.
+  de entrenamiento, lo que más subiría la cifra son más grabaciones anotadas. El conjunto ciego de GuitarSet ya se gastó: la próxima medida limpia es con tomas propias. Sin los pesos leen las plantillas, que con guitarras de verdad se quedan en un 60–69 % de la tríada ([adr/0152](./adr/0152-los-acordes-se-miden-con-guitarras-reales-y-el-motor-se-queda.md)).
 - **Acertar como los programas que sacan los acordes de una canción** (pedido el
   15 de diciembre de 2026). La vara es otra: canciones grabadas, con la mezcla
   entera, y sus acordes anotados por la comunidad. El banco ya las lee
@@ -189,11 +198,6 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   que dejan sonar las cuerdas. Queda también cambiar un acorde por una nota y al
   revés, en la partitura. **Acertar qué acorde es** ha subido con el modelo de
   acordes (adr/0233); medirlo con quien la usa sí pide las grabaciones.
-- **De eso, lo que ya está arreglado es la honestidad, no el acierto**
-  ([adr/0043](./adr/0043-dos-maneras-de-equivocarse.md)): la confianza mira las dos
-  maneras de equivocarse —el empate y el mal parecido— en vez de solo la primera, y
-  lo analizado en diferido lleva por fin su duda en vez de llegar como certeza.
-  Ahora un acorde mal tocado sale con «?» en vez de afirmarse.
 - **El modelo de armónicos está cambiado**
   ([adr/0107](./adr/0107-los-armonicos-se-miden-en-su-serie.md)). Cada armónico se
   mide en su propia serie y no en una tabla, se mira hasta el duodécimo y el bajo
@@ -218,12 +222,6 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   ([adr/0107](./adr/0107-los-armonicos-se-miden-en-su-serie.md)), pero solo
   desempata: escribir `C/E` pide que un bloque sepa guardar su bajo, y eso toca el
   lienzo, la partitura, el reproductor y lo que se guarda.
-- **El reconocimiento en vivo sí aguanta una CPU lenta, y está medido.** Con el
-  micrófono falso tocando un `C-F-G-Am` y la CPU frenada ×1, ×4, ×6, ×10 y ×20,
-  escribe los cuatro acordes en los cinco casos —`gama-media.mjs` del skill
-  `arrancar`, 22 de septiembre de 2026—. **Lo que no dice esa cifra**: el micro
-  falso da señal limpia, así que mide si el motor llega a tiempo y no si acierta
-  con una guitarra en una habitación.
 - **Sigue sin medirse el análisis de la grabación entera en un aparato de gama
   media.** Es otra cosa, va en un worker, y los números salen de un Ryzen de
   sobremesa: el de dos minutos tarda 1,1 s aquí y allí serían diez.
@@ -278,21 +276,6 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
 - **El presupuesto del profesor está casi lleno: 693 de 700 tokens** en el peor
   caso, con la pieza de tu canción en el menú (adr/0271). No cabe otra frase en
   el prompt sin subirlo, y subirlo baja los cupos.
-- **El copiloto en línea se retiró**
-  ([adr/0119](./adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)):
-  nadie llenaba los bloques fantasma desde que se fue el panel de ideas. Si
-  vuelve, tiene que volver con otra fuente —una salida aceptada, o una propuesta
-  del dominio sin modelo— y con la regla del
-  [adr/0033](./adr/0033-el-copiloto-propone-y-no-escribe.md): nada entra sin
-  aceptarlo.
-- **Cambiar de tonalidad ya es un camino de Ideas**: un puente en la tonalidad
-  de la dominante o de la subdominante, con su acorde pivote
-  ([adr/0259](./adr/0259-una-parte-nueva-en-la-tonalidad-vecina.md)). El puente
-  acaba en la dominante de la canción, que lo trae de vuelta
-  ([adr/0260](./adr/0260-el-puente-acaba-en-la-dominante-de-la-cancion.md)).
-  Y hay un tercer camino, a la relativa, escrito con los grados de la canción
-  ([adr/0261](./adr/0261-el-puente-en-la-relativa-no-cambia-el-tono-de-la-parte.md)).
-  Ninguno de los tres lo ha oído un músico.
 - **Lo que queda de Ideas**
   ([adr/0151](./adr/0151-ideas-pide-con-rumbo-e-inspiracion-y-el-dominio-contesta-solo.md)
   a [adr/0154](./adr/0154-ideas-desde-un-audio-que-se-graba-o-se-sube.md)):
@@ -307,7 +290,8 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     ([adr/0260](./adr/0260-el-puente-acaba-en-la-dominante-de-la-cancion.md));
     y la relativa también, sin modo por parte
     ([adr/0261](./adr/0261-el-puente-en-la-relativa-no-cambia-el-tono-de-la-parte.md)). Dentro de la parte, `que-suba`
-    sigue siendo la dominante de la dominante o un color de tensión. **La IA no
+    sigue siendo la dominante de la dominante o un color de tensión. Ninguno de
+    los tres caminos a otra tonalidad lo ha oído un músico. **La IA no
     sabe que una parte sube**, y se queda así (decidido el 22 de diciembre de
     2026): decírselo no cabe en el tope del prompt (adr/0241). El `flamenco` en mayor ya se cumple sin modular, al
     continuar: baja la andaluza de la relativa menor
@@ -472,15 +456,6 @@ Lo que queda, en el orden en que se hace:
   `V7` con ese timbre es más fácil o más difícil que con el instrumento de verdad.
   Los arpegios pasaron una medida a ciegas (120 casos, sin fallos de teoría), pero
   no una guitarra: el acorde plaqueado sigue bloqueado por el croma.
-- **Lo que ya no falta**: el ritmo y la lectura se explican en la teoría (figuras,
-  síncopa, compuesto, claves, expresión) y se preguntan también con un pentagrama
-  dibujado ([adr/0135](./adr/0135-el-pentagrama-se-dibuja-en-las-preguntas.md)); el
-  ritmo y las escalas enteras se oyen
-  ([adr/0134](./adr/0134-el-oido-dicta-ritmos-y-escalas-enteras.md)); el oído trae inversiones, especies de
-  séptima, secundarias, esquemas y dictado melódico; los acordes se tocan
-  arpegiados; cada curso de Lenguaje se lee, se canta y se escribe; y **el repaso
-  hace sonar lo fallado de oído**
-  ([adr/0131](./adr/0131-lo-fallado-de-oido-vuelve-sonando-en-el-repaso.md)).
 - **Lo práctico no lee todo lo que la teoría explica**
   ([adr/0169](./adr/0169-cada-curso-de-lenguaje-tiene-sus-cuatro-destrezas.md)).
   Cada curso de Lenguaje tiene ya sus cuatro destrezas, con una unidad de leer un
@@ -545,16 +520,10 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 - **El camino con base de datos pide Docker.** Las rutas de IA exigen cuenta,
   así que probar la IA de punta a punta pide levantar Postgres. Se hizo una vez
   con un Postgres embebido y funcionó, pero no está montado como opción.
-- **Trastes igual de anchos.** En una guitarra se estrechan hacia el puente. Se
-  queda así a propósito: el diagrama se lee mejor.
-
 - **Las dianas de la rueda, en un teléfono de 320.** Valen 44 px o más en todas
   partes desde 390 de ancho
   ([adr/0158](./adr/0158-tres-cabos-del-rediseno-pedir-a-la-vista-un-laton-y-la-rueda-en-44.md));
   a 320 de ventana no se puede pasar de 41.
-- **Sin plan, lo fallado se apunta en el navegador y el repaso sigue yendo con
-  plan** (decidido el 21 de diciembre de 2026): la pantalla del repaso dice cuántas
-  esperan. El repaso mismo sigue yendo con plan: decidido el mismo día, porque es lo que vende Básico.
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
   - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a
@@ -570,10 +539,6 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 - **Regenerar la escena y la mascota con la paleta del
   [adr/0070](./adr/0070-la-sala-encendida.md)**: `arte/portada/build.py` y
   `arte/mascota/build.py`.
-- **Texto a 12 px que no es rótulo**: la regla ya lo vigila
-  ([adr/0142](./adr/0142-menos-chapa.md)), y la lista de excepciones de
-  `screens/coherencia.test.ts` está vacía: no hay ninguna y un fichero nuevo con
-  prosa pequeña falla. Sube al cuerpo o se quita.
 
 ## Lo que le falta a tocar canciones
 
@@ -604,8 +569,21 @@ No es deuda, son decisiones, y están aquí para no volver a proponerlas:
   ([adr/0167](./adr/0167-un-simulacro-de-la-prueba-de-acceso-puntua-y-no-coloca.md)).
 - **Un instrumento por ahora**, con el mapa del segundo escrito
   ([adr/0012](./adr/0012-un-instrumento-por-ahora.md)).
-- **Más de dos canales de texto libre.** Hay dos, la pregunta al profesor y las
-  directrices de una salida
-  ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md), abierto por
-  [adr/0052](./adr/0052-el-segundo-canal-de-texto-libre.md)), y el profesor solo
-  contesta de música.
+- **Más canales de texto libre de los que hay.** Son tres: la pregunta al
+  profesor, el texto libre de Ideas y la pregunta por tu canción
+  ([adr/0015](./adr/0015-un-solo-canal-de-texto-libre.md),
+  [adr/0052](./adr/0052-el-segundo-canal-de-texto-libre.md),
+  [adr/0208](./adr/0208-la-ia-lee-la-cancion-entera-y-opina.md)); viajan también
+  los nombres de tus partes, y el profesor solo contesta de música.
+- **El copiloto en línea se retiró**
+  ([adr/0119](./adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)):
+  nadie llenaba los bloques fantasma desde que se fue el panel de ideas. Si
+  vuelve, tiene que volver con otra fuente —una salida aceptada, o una propuesta
+  del dominio sin modelo— y con la regla del
+  [adr/0033](./adr/0033-el-copiloto-propone-y-no-escribe.md): nada entra sin
+  aceptarlo.
+- **Trastes igual de anchos.** En una guitarra se estrechan hacia el puente. Se
+  queda así a propósito: el diagrama se lee mejor.
+- **Sin plan, lo fallado se apunta en el navegador y el repaso sigue yendo con
+  plan** (decidido el 21 de diciembre de 2026): la pantalla del repaso dice cuántas
+  esperan. El repaso mismo sigue yendo con plan: decidido el mismo día, porque es lo que vende Básico.
