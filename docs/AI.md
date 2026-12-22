@@ -1217,11 +1217,13 @@ sin eso se tomaba a veces por fuera de tema.
   toca algún acorde de lo que viajó; `corregir` un acorde que viajó como dudoso
   (`?A4`) con el grado que es. Y la forma
   ([adr/0216](./adr/0216-la-forma-son-dos-cambios-mas-ordenar-y-vueltas.md)):
-  `ordenar` con `orden`, todas las partes una vez y en otro orden que el que
-  tienen; `vueltas` con `parte` y `veces` (1 a `MAX_REPEATS`), distintas de las que
+  `ordenar` con `orden`, todas las partes y en otro orden que el que tienen, y si
+  alguna vuelve —nunca seguida de sí misma— es una copia más
+  ([adr/0268](./adr/0268-la-forma-se-examina-y-ordenar-admite-partes-que-vuelven.md)); `vueltas` con `parte` y `veces` (1 a `MAX_REPEATS`), distintas de las que
   ya tiene; `papel` con `parte` y un papel distinto del suyo; y `repetir` con
-  `parte` y `tras`, una copia de la parte detrás de otra, si no queda seguida de sí
-  misma y cabe ([adr/0241](./adr/0241-la-ia-cambia-el-papel-de-una-parte-y-la-repite.md)).
+  `parte` y `tras`, una copia de la parte detrás de otra, si cabe
+  ([adr/0241](./adr/0241-la-ia-cambia-el-papel-de-una-parte-y-la-repite.md)); pegada
+  a sí misma, o con veces y sin sitio, se lee como sus vueltas (adr/0268).
   Los grados de un cambio, el papel y `tras` no van enumerados en el esquema: los
   comprueba el contrato. Dos cejillas, dos transportes, dos órdenes, o dos vueltas
   o dos papeles de la misma parte se pisan. **La frase

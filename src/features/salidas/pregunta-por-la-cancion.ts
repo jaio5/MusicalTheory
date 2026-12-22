@@ -511,13 +511,17 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
         const referencia = typeof una === 'string' ? referenciaDe(cancion, una) : null;
         return referencia?.tipo === 'parte' ? [referencia.id] : [];
       });
-      // Todas, una vez cada una, y en otro orden que el que ya tienen: ordenar
-      // no quita partes ni las repite.
+      // Todas, y en otro orden que el que ya tienen: ordenar no quita partes. Sí
+      // puede repetirlas (adr/0268): «estrofa, estribillo, estrofa…» se pide así, y
+      // cada vuelta de más es una copia. Dos veces seguidas no: eso son sus vueltas.
       const todas =
-        crudos.length === cancion.partes.length &&
-        cancion.partes.every((suya) => orden.includes(suya.id));
-      const yaEstaAsi = cancion.partes.every((suya, i) => suya.id === orden[i]);
-      return todas && !yaEstaAsi ? { tipo: 'ordenar', orden } : null;
+        orden.length === crudos.length && cancion.partes.every((suya) => orden.includes(suya.id));
+      const cabe = orden.length <= MAX_PARTS;
+      const seguidas = orden.some((id, i) => id === orden[i - 1]);
+      const yaEstaAsi =
+        orden.length === cancion.partes.length &&
+        cancion.partes.every((suya, i) => suya.id === orden[i]);
+      return todas && cabe && !seguidas && !yaEstaAsi ? { tipo: 'ordenar', orden } : null;
     }
     case 'vueltas': {
       const referencia =
@@ -541,10 +545,23 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
       const parte = parteDe(cancion, crudo['parte']);
       const tras = cancion.partes.findIndex((suya) => suya === parteDe(cancion, crudo['tras']));
       // Detrás de sí misma, o delante, es tocarla otra vez seguida: eso son sus
-      // vueltas. Y con el lienzo lleno no cabe otra.
+      // vueltas, y así se hace (adr/0268), que es como lo escribe a veces el modelo
+      // cuando se le pide «dos veces seguidas». Y con el lienzo lleno no cabe otra.
       const seguida =
         cancion.partes[tras] === parte || (tras !== -1 && cancion.partes[tras + 1] === parte);
-      return parte !== undefined && tras !== -1 && !seguida && cancion.partes.length < MAX_PARTS
+      if (parte !== undefined && seguida) {
+        return parte.vueltas < MAX_REPEATS
+          ? { tipo: 'vueltas', parte: parte.id, veces: parte.vueltas + 1 }
+          : null;
+      }
+      // Y sin decir detrás de cuál pero con sus veces, también: «repetir, dos veces».
+      const veces = crudo['veces'];
+      if (parte !== undefined && (crudo['tras'] ?? null) === null) {
+        return entero(veces, 1, MAX_REPEATS) && veces !== parte.vueltas
+          ? { tipo: 'vueltas', parte: parte.id, veces }
+          : null;
+      }
+      return parte !== undefined && tras !== -1 && cancion.partes.length < MAX_PARTS
         ? { tipo: 'repetir', parte: parte.id, tras: cancion.partes[tras]!.id }
         : null;
     }
@@ -586,6 +603,19 @@ function leerCambios(crudos: unknown, cancion: CancionParaLaIa): Cambio[] {
 }
 
 /**
+ * Si un orden es de estas partes: las nombra todas, no nombra ninguna que no esté
+ * y, con las que repite, cabe en el lienzo.
+ */
+export function ordenaEstasPartes(montaje: Arrangement, orden: readonly string[]): boolean {
+  const ids = new Set(montaje.parts.map((parte) => parte.id));
+  return (
+    orden.length <= MAX_PARTS &&
+    orden.every((id) => ids.has(id)) &&
+    montaje.parts.every((parte) => orden.includes(parte.id))
+  );
+}
+
+/**
  * Un cambio hecho en la canción. **Transportar no pasa por aquí**: la tonalidad no
  * vive en el montaje, y quien pinta lo hace con `cambiarTonalidad`. Devuelve el
  * mismo montaje si no cambia nada.
@@ -610,12 +640,19 @@ export function hacerCambio(
   if (cambio.tipo === 'ordenar') {
     // Solo si las partes siguen siendo las que se ordenaron: con una de más o
     // de menos, el orden pedido ya no es el de esta canción.
-    const lasMismas =
-      cambio.orden.length === montaje.parts.length &&
-      montaje.parts.every((parte) => cambio.orden.includes(parte.id));
-    return lasMismas
-      ? cambio.orden.reduce((ordenado, id, i) => movePart(ordenado, id, i), montaje)
-      : montaje;
+    if (!ordenaEstasPartes(montaje, cambio.orden)) {
+      return montaje;
+    }
+    // La primera vez que sale una parte es ella; las demás, una copia suya puesta
+    // detrás de la que acaba de colocarse (adr/0268).
+    const vistas = new Set<string>();
+    return cambio.orden.reduce((ordenado, id, i) => {
+      if (vistas.has(id)) {
+        return copyPart(ordenado, id, ordenado.parts[i - 1]!.id, nuevoId);
+      }
+      vistas.add(id);
+      return movePart(ordenado, id, i);
+    }, montaje);
   }
   let tocado = false;
   const parts = montaje.parts.map((parte) => {

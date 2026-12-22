@@ -19,7 +19,12 @@ import { nuevoId, useArrangementStore } from '@state/arrangement-store';
 import { selectActiveKey, useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 
-import { acordesQueToca, hacerCambio, type Cambio } from './pregunta-por-la-cancion';
+import {
+  acordesQueToca,
+  hacerCambio,
+  ordenaEstasPartes,
+  type Cambio,
+} from './pregunta-por-la-cancion';
 
 export interface CambiosEnLaCancionProps {
   readonly cambios: readonly Cambio[];
@@ -105,12 +110,15 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
       }
       case 'ordenar': {
         const nombres = cambio.orden.flatMap((id) => nombreDe(id) ?? []);
-        const lasMismas =
-          cambio.orden.length === montaje.parts.length && nombres.length === cambio.orden.length;
-        return lasMismas
+        const copias = cambio.orden.length - new Set(cambio.orden).size;
+        return ordenaEstasPartes(montaje, cambio.orden)
           ? {
-              frase: `Poner las partes en este orden: ${nombres.join(', ')}`,
-              sePuede: montaje.parts.some((parte, i) => parte.id !== cambio.orden[i]),
+              frase:
+                `Poner las partes en este orden: ${nombres.join(', ')}` +
+                (copias === 0
+                  ? ''
+                  : `. ${copias === 1 ? 'La que vuelve se copia como una parte más' : 'Las que vuelven se copian como partes nuevas'}`),
+              sePuede: copias > 0 || montaje.parts.some((parte, i) => parte.id !== cambio.orden[i]),
             }
           : { frase: 'Ordenar unas partes que ya no son las de tu canción', sePuede: false };
       }
