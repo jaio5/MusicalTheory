@@ -473,7 +473,7 @@ Lo que queda, en el orden en que se hace:
   72 como mucho y sin medir con dedos ajenos
   ([adr/0225](./adr/0225-el-ritmo-que-se-lee-lleva-semicorcheas-y-va-mas-despacio.md))—, las melodías en menor llevan la sensible desde 3.º del Elemental
   ([adr/0248](./adr/0248-la-sensible-entra-en-las-melodias-en-menor.md)) y suben por la
-  menor melódica desde 4.º ([adr/0249](./adr/0249-la-menor-melodica-sube-en-cuarto.md)), llevan una nota cromática en mayor en el Profesional ([adr/0251](./adr/0251-el-cromatismo-entra-en-las-melodias-del-profesional.md)), y en menor el cuarto alzado o el quinto bajado ([adr/0255](./adr/0255-el-cromatismo-entra-en-menor-junto-a-la-dominante.md)), el dictado es de alturas y en clave de sol, y las claves de do en 1.ª y
+  menor melódica desde 4.º ([adr/0249](./adr/0249-la-menor-melodica-sube-en-cuarto.md)), llevan una nota cromática en mayor en el Profesional ([adr/0251](./adr/0251-el-cromatismo-entra-en-las-melodias-del-profesional.md)), y en menor el cuarto alzado o el quinto bajado ([adr/0255](./adr/0255-el-cromatismo-entra-en-menor-junto-a-la-dominante.md)), el dictado es de alturas, en clave de sol y desde 3.º también en clave de fa ([adr/0262](./adr/0262-el-dictado-tambien-se-escribe-en-clave-de-fa.md)), y las claves de do en 1.ª y
   2.ª y la de fa en 3.ª se leen en 2.º del Profesional pero sin armadura
   ([adr/0226](./adr/0226-se-leen-las-siete-claves-y-las-tres-nuevas-sin-armadura.md)). De las
   prácticas hechas vuelve una en la práctica del día, en el sitio de un paso de

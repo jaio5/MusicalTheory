@@ -420,7 +420,9 @@ export function programaDe(
       bajoAnterior = null;
       continue;
     }
-    const midis = alturasDe(step, tonic, mode, bajoAnterior);
+    const altas = alturasDe(step, tonic, mode, bajoAnterior);
+    const baja = esNotas(step) ? (exercise.baja ?? 0) : 0;
+    const midis = baja === 0 ? altas : altas.map((midi) => midi - baja);
     bajoAnterior = esNotas(step) ? null : Math.min(...midis);
     eventos.push({ startBeat: cursor, beats: exercise.beats, midis });
     cursor += exercise.beats;
@@ -657,6 +659,30 @@ export interface EarExercise {
   readonly choices: readonly Choice[];
   /** Por qué la buena es la buena. Se enseña después de contestar. */
   readonly why: string;
+  /**
+   * Semitonos que bajan las notas sueltas al sonar: el dictado en clave de fa
+   * (adr/0262) suena donde se escribe. Los acordes de la referencia no bajan.
+   */
+  readonly baja?: 12 | 24;
+  /**
+   * La tonalidad en la que está escrito, si la pone el ejercicio y no quien
+   * estudia: las melodías de las prácticas de curso (adr/0262). Quien lo hace
+   * sonar la usa en vez de la suya (`tonalidadAlSonar`).
+   */
+  readonly en?: { readonly tonic: PitchClass; readonly mode: KeyMode };
+}
+
+/**
+ * La tonalidad en la que suena un ejercicio: la suya si la trae, o la de quien
+ * estudia. Sin esto un dictado escrito en Mi menor sonaba en la tonalidad de la
+ * sesión, y con el otro modo ni sonaba: su casa no existe allí.
+ */
+export function tonalidadAlSonar(
+  exercise: Pick<EarExercise, 'en'>,
+  tonic: PitchClass,
+  mode: KeyMode,
+): { readonly tonic: PitchClass; readonly mode: KeyMode } {
+  return exercise.en ?? { tonic, mode };
 }
 
 /**

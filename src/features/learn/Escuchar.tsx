@@ -7,6 +7,7 @@ import {
   enNotacion,
   NOTACION_DE_PARTIDA,
   programaDe,
+  tonalidadAlSonar,
   sonidoDe,
   type EarExercise,
   type KeyMode,
@@ -53,7 +54,9 @@ export function useEscuchar(tonic: PitchClass, mode: KeyMode): (ejercicio: EarEx
       // navegador no deja abrir el audio ese aviso no llega nunca y el botón se
       // queda diciendo «Sonando…» para siempre. Aquí lo único que hace falta es
       // poder volver a pulsarlo, y eso no necesita saber si suena.
-      void playerRef.current.play(programaDe(ejercicio, tonic, mode, bpm));
+      // Una melodía de las prácticas de curso trae su tonalidad (adr/0262).
+      const suena = tonalidadAlSonar(ejercicio, tonic, mode);
+      void playerRef.current.play(programaDe(ejercicio, suena.tonic, suena.mode, bpm));
     },
     [tonic, mode, bpm],
   );
