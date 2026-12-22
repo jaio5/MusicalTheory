@@ -23,9 +23,17 @@ import {
   NIVELES_PRACTICOS,
   pasosDeLaPractica,
   ritmoDelNivel,
+  ritmoEnAmalgama,
+  BPM_DE_LA_CORCHEA_EN_AMALGAMA,
   type NivelPractico,
 } from './practica-del-curso';
-import { dictadoEscrito, melodiaEscrita, toleranciaDelPulso } from './practicos';
+import {
+  dictadoEscrito,
+  golpesEsperados,
+  melodiaEscrita,
+  negrasPorPulso,
+  toleranciaDelPulso,
+} from './practicos';
 import { MOMENTOS, type Ejercicio } from './tipos';
 
 /**
@@ -1024,5 +1032,83 @@ describe('el dictado en clave de fa', () => {
         );
       }
     }
+  });
+});
+
+/**
+ * Leer un ritmo en compás de amalgama (adr/0263): el 5/8 y el 7/8, desde 4.º del
+ * Elemental, que es donde se explican, con la corchea de pulso.
+ */
+describe('el ritmo en amalgama', () => {
+  const lecturas = (unidad: string, curso: string, momento: (typeof MOMENTOS)[number]) =>
+    pasosDeLaPractica(
+      findUnit(unidad)!.unit as PracticaUnit,
+      NIVELES_PRACTICOS[curso]!,
+      momento,
+    ).map((paso) => paso.ejercicio as Extract<Ejercicio, { tipo: 'leer-ritmo' }>);
+
+  it('los cursos que no la han visto no la leen', () => {
+    for (const curso of ['elemental-1', 'elemental-2', 'elemental-3']) {
+      expect(ritmoEnAmalgama(NIVELES_PRACTICOS[curso]!, 2, 'x')).toBeNull();
+    }
+    for (const momento of MOMENTOS) {
+      expect(
+        lecturas('e3-leer-ritmo', 'elemental-3', momento).every(
+          (ritmo) => ritmo.amalgama === undefined,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('desde 4.º es la última lectura de Practica y de Úsalo, y ninguna de Aprende', () => {
+    for (const [unidad, curso] of [
+      ['e4-leer-ritmo', 'elemental-4'],
+      ['p1-leer-ritmo', 'profesional-1'],
+      ['p2-leer-ritmo', 'profesional-2'],
+    ] as const) {
+      for (const momento of MOMENTOS) {
+        const leidas = lecturas(unidad, curso, momento);
+        expect(leidas.map((ritmo) => ritmo.amalgama !== undefined)).toEqual(
+          leidas.map((_, indice) => momento !== 'aprende' && indice === leidas.length - 1),
+        );
+      }
+    }
+  });
+
+  it('cada grupo lo llena una celda, el pulso es la corchea y el compás suma lo que dice', () => {
+    const cuarto = NIVELES_PRACTICOS['elemental-4']!;
+    const vistas = new Set<string>();
+    for (let n = 0; n < 60; n += 1) {
+      const ritmo = ritmoEnAmalgama(cuarto, 2, `amalgama-${n}`)!;
+      const grupos = ritmo.amalgama!;
+      vistas.add(grupos.join('+'));
+      const corcheas = grupos.reduce((suma, uno) => suma + uno, 0);
+      expect([5, 7]).toContain(corcheas);
+      expect(ritmo.pulsosPorCompas).toBe(corcheas);
+      expect(ritmo.compuesto).toBe(false);
+      expect(negrasPorPulso(ritmo)).toBe(0.5);
+      expect(ritmo.bpm).toBeLessThanOrEqual(BPM_DE_LA_CORCHEA_EN_AMALGAMA);
+      // Dos compases: una celda por grupo, y cada una dura lo que su grupo.
+      expect(ritmo.ritmo).toHaveLength(2 * grupos.length);
+      ritmo.ritmo.forEach((celda, indice) => {
+        const negras = CELDAS[celda].golpes.reduce((suma, golpe) => suma + golpe.negras, 0);
+        expect(negras).toBe(grupos[indice % grupos.length]! / 2);
+      });
+      expect(ritmo.enunciado).toContain(`en ${corcheas}/8 (${grupos.join('+')})`);
+      expect(ritmo.enunciado).toMatch(/El metrónomo marca cada corchea\.$/);
+      expect(ritmo.porque).toContain(`a ${ritmo.bpm} la corchea`);
+      // Los golpes caen en corcheas enteras, y la tolerancia no baja de la de siempre.
+      const corchea = 60_000 / ritmo.bpm;
+      for (const golpe of golpesEsperados(ritmo)) {
+        expect(Math.abs(golpe / corchea - Math.round(golpe / corchea))).toBeLessThan(0.01);
+      }
+      expect(toleranciaDelPulso(ritmo)).toBeGreaterThanOrEqual(46);
+    }
+    expect([...vistas].sort()).toEqual(['2+2+3', '2+3', '3+2', '3+2+2']);
+  });
+
+  it('el pulso de un simple es la negra y el de un compuesto, la negra con puntillo', () => {
+    expect(negrasPorPulso({ compuesto: false })).toBe(1);
+    expect(negrasPorPulso({ compuesto: true })).toBe(1.5);
   });
 });

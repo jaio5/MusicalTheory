@@ -50,9 +50,20 @@ import type {
 
 /* ─── Leer un ritmo pulsando ─── */
 
+/**
+ * Cuántas negras dura el pulso que cuenta el metrónomo: una en los simples, una
+ * y media en los compuestos y media —la corchea— en los de amalgama (adr/0263).
+ */
+export function negrasPorPulso(ejercicio: Pick<LeerRitmo, 'compuesto' | 'amalgama'>): number {
+  if (ejercicio.amalgama !== undefined) {
+    return 0.5;
+  }
+  return ejercicio.compuesto ? 1.5 : 1;
+}
+
 /** Lo que dura una negra, en ms, al tempo del ejercicio. */
 function msPorNegra(ejercicio: LeerRitmo): number {
-  return 60_000 / ejercicio.bpm / (ejercicio.compuesto ? 1.5 : 1);
+  return 60_000 / ejercicio.bpm / negrasPorPulso(ejercicio);
 }
 
 /** Lo que dura un pulso —el que cuenta el metrónomo—, en ms. */

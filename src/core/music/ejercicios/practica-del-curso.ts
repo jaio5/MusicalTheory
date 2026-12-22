@@ -68,6 +68,11 @@ export interface NivelPractico {
     readonly compuestas: readonly Celda[];
     /** Pulsos por compás en los compuestos: 2 es el 6/8, 3 el 9/8 y 4 el 12/8. */
     readonly pulsosCompuestos: readonly number[];
+    /**
+     * Los compases de amalgama que el curso lee (adr/0263), cada uno por sus
+     * grupos de corcheas: `[3, 2]` es un 5/8. Sin esto no lee ninguno.
+     */
+    readonly amalgamas?: readonly (readonly number[])[];
     /** Compases de una lectura de Practica; Aprende lee uno menos, Úsalo uno más. */
     readonly compases: number;
     /** La negra por minuto, y la negra con puntillo en los compuestos. */
@@ -183,6 +188,18 @@ const DE_LOS_ALTOS: readonly Celda[] = [
   ...SEMICORCHEAS,
 ];
 const COMPUESTAS: readonly Celda[] = ['tresCorcheas', 'negraYCorchea', 'negraConPuntillo'];
+/** El 5/8 y el 7/8, con el grupo de tres delante o detrás (adr/0263). */
+const AMALGAMAS: readonly (readonly number[])[] = [
+  [3, 2],
+  [2, 3],
+  [2, 2, 3],
+  [3, 2, 2],
+];
+/** Lo que llena un grupo de dos corcheas y uno de tres en un compás de amalgama. */
+const GRUPO_DE_DOS: readonly Celda[] = ['negra', 'dosCorcheas'];
+const GRUPO_DE_TRES: readonly Celda[] = COMPUESTAS;
+/** La corchea de una amalgama no pasa de aquí: la negra a 72, como con semicorcheas. */
+export const BPM_DE_LA_CORCHEA_EN_AMALGAMA = 144;
 
 /** Las claves de cada curso. */
 const SOL_Y_FA: readonly Clave[] = ['sol', 'fa'];
@@ -247,6 +264,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       simples: DE_LOS_ALTOS,
       compuestas: COMPUESTAS,
       pulsosCompuestos: [2, 3, 4],
+      amalgamas: AMALGAMAS,
       compases: 3,
       bpm: 84,
       bpmCompuesto: 60,
@@ -267,6 +285,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       simples: DE_LOS_ALTOS,
       compuestas: COMPUESTAS,
       pulsosCompuestos: [2, 3, 4],
+      amalgamas: AMALGAMAS,
       compases: 3,
       bpm: 92,
       bpmCompuesto: 66,
@@ -287,6 +306,7 @@ export const NIVELES_PRACTICOS: Readonly<Record<string, NivelPractico>> = {
       simples: DE_LOS_ALTOS,
       compuestas: COMPUESTAS,
       pulsosCompuestos: [2, 3, 4],
+      amalgamas: AMALGAMAS,
       compases: 4,
       bpm: 100,
       bpmCompuesto: 72,
@@ -382,6 +402,45 @@ export function ritmoDelNivel(nivel: NivelPractico, compases: number, sal: strin
     pulsosPorCompas: pulsos,
     bpm,
     porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} ${compuesto ? 'la negra con puntillo' : 'la negra'}: un toque por cada nota y ninguno en los silencios.`,
+  };
+}
+
+/**
+ * Un ritmo en compás de amalgama (adr/0263), o nulo si el curso no los lee. Cada
+ * grupo lo llena una celda —de dos corcheas o de tres—, así que ninguna figura
+ * cruza de un grupo a otro, y el pulso es la corchea.
+ */
+export function ritmoEnAmalgama(
+  nivel: NivelPractico,
+  compases: number,
+  sal: string,
+): LeerRitmo | null {
+  const { amalgamas, bpm: negra } = nivel.ritmo;
+  if (amalgamas === undefined) {
+    return null;
+  }
+  const grupos = amalgamas[semillaDe(`${sal}|amalgama`) % amalgamas.length]!;
+  const porCompas = Array.from({ length: compases }, (_, indice) =>
+    grupos.map(
+      (corcheas, grupo) =>
+        barajada(
+          corcheas === 3 ? GRUPO_DE_TRES : GRUPO_DE_DOS,
+          semillaDe(`${sal}|${indice}|${grupo}`),
+        )[0]!,
+    ),
+  );
+  const pulsos = grupos.reduce((suma, corcheas) => suma + corcheas, 0);
+  const bpm = Math.min(2 * negra, BPM_DE_LA_CORCHEA_EN_AMALGAMA);
+  const cifra = `${pulsos}/8 (${grupos.join('+')})`;
+  return {
+    tipo: 'leer-ritmo',
+    enunciado: `Lee el ritmo en ${cifra} y púlsalo a su tiempo, después del compás de entrada. El metrónomo marca cada corchea.`,
+    ritmo: porCompas.flat(),
+    compuesto: false,
+    pulsosPorCompas: pulsos,
+    bpm,
+    amalgama: grupos,
+    porque: `Se lee ${porCompas.map(ritmoEscrito).join(' | ')}, a ${bpm} la corchea: los grupos de un ${pulsos}/8 no duran lo mismo, y lo que no cambia es la corchea.`,
   };
 }
 
@@ -917,9 +976,16 @@ export function pasosDeLaPractica(
   let ejercicios: Ejercicio[];
   switch (unit.practica) {
     case 'leer-ritmo':
-      ejercicios = Array.from({ length: cuantos }, (_, indice) =>
-        ritmoDelNivel(nivel, Math.max(1, nivel.ritmo.compases + mas), salDe(indice)),
-      );
+      ejercicios = Array.from({ length: cuantos }, (_, indice) => {
+        const compases = Math.max(1, nivel.ritmo.compases + mas);
+        // La última lectura de Practica y de Úsalo va en amalgama donde el curso
+        // la lee (adr/0263): por azar podría no salir en toda la unidad.
+        const enAmalgama =
+          momento !== 'aprende' && indice === cuantos - 1
+            ? ritmoEnAmalgama(nivel, compases, salDe(indice))
+            : null;
+        return enAmalgama ?? ritmoDelNivel(nivel, compases, salDe(indice));
+      });
       break;
     case 'cantar':
       ejercicios = Array.from({ length: cuantos }, (_, indice) => {
