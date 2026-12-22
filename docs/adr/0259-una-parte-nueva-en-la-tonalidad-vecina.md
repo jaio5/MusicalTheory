@@ -52,8 +52,10 @@ ni toca el prompt.
   diciembre de 2026).
 - Una canción guardada antes se lee igual.
 - Comprobado en Chromium a 1280 y 390 el selector «Tono»: la parte puesta en
-  «G mayor (dominante)» lee su I como Sol. **La tarjeta de Ideas no se ha visto en
-  el navegador**, solo en sus pruebas: pide cuenta.
+  «G mayor (dominante)» lee su I como Sol. La tarjeta de Ideas, también a 1280 y
+  390, con una cuenta de prueba en la base local: desde C mayor enseña los dos
+  puentes con su pivote, y «Poner el puente» deja la parte «Puente» en «G mayor
+  (dominante)», sin errores en la consola. «Escuchar» no se ha oído.
 - Las pruebas comprueban, en las doce tónicas y los dos modos, que el pivote es
   el mismo acorde en las dos tonalidades. Sin probar con personas ni con el oído
   de un profesor.
