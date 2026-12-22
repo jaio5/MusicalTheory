@@ -524,12 +524,15 @@ la unidad que la explica
 ([adr/0136](./adr/0136-las-salidas-enlazan-la-unidad-que-las-explica.md)). Lo que
 falta es lo que devuelve el modelo y lo que sabe una parte:
 
-- **Componer ya cuenta, y lo que devuelve el modelo con el papel puesto no está
-  medido.** Cuatro hechos suman a la meta del día y mantienen la racha
-  ([adr/0028](./adr/0028-componer-tambien-cuenta.md)), y una parte dice ahora si
-  es estrofa, estribillo o solo una idea, que es lo que viaja al prompt. Que la
-  frase llega, lo dice un test; que cambie lo que contesta, no lo sabe nadie
-  hasta medir contra la API, que es lo primero de esta lista.
+- **Componer ya cuenta, y el papel de una parte no cambia lo que propone la IA.**
+  Cuatro hechos suman a la meta del día y mantienen la racha
+  ([adr/0028](./adr/0028-componer-tambien-cuenta.md)), y una parte dice si es
+  estrofa, estribillo o solo una idea, que es lo que viaja al prompt. Medido
+  contra el modelo de pago el 22 de diciembre de 2026 (`docs/MEDIR.md`, 4 bis):
+  el modelo nombra el papel en 29 de 30 respuestas, pero las variantes y el
+  consejo son los mismos para una estrofa, un estribillo o un puente. Que el
+  papel cuente pide decirle al modelo qué se espera de cada uno, y el prompt de
+  la canción está en su tope: subirlo baja los cupos, que es decisión de precio.
 - **El papel de una parte lo leen la IA, lo que se exporta y el ensayo.** La tab
   en texto, la partitura en MusicXML y las marcas del MIDI lo escriben delante
   del nombre, y Ensayar dice por qué parte vas y cuál entra

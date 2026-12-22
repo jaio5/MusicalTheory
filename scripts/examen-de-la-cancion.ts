@@ -22,6 +22,7 @@
  * cifra de falsedades es de quien lo lee, no de este examen.
  *
  *     pnpm examen:cancion [--api] [--detalle] [--solo <id,id>] [--json <fichero>]
+ *     pnpm examen:cancion --api --papel <veces>   (docs/MEDIR.md)
  *
  * **Sin modelo, o con uno de pago y sin `--api`, no llama a nadie** (adr/0112):
  * comprueba que cada caso se lee como lo leería la ruta y dice cuánto costaría
@@ -637,6 +638,99 @@ const HILOS: readonly Hilo[] = [
     pide: /oscur|sombr|trist|melanc|grave/iu,
   },
 ];
+
+/* ── El papel: ¿cambia lo que contesta? (docs/MEDIR.md) ──────────────────── */
+
+/**
+ * La misma parte, con los mismos acordes y el mismo nombre, y solo el papel
+ * distinto. Si el papel no cambiara nada, las respuestas de cada papel se
+ * parecerían entre sí tanto como las de dos pasadas del mismo.
+ *
+ * Cuenta lo que se puede contar: si el consejo o el porqué de una variante
+ * **nombran el papel**, y **en qué acorde acaba** la variante que propone.
+ */
+const PAPELES_MEDIDOS = ['idea', 'estrofa', 'estribillo', 'puente'] as const;
+const NOMBRA_EL_PAPEL: Readonly<Record<(typeof PAPELES_MEDIDOS)[number], RegExp>> = {
+  idea: /\bidea\b/iu,
+  estrofa: /\bestrofas?\b/iu,
+  estribillo: /\bestribillos?\b/iu,
+  puente: /\bpuentes?\b/iu,
+};
+const PREGUNTAS_DEL_PAPEL = ['Hazme una variante de esta parte.', '¿Qué le falta a esta parte?'];
+
+if (argumentos.includes('--papel')) {
+  if (!pregunta) {
+    console.log(
+      `El papel: ${PAPELES_MEDIDOS.length} papeles por ${PREGUNTAS_DEL_PAPEL.length} preguntas. Con --api se preguntan.`,
+    );
+    process.exit(0);
+  }
+  const veces = Math.max(1, Number(opcion('--papel')) || 1);
+  console.log(
+    `El papel: la misma parte de cuatro acordes en Do con ${PAPELES_MEDIDOS.length} papeles, ` +
+      `${PREGUNTAS_DEL_PAPEL.length} preguntas, ${veces} ${veces === 1 ? 'vez' : 'veces'} cada una, contra ${modelo}.\n`,
+  );
+  for (const papel of PAPELES_MEDIDOS) {
+    const laCancion = cancionParaLaIa({
+      arrangement: { parts: [{ ...CUATRO_ACORDES, id: 'parte', name: 'Parte 1', role: papel }] },
+      tonic: 0 as never,
+      mode: 'major',
+      pulsosPorCompas: 4,
+      tempo: 100,
+      afinacion: 'standard',
+    });
+    const cuenta = { respuestas: 0, nombra: 0, otro: 0, variantes: 0, enTonica: 0, enDominante: 0 };
+    const vistas = new Map<string, number>();
+    for (const texto of PREGUNTAS_DEL_PAPEL) {
+      for (let vez = 0; vez < veces; vez += 1) {
+        const peticion = leerPeticion({ cancion: laCancion, pregunta: texto });
+        if (peticion === null) throw new Error(`«${texto}» no se lee como petición.`);
+        const desenlace = await preguntarAlModelo(CANCION, peticion, { alUsar });
+        if (desenlace.kind !== 'modelo') continue;
+        const { consejo, variantes } = desenlace.respuesta;
+        const dicho = [consejo, ...variantes.map((variante) => variante.porque)].join(' ');
+        cuenta.respuestas += 1;
+        cuenta.nombra += NOMBRA_EL_PAPEL[papel].test(dicho) ? 1 : 0;
+        // Nombrar un papel que no es el suyo: lo que diría quien no lo ha leído.
+        cuenta.otro += PAPELES_MEDIDOS.some(
+          (otro) => otro !== papel && otro !== 'idea' && NOMBRA_EL_PAPEL[otro].test(dicho),
+        )
+          ? 1
+          : 0;
+        for (const variante of variantes) {
+          const grados = variante.acordes.map((acorde) => acorde.grado);
+          const ultimo = grados.at(-1);
+          cuenta.variantes += 1;
+          cuenta.enTonica += ultimo === 'I' ? 1 : 0;
+          cuenta.enDominante += ultimo === 'V' ? 1 : 0;
+          vistas.set(grados.join(' '), (vistas.get(grados.join(' ')) ?? 0) + 1);
+        }
+        if (detalle) {
+          console.log(`  [${papel}] ${texto}\n     ${consejo}`);
+          for (const variante of variantes) {
+            console.log(
+              `     ${variante.acordes.map((a) => a.grado).join(' ')} — ${variante.porque}`,
+            );
+          }
+        }
+      }
+    }
+    console.log(
+      `${papel}: nombra su papel ${cuenta.nombra}/${cuenta.respuestas} · nombra otro ${cuenta.otro}/${cuenta.respuestas}` +
+        ` · variantes ${cuenta.variantes}: acaban en I ${cuenta.enTonica}, en V ${cuenta.enDominante}` +
+        ` · distintas ${vistas.size}`,
+    );
+    console.log(
+      `  las más dadas: ${[...vistas.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([grados, n]) => `${grados} (${n})`)
+        .join(' · ')}`,
+    );
+  }
+  console.log(`\nLlamadas al modelo: ${llamadas} · gastado: ${enDolares(gastoMicros)}`);
+  process.exit(0);
+}
 
 if (argumentos.includes('--hilo')) {
   const veces = Math.max(1, Number(opcion('--hilo')) || 1);
