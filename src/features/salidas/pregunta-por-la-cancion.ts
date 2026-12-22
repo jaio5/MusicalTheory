@@ -43,6 +43,7 @@ import {
   MAX_PARTS,
   MAX_REPEATS,
   movePart,
+  removePart,
   referenciaDe,
   setCapo,
   setPartRole,
@@ -192,7 +193,9 @@ export type Cambio =
   /** La forma (adr/0241): el papel que hace una parte. */
   | { readonly tipo: 'papel'; readonly parte: string; readonly papel: SectionRole }
   /** La forma (adr/0241): una copia de una parte, puesta detrás de otra. */
-  | { readonly tipo: 'repetir'; readonly parte: string; readonly tras: string };
+  | { readonly tipo: 'repetir'; readonly parte: string; readonly tras: string }
+  /** La forma (adr/0270): una parte fuera de la canción, con lo que lleva escrito. */
+  | { readonly tipo: 'quitar'; readonly parte: string };
 
 export type MotivoSinModelo = Extract<AiErrorCode, 'model_unavailable' | 'unparseable_response'>;
 
@@ -516,6 +519,20 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
       // cada vuelta de más es una copia. Dos veces seguidas no: eso son sus vueltas.
       const todas =
         orden.length === crudos.length && cancion.partes.every((suya) => orden.includes(suya.id));
+      // Las mismas partes en el mismo orden y **una de menos** es quitarla
+      // (adr/0270): así escribe a veces el modelo «quita el puente». Con dos de
+      // menos, o movidas, no se sabe qué quiso y se tira.
+      const fuera = cancion.partes.filter((suya) => !orden.includes(suya.id));
+      const lasDemas = cancion.partes.filter((suya) => orden.includes(suya.id));
+      if (
+        orden.length === crudos.length &&
+        orden.length > 0 &&
+        fuera.length === 1 &&
+        orden.length === lasDemas.length &&
+        lasDemas.every((suya, i) => suya.id === orden[i])
+      ) {
+        return { tipo: 'quitar', parte: fuera[0]!.id };
+      }
       const cabe = orden.length <= MAX_PARTS;
       const seguidas = orden.some((id, i) => id === orden[i - 1]);
       const yaEstaAsi =
@@ -563,6 +580,13 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
       }
       return parte !== undefined && tras !== -1 && cancion.partes.length < MAX_PARTS
         ? { tipo: 'repetir', parte: parte.id, tras: cancion.partes[tras]!.id }
+        : null;
+    }
+    case 'quitar': {
+      const parte = parteDe(cancion, crudo['parte']);
+      // La única no: una canción sin partes no es una canción más corta.
+      return parte !== undefined && cancion.partes.length > 1
+        ? { tipo: 'quitar', parte: parte.id }
         : null;
     }
     default:
@@ -636,6 +660,9 @@ export function hacerCambio(
   }
   if (cambio.tipo === 'vueltas') {
     return setRepeats(montaje, cambio.parte, cambio.veces);
+  }
+  if (cambio.tipo === 'quitar') {
+    return montaje.parts.length > 1 ? removePart(montaje, cambio.parte) : montaje;
   }
   if (cambio.tipo === 'ordenar') {
     // Solo si las partes siguen siendo las que se ordenaron: con una de más o

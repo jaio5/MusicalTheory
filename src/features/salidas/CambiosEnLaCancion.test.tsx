@@ -207,6 +207,67 @@ describe('la forma', () => {
     expect(estado().arrangement.parts).toHaveLength(2);
   });
 
+  /** Quitar una parte (adr/0270): dice lo que se lleva, se hace al pulsar y se deshace. */
+  it('quitar dice lo que se lleva, la quita y, hecho, sigue diciendo cuál era', async () => {
+    const conNotas = {
+      ...CORO,
+      id: 'solo',
+      name: 'Solo',
+      notes: [
+        { id: 'n1', offset: 0, start: 0, length: 1 },
+        { id: 'n2', offset: 2, start: 1, length: 1 },
+      ],
+    };
+    const cambios: Cambio[] = [
+      { tipo: 'quitar', parte: 'estrofa' },
+      { tipo: 'quitar', parte: 'solo' },
+    ];
+    useArrangementStore.setState({ arrangement: { parts: [ESTROFA, CORO, conNotas] }, past: [] });
+    render(<CambiosEnLaCancion cambios={cambios} />);
+
+    expect(screen.getByText('Quitar «Solo» con su acorde y sus 2 notas.')).toBeInTheDocument();
+    await userEvent.click(
+      within(fila('Quitar «Estrofa» con sus 4 acordes.')).getByRole('button', { name: 'Hacerlo' }),
+    );
+    expect(estado().arrangement.parts.map((parte) => parte.id)).toEqual(['coro', 'solo']);
+    expect(fila('Quitar «Estrofa» con sus 4 acordes.')).toHaveTextContent('Hecho.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(estado().arrangement.parts.map((parte) => parte.id)).toEqual([
+      'estrofa',
+      'coro',
+      'solo',
+    ]);
+  });
+
+  it('quitar la única parte, una vacía o una que ya no está', () => {
+    const vacia = { ...CORO, blocks: [], notes: [{ id: 'n', offset: 0, start: 0, length: 1 }] };
+    useArrangementStore.setState({ arrangement: { parts: [vacia] }, past: [] });
+    const { unmount } = render(
+      <CambiosEnLaCancion
+        cambios={[
+          { tipo: 'quitar', parte: 'coro' },
+          { tipo: 'quitar', parte: 'no-esta' },
+        ]}
+      />,
+    );
+    expect(fila('Quitar «Coro» con sus 0 acordes y su nota.')).toHaveTextContent(
+      'Es la única parte.',
+    );
+    expect(fila('Quitar una parte que ya no está.')).toHaveTextContent('Ya no está.');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    unmount();
+
+    useArrangementStore.setState({
+      arrangement: { parts: [ESTROFA, { ...CORO, blocks: [] }] },
+      past: [],
+    });
+    render(<CambiosEnLaCancion cambios={[{ tipo: 'quitar', parte: 'coro' }]} />);
+    expect(
+      within(fila('Quitar «Coro», que está vacía.')).getByRole('button', { name: 'Hacerlo' }),
+    ).toBeInTheDocument();
+  });
+
   it('el papel que ya tiene, una parte que ya no está o un lienzo lleno no llevan botón', () => {
     const doce = Array.from({ length: MAX_PARTS - 2 }, (_, i) => ({ ...CORO, id: `de-mas-${i}` }));
     useArrangementStore.setState({

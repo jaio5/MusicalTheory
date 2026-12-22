@@ -46,6 +46,7 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
   const acciones = useArrangementStore((state) => state.actions);
   const pilaDeAhora = useArrangementStore((state) => state.past);
   const [hechos, setHechos] = useState<readonly Cambio[]>([]);
+  const [dichos, setDichos] = useState<ReadonlyMap<Cambio, string>>(new Map());
   /** La pila del deshacer tal como quedó tras el último cambio hecho desde aquí. */
   const [pila, setPila] = useState<unknown>(null);
 
@@ -157,6 +158,31 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
             }
           : { frase: `Repetir «${parte}» detrás de «${tras}», como una parte más`, sePuede: true };
       }
+      case 'quitar': {
+        const parte = montaje.parts.find((suya) => suya.id === cambio.parte);
+        if (parte === undefined) {
+          return {
+            frase: 'Quitar una parte que ya no está',
+            sePuede: false,
+            porQueNo: 'Ya no está.',
+          };
+        }
+        // Lo que se lleva, dicho antes de pulsar: quitar una parte borra lo
+        // que tiene escrito, y eso se sabe aquí y no después (adr/0270).
+        const lleva = [
+          parte.blocks.length === 1 ? 'su acorde' : `sus ${parte.blocks.length} acordes`,
+          ...(parte.notes.length === 0
+            ? []
+            : [parte.notes.length === 1 ? 'su nota' : `sus ${parte.notes.length} notas`]),
+        ].join(' y ');
+        const frase =
+          parte.blocks.length + parte.notes.length === 0
+            ? `Quitar «${parte.name}», que está vacía`
+            : `Quitar «${parte.name}» con ${lleva}`;
+        return montaje.parts.length > 1
+          ? { frase, sePuede: true }
+          : { frase, sePuede: false, porQueNo: 'Es la única parte.' };
+      }
     }
   }
 
@@ -168,6 +194,16 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
     }
     setPila(useArrangementStore.getState().past);
     setHechos([...hechos, cambio]);
+  }
+
+  /**
+   * Lo que decía cada cambio **cuando se hizo**. Una parte quitada ya no está
+   * para decir cómo se llamaba, y la fila de lo hecho leería «una parte que ya
+   * no está» justo encima de «Hecho» (adr/0270).
+   */
+  function hacerDiciendo(cambio: Cambio, frase: string) {
+    setDichos(new Map(dichos).set(cambio, frase));
+    hacer(cambio);
   }
 
   function deshacer() {
@@ -182,7 +218,8 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
     <ul className="flex flex-col gap-3" aria-label="Cambios en toda la canción">
       {cambios.map((cambio, i) => {
         const hecho = hechos.includes(cambio);
-        const { frase, sePuede, porQueNo } = leer(cambio);
+        const { frase: deAhora, sePuede, porQueNo } = leer(cambio);
+        const frase = (hecho ? dichos.get(cambio) : undefined) ?? deAhora;
         return (
           <li key={i} className="border-border flex flex-wrap items-center gap-3 border-t pt-3">
             <p className="text-text min-w-0 flex-1">{frase}.</p>
@@ -196,7 +233,7 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
                 )}
               </>
             ) : sePuede ? (
-              <Button variant="quiet" onClick={() => hacer(cambio)}>
+              <Button variant="quiet" onClick={() => hacerDiciendo(cambio, frase)}>
                 Hacerlo
               </Button>
             ) : (
