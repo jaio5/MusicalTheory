@@ -68,8 +68,8 @@ Lo que eso pide y todavía no existe:
   Dice también la cadencia con la que acaba una parte y qué acordes comparten
   dos
   ([adr/0272](./adr/0272-el-profesor-dice-la-cadencia-y-lo-que-comparten-dos-partes.md)).
-  No dice si está bien ni qué cambiar. Contra el modelo de pago, 6 de 6 en una
-  pasada con una sola canción, antes de añadir las cadencias.
+  No dice si está bien ni qué cambiar. Contra el modelo de pago, 7 de 7 en una
+  pasada con una sola canción.
 - **Que la forma dé más de sí.** Una
   parte nueva ya la propone, como una variante más que se pone al final
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)), y

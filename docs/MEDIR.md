@@ -1152,7 +1152,10 @@ generales, 19 de 19 con el prompt recortado. 95 llamadas y 0,019 $.
 `pnpm examen:profesor --api --solo cancion`, seis preguntas con una canción de
 estrofa, estribillo y puente viajando con ellas. 6 de 6 contra `gpt-6-luna`: elige
 la pieza de la canción cuando se pregunta por ella. Seis llamadas, menos de un
-céntimo; una pasada y una canción.
+céntimo; una pasada y una canción. Con la cadencia de cada parte y las dos partes a
+la vez
+([adr/0272](./adr/0272-el-profesor-dice-la-cadencia-y-lo-que-comparten-dos-partes.md)),
+siete preguntas y 7 de 7, otra pasada de menos de un céntimo.
 
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>]`
 pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el

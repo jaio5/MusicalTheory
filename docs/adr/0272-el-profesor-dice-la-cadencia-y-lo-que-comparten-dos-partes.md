@@ -58,5 +58,9 @@ La pieza sigue sin pasar de 280 letras, así que el peor prompt sigue en 693 de
 - Si la pregunta nombra tres papeles, se contesta por los dos primeros de la
   tabla de papeles, no por los dos primeros que se dicen.
 - Con dos estrofas, «mi estrofa y mi estribillo» compara la primera estrofa.
-- No se ha examinado contra un modelo de pago: el examen del profesor tiene las
-  preguntas (`--solo cancion`, siete) y están sin pasar con estos cambios.
+- Examinado contra `gpt-6-luna` el 22 de diciembre de 2026
+  (`pnpm examen:profesor --api --solo cancion`): siete preguntas, 7 de 7. A «¿cómo
+  acaba mi estribillo?» sale la cadencia auténtica, a «¿qué cadencia hay al final
+  del puente?» la semicadencia con la entrada del glosario detrás, y a «¿qué
+  acordes comparten mi estrofa y mi estribillo?» la pieza de las dos partes. Una
+  pasada, una canción y un modelo, menos de un céntimo.
