@@ -433,7 +433,7 @@ export function Pentagrama({
 */
 
 /** Dónde va la línea: debajo de lo que sube la plica y por encima de las marcas. */
-// Catorce y no diez: el número de un tresillo o de un dosillo va encima de la
+// Catorce y no diez: el número de un tresillo, un dosillo o un cuatrillo va encima de la
 // barra, y con diez se salía por arriba del dibujo.
 const Y_LINEA = G.PLICA_LARGO + 14;
 const ALTO_RITMO = Y_LINEA + 26;
@@ -477,9 +477,17 @@ function esUnDosillo(golpes: readonly Golpe[]): boolean {
   );
 }
 
-/** Lo que dibuja cada golpe: lo de `figuraDe`, con el tresillo leído como corchea. */
+/**
+ * Tres octavos de negra es una corchea de cuatrillo (adr/0274): cuatro donde caben
+ * tres, escritas como corcheas con su cuatro.
+ */
+function esDeCuatrillo(negras: number): boolean {
+  return Math.abs(negras - 0.375) < 1e-6;
+}
+
+/** Lo que dibuja cada golpe: lo de `figuraDe`, con el tresillo y el cuatrillo leídos como corcheas. */
 function rasgos(negras: number) {
-  if (esDeTresillo(negras)) {
+  if (esDeTresillo(negras) || esDeCuatrillo(negras)) {
     return { hueca: false, plica: true, corchetes: 1, punto: false };
   }
   // Tres cuartos de negra es una corchea con puntillo: `figuraDe` solo pone
@@ -624,7 +632,10 @@ function CeldaDibujada({
       {barras.map((grupo) => {
         const primero = colocados[grupo[0]!]!;
         const ultimo = colocados[grupo.at(-1)!]!;
-        const tresillo = grupo.every((indice) => esDeTresillo(colocados[indice]!.golpe.negras));
+        const todos = (es: (negras: number) => boolean) =>
+          grupo.every((indice) => es(colocados[indice]!.golpe.negras));
+        // El número del grupo artificial, si lo es: va encima de la barra.
+        const numero = dosillo ? 2 : todos(esDeTresillo) ? 3 : todos(esDeCuatrillo) ? 4 : null;
         // La segunda barra une las semicorcheas vecinas; una sola entre corcheas
         // lleva un trozo hacia la de al lado, como en cualquier partitura.
         const semi = (posicion: number) =>
@@ -664,7 +675,7 @@ function CeldaDibujada({
                 fill="currentColor"
               />
             ))}
-            {(tresillo || dosillo) && (
+            {numero !== null && (
               <text
                 x={(xPlica(primero.x) + xPlica(ultimo.x)) / 2}
                 y={finPlica - 4}
@@ -674,7 +685,7 @@ function CeldaDibujada({
                 className="font-display"
                 aria-hidden
               >
-                {dosillo ? 2 : 3}
+                {numero}
               </text>
             )}
           </g>

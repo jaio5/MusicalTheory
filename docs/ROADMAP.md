@@ -488,8 +488,9 @@ Lo que queda, en el orden en que se hace:
   se pulsa cambia de compás desde 4.º con la negra igual
   ([adr/0266](./adr/0266-el-ritmo-se-lee-tambien-con-cambios-de-compas.md)), y en el Profesional también con la equivalencia «negra = negra con puntillo», de 2/4 a 6/8 ([adr/0267](./adr/0267-el-ritmo-cambia-de-compas-con-equivalencia.md)), pero no con «corchea = corchea», y de los grupos artificiales lee el tresillo
   y, desde 4.º y en compás compuesto, el dosillo
-  ([adr/0265](./adr/0265-el-dosillo-se-lee-en-compas-compuesto.md)), pero no el
-  cuatrillo, el quintillo ni el seisillo; el 5/8 y el 7/8 se leen desde 4.º, con la corchea de pulso y sin medir con dedos ajenos
+  ([adr/0265](./adr/0265-el-dosillo-se-lee-en-compas-compuesto.md)), y el cuatrillo
+  ([adr/0274](./adr/0274-el-cuatrillo-se-lee-en-compas-compuesto.md)), pero no el
+  quintillo ni el seisillo; el 5/8 y el 7/8 se leen desde 4.º, con la corchea de pulso y sin medir con dedos ajenos
   ([adr/0263](./adr/0263-el-ritmo-se-lee-tambien-en-amalgama.md)) —las semicorcheas se leen desde 3.º, a
   72 como mucho y sin medir con dedos ajenos
   ([adr/0225](./adr/0225-el-ritmo-que-se-lee-lleva-semicorcheas-y-va-mas-despacio.md))—, las melodías en menor llevan la sensible desde 3.º del Elemental
