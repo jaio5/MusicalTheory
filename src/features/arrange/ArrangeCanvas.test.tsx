@@ -837,7 +837,9 @@ describe('las duraciones que se pueden elegir', () => {
     );
     const nombres = botones.map((boton) => boton.getAttribute('aria-label'));
 
-    expect(botones).toHaveLength(NOTE_LENGTHS.length);
+    // Las de la rejilla y la corchea de tresillo (adr/0291).
+    expect(botones).toHaveLength(NOTE_LENGTHS.length + 1);
+    expect(nombres).toContain('corchea de tresillo');
     expect(new Set(nombres).size, `hay nombres repetidos: ${nombres.join(', ')}`).toBe(
       nombres.length,
     );
@@ -1604,6 +1606,37 @@ describe('Los gestos sobre el lienzo', () => {
   });
 });
 
+describe('Escribir un tresillo (adr/0291)', () => {
+  const notas = () => useArrangementStore.getState().arrangement.parts[0]!.notes;
+
+  it('desde el pentagrama cae en el tercio de pulso más cercano a donde se pulsa', async () => {
+    conTonalidad();
+    useArrangementStore.getState().actions.addPart('Estrofa');
+    render(<ArrangeCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Partitura' }));
+    await userEvent.click(screen.getByRole('button', { name: 'corchea de tresillo' }));
+
+    const hoja = screen.getByLabelText(/^Partitura de Estrofa/);
+    fireEvent.click(hoja, { clientX: 200, clientY: 60 });
+
+    expect(notas()).toHaveLength(1);
+    expect(notas()[0]!.length).toBeCloseTo(1 / 3);
+    // En un tercio: tres veces el inicio es un entero.
+    expect(notas()[0]!.start * 3).toBeCloseTo(Math.round(notas()[0]!.start * 3));
+  });
+
+  it('desde el carril de bloques, que no da el sitio exacto, entra en el de la casilla', async () => {
+    conTonalidad();
+    useArrangementStore.getState().actions.addPart('Estrofa');
+    render(<ArrangeCanvas />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bloques' }));
+    await userEvent.click(screen.getByRole('button', { name: 'corchea de tresillo' }));
+    await userEvent.click(screen.getAllByRole('button', { name: /^Escribir / })[0]!);
+
+    expect(notas()[0]!.length).toBeCloseTo(1 / 3);
+  });
+});
+
 describe('La figura con la que se escribe', () => {
   it('se elige, y se dice cual esta puesta', async () => {
     conTonalidad();
@@ -1800,6 +1833,17 @@ describe('La nota elegida, con el teclado', () => {
     teclear('ArrowRight');
 
     expect(useArrangementStore.getState().arrangement.parts[0]!.notes[0]!.start).toBeGreaterThan(1);
+  });
+
+  it('una de tresillo se mueve de tercio en tercio de pulso (adr/0291)', async () => {
+    await conUnaNota();
+    useArrangementStore.getState().actions.resizeNote('n1', 1 / 3);
+
+    teclear('ArrowRight');
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes[0]!.start).toBeCloseTo(4 / 3);
+
+    teclear('ArrowLeft');
+    expect(useArrangementStore.getState().arrangement.parts[0]!.notes[0]!.start).toBeCloseTo(1);
   });
 
   it('con Mayusculas, la estiran', async () => {

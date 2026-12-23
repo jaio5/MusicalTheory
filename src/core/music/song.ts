@@ -24,7 +24,7 @@ import { esEspecieDeBloque, type EspecieDeBloque } from './chords';
 import type { KeyMode } from './keys';
 import {
   clampOffset,
-  clampStart,
+  inicioDe,
   esCuerda,
   snapLength,
   MAX_LEAD_NOTES,
@@ -548,7 +548,11 @@ function asLead(value: unknown): LeadTriple[] {
     ) {
       continue;
     }
-    const terna = [clampOffset(offset), clampStart(start), snapLength(length)] as const;
+    const terna = [
+      clampOffset(offset),
+      inicioDe(start, snapLength(length)),
+      snapLength(length),
+    ] as const;
     // Una cuerda que no es una se olvida y la nota se queda: la altura es lo que
     // importa, y sin cuerda la tablatura elige una.
     salida.push(esCuerda(cuerda) ? [...terna, cuerda] : terna);

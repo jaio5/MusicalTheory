@@ -22,7 +22,8 @@
  *   siempre.
  * - **La rejilla es la semicorchea**: lo que no cae en ella se lleva a la más
  *   cercana. El punteo de la aplicación ya va por semicorcheas (`GRID` de
- *   `melody.ts`), así que hoy no se mueve nada.
+ *   `melody.ts`), así que solo se mueve la corchea de tresillo (adr/0291), que sale como
+ *   semicorcheas.
  * - **El punteo es una sola voz.** Si dos notas se pisan, la primera se corta
  *   donde empieza la segunda, que es lo que hace una guitarra con una cuerda.
  * - **El traste se cuenta desde el capo**, como en la tab de la aplicación, y el

@@ -309,6 +309,17 @@ describe('el punteo y la procedencia, guardados', () => {
     expect(song?.sections[0]?.lead).toEqual([[7, 1.25, 2]]);
   });
 
+  it('una corchea de tresillo se queda en su tercio de pulso (adr/0291)', () => {
+    const song = parseSong(
+      {
+        mode: 'major',
+        sections: [{ name: 'A', degrees: ['I'], lead: [[7, 4 / 3, 1 / 3]] }],
+      },
+      'x',
+    );
+    expect(song?.sections[0]?.lead).toEqual([[7, 4 / 3, 1 / 3]]);
+  });
+
   // Redondear un dato roto a cero pondría una nota en la tónica que nadie tocó.
   it('una nota con algo que no es un número se cae entera', () => {
     const song = parseSong(

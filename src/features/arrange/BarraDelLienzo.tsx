@@ -4,6 +4,7 @@ import { useId, type ReactNode } from 'react';
 
 import {
   NOTE_LENGTHS,
+  TRESILLO,
   PAPELES_DE_TOMA,
   arrangementBeats,
   barsLabel,
@@ -420,7 +421,7 @@ export function BarraDelLienzo({
               aria-label="Duración de la nota"
               className="border-border flex items-center gap-1 rounded-md border px-1"
             >
-              {NOTE_LENGTHS.map((length) => (
+              {[...NOTE_LENGTHS, TRESILLO].map((length) => (
                 <button
                   key={length}
                   type="button"

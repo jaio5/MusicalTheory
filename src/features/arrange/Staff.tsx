@@ -14,6 +14,7 @@ import {
 import {
   clampOffset,
   figuraDe,
+  gruposDeTresillo,
   isDoubtful,
   isDoubtfulNote,
   keySignature,
@@ -28,6 +29,8 @@ import {
   type LeadNote,
   type PitchClass,
 } from '@core/music';
+
+import { duracionDicha } from './Figura';
 import { useCuerdas } from '@state/nota-elegida';
 import { useNumeracion } from '@state/numeracion';
 import { BOLITA, CLAVE_DE_SOL } from '@ui/clef';
@@ -81,10 +84,13 @@ import {
  * del pentagrama y no de píxeles probados a ojo**, y están juntas más abajo con el
  * porqué de cada una: la cabeza llena el espacio, la plica mide tres espacios y
  * medio y la adicional sobresale de la cabeza. Puestas a ojo, la partitura se leía
- * como cinco rayas con puntitos. **No hay tresillos, ni dos voces, ni silencios
- * escritos.** No es una renuncia de dibujo: es que el modelo no tiene ninguna de
- * esas cosas, y `melody.ts` limita las duraciones justo a las siete que tienen
- * figura para que nunca haya una nota que no se pueda escribir.
+ * como cinco rayas con puntitos. **No hay dos voces ni silencios escritos.** No es una
+ * renuncia de dibujo: es que el modelo no tiene ninguna de esas cosas, y
+ * `melody.ts` limita las duraciones justo a las que tienen figura para que nunca
+ * haya una nota que no se pueda escribir.
+ *
+ * **El tresillo de corcheas sí** (adr/0291): sus notas van unidas por una barra
+ * con un «3», y una suelta lleva su corchete y su «3».
  *
  * **Una nota que dura más de lo que le queda al compás se liga** (adr/0286): se
  * escribe hasta la barra con la figura que cabe y sigue al otro lado con otra
@@ -433,12 +439,27 @@ export interface StaffProps {
    * La altura llega ya en semitonos sobre la tónica, y no en escalones del
    * pentagrama: el escalón es cosa del dibujo, y traducirlo aquí es lo que
    * permite que las dos vistas del punteo hablen con el mismo modelo.
+   *
+   * `start` va a la corchea, que es donde se quiere caer al pulsar; `exacto` es
+   * el pulso sin redondear, para lo que no vive en esa rejilla: el tresillo
+   * (adr/0291).
    */
-  readonly onAdd: (offset: number, start: number) => void;
+  readonly onAdd: (offset: number, start: number, exacto: number) => void;
   readonly onSelect: (noteId: string) => void;
   readonly onMove: (noteId: string, start: number, offset: number) => void;
   readonly onGestureStart: () => void;
   readonly onGestureEnd: () => void;
+}
+
+/** La barra que une las corcheas de un tresillo: hacia dónde van las plicas y a qué altura. */
+interface BarraDeTresillo {
+  readonly arriba: boolean;
+  readonly y: number;
+}
+
+/** Dónde va la plica de una cabeza, a un lado u otro según suba o baje. */
+function xDeLaPlica(x: number, arriba: boolean): number {
+  return arriba ? x + CABEZA_MEDIO_ANCHO : x - CABEZA_MEDIO_ANCHO;
 }
 
 /**
@@ -455,16 +476,24 @@ function Grabada({
   step,
   length,
   clase,
+  barra,
 }: {
   readonly x: number;
   readonly step: number;
   readonly length: number;
   /** El color de la cabeza cuando no es el de la tinta: elegida o con propuesta. */
   readonly clase: string;
+  /**
+   * Si va barrada con sus vecinas de tresillo (adr/0291): hacia dónde va la
+   * plica y hasta dónde llega. Entonces no lleva corchete: lo hace la barra.
+   */
+  readonly barra?: BarraDeTresillo | undefined;
 }) {
   const y = yDeStep(step);
-  const { hueca, plica, corchetes, punto } = figuraDe(length);
-  const arriba = step < 6;
+  const figura = figuraDe(length);
+  const { hueca, plica, punto } = figura;
+  const corchetes = barra === undefined ? figura.corchetes : 0;
+  const arriba = barra?.arriba ?? step < 6;
   return (
     <>
       {/* Las líneas adicionales, para lo que se sale del pentagrama. */}
@@ -522,7 +551,7 @@ function Grabada({
           x1={arriba ? x + CABEZA_MEDIO_ANCHO : x - CABEZA_MEDIO_ANCHO}
           x2={arriba ? x + CABEZA_MEDIO_ANCHO : x - CABEZA_MEDIO_ANCHO}
           y1={y}
-          y2={arriba ? y - PLICA_LARGO : y + PLICA_LARGO}
+          y2={barra?.y ?? (arriba ? y - PLICA_LARGO : y + PLICA_LARGO)}
           stroke="currentColor"
           strokeWidth={1.3}
         />
@@ -729,6 +758,28 @@ export const Staff = memo(function Staff({
    * la barra del final de un sistema acaba en ese sistema, no al principio del
    * siguiente.
    */
+  /**
+   * Los tresillos, con su barra si llevan más de una nota: las plicas van todas
+   * hacia el lado de la mayoría y llegan a la misma altura, la de la que más
+   * se aleja.
+   */
+  const tresillos = gruposDeTresillo(notes).map((grupo) => {
+    if (grupo.notas.length < 2) {
+      return { ...grupo, barra: undefined };
+    }
+    const steps = grupo.notas.map((note) => enElPapel(note).step);
+    const arriba = steps.reduce((suma, step) => suma + step, 0) / steps.length < 6;
+    const y = arriba
+      ? yDeStep(Math.max(...steps)) - PLICA_LARGO
+      : yDeStep(Math.min(...steps)) + PLICA_LARGO;
+    return { ...grupo, barra: { arriba, y } };
+  });
+  const barras = new Map<string, BarraDeTresillo>(
+    tresillos.flatMap(({ notas, barra }) =>
+      barra === undefined ? [] : notas.map((note) => [note.id, barra] as const),
+    ),
+  );
+
   function lugar(pulso: number, fin = false): { s: number; x: number } {
     const cuenta = fin
       ? Math.ceil(pulso / pulsosPorSistema) - 1
@@ -801,7 +852,10 @@ export const Staff = memo(function Staff({
 
   /** Qué escalón y qué pulso hay bajo un punto de la pantalla. */
   const sitioEn = useCallback(
-    (clientX: number, clientY: number): { step: number; start: number; enLaPauta: boolean } => {
+    (
+      clientX: number,
+      clientY: number,
+    ): { step: number; start: number; exacto: number; enLaPauta: boolean } => {
       /* v8 ignore next -- el pentagrama está montado: sin él no hay dónde pulsar. */
       const caja = svgRef.current?.getBoundingClientRect() ?? SIN_PENTAGRAMA;
       // La hoja se dibuja a `escala`, así que un píxel de pantalla es un
@@ -818,6 +872,7 @@ export const Staff = memo(function Staff({
       return {
         step: Math.round((BASE - y) / PASO) + STEP_BASE,
         start: s * pulsosPorSistema + Math.max(0, Math.round((x - margen) / porPulso / 0.5) * 0.5),
+        exacto: s * pulsosPorSistema + Math.max(0, (x - margen) / porPulso),
         // Debajo del pentagrama está la tab, y pulsar ahí no escribe: lo que se
         // pulsa en la tab es una nota que ya está.
         enLaPauta: y <= fondo,
@@ -985,7 +1040,7 @@ export const Staff = memo(function Staff({
             }
             const sitio = sitioEn(event.clientX, event.clientY);
             if (sitio.enLaPauta) {
-              onAdd(alturaDelEscalon(sitio.step), sitio.start);
+              onAdd(alturaDelEscalon(sitio.step), sitio.start, sitio.exacto);
             }
           }}
         >
@@ -1495,7 +1550,7 @@ export const Staff = memo(function Staff({
                   role="button"
                   tabIndex={0}
                   data-nota={note.id}
-                  aria-label={`${conOctava(`${suena.letter}${suena.accidental}`, suena.octave, numeracion)}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}${conPropuesta.has(note.id) ? CON_PROPUESTA : ''}`}
+                  aria-label={`${conOctava(`${suena.letter}${suena.accidental}`, suena.octave, numeracion)}, ${duracionDicha(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}${conPropuesta.has(note.id) ? CON_PROPUESTA : ''}`}
                   className="focus-visible:outline-brass-bright cursor-grab rounded-sm focus-visible:outline-2"
                   // Aquí sí `none`: una nota se mueve en las dos direcciones
                   // —de pulso y de altura— y no hay eje que cederle al
@@ -1539,6 +1594,7 @@ export const Staff = memo(function Staff({
                     step={escrita.step}
                     length={primero.length}
                     clase={claseDeLaCabeza}
+                    barra={barras.get(note.id)}
                   />
 
                   {/* Una nota que llegó sucia se marca con un interrogante pequeño
@@ -1631,6 +1687,50 @@ export const Staff = memo(function Staff({
                   );
                 })}
               </Fragment>
+            );
+          })}
+
+          {/* Cada tresillo: la barra que une sus corcheas, si hay más de una, y
+              su «3» (adr/0291). Es dibujo: cada nota ya dice «corchea de
+              tresillo» en su etiqueta. */}
+          {tresillos.map(({ pulso, notas, barra }) => {
+            const primera = lugar(notas[0]!.start);
+            const ultima = lugar(notas.at(-1)!.start);
+            const arriba = barra?.arriba ?? enElPapel(notas[0]!).step < 6;
+            const borde =
+              barra?.y ??
+              yDeStep(enElPapel(notas[0]!).step) + (arriba ? -PLICA_LARGO : PLICA_LARGO);
+            const x1 = xDeLaPlica(primera.x + 6, arriba);
+            const x2 = xDeLaPlica(ultima.x + 6, arriba);
+            return (
+              <g
+                key={pulso}
+                data-tresillo={pulso}
+                aria-hidden
+                transform={bajada(primera.s)}
+                className="pointer-events-none"
+              >
+                {barra !== undefined && (
+                  <line
+                    x1={x1}
+                    x2={x2}
+                    y1={borde}
+                    y2={borde}
+                    stroke="currentColor"
+                    strokeWidth={3.2}
+                  />
+                )}
+                <text
+                  x={(x1 + x2) / 2}
+                  y={arriba ? borde - 5 : borde + 13}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fontStyle="italic"
+                  className="fill-current"
+                >
+                  3
+                </text>
+              </g>
             );
           })}
 

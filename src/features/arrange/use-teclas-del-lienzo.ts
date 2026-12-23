@@ -5,6 +5,8 @@ import { useCallback, useRef, type KeyboardEvent } from 'react';
 import { masGraveDe, notasDelPunteo, tabDelPunteo } from '@core/instrument';
 import {
   GRID,
+  TRESILLO,
+  esDeTresillo,
   capoDe,
   enSuTono,
   findBlock,
@@ -163,7 +165,13 @@ export function useTeclasDelLienzo({
         if (event.shiftKey) {
           acciones.resizeNote(selectedNoteId, note.length + paso * 2);
         } else {
-          acciones.moveNote(selectedNoteId, note.start + paso, note.offset);
+          // Una de tresillo se mueve de tercio en tercio de pulso (adr/0291).
+          const tercio = event.key === 'ArrowLeft' ? -TRESILLO : TRESILLO;
+          acciones.moveNote(
+            selectedNoteId,
+            note.start + (esDeTresillo(note.length) ? tercio : paso),
+            note.offset,
+          );
         }
       }
     },

@@ -40,7 +40,10 @@ import {
   type LeadNote,
   type Part,
   type PitchClass,
+  TRESILLO,
 } from '@core/music';
+
+import { duracionDicha } from './Figura';
 import { useArrangementStore } from '@state/arrangement-store';
 import { useCuerdas } from '@state/nota-elegida';
 import { useNumeracion } from '@state/numeracion';
@@ -305,7 +308,7 @@ export function LoElegido({
       <section aria-label="Lo elegido" className="superficie mb-4 flex flex-col gap-3 p-3">
         <Cabecera
           nombre={nombre}
-          detalle={enPulsos(nota.note.length)}
+          detalle={duracionDicha(nota.note.length)}
           onQuitar={() => {
             acciones.removeNote(nota.note.id);
             onSoltar();
@@ -667,10 +670,13 @@ const DURACIONES: ReadonlyArray<{ readonly length: number; readonly nombre: stri
   { length: 2, nombre: 'Blanca' },
   { length: 1, nombre: 'Negra' },
   { length: 0.5, nombre: 'Corchea' },
+  // La corchea de tresillo: la nota pasa al tercio de pulso más cercano (adr/0291).
+  { length: TRESILLO, nombre: 'Tresillo' },
 ];
 
 /**
- * Cuánto dura la nota elegida, con las cuatro figuras que más se escriben.
+ * Cuánto dura la nota elegida, con las cuatro figuras que más se escriben y el
+ * tresillo, que en la tablatura no tiene otro sitio desde donde pedirse.
  *
  * Con una nota elegida solo se podía estirar con `Mayús` y las flechas, que en un
  * teléfono no existen. Son cuatro y no las siete que guarda el punteo: una fila

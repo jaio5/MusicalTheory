@@ -48,7 +48,7 @@ import {
 import type { CapturedStep } from './capture';
 import {
   clampOffset,
-  clampStart,
+  inicioDe,
   esCuerda,
   GRID,
   midiOf,
@@ -540,8 +540,8 @@ export const MAX_PART_BEATS = MAX_PART_BLOCKS * MAX_BLOCK_BEATS;
 const ULTIMO_INICIO = MAX_PART_BEATS - GRID;
 
 /** El inicio de una nota escrita, dentro de lo que una parte puede durar. */
-function inicioQueCabe(start: number): number {
-  return Math.min(ULTIMO_INICIO, clampStart(start));
+function inicioQueCabe(start: number, length: number): number {
+  return Math.min(ULTIMO_INICIO, inicioDe(start, length));
 }
 
 /**
@@ -1357,11 +1357,12 @@ export function addNote(arrangement: Arrangement, partId: string, note: LeadNote
     if (part.notes.length >= MAX_LEAD_NOTES) {
       return part;
     }
+    const length = snapLength(note.length);
     const nueva: LeadNote = {
       id: note.id,
       offset: clampOffset(note.offset),
-      start: inicioQueCabe(note.start),
-      length: snapLength(note.length),
+      start: inicioQueCabe(note.start, length),
+      length,
       // La duda viaja con la nota. Sin esto, lo que el motor oyó sucio llegaba a
       // la partitura limpio, y `isDoubtfulNote` no tenía nada que marcar.
       ...(Number.isFinite(note.clarity)
@@ -1541,12 +1542,16 @@ export function moveNote(
   offset: number,
   dePartida?: LeadNote,
 ): Arrangement {
-  const inicio = inicioQueCabe(start);
   const altura = clampOffset(offset);
 
   return mapParts(arrangement, (part) => {
     const note = part.notes.find((candidata) => candidata.id === noteId);
-    if (note === undefined || (note.start === inicio && note.offset === altura)) {
+    if (note === undefined) {
+      return part;
+    }
+    // Una de tresillo se mueve por tercios de pulso; las demás, por semicorcheas.
+    const inicio = inicioQueCabe(start, note.length);
+    if (note.start === inicio && note.offset === altura) {
       return part;
     }
     return {
@@ -1723,8 +1728,13 @@ export function resizeNote(arrangement: Arrangement, noteId: string, length: num
     part.notes.some((note) => note.id === noteId && note.length !== pulsos)
       ? {
           ...part,
-          notes: part.notes.map((note) =>
-            note.id === noteId ? { ...note, length: pulsos } : note,
+          // Al entrar o salir del tresillo cambia de rejilla, y puede cambiar de orden.
+          notes: ordenar(
+            part.notes.map((note) =>
+              note.id === noteId
+                ? { ...note, start: inicioQueCabe(note.start, pulsos), length: pulsos }
+                : note,
+            ),
           ),
         }
       : part,
@@ -2330,7 +2340,7 @@ function leerNota(raw: unknown): LeadNote | null {
   const note: LeadNote = {
     id: raw['id'],
     offset: clampOffset(offset),
-    start: clampStart(start),
+    start: inicioDe(start, snapLength(length)),
     length: snapLength(length),
     ...(esNumero(clarity) ? { clarity: Math.min(1, Math.max(0, clarity)) } : {}),
     // Una cuerda que no existe se olvida y la nota se queda: la altura es lo que

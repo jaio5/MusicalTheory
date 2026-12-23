@@ -1063,7 +1063,7 @@ describe('La clave de sol octavada', () => {
 
     fireEvent.click(svg, { clientX: 200, clientY: respiro + 82 + 9 * 6 });
 
-    expect(onAdd).toHaveBeenCalledWith(offsetMasGrave(DO), expect.any(Number));
+    expect(onAdd).toHaveBeenCalledWith(offsetMasGrave(DO), expect.any(Number), expect.any(Number));
   });
 
   it('y arrastrar una nota hacia abajo, tambien', () => {
@@ -1093,7 +1093,7 @@ describe('La clave de sol octavada', () => {
     fireEvent.click(svg, { clientX: 200, clientY: 0 });
 
     // El Re6 es el MIDI 86, y la tónica de Si cae en el 71.
-    expect(onAdd).toHaveBeenCalledWith(86 - 71, expect.any(Number));
+    expect(onAdd).toHaveBeenCalledWith(86 - 71, expect.any(Number), expect.any(Number));
   });
 
   it('una nota mas aguda que el Re6 abre aire hasta ella', () => {
@@ -1419,5 +1419,78 @@ describe('las ligaduras', () => {
     });
 
     expect(container.querySelectorAll('[data-ligada="n"]')).toHaveLength(2);
+  });
+});
+
+/**
+ * El tresillo de corcheas en el pentagrama (adr/0291): sus notas van barradas y
+ * llevan un «3», y al pulsar se da también el sitio sin redondear.
+ */
+describe('un tresillo en el pentagrama', () => {
+  const TERCIO = 1 / 3;
+  const tresillo = (offsets: number[], desde = 1): LeadNote[] =>
+    offsets.map((offset, i) => ({
+      id: `t${i}`,
+      offset,
+      start: desde + i * TERCIO,
+      length: TERCIO,
+    }));
+
+  it('tres corcheas de tresillo van unidas por una barra, con su «3» y sin corchetes', () => {
+    const { container } = pintar({ notes: tresillo([-12, -8, -5]) });
+
+    const grupos = container.querySelectorAll('[data-tresillo]');
+    expect(grupos).toHaveLength(1);
+    expect(grupos[0]!.getAttribute('data-tresillo')).toBe('1');
+    expect(grupos[0]!.querySelector('line')).not.toBeNull();
+    expect(grupos[0]!.querySelector('text')?.textContent?.trim()).toBe('3');
+    // Ninguna lleva su corchete: lo hace la barra.
+    expect(container.querySelectorAll('[data-nota] path')).toHaveLength(0);
+    // Las tres plicas llegan a la misma altura, la de la barra.
+    const barra = grupos[0]!.querySelector('line')!.getAttribute('y1');
+    const plicas = [...container.querySelectorAll('[data-nota] line')].filter(
+      (linea) => linea.getAttribute('x1') === linea.getAttribute('x2'),
+    );
+    expect(plicas.map((plica) => plica.getAttribute('y2'))).toEqual([barra, barra, barra]);
+  });
+
+  it('con las notas arriba, la barra va por debajo', () => {
+    const graves = pintar({ notes: tresillo([-12, -10, -8]) });
+    const arriba = Number(
+      graves.container.querySelector('[data-tresillo] line')!.getAttribute('y1'),
+    );
+    const agudas = pintar({ notes: tresillo([7, 9, 11]) });
+    const abajo = Number(
+      agudas.container.querySelector('[data-tresillo] line')!.getAttribute('y1'),
+    );
+
+    expect(abajo).toBeGreaterThan(arriba);
+  });
+
+  it('una sola lleva su corchete y su «3», sin barra, por arriba o por abajo', () => {
+    for (const offset of [-12, 11]) {
+      const { container } = pintar({ notes: tresillo([offset]) });
+
+      expect(container.querySelector('[data-tresillo] line')).toBeNull();
+      expect(container.querySelector('[data-tresillo] text')?.textContent?.trim()).toBe('3');
+      expect(container.querySelectorAll('[data-nota] path')).toHaveLength(1);
+    }
+  });
+
+  it('su etiqueta la nombra por su figura', () => {
+    pintar({ notes: tresillo([0]) });
+
+    expect(screen.getByLabelText(/corchea de tresillo, en el pulso 1/)).toBeInTheDocument();
+  });
+
+  it('al pulsar da el pulso a la corchea y, además, el sitio exacto', () => {
+    const { onAdd, svg } = pintar();
+    const respiro = -Number(svg.getAttribute('viewBox')!.split(' ')[1]);
+
+    fireEvent.click(svg, { clientX: 200, clientY: respiro + 60 });
+
+    const [, start, exacto] = onAdd.mock.calls[0]!;
+    expect(start * 2).toBe(Math.round(start * 2));
+    expect(Math.abs(exacto - start)).toBeLessThanOrEqual(0.25);
   });
 });

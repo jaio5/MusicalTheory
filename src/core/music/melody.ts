@@ -148,6 +148,24 @@ export const GRID = 0.25;
 export const NOTE_LENGTHS: readonly number[] = [0.25, 0.5, 1, 1.5, 2, 3, 4];
 
 /**
+ * La corchea de tresillo: un tercio de pulso, tres en una negra
+ * ([adr/0291](../../../docs/adr/0291-el-tresillo-de-corcheas-se-escribe.md)).
+ *
+ * **No está en `NOTE_LENGTHS` a propósito.** Esa lista es la rejilla de
+ * semicorcheas: con ella se redondea lo que se oye, se parten las notas ligadas
+ * y se escriben las figuras de un acorde, y un tercio ahí dentro haría salir
+ * tresillos donde alguien tocó una corchea corta. El tresillo solo existe si se
+ * pide: una nota con esta duración exacta, que entonces vive en los tercios del
+ * pulso (`inicioDe`).
+ */
+export const TRESILLO = 1 / 3;
+
+/** Si una duración es la corchea de tresillo, con el margen de haber pasado por un JSON. */
+export function esDeTresillo(length: number): boolean {
+  return Math.abs(length - TRESILLO) < 1e-6;
+}
+
+/**
  * Cómo se escribe una duración: la figura, en datos.
  *
  * **Vive aquí porque son hechos de notación y no píxeles**, y porque los pedían
@@ -176,6 +194,8 @@ export interface Figura {
   readonly corchetes: number;
   /** Si lleva puntillo. */
   readonly punto: boolean;
+  /** Si es de tresillo: se escribe como su figura con un «3» encima. */
+  readonly tresillo: boolean;
 }
 
 /** Cómo se llama cada duración de `NOTE_LENGTHS`. */
@@ -190,6 +210,16 @@ const NOMBRES: Readonly<Record<number, string>> = {
 };
 
 export function figuraDe(length: number): Figura {
+  if (esDeTresillo(length)) {
+    return {
+      nombre: 'corchea de tresillo',
+      hueca: false,
+      plica: true,
+      corchetes: 1,
+      punto: false,
+      tresillo: true,
+    };
+  }
   return {
     // Nunca hace falta el respaldo con una duración de `NOTE_LENGTHS`, que son
     // las únicas que el modelo deja escribir; está para que un número que venga
@@ -200,6 +230,7 @@ export function figuraDe(length: number): Figura {
     corchetes: length < 0.5 ? 2 : length < 1 ? 1 : 0,
     // Los puntillos son los dos valores de la lista que no son potencia de dos.
     punto: length === 1.5 || length === 3,
+    tresillo: false,
   };
 }
 
@@ -308,6 +339,10 @@ export function snapLength(beats: number): number {
   if (Number.isNaN(beats)) {
     return 1;
   }
+  // El tresillo no se alcanza redondeando: solo si llega tal cual.
+  if (esDeTresillo(beats)) {
+    return TRESILLO;
+  }
   return NOTE_LENGTHS.reduce((mejor, candidata) =>
     Math.abs(candidata - beats) < Math.abs(mejor - beats) ? candidata : mejor,
   );
@@ -358,6 +393,10 @@ export interface TrozoLigado {
  * el MusicXML (`instrument/musicxml.ts`).
  */
 export function trozosLigados(start: number, length: number, beatsPerBar: number): TrozoLigado[] {
+  // Una corchea de tresillo es una figura, y no cruza la barra: empieza en un tercio.
+  if (esDeTresillo(length)) {
+    return [{ start, length }];
+  }
   const trozos: TrozoLigado[] = [];
   const fin = start + length;
   let desde = start;
@@ -376,6 +415,40 @@ export function clampStart(beats: number): number {
     return 0;
   }
   return Math.max(0, snapToGrid(beats));
+}
+
+/** Las corcheas de tresillo que caen en un mismo pulso: lo que lleva un «3» encima. */
+export interface GrupoDeTresillo {
+  /** El pulso en que caen, contado desde cero. */
+  readonly pulso: number;
+  readonly notas: readonly LeadNote[];
+}
+
+/** Los tresillos de unas notas, pulso a pulso y en orden. Un grupo puede ir incompleto. */
+export function gruposDeTresillo(notes: readonly LeadNote[]): GrupoDeTresillo[] {
+  const porPulso = new Map<number, LeadNote[]>();
+  for (const note of notes) {
+    if (esDeTresillo(note.length)) {
+      // El margen, por si un tercio llega una pizca por debajo del pulso.
+      const pulso = Math.floor(note.start + 1e-6);
+      porPulso.set(pulso, [...(porPulso.get(pulso) ?? []), note]);
+    }
+  }
+  return [...porPulso.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([pulso, notas]) => ({ pulso, notas }));
+}
+
+/**
+ * Dónde empieza una nota de esa duración: en la rejilla de semicorcheas, o en
+ * los tercios del pulso si es de tresillo (adr/0291). Es lo que mantiene las
+ * tres de un tresillo en su sitio al moverlas, guardarlas y volver a leerlas.
+ */
+export function inicioDe(beats: number, length: number): number {
+  if (!esDeTresillo(length) || Number.isNaN(beats)) {
+    return clampStart(beats);
+  }
+  return Math.max(0, Math.round(beats * 3) / 3);
 }
 
 /** Si esa altura cae dentro de la escala que se está usando. */
@@ -767,8 +840,9 @@ interface Tramo {
  * No tiene tope de notas: devuelve todas, y quien las escribe decide cómo
  * repartirlas en partes, porque una toma larga no cabe en una sola.
  *
- * Lo que no hace, y hay que decir: **no escribe tresillos** —la partitura no tiene
- * con qué— y una nota de más de cuatro pulsos sale partida en dos iguales
+ * Lo que no hace, y hay que decir: **no escribe tresillos** —la hoja sabe
+ * escribir el de corcheas (adr/0291), pero aquí se cuadra en semicorcheas, y un
+ * tresillo tocado cae en la más cercana— y una nota de más de cuatro pulsos sale partida en dos iguales
  * seguidas: la hoja liga lo que cruza una barra (`trozosLigados`), pero el
  * modelo no guarda una nota más larga que la redonda.
  */

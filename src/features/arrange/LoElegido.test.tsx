@@ -214,6 +214,16 @@ describe('Lo que dura la nota elegida', () => {
     expect(screen.getByRole('button', { name: 'Blanca' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('«Tresillo» la hace corchea de tresillo, en el tercio de pulso más cercano (adr/0291)', () => {
+    conNota({ start: 1.25 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tresillo' }));
+
+    expect(notaGuardada()?.length).toBeCloseTo(1 / 3);
+    expect(notaGuardada()?.start).toBeCloseTo(4 / 3);
+    expect(screen.getByText('corchea de tresillo')).toBeInTheDocument();
+  });
+
   it('se ofrece también sin la tab a la vista', () => {
     conNota({}, 0, DO, false);
 

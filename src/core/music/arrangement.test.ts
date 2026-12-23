@@ -68,7 +68,7 @@ import {
   bloquesSinTraduccion,
   leerMontaje,
 } from './arrangement';
-import { MAX_LEAD_NOTES, midiOf, type LeadNote } from './melody';
+import { MAX_LEAD_NOTES, midiOf, TRESILLO, type LeadNote } from './melody';
 import type { EspecieDeBloque } from './chords';
 import { pitchClassFromName, type PitchClass } from './notes';
 import { degreesFor, type DegreeSymbol } from './progressions';
@@ -1118,6 +1118,36 @@ describe('el punteo', () => {
   it('mover la reordena si se va delante de otra', () => {
     const a = moveNote(conNotas(), 'n1', 0, 7);
     expect(a.parts[0]?.notes.map((n) => n.id)).toEqual(['n2', 'n1']);
+  });
+
+  // adr/0291: la corchea de tresillo vive en los tercios del pulso.
+  it('una corchea de tresillo entra en el tercio más cercano y se mueve por tercios', () => {
+    let a = addNote(montaje(), 'estrofa', nota('t', { start: 1.3, length: TRESILLO }));
+    expect(findNote(a, 't')?.note.start).toBeCloseTo(4 / 3);
+    expect(findNote(a, 't')?.note.length).toBe(TRESILLO);
+
+    a = moveNote(a, 't', 4 / 3 + TRESILLO, 0);
+    expect(findNote(a, 't')?.note.start).toBeCloseTo(5 / 3);
+  });
+
+  it('al pasar a tresillo o salir de él, la nota cambia de rejilla y de orden si toca', () => {
+    let a = addNote(montaje(), 'estrofa', nota('a', { start: 1.25, offset: 0 }));
+    a = addNote(a, 'estrofa', nota('b', { start: 1.5, offset: 2, length: 0.5 }));
+
+    a = resizeNote(a, 'b', TRESILLO);
+    expect(findNote(a, 'b')?.note.start).toBeCloseTo(5 / 3);
+
+    a = resizeNote(a, 'a', TRESILLO);
+    a = moveNote(a, 'a', 2, 0);
+    a = resizeNote(a, 'a', 1);
+    expect(findNote(a, 'a')?.note.start).toBe(2);
+    expect(a.parts[0]?.notes.map((n) => n.id)).toEqual(['b', 'a']);
+  });
+
+  it('un tresillo guardado se lee igual que se escribió', () => {
+    const a = addNote(montaje(), 'estrofa', nota('t', { start: 4 / 3, length: TRESILLO }));
+
+    expect(leerMontaje(JSON.parse(JSON.stringify(a)))).toEqual(a);
   });
 
   it('estirar cambia la figura', () => {

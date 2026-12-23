@@ -8,6 +8,7 @@ import {
   bloquesEnDuda,
   capoDe,
   findBlock,
+  esDeTresillo,
   findNote,
   isDoubtful,
   opcionesParaCorregir,
@@ -243,8 +244,11 @@ function Lienzo({
   );
   /** Escribir una nota con la figura puesta, y dejarla elegida para alterarla. */
   const escribirNota = useCallback(
-    (partId: string, offset: number, start: number) => {
-      elegirNota(acciones.addNote(partId, offset, start, figura));
+    (partId: string, offset: number, start: number, exacto?: number) => {
+      // Una de tresillo cae en el tercio de pulso más cercano a donde se pulsó,
+      // no en la corchea (adr/0291); el carril de bloques no da el sitio exacto.
+      const donde = esDeTresillo(figura) ? (exacto ?? start) : start;
+      elegirNota(acciones.addNote(partId, offset, donde, figura));
       setActivePartId(partId);
     },
     [acciones, elegirNota, figura],

@@ -359,8 +359,8 @@ Chromium salieron peor; las sondas mostraron que el sonido de prueba llegaba
 desplazado al análisis, que es cosa del micrófono fingido y no se ha visto con
 uno de verdad —pero no se ha medido con uno de verdad—.
 
-**Lo que no aguanta:** no hay tresillos en la partitura, así que un tresillo cae en
-la semicorchea más cercana; y el modelo no guarda una nota más larga que la
+**Lo que no aguanta:** la toma cuadra en semicorcheas, así que un tresillo tocado cae en
+la semicorchea más cercana —se escribe a mano, [adr/0291](./adr/0291-el-tresillo-de-corcheas-se-escribe.md)—; y el modelo no guarda una nota más larga que la
 redonda, así que una de más de cuatro pulsos sale partida en dos iguales. **La latencia de la entrada se descuenta**: el compás uno
 se corre lo que tarda el sonido en llegar al análisis
 (`state/use-tocar-y-apuntar.ts`, `audio/latencia-conocida.ts`). La de escritorio la

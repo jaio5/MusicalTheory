@@ -26,6 +26,10 @@ import {
   writeNote,
   type LeadNote,
   figuraDe,
+  esDeTresillo,
+  gruposDeTresillo,
+  inicioDe,
+  TRESILLO,
   trozosLigados,
   cuantizar,
   RETARDO_DEL_TONO_MS,
@@ -832,5 +836,70 @@ describe('cuadrar un instante en la rejilla', () => {
     expect(cuantizar(0.125)).toBe(0);
     expect(cuantizar(0.375)).toBe(0.5);
     expect(cuantizar(0.86)).toBe(1);
+  });
+});
+
+/**
+ * La corchea de tresillo (adr/0291): un tercio de pulso que solo existe si se
+ * pide, y que vive en los tercios y no en la rejilla de semicorcheas.
+ */
+describe('la corchea de tresillo', () => {
+  it('es un tercio de pulso, y se reconoce aunque venga de un JSON', () => {
+    expect(esDeTresillo(TRESILLO)).toBe(true);
+    expect(esDeTresillo(Number(JSON.stringify(TRESILLO)))).toBe(true);
+    expect(esDeTresillo(0.33)).toBe(false);
+    expect(esDeTresillo(0.25)).toBe(false);
+  });
+
+  it('no se llega a ella redondeando: una duración parecida va a la semicorchea', () => {
+    expect(snapLength(TRESILLO)).toBe(TRESILLO);
+    expect(snapLength(0.3)).toBe(0.25);
+    expect(snapLength(0.36)).toBe(0.25);
+  });
+
+  it('se escribe como una corchea con su «3»', () => {
+    expect(figuraDe(TRESILLO)).toEqual({
+      nombre: 'corchea de tresillo',
+      hueca: false,
+      plica: true,
+      corchetes: 1,
+      punto: false,
+      tresillo: true,
+    });
+    expect(figuraDe(0.5).tresillo).toBe(false);
+  });
+
+  it('empieza en el tercio de pulso más cercano; las demás, en la semicorchea', () => {
+    expect(inicioDe(1.3, TRESILLO)).toBeCloseTo(4 / 3);
+    expect(inicioDe(1.6, TRESILLO)).toBeCloseTo(5 / 3);
+    expect(inicioDe(2.9, TRESILLO)).toBe(3);
+    expect(inicioDe(-1, TRESILLO)).toBe(0);
+    expect(inicioDe(Number.NaN, TRESILLO)).toBe(0);
+    expect(inicioDe(1.3, 1)).toBe(1.25);
+  });
+
+  it('es una sola figura, sin partirse ni ligarse', () => {
+    expect(trozosLigados(4 / 3, TRESILLO, 4)).toEqual([{ start: 4 / 3, length: TRESILLO }]);
+  });
+
+  it('las que caen en un mismo pulso forman un grupo, en orden y aunque falte alguna', () => {
+    const nota = (id: string, start: number, length = TRESILLO) => ({
+      id,
+      offset: 0,
+      start,
+      length,
+    });
+    const grupos = gruposDeTresillo([
+      nota('d', 2 + 2 / 3),
+      nota('a', 1),
+      nota('suelta', 0, 1),
+      nota('b', 1 + 1 / 3),
+      nota('c', 1 + 2 / 3),
+    ]);
+
+    expect(grupos.map((grupo) => [grupo.pulso, grupo.notas.map((n) => n.id)])).toEqual([
+      [1, ['a', 'b', 'c']],
+      [2, ['d']],
+    ]);
   });
 });
