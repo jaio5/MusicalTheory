@@ -523,4 +523,17 @@ describe('escribir una hoja de acordes', () => {
       '\\ac (3.5 2.4 0.3 1.2 0.1).4 {ch "C"} (3.5 2.4 0.3 1.2 0.1).4 | r.4 r.4 r.4 r.4',
     );
   });
+
+  it('a tres por cuatro pone su cifra y parte cada tres pulsos', async () => {
+    await hojaDeAcordes({
+      titulo: 'Un vals',
+      bpm: 120,
+      pulsosPorCompas: 3,
+      pulsos: [{ trastes: null }, { trastes: null }, { trastes: null }, { trastes: null }],
+    });
+
+    const lineas = String(estado.tex).split('\n');
+    expect(lineas[2]).toBe('\\ts (3 4)');
+    expect(lineas[3]).toBe('r.4 r.4 r.4 | r.4');
+  });
 });

@@ -14,7 +14,13 @@
 
 import { useId, useState } from 'react';
 
-import { idDeYouTube, MAX_TITULO, TEMPO_MAXIMO, TEMPO_MINIMO } from '@core/tutorial';
+import {
+  idDeYouTube,
+  MAX_TITULO,
+  TEMPO_MAXIMO,
+  TEMPO_MINIMO,
+  type CompasDeLaHoja,
+} from '@core/tutorial';
 import { mirarElFichero, type LoQueTraeElFichero } from '@media/hoja-importada';
 import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
@@ -119,9 +125,14 @@ export function MontarCancion({
   /**
    * La misma hoja a otro tempo (adr/0245) —el que sale del audio es a veces la
    * mitad o el doble del de la canción— o con la barra en el primer acorde
-   * (adr/0289), que una vez pedida se queda así. No se vuelve a oír, solo a escribir.
+   * (adr/0289), que una vez pedida se queda así, o a tres por cuatro (adr/0302),
+   * que también se queda. No se vuelve a oír, solo a escribir.
    */
-  async function aOtroTempo(bpm: number, enElPrimero = barraEnElPrimero): Promise<void> {
+  async function aOtroTempo(
+    bpm: number,
+    enElPrimero = barraEnElPrimero,
+    porCompas: CompasDeLaHoja | undefined = deUnAudio?.hoja.pulsosPorCompas,
+  ): Promise<void> {
     /* v8 ignore next 3 -- los botones solo existen con una hoja sacada de un audio */
     if (deUnAudio === null) {
       return;
@@ -133,6 +144,7 @@ export function MontarCancion({
       bpm,
       undefined,
       enElPrimero ? 'primer-acorde' : 'leida',
+      porCompas,
     );
     /* v8 ignore next 3 -- lo oído ya dio una hoja: a otro tempo también la da */
     if (hoja === null) {
@@ -240,7 +252,9 @@ export function MontarCancion({
               {deUnAudio.hoja.acordes === 1
                 ? 'He escrito 1 acorde'
                 : `He escrito ${deUnAudio.hoja.acordes} acordes`}{' '}
-              a {deUnAudio.hoja.bpm} pulsos por minuto. Los que oí con duda llevan «?».{' '}
+              a {deUnAudio.hoja.bpm} pulsos por minuto
+              {deUnAudio.hoja.pulsosPorCompas === 3 ? ', a tres por cuatro' : ''}. Los que oí con
+              duda llevan «?».{' '}
               {deUnAudio.hoja.anacrusa === 0
                 ? 'El primer compás empieza donde entra el primer acorde: si la canción no entra ahí, muévelo después en «Que coincidan».'
                 : `Por dónde cambian los acordes, entra a mitad de compás: la hoja abre con un compás corto de ${
@@ -281,6 +295,28 @@ export function MontarCancion({
                 onClick={() => void aOtroTempo(deUnAudio.hoja.bpm * 2)}
               >
                 El doble
+              </Button>
+            </div>
+            {/* El compás no se lee del sonido: a tres lo pone quien lo sabe (adr/0302). */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-text-muted">
+                {deUnAudio.hoja.pulsosPorCompas === 3
+                  ? '¿No va a tres?'
+                  : '¿Va a tres, como un vals?'}
+              </span>
+              <Button
+                type="button"
+                variant="quiet"
+                tamano="compacto"
+                onClick={() =>
+                  void aOtroTempo(
+                    deUnAudio.hoja.bpm,
+                    barraEnElPrimero,
+                    deUnAudio.hoja.pulsosPorCompas === 3 ? 4 : 3,
+                  )
+                }
+              >
+                {deUnAudio.hoja.pulsosPorCompas === 3 ? 'Escribirla a cuatro' : 'Escribirla a tres'}
               </Button>
             </div>
           </>

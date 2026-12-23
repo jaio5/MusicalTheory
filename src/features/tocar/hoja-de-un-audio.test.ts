@@ -33,6 +33,7 @@ describe('sacar la hoja de un vídeo o un sonido', () => {
       titulo: 'mi ensayo',
       acordes: 2,
       bpm: 100,
+      pulsosPorCompas: 4,
       anacrusa: 0,
       empiezaEnMs: 0,
       oido: { acordes: [DO, LA_MENOR], acabaEnMs: 4000 },
@@ -132,6 +133,19 @@ describe('escribir la hoja a otro tempo', () => {
     expect(leida!.anacrusa).toBe(2);
     expect(escribir.mock.calls[0]![0].anacrusa).toBe(2);
     expect(enElPrimero!.anacrusa).toBe(0);
+  });
+
+  it('se escribe a cuatro, y a tres si se pide', async () => {
+    const escribir = vi.fn().mockResolvedValue(new Uint8Array([1]));
+
+    const aCuatro = await escribirLaHoja(oido, 'x', 120, escribir);
+    const aTres = await escribirLaHoja(oido, 'x', 120, escribir, 'leida', 3);
+
+    expect(aCuatro!.pulsosPorCompas).toBe(4);
+    expect(aTres!.pulsosPorCompas).toBe(3);
+    // Cuatro segundos a 120 son ocho pulsos: tres compases de tres.
+    expect(escribir.mock.calls[1]![0]).toMatchObject({ pulsosPorCompas: 3 });
+    expect(escribir.mock.calls[1]![0].pulsos).toHaveLength(9);
   });
 });
 
