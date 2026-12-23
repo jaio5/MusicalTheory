@@ -11,7 +11,7 @@ import {
 } from '@core/music';
 import { apuntarLoTocado } from '@state/apuntar-lo-tocado';
 import { dejarDeOirLoApuntado, empezarAOirLoApuntado } from '@state/oir-lo-apuntado';
-import { motorDeTonoActivo } from '@state/use-listening';
+import { motorDeTonoActivo, type ListeningDeps } from '@state/use-listening';
 import { selectCanUndo, useArrangementStore } from '@state/arrangement-store';
 import {
   descargarLaCancion,
@@ -29,6 +29,8 @@ import { useTraerALaVista } from '@ui/use-traer-a-la-vista';
 
 import { Figura, nombreDeFigura } from './Figura';
 import { MandoDeLaBanda } from './MandoDeLaBanda';
+import { MandoDeLasCapas } from './MandoDeLasCapas';
+import { useCapaEncima } from './use-capa-encima';
 import { MandoDelCapo } from './MandoDelCapo';
 import { PUNTEOS, type Punteo } from './PartRow';
 import type { ArrangementPlayback } from './use-arrangement-player';
@@ -66,6 +68,8 @@ export interface BarraDelLienzoProps {
   readonly onTraido: (partId: string) => void;
   /** Lo que la pantalla pone a la derecha del transporte: el tempo y «Tocar». */
   readonly pie?: ReactNode;
+  /** Con qué se abre el micro al grabar una capa. Solo lo pasan los tests. */
+  readonly escucha?: ListeningDeps;
 }
 
 /**
@@ -99,8 +103,10 @@ export function BarraDelLienzo({
   onAviso,
   onTraido,
   pie,
+  escucha,
 }: BarraDelLienzoProps) {
   const idHoja = useId();
+  const capa = useCapaEncima(player, escucha);
   const pulsos = useArrangementStore((state) => arrangementBeats(state.arrangement));
   const hayAlgo = useArrangementStore((state) => state.arrangement.parts.length > 0);
   const conFiguras = punteo !== 'oculto' && punteo !== 'tab' && hayAlgo;
@@ -268,6 +274,19 @@ export function BarraDelLienzo({
                   + Parte
                 </Chip>
                 {pulsos > 0 && <MandoDeLaBanda />}
+                {pulsos > 0 && (
+                  <MandoDeLasCapas
+                    capa={capa}
+                    // Al empezar se quita la hoja de en medio: lo que hay que
+                    // ver mientras se graba es la canción.
+                    onGrabando={() => {
+                      const hoja = document.getElementById(idHoja);
+                      if (typeof hoja?.hidePopover === 'function') {
+                        hoja.hidePopover();
+                      }
+                    }}
+                  />
+                )}
                 {pulsos > 0 && <MandoDelCapo />}
               </div>
             </div>
@@ -375,6 +394,18 @@ export function BarraDelLienzo({
             <span className="text-text-muted font-mono text-xs max-sm:hidden">
               {barsLabel(pulsos, beatsPerBar)}
             </span>
+            {/* Mientras se graba una capa se dice aquí, junto al botón que la
+              para: el mando que la empezó ya se ha cerrado. En un teléfono, el
+              punto solo: la frase no cabe en la barra y saldría cortada. */}
+            {capa.fase === 'grabando' && (
+              <span
+                role="status"
+                className="text-oxblood-bright flex shrink-0 items-center gap-2 font-medium"
+              >
+                <span aria-hidden="true" className="bg-oxblood-bright size-2.5 rounded-full" />
+                <span className="max-sm:sr-only">Grabando capa</span>
+              </span>
+            )}
           </>
         )}
 

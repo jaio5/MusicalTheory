@@ -136,6 +136,8 @@ export class BufferFalso {
 export class FuenteFalsa {
   buffer: BufferFalso | null = null;
   empiezaEn: number | null = null;
+  /** Desde qué segundo del buffer suena: lo que se salta una capa que empezó antes. */
+  desde: number | null = null;
   acabaEn: number | null = null;
   /** Como en el oscilador: los `stop()` sin instante, que son «para ya». */
   cortes = 0;
@@ -146,8 +148,9 @@ export class FuenteFalsa {
     return destino;
   }
 
-  start(cuando: number): void {
+  start(cuando: number, desde?: number): void {
     this.empiezaEn = cuando;
+    this.desde = desde ?? null;
   }
 
   stop(cuando?: number): void {

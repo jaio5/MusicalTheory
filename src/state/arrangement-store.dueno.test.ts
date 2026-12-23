@@ -10,6 +10,7 @@ import {
   type CanalEntrePestanas,
   type ElLienzoDeQuienMira,
 } from './arrangement-store';
+import { useCapas } from './capas';
 import {
   claveDelLienzo,
   CLAVE_SIN_CUENTA,
@@ -428,5 +429,67 @@ describe('el guardado de un dueño', () => {
     acciones().addPart('Otra');
     await dejar.terminar(true);
     expect((await lienzo.leer())?.parts.map((p) => p.name)).toEqual(['Pendiente', 'Otra']);
+  });
+});
+
+/**
+ * Las capas grabadas son sonido de quien las grabó (adr/0278): se van cada vez
+ * que el lienzo deja de ser el suyo.
+ */
+describe('las capas grabadas, al cambiar quién mira', () => {
+  const grabar = () =>
+    useCapas.getState().acciones.anadir({
+      samples: new Float32Array(4),
+      sampleRate: 48_000,
+      segundos: 1,
+      desfaseMs: 0,
+      bpm: 100,
+    });
+  const cuantas = () => useCapas.getState().capas.length;
+
+  afterEach(() => {
+    useCapas.getState().acciones.vaciar();
+  });
+
+  it('al salir de una cuenta no se quedan para el siguiente', async () => {
+    const yo = empezar();
+    await yo.cambiarDeDueno(ANA);
+    grabar();
+
+    await yo.cambiarDeDueno(null);
+
+    expect(cuantas()).toBe(0);
+  });
+
+  it('al entrar en una cuenta que ya tenía canción, las de sin cuenta se van con la suya', async () => {
+    await lienzos.de((await claveDelLienzo(ANA))!).guardar(cancion('de-ana'));
+    const yo = empezar();
+    await yo.cambiarDeDueno(null);
+    grabar();
+
+    await yo.cambiarDeDueno(ANA);
+
+    expect(cuantas()).toBe(0);
+  });
+
+  it('si lo que se escribía se va con la cuenta, sus capas también', async () => {
+    const yo = empezar();
+    await yo.cambiarDeDueno(null);
+    acciones().addPart('A medias');
+    grabar();
+
+    await yo.cambiarDeDueno(ANA);
+
+    expect(cuantas()).toBe(1);
+  });
+
+  it('al borrar la cuenta se van', async () => {
+    const yo = empezar();
+    await yo.cambiarDeDueno(ANA);
+    grabar();
+
+    await yo.olvidar(ANA);
+
+    expect(cuantas()).toBe(0);
   });
 });

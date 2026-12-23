@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 
-import { configure, fireEvent, render, screen } from '@testing-library/react';
+import { act, configure, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_ARRANGEMENT, type Arrangement } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
 import type * as Descargas from '@state/descargar-la-cancion';
+import { useCapas } from '@state/capas';
+import { deps, EntradaQueGraba } from '@state/entrada-para-tests';
 import { useSessionStore } from '@state/session-store';
+import { useListening, type ListeningDeps } from '@state/use-listening';
 
 import { BarraDelLienzo } from './BarraDelLienzo';
 import { crearCabezal, crearReloj } from './cabezal';
@@ -39,13 +42,16 @@ const PLAYER = {
   cabezal: crearCabezal(),
   reloj: crearReloj(),
   toggle: vi.fn(),
+  grabarEncima: vi.fn(() => true),
+  arranque: vi.fn(() => null),
   stop: vi.fn(),
 };
 
-function pintar(pie?: ReactNode) {
+function pintar(pie?: ReactNode, escucha?: ListeningDeps) {
   return render(
     <BarraDelLienzo
       pie={pie}
+      escucha={escucha}
       player={PLAYER}
       punteo="partitura"
       onPunteo={vi.fn()}
@@ -146,5 +152,52 @@ describe('el pie del transporte', () => {
     const { container } = pintar();
 
     expect(container.querySelector('[data-transporte]')!.children).toHaveLength(1);
+  });
+});
+
+/**
+ * Las capas en la barra (adr/0278): el mando vive en la hoja, junto a la banda,
+ * y mientras se graba se dice junto al botón que la para.
+ */
+describe('las capas en la barra del lienzo', () => {
+  afterEach(async () => {
+    useCapas.getState().acciones.vaciar();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).hidePopover;
+    const { result, unmount } = renderHook(() => useListening({}));
+    await act(() => result.current.stop());
+    unmount();
+  });
+
+  it('sin cancion no hay capas que grabar', () => {
+    pintar();
+
+    expect(screen.queryByRole('button', { name: 'Capas, ninguna grabada' })).toBeNull();
+  });
+
+  it('al grabar una, cierra la hoja y dice que graba junto a «Parar»', async () => {
+    const cerrar = vi.fn();
+    HTMLElement.prototype.hidePopover = cerrar;
+    useArrangementStore.setState({ arrangement: cancion(false) });
+    pintar(undefined, deps(new EntradaQueGraba()));
+    expect(screen.queryByRole('status')).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Grabar una capa' }));
+    });
+
+    expect(PLAYER.grabarEncima).toHaveBeenCalled();
+    expect(cerrar).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Grabando capa');
+  });
+
+  it('en un navegador sin `popover`, graba igual', async () => {
+    useArrangementStore.setState({ arrangement: cancion(false) });
+    pintar(undefined, deps(new EntradaQueGraba()));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Grabar una capa' }));
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Grabando capa');
   });
 });

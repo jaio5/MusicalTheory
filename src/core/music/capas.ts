@@ -1,0 +1,105 @@
+/**
+ * Las capas: tomas grabadas encima de la canción, y las cuentas para que cada
+ * una suene donde se tocó ([adr/0278](../../../docs/adr/0278-las-capas-se-graban-encima-de-la-cancion.md)).
+ *
+ * Aquí no hay sonido: solo los números. Grabar encima tiene dos relojes que no
+ * se conocen —el del micro y el del reproductor— y lo único que los une es el
+ * instante en que arrancó cada uno. Con eso y con lo que tarda el sonido en
+ * salir por el altavoz y en volver por el micro se sabe **en qué milisegundo de
+ * la grabación cae el compás uno**; lo demás es restar.
+ */
+
+import { GOLPES } from './banda';
+import type { ScheduledStep } from './playback';
+
+/**
+ * Cuántas capas caben. Cuatro: una voz, una segunda guitarra, un arreglo y otra
+ * de prueba. No es una regla musical: cada minuto de capa son unos diez megas
+ * de muestras en memoria mientras suena, y un teléfono no tiene para más.
+ */
+export const MAX_CAPAS = 4;
+
+/** Cuánto se puede mover una capa a mano, a cada lado, y de cuánto en cuánto. */
+export const AJUSTE_MAX_MS = 300;
+export const PASO_DEL_AJUSTE_MS = 10;
+
+/** Los instantes de una grabación hecha encima de la canción, en milisegundos. */
+export interface TiemposDeLaCapa {
+  /** Cuándo empezó a grabar el micro (`performance.now()`). */
+  readonly grabadaDesde: number;
+  /** Cuándo se programó el arranque del reproductor (`performance.now()`). */
+  readonly empezoEn: number;
+  /** Lo que dura el compás de entrada que sonó antes de la canción. */
+  readonly entradaMs: number;
+  /** Lo que tarda lo programado en oírse por el altavoz. */
+  readonly salidaMs: number;
+  /** Lo que tarda lo tocado en llegar a la grabación. */
+  readonly microMs: number;
+}
+
+/**
+ * En qué milisegundo de la grabación cae el compás uno de la canción.
+ *
+ * Quien toca a tiempo toca **cuando oye** el compás uno, que es la entrada más
+ * lo que tarda el altavoz; y eso llega a la grabación lo que tarde el micro.
+ * Nunca negativo: una grabación que empezara después del compás uno no tiene
+ * ese trozo, y se coloca como si empezara en él.
+ */
+export function desfaseDeLaCapa(tiempos: TiemposDeLaCapa): number {
+  return Math.max(
+    0,
+    tiempos.empezoEn +
+      tiempos.entradaMs +
+      tiempos.salidaMs +
+      tiempos.microMs -
+      tiempos.grabadaDesde,
+  );
+}
+
+/**
+ * Cuándo entra la primera muestra de una capa, contado desde que arranca lo que
+ * suena. Negativo casi siempre: la grabación empieza antes que la canción.
+ *
+ * `ajusteMs` es lo que se ha movido a mano: positivo la atrasa. Las latencias
+ * que da el navegador son una estimación, y la última palabra la tiene el oído.
+ */
+export function entradaDeLaCapa(desfaseMs: number, ajusteMs: number, entradaMs: number): number {
+  return entradaMs - desfaseMs + ajusteMs;
+}
+
+/** El ajuste de una capa, dentro de lo que se deja mover. */
+export function acotarElAjuste(ajusteMs: number): number {
+  const acotado = Number.isFinite(ajusteMs) ? ajusteMs : 0;
+  return Math.max(-AJUSTE_MAX_MS, Math.min(AJUSTE_MAX_MS, Math.round(acotado)));
+}
+
+/**
+ * Lo que suena, con **un compás de entrada delante**: un clic por pulso, el
+ * primero más fuerte, y todo lo demás corrido ese compás.
+ *
+ * Los clics llevan el índice −1: no son de ningún bloque, y quien enciende la
+ * hoja por el índice los deja pasar. Los demás conservan el suyo.
+ */
+export function conCompasDeEntrada(
+  pasos: readonly ScheduledStep[],
+  beatsPerBar: number,
+  msPorPulso: number,
+): ScheduledStep[] {
+  const pulsos = Math.max(1, Math.round(beatsPerBar));
+  const entradaMs = pulsos * msPorPulso;
+  const clics: ScheduledStep[] = Array.from({ length: pulsos }, (_, pulso) => ({
+    index: -1,
+    startMs: pulso * msPorPulso,
+    durationMs: msPorPulso / 4,
+    midis: [GOLPES.aro],
+    instrumento: 'bateria',
+    fuerza: pulso === 0 ? 1 : 0.6,
+    claqueta: true,
+  }));
+  return [...clics, ...pasos.map((paso) => ({ ...paso, startMs: paso.startMs + entradaMs }))];
+}
+
+/** Lo que dura ese compás de entrada. */
+export function compasDeEntradaMs(beatsPerBar: number, msPorPulso: number): number {
+  return Math.max(1, Math.round(beatsPerBar)) * msPorPulso;
+}

@@ -94,6 +94,12 @@ export interface ScheduledStep {
   readonly instrumento?: Instrumento;
   /** De 0 a 1. Sin decirlo, la de siempre. */
   readonly fuerza?: number;
+  /**
+   * Si es un clic del compás de entrada (`capas.ts`, adr/0278). Suena como un
+   * golpe de batería, pero **no pasa por la salida de la batería**: con la
+   * batería apagada en la banda, la entrada se quedaría muda.
+   */
+  readonly claqueta?: true;
 }
 
 /**

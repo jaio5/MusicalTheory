@@ -76,6 +76,7 @@ import {
   duenoDelLienzo,
   type DuenoDelLienzo,
 } from './dueno-del-lienzo';
+import { useCapas } from './capas';
 import {
   claveDelLienzo,
   CLAVE_SIN_CUENTA,
@@ -1039,6 +1040,11 @@ export interface ElLienzoDeQuienMira {
  *   lo hace para no perderla, y se borra de sin cuenta para que no la vea el
  *   siguiente que entre sin cuenta.
  *
+ * **Las capas grabadas se van con la canción** (adr/0278): son sonido de quien
+ * las grabó, y cada vez que el lienzo deja de ser el suyo se vacían. Solo se
+ * quedan cuando lo que se escribía sin cuenta se va con la cuenta: es la misma
+ * persona y la misma canción.
+ *
  * Hasta que la cuenta dice quién mira no se lee ni se guarda nada: leer antes
  * sería leer el de sin cuenta y enseñárselo a quien sí ha entrado.
  */
@@ -1070,6 +1076,8 @@ export function guardarElLienzoDeQuienMira(
     const clave = await claveDelLienzo(nuevo);
     if (anterior !== undefined && anterior !== null) {
       montaje.setState(SIN_NADA_DE_NADIE);
+      // Y sus capas: son su sonido, y no pueden quedarse para el siguiente.
+      useCapas.getState().acciones.vaciar();
     } else if (anterior === null && clave !== null) {
       const elSuyo = lienzos.de(clave);
       const suyo = await elSuyo.leer().catch(() => null);
@@ -1077,6 +1085,8 @@ export function guardarElLienzoDeQuienMira(
         // Con su deshacer: si no, lo primero que se guardara lo dejaría vacío.
         const atras = await elSuyo.leerElDeshacer().catch(() => []);
         montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo, past: atras, llegada: suyo });
+        // Las capas de sin cuenta se grabaron sobre otra canción.
+        useCapas.getState().acciones.vaciar();
       } else if (montaje.getState().arrangement.parts.length > 0) {
         // Se va con la cuenta: `guardarElLienzo` lo encuentra escrito y lo guarda en ella.
         await lienzos.borrar(CLAVE_SIN_CUENTA).catch(() => {});
@@ -1098,6 +1108,7 @@ export function guardarElLienzoDeQuienMira(
         await guardando?.terminar(false);
         guardando = null;
         montaje.setState(SIN_NADA_DE_NADIE);
+        useCapas.getState().acciones.vaciar();
       }),
     dejar: () => {
       guardando?.();

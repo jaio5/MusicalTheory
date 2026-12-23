@@ -33,7 +33,7 @@ apartado.
 
 **Lo que se puede hacer aquí, sin esperar a nadie:**
 
-- **Las capas**: grabar tomas encima del arreglo, con su tablatura.
+- **Las capas, lo que les queda**: guardarlas en el navegador y su tablatura.
 - **Escribir una inversión** (`C/E`): que un bloque guarde su bajo.
 - **Una nota sola, escrita como nota** en la toma y en diferido, y los power
   chords en diferido.
@@ -394,14 +394,15 @@ músico.
 
 Lo que queda, en el orden en que se hace:
 
-- **Las capas.** Grabar tomas encima del arreglo y oírlas con la banda, con **un
-  volumen por pista** a la vista. El reproductor ya tiene una salida por
-  instrumento, y encender o apagar una pista de la banda se oye mientras suena
-  ([adr/0227](./adr/0227-las-pistas-de-la-banda-se-mezclan-mientras-suena.md));
-  cada pista de la banda tiene ya su volumen
-  ([adr/0244](./adr/0244-un-volumen-por-pista-de-la-banda.md)). Faltan las tomas
-  grabadas encima, y encender la banda entera o cambiar de estilo sigue pidiendo
-  volver a escuchar. Sin oír con altavoces.
+- **Las capas, lo que les queda.** Ya se graba una toma encima de la canción
+  desde «Hoja» → «Capas», con un compás de entrada, y suena con la banda con su
+  volumen, su interruptor y un ajuste a mano de dónde cae
+  ([adr/0278](./adr/0278-las-capas-se-graban-encima-de-la-cancion.md)). Falta
+  **guardarlas en el navegador** —hoy viven en la pestaña y se pierden al
+  recargar—, que suenen al escuchar una parte suelta y **oírlo con altavoces y un
+  micro de verdad**: la colocación sale de dos latencias que el navegador estima
+  y solo está comprobada la cuenta. Encender la banda entera o cambiar de estilo
+  sigue pidiendo volver a escuchar.
 - **La tablatura de las capas.** La hoja ya se lee en tablatura —el punteo, y los
   acordes con su forma más probable— y se rellena durante la toma
   ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)); falta que lo
