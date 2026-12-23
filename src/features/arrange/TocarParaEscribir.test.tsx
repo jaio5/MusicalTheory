@@ -1877,6 +1877,69 @@ describe('subir una grabacion', () => {
   });
 
   /**
+   * **Eran power chords** (adr/0297): la grabación se oye otra vez buscando solo
+   * quintas y lo escrito se cambia en su sitio.
+   */
+  describe('eran power chords', () => {
+    const E = pitchClassFromName('E');
+    const A = pitchClassFromName('A');
+    /** Lo que escriben los armónicos de un `E5` y un `A5`: dos séptimas. */
+    const SEPTIMAS = [
+      { root: E, notes: [4, 8, 11, 2] as never, at: 500 },
+      { root: A, notes: [9, 1, 4, 7] as never, at: 2500 },
+    ];
+    const QUINTAS = [
+      { root: E, notes: [4, 11] as never, at: 500 },
+      { root: A, notes: [9, 4] as never, at: 2500 },
+    ];
+
+    it('se vuelve a oír buscando solo quintas y se escribe en el sitio de lo anterior', async () => {
+      useSessionStore.getState().actions.pinKey({ tonic: E, mode: 'minor' });
+      const oir = vi
+        .fn()
+        .mockResolvedValueOnce({ chords: SEPTIMAS, fotogramas: [], bpm: null })
+        .mockResolvedValueOnce({ chords: QUINTAS, fotogramas: [], bpm: null });
+      render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
+      await userEvent.upload(elCampo(), FICHERO);
+      expect(await screen.findByText('Lo he leído como acordes.')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Eran power chords' }));
+
+      expect(await screen.findByText('Lo he leído como power chords.')).toBeInTheDocument();
+      expect(oir).toHaveBeenLastCalledWith(LEIDO.recording, {
+        key: { tonic: E, mode: 'minor' },
+        especies: ['5'],
+      });
+      const partes = useArrangementStore.getState().arrangement.parts;
+      expect(partes).toHaveLength(1);
+      expect(partes[0]!.blocks.map((bloque) => bloque.especie)).toEqual(['quinta', 'quinta']);
+      // Ya lo es: no se ofrece otra vez, y lo otro sigue a un toque.
+      expect(screen.queryByRole('button', { name: 'Eran power chords' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Era un punteo' })).toBeInTheDocument();
+    });
+
+    it('si no se puede volver a oír, lo escrito se queda y se dice', async () => {
+      const oir = vi
+        .fn()
+        .mockResolvedValueOnce({ chords: SEPTIMAS, fotogramas: [], bpm: null })
+        .mockRejectedValueOnce(new Error('sin memoria'));
+      render(<TocarParaEscribir deps={DEPS} leerAudio={async () => LEIDO} oirAudio={oir} />);
+      await userEvent.upload(elCampo(), FICHERO);
+      await screen.findByText('Lo he leído como acordes.');
+      const antes = useArrangementStore.getState().arrangement;
+
+      await userEvent.click(screen.getByRole('button', { name: 'Eran power chords' }));
+
+      expect(
+        await screen.findByText(/No he podido volver a leer esa grabación/),
+      ).toBeInTheDocument();
+      expect(oir).toHaveBeenLastCalledWith(LEIDO.recording, { especies: ['5'] });
+      expect(useArrangementStore.getState().arrangement).toBe(antes);
+      expect(screen.getByText('Lo he leído como acordes.')).toBeInTheDocument();
+    });
+  });
+
+  /**
    * **El tempo sale del audio** (adr/0230) cuando la canción está vacía: se dice,
    * se queda puesto, y la mitad y el doble están a un toque.
    */
