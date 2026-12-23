@@ -68,7 +68,8 @@ export function escribirUnaGrabacion(
   }: {
     readonly nombre: string;
     /** Para leerla como lo otro cuando no acertó; sin decirlo sale de lo oído. */
-    readonly papel?: 'lo-que-toques' | 'ritmica' | 'punteo';
+    /** Y como power chords cuando se oyó buscando solo quintas (adr/0297). */
+    readonly papel?: 'lo-que-toques' | 'ritmica' | 'power-chords' | 'punteo';
     /** El tempo contra el que se escribe. Si entra algo, se queda como el de la canción. */
     readonly bpm?: number;
     /** En qué milisegundo de la grabación cae el compás uno, si se sabe: el de una capa. */
@@ -76,7 +77,8 @@ export function escribirUnaGrabacion(
   },
 ): GrabacionEscrita {
   const sesion = useSessionStore.getState();
-  const papel = elPapelQueEs(dicho, oida.fotogramas) === 'punteo' ? 'punteo' : 'ritmica';
+  const leido = elPapelQueEs(dicho, oida.fotogramas);
+  const papel = leido === 'punteo' || leido === 'power-chords' ? leido : 'ritmica';
   const bpm = pedido === undefined ? sesion.bpm : clampBpm(pedido);
 
   const fijada = sesion.pinnedKey;

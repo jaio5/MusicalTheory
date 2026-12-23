@@ -33,8 +33,7 @@ apartado.
 
 **Lo que se puede hacer aquí, sin esperar a nadie:**
 
-- **Una nota sola, escrita como nota** en la toma y en diferido, y los power
-  chords en diferido.
+- **Una nota sola, escrita como nota** en la toma y en diferido.
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
 
@@ -214,8 +213,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   de las ventanas por micro) y llevarlo al diferido.
 - **Los power chords se leen bien solo si la toma lo dice** (papel «Power chords»,
   [adr/0205](./adr/0205-una-toma-de-power-chords-solo-busca-quintas.md)). Falta
-  medirlo con tomas tocadas de verdad y con distorsión, y falta en el análisis en
-  diferido, que no tiene ese papel.
+  medirlo con tomas tocadas de verdad y con distorsión. Una grabación subida se
+  relee buscando solo quintas con «Eran power chords»
+  ([adr/0297](./adr/0297-una-grabacion-subida-se-relee-como-power-chords.md)),
+  probado solo con un sonido sintético.
 - **Los umbrales del motor de tono** se ajustaron tras una sola tarde de pruebas.
   Hay medidor para afinarlos con datos, y eso sigue sin hacerse.
 - **Las inversiones se leen como el acorde en estado fundamental.** El croma

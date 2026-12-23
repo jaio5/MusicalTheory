@@ -198,6 +198,13 @@ export function TocarParaEscribir({
     readonly escribirComo: (papel: 'ritmica' | 'punteo', bpm: number | null) => Escritas;
     /** El tempo que salió del audio y con el que se escribió, o nulo si no salió de ahí (adr/0230). */
     readonly bpm: number | null;
+    /**
+     * Vuelve a oír la grabación **buscando solo quintas** (adr/0297). Solo lo trae
+     * una grabación subida: la toma en vivo ya tiene su papel de power chords.
+     */
+    readonly oirSoloQuintas?: () => Promise<void>;
+    /** Si lo escrito salió de buscar solo quintas. */
+    readonly deQuintas?: boolean;
   } | null>(null);
   /** Si se está leyendo una grabación que se ha subido (adr/0229). */
   const [leyendo, setLeyendo] = useState(false);
@@ -501,7 +508,11 @@ export function TocarParaEscribir({
     escribirDeNuevo(leida.papel, bpm);
   }
 
-  function escribirDeNuevo(papel: 'ritmica' | 'punteo', bpm: number | null): void {
+  function escribirDeNuevo(
+    papel: 'ritmica' | 'punteo',
+    bpm: number | null,
+    extra: { readonly deQuintas?: boolean } = {},
+  ): void {
     /* v8 ignore next 3 -- quien llama ya lo ha mirado */
     if (leida === null) {
       return;
@@ -514,7 +525,28 @@ export function TocarParaEscribir({
     }
     setCambiando(null);
     setCorregido(false);
-    setLeida({ papel, bpm, escribirComo: leida.escribirComo, ...leida.escribirComo(papel, bpm) });
+    setLeida({ ...leida, papel, bpm, ...leida.escribirComo(papel, bpm), ...extra });
+  }
+
+  /**
+   * **Eran power chords** (adr/0297): la grabación se oye otra vez buscando solo
+   * quintas, que es lo único que separa un `E5` del `E7` que escriben sus
+   * armónicos (adr/0205), y se escribe de nuevo en el sitio de lo anterior.
+   */
+  async function leerComoQuintas(): Promise<void> {
+    /* v8 ignore next 3 -- el boton solo se pinta con una grabacion que lo trae */
+    if (leida?.oirSoloQuintas === undefined) {
+      return;
+    }
+    setLeyendo(true);
+    try {
+      await leida.oirSoloQuintas();
+      escribirDeNuevo('ritmica', leida.bpm, { deQuintas: true });
+    } catch {
+      setErrorAlSubir('No he podido volver a leer esa grabación. Lo escrito se queda como estaba.');
+    } finally {
+      setLeyendo(false);
+    }
   }
 
   /**
@@ -546,16 +578,19 @@ export function TocarParaEscribir({
       }
       const fijada = useSessionStore.getState().pinnedKey;
       const oido = await oirAudio(leido.recording, fijada === null ? {} : { key: fijada });
-      const oida = { ...oido, dura: leido.segundos * 1000 };
+      // Cambia si se vuelve a oír buscando solo quintas (adr/0297).
+      let oida = { ...oido, dura: leido.segundos * 1000 };
       const nombre = fichero.name.replace(/\.[^.]+$/, '');
       // **El tempo sale del audio solo si la canción está vacía** (adr/0230): con
       // algo escrito ya tiene el suyo, y lo nuevo se cuadra contra ese.
       const delAudio =
         useArrangementStore.getState().arrangement.parts.length === 0 ? oido.bpm : null;
+      let deQuintas = false;
       const escribirComo = (papel: 'lo-que-toques' | 'ritmica' | 'punteo', bpm: number | null) => {
         const escrita = escribirUnaGrabacion(oida, {
           nombre,
-          papel,
+          // Oída buscando solo quintas, sus acordes se apuntan como quintas.
+          papel: deQuintas && papel === 'ritmica' ? 'power-chords' : papel,
           ...(bpm === null ? {} : { bpm }),
         });
         setEscrito(escrita.partId !== null);
@@ -567,7 +602,20 @@ export function TocarParaEscribir({
           fijoLaTonalidad: escrita.deducida !== null,
         };
       };
-      setLeida({ ...escribirComo('lo-que-toques', delAudio), escribirComo, bpm: delAudio });
+      const oirSoloQuintas = async () => {
+        const otraVez = await oirAudio(leido.recording, {
+          ...(fijada === null ? {} : { key: fijada }),
+          especies: especiesDeLaToma('power-chords')!,
+        });
+        oida = { ...oida, chords: otraVez.chords };
+        deQuintas = true;
+      };
+      setLeida({
+        ...escribirComo('lo-que-toques', delAudio),
+        escribirComo,
+        bpm: delAudio,
+        oirSoloQuintas,
+      });
     } catch {
       setErrorAlSubir(
         'No he podido leer esa grabación. Prueba otra vez, o con un trozo más corto.',
@@ -595,11 +643,25 @@ export function TocarParaEscribir({
   const comoSeLeyo = !tocando && !contando && leida !== null && (
     <p className="flex flex-wrap items-center justify-center gap-2">
       <span>
-        {leida.papel === 'punteo' ? 'Lo he leído como punteo.' : 'Lo he leído como acordes.'}
+        {leida.papel === 'punteo'
+          ? 'Lo he leído como punteo.'
+          : leida.deQuintas
+            ? 'Lo he leído como power chords.'
+            : 'Lo he leído como acordes.'}
       </span>
       <Button variant="quiet" tamano="compacto" onClick={leerComoElOtro}>
         {leida.papel === 'punteo' ? 'Eran acordes' : 'Era un punteo'}
       </Button>
+      {leida.papel === 'ritmica' && leida.oirSoloQuintas !== undefined && !leida.deQuintas && (
+        <Button
+          variant="quiet"
+          tamano="compacto"
+          disabled={leyendo}
+          onClick={() => void leerComoQuintas()}
+        >
+          Eran power chords
+        </Button>
+      )}
     </p>
   );
 
