@@ -233,8 +233,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   que no es del acorde —`C/D`, `C/B`— también se teclea y se guarda**, como su
   distancia a la fundamental
   ([adr/0299](./adr/0299-un-bajo-que-no-es-del-acorde.md)); ese la IA no lo lee.
-  Falta que la toma lo proponga con el bajo que ya detecta y que la IA las escriba
-  en lo que devuelve.
+  **Y la IA las escribe en sus variantes**
+  ([adr/0301](./adr/0301-la-ia-escribe-el-bajo-de-una-inversion.md)): pedida una
+  concreta la pone; un bajo que baje por grados no le sale. Falta que la
+  toma lo proponga con el bajo que ya detecta.
 - **Sigue sin medirse el análisis de la grabación entera en un aparato de gama
   media.** Es otra cosa, va en un worker, y los números salen de un Ryzen de
   sobremesa: el de dos minutos tarda 1,1 s aquí y allí serían diez.

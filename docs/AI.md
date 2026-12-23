@@ -1221,8 +1221,10 @@ sin eso se tomaba a veces por fuera de tema.
 - `variantes`, de cero a tres: la parte (`P2`) existe y viajó con sus acordes; los
   grados son del modo; los pulsos, enteros, y **suman lo que mide la parte**; no es
   lo que ya había ni repite a otra; el porqué cabe en 200 letras y pasa los mismos
-  filtros. **La que no pasa se tira sola.** Lo que sale lleva el `id` de la parte,
-  para ponerla. **Si `parte` es `nueva`, es una parte que la canción no tiene**
+  filtros. **La que no pasa se tira sola.** Un acorde puede traer `bajo` —`3`, `5`
+  o `7`, la nota suya que va abajo—, y el que el acorde no lleva se quita sin
+  tirar nada ([adr/0301](./adr/0301-la-ia-escribe-el-bajo-de-una-inversion.md)).
+  Lo que sale lleva el `id` de la parte, para ponerla. **Si `parte` es `nueva`, es una parte que la canción no tiene**
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)):
   sus pulsos llenan compases enteros, de dos a ocho; no es igual que una que ya
   está; y en la canción cabe otra parte. Se pone al final.

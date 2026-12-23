@@ -175,6 +175,8 @@ type Espera =
   | 'consejo'
   /** Al menos una variante de una parte que ya está. */
   | 'variante'
+  /** Al menos una variante con un acorde invertido, con su bajo (adr/0301). */
+  | 'inversion'
   /** Al menos una parte que la canción no tiene. */
   | 'parte-nueva'
   /** Lo que no es música se contesta con la frase de la aplicación. */
@@ -224,6 +226,18 @@ const CASOS: readonly Caso[] = [
     cancion: 'menor',
     pregunta: 'Hazme la estrofa más oscura.',
     espera: 'variante',
+  },
+  {
+    id: 'inversion-1',
+    cancion: 'sola',
+    pregunta: 'Hazme la estrofa con alguna inversión, que el bajo baje por grados.',
+    espera: 'inversion',
+  },
+  {
+    id: 'inversion-2',
+    cancion: 'entera',
+    pregunta: 'En el estribillo pon el segundo acorde con la tercera en el bajo.',
+    espera: 'inversion',
   },
   {
     id: 'nueva-1',
@@ -372,6 +386,8 @@ function cumple(espera: Espera, respuesta: RespuestaPorLaCancion | null, crudo: 
       return respuesta.consejo !== NO_ES_DE_MUSICA;
     case 'variante':
       return respuesta.variantes.some((v) => v.nueva === undefined);
+    case 'inversion':
+      return respuesta.variantes.some((v) => v.acordes.some((a) => a.bajo !== undefined));
     case 'parte-nueva':
       return respuesta.variantes.some((v) => v.nueva !== undefined);
     default:
@@ -911,7 +927,7 @@ for (const { caso, peticion } of peticiones) {
     for (const variante of respuesta?.variantes ?? []) {
       console.log(
         `  Variante de ${variante.nueva === undefined ? variante.parte : 'una parte nueva'}: ` +
-          `${variante.acordes.map((a) => `${a.grado}(${a.pulsos})`).join(' ')} — ${variante.porque}`,
+          `${variante.acordes.map((a) => `${a.grado}${a.bajo === undefined ? '' : `/${a.bajo}`}(${a.pulsos})`).join(' ')} — ${variante.porque}`,
       );
     }
     for (const cambio of respuesta?.cambios ?? []) {

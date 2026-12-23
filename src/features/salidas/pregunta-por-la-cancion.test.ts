@@ -326,6 +326,43 @@ describe('lo que contesta el modelo', () => {
     expect(leida.variantes[1]!.acordes[0]).toEqual({ grado: 'I', pulsos: 4 });
   });
 
+  it('el bajo de una inversión se queda si el acorde lo lleva, y si no se quita (adr/0301)', () => {
+    const con = (bajo: unknown) => ({
+      ...VARIANTE,
+      acordes: [{ ...ACORDES[0], bajo }, ...ACORDES.slice(1)],
+    });
+    const leida = validarRespuesta(
+      // La tercera del I, la séptima que una tríada no tiene, algo que no es un bajo y un número.
+      { ...BIEN, variantes: [con('3'), con('7'), con('9'), con(3)] },
+      PETICION,
+    )!;
+    expect(leida.variantes[0]!.acordes[0]).toEqual({ grado: 'I', pulsos: 4, bajo: 'tercera' });
+    // Las otras tres son la misma sin bajo: queda una.
+    expect(leida.variantes).toHaveLength(2);
+    expect(leida.variantes[1]!.acordes[0]).toEqual({ grado: 'I', pulsos: 4 });
+  });
+
+  it('lo mismo que ya hay con otro bajo sí es otra manera de tocarla', () => {
+    const invertida = {
+      ...VARIANTE,
+      acordes: ESTROFA.blocks.map((b, i) => ({
+        grado: b.degree,
+        pulsos: b.beats,
+        ...(i === 1 ? { bajo: '3' } : {}),
+      })),
+    };
+    const leida = validarRespuesta({ ...BIEN, variantes: [invertida] }, PETICION)!;
+    expect(leida.variantes).toHaveLength(1);
+
+    const puesta = ponerVariante({ parts: [ESTROFA] }, leida.variantes[0]!, () => 'x')!;
+    expect(puesta.parts[0]!.blocks.map((b) => b.bajo)).toEqual([
+      undefined,
+      'tercera',
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('una parte sin acordes se mide por sus compases', () => {
     const paraElPuente = {
       parte: 'P2',

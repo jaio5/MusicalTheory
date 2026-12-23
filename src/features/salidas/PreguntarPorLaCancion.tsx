@@ -9,7 +9,6 @@ import {
   cancionParaLaIa,
   nombreConPapel,
   scheduleProgression,
-  writtenBlock,
   type CancionParaLaIa,
 } from '@core/music';
 import type { ProgressionPlayer } from '@audio/progression-player';
@@ -33,6 +32,7 @@ import {
   type LoAnterior,
   type RespuestaPorLaCancion,
   type Variante,
+  bloqueDeLaVariante,
 } from './pregunta-por-la-cancion';
 
 /** Lo que se dice siempre debajo de un consejo del modelo: de quién es y cuánto vale. */
@@ -171,11 +171,7 @@ export function PreguntarPorLaCancion({
   }
 
   function cifrar(acorde: AcordeDeLaVariante): string {
-    return blockChord(
-      activeKey!.tonic,
-      activeKey!.mode,
-      writtenBlock('', acorde.grado, acorde.pulsos, acorde.especie),
-    ).symbol;
+    return blockChord(activeKey!.tonic, activeKey!.mode, bloqueDeLaVariante('', acorde)).symbol;
   }
 
   async function escuchar(variante: Variante) {
@@ -186,12 +182,13 @@ export function PreguntarPorLaCancion({
     }
     const programa = scheduleProgression(
       variante.acordes.map((acorde) => {
-        const chord = blockChord(
-          activeKey!.tonic,
-          activeKey!.mode,
-          writtenBlock('', acorde.grado, acorde.pulsos, acorde.especie),
-        );
-        return { root: chord.root, notes: chord.notes, beats: acorde.pulsos };
+        const chord = blockChord(activeKey!.tonic, activeKey!.mode, bloqueDeLaVariante('', acorde));
+        return {
+          root: chord.root,
+          notes: chord.notes,
+          beats: acorde.pulsos,
+          ...(chord.bass === undefined ? {} : { bass: chord.bass }),
+        };
       }),
       bpm,
     );

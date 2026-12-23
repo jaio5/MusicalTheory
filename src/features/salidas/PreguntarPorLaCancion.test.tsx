@@ -434,6 +434,25 @@ describe('una variante', () => {
     });
   });
 
+  it('una variante con un acorde invertido se cifra y suena con su bajo (adr/0301)', async () => {
+    const invertida = {
+      ...POR_EL_TRES,
+      acordes: [{ grado: 'I', pulsos: 4, bajo: 'tercera' }, ...POR_EL_TRES.acordes.slice(1)],
+    };
+    const { player } = pintar(contesta({ ...RESPUESTA, variantes: [invertida] }));
+    await userEvent.click(screen.getByRole('button', { name: '¿Qué le falta?' }));
+    const [primera] = await screen.findAllByRole('listitem');
+
+    expect(within(primera!).getByRole('heading')).toHaveTextContent('C/E · Em · Am · Fmaj7');
+
+    await userEvent.click(within(primera!).getByRole('button', { name: 'Escuchar' }));
+    const programa = player.play.mock.calls[0]![0] as { midis: number[] }[];
+    // Mi abajo, y el Do encima.
+    expect(programa[0]!.midis[0]! % 12).toBe(4);
+    expect(programa[1]!.midis[0]! % 12).toBe(4);
+    expect(programa[2]!.midis[0]! % 12).toBe(9);
+  });
+
   it('preguntar otra vez para lo que suena y limpia lo puesto', async () => {
     const { player, primera, fetchCancion } = await conVariantes();
     await userEvent.click(within(primera).getByRole('button', { name: 'Escuchar' }));
