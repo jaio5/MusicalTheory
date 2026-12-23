@@ -34,7 +34,6 @@ apartado.
 **Lo que se puede hacer aquí, sin esperar a nadie:**
 
 - **Las capas, lo que les queda**: su tablatura y llevárselas en un fichero.
-- **Escribir una inversión** (`C/E`): que un bloque guarde su bajo.
 - **Una nota sola, escrita como nota** en la toma y en diferido, y los power
   chords en diferido.
 - **Tresillos y ligaduras en la hoja**, y cambiar un acorde por una nota y al
@@ -220,8 +219,11 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   olvida la octava a propósito ([adr/0004](./adr/0004-reconocimiento-de-acordes-por-croma.md)),
   así que C/E y C son el mismo vector. **El bajo ya se detecta aparte**
   ([adr/0107](./adr/0107-los-armonicos-se-miden-en-su-serie.md)), pero solo
-  desempata: escribir `C/E` pide que un bloque sepa guardar su bajo, y eso toca el
-  lienzo, la partitura, el reproductor y lo que se guarda.
+  desempata. **Escribirlas sí se puede**: un bloque guarda su bajo, se teclea
+  `C/E` o se elige en el acorde, y suena, sale en la tablatura y se guarda
+  ([adr/0281](./adr/0281-un-bloque-guarda-su-bajo.md)). Falta que la toma lo
+  proponga con el bajo que ya detecta, que la IA las lea y un bajo que no sea del
+  acorde (`C/D`).
 - **Sigue sin medirse el análisis de la grabación entera en un aparato de gama
   media.** Es otra cosa, va en un worker, y los números salen de un Ryzen de
   sobremesa: el de dos minutos tarda 1,1 s aquí y allí serían diez.

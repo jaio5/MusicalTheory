@@ -442,9 +442,14 @@ function alturaDelBajo(
   siguiente: AcordeEnElTiempo | null,
 ): number {
   const raiz = raizDelBajo(acorde.root);
+  // En un acorde invertido el bajo de la banda toca **su bajo** donde tocaría la
+  // fundamental: es lo que hace que `C/E` suene a `C/E` y no a `C` (adr/0281).
+  // Lo demás —la tercera, la quinta, la sexta— se sigue contando desde la
+  // fundamental, que es de donde salen los patrones.
+  const abajo = raizDelBajo(acorde.bass ?? acorde.root);
   switch (que) {
     case 'raiz':
-      return raiz;
+      return abajo;
     case 'tercera':
       return raiz + intervalo(acorde, [3, 4], 7);
     case 'quinta':
@@ -454,11 +459,11 @@ function alturaDelBajo(
     case 'septima':
       return raiz + intervalo(acorde, [10, 11, 9], 10);
     case 'octava':
-      return raiz + 12;
+      return abajo + 12;
     case 'llegada':
       // Medio tono por debajo de la fundamental que viene. Si no viene ninguna,
       // la quinta: el final de la canción no tiene adónde llegar.
-      return siguiente === null ? raiz + 7 : raizDelBajo(siguiente.root) - 1;
+      return siguiente === null ? raiz + 7 : raizDelBajo(siguiente.bass ?? siguiente.root) - 1;
   }
 }
 
@@ -629,7 +634,7 @@ function acordesDelTramo(
         evento: {
           startBeat: empieza,
           beats: acaba - empieza,
-          midis: voiceForPlayback(acorde.root, acorde.notes),
+          midis: voiceForPlayback(acorde.root, acorde.notes, undefined, acorde.bass),
           instrumento: 'acordes',
         },
         dueño: acorde.blockId,

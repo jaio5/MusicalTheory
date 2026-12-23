@@ -50,6 +50,7 @@ import {
   setBars,
   setAfinacion,
   setCapo,
+  setBlockBass,
   setBlockShape,
   setNoteString,
   type Arrangement,
@@ -57,6 +58,7 @@ import {
   type CapturedStep,
   type CopiaDeLaCancion,
   type DegreeSymbol,
+  type BajoDelBloque,
   type EspecieDeBloque,
   type FormaFijada,
   type LeadNote,
@@ -120,6 +122,7 @@ export interface ArrangementActions {
     beats: number,
     at?: number | null,
     especie?: EspecieDeBloque,
+    bajo?: BajoDelBloque,
   ): string;
   removeBlock(blockId: string): void;
   /** Cambia el acorde de un bloque y lo da por bueno: es la corrección. */
@@ -151,6 +154,11 @@ export interface ArrangementActions {
    * `null` para que la elija la tablatura (adr/0222).
    */
   setBlockShape(blockId: string, forma: FormaFijada | null): void;
+  /**
+   * Dice qué nota del acorde va en el bajo, o con `null` lo devuelve a su
+   * fundamental (adr/0281).
+   */
+  setBlockBass(blockId: string, bajo: BajoDelBloque | null): void;
   /** Pone el capo de la canción en un traste, de 0 (sin capo) a `MAX_CAPO`. */
   setCapo(capo: number): void;
   /** Dice cómo está afinada la guitarra de la canción (adr/0256). */
@@ -471,9 +479,11 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         cambiar((actual) => setBars(actual, partId, bars, beatsPerBar));
       },
 
-      addBlock(partId, degree, beats, at = null, especie) {
+      addBlock(partId, degree, beats, at = null, especie, bajo) {
         const id = nuevoId('bloque');
-        cambiar((actual) => addBlock(actual, partId, writtenBlock(id, degree, beats, especie), at));
+        const escrito = writtenBlock(id, degree, beats, especie);
+        const bloque = bajo === undefined ? escrito : { ...escrito, bajo };
+        cambiar((actual) => addBlock(actual, partId, bloque, at));
         return id;
       },
       removeBlock(blockId) {
@@ -524,6 +534,9 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
       },
       setBlockShape(blockId, forma) {
         cambiar((actual) => setBlockShape(actual, blockId, forma));
+      },
+      setBlockBass(blockId, bajo) {
+        cambiar((actual) => setBlockBass(actual, blockId, bajo));
       },
       setCapo(capo) {
         // Con deshacer, como cualquier cambio de la canción: mover el capo cambia

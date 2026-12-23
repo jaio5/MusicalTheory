@@ -386,6 +386,11 @@ export interface ResolvedChord {
   readonly symbol: string;
   readonly notes: readonly PitchClass[];
   readonly role: string;
+  /**
+   * La nota que va abajo cuando no es la fundamental. Solo la trae el acorde de
+   * un bloque invertido (`blockChord`, adr/0281): un grado a secas no la lleva.
+   */
+  readonly bass?: PitchClass;
 }
 
 function shapeFor(mode: KeyMode, degree: DegreeSymbol): DegreeShape {

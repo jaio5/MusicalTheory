@@ -30,6 +30,7 @@
 
 import { blockChord } from '../music/arrangement';
 import { parseChordSymbol } from '../music/chord-symbols';
+import type { BajoDelBloque } from '../music/bajo';
 import type { EspecieDeBloque } from '../music/chords';
 import type { KeyMode } from '../music/keys';
 import type { Accidental, PitchClass } from '../music/notes';
@@ -59,6 +60,8 @@ export interface AcordeATocar {
    * sea una de las candidatas de este acorde; si no, se elige como siempre.
    */
   readonly forma?: FormaFijada | null;
+  /** La nota que va abajo, si el acorde está invertido (adr/0281). */
+  readonly bajo?: PitchClass;
 }
 
 /**
@@ -89,11 +92,13 @@ export function acordeDeGrado(
     readonly especie?: EspecieDeBloque | null;
     readonly beats: number;
     readonly forma?: FormaFijada | null;
+    readonly bajo?: BajoDelBloque | null;
   },
 ): AcordeATocar {
   const acorde = blockChord(tonic, mode, {
     degree: paso.degree,
     ...(paso.especie ? { especie: paso.especie } : {}),
+    ...(paso.bajo ? { bajo: paso.bajo } : {}),
   });
   return {
     cifrado: acorde.symbol,
@@ -101,6 +106,7 @@ export function acordeDeGrado(
     notes: acorde.notes,
     pulsos: paso.beats,
     ...(paso.forma ? { forma: paso.forma } : {}),
+    ...(acorde.bass === undefined ? {} : { bajo: acorde.bass }),
   };
 }
 
@@ -212,6 +218,15 @@ function formasDe(
   },
 ): Voicing[] {
   const intervalos = relativeIntervals(acorde);
+  if (acorde.bajo !== undefined) {
+    // Con el bajo que pide la inversión en la cuerda más grave. Si ninguna forma
+    // lo deja ahí, las de siempre: mejor el acorde en estado fundamental que una
+    // columna vacía en la tablatura (adr/0281).
+    const invertidas = chordVoicings(acorde.root, intervalos, { ...busqueda, bajo: acorde.bajo });
+    if (invertidas.length > 0) {
+      return invertidas;
+    }
+  }
   const formas = chordVoicings(acorde.root, intervalos, busqueda);
   if (formas.length > 0) {
     return formas;
@@ -358,6 +373,7 @@ export interface BloqueADigitar {
   readonly especie?: EspecieDeBloque | null;
   readonly beats: number;
   readonly forma?: FormaFijada | null;
+  readonly bajo?: BajoDelBloque | null;
 }
 
 /** Un bloque digitado: el acorde colocado, con el bloque del que sale. */

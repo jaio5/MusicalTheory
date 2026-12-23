@@ -39,15 +39,21 @@ export function voiceForPlayback(
   root: PitchClass,
   notes: readonly PitchClass[],
   baseMidi: number = PLAYBACK_BASE_MIDI,
+  /**
+   * La nota que va abajo, si no es la fundamental (adr/0281). Las demás suben
+   * desde ella: un `C/E` suena Mi, Sol, Do. Si no es del acorde no cuenta.
+   */
+  bass?: PitchClass,
 ): number[] {
   if (notes.length === 0) {
     return [];
   }
+  const abajo = bass !== undefined && notes.includes(bass) ? bass : root;
 
   // La fundamental primero y el resto en el orden en que suben desde ella: el
   // croma devuelve las notas en el orden del vector, no en el de la partitura.
   const desdeLaRaiz = [...new Set(notes)].sort(
-    (a, b) => normalizePitchClass(a - root) - normalizePitchClass(b - root),
+    (a, b) => normalizePitchClass(a - abajo) - normalizePitchClass(b - abajo),
   );
 
   const octava = Math.floor(baseMidi / 12) * 12;
@@ -69,6 +75,8 @@ export interface PlaybackStep {
   readonly root: PitchClass;
   /** Pulsos. */
   readonly beats: number;
+  /** La nota que va abajo, si el acorde está invertido (adr/0281). */
+  readonly bass?: PitchClass;
 }
 
 /**
@@ -127,7 +135,7 @@ export function scheduleProgression(
       index,
       startMs,
       durationMs,
-      midis: voiceForPlayback(step.root, step.notes, baseMidi),
+      midis: voiceForPlayback(step.root, step.notes, baseMidi, step.bass),
     };
     startMs += durationMs;
     return scheduled;

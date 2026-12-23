@@ -164,14 +164,26 @@ const GRADO_ALTERADO: Partial<Record<EspecieDeBloque, string>> = {
 
 /** Un cifrado como `harmony`: la fundamental, la especie y el texto que se lee. */
 function cifrado(symbol: string, kind: string, grado = ''): string {
-  const raiz = /^([A-G])([#b]?)/.exec(symbol)!;
-  const alter = raiz[2] === '#' ? 1 : raiz[2] === 'b' ? -1 : 0;
-  const resto = symbol.slice(raiz[0].length);
+  // Detrás de la barra va el bajo de una inversión, `C/E` (adr/0281), que en
+  // MusicXML es un elemento aparte y no parte del texto de la especie.
+  const [acorde = '', bajo] = symbol.split('/');
+  const raiz = /^([A-G])([#b]?)/.exec(acorde)!;
+  const resto = acorde.slice(raiz[0].length);
+  const abajo = bajo === undefined ? null : /^([A-G])([#b]*)$/.exec(bajo);
   return (
-    `<harmony><root><root-step>${raiz[1]}</root-step>` +
-    `${alter === 0 ? '' : `<root-alter>${alter}</root-alter>`}</root>` +
-    `<kind text="${escapar(resto)}">${kind}</kind>${grado}</harmony>`
+    `<harmony><root><root-step>${raiz[1]}</root-step>${alteracion('root', raiz[2]!)}</root>` +
+    `<kind text="${escapar(resto)}">${kind}</kind>` +
+    (abajo === null
+      ? ''
+      : `<bass><bass-step>${abajo[1]}</bass-step>${alteracion('bass', abajo[2]!)}</bass>`) +
+    `${grado}</harmony>`
   );
+}
+
+/** La alteración de la fundamental o del bajo, o nada si es natural. */
+function alteracion(de: 'root' | 'bass', signos: string): string {
+  const alter = [...signos].reduce((suma, signo) => suma + (signo === '#' ? 1 : -1), 0);
+  return alter === 0 ? '' : `<${de}-alter>${alter}</${de}-alter>`;
 }
 
 interface NotaColocada {

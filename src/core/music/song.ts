@@ -19,6 +19,7 @@
  */
 
 import type { BlockSource } from './arrangement';
+import { esBajoDelBloque, type BajoDelBloque } from './bajo';
 import { esEspecieDeBloque, type EspecieDeBloque } from './chords';
 import type { KeyMode } from './keys';
 import {
@@ -174,6 +175,14 @@ export interface SongSection {
    * canción las lleva, y la tablatura elige sola la de los demás.
    */
   readonly formas?: readonly (FormaFijada | null)[];
+  /**
+   * Qué nota de cada acorde va en el bajo cuando no es la fundamental, en el
+   * mismo orden que `degrees`, o nula (adr/0281).
+   *
+   * Opcional y ausente cuando no hay ninguna, como `formas`: una canción sin
+   * inversiones se guarda igual que antes.
+   */
+  readonly bajos?: readonly (BajoDelBloque | null)[];
   /**
    * Cuántos compases ocupa cada bloque, en orden.
    *
@@ -641,6 +650,15 @@ function asFormas(value: unknown, cuantos: number): (FormaFijada | null)[] {
   });
 }
 
+/** Los bajos guardados, uno por grado. Lo que no reconozca, ninguno. */
+function asBajos(value: unknown, cuantos: number): (BajoDelBloque | null)[] {
+  const crudos: unknown[] = Array.isArray(value) ? value : [];
+  return Array.from({ length: cuantos }, (_, indice) => {
+    const crudo = crudos[indice];
+    return esBajoDelBloque(crudo) ? crudo : null;
+  });
+}
+
 /** Las especies guardadas, una por grado. Lo que no reconozca, ninguna. */
 function asEspecies(value: unknown, cuantos: number): (EspecieDeBloque | null)[] {
   const crudas = Array.isArray(value) ? value : [];
@@ -668,6 +686,7 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
         const sources = asSources(record['sources'], degrees.length);
         const especies = asEspecies(record['especies'], degrees.length);
         const formas = asFormas(record['formas'], degrees.length);
+        const bajos = asBajos(record['bajos'], degrees.length);
         const compasesPorBloque = asCompasesPorBloque(record['compasesPorBloque'], degrees.length);
         const bars = record['bars'];
         const vueltas = record['vueltas'];
@@ -689,6 +708,7 @@ function asSections(value: unknown, mode: KeyMode): SongSection[] {
           ...(sources.some((source) => source !== 'written') ? { sources } : {}),
           ...(especies.some((especie) => especie !== null) ? { especies } : {}),
           ...(formas.some((forma) => forma !== null) ? { formas } : {}),
+          ...(bajos.some((bajo) => bajo !== null) ? { bajos } : {}),
           // Solo si agrupa de verdad: con un bloque por compás no dice nada.
           ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
           // Una vuelta es lo de siempre y no se escribe; más de cuatro no caben.

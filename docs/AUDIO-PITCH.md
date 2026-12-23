@@ -484,7 +484,8 @@ juntos para que ese acorde de paso no llegue a confirmarse.
 al confirmarlo entra como bloque —con su especie si la tiene— y no en una lista
 aparte ([adr/0032](./adr/0032-la-progresion-y-el-montaje-son-lo-mismo.md)).
 Acierta con tríadas y séptimas sostenidas en limpio; las inversiones las escribe
-como el acorde en estado fundamental —el bloque no sabe guardar el bajo—; con
+como el acorde en estado fundamental —el bajo se pone a mano, en el acorde
+elegido ([adr/0281](./adr/0281-un-bloque-guarda-su-bajo.md))—; con
 omitidos duda —C sin fundamental es Em—, y con distorsión fuerte el espectro se
 llena de basura y falla. Es un detector de plantillas, no una red entrenada.
 

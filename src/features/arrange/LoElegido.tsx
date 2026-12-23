@@ -15,6 +15,8 @@ import { useMemo } from 'react';
 
 import {
   MAX_BLOCK_BEATS,
+  NOMBRE_DEL_BAJO,
+  bajosPosibles,
   barsLabel,
   blockChord,
   capoDe,
@@ -23,8 +25,11 @@ import {
   findBlock,
   findNote,
   midiOf,
+  nombreDelBajo,
+  notaDelBajo,
   tonicaDe,
   writeNote,
+  type BajoDelBloque,
   type Block,
   type DegreeSymbol,
   type EspecieDeBloque,
@@ -122,10 +127,10 @@ export function LoElegido({
      * borraría el acorde sin poner el otro
      * ([adr/0119](../../../docs/adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)).
      */
-    const cambiar = (degree: DegreeSymbol, especie?: EspecieDeBloque) => {
+    const cambiar = (degree: DegreeSymbol, especie?: EspecieDeBloque, bajo?: BajoDelBloque) => {
       acciones.beginGesture();
       acciones.removeBlock(block.id);
-      const nuevo = acciones.addBlock(part.id, degree, block.beats, index, especie);
+      const nuevo = acciones.addBlock(part.id, degree, block.beats, index, especie, bajo);
       acciones.endGesture();
       acciones.elegirBloque(nuevo);
     };
@@ -196,6 +201,14 @@ export function LoElegido({
             />
           </div>
         </Disclosure>
+
+        <ElBajo
+          block={block}
+          nombre={nombre}
+          tonic={tonic}
+          mode={mode}
+          onBajo={(bajo) => acciones.setBlockBass(block.id, bajo)}
+        />
 
         {/* Solo donde se ve: con punteo, la tab enseña las notas y no la forma
             del acorde, y sin tab a la vista nadie pregunta por trastes. */}
@@ -435,6 +448,71 @@ function LaCuerda({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * Qué nota del acorde elegido va abajo: la fundamental, o una inversión
+ * (adr/0281).
+ *
+ * Se ofrecen solo las notas que el acorde lleva, cada una con su nombre: en un
+ * `C`, «Mi» y «Sol»; en un `G7`, también «Fa». Una quinta sola, que no tiene
+ * tercera, no la enseña.
+ */
+function ElBajo({
+  block,
+  nombre,
+  tonic,
+  mode,
+  onBajo,
+}: {
+  readonly block: Block;
+  readonly nombre: string;
+  readonly tonic: PitchClass;
+  readonly mode: KeyMode;
+  readonly onBajo: (bajo: BajoDelBloque | null) => void;
+}) {
+  const acorde = blockChord(tonic, mode, block);
+  const puesto = acorde.bass ?? null;
+  // El cifrado sin lo de detrás de la barra: las notas son las mismas con el
+  // bajo que sea, y es de ellas de donde salen las letras.
+  const sinBajo = { ...acorde, symbol: acorde.symbol.split('/')[0]! };
+  const posibles = bajosPosibles(sinBajo.root, sinBajo.notes);
+  const fundamental = /^[A-G][#b]?/.exec(sinBajo.symbol)![0];
+
+  return (
+    <div role="group" aria-label={`El bajo de ${nombre}`} className="flex flex-col gap-2">
+      <span aria-hidden="true" className="rotulo">
+        El bajo
+      </span>
+      <div className="flex flex-wrap gap-1">
+        <Chip
+          tamano="compacto"
+          tone="opcion"
+          pressed={puesto === null}
+          onClick={() => onBajo(null)}
+          ariaLabel={`${fundamental}, la fundamental`}
+        >
+          {fundamental}
+        </Chip>
+        {posibles.map((bajo) => {
+          const nota = notaDelBajo(sinBajo.root, sinBajo.notes, bajo)!;
+          const letra = nombreDelBajo(sinBajo.symbol, sinBajo.root, sinBajo.notes, nota);
+          return (
+            <Chip
+              key={bajo}
+              tamano="compacto"
+              tone="opcion"
+              pressed={puesto === nota}
+              onClick={() => onBajo(bajo)}
+              ariaLabel={`${letra}, ${NOMBRE_DEL_BAJO[bajo]}`}
+            >
+              {letra}
+            </Chip>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
