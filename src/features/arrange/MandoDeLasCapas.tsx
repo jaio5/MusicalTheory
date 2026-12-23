@@ -1,7 +1,8 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
+import { oirLaGrabacionEntera } from '@audio/analyze-recording';
 import {
   AJUSTE_MAX_MS,
   capaDesdeElCompasUno,
@@ -12,6 +13,7 @@ import {
 import { escribirWav } from '@core/wav';
 import { descargarBytes, TIPO_WAV } from '@media/descargar';
 import { useCapas, vaAlTempo, type Capa } from '@state/capas';
+import { escribirUnaGrabacion } from '@state/escribir-una-grabacion';
 import { useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
@@ -57,6 +59,33 @@ function llevarse(capa: Capa): void {
 }
 
 /**
+ * Lee una capa y la escribe en la hoja como una parte nueva, que es como se ve
+ * en tablatura ([adr/0290](../../../docs/adr/0290-una-capa-se-escribe-en-la-hoja.md)).
+ *
+ * Es una toma con su cuenta: el compás uno cae donde dice su desfase, con lo que
+ * se haya movido a mano, y va al tempo de la canción. Devuelve lo que hay que
+ * decir. El sonido se lee aquí, en el navegador, y no sale.
+ */
+async function escribirEnLaHoja(capa: Capa, oir: typeof oirLaGrabacionEntera): Promise<string> {
+  try {
+    const oida = await oir({ samples: capa.samples, sampleRate: capa.sampleRate });
+    const escrita = escribirUnaGrabacion(
+      { chords: oida.chords, fotogramas: oida.fotogramas, dura: capa.segundos * 1000 },
+      { nombre: capa.nombre, bpm: capa.bpm, empiezaEn: capa.desfaseMs - capa.ajusteMs },
+    );
+    if (escrita.partId === null) {
+      /* v8 ignore next -- sin parte escrita, `apuntarLoTocado` siempre dice por qué */
+      return escrita.aviso ?? 'No he podido leer nada de esta capa.';
+    }
+    return `Escrita al final de la hoja como ${
+      escrita.papel === 'punteo' ? 'punteo' : 'acordes'
+    }: la parte «${capa.nombre}».`;
+  } catch {
+    return 'No he podido leer esta capa.';
+  }
+}
+
+/**
  * Las capas: grabar tomas encima de la canción y mezclarlas con la banda
  * ([adr/0278](../../../docs/adr/0278-las-capas-se-graban-encima-de-la-cancion.md)).
  *
@@ -72,7 +101,10 @@ function llevarse(capa: Capa): void {
 export function MandoDeLasCapas({
   capa,
   onGrabando,
+  oir = oirLaGrabacionEntera,
 }: {
+  /** Oír una capa entera para escribirla: los tests pasan el suyo, que jsdom no tiene Web Audio. */
+  readonly oir?: typeof oirLaGrabacionEntera;
   readonly capa: CapaEncima;
   /** Ha empezado a grabar: quien lo pinta quita de en medio lo que tape la hoja. */
   readonly onGrabando: () => void;
@@ -150,6 +182,7 @@ export function MandoDeLasCapas({
                   onVolumen={(volumen) => acciones.ponerVolumen(una.id, volumen)}
                   onAjustar={(ajusteMs) => acciones.ajustar(una.id, ajusteMs)}
                   onQuitar={() => acciones.quitar(una.id)}
+                  onEscribir={() => escribirEnLaHoja(una, oir)}
                 />
               ))}
             </ul>
@@ -177,7 +210,10 @@ function FilaDeCapa({
   onVolumen,
   onAjustar,
   onQuitar,
+  onEscribir,
 }: {
+  /** La lee y la escribe en la hoja; devuelve lo que hay que decir. */
+  readonly onEscribir: () => Promise<string>;
   readonly capa: Capa;
   readonly alTempo: boolean;
   readonly onAlternar: () => void;
@@ -186,6 +222,8 @@ function FilaDeCapa({
   readonly onQuitar: () => void;
 }) {
   const volumen = Math.round(capa.volumen * 100);
+  const [leyendo, setLeyendo] = useState(false);
+  const [dicho, setDicho] = useState<string | null>(null);
   return (
     <li className="border-border flex flex-col gap-1 border-t pt-2">
       <div className="flex items-center gap-3">
@@ -270,6 +308,31 @@ function FilaDeCapa({
           <IconoDescargar />
         </Button>
       </div>
+
+      {/* Solo al tempo: a otro, sus compases no son los de la canción. */}
+      {alTempo && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip
+            onClick={() => {
+              setLeyendo(true);
+              setDicho(null);
+              void onEscribir().then((mensaje) => {
+                setDicho(mensaje);
+                setLeyendo(false);
+              });
+            }}
+            disabled={leyendo}
+            tamano="compacto"
+            ariaLabel={`Escribir ${capa.nombre} en la hoja`}
+            title="Leerla y escribirla como una parte nueva, para verla en tablatura"
+          >
+            Escribirla en la hoja
+          </Chip>
+          <span role="status" className="text-text-muted min-w-0 flex-1">
+            {leyendo ? 'Leyéndola…' : dicho}
+          </span>
+        </div>
+      )}
     </li>
   );
 }

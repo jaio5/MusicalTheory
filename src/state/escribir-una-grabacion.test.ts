@@ -195,3 +195,39 @@ describe('escribir una grabacion', () => {
     expect(hechos).not.toContain('oido');
   });
 });
+
+/**
+ * **Una capa trae su cuenta** (adr/0290): se sabe en qué milisegundo cae el
+ * compás uno y no hay que suponerlo.
+ */
+describe('con el compás uno dicho', () => {
+  it('los acordes se cuadran desde ahí y no desde el primero', () => {
+    // El compás uno, un segundo antes del primer acorde: a 120, dos pulsos.
+    escribirUnaGrabacion(
+      { chords: ACORDES, fotogramas: analisis(500, 120, null), dura: 6500 },
+      { nombre: 'Capa 1', empiezaEn: -500 },
+    );
+
+    // Los bloques no tienen silencio: el primero llena también los dos pulsos de antes.
+    expect(partes()[0]!.blocks.map((bloque) => [bloque.degree, bloque.beats])).toEqual([
+      ['I', 6],
+      ['V', 4],
+      ['I', 4],
+    ]);
+  });
+
+  it('un punteo cuenta sus pulsos desde ahí', () => {
+    useSessionStore.getState().actions.pinKey({ tonic: C, mode: 'major' });
+    escribirUnaGrabacion(
+      { chords: [], fotogramas: ESCALA, dura: 4500 },
+      { nombre: 'Capa 1', papel: 'punteo', empiezaEn: -700 },
+    );
+
+    // La primera nota suena un segundo después del compás uno: en el pulso dos.
+    expect(
+      partes()[0]!
+        .notes.slice(0, 3)
+        .map((nota) => nota.start),
+    ).toEqual([2, 3, 4]);
+  });
+});

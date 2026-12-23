@@ -33,7 +33,6 @@ apartado.
 
 **Lo que se puede hacer aquí, sin esperar a nadie:**
 
-- **Las capas, lo que les queda**: su tablatura.
 - **Una nota sola, escrita como nota** en la toma y en diferido, y los power
   chords en diferido.
 - **Tresillos en la hoja.**
@@ -407,17 +406,14 @@ Lo que queda, en el orden en que se hace:
   también al escuchar una parte suelta
   ([adr/0280](./adr/0280-las-capas-suenan-con-una-parte-suelta.md)). Cada una
   se descarga como un WAV que empieza en el compás uno
-  ([adr/0283](./adr/0283-una-capa-se-lleva-en-un-wav.md)). Falta la mezcla entera
+  ([adr/0283](./adr/0283-una-capa-se-lleva-en-un-wav.md)) y **se escribe en la
+  hoja como una parte nueva**, con el compás uno donde lo marcó la cuenta
+  ([adr/0290](./adr/0290-una-capa-se-escribe-en-la-hoja.md)); va detrás de la
+  canción, no en una pista paralela. Falta la mezcla entera
   en un fichero y **oírlo con
   altavoces y un micro de verdad**: la colocación sale de dos latencias que el
   navegador estima y solo está comprobada la cuenta. Sin probar en Safari.
   Encender la banda entera o cambiar de estilo sigue pidiendo volver a escuchar.
-- **La tablatura de las capas.** La hoja ya se lee en tablatura —el punteo, y los
-  acordes con su forma más probable— y se rellena durante la toma
-  ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)); falta que lo
-  hagan las tomas de las capas. La forma de un acorde ya se elige desde «Lo elegido»
-  ([adr/0222](./adr/0222-la-forma-de-un-acorde-se-elige-en-la-hoja.md)).
-
 - **Fundir `path` con el arreglo, lo que le queda.** Ya no se ven dos listas de
   lo mismo —«a dónde ir» viene plegada y, abierta, **escribe en la canción**: lo
   que tiene grado entra como bloque con su séptima y lo que no lo tiene lleva al
