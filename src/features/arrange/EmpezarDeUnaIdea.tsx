@@ -257,7 +257,8 @@ export function EmpezarDeUnaIdea({
                     ))}
                   </p>
                   <p className="text-text-muted">
-                    En {keyName(arranque.tonic, arranque.mode)}, a {arranque.bpm} pulsos por minuto.
+                    En {keyName(arranque.tonic, arranque.mode)}, a {arranque.bpm} pulsos por minuto
+                    {arranque.pulsosPorCompas === 3 ? ', a tres por cuatro' : ''}.
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
