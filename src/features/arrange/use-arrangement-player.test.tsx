@@ -14,7 +14,12 @@ import type {
 import { useCapas } from '@state/capas';
 import { useSessionStore } from '@state/session-store';
 
-import { mezclaDe, useArrangementPlayer } from './use-arrangement-player';
+import {
+  mezclaDe,
+  pasosDesde,
+  QUEDA_PARA_ATACAR_MS,
+  useArrangementPlayer,
+} from './use-arrangement-player';
 
 /**
  * Oír el montaje, y saber por qué bloque va.
@@ -572,6 +577,190 @@ describe('la canción hecha fichero (adr/0300)', () => {
       useArrangementPlayer(MONTAJE, 0 as never, 'major', 100, true, () => mudo),
     );
     await expect(otra.result.current.enUnFichero()).resolves.toBeNull();
+  });
+});
+
+describe('la banda cambia mientras suena (adr/0304)', () => {
+  const ENCENDIDA = {
+    encendida: true,
+    pistas: { bateria: true, bajo: true, acompanamiento: true },
+  };
+  const APAGADA = { ...ENCENDIDA, encendida: false };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useSessionStore.setState({ banda: APAGADA, styleId: 'rock' });
+    useCapas.getState().acciones.vaciar();
+  });
+
+  /** Suena, y el reloj se para en `ms` después de arrancar. */
+  function sonandoDesdeHace(ms: number, parte: string | null = null) {
+    const montado = montar();
+    montado.player.arrancado = { empezoEn: 1000, salidaMs: 0 };
+    act(() => montado.vista.result.current.toggle(parte));
+    vi.spyOn(performance, 'now').mockReturnValue(1000 + ms);
+    return montado;
+  }
+
+  it('encenderla la programa desde donde va, sin volver al principio', () => {
+    // A 100, el pulso son 600 ms: a los 3000 va por el segundo acorde.
+    const { player, vista } = sonandoDesdeHace(3000);
+    const antes = player.pasos;
+
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+
+    expect(player.pasos).not.toBe(antes);
+    expect(player.pasos.some((paso) => paso.instrumento === 'bateria')).toBe(true);
+    expect(Math.min(...player.pasos.map((paso) => paso.startMs))).toBeGreaterThanOrEqual(0);
+    // Quedaban 6600 ms de los 9600 de la canción.
+    const acaba = Math.max(...player.pasos.map((paso) => paso.startMs + paso.durationMs));
+    expect(acaba).toBeCloseTo(6600, 5);
+    expect(vista.result.current.playing).toBe(true);
+    expect(player.mezclas.at(-1)).toEqual({ acordes: 1, bajo: 1, bateria: 1 });
+  });
+
+  it('apagarla deja la canción sola, y el acorde que sonaba se ataca con lo que le queda', () => {
+    useSessionStore.setState({ banda: ENCENDIDA });
+    const { player } = sonandoDesdeHace(3000);
+
+    act(() => useSessionStore.setState({ banda: APAGADA }));
+
+    expect(player.pasos.some((paso) => paso.instrumento === 'bateria')).toBe(false);
+    // El segundo acorde va de 2400 a 4800: entra ya, y le quedan 1800.
+    expect(player.pasos[0]).toMatchObject({ startMs: 0, durationMs: 1800 });
+    expect(player.pasos[1]!.startMs).toBeCloseTo(1800, 5);
+  });
+
+  it('el bloque encendido no cambia, y un sonido que ya venía no devuelve la raya atrás', () => {
+    const { player, vista } = sonandoDesdeHace(3000);
+    act(() => player.avisar?.(1));
+    expect(vista.result.current.cabezal.valor).toBe('b');
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+    // Vuelve a arrancar, y se apaga en el mismo instante: sigue en el pulso cinco.
+    player.arrancado = { empezoEn: 4000, salidaMs: 0 };
+    act(() => useSessionStore.setState({ banda: APAGADA }));
+
+    expect(vista.result.current.cabezal.valor).toBe('b');
+    // El paso 1 empezó en el pulso cuatro; la raya sigue en el cinco, donde va.
+    act(() => player.avisar?.(1));
+    expect(vista.result.current.reloj.valor!.pulso).toBeCloseTo(5, 5);
+    act(() => player.avisar?.(2));
+    expect(vista.result.current.reloj.valor!.pulso).toBeCloseTo(8, 5);
+  });
+
+  it('cambiar de estilo con la banda encendida también; apagada, no hay nada que cambiar', () => {
+    const { player } = sonandoDesdeHace(3000);
+    const sinBanda = player.pasos;
+
+    act(() => useSessionStore.setState({ styleId: 'reggae' }));
+    expect(player.pasos).toBe(sinBanda);
+
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+    const enReggae = player.pasos;
+    act(() => useSessionStore.setState({ styleId: 'pop' }));
+
+    expect(player.pasos).not.toBe(enReggae);
+  });
+
+  it('dos cambios seguidos siguen cada uno desde donde iba el anterior', () => {
+    const { player } = sonandoDesdeHace(3000);
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+    // El reproductor arranca otra vez: 1200 ms después, va por los 4200.
+    player.arrancado = { empezoEn: 4000, salidaMs: 0 };
+    vi.spyOn(performance, 'now').mockReturnValue(5200);
+
+    act(() => useSessionStore.setState({ banda: APAGADA }));
+
+    const acaba = Math.max(...player.pasos.map((paso) => paso.startMs + paso.durationMs));
+    expect(acaba).toBeCloseTo(9600 - 4200, 5);
+  });
+
+  it('una parte suelta sigue siendo esa parte', () => {
+    const { player, vista } = sonandoDesdeHace(600, 'estribillo');
+
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+
+    expect(vista.result.current.playingPartId).toBe('estribillo');
+    const acaba = Math.max(...player.pasos.map((paso) => paso.startMs + paso.durationMs));
+    expect(acaba).toBeCloseTo(4800 - 600, 5);
+  });
+
+  it('las capas entran corridas lo que ya ha sonado', () => {
+    useCapas.getState().acciones.anadir({
+      samples: new Float32Array(10),
+      sampleRate: 48_000,
+      segundos: 12,
+      desfaseMs: 2400,
+      bpm: 100,
+    });
+    const { player } = sonandoDesdeHace(3000);
+    const antes = player.capasDichas.at(-1)![0]!.entraMs;
+
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+
+    expect(player.capasDichas.at(-1)![0]!.entraMs).toBeCloseTo(antes - 3000, 5);
+  });
+
+  it('si el reproductor no dice cuándo arrancó, cuenta desde que se pidió', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(500);
+    const { player, vista } = montar();
+    act(() => vista.result.current.toggle(null));
+    vi.spyOn(performance, 'now').mockReturnValue(500 + 2400);
+
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+
+    const acaba = Math.max(...player.pasos.map((paso) => paso.startMs + paso.durationMs));
+    expect(acaba).toBeCloseTo(9600 - 2400, 5);
+  });
+
+  it('si ya había acabado de sonar todo, se calla', () => {
+    const { player, vista } = sonandoDesdeHace(20_000);
+    const antes = player.pasos;
+
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+
+    expect(player.pasos).toBe(antes);
+    expect(vista.result.current.playing).toBe(false);
+  });
+
+  it('grabando encima no se toca: movería el arranque con el que se coloca la capa', () => {
+    const { player, vista } = montar();
+    act(() => {
+      vista.result.current.grabarEncima();
+    });
+    const antes = player.pasos;
+
+    act(() => useSessionStore.setState({ banda: ENCENDIDA }));
+
+    expect(player.pasos).toBe(antes);
+    // Y se callan o suenan las pistas con la mezcla, como antes.
+    expect(player.mezclas.at(-1)).toEqual({ acordes: 1, bajo: 1, bateria: 1 });
+  });
+});
+
+describe('los pasos desde un momento', () => {
+  const paso = (startMs: number, durationMs: number, index = 0): ScheduledStep => ({
+    index,
+    startMs,
+    durationMs,
+    midis: [60],
+  });
+
+  it('desde el principio son los mismos', () => {
+    const pasos = [paso(0, 600), paso(600, 600, 1)];
+    expect(pasosDesde(pasos, 0)).toEqual(pasos);
+  });
+
+  it('lo acabado se cae, lo que viene se corre y lo que suena se ataca con lo que le queda', () => {
+    expect(pasosDesde([paso(0, 500), paso(400, 1000, 1), paso(1200, 300, 2)], 600)).toEqual([
+      paso(0, 800, 1),
+      paso(600, 300, 2),
+    ]);
+  });
+
+  it('la cola de un golpe no se vuelve a atacar', () => {
+    expect(pasosDesde([paso(0, 600 + QUEDA_PARA_ATACAR_MS - 1)], 600)).toEqual([]);
+    expect(pasosDesde([paso(0, 600 + QUEDA_PARA_ATACAR_MS)], 600)).toHaveLength(1);
   });
 });
 
