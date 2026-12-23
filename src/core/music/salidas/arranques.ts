@@ -38,6 +38,8 @@ export interface Arranque {
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
   readonly bpm: number;
+  /** Los pulsos de su compás: cuatro casi siempre, tres en un vals (adr/0295). */
+  readonly pulsosPorCompas: number;
   readonly pasos: readonly PasoDeArranque[];
 }
 
@@ -52,16 +54,16 @@ const MI = 4;
 const SOL = 7;
 const LA = 9;
 
-/** Un compás de cuatro por acorde, salvo el que diga otra cosa. */
-function pasos(lista: readonly Paso[]): readonly PasoDeArranque[] {
+/** Un compás por acorde, salvo el que diga otra cosa. */
+function pasos(lista: readonly Paso[], compas: number): readonly PasoDeArranque[] {
   return lista.map((paso) => {
     if (typeof paso === 'string') {
-      return { degree: paso, beats: 4 };
+      return { degree: paso, beats: compas };
     }
     if ('degree' in paso) {
       return paso;
     }
-    return { degree: paso[0], beats: 4, especie: paso[1] };
+    return { degree: paso[0], beats: compas, especie: paso[1] };
   });
 }
 
@@ -74,6 +76,8 @@ type Receta = readonly [
   mode: KeyMode,
   bpm: number,
   pasos: readonly Paso[],
+  /** Los pulsos del compás, si no son cuatro. */
+  pulsosPorCompas?: number,
 ];
 
 const RECETAS: Readonly<Record<InspiracionId, readonly [Receta, Receta, Receta]>> = {
@@ -329,18 +333,21 @@ const RECETAS: Readonly<Record<InspiracionId, readonly [Receta, Receta, Receta]>
   folk: [
     ['Tres acordes abiertos', SOL, 'major', 96, ['I', 'IV', 'I', 'V']],
     ['Menor, con sus dos vecinos mayores', LA, 'minor', 88, ['i', 'III', 'VII', 'i']],
-    ['Mayor, pasando por el tercero', RE, 'major', 104, ['I', 'iii', 'IV', 'V']],
+    // A tres por cuatro, que es como va media música de raíz: un vals lento, con
+    // el acorde que vuelve a casa al final (adr/0295).
+    ['A tres, como un vals', RE, 'major', 120, ['I', 'I', 'iii', 'iii', 'IV', 'V', 'I', 'I'], 3],
   ],
 };
 
 /** Los tres arranques de una idea, en el orden en que se enseñan. */
 export function arranquesDeUnaIdea(idea: InspiracionId): readonly Arranque[] {
-  return RECETAS[idea].map(([nombre, tonic, mode, bpm, lista], indice) => ({
+  return RECETAS[idea].map(([nombre, tonic, mode, bpm, lista, compas = 4], indice) => ({
     id: `${idea}-${indice + 1}`,
     nombre,
     tonic,
     mode,
     bpm,
-    pasos: pasos(lista),
+    pulsosPorCompas: compas,
+    pasos: pasos(lista, compas),
   }));
 }

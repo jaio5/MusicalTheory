@@ -89,6 +89,17 @@ describe('EmpezarDeUnaIdea', () => {
     expect(arranques[0]).toHaveTextContent('En A menor, a 100 pulsos por minuto.');
   });
 
+  it('el que va a tres por cuatro lo dice (adr/0295)', async () => {
+    montar();
+    await abrir();
+    await userEvent.click(screen.getByRole('button', { name: 'Folk' }));
+    const arranques = await screen.findAllByRole('listitem');
+    expect(arranques[2]).toHaveTextContent(
+      'En D mayor, a 120 pulsos por minuto, a tres por cuatro.',
+    );
+    expect(arranques[0]).not.toHaveTextContent('a tres por cuatro');
+  });
+
   it('lo escrito con palabras lo lee el dominio', async () => {
     montar();
     await abrir();

@@ -71,7 +71,8 @@ tiene que sonar, se escuchan tres arranques y se elige uno.**
   tres. La variedad viene después, en `Ideas`.
 - **No los ha oído un músico**: que cada uno cumple su etiqueta lo dice un
   predicado, no un oído.
-- Todos van a cuatro pulsos por compás; no hay arranques a tres.
+- Todos iban a cuatro pulsos por compás; uno de folk va ya a tres
+  ([adr/0295](./0295-un-arranque-puede-ir-a-tres-por-cuatro.md)).
 - Sin el plan que da las ideas, el texto libre solo reconoce las palabras de
   oficio de la lista: «como Coldplay» no se lee.
 - La lectura con la IA está probada con el servidor fingido, **no contra el

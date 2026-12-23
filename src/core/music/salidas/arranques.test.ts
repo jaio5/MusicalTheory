@@ -109,11 +109,19 @@ describe('arranquesDeUnaIdea', () => {
   it('cada uno llena compases enteros y lleva un tempo que se puede tocar', () => {
     for (const { arranque } of todos) {
       const pulsos = arranque.pasos.reduce((total, paso) => total + paso.beats, 0);
-      expect(pulsos % 4).toBe(0);
+      expect(pulsos % arranque.pulsosPorCompas).toBe(0);
       expect(pulsos).toBeGreaterThanOrEqual(16);
       expect(arranque.bpm).toBeGreaterThanOrEqual(60);
       expect(arranque.bpm).toBeLessThanOrEqual(160);
     }
+  });
+
+  it('todos van a cuatro menos el vals de folk, que va a tres (adr/0295)', () => {
+    const aTres = todos.filter(({ arranque }) => arranque.pulsosPorCompas !== 4);
+    expect(aTres.map(({ arranque }) => [arranque.id, arranque.pulsosPorCompas])).toEqual([
+      ['folk-3', 3],
+    ]);
+    expect(aTres[0]!.arranque.pasos.every((paso) => paso.beats === 3)).toBe(true);
   });
 
   it('los tres de una idea no son el mismo giro con otro nombre', () => {

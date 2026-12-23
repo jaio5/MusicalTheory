@@ -37,8 +37,6 @@ apartado.
   chords en diferido.
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
-- **Lo que el dominio de Ideas no sabe construir**: los arranques a tres por
-  cuatro.
 - **Que las lecciones y las salidas ya recibidas lean el papel** de una parte.
 
 ## El objetivo
@@ -174,8 +172,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   blanco, «Empezar de una idea» en `Tocando`: una sensación, un estilo o una frase,
   tres arranques que se oyen y uno que se elige, con su tonalidad y su tempo.
   La frase que la lista no entiende la lee la IA para quien tiene el plan de las
-  ideas, por la ruta de Ideas. **Falta** que los oiga un músico y arranques a tres
-  por cuatro.
+  ideas, por la ruta de Ideas. Un arranque de folk va a tres por cuatro y pone
+  el compás de la canción
+  ([adr/0295](./adr/0295-un-arranque-puede-ir-a-tres-por-cuatro.md)); los demás
+  van a cuatro. **Falta** que los oiga un músico.
 - **Una grabación que ya tienes se escribe en la canción: hecho el 20 de diciembre
   de 2026** ([adr/0229](./adr/0229-una-grabacion-se-escribe-en-la-cancion.md)).
   «Subir una grabación», en `Tocando`: se lee en el navegador, sale sola si es

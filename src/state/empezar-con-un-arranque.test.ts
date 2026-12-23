@@ -43,6 +43,15 @@ describe('empezarConUnArranque', () => {
     expect(parte.blocks.every((block) => block.especie === 'dominant7')).toBe(true);
   });
 
+  it('un vals se escribe a tres: ocho compases de tres pulsos y el compás puesto (adr/0295)', () => {
+    const vals = arranquesDeUnaIdea('folk')[2]!;
+    empezarConUnArranque(vals);
+    const parte = useArrangementStore.getState().arrangement.parts[0]!;
+    expect(parte.bars).toBe(8);
+    expect(parte.blocks.every((block) => block.beats === 3)).toBe(true);
+    expect(useSessionStore.getState().beatsPerBar).toBe(3);
+  });
+
   it('lo que ya había se queda como estaba, delante', () => {
     const antes = useArrangementStore.getState().actions.addPart('Mía');
     empezarConUnArranque(arranquesDeUnaIdea('folk')[0]!);
