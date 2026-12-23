@@ -224,7 +224,8 @@ suena al escuchar la canción, con su volumen y su interruptor
 - **Con auriculares.** La cancelación de eco va apagada (más arriba), así que por
   los altavoces la canción y los clics entran en la capa.
 - **Viven en la pestaña.** Son muestras en memoria: no se guardan, no viajan con
-  la canción a la cuenta y no salen del equipo. Al recargar se pierden. Caben
+  la canción a la cuenta y no salen del equipo. Al recargar se pierden, y al
+  salir de la cuenta o entrar en otra se vacían: no se quedan para el siguiente. Caben
   cuatro; tres minutos de una son unos 35 MB.
 - Una capa grabada a otro tempo no suena, y al escuchar una parte suelta tampoco:
   se grabó sobre la canción entera.

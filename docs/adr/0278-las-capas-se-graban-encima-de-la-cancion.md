@@ -45,6 +45,10 @@ entera y la deja como una pista más, con su volumen** (`MandoDeLasCapas`,
 - **Viven en la pestaña**: son muestras en memoria. No se guardan en el
   navegador, no viajan a la cuenta con la canción y no salen del equipo (regla 4).
   Caben cuatro (`MAX_CAPAS`).
+- **Se van cuando el lienzo deja de ser de quien las grabó**: al salir de una
+  cuenta, al entrar en una que ya tenía su canción y al borrar la cuenta
+  (`guardarElLienzoDeQuienMira`). Son su sonido, y en un navegador compartido no
+  pueden quedarse para el siguiente (adr/0081).
 
 ## Consecuencias
 
@@ -59,8 +63,8 @@ entera y la deja como una pista más, con su volumen** (`MandoDeLasCapas`,
 - **Por los altavoces, la canción y los clics se cuelan en la capa**: la
   cancelación de eco va apagada a propósito (`docs/RECORDING.md`). El mando pide
   auriculares.
-- Al recargar se pierden, y si se abre otra canción las capas siguen ahí hasta
-  que se quitan: son de la pestaña, no de la canción.
+- Al recargar se pierden, y si se abre otra canción con la misma cuenta las capas
+  siguen ahí hasta que se quitan: son de la pestaña, no de la canción.
 - Tres minutos de capa a 48 kHz son unos 35 MB de muestras; con cuatro, 140. En
   un teléfono es mucho, y es la razón del tope.
 - Las capas no tienen tablatura: sigue en `docs/ROADMAP.md`.
