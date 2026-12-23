@@ -417,8 +417,10 @@ Lo que queda, en el orden en que se hace:
   ([adr/0283](./adr/0283-una-capa-se-lleva-en-un-wav.md)) y **se escribe en la
   hoja como una parte nueva**, con el compás uno donde lo marcó la cuenta
   ([adr/0290](./adr/0290-una-capa-se-escribe-en-la-hoja.md)); va detrás de la
-  canción, no en una pista paralela. Falta la mezcla entera
-  en un fichero y **oírlo con
+  canción, no en una pista paralela. Las capas que suenan se descargan mezcladas
+  en un fichero, cada una a su volumen
+  ([adr/0298](./adr/0298-las-capas-se-llevan-mezcladas.md)); falta la mezcla
+  entera, con la canción y la banda, y **oírlo con
   altavoces y un micro de verdad**: la colocación sale de dos latencias que el
   navegador estima y solo está comprobada la cuenta. Sin probar en Safari.
   Encender la banda entera o cambiar de estilo sigue pidiendo volver a escuchar.

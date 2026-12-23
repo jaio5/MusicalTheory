@@ -240,6 +240,10 @@ suena al escuchar la canción, con su volumen y su interruptor
   compás uno de la canción, con lo que se haya movido a mano dentro
   ([adr/0283](./adr/0283-una-capa-se-lleva-en-un-wav.md)). Lo escribe el
   navegador en el equipo; no viaja a ningún sitio.
+- **Con dos o más que suenen, se descargan mezcladas** en un solo WAV, cada una a
+  su volumen y sin la canción de debajo
+  ([adr/0298](./adr/0298-las-capas-se-llevan-mezcladas.md)). Si la suma se pasa,
+  baja entera.
 
 ## Coste y límites
 

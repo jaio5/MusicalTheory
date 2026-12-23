@@ -332,13 +332,16 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     fundido.gain.setValueAtTime(1, acaba);
     fundido.gain.linearRampToValueAtTime(0, acaba + FUNDIDO_DE_LA_CAPA_S);
     fuente.connect(salida).connect(fundido).connect(context.destination);
-    fuente.stop(acaba + FUNDIDO_DE_LA_CAPA_S);
 
     if (capa.entraMs >= 0) {
       fuente.start(empieza + capa.entraMs / 1000);
     } else {
       fuente.start(empieza, -capa.entraMs / 1000);
     }
+    // **Después de `start`, nunca antes**: una fuente a la que se le dice cuándo
+    // parar sin haberle dicho cuándo empezar lanza un error, y con él la canción
+    // se quedaba «sonando» sin sonar en cuanto había una capa (adr/0298).
+    fuente.stop(acaba + FUNDIDO_DE_LA_CAPA_S);
     this.#fuentesDeCapas.push(fuente);
     this.#salidasDeCapas.set(capa.id, salida);
   }

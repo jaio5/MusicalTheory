@@ -150,3 +150,73 @@ export function capaDesdeElCompasUno(
   corrida.set(muestras, -salto);
   return corrida;
 }
+
+/** Lo que hace falta de una capa para mezclarla: su sonido, dónde cae y a qué volumen. */
+export interface CapaParaMezclar {
+  readonly samples: Float32Array;
+  readonly sampleRate: number;
+  readonly desfaseMs: number;
+  readonly ajusteMs: number;
+  /** De 0 a 1: el volumen de la capa, o cero si está callada. */
+  readonly nivel: number;
+}
+
+/** Una señal llevada a otra frecuencia de muestreo, interpolando entre vecinas. */
+function aOtraFrecuencia(muestras: Float32Array, de: number, a: number): Float32Array {
+  if (de === a) {
+    return muestras;
+  }
+  const salida = new Float32Array(Math.round((muestras.length * a) / de));
+  for (let i = 0; i < salida.length; i += 1) {
+    const sitio = (i * de) / a;
+    const antes = Math.floor(sitio);
+    const resto = sitio - antes;
+    const despues = Math.min(antes + 1, muestras.length - 1);
+    salida[i] = muestras[antes]! * (1 - resto) + muestras[despues]! * resto;
+  }
+  return salida;
+}
+
+/**
+ * **Las capas que suenan, juntas en una sola señal** desde el compás uno
+ * (adr/0298): cada una en su sitio y a su volumen, que aquí sí cuenta —es la
+ * mezcla, no la toma—. Nulo si no suena ninguna.
+ *
+ * Va a la frecuencia de la primera; las grabadas a otra se llevan a esa. Y **si
+ * la suma se pasa del tope, baja entera** hasta caber: recortar los picos es
+ * distorsión, y bajar todo por igual deja la mezcla como se oía.
+ */
+export function mezclaDeLasCapas(
+  capas: readonly CapaParaMezclar[],
+): { muestras: Float32Array<ArrayBuffer>; sampleRate: number } | null {
+  const suenan = capas.filter((capa) => capa.nivel > 0);
+  const primera = suenan[0];
+  if (primera === undefined) {
+    return null;
+  }
+  const sampleRate = primera.sampleRate;
+  const pistas = suenan.map((capa) => ({
+    nivel: capa.nivel,
+    muestras: aOtraFrecuencia(
+      capaDesdeElCompasUno(capa.samples, capa.sampleRate, capa.desfaseMs, capa.ajusteMs),
+      capa.sampleRate,
+      sampleRate,
+    ),
+  }));
+  const muestras = new Float32Array(Math.max(...pistas.map((pista) => pista.muestras.length)));
+  for (const pista of pistas) {
+    for (let i = 0; i < pista.muestras.length; i += 1) {
+      muestras[i]! += pista.muestras[i]! * pista.nivel;
+    }
+  }
+  let pico = 0;
+  for (const muestra of muestras) {
+    pico = Math.max(pico, Math.abs(muestra));
+  }
+  if (pico > 1) {
+    for (let i = 0; i < muestras.length; i += 1) {
+      muestras[i]! /= pico;
+    }
+  }
+  return { muestras, sampleRate };
+}

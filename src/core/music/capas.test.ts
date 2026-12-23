@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GOLPES } from './banda';
 import {
   capaDesdeElCompasUno,
+  mezclaDeLasCapas,
   acotarElAjuste,
   aPcm16,
   dePcm16,
@@ -141,5 +142,45 @@ describe('la capa desde el compas uno, para llevarsela', () => {
 
   it('una que acaba antes del compas uno se queda vacia', () => {
     expect(capaDesdeElCompasUno(grabada, 1000, 50, 0)).toHaveLength(0);
+  });
+});
+
+describe('la mezcla de las capas (adr/0298)', () => {
+  const capa = (samples: number[], extra = {}) => ({
+    samples: new Float32Array(samples),
+    sampleRate: 1000,
+    desfaseMs: 0,
+    ajusteMs: 0,
+    nivel: 1,
+    ...extra,
+  });
+  const redondas = (muestras: Float32Array) => [...muestras].map((m) => Math.round(m * 100) / 100);
+
+  it('sin ninguna que suene no hay mezcla', () => {
+    expect(mezclaDeLasCapas([])).toBeNull();
+    expect(mezclaDeLasCapas([capa([0.5], { nivel: 0 })])).toBeNull();
+  });
+
+  it('suma cada una en su sitio y a su volumen, y dura lo que la más larga', () => {
+    const mezcla = mezclaDeLasCapas([
+      capa([0.2, 0.2, 0.2]),
+      // Entra dos milisegundos después del compás uno, a la mitad.
+      capa([0.4, 0.4], { ajusteMs: 2, nivel: 0.5 }),
+      capa([0.9, 0.9, 0.9, 0.9, 0.9], { nivel: 0 }),
+    ])!;
+    expect(mezcla.sampleRate).toBe(1000);
+    expect(redondas(mezcla.muestras)).toEqual([0.2, 0.2, 0.4, 0.2]);
+  });
+
+  it('si la suma se pasa del tope baja entera, sin recortar los picos', () => {
+    const mezcla = mezclaDeLasCapas([capa([0.8, 0.4]), capa([0.8, 0.4])])!;
+    expect(redondas(mezcla.muestras)).toEqual([1, 0.5]);
+  });
+
+  it('una grabada a otra frecuencia se lleva a la de la primera', () => {
+    const mezcla = mezclaDeLasCapas([capa([0, 0, 0, 0]), capa([0.2, 0.6], { sampleRate: 500 })])!;
+    expect(mezcla.sampleRate).toBe(1000);
+    // Dos muestras a 500 son cuatro a 1000, con las de en medio entre sus vecinas.
+    expect(redondas(mezcla.muestras)).toEqual([0.2, 0.4, 0.6, 0.6]);
   });
 });

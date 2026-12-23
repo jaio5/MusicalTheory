@@ -30,7 +30,9 @@ toma.
 - **La grabación tal cual**, con el compás de entrada delante. Es lo que hay
   guardado, pero quien la abre en otro sitio tendría que buscar a oído dónde
   empieza la canción, que es justo lo que la aplicación ya sabe.
-- **La mezcla entera** —la banda y las capas en un fichero—. Pide renderizar el
+- **La mezcla entera** —la banda y las capas en un fichero—. Las capas solas sí
+  se llevan mezcladas desde el
+  [adr/0298](./0298-las-capas-se-llevan-mezcladas.md). Pide renderizar el
   reproductor fuera de tiempo real, con sus muestras; es otra pieza, y no
   sustituye a llevarse la toma limpia.
 - **Un formato comprimido.** El navegador no codifica MP3 y lo que `MediaRecorder`

@@ -7,6 +7,8 @@ import {
   quitarAudioFalso,
   type ContextoDeAudioFalso,
   type GananciaConValor,
+  FuenteFalsa,
+  OsciladorFalso,
 } from './para-tests';
 import { FUNDIDO_DE_LA_CAPA_S, WebAudioProgressionPlayer } from './progression-player';
 
@@ -537,5 +539,17 @@ describe('el clic del compas de entrada', () => {
     expect(contexto.fuentes).toHaveLength(1);
     const ganancia = contexto.filtros[0]!.salida as GananciaConValor;
     expect(ganancia.destino).toBe(contexto.destination);
+  });
+});
+
+/**
+ * Los dobles se portan como el navegador (adr/0298): con uno que se tragaba un
+ * `stop` sin `start`, una capa que hacía justo eso pasaba todas las pruebas y
+ * dejaba la canción colgada.
+ */
+describe('los dobles de audio', () => {
+  it('parar lo que no ha empezado lanza, como en el navegador', () => {
+    expect(() => new FuenteFalsa().stop(1)).toThrow(/stop sin start/);
+    expect(() => new OsciladorFalso().stop(1)).toThrow(/stop sin start/);
   });
 });
