@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GOLPES } from './banda';
 import {
+  capaDesdeElCompasUno,
   acotarElAjuste,
   aPcm16,
   dePcm16,
@@ -119,5 +120,26 @@ describe('las muestras, en 16 bits para guardarlas', () => {
 
   it('lo que pasa de uno se recorta', () => {
     expect(Array.from(aPcm16(new Float32Array([2, -3])))).toEqual([32767, -32767]);
+  });
+});
+
+describe('la capa desde el compas uno, para llevarsela', () => {
+  // A mil muestras por segundo, una muestra es un milisegundo.
+  const grabada = Float32Array.from([1, 2, 3, 4, 5, 6]);
+
+  it('quita lo grabado antes de que empiece la cancion', () => {
+    expect([...capaDesdeElCompasUno(grabada, 1000, 2, 0)]).toEqual([3, 4, 5, 6]);
+  });
+
+  it('atrasada a mano, empieza mas tarde: se salta menos', () => {
+    expect([...capaDesdeElCompasUno(grabada, 1000, 2, 1)]).toEqual([2, 3, 4, 5, 6]);
+  });
+
+  it('si queda por detras del compas uno, se rellena con silencio', () => {
+    expect([...capaDesdeElCompasUno(grabada, 1000, 1, 3)]).toEqual([0, 0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('una que acaba antes del compas uno se queda vacia', () => {
+    expect(capaDesdeElCompasUno(grabada, 1000, 50, 0)).toHaveLength(0);
   });
 });

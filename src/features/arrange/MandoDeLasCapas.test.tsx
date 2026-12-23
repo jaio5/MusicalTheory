@@ -6,8 +6,13 @@ import { AJUSTE_MAX_MS, MAX_CAPAS } from '@core/music';
 import { useCapas } from '@state/capas';
 import { useSessionStore } from '@state/session-store';
 
-import { loMovido, MandoDeLasCapas } from './MandoDeLasCapas';
+import { leerWav } from '@core/wav';
+import { descargarBytes } from '@media/descargar';
+
+import { ficheroDeLaCapa, loMovido, MandoDeLasCapas } from './MandoDeLasCapas';
 import type { CapaEncima } from './use-capa-encima';
+
+vi.mock('@media/descargar', () => ({ descargarBytes: vi.fn(), TIPO_WAV: 'audio/wav' }));
 
 /**
  * El mando de las capas: grabar una, y de cada una el interruptor, el volumen,
@@ -201,5 +206,33 @@ describe('lo movido, dicho', () => {
     [40, '40 ms después'],
   ])('%i es «%s»', (ajuste, frase) => {
     expect(loMovido(ajuste)).toBe(frase);
+  });
+});
+
+describe('llevarse una capa en un fichero (adr/0283)', () => {
+  it('la descarga como un WAV que empieza en el compás uno de la canción', () => {
+    // Un segundo a mil muestras: el compás uno cae en el milisegundo 400.
+    useCapas.getState().acciones.anadir({
+      samples: new Float32Array(1000).fill(0.25),
+      sampleRate: 1000,
+      segundos: 1,
+      desfaseMs: 400,
+      bpm: 100,
+    });
+    pintar();
+
+    fireEvent.click(boton('Descargar Capa 1'));
+
+    expect(descargarBytes).toHaveBeenCalledTimes(1);
+    const [bytes, nombre, tipo] = vi.mocked(descargarBytes).mock.calls[0]!;
+    expect(nombre).toBe('capa-1-100bpm.wav');
+    expect(tipo).toBe('audio/wav');
+    const leido = leerWav(bytes);
+    expect(leido.sampleRate).toBe(1000);
+    expect(leido.samples).toHaveLength(600);
+  });
+
+  it('el fichero se llama como la capa, sin nada que un disco no admita', () => {
+    expect(ficheroDeLaCapa({ nombre: 'Capa 3', bpm: 92.4 })).toBe('capa-3-92bpm.wav');
   });
 });

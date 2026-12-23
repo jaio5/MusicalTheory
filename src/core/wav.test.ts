@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { leerWav } from './wav';
+import { escribirWav, leerWav } from './wav';
 
 /** Un bloque RIFF: cuatro letras, el tamaño y el contenido, con relleno si es impar. */
 function bloque(id: string, contenido: Uint8Array, declarado = contenido.length): Uint8Array {
@@ -169,5 +169,31 @@ describe('leerWav', () => {
     expect(() => leerWav(con(fmt(1, 0, 16)))).toThrow(/0 canales/);
     // Un extensible sin sitio para el subformato se queda con su código, que no se entiende.
     expect(() => leerWav(con(fmt(0xfffe, 1, 16)))).toThrow(/código 65534/);
+  });
+});
+
+describe('escribirWav', () => {
+  it('lo que escribe lo lee leerWav: un canal, su frecuencia y las mismas muestras', () => {
+    const muestras = Float32Array.from([0, 0.5, -0.5, 1, -1]);
+
+    const leido = leerWav(escribirWav(muestras, 44_100));
+
+    expect(leido.sampleRate).toBe(44_100);
+    expect(leido.samples).toHaveLength(5);
+    leido.samples.forEach((muestra, i) => expect(muestra).toBeCloseTo(muestras[i]!, 3));
+  });
+
+  it('lo que pasa de uno se recorta en vez de dar la vuelta', () => {
+    const leido = leerWav(escribirWav(Float32Array.from([1.7, -3]), 48_000));
+
+    expect(leido.samples[0]).toBeCloseTo(1, 3);
+    expect(leido.samples[1]).toBeCloseTo(-1, 3);
+  });
+
+  it('sin muestras es un WAV vacío, con su cabecera entera', () => {
+    const bytes = escribirWav(new Float32Array(0), 48_000);
+
+    expect(bytes).toHaveLength(44);
+    expect(leerWav(bytes).samples).toHaveLength(0);
   });
 });
