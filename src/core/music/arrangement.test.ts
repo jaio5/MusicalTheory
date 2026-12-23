@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addBlock,
+  blockAsNote,
   confirmNote,
   addNote,
   addPart,
@@ -207,6 +208,77 @@ describe('bloques', () => {
       a = addBlock(a, 'p', bloque(`b${i}`, 'I'));
     }
     expect(a.parts[0]?.blocks).toHaveLength(MAX_PART_BLOCKS);
+  });
+});
+
+// adr/0287: lo que la toma leyó como acorde y era una nota sola.
+describe('un acorde que era una nota suelta', () => {
+  it('el bloque se va, su tiempo pasa al de antes y queda la nota en su sitio', () => {
+    const a = blockAsNote(montaje(), 'b', 'major', 'n');
+    const estrofa = a.parts[0]!;
+
+    expect(estrofa.blocks.map((b) => [b.id, b.beats])).toEqual([
+      ['a', 8],
+      ['c', 4],
+    ]);
+    // El vi de mayor está nueve semitonos sobre la tónica, y empezaba en el pulso 4.
+    expect(estrofa.notes).toEqual([{ id: 'n', offset: 9, start: 4, length: 4 }]);
+  });
+
+  it('si era el primero, su tiempo pasa al siguiente', () => {
+    const a = blockAsNote(montaje(), 'a', 'major', 'n');
+
+    expect(a.parts[0]!.blocks.map((b) => [b.id, b.beats])).toEqual([
+      ['b', 8],
+      ['c', 4],
+    ]);
+    expect(a.parts[0]!.notes[0]).toMatchObject({ offset: 0, start: 0 });
+  });
+
+  it('si era el único, la parte se queda con la nota y sin acordes', () => {
+    const a = blockAsNote(montaje(), 'd', 'major', 'n');
+
+    expect(a.parts[1]!.blocks).toEqual([]);
+    expect(a.parts[1]!.notes[0]).toMatchObject({ id: 'n', offset: 7, start: 0, length: 4 });
+  });
+
+  it('la nota dura lo que el acorde, en la figura más cercana y sin pasar de la redonda', () => {
+    const corto = resizeBlock(montaje(), 'b', 1);
+    const largo = resizeBlock(montaje(), 'b', 7);
+
+    expect(blockAsNote(corto, 'b', 'major', 'n').parts[0]!.notes[0]!.length).toBe(1);
+    expect(blockAsNote(largo, 'b', 'major', 'n').parts[0]!.notes[0]!.length).toBe(4);
+  });
+
+  it('el vecino que ya dura lo más que puede se queda en su tope', () => {
+    const lleno = resizeBlock(montaje(), 'a', MAX_BLOCK_BEATS);
+
+    expect(blockAsNote(lleno, 'b', 'major', 'n').parts[0]!.blocks[0]!.beats).toBe(MAX_BLOCK_BEATS);
+  });
+
+  it('en menor la fundamental sale del grado de menor', () => {
+    const menor: Arrangement = {
+      parts: [
+        { id: 'p', name: 'P', bars: 2, blocks: [bloque('x', 'i'), bloque('y', 'VI')], notes: [] },
+      ],
+    };
+
+    expect(blockAsNote(menor, 'y', 'minor', 'n').parts[0]!.notes[0]!.offset).toBe(8);
+  });
+
+  it('con el punteo lleno no toca nada: quitar el acorde sin poner la nota sería borrar', () => {
+    let lleno = montaje();
+    for (let indice = 0; indice < MAX_LEAD_NOTES; indice += 1) {
+      lleno = addNote(lleno, 'estrofa', { id: `n${indice}`, offset: 0, start: 0, length: 0.25 });
+    }
+
+    expect(blockAsNote(lleno, 'b', 'major', 'n')).toBe(lleno);
+  });
+
+  it('un bloque que no existe no cambia nada', () => {
+    const antes = montaje();
+
+    expect(blockAsNote(antes, 'nadie', 'major', 'n')).toBe(antes);
   });
 });
 
