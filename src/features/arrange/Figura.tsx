@@ -15,7 +15,8 @@
  * la semicorchea salía aquí con un corchete y allí con dos.
  */
 
-import { figuraDe } from '@core/music';
+import { enPulsos } from '@core/cifras';
+import { esDeTresillo, figuraDe } from '@core/music';
 
 /** Medio espacio, que es de donde salen todas las medidas de aquí. */
 const PASO = 3.2;
@@ -34,13 +35,21 @@ export function nombreDeFigura(length: number): string {
   return figuraDe(length).nombre;
 }
 
+/**
+ * Lo que dura una nota, dicho: «2 pulsos», y la de tresillo por su nombre, que
+ * «0,33 pulsos» no le dice nada a nadie (adr/0291).
+ */
+export function duracionDicha(length: number): string {
+  return esDeTresillo(length) ? figuraDe(length).nombre : enPulsos(length);
+}
+
 export interface FiguraProps {
   /** La duración en pulsos: una de las siete que el modelo sabe escribir. */
   readonly length: number;
 }
 
 export function Figura({ length }: FiguraProps) {
-  const { hueca, plica, corchetes, punto } = figuraDe(length);
+  const { hueca, plica, corchetes, punto, tresillo } = figuraDe(length);
 
   const x = 8;
   const y = 24;
@@ -79,6 +88,12 @@ export function Figura({ length }: FiguraProps) {
           strokeWidth={1.2}
         />
       ))}
+      {/* El «3» que la distingue de la corchea, que por lo demás es igual. */}
+      {tresillo && (
+        <text x={17} y={27} fontSize={9} fontStyle="italic" fill="currentColor" textAnchor="middle">
+          3
+        </text>
+      )}
     </svg>
   );
 }

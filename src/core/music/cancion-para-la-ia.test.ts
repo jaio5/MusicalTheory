@@ -74,6 +74,31 @@ const ENTRADA: EntradaDeLaCancion = {
 describe('cancionParaLaIa', () => {
   const cancion = cancionParaLaIa(ENTRADA);
 
+  it('un tresillo viaja en la rejilla de semicorcheas, que es la que conoce la IA (adr/0291)', () => {
+    const conTresillo = cancionParaLaIa({
+      ...ENTRADA,
+      arrangement: {
+        parts: [
+          {
+            ...SOLO,
+            notes: [0, 1, 2].map((i) => ({
+              id: `t${i}`,
+              offset: 0,
+              start: 1 + i / 3,
+              length: 1 / 3,
+            })),
+          },
+        ],
+      },
+    });
+
+    expect(conTresillo.partes[0]!.notas.map((n) => [n.inicio, n.duracion])).toEqual([
+      [1, 0.25],
+      [1.25, 0.25],
+      [1.75, 0.25],
+    ]);
+  });
+
   it('lleva la tonalidad, el compás, el tempo y la afinación', () => {
     expect(cancion).toMatchObject({
       version: 1,

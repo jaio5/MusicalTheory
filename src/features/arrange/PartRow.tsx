@@ -162,7 +162,7 @@ export interface PartRowProps {
    * qué hace cada tecla y adónde va el foco después.
    */
   readonly onBlockKeyDown: (event: React.KeyboardEvent<Element>, blockId: string) => void;
-  readonly onAddNote: (partId: string, offset: number, start: number) => void;
+  readonly onAddNote: (partId: string, offset: number, start: number, exacto?: number) => void;
   readonly onSelectNote: (noteId: string) => void;
   readonly onMoveNote: (noteId: string, start: number, offset: number) => void;
   readonly onResizeNote: (noteId: string, length: number) => void;
@@ -263,7 +263,8 @@ export const PartRow = memo(function PartRow({
   // anulaba.
   const partId = part.id;
   const anadirNota = useCallback(
-    (offset: number, start: number) => onAddNote(partId, offset - octava, start),
+    (offset: number, start: number, exacto?: number) =>
+      onAddNote(partId, offset - octava, start, exacto),
     [octava, onAddNote, partId],
   );
   const moverNota = useCallback(

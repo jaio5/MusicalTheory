@@ -23,8 +23,8 @@ import type { Instrumento, TimedEvent } from './playback';
  * Pulsos de reloj por negra.
  *
  * Cuatrocientos ochenta porque es divisible por 2, 3, 4, 5, 6 y 8: la rejilla
- * del punteo son medias negras y los tresillos, si algún día los hay, caen
- * exactos. Es el valor que usa casi todo secuenciador.
+ * del punteo son medias negras y la corchea de tresillo (adr/0291) cae
+ * exacta. Es el valor que usa casi todo secuenciador.
  */
 const PULSOS_POR_NEGRA = 480;
 

@@ -1171,7 +1171,7 @@ export function TocarParaEscribir({
         <Aviso mensaje={aviso} tono="hecho" anuncio="ninguno" />
 
         {/* La toma se queda al lado de lo transcrito, y no es adorno: transcribir
-          pierde cosas a propósito —no hay tresillos ni ligaduras, el croma
+          pierde cosas a propósito —un tresillo cae en semicorcheas, el croma
           olvida la octava— y el sonido de verdad es lo que permite comprobar
           qué se perdió. */}
         {toma !== null && !tocando && (

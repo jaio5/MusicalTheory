@@ -4,9 +4,9 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { NOTE_LENGTHS } from '@core/music';
+import { NOTE_LENGTHS, TRESILLO } from '@core/music';
 
-import { Figura, nombreDeFigura } from './Figura';
+import { duracionDicha, Figura, nombreDeFigura } from './Figura';
 
 /**
  * Las figuras, dibujadas y con su nombre.
@@ -96,5 +96,21 @@ describe('el dibujo de una figura', () => {
     const dibujos = NOTE_LENGTHS.map((length) => JSON.stringify(partes(length)));
 
     expect(new Set(dibujos).size, 'dos figuras se dibujan igual').toBe(NOTE_LENGTHS.length);
+  });
+});
+
+/** La corchea de tresillo (adr/0291): una corchea con su «3». */
+describe('la corchea de tresillo', () => {
+  it('se dibuja como la corchea, y el «3» la distingue', () => {
+    const { container } = render(<Figura length={TRESILLO} />);
+
+    expect(container.querySelectorAll('path')).toHaveLength(1);
+    expect(container.querySelector('text')?.textContent).toBe('3');
+    expect(render(<Figura length={0.5} />).container.querySelector('text')).toBeNull();
+  });
+
+  it('su duración se dice con el nombre; las demás, en pulsos', () => {
+    expect(duracionDicha(TRESILLO)).toBe('corchea de tresillo');
+    expect(duracionDicha(2)).toBe('2 pulsos');
   });
 });

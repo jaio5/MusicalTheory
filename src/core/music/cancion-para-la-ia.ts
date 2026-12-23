@@ -52,7 +52,7 @@ import { blockChord, DUDOSO, repeatsOf, type Arrangement, type Part } from './ar
 import type { BajoDelBloque } from './bajo';
 import type { EspecieDeBloque } from './chords';
 import type { KeyMode } from './keys';
-import { NOTA_DUDOSA } from './melody';
+import { esDeTresillo, GRID, NOTA_DUDOSA, snapToGrid } from './melody';
 import type { PitchClass } from './notes';
 import type { DegreeSymbol } from './progressions';
 import { DEFAULT_ROLE, MAX_SECTION_NAME, type SectionRole } from './song';
@@ -259,8 +259,10 @@ function parteEntera(part: Part, entrada: EntradaDeLaCancion): ParteParaLaIa {
       return {
         id: note.id,
         altura: note.offset,
-        inicio: note.start,
-        duracion: note.length,
+        // Una corchea de tresillo viaja en la rejilla de semicorcheas, que es la
+        // que la IA conoce y la que el servidor comprueba (adr/0291).
+        inicio: esDeTresillo(note.length) ? snapToGrid(note.start) : note.start,
+        duracion: esDeTresillo(note.length) ? GRID : note.length,
         cuerda: sitio?.cuerda ?? null,
         traste: sitio?.traste ?? null,
         ...(note.clarity === undefined ? {} : { claridad: centesimas(note.clarity) }),
