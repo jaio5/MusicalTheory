@@ -8,7 +8,7 @@ import {
   type ContextoDeAudioFalso,
   type GananciaConValor,
 } from './para-tests';
-import { WebAudioProgressionPlayer } from './progression-player';
+import { FUNDIDO_DE_LA_CAPA_S, WebAudioProgressionPlayer } from './progression-player';
 
 /**
  * Oír una progresión.
@@ -460,6 +460,27 @@ describe('las capas grabadas', () => {
     reproductor.stop();
 
     expect(contexto.fuentes[0]!.cortes).toBe(1);
+  });
+
+  it('se apaga con lo que suena, en una ganancia aparte de la del volumen', async () => {
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.capas([capa('a', 0, 0.5)]);
+    contexto.currentTime = 1;
+    await reproductor.play(PROGRESION);
+
+    // La progresión dura tres segundos: el fundido empieza en el cuatro.
+    const fuente = contexto.fuentes[0]!;
+    const volumen = fuente.salida as GananciaConValor;
+    const fundido = volumen.destino as GananciaConValor;
+    expect(fundido.gain.cambios).toEqual([
+      { clase: 'valor', valor: 1, cuando: 4 },
+      { clase: 'rampa', valor: 0, cuando: 4 + FUNDIDO_DE_LA_CAPA_S },
+    ]);
+    expect(fundido.destino).toBe(contexto.destination);
+    expect(fuente.acabaEn).toBe(4 + FUNDIDO_DE_LA_CAPA_S);
+    // Mezclar a mitad mueve el volumen, no el fundido.
+    reproductor.mezclarCapas({ a: 0 });
+    expect(fundido.gain.cambios).toHaveLength(2);
   });
 
   it('quitar las capas las quita de lo siguiente que suene', async () => {

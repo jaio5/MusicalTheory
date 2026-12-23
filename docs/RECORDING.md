@@ -233,8 +233,9 @@ suena al escuchar la canción, con su volumen y su interruptor
   salir de la cuenta dejan de oírse y esperan guardadas a que vuelva.
 - Si el navegador no deja escribir, suenan igual y el mando dice que se perderán
   al recargar.
-- Una capa grabada a otro tempo no suena, y al escuchar una parte suelta tampoco:
-  se grabó sobre la canción entera.
+- Una capa grabada a otro tempo no suena. Al escuchar una parte suelta entra por
+  donde esa parte cae en la canción, y se apaga con ella
+  ([adr/0280](./adr/0280-las-capas-suenan-con-una-parte-suelta.md)).
 
 ## Coste y límites
 

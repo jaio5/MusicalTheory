@@ -33,7 +33,7 @@ apartado.
 
 **Lo que se puede hacer aquí, sin esperar a nadie:**
 
-- **Las capas, lo que les queda**: su tablatura y que suenen con una parte suelta.
+- **Las capas, lo que les queda**: su tablatura y llevárselas en un fichero.
 - **Escribir una inversión** (`C/E`): que un bloque guarde su bajo.
 - **Una nota sola, escrita como nota** en la toma y en diferido, y los power
   chords en diferido.
@@ -399,8 +399,10 @@ Lo que queda, en el orden en que se hace:
   volumen, su interruptor y un ajuste a mano de dónde cae
   ([adr/0278](./adr/0278-las-capas-se-graban-encima-de-la-cancion.md)), y **se
   guarda en el navegador** con la canción de quien mira
-  ([adr/0279](./adr/0279-las-capas-se-guardan-en-el-navegador.md)). Falta que
-  suenen al escuchar una parte suelta, llevárselas en un fichero y **oírlo con
+  ([adr/0279](./adr/0279-las-capas-se-guardan-en-el-navegador.md)). Suenan
+  también al escuchar una parte suelta
+  ([adr/0280](./adr/0280-las-capas-suenan-con-una-parte-suelta.md)). Falta
+  llevárselas en un fichero y **oírlo con
   altavoces y un micro de verdad**: la colocación sale de dos latencias que el
   navegador estima y solo está comprobada la cuenta. Sin probar en Safari.
   Encender la banda entera o cambiar de estilo sigue pidiendo volver a escuchar.

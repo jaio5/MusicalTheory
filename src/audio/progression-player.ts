@@ -85,6 +85,12 @@ export type NivelesDeLaMezcla = Readonly<Partial<Record<Instrumento, number>>>;
 /** Lo que tarda una pista en subir o bajar al mezclar: sin rampa, chasca. */
 const MEZCLA_S = 0.03;
 
+/**
+ * Lo que tarda una capa en apagarse cuando acaba lo que suena: lo justo para
+ * que la cola de la última nota no se corte en seco.
+ */
+export const FUNDIDO_DE_LA_CAPA_S = 0.4;
+
 /** Cuánto tarda cada nota en llegar a su volumen y en apagarse. */
 const ATTACK_S = 0.01;
 const RELEASE_S = 0.08;
@@ -262,8 +268,13 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     const salida = context.outputLatency || context.baseLatency || 0;
     this.#arranque = { empezoEn: performance.now(), salidaMs: salida * 1000 };
 
+    // El final es el del sonido que acaba más tarde, no el del último que
+    // empieza: con la banda, el último en entrar es un golpe de charles, y el
+    // acorde de debajo sigue sonando.
+    const acaba = Math.max(...steps.map((step) => step.startMs + step.durationMs));
+
     for (const capa of this.#capas) {
-      this.#capa(context, capa, empieza);
+      this.#capa(context, capa, empieza, empieza + acaba / 1000);
     }
 
     for (const step of steps) {
@@ -290,10 +301,6 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       }
     }
 
-    // El final es el del sonido que acaba más tarde, no el del último que
-    // empieza: con la banda, el último en entrar es un golpe de charles, y el
-    // acorde de debajo sigue sonando.
-    const acaba = Math.max(...steps.map((step) => step.startMs + step.durationMs));
     this.#timers.push(
       setTimeout(() => {
         this.#oscillators = [];
@@ -306,7 +313,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
    * Una capa grabada, colocada contra el mismo reloj que los acordes: con dos
    * relojes, la capa y la banda se irían separando a lo largo de la canción.
    */
-  #capa(context: AudioContext, capa: CapaSonora, empieza: number): void {
+  #capa(context: AudioContext, capa: CapaSonora, empieza: number, acaba: number): void {
     let buffer = this.#buffers.get(capa.samples);
     if (buffer === undefined) {
       buffer = context.createBuffer(1, capa.samples.length, capa.sampleRate);
@@ -318,7 +325,14 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     fuente.buffer = buffer;
     const salida = context.createGain();
     salida.gain.value = capa.nivel;
-    fuente.connect(salida).connect(context.destination);
+    // **Se apaga con lo que suena** (adr/0280): con una parte suelta, la capa
+    // seguiría con el resto de la canción. En una ganancia aparte de la del
+    // volumen, para que mezclar a mitad no pise el fundido.
+    const fundido = context.createGain();
+    fundido.gain.setValueAtTime(1, acaba);
+    fundido.gain.linearRampToValueAtTime(0, acaba + FUNDIDO_DE_LA_CAPA_S);
+    fuente.connect(salida).connect(fundido).connect(context.destination);
+    fuente.stop(acaba + FUNDIDO_DE_LA_CAPA_S);
 
     if (capa.entraMs >= 0) {
       fuente.start(empieza + capa.entraMs / 1000);
@@ -462,8 +476,8 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       pararOscilador(oscillator);
     }
 
-    // Las capas no se sueltan al acabar la canción como los osciladores: una
-    // grabación puede durar un poco más que lo escrito, y esa cola se corta aquí.
+    // Las capas no se sueltan al acabar la canción como los osciladores: su
+    // fundido acaba un poco después, y si se corta antes se corta aquí.
     const capas = this.#fuentesDeCapas;
     this.#fuentesDeCapas = [];
     this.#salidasDeCapas.clear();

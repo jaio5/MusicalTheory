@@ -44,10 +44,9 @@ import { crearCabezal, crearReloj, type Cabezal, type Reloj } from './cabezal';
  * momento (adr/0227). Encender la banda entera o cambiar de estilo sí pide volver
  * a escuchar: lo programado es otra cosa.
  *
- * Y las capas (adr/0278): con la canción entera suenan también las tomas
- * grabadas encima, por el mismo reproductor y contra el mismo reloj. Con una
- * parte suelta no: una capa se grabó sobre la canción entera, y su sitio dentro
- * de una parte no es el principio de la grabación.
+ * Y las capas (adr/0278): suenan también las tomas grabadas encima, por el mismo
+ * reproductor y contra el mismo reloj. Con una parte suelta entran por donde
+ * esa parte cae en la canción entera, que es sobre lo que se grabaron (adr/0280).
  *
  * El `AudioContext` se crea al primer play y no antes: un contexto abierto sin
  * pulsar nada lo bloquea el navegador, y además gasta batería en una pantalla
@@ -182,8 +181,14 @@ export function useArrangementPlayer(
       const player = pedir();
       conBanda.current = banda.encendida;
       player.mezclar?.(mezclaDe(banda, banda.encendida));
-      // Las capas, solo con la canción entera: se grabaron sobre ella.
-      player.capas?.(partId === null ? capasQueSuenan(capas, clampBpm(bpm), entradaMs) : []);
+      // Las capas se grabaron sobre la canción entera: con una parte suelta,
+      // cada una entra por donde esa parte cae en la canción (adr/0280).
+      const laParte =
+        partId === null
+          ? undefined
+          : tramosDe(arrangement, tonic, mode).find((tramo) => tramo.part.id === partId);
+      const dondeEmpiezaMs = (laParte?.startBeat ?? 0) * msPorPulso;
+      player.capas?.(capasQueSuenan(capas, clampBpm(bpm), entradaMs - dondeEmpiezaMs));
       sonado.current = { player, entradaMs };
 
       setPlaying(true);
