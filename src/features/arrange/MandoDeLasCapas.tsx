@@ -48,6 +48,7 @@ export function MandoDeLasCapas({
   readonly onGrabando: () => void;
 }) {
   const capas = useCapas((state) => state.capas);
+  const noSeGuardan = useCapas((state) => state.noSeGuardan);
   const acciones = useCapas((state) => state.acciones);
   const bpm = useSessionStore((state) => clampBpm(state.bpm));
   const panel = useId();
@@ -124,9 +125,14 @@ export function MandoDeLasCapas({
             </ul>
           )}
 
+          {noSeGuardan && (
+            <p role="alert" className="text-oxblood-bright">
+              Este navegador no deja guardar las capas: suenan, pero al recargar se perderán.
+            </p>
+          )}
           <p className="text-text-muted">
-            Las capas suenan al escuchar la canción entera. Viven en esta pestaña: al recargar se
-            pierden, y el sonido no sale de este equipo.
+            Las capas suenan al escuchar la canción entera. Se guardan en este navegador, con la
+            canción que hay delante: no viajan a tu cuenta y el sonido no sale de este equipo.
           </p>
         </div>
       </div>

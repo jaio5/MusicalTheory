@@ -33,7 +33,7 @@ apartado.
 
 **Lo que se puede hacer aquí, sin esperar a nadie:**
 
-- **Las capas, lo que les queda**: guardarlas en el navegador y su tablatura.
+- **Las capas, lo que les queda**: su tablatura y que suenen con una parte suelta.
 - **Escribir una inversión** (`C/E`): que un bloque guarde su bajo.
 - **Una nota sola, escrita como nota** en la toma y en diferido, y los power
   chords en diferido.
@@ -395,14 +395,15 @@ músico.
 Lo que queda, en el orden en que se hace:
 
 - **Las capas, lo que les queda.** Ya se graba una toma encima de la canción
-  desde «Hoja» → «Capas», con un compás de entrada, y suena con la banda con su
+  desde «Hoja» → «Capas», con un compás de entrada, suena con la banda con su
   volumen, su interruptor y un ajuste a mano de dónde cae
-  ([adr/0278](./adr/0278-las-capas-se-graban-encima-de-la-cancion.md)). Falta
-  **guardarlas en el navegador** —hoy viven en la pestaña y se pierden al
-  recargar—, que suenen al escuchar una parte suelta y **oírlo con altavoces y un
-  micro de verdad**: la colocación sale de dos latencias que el navegador estima
-  y solo está comprobada la cuenta. Encender la banda entera o cambiar de estilo
-  sigue pidiendo volver a escuchar.
+  ([adr/0278](./adr/0278-las-capas-se-graban-encima-de-la-cancion.md)), y **se
+  guarda en el navegador** con la canción de quien mira
+  ([adr/0279](./adr/0279-las-capas-se-guardan-en-el-navegador.md)). Falta que
+  suenen al escuchar una parte suelta, llevárselas en un fichero y **oírlo con
+  altavoces y un micro de verdad**: la colocación sale de dos latencias que el
+  navegador estima y solo está comprobada la cuenta. Sin probar en Safari.
+  Encender la banda entera o cambiar de estilo sigue pidiendo volver a escuchar.
 - **La tablatura de las capas.** La hoja ya se lee en tablatura —el punteo, y los
   acordes con su forma más probable— y se rellena durante la toma
   ([adr/0193](./adr/0193-la-hoja-de-la-cancion-en-tablatura.md)); falta que lo

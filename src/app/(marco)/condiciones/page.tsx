@@ -140,8 +140,8 @@ export default function Condiciones() {
         </p>
         <ul className={`${LISTA} mt-3`}>
           <li>
-            Lo que vive en tu navegador —el avance sin cuenta, el lienzo de componer— se borra si
-            borras los datos del sitio, y no hay copia en ningún servidor.
+            Lo que vive en tu navegador —el avance sin cuenta, el lienzo de componer, las capas
+            grabadas— se borra si borras los datos del sitio, y no hay copia en ningún servidor.
           </li>
           <li>
             Con cuenta, puedes{' '}

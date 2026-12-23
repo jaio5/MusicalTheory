@@ -126,6 +126,13 @@ export default function Privacidad() {
             viajan los acordes que has revisado.
           </li>
           <li>
+            <strong className="text-text">Las capas que grabas encima de una canción.</strong> Se
+            guardan en tu navegador, con tu sonido dentro, para que sigan ahí al volver. No se
+            suben, tampoco con cuenta. Se borran quitándolas, abriendo otra canción —te lo pregunta
+            antes—, borrando los datos del sitio o borrando la cuenta. Sin cuenta, las oye
+            cualquiera que use ese navegador sin cuenta.
+          </li>
+          <li>
             <strong className="text-text">Sin cuenta, tu avance y tus ajustes</strong> —la
             tonalidad, el tema, el micrófono elegido, el lienzo de componer— se guardan en tu
             navegador. Son lo que hace funcionar la aplicación, no sirven para nada más y se borran

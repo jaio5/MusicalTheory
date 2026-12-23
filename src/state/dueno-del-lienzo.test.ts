@@ -1,8 +1,9 @@
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { writtenBlock, type Arrangement } from '@core/music';
 
+import { CapasEnIndexedDb } from './capas-guardadas';
 import type * as Dueno from './dueno-del-lienzo';
 import { claveDelLienzo, CLAVE_SIN_CUENTA, LienzosEnIndexedDb } from './session-storage';
 
@@ -19,10 +20,12 @@ beforeEach(async () => {
   vi.resetModules();
   d = await import('./dueno-del-lienzo');
   globalThis.indexedDB = new IDBFactory();
+  globalThis.IDBKeyRange = IDBKeyRange;
 });
 
 afterEach(() => {
   delete (globalThis as { indexedDB?: unknown }).indexedDB;
+  delete (globalThis as { IDBKeyRange?: unknown }).IDBKeyRange;
 });
 
 const CANCION: Arrangement = {
@@ -53,6 +56,30 @@ describe('quién mira', () => {
 });
 
 describe('olvidar el lienzo de una cuenta', () => {
+  it('se lleva también sus capas grabadas, y deja las de los demás (adr/0279)', async () => {
+    const capas = new CapasEnIndexedDb();
+    const claveDeAna = (await claveDelLienzo('ana@example.com'))!;
+    const capa = {
+      id: 'a',
+      nombre: 'Capa 1',
+      samples: new Float32Array([0.5]),
+      sampleRate: 48_000,
+      segundos: 1,
+      desfaseMs: 0,
+      ajusteMs: 0,
+      volumen: 1,
+      suena: true,
+      bpm: 100,
+    };
+    await capas.guardar(claveDeAna, capa, 0);
+    await capas.guardar(CLAVE_SIN_CUENTA, capa, 0);
+
+    await d.olvidarElLienzoDe('ana@example.com');
+
+    expect(await capas.leer(claveDeAna)).toEqual([]);
+    expect(await capas.leer(CLAVE_SIN_CUENTA)).toHaveLength(1);
+  });
+
   it('primero para a quien lo guarda y después lo borra, dejando el de los demás', async () => {
     const lienzos = new LienzosEnIndexedDb();
     const claveDeAna = (await claveDelLienzo('ana@example.com'))!;

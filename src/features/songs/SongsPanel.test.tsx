@@ -16,6 +16,7 @@ import {
 } from '@core/music';
 import { AccountProvider } from '@state/account';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useCapas } from '@state/capas';
 import { useSessionStore } from '@state/session-store';
 
 import { SongsPanel } from './SongsPanel';
@@ -228,6 +229,28 @@ describe('abrir', () => {
    * porque el camino se llenaba con la tríada de cada grado y una canción de
    * quintas volvía como una de tríadas.
    */
+  it('con capas grabadas, pregunta antes de abrirla (adr/0279)', async () => {
+    useCapas.getState().acciones.anadir({
+      samples: new Float32Array([0.5]),
+      sampleRate: 48_000,
+      segundos: 1,
+      desfaseMs: 0,
+      bpm: 100,
+    });
+    const request = vi.fn().mockResolvedValue(respondWith({ songs: [UNA] }));
+    render(conCuenta(<SongsPanel request={request} />));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir' }));
+
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect(useArrangementStore.getState().arrangement.parts).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Abrirla y borrar las capas' }));
+
+    expect(useArrangementStore.getState().arrangement.parts.length).toBeGreaterThan(0);
+    expect(useCapas.getState().capas).toHaveLength(0);
+  });
+
   it('deja la tonalidad y la cancion puestas, y el camino vacio', async () => {
     const request = vi.fn().mockResolvedValue(respondWith({ songs: [UNA] }));
     render(conCuenta(<SongsPanel request={request} />));

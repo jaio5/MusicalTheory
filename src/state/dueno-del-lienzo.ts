@@ -81,6 +81,9 @@ export async function olvidarElLienzoDe(correo: string): Promise<void> {
     const clave = await claveDelLienzo(dueno);
     if (clave !== null) {
       await createLosLienzos().borrar(clave);
+      // Y sus capas grabadas, que viven bajo la misma clave (adr/0279).
+      const { createAlmacenDeCapas } = await import('./capas-guardadas');
+      await createAlmacenDeCapas().vaciar(clave);
     }
   } catch {
     // Lo que no se haya podido borrar queda bajo la huella del correo, y solo lo

@@ -223,18 +223,24 @@ suena al escuchar la canción, con su volumen y su interruptor
   verdad.
 - **Con auriculares.** La cancelación de eco va apagada (más arriba), así que por
   los altavoces la canción y los clics entran en la capa.
-- **Viven en la pestaña.** Son muestras en memoria: no se guardan, no viajan con
-  la canción a la cuenta y no salen del equipo. Al recargar se pierden, y al
-  salir de la cuenta o entrar en otra se vacían: no se quedan para el siguiente. Caben
-  cuatro; tres minutos de una son unos 35 MB.
+- **Se guardan en este navegador**, en IndexedDB y bajo la misma clave que la
+  canción de quien mira —sin cuenta, o la huella de cada cuenta—
+  ([adr/0279](./adr/0279-las-capas-se-guardan-en-el-navegador.md)). No viajan con
+  la canción a la cuenta y no salen del equipo. Caben cuatro; tres minutos de una
+  son unos 17 MB guardados, en enteros de 16 bits.
+- **Se borran** al quitarlas, al borrar la cuenta y al abrir otra canción, que
+  pregunta antes: la canción de antes vuelve con «Deshacer» y la grabación no. Al
+  salir de la cuenta dejan de oírse y esperan guardadas a que vuelva.
+- Si el navegador no deja escribir, suenan igual y el mando dice que se perderán
+  al recargar.
 - Una capa grabada a otro tempo no suena, y al escuchar una parte suelta tampoco:
   se grabó sobre la canción entera.
 
 ## Coste y límites
 
 - **La toma vive en memoria y no se guarda.** Al descartarla o al recargar, se
-  pierde. Guardarla junto a las sesiones pide antes decidir cuánto se guarda y qué
-  se borra, y eso es otra decisión ([adr/0023](./adr/0023-grabar-solo-el-sonido.md)).
+  pierde ([adr/0023](./adr/0023-grabar-solo-el-sonido.md)). Lo único con sonido
+  que se guarda son las capas, más arriba.
 - Un minuto de Opus sale por un mega en Chromium: medido, 236 KB una toma de
   catorce segundos. Una toma larga cabe de sobra en memoria, que es justo lo
   contrario de lo que pasaba con el vídeo en 1080p.

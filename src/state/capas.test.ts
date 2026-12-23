@@ -113,3 +113,25 @@ describe('lo que se le dice al reproductor', () => {
     expect(capasQueSuenan(capas(), 90, 0)).toHaveLength(1);
   });
 });
+
+describe('las guardadas de quien mira', () => {
+  it('se ponen en lugar de las que hubiera, sin pasar de las que caben', () => {
+    acciones().anadir(grabada());
+    const guardadas = Array.from({ length: MAX_CAPAS + 1 }, (_, i) => ({
+      ...capas()[0]!,
+      id: `guardada-${i}`,
+    }));
+
+    acciones().poner(guardadas);
+
+    expect(capas()).toHaveLength(MAX_CAPAS);
+    expect(capas()[0]!.id).toBe('guardada-0');
+  });
+
+  it('si no se pueden guardar, queda dicho hasta que se retire', () => {
+    expect(useCapas.getState().noSeGuardan).toBe(false);
+    acciones().avisarDeQueNoSeGuardan(true);
+    expect(useCapas.getState().noSeGuardan).toBe(true);
+    acciones().avisarDeQueNoSeGuardan(false);
+  });
+});

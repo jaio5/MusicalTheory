@@ -84,14 +84,17 @@ export class MemorySessionStorage implements SessionStorage {
 
 const DB_NAME = 'caos-ordenado';
 /**
- * La 2 trae el almacén del lienzo. **Subirla no borra nada**: `onupgradeneeded`
- * solo crea lo que falta, así que las sesiones de quien venía de la 1 siguen ahí.
+ * La 2 trae el almacén del lienzo y la 3 el de las capas (adr/0279). **Subirla no
+ * borra nada**: `onupgradeneeded` solo crea lo que falta, así que lo de quien
+ * venía de una anterior sigue ahí.
  */
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE = 'sessions';
 const LIENZO = 'lienzo';
+/** El almacén de las capas grabadas (`capas-guardadas.ts`). */
+export const CAPAS = 'capas';
 
-function openDatabase(): Promise<IDBDatabase> {
+export function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
@@ -105,6 +108,10 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(LIENZO)) {
         db.createObjectStore(LIENZO);
       }
+      /* v8 ignore next 3 -- siempre falta: o la base es nueva o viene de antes de la 3, que es la que lo trae */
+      if (!db.objectStoreNames.contains(CAPAS)) {
+        db.createObjectStore(CAPAS);
+      }
     };
     request.onsuccess = () => resolve(request.result);
     /* v8 ignore next -- abrir la base solo falla con permisos denegados, y entonces trae su error */
@@ -112,7 +119,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-function runRequest<T>(request: IDBRequest<T>): Promise<T> {
+export function runRequest<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     /* v8 ignore next -- una peticion fallida siempre trae su error; la frase es el ultimo recurso */
