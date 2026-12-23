@@ -50,6 +50,16 @@ export interface ProgressionPlayer {
    * colocar después la capa en su sitio.
    */
   arranque?(): ArranqueDelSonido | null;
+  /**
+   * Lo mismo que sonaría con `play`, hecho de una vez y sin sonar: las muestras
+   * de la canción entera, para llevársela en un fichero (adr/0300). La mezcla y
+   * las capas se le dicen aquí y no salen de lo que suena: se puede pedir con
+   * otra cosa sonando. Nulo si el navegador no sabe hacerlo o no hay nada.
+   */
+  enUnFichero?(
+    steps: readonly ScheduledStep[],
+    mezcla?: MezclaDelFichero,
+  ): Promise<SonidoHecho | null>;
   stop(): void;
   dispose(): Promise<void>;
 }
@@ -70,6 +80,21 @@ export interface CapaSonora {
   /** Su volumen, de 0 a 1. */
   readonly nivel: number;
 }
+
+/** Con qué volúmenes y qué capas se hace el fichero. */
+export interface MezclaDelFichero {
+  readonly niveles?: NivelesDeLaMezcla;
+  readonly capas?: readonly CapaSonora[];
+}
+
+/** Un sonido ya hecho: sus muestras en un canal. */
+export interface SonidoHecho {
+  readonly muestras: Float32Array<ArrayBuffer>;
+  readonly sampleRate: number;
+}
+
+/** A qué frecuencia se hace el fichero: la de un disco, que abre cualquier programa. */
+const FRECUENCIA_DEL_FICHERO = 44_100;
 
 /** Cuándo arrancó el sonido y cuánto tarda en salir por el altavoz. */
 export interface ArranqueDelSonido {
@@ -229,7 +254,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
   }
 
   /** La salida de un instrumento, hecha la primera vez que suena. */
-  #salidaDe(context: AudioContext, instrumento: Instrumento): GainNode {
+  #salidaDe(context: BaseAudioContext, instrumento: Instrumento): GainNode {
     let salida = this.#salidas.get(instrumento);
     if (salida === undefined) {
       salida = context.createGain();
@@ -268,6 +293,31 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
     const salida = context.outputLatency || context.baseLatency || 0;
     this.#arranque = { empezoEn: performance.now(), salidaMs: salida * 1000 };
 
+    const acaba = this.#programar(context, steps, empieza);
+
+    // El aviso a la pantalla sí va con temporizador: si llega un fotograma
+    // tarde no se nota, y usar el reloj del audio para esto obligaría a un
+    // bucle de sondeo corriendo todo el rato.
+    if (onStep !== undefined) {
+      for (const step of steps) {
+        this.#timers.push(setTimeout(() => onStep(step.index), step.startMs));
+      }
+    }
+
+    this.#timers.push(
+      setTimeout(() => {
+        this.#oscillators = [];
+        onStep?.(null);
+      }, acaba),
+    );
+  }
+
+  /**
+   * Programa todo lo que suena contra el reloj de este contexto, y devuelve
+   * cuándo acaba, en milisegundos desde que empieza. Lo comparten el que suena y
+   * el que hace el fichero: así el fichero es lo que se oye (adr/0300).
+   */
+  #programar(context: BaseAudioContext, steps: readonly ScheduledStep[], empieza: number): number {
     // El final es el del sonido que acaba más tarde, no el del último que
     // empieza: con la banda, el último en entrar es un golpe de charles, y el
     // acorde de debajo sigue sonando.
@@ -292,28 +342,51 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
       } else {
         this.#acorde(context, step.midis, desde, dura, step.instrumento ?? 'acordes');
       }
+    }
+    return acaba;
+  }
 
-      // El aviso a la pantalla sí va con temporizador: si llega un fotograma
-      // tarde no se nota, y usar el reloj del audio para esto obligaría a un
-      // bucle de sondeo corriendo todo el rato.
-      if (onStep !== undefined) {
-        this.#timers.push(setTimeout(() => onStep(step.index), step.startMs));
+  async enUnFichero(
+    steps: readonly ScheduledStep[],
+    mezcla: MezclaDelFichero = {},
+  ): Promise<SonidoHecho | null> {
+    if (typeof OfflineAudioContext === 'undefined' || steps.length === 0) {
+      return null;
+    }
+    const dura = Math.max(...steps.map((step) => step.startMs + step.durationMs)) / 1000;
+    const context = new OfflineAudioContext(
+      1,
+      Math.ceil((dura + FUNDIDO_DE_LA_CAPA_S) * FRECUENCIA_DEL_FICHERO),
+      FRECUENCIA_DEL_FICHERO,
+    );
+    // En un reproductor aparte: las salidas, el ruido y los buffers son de su
+    // contexto, y los de este son los de lo que suena.
+    const aparte = new WebAudioProgressionPlayer();
+    aparte.#niveles = { ...mezcla.niveles };
+    aparte.#capas = mezcla.capas ?? [];
+    aparte.#programar(context, steps, 0);
+
+    const hecho = await context.startRendering();
+    const muestras = new Float32Array(hecho.getChannelData(0));
+    // Varios instrumentos y una capa fuerte se pasan del tope: baja entero en
+    // vez de recortar los picos, como la mezcla de las capas (adr/0298).
+    let pico = 0;
+    for (const muestra of muestras) {
+      pico = Math.max(pico, Math.abs(muestra));
+    }
+    if (pico > 1) {
+      for (let i = 0; i < muestras.length; i += 1) {
+        muestras[i] = muestras[i]! / pico;
       }
     }
-
-    this.#timers.push(
-      setTimeout(() => {
-        this.#oscillators = [];
-        onStep?.(null);
-      }, acaba),
-    );
+    return { muestras, sampleRate: FRECUENCIA_DEL_FICHERO };
   }
 
   /**
    * Una capa grabada, colocada contra el mismo reloj que los acordes: con dos
    * relojes, la capa y la banda se irían separando a lo largo de la canción.
    */
-  #capa(context: AudioContext, capa: CapaSonora, empieza: number, acaba: number): void {
+  #capa(context: BaseAudioContext, capa: CapaSonora, empieza: number, acaba: number): void {
     let buffer = this.#buffers.get(capa.samples);
     if (buffer === undefined) {
       buffer = context.createBuffer(1, capa.samples.length, capa.sampleRate);
@@ -348,7 +421,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
 
   /** Las notas de un acorde o del punteo: un triángulo con su envolvente. */
   #acorde(
-    context: AudioContext,
+    context: BaseAudioContext,
     midis: readonly number[],
     desde: number,
     dura: number,
@@ -378,7 +451,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
   }
 
   /** Una nota del bajo: diente de sierra con el filtro cerrado. */
-  #bajo(context: AudioContext, midi: number, desde: number, dura: number): void {
+  #bajo(context: BaseAudioContext, midi: number, desde: number, dura: number): void {
     const suena = Math.max(ATTACK_S + RELEASE_S, dura * 0.92);
 
     const oscillator = context.createOscillator();
@@ -403,7 +476,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
 
   /** Un golpe de batería. Uno que no se conoce no suena: mejor eso que otro. */
   #golpe(
-    context: AudioContext,
+    context: BaseAudioContext,
     golpe: number,
     desde: number,
     fuerza: number,
@@ -453,7 +526,7 @@ export class WebAudioProgressionPlayer implements ProgressionPlayer {
   }
 
   /** Ruido blanco, hecho la primera vez que suena un metal. */
-  #ruidoDe(context: AudioContext): AudioBuffer {
+  #ruidoDe(context: BaseAudioContext): AudioBuffer {
     if (this.#ruido === null) {
       const largo = Math.round(context.sampleRate * NOISE_S);
       const muestras = new Float32Array(largo);

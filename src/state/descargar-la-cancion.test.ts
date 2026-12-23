@@ -11,6 +11,7 @@ import {
 import { useArrangementStore } from './arrangement-store';
 import {
   cancionConPunteo,
+  descargarElSonido,
   descargarLaCancion,
   descargarLaCopia,
   descargarLaPartitura,
@@ -27,6 +28,7 @@ vi.mock('@media/descargar', () => ({
   TIPO_MIDI: 'audio/midi',
   TIPO_MUSICXML: 'application/vnd.recordare.musicxml+xml',
   TIPO_TEXTO: 'text/plain;charset=utf-8',
+  TIPO_WAV: 'audio/wav',
   descargarBytes,
 }));
 
@@ -91,6 +93,26 @@ describe('descargar la canción en MIDI', () => {
     expect(descargarLaCancion()).toBe(false);
 
     expect(descargarBytes).not.toHaveBeenCalled();
+  });
+});
+
+describe('descargar el sonido (adr/0300)', () => {
+  it('baja un WAV con el nombre de la canción', () => {
+    useArrangementStore.setState({ arrangement: { parts: [parte('b', 'Estribillo', true)] } });
+
+    descargarElSonido({ muestras: new Float32Array([0, 0.5]), sampleRate: 44_100 });
+
+    const [bytes, nombre, tipo] = descargarBytes.mock.calls[0]!;
+    expect(nombre).toBe('estribillo.wav');
+    expect(tipo).toBe('audio/wav');
+    // La cabecera de un WAV y dos muestras de dieciséis bits.
+    expect(new TextDecoder().decode((bytes as Uint8Array).slice(0, 4))).toBe('RIFF');
+    expect((bytes as Uint8Array).length).toBe(44 + 4);
+  });
+
+  it('sin título se llama como cualquier canción', () => {
+    descargarElSonido({ muestras: new Float32Array(1), sampleRate: 44_100 });
+    expect(descargarBytes.mock.calls[0]![1]).toBe('cancion.wav');
   });
 });
 

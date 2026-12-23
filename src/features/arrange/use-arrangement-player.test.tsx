@@ -6,6 +6,7 @@ import { writtenBlock, type Arrangement, type ScheduledStep } from '@core/music'
 import type {
   ArranqueDelSonido,
   CapaSonora,
+  MezclaDelFichero,
   NivelesDeLaMezcla,
   ProgressionPlayer,
 } from '@audio/progression-player';
@@ -44,6 +45,12 @@ class ReproductorFalso implements ProgressionPlayer {
   }
   arranque() {
     return this.arrancado;
+  }
+  /** Lo que se le ha pedido hacer fichero, cada vez. */
+  ficheros: { pasos: readonly ScheduledStep[]; mezcla: MezclaDelFichero | undefined }[] = [];
+  async enUnFichero(pasos: readonly ScheduledStep[], mezcla?: MezclaDelFichero) {
+    this.ficheros.push({ pasos, mezcla });
+    return { muestras: new Float32Array(2), sampleRate: 44_100 };
   }
 
   async play(steps: readonly ScheduledStep[], onStep?: (index: number | null) => void) {
@@ -512,6 +519,59 @@ describe('con capas grabadas encima (adr/0278)', () => {
     act(() => useCapas.getState().acciones.alternar(useCapas.getState().capas[0]!.id));
 
     expect(player.mezclasDeCapas).toHaveLength(0);
+  });
+});
+
+const BANDA_POR_DEFECTO = {
+  encendida: false,
+  pistas: { bateria: true, bajo: true, acompanamiento: true },
+};
+
+describe('la canción hecha fichero (adr/0300)', () => {
+  afterEach(() => {
+    useCapas.getState().acciones.vaciar();
+    useSessionStore.setState({ banda: BANDA_POR_DEFECTO });
+  });
+
+  it('pide lo que sonaría: la canción entera, con la mezcla y las capas, sin sonar', async () => {
+    useCapas.getState().acciones.anadir({
+      samples: new Float32Array(10),
+      sampleRate: 48_000,
+      segundos: 12,
+      desfaseMs: 2400,
+      bpm: 100,
+    });
+    const { player, vista } = montar();
+
+    const hecho = await vista.result.current.enUnFichero();
+
+    expect(hecho).toEqual({ muestras: new Float32Array(2), sampleRate: 44_100 });
+    const [pedido] = player.ficheros;
+    expect(pedido!.pasos).toHaveLength(4);
+    expect(pedido!.mezcla!.capas).toMatchObject([{ entraMs: -2400, nivel: 1 }]);
+    expect(pedido!.mezcla!.niveles).toEqual({ acordes: 1, bajo: 1, bateria: 1 });
+    expect(player.pasos).toEqual([]);
+    expect(vista.result.current.playing).toBe(false);
+  });
+
+  it('con la banda encendida, va con ella', async () => {
+    useSessionStore.setState({ banda: { ...BANDA_POR_DEFECTO, encendida: true } });
+    const { player, vista } = montar();
+
+    await vista.result.current.enUnFichero();
+
+    expect(player.ficheros[0]!.pasos.some((paso) => paso.instrumento === 'bateria')).toBe(true);
+  });
+
+  it('sin tonalidad, o con un reproductor que no sabe, no hay fichero', async () => {
+    const { vista } = montar(MONTAJE, null);
+    await expect(vista.result.current.enUnFichero()).resolves.toBeNull();
+
+    const mudo = { play: async () => {}, stop: () => {}, dispose: async () => {} };
+    const otra = renderHook(() =>
+      useArrangementPlayer(MONTAJE, 0 as never, 'major', 100, true, () => mudo),
+    );
+    await expect(otra.result.current.enUnFichero()).resolves.toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import {
   NOTE_LENGTHS,
@@ -15,6 +15,7 @@ import { dejarDeOirLoApuntado, empezarAOirLoApuntado } from '@state/oir-lo-apunt
 import { motorDeTonoActivo, type ListeningDeps } from '@state/use-listening';
 import { selectCanUndo, useArrangementStore } from '@state/arrangement-store';
 import {
+  descargarElSonido,
   descargarLaCancion,
   descargarLaPartitura,
   descargarLaTab,
@@ -113,6 +114,18 @@ export function BarraDelLienzo({
   const conFiguras = punteo !== 'oculto' && punteo !== 'tab' && hayAlgo;
   /** Si hay punteo: sin él no hay tablatura que bajar, y «Tab en texto» no tendría qué (adr/0145). */
   const conPunteo = useArrangementStore((state) => hayPunteo(state.arrangement));
+  /** Hacer el sonido de la canción tarda un momento, y entonces el botón lo dice. */
+  const [haciendoElSonido, setHaciendoElSonido] = useState(false);
+  const llevarseElSonido = async () => {
+    setHaciendoElSonido(true);
+    const sonido = await player.enUnFichero();
+    setHaciendoElSonido(false);
+    if (sonido === null) {
+      onAviso('No se ha podido hacer el sonido de la canción en este navegador.');
+      return;
+    }
+    descargarElSonido(sonido);
+  };
   const puedeDeshacer = useArrangementStore(selectCanUndo);
   const deshacer = useArrangementStore((state) => state.actions.undo);
   const beatsPerBar = useSessionStore((state) => state.beatsPerBar);
@@ -316,6 +329,16 @@ export function BarraDelLienzo({
                     title="Guardar la partitura y la tab como MusicXML, para MuseScore o Guitar Pro"
                   >
                     MusicXML
+                  </Button>
+                  {/* Lo que se oye al escuchar, hecho fichero (adr/0300). */}
+                  <Button
+                    variant="quiet"
+                    tamano="compacto"
+                    disabled={haciendoElSonido}
+                    onClick={() => void llevarseElSonido()}
+                    title="Guardar cómo suena la canción, con la banda y las capas, en un fichero de sonido"
+                  >
+                    {haciendoElSonido ? 'Haciendo el sonido…' : 'Sonido'}
                   </Button>
                   {conPunteo && (
                     <Button
