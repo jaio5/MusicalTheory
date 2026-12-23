@@ -388,7 +388,11 @@ con la canción en blanco Ideas y Ensayar esperan
 - **Los consejos de músicos y el MusicXML están hechos** (adr/0196, adr/0197): catorce
   frases curadas con su fuente en Ideas, y la partitura con la tab sale para MuseScore
   o Guitar Pro. **Falta** la revisión legal de las frases, consultar la obra
-  original de cada una y abrir un MusicXML real en MuseScore y en Guitar Pro.
+  original de cada una y abrir un MusicXML real en MuseScore y en Guitar Pro: el 23
+  de diciembre de 2026 los 29 que escriben los tests —tresillos, capo, otra
+  afinación, novenas y bajo de inversión— validaron contra el esquema oficial de
+  MusicXML 4.0, que dice que el fichero está bien formado, no cómo lo pinta cada
+  programa.
 - **Afinar guiado y los retos de componer están hechos**
   ([adr/0195](./adr/0195-los-retos-de-componer.md)): ocho retos en orden que se
   superan haciéndolos, y el afinador va cuerda a cuerda. **Aprender jugando**: el
@@ -563,7 +567,7 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
 Está hecho lo primero ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))
 y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni en
 Safari. El trozo que se repite ya se elige por compases
-([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)), y se cambia de pista con la canción abierta: a la cuenta suben las que caben ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), sin probar con un fichero que no quepa entero. Quien no tiene tablatura saca una hoja de acordes de un vídeo o un sonido suyo ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)), probado con un vídeo, con una canción entera de casi cinco minutos y guardándola en una cuenta; sin probar en un teléfono de verdad ni en Safari. Falta:
+([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)), y se cambia de pista con la canción abierta: a la cuenta suben las que caben ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), probado el 23 de diciembre de 2026 con un Guitar Pro hecho aquí de ocho pistas y 284 KB, que se queda en dos bajo el tope, con la elegida delante, y se reabre con todos sus compases; en Node, con alphaTab de verdad y sin pasar por la pantalla ni por una cuenta. Quien no tiene tablatura saca una hoja de acordes de un vídeo o un sonido suyo ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)), probado con un vídeo, con una canción entera de casi cinco minutos y guardándola en una cuenta; sin probar en un teléfono de verdad ni en Safari. Falta:
 
 - **Que la hoja sacada de un sonido acierte más con el compás.** La primera barra sale de dónde cambian los acordes y, si lo oído entra a mitad de compás, la hoja abre con un compás corto ([adr/0289](./adr/0289-la-barra-sale-de-donde-cambian-los-acordes.md)): a ciegas con GuitarSet recortado, 84 de 120 en su sitio donde antes 14, y se vuelve a la barra en el primer acorde con un toque. El compás no se lee: sale a cuatro, y a tres por cuatro si lo pide quien la mira ([adr/0302](./adr/0302-la-hoja-de-un-sonido-se-escribe-a-tres.md)); el seis por ocho no está. El tempo leído puede no ser el de la canción: se cambia a la mitad o al doble antes de abrirla ([adr/0245](./adr/0245-la-hoja-de-un-audio-se-escribe-a-la-mitad-o-al-doble.md)), no a un tresillo. Sin probar con una canción entera que abra con otros instrumentos.
 - **Sacarla de un enlace de YouTube** no se puede: su marco no deja leer el sonido.

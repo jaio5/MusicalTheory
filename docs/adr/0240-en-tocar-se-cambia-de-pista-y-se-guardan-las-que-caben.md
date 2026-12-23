@@ -50,8 +50,10 @@ abrir al público.
   aquí y una cuenta de prueba contra el Postgres local: cambiar a la tercera
   repinta la tablatura; guardar sube las tres; cambiar al bajo manda un `PUT` con
   la tablatura; al reabrir se abre por el bajo y ofrece las tres. Sin errores en
-  la consola. **Sin probar** con un Guitar Pro de los que circulan, con uno que no
-  quepa entero, en un teléfono de verdad ni en Safari.
+  la consola. **Sin probar** con un Guitar Pro de los que circulan, en un teléfono
+  de verdad ni en Safari. Uno que no cabe entero se probó después en Node con
+  alphaTab de verdad, sin pantalla ni cuenta: ocho pistas y 284 KB se quedan en
+  dos bajo el tope, con la elegida delante, y se reabre con todos sus compases.
 
 ## Alternativas descartadas
 
