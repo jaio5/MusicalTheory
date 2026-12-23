@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { pitchClassFromName, writtenBlock, type Arrangement, type Part } from '@core/music';
+import {
+  pitchClassFromName,
+  TRESILLO,
+  writtenBlock,
+  type Arrangement,
+  type Part,
+} from '@core/music';
 
 import { figurasDe, partituraEnMusicXml } from './musicxml';
 
@@ -37,16 +43,32 @@ function suma(compas: string): number {
 
 describe('las figuras', () => {
   it('parte una duración en figuras que se escriben, de mayor a menor', () => {
-    expect(figurasDe(16).map((f) => f.tipo)).toEqual(['whole']);
-    expect(figurasDe(5).map((f) => [f.tipo, f.puntillo])).toEqual([
+    expect(figurasDe(48).map((f) => f.tipo)).toEqual(['whole']);
+    expect(figurasDe(15).map((f) => [f.tipo, f.puntillo])).toEqual([
       ['quarter', false],
       ['16th', false],
     ]);
-    expect(figurasDe(7).map((f) => [f.tipo, f.puntillo])).toEqual([
+    expect(figurasDe(21).map((f) => [f.tipo, f.puntillo])).toEqual([
       ['quarter', true],
       ['16th', false],
     ]);
     expect(figurasDe(0)).toEqual([]);
+  });
+
+  it('lo que no cae en semicorcheas sale en corcheas de tresillo, y el pico, sin figura', () => {
+    // Doce divisiones por negra: la semicorchea son tres y la de tresillo, cuatro.
+    expect(figurasDe(4).map((f) => [f.tipo, f.tresillo])).toEqual([['eighth', true]]);
+    // Dos tercios de pulso: dos corcheas de tresillo, que es lo que se toca.
+    expect(figurasDe(8).map((f) => [f.tipo, f.tresillo])).toEqual([
+      ['eighth', true],
+      ['eighth', true],
+    ]);
+    // De un tercio a la semicorchea de al lado no hay figura: va lo que dura.
+    expect(figurasDe(1)).toEqual([{ divisiones: 1, tipo: null, puntillo: false, tresillo: false }]);
+    expect(figurasDe(5).map((f) => [f.divisiones, f.tipo])).toEqual([
+      [4, 'eighth'],
+      [1, null],
+    ]);
   });
 });
 
@@ -86,13 +108,13 @@ describe('la partitura en MusicXML', () => {
 
   it('cada compás suma lo que mide, y la nota que cruza la barra va ligada', () => {
     const [uno, dos] = compases(partituraEnMusicXml(conPunteo, cabecera())!);
-    expect(suma(uno!)).toBe(16);
-    expect(suma(dos!)).toBe(16);
+    expect(suma(uno!)).toBe(48);
+    expect(suma(dos!)).toBe(48);
     expect(uno).toContain('<tie type="start"/>');
     expect(dos).toContain('<tie type="stop"/>');
     // La E dura dos pulsos y medio: blanca ligada a corchea.
     expect(uno).toMatch(
-      /<step>E<\/step><octave>4<\/octave><\/pitch><duration>8<\/duration><tie type="start"\/>/,
+      /<step>E<\/step><octave>4<\/octave><\/pitch><duration>24<\/duration><tie type="start"\/>/,
     );
   });
 
@@ -189,7 +211,7 @@ describe('la partitura en MusicXML', () => {
     expect(menor).toContain('<key><fifths>1</fifths><mode>minor</mode></key>');
     expect(menor).toContain('<kind text="m">minor</kind>');
     // Sin punteo, el compás es un silencio.
-    expect(menor).toContain('<note><rest/><duration>16</duration><type>whole</type></note>');
+    expect(menor).toContain('<note><rest/><duration>48</duration><type>whole</type></note>');
   });
 
   it('las vueltas se escriben enteras, con el nombre en cada pasada', () => {
@@ -209,7 +231,7 @@ describe('la partitura en MusicXML', () => {
     )!;
     const todos = compases(xml);
     expect(todos).toHaveLength(2);
-    expect(todos.map(suma)).toEqual([16, 16]);
+    expect(todos.map(suma)).toEqual([48, 48]);
   });
 
   it('dos notas que se pisan: la primera se corta, y una que queda en nada no se escribe', () => {
@@ -229,9 +251,9 @@ describe('la partitura en MusicXML', () => {
       cabecera(),
     )!;
     const [uno] = compases(xml);
-    expect(suma(uno!)).toBe(16);
+    expect(suma(uno!)).toBe(48);
     // La C dura un pulso; la D se corta a nada; la E suena.
-    expect(uno).toMatch(/<step>C<\/step><octave>4<\/octave><\/pitch><duration>4<\/duration>/);
+    expect(uno).toMatch(/<step>C<\/step><octave>4<\/octave><\/pitch><duration>12<\/duration>/);
     expect(uno).not.toContain('<step>D</step>');
     expect(uno).toContain('<step>E</step>');
   });
@@ -294,12 +316,89 @@ describe('la partitura en MusicXML', () => {
         cabecera({ tonic: pitchClassFromName('D') }),
       )!,
     );
-    expect(suma(uno!)).toBe(16);
+    expect(suma(uno!)).toBe(48);
     expect(uno).toContain('<root-step>F</root-step><root-alter>1</root-alter>');
     expect(uno!.match(/<harmony>/g)).toHaveLength(2);
     expect(uno).toMatch(
-      /<step>F<\/step><alter>1<\/alter><octave>\d<\/octave><\/pitch><duration>6<\/duration><type>quarter<\/type><dot\/>/,
+      /<step>F<\/step><alter>1<\/alter><octave>\d<\/octave><\/pitch><duration>18<\/duration><type>quarter<\/type><dot\/>/,
     );
+  });
+});
+
+describe('el tresillo de corcheas, en MusicXML (adr/0292)', () => {
+  const T = TRESILLO;
+  const notas = (xml: string) => [...xml.matchAll(/<note>.*?<\/note>/g)].map((m) => m[0]);
+  const escrita = (notes: Part['notes']) =>
+    compases(partituraEnMusicXml({ parts: [parte({ bars: 1, notes })] }, cabecera())!)[0]!;
+  const TRES_EN_DOS =
+    '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
+
+  it('la negra son doce divisiones, que hacen enteras la semicorchea y la de tresillo', () => {
+    const xml = partituraEnMusicXml({ parts: [parte()] }, cabecera())!;
+    expect(xml).toContain('<divisions>12</divisions>');
+  });
+
+  it('las tres del pulso van con su tres en dos, y el corchete abre en la primera y cierra en la última', () => {
+    const compas = escrita([
+      { id: 'a', offset: 0, start: 0, length: T },
+      { id: 'b', offset: 2, start: T, length: T },
+      { id: 'c', offset: 4, start: 2 * T, length: T },
+    ]);
+    expect(suma(compas)).toBe(48);
+    const [a, b, c, resto] = notas(compas);
+    for (const una of [a, b, c]) {
+      expect(una).toContain(`<duration>4</duration><type>eighth</type>${TRES_EN_DOS}`);
+    }
+    expect(a).toContain('<tuplet type="start"/>');
+    expect(a).not.toContain('<tuplet type="stop"/>');
+    expect(b).not.toContain('<tuplet');
+    expect(c).toContain('<tuplet type="stop"/>');
+    // Lo que sigue al pulso vuelve a las figuras de siempre.
+    expect(resto).toBe('<note><rest/><duration>36</duration><type>half</type><dot/></note>');
+  });
+
+  it('una sola en el pulso se completa con silencios de tresillo, dentro del mismo corchete', () => {
+    const compas = escrita([{ id: 'a', offset: 0, start: 1 + T, length: T }]);
+    expect(suma(compas)).toBe(48);
+    const delTresillo = notas(compas).filter((una) => una.includes(TRES_EN_DOS));
+    expect(delTresillo).toHaveLength(3);
+    expect(delTresillo[0]).toBe(
+      `<note><rest/><duration>4</duration><type>eighth</type>${TRES_EN_DOS}` +
+        '<notations><tuplet type="start"/></notations></note>',
+    );
+    expect(delTresillo[1]).toContain('<pitch>');
+    expect(delTresillo[2]).toContain('<rest/>');
+    expect(delTresillo[2]).toContain('<tuplet type="stop"/>');
+  });
+
+  it('dos pulsos seguidos de tresillo llevan cada uno su corchete', () => {
+    const compas = escrita(
+      [0, 1, 2, 3, 4, 5].map((i) => ({ id: `n${i}`, offset: 0, start: i * T, length: T })),
+    );
+    expect(suma(compas)).toBe(48);
+    expect(compas.match(/<tuplet type="start"\/>/g)).toHaveLength(2);
+    expect(compas.match(/<tuplet type="stop"\/>/g)).toHaveLength(2);
+  });
+
+  it('entre una de tresillo y una corchea de las de siempre queda un pico sin figura, y el compás suma', () => {
+    const compas = escrita([
+      { id: 'a', offset: 0, start: 0, length: T },
+      { id: 'b', offset: 2, start: 0.5, length: 0.5 },
+    ]);
+    expect(suma(compas)).toBe(48);
+    // De un tercio (4) a la mitad (6): dos divisiones que ninguna figura mide.
+    expect(compas).toContain('<note><rest/><duration>2</duration></note>');
+    // Y la de tresillo, sola en su pulso, abre y cierra su corchete.
+    expect(compas).toContain('<tuplet type="start"/><tuplet type="stop"/>');
+  });
+
+  it('la de tresillo se corta donde entra la siguiente, aunque esa no lo sea', () => {
+    const compas = escrita([
+      { id: 'a', offset: 0, start: 0, length: T },
+      { id: 'b', offset: 2, start: 0.25, length: 0.25 },
+    ]);
+    expect(suma(compas)).toBe(48);
+    expect(notas(compas)[0]).toContain('<duration>3</duration><type>16th</type>');
   });
 });
 

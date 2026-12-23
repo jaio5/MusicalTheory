@@ -22,8 +22,8 @@
  *   siempre.
  * - **La rejilla es la semicorchea**: lo que no cae en ella se lleva a la más
  *   cercana. El punteo de la aplicación ya va por semicorcheas (`GRID` de
- *   `melody.ts`), así que solo se mueve la corchea de tresillo (adr/0291), que sale como
- *   semicorcheas.
+ *   `melody.ts`), así que no se mueve nada. **La corchea de tresillo va
+ *   en sus tercios** (adr/0292), con su `time-modification` y su corchete.
  * - **El punteo es una sola voz.** Si dos notas se pisan, la primera se corta
  *   donde empieza la segunda, que es lo que hace una guitarra con una cuerda.
  * - **El traste se cuenta desde el capo**, como en la tab de la aplicación, y el
@@ -39,6 +39,7 @@ import {
   blockChord,
   capoDe,
   enSuTono,
+  esDeTresillo,
   keySignature,
   midiOf,
   nombreConPapel,
@@ -49,14 +50,22 @@ import {
   type Arrangement,
   type EspecieDeBloque,
   type KeyMode,
+  type LeadNote,
   type PitchClass,
 } from '@core/music';
 
 import { notasDelPunteo, tabDelPunteo } from './tablatura-del-punteo';
 import { TUNINGS, type Tuning } from './tunings';
 
-/** Divisiones por negra: la semicorchea es la nota más corta que se escribe. */
-const DIVISIONES = 4;
+/**
+ * Divisiones por negra: doce, que es lo que hace enteras a la vez la semicorchea
+ * (tres) y la corchea de tresillo (cuatro, adr/0292).
+ */
+const DIVISIONES = 12;
+
+/** Lo que mide una semicorchea y lo que mide una corchea de tresillo, en divisiones. */
+const SEMICORCHEA = DIVISIONES / 4;
+const DE_TRESILLO = DIVISIONES / 3;
 
 export interface CabeceraDeLaPartitura {
   readonly titulo: string;
@@ -66,36 +75,75 @@ export interface CabeceraDeLaPartitura {
   readonly beatsPerBar: number;
 }
 
-/** Las figuras, de la más larga a la más corta, en divisiones. */
-const FIGURAS: readonly {
+/** Una figura que se escribe: lo que mide, su nombre en MusicXML y lo que la matiza. */
+export interface FiguraEscrita {
   readonly divisiones: number;
-  readonly tipo: string;
+  /** Nulo si lo que queda no tiene figura: va solo con su duración, que MusicXML admite. */
+  readonly tipo: string | null;
   readonly puntillo: boolean;
-}[] = [
-  { divisiones: 16, tipo: 'whole', puntillo: false },
-  { divisiones: 12, tipo: 'half', puntillo: true },
-  { divisiones: 8, tipo: 'half', puntillo: false },
-  { divisiones: 6, tipo: 'quarter', puntillo: true },
-  { divisiones: 4, tipo: 'quarter', puntillo: false },
-  { divisiones: 3, tipo: 'eighth', puntillo: true },
-  { divisiones: 2, tipo: 'eighth', puntillo: false },
-  { divisiones: 1, tipo: '16th', puntillo: false },
-];
+  /** Si es de tresillo: tres en el sitio de dos. */
+  readonly tresillo: boolean;
+}
 
-/** Una duración partida en figuras que se escriben, de mayor a menor. */
-export function figurasDe(divisiones: number): (typeof FIGURAS)[number][] {
-  const piezas: (typeof FIGURAS)[number][] = [];
+/** Las figuras de la rejilla de semicorcheas, de la más larga a la más corta. */
+const FIGURAS: readonly FiguraEscrita[] = (
+  [
+    [16, 'whole', false],
+    [12, 'half', true],
+    [8, 'half', false],
+    [6, 'quarter', true],
+    [4, 'quarter', false],
+    [3, 'eighth', true],
+    [2, 'eighth', false],
+    [1, '16th', false],
+  ] as const
+).map(([semicorcheas, tipo, puntillo]) => ({
+  divisiones: semicorcheas * SEMICORCHEA,
+  tipo,
+  puntillo,
+  tresillo: false,
+}));
+
+const CORCHEA_DE_TRESILLO: FiguraEscrita = {
+  divisiones: DE_TRESILLO,
+  tipo: 'eighth',
+  puntillo: false,
+  tresillo: true,
+};
+
+/**
+ * Una duración partida en figuras que se escriben, de mayor a menor.
+ *
+ * Lo que cae en semicorcheas —todo, mientras no haya un tresillo cerca— sale con
+ * las figuras de siempre. Lo que no, es que acaba o empieza en un tercio de
+ * pulso: se le quita una corchea de tresillo hasta que vuelva a caer, y el pico
+ * que quede —el hueco entre una semicorchea y un tercio— va sin figura, solo con
+ * lo que dura, para que el compás siga sumando.
+ */
+export function figurasDe(divisiones: number): FiguraEscrita[] {
+  const piezas: FiguraEscrita[] = [];
   let queda = divisiones;
   while (queda > 0) {
-    const figura = FIGURAS.find((una) => una.divisiones <= queda)!;
+    const figura =
+      queda % SEMICORCHEA === 0
+        ? FIGURAS.find((una) => una.divisiones <= queda)!
+        : queda >= DE_TRESILLO
+          ? CORCHEA_DE_TRESILLO
+          : { divisiones: queda, tipo: null, puntillo: false, tresillo: false };
     piezas.push(figura);
     queda -= figura.divisiones;
   }
   return piezas;
 }
 
+/** Un instante en divisiones, en la rejilla de semicorcheas. */
 function enRejilla(pulsos: number): number {
-  return Math.round(pulsos * DIVISIONES);
+  return Math.round(pulsos * 4) * SEMICORCHEA;
+}
+
+/** Un instante en divisiones, en los tercios del pulso: donde vive una corchea de tresillo. */
+function enTercios(pulsos: number): number {
+  return Math.round(pulsos * 3) * DE_TRESILLO;
 }
 
 function escapar(texto: string): string {
@@ -257,12 +305,16 @@ function pasadasDe(arrangement: Arrangement, cabecera: CabeceraDeLaPartitura): P
     const notas = ordenadas
       .map((nota, indice) => {
         const siguiente = ordenadas[indice + 1];
-        const fin = enRejilla(nota.start + nota.length);
+        // Cada nota en su rejilla: la de tresillo, en los tercios (adr/0292).
+        const enLaSuya = (una: LeadNote, pulsos: number) =>
+          esDeTresillo(una.length) ? enTercios(pulsos) : enRejilla(pulsos);
+        const fin = enLaSuya(nota, nota.start + nota.length);
         const enLaTab = sitio.get(nota.id);
         return {
           midi: midiOf(nota, tonic),
-          desde: enRejilla(nota.start),
-          hasta: siguiente === undefined ? fin : Math.min(fin, enRejilla(siguiente.start)),
+          desde: enLaSuya(nota, nota.start),
+          hasta:
+            siguiente === undefined ? fin : Math.min(fin, enLaSuya(siguiente, siguiente.start)),
           cuerda: enLaTab?.cuerda ?? null,
           traste: enLaTab?.traste ?? null,
         };
@@ -295,36 +347,87 @@ function compasDe(pasada: Pasada, inicio: number, fin: number, accidental: Accid
       cortes.add(desde);
     }
   }
+  // Un tresillo no sale de su pulso: donde algo cae en un tercio, el pulso que
+  // lo lleva se corta por sus dos lados, y así el silencio que lo completa es de
+  // tresillo y queda dentro, en vez de pegarse al principio del hueco.
+  for (const t of [...cortes]) {
+    if (t % SEMICORCHEA !== 0) {
+      const pulso = Math.floor(t / DIVISIONES) * DIVISIONES;
+      cortes.add(pulso);
+      cortes.add(Math.min(fin, pulso + DIVISIONES));
+    }
+  }
   const tiempos = [...cortes].sort((a, b) => a - b);
-  let xml = '';
+  // Primero las piezas y luego el texto: el corchete de un tresillo se abre en
+  // su primera figura y se cierra en la última, y eso no se sabe hasta tenerlas.
+  const piezas: Pieza[] = [];
   for (let i = 0; i < tiempos.length - 1; i++) {
     const t = tiempos[i]!;
     const hasta = tiempos[i + 1]!;
     const acorde = pasada.cifrados.find((uno) => uno.desde === t);
-    if (acorde !== undefined) {
-      xml += acorde.xml;
-    }
     const nota = pasada.notas.find((una) => una.desde <= t && t < una.hasta);
-    let pieza = t;
+    let desde = t;
     for (const figura of figurasDe(hasta - t)) {
-      const final = pieza + figura.divisiones;
-      xml += nota === undefined ? silencio(figura) : sonido(nota, figura, pieza, final, accidental);
-      pieza = final;
+      piezas.push({
+        desde,
+        figura,
+        nota,
+        cifrado: desde === t ? acorde?.xml : undefined,
+      });
+      desde += figura.divisiones;
     }
   }
-  return xml;
+  return piezas
+    .map((pieza, indice) => {
+      const pulso = Math.floor(pieza.desde / DIVISIONES);
+      const delMismo = (otra: Pieza | undefined) =>
+        otra !== undefined && otra.figura.tresillo && Math.floor(otra.desde / DIVISIONES) === pulso;
+      const corchete = !pieza.figura.tresillo
+        ? ''
+        : (delMismo(piezas[indice - 1]) ? '' : '<tuplet type="start"/>') +
+          (delMismo(piezas[indice + 1]) ? '' : '<tuplet type="stop"/>');
+      const final = pieza.desde + pieza.figura.divisiones;
+      return (
+        (pieza.cifrado ?? '') +
+        (pieza.nota === undefined
+          ? silencio(pieza.figura, corchete)
+          : sonido(pieza.nota, pieza.figura, pieza.desde, final, accidental, corchete))
+      );
+    })
+    .join('');
 }
 
-function silencio(figura: (typeof FIGURAS)[number]): string {
-  return `<note><rest/><duration>${figura.divisiones}</duration><type>${figura.tipo}</type>${figura.puntillo ? '<dot/>' : ''}</note>`;
+/** Una figura puesta en su sitio del compás, con la nota que suena, si suena alguna. */
+interface Pieza {
+  readonly desde: number;
+  readonly figura: FiguraEscrita;
+  readonly nota: NotaColocada | undefined;
+  readonly cifrado: string | undefined;
+}
+
+/** La figura, como la escribe MusicXML detrás de la duración y las ligaduras. */
+function figuraEnXml(figura: FiguraEscrita): string {
+  return (
+    (figura.tipo === null ? '' : `<type>${figura.tipo}</type>`) +
+    (figura.puntillo ? '<dot/>' : '') +
+    (figura.tresillo
+      ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>'
+      : '')
+  );
+}
+
+function silencio(figura: FiguraEscrita, corchete: string): string {
+  const notaciones = corchete === '' ? '' : `<notations>${corchete}</notations>`;
+  return `<note><rest/><duration>${figura.divisiones}</duration>${figuraEnXml(figura)}${notaciones}</note>`;
 }
 
 function sonido(
   nota: NotaColocada,
-  figura: (typeof FIGURAS)[number],
+  figura: FiguraEscrita,
   desde: number,
   hasta: number,
   accidental: Accidental,
+  corchete: string,
 ): string {
   const viene = desde > nota.desde;
   const sigue = hasta < nota.hasta;
@@ -334,10 +437,11 @@ function sonido(
     nota.cuerda === null
       ? ''
       : `<technical><string>${nota.cuerda}</string><fret>${nota.traste}</fret></technical>`;
-  const notaciones = dibujo + tab === '' ? '' : `<notations>${dibujo}${tab}</notations>`;
+  const dentro = dibujo + corchete + tab;
+  const notaciones = dentro === '' ? '' : `<notations>${dentro}</notations>`;
   return (
     `<note>${altura(nota.midi, accidental)}<duration>${figura.divisiones}</duration>${ligaduras}` +
-    `<type>${figura.tipo}</type>${figura.puntillo ? '<dot/>' : ''}${notaciones}</note>`
+    `${figuraEnXml(figura)}${notaciones}</note>`
   );
 }
 
