@@ -43,8 +43,7 @@ apartado.
 - **Que la hoja sacada de un sonido sepa dónde cae el compás.**
 - **Lo que el dominio de Ideas no sabe construir**, los arranques a tres por
   cuatro y la novena sobre la sexta o la séptima.
-- **Que las lecciones y las salidas ya recibidas lean el papel** de una parte, y
-  que las prácticas hechas vuelvan en la cola del repaso.
+- **Que las lecciones y las salidas ya recibidas lean el papel** de una parte.
 - **Cabos de interfaz**: el muñeco del profesor a 390, la pista de que la columna
   de tonalidad se desplaza y regenerar la escena y la mascota con la paleta.
 
@@ -480,8 +479,9 @@ Lo que queda, en el orden en que se hace:
   2.ª y la de fa en 3.ª se leen en 2.º del Profesional pero sin armadura
   ([adr/0226](./adr/0226-se-leen-las-siete-claves-y-las-tres-nuevas-sin-armadura.md)). De las
   prácticas hechas vuelve una en la práctica del día, en el sitio de un paso de
-  oído; no vuelven en la cola del repaso, y no se han probado con voces ni con dedos
-  ajenos.
+  oído, y la que se falla vuelve en la cola del repaso con otro ejercicio de su
+  unidad ([adr/0282](./adr/0282-lo-practico-vuelve-en-la-cola-del-repaso.md)); no
+  se han probado con voces ni con dedos ajenos.
 - **La escala menor mixta no está**, y Elda la pone en 3.º del Elemental con la
   natural, la armónica, la melódica y la dórica
   ([adr/0176](./adr/0176-el-compas-compuesto-pasa-a-segundo-y-la-dorica-entra-con-las-menores.md)).

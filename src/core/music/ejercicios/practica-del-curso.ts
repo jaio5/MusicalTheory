@@ -1120,8 +1120,10 @@ function lecturas(nivel: NivelPractico, momento: Momento, sal: string): Ejercici
 
 /**
  * Los ejercicios de una lección de una unidad práctica, en el nivel de su curso.
- * Ninguno tiene origen: no son preguntas guardadas, así que fallar uno lo repite
- * en la lección y no va a la cola del repaso (adr/0161).
+ * **Todos tienen el mismo origen: la unidad, en su única posición**
+ * (`POSICION_DE_LA_PRACTICA`, adr/0282). Lo que se falla no es una pregunta —un
+ * ritmo concreto— sino la destreza a ese nivel, así que fallar cualquiera apunta
+ * la unidad en la cola del repaso, y de allí vuelve con otro ejercicio suyo.
  */
 export function pasosDeLaPractica(
   unit: PracticaUnit,
@@ -1221,7 +1223,13 @@ export function pasosDeLaPractica(
   return ejercicios.map((ejercicio, indice) => ({
     clase: 'ejercicio',
     id: `${ejercicio.tipo}:${unit.id}-${momento}-${indice}`,
-    origen: null,
+    origen: { unitId: unit.id, index: POSICION_DE_LA_PRACTICA },
     ejercicio,
   }));
 }
+
+/**
+ * La única posición que una unidad práctica tiene en la cola del repaso
+ * (adr/0282): «esta destreza, a este nivel», y no un ejercicio concreto.
+ */
+export const POSICION_DE_LA_PRACTICA = 0;
