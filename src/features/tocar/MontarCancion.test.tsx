@@ -419,6 +419,52 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
     );
   });
 
+  it('a tres ofrece también el tempo en tresillo, y a cuatro no', async () => {
+    await oir(ensayo);
+    expect(screen.queryByRole('button', { name: 'Dos tercios' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Una vez y media' })).not.toBeInTheDocument();
+
+    escribirLaHoja.mockResolvedValue({ ...SACADA, pulsosPorCompas: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'Escribirla a tres' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Dos tercios' }));
+    await waitFor(() =>
+      expect(escribirLaHoja).toHaveBeenLastCalledWith(
+        SACADA.oido,
+        'ensayo',
+        64,
+        undefined,
+        'leida',
+        3,
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Una vez y media' }));
+    await waitFor(() =>
+      expect(escribirLaHoja).toHaveBeenLastCalledWith(
+        SACADA.oido,
+        'ensayo',
+        144,
+        undefined,
+        'leida',
+        3,
+      ),
+    );
+  });
+
+  it('el tresillo no se ofrece si se sale de lo que se escribe', async () => {
+    sacarLaHoja.mockResolvedValue({ ...SACADA, bpm: 60, pulsosPorCompas: 3 });
+    await oir(ensayo);
+    expect(screen.getByRole('button', { name: 'Dos tercios' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Una vez y media' })).toBeEnabled();
+
+    escribirLaHoja.mockResolvedValue({ ...SACADA, bpm: 180, pulsosPorCompas: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'El doble' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Una vez y media' })).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: 'Dos tercios' })).toBeEnabled();
+  });
+
   it('un compás corto de un pulso se dice en singular', async () => {
     sacarLaHoja.mockResolvedValue({ ...SACADA, anacrusa: 1 });
     await oir(ensayo);
