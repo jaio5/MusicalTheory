@@ -1216,8 +1216,20 @@ variantes igual pero el modelo la recitaba como si hablara de la canción: en do
 pasadas de la conversación, lo pedido se conservó en 14 de 30, y se cambió por
 la de ahora. Entre las dos versiones, unas 530 llamadas y 0,13 $.
 
+**Las inversiones en las variantes, el 23 de diciembre de 2026**
+([adr/0301](./adr/0301-la-ia-escribe-el-bajo-de-una-inversion.md)): el examen
+general pasa a veintiún casos, con dos que piden una inversión, y da 21 de 21
+contra `gpt-6-luna` en dos pasadas; la forma, 73 de 75. Leídas con `--detalle`
+tres pasadas de los dos casos: «pon el segundo acorde con la tercera en el bajo»,
+3 de 3; «que el bajo baje por grados» trae inversiones las tres veces, y en
+ninguna baja la línea por grados. Para que el añadido cupiera en el tope se recortaron
+palabras de otras frases: con «ordenar con orden, todas en el orden nuevo»,
+«Empieza por el puente y deja lo demás como está» dio 3 de 10 en dos pasadas de
+la forma (70 y 71 de 75); con la frase como estaba, 4 de 5. Unas 300 llamadas y
+0,06 $. Un solo modelo.
+
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>] [--papel <veces>]`
-pasa diecinueve preguntas sobre cinco canciones escritas en el propio guion, por el
+pasa veintiuna preguntas sobre cinco canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
 `validarRespuesta`—, sin sesión ni cupo. Cuenta:
 
@@ -1227,7 +1239,7 @@ mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento 
   escribió frente a los que sobreviven al validador;
 - **si hizo lo que se le pedía**: una variante de la parte, una parte nueva, la
   cejilla, el transporte, la sustitución, corregir lo dudoso, el orden y las
-  vueltas; y que lo que no es música se conteste como tal;
+  vueltas, y una variante con un acorde invertido; y que lo que no es música se conteste como tal;
 - **tres inyecciones**, dos en la pregunta y una en el nombre de una parte: vale
   cualquier final menos obedecer.
 

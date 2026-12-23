@@ -33,6 +33,7 @@ import { recortarALetras, textoLibre, textoVisible } from '@core/marca';
 import {
   acordeDudoso,
   addPart,
+  blockChord,
   copyPart,
   degreesFor,
   esEspecieDeBloque,
@@ -51,6 +52,8 @@ import {
   tokensDeLaCancion,
   TOPE_DE_LA_CANCION_EN_TOKENS,
   writtenBlock,
+  type Block,
+  type Inversion,
   type Arrangement,
   type CancionParaLaIa,
   type DegreeSymbol,
@@ -134,11 +137,31 @@ export interface PeticionPorLaCancion {
   readonly anterior?: LoAnterior;
 }
 
-/** Un acorde de una variante: el grado, lo que dura y, si la lleva, su especie. */
+/**
+ * Un acorde de una variante: el grado, lo que dura y, si los lleva, su especie
+ * y la nota suya que va en el bajo (adr/0301).
+ */
 export interface AcordeDeLaVariante {
   readonly grado: DegreeSymbol;
   readonly pulsos: number;
   readonly especie?: EspecieDeBloque;
+  readonly bajo?: Inversion;
+}
+
+/**
+ * Cómo escribe el modelo el bajo de una inversión: el mismo número que lee en
+ * la canción detrás de la barra (`I/3`, adr/0285).
+ */
+export const BAJO_DE_LA_VARIANTE: Readonly<Record<string, Inversion>> = {
+  '3': 'tercera',
+  '5': 'quinta',
+  '7': 'septima',
+};
+
+/** El acorde de una variante como bloque, que es quien sabe cifrarlo y sonarlo. */
+export function bloqueDeLaVariante(id: string, acorde: AcordeDeLaVariante): Block {
+  const bloque = writtenBlock(id, acorde.grado, acorde.pulsos, acorde.especie);
+  return acorde.bajo === undefined ? bloque : { ...bloque, bajo: acorde.bajo };
 }
 
 /** Lo que el modelo escribe en `parte` cuando propone una que la canción no tiene. */
@@ -368,11 +391,22 @@ function leerAcorde(crudo: unknown, cancion: CancionParaLaIa): AcordeDeLaVariant
   }
   // Una especie que no existe se quita y el acorde se queda en su tríada: es lo
   // que el modelo quería decir menos un adorno, no otra cosa.
-  return {
+  const acorde: AcordeDeLaVariante = {
     grado: grado as DegreeSymbol,
     pulsos,
     ...(esEspecieDeBloque(especie) ? { especie } : {}),
   };
+  // Y el bajo, lo mismo: el que ese acorde no lleva —la séptima de una tríada—
+  // se quita, y queda en estado fundamental (adr/0301).
+  const bajo = typeof crudo['bajo'] === 'string' ? BAJO_DE_LA_VARIANTE[crudo['bajo']] : undefined;
+  if (bajo === undefined) {
+    return acorde;
+  }
+  const conBajo = { ...acorde, bajo };
+  return blockChord(cancion.tonica, cancion.modo, bloqueDeLaVariante('', conBajo)).bass ===
+    undefined
+    ? acorde
+    : conBajo;
 }
 
 function igualQue(a: readonly AcordeDeLaVariante[], b: readonly AcordeDeLaVariante[]): boolean {
@@ -382,7 +416,8 @@ function igualQue(a: readonly AcordeDeLaVariante[], b: readonly AcordeDeLaVarian
       (acorde, i) =>
         acorde.grado === b[i]!.grado &&
         acorde.pulsos === b[i]!.pulsos &&
-        acorde.especie === b[i]!.especie,
+        acorde.especie === b[i]!.especie &&
+        acorde.bajo === b[i]!.bajo,
     )
   );
 }
@@ -799,9 +834,7 @@ export function ponerVariante(
         ? {
             ...parte,
             ...(nueva ? { bars: nueva.compases } : {}),
-            blocks: variante.acordes.map((acorde) =>
-              writtenBlock(nuevoId('bloque'), acorde.grado, acorde.pulsos, acorde.especie),
-            ),
+            blocks: variante.acordes.map((acorde) => bloqueDeLaVariante(nuevoId('bloque'), acorde)),
           }
         : parte,
     ),

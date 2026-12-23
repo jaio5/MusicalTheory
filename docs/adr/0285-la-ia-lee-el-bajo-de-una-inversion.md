@@ -38,8 +38,9 @@ Sigue siendo un símbolo: no cambia lo que sale del dispositivo.
 
 - La leyenda crece en una frase. La canción del ejemplo sigue cabiendo entera
   dentro del tope (lo mide `cancion-para-la-ia.test.ts`).
-- **Lo que la IA devuelve sigue sin bajo**: una variante o una corrección
-  escriben grado y especie, así que el bloque que cambian queda en estado
-  fundamental, igual que al cambiarle el grado a mano.
+- Lo que la IA devolvía seguía sin bajo. Desde
+  [adr/0301](./0301-la-ia-escribe-el-bajo-de-una-inversion.md) una variante sí lo
+  escribe; una corrección sigue escribiendo grado y especie, y el bloque que
+  cambia queda en estado fundamental.
 - No se ha preguntado al modelo con una canción con inversiones: lo comprobado
   es lo que viaja, no lo que contesta.

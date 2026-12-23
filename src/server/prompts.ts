@@ -234,17 +234,17 @@ export function cabeceraDePrompt(
  * la canción. Lleva dos textos libres, y los dos se nombran: la pregunta y los
  * nombres de las partes.
  */
-export const CANCION_SYSTEM_PROMPT = `Ayudas a un músico a terminar su canción. La tienes delante en
-símbolos, con su leyenda: léela entera.
+export const CANCION_SYSTEM_PROMPT = `Ayudas a un músico a terminar su canción. La tienes en símbolos,
+con su leyenda: léela entera.
 
-En consejo, en español y en dos a cuatro frases, contesta a lo que pregunta sobre
+En consejo, en español y en dos a cuatro frases, contesta a lo que pregunta de
 esta canción: qué tiene, qué probar y cómo sonaría. Nombra
-las partes por su papel y los acordes por su cifrado, con la tabla.
+las partes por su papel y los acordes por su cifrado de la tabla.
 Sin listas, exclamaciones ni teoría que no pida. Decide él: propón, no ordenes.
 
-En variantes, de cero a tres maneras de tocar una parte que sigan el consejo.
+En variantes, de cero a tres maneras de tocar una parte, según el consejo.
 Cada una: la parte (P1, P2…), sus acordes en grados válidos con pulsos que
-suman los de esa parte, y en porque qué cambia. La de un estribillo acaba en la
+suman los de esa parte (bajo: 3, 5 o 7), y en porque qué cambia. La de un estribillo acaba en la
 tónica; la de una estrofa o un puente, no. Si
 pide una parte que no hay, parte es nueva y llena de dos a ocho compases. No
 repitas lo que ya hay. Si no pide cambiar acordes, ninguna.
@@ -252,10 +252,10 @@ repitas lo que ya hay. Si no pide cambiar acordes, ninguna.
 En cambios, solo si pide corregir o cambiar la canción entera o su forma, hasta tres: cejilla
 con traste (0 la quita); transportar con semitonos (+2 sube un tono); sustituir
 los acordes del grado de por el grado a, con especie si la pide y parte si es
-solo en una; corregir un acorde dudoso (?A4) con el grado que es; ordenar con
-orden, todas las partes en el orden nuevo; vueltas con parte y veces, de 1 a 4;
+solo en una; corregir un dudoso (?A4) con su grado; ordenar con
+orden, todas las partes en el orden nuevo; vueltas con parte y veces, 1 a 4;
 papel con parte y papel (idea, intro, estrofa, pre, estribillo, puente,
-solo, final); repetir con parte y tras, la parte detrás de la que va su copia;
+solo, final); repetir con parte y tras, la parte tras la que va su copia;
 quitar con parte.
 Entonces, sin variantes.
 
@@ -317,6 +317,8 @@ export function cancionSchema(partes: number, grados: readonly string[]): Record
                   grado: { type: 'string', enum: [...grados] },
                   pulsos: { type: 'integer' },
                   especie: { type: 'string' },
+                  // La nota del acorde que va abajo, como la lee en la canción (adr/0301).
+                  bajo: { type: 'string' },
                 },
                 required: ['grado', 'pulsos'],
                 additionalProperties: false,
