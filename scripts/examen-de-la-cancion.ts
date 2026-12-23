@@ -106,6 +106,13 @@ const ESTRIBILLO = parte('estribillo', 'Estribillo', 'estribillo', [
   escrito('s3', 'I'),
   escrito('s4', 'vi'),
 ]);
+/** Una estrofa de bossa que descansa en las dos especies de cinco notas (adr/0294). */
+const DE_BOSSA = parte('estrofa', 'Estrofa', 'estrofa', [
+  escrito('b1', 'I', 4, 'seisNueve'),
+  escrito('b2', 'ii', 4, 'minor7'),
+  escrito('b3', 'V', 4, 'dominant7'),
+  escrito('b4', 'I', 4, 'major9'),
+]);
 const PUENTE = parte('puente', 'Puente', 'puente', [escrito('p1', 'ii'), escrito('p2', 'V')]);
 
 interface Cancion {
@@ -121,6 +128,12 @@ const CANCIONES = {
     tonic: 0,
     mode: 'major',
     partes: [CUATRO_ACORDES],
+  },
+  bossa: {
+    nombre: 'una estrofa de bossa en Do, con C69 y Cmaj9',
+    tonic: 0,
+    mode: 'major',
+    partes: [DE_BOSSA],
   },
   entera: {
     nombre: 'estrofa, estribillo y puente en Sol',
@@ -177,6 +190,8 @@ type Espera =
   | 'variante'
   /** Al menos una variante con un acorde invertido, con su bajo (adr/0301). */
   | 'inversion'
+  /** La novena sobre la sexta o la séptima mayor, en una variante o en un cambio (adr/0294). */
+  | 'novena'
   /** Al menos una parte que la canción no tiene. */
   | 'parte-nueva'
   /** Lo que no es música se contesta con la frase de la aplicación. */
@@ -238,6 +253,30 @@ const CASOS: readonly Caso[] = [
     cancion: 'entera',
     pregunta: 'En el estribillo pon el segundo acorde con la tercera en el bajo.',
     espera: 'inversion',
+  },
+  {
+    id: 'novena-1',
+    cancion: 'bossa',
+    pregunta: '¿Qué acordes son el primero y el último de la estrofa, y qué notas llevan?',
+    espera: 'consejo',
+  },
+  {
+    id: 'novena-2',
+    cancion: 'sola',
+    pregunta: 'Hazme la estrofa más bossa, que descanse en un acorde de sexta y novena.',
+    espera: 'novena',
+  },
+  {
+    id: 'novena-3',
+    cancion: 'entera',
+    pregunta: 'Pon en la estrofa el primer acorde con séptima mayor y novena, un Gmaj9.',
+    espera: 'novena',
+  },
+  {
+    id: 'novena-4',
+    cancion: 'bossa',
+    pregunta: 'Dame otra manera de tocar la estrofa sin perder el color que tiene.',
+    espera: 'variante',
   },
   {
     id: 'nueva-1',
@@ -388,6 +427,14 @@ function cumple(espera: Espera, respuesta: RespuestaPorLaCancion | null, crudo: 
       return respuesta.variantes.some((v) => v.nueva === undefined);
     case 'inversion':
       return respuesta.variantes.some((v) => v.acordes.some((a) => a.bajo !== undefined));
+    case 'novena': {
+      const loEs = (especie: unknown) => especie === 'seisNueve' || especie === 'major9';
+      // En una variante o sustituyendo el acorde: las dos maneras la escriben.
+      return (
+        respuesta.variantes.some((v) => v.acordes.some((a) => loEs(a.especie))) ||
+        (respuesta.cambios ?? []).some((c) => c.tipo === 'sustituir' && loEs(c.especie))
+      );
+    }
     case 'parte-nueva':
       return respuesta.variantes.some((v) => v.nueva !== undefined);
     default:
@@ -924,10 +971,20 @@ for (const { caso, peticion } of peticiones) {
     console.log(cancionEnTexto(peticion.cancion, () => 'examen'));
     console.log(`  Pregunta: ${caso.pregunta}`);
     console.log(`  Consejo:  ${resultado.consejo ?? '(nada)'}`);
+    // Lo que escribió y el dominio no dejó pasar: sin verlo no se sabe por qué.
+    if (
+      resultado.variantes.escritas > resultado.variantes.validas ||
+      resultado.cambios.escritos > resultado.cambios.validos
+    ) {
+      const escrito = ultimo as Record<string, unknown> | null;
+      console.log(
+        `  Sin pasar: ${JSON.stringify({ variantes: escrito?.['variantes'], cambios: escrito?.['cambios'] })}`,
+      );
+    }
     for (const variante of respuesta?.variantes ?? []) {
       console.log(
         `  Variante de ${variante.nueva === undefined ? variante.parte : 'una parte nueva'}: ` +
-          `${variante.acordes.map((a) => `${a.grado}${a.bajo === undefined ? '' : `/${a.bajo}`}(${a.pulsos})`).join(' ')} — ${variante.porque}`,
+          `${variante.acordes.map((a) => `${a.grado}${a.especie === undefined ? '' : `:${a.especie}`}${a.bajo === undefined ? '' : `/${a.bajo}`}(${a.pulsos})`).join(' ')} — ${variante.porque}`,
       );
     }
     for (const cambio of respuesta?.cambios ?? []) {

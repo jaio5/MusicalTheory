@@ -326,6 +326,22 @@ describe('lo que contesta el modelo', () => {
     expect(leida.variantes[1]!.acordes[0]).toEqual({ grado: 'I', pulsos: 4 });
   });
 
+  it('la especie escrita como en un cifrado se lee: maj9, 6/9, 7 (adr/0305)', () => {
+    const con = (especie: string) => ({
+      ...VARIANTE,
+      acordes: [{ ...ACORDES[0], especie }, ...ACORDES.slice(1)],
+    });
+    const leida = validarRespuesta(
+      { ...BIEN, variantes: [con('maj9'), con('6/9'), con('7')] },
+      PETICION,
+    )!;
+    expect(leida.variantes.map((variante) => variante.acordes[0]!.especie)).toEqual([
+      'major9',
+      'seisNueve',
+      'dominant7',
+    ]);
+  });
+
   it('el bajo de una inversión se queda si el acorde lo lleva, y si no se quita (adr/0301)', () => {
     const con = (bajo: unknown) => ({
       ...VARIANTE,
@@ -564,6 +580,10 @@ describe('los cambios a toda la canción', () => {
     ]);
     expect(con([{ tipo: 'transportar', semitonos: -3 }]).cambios).toEqual([
       { tipo: 'transportar', semitonos: -3 },
+    ]);
+    // La especie también vale como en un cifrado (adr/0305).
+    expect(con([{ tipo: 'sustituir', de: 'V', a: 'V', especie: '7' }]).cambios).toEqual([
+      { tipo: 'sustituir', de: 'V', a: 'V', especie: 'dominant7' },
     ]);
     // Sin parte es en toda la canción, y una especie inventada se quita.
     expect(con([{ tipo: 'sustituir', de: 'V', a: 'iii', especie: 'gorda' }]).cambios).toEqual([
