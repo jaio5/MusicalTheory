@@ -32,6 +32,7 @@ import { Button } from '@ui/Button';
 import { TextField } from '@ui/TextField';
 import { PlanLock } from '@ui/PlanLock';
 
+import { useAntesDeBorrarLasCapas } from './antes-de-borrar-las-capas';
 import { EnEsteNavegador } from './EnEsteNavegador';
 
 export interface SongsPanelProps {
@@ -390,6 +391,8 @@ export function SongsPanel({ request = defaultRequest }: SongsPanelProps = {}) {
    * mentía, porque el camino se llenaba con la tríada de cada grado y una
    * canción de quintas volvía como una de tríadas. Lo que se abre es la canción.
    */
+  const capas = useAntesDeBorrarLasCapas();
+
   function open(song: Song) {
     const { actions } = useSessionStore.getState();
     actions.pinKey({ tonic: song.tonic, mode: song.mode });
@@ -490,6 +493,8 @@ export function SongsPanel({ request = defaultRequest }: SongsPanelProps = {}) {
           </p>
         )}
 
+        {capas.pregunta}
+
         {songs.length === 0 ? (
           <p className="text-text-muted mt-6">Todavía no has guardado ninguna.</p>
         ) : (
@@ -509,7 +514,7 @@ export function SongsPanel({ request = defaultRequest }: SongsPanelProps = {}) {
                     }
                   });
                 }}
-                onAbrir={() => open(song)}
+                onAbrir={() => capas.pedir(() => open(song))}
                 onAnadirParte={() => void anadirParte(song)}
                 onBorrar={() => void remove(song)}
                 // La tab, solo si tiene punteo: sin él no hay nada que escribir

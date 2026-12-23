@@ -95,6 +95,19 @@ describe('sin capas', () => {
   });
 });
 
+describe('dónde viven', () => {
+  it('dice que se guardan en este navegador, y si no puede, que se perderán', () => {
+    pintar();
+    expect(screen.getByText(/Se guardan en este navegador/)).toBeTruthy();
+    expect(screen.queryByText(/no deja guardar las capas/)).toBeNull();
+
+    act(() => useCapas.getState().acciones.avisarDeQueNoSeGuardan(true));
+
+    expect(screen.getByText(/no deja guardar las capas/)).toBeTruthy();
+    act(() => useCapas.getState().acciones.avisarDeQueNoSeGuardan(false));
+  });
+});
+
 describe('con capas grabadas', () => {
   it('el boton dice cuantas, y cada una su nombre y lo que dura', () => {
     useCapas.getState().acciones.anadir(grabada());

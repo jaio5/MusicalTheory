@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   EMPTY_ARRANGEMENT,
@@ -14,6 +14,7 @@ import {
   type Arrangement,
 } from '@core/music';
 import { useArrangementStore } from '@state/arrangement-store';
+import { useCapas } from '@state/capas';
 import { useSessionStore } from '@state/session-store';
 
 const descargarBytes = vi.fn();
@@ -188,6 +189,57 @@ describe('abrir una copia', () => {
     // El paso de deshacer es la canción de antes, con los ajustes que devuelve.
     expect(useArrangementStore.getState().past[0]).toMatchObject(antes);
     expect(screen.getByText(/Abierta en G mayor/)).toBeInTheDocument();
+  });
+
+  describe('con capas grabadas sobre la canción de ahora (adr/0279)', () => {
+    const grabar = () =>
+      useCapas.getState().acciones.anadir({
+        samples: new Float32Array([0.5]),
+        sampleRate: 48_000,
+        segundos: 1,
+        desfaseMs: 0,
+        bpm: 100,
+      });
+
+    afterEach(() => {
+      useCapas.getState().acciones.vaciar();
+    });
+
+    it('pregunta antes de abrir, y dejarlo no toca nada', async () => {
+      grabar();
+      render(<EnEsteNavegador />);
+
+      elegir(
+        escribirCopia({ tonic: G, mode: 'major', bpm: 80, beatsPerBar: 3, arrangement: CANCION }),
+      );
+
+      const pregunta = await screen.findByRole('alertdialog');
+      expect(pregunta).toHaveTextContent('Tienes 1 capa grabada');
+      expect(useArrangementStore.getState().arrangement).not.toEqual(CANCION);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Dejarlo como está' }));
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(useArrangementStore.getState().arrangement).not.toEqual(CANCION);
+      expect(useCapas.getState().capas).toHaveLength(1);
+    });
+
+    it('al decir que sí, abre la copia y borra las capas', async () => {
+      grabar();
+      grabar();
+      render(<EnEsteNavegador />);
+
+      elegir(
+        escribirCopia({ tonic: G, mode: 'major', bpm: 80, beatsPerBar: 3, arrangement: CANCION }),
+      );
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent('2 capas grabadas');
+      await userEvent.click(screen.getByRole('button', { name: 'Abrirla y borrar las capas' }));
+
+      expect(useArrangementStore.getState().arrangement).toEqual(CANCION);
+      expect(useCapas.getState().capas).toHaveLength(0);
+      expect(screen.getByText(/Abierta en G mayor/)).toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
   });
 
   // Poner la tonalidad menor de la copia traducía antes la canción de antes, y

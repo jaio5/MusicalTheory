@@ -16,6 +16,8 @@ import { Aviso } from '@ui/Aviso';
 import { Button } from '@ui/Button';
 import { IconoDescargar } from '@ui/icons';
 
+import { useAntesDeBorrarLasCapas } from './antes-de-borrar-las-capas';
+
 const SIN_NADA =
   'Todavía no hay nada que descargar: escribe algún acorde o alguna nota en la canción y vuelve aquí.';
 
@@ -40,6 +42,7 @@ export function EnEsteNavegador() {
   const arrangement = useArrangementStore((state) => state.arrangement);
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
+  const capas = useAntesDeBorrarLasCapas();
   const fichero = useRef<HTMLInputElement>(null);
   const titulo = useId();
 
@@ -103,11 +106,15 @@ export function EnEsteNavegador() {
       );
       return;
     }
-    useArrangementStore.getState().actions.abrirCopia(copia);
     setError(null);
-    setHecho(
-      `Abierta en ${keyName(copia.tonic, copia.mode)}. Si no era esto, «Deshacer» en la canción devuelve la de antes, con su tonalidad y su tempo.`,
-    );
+    setHecho(null);
+    // Con capas grabadas sobre la de ahora, se pregunta antes (adr/0279).
+    capas.pedir(() => {
+      useArrangementStore.getState().actions.abrirCopia(copia);
+      setHecho(
+        `Abierta en ${keyName(copia.tonic, copia.mode)}. Si no era esto, «Deshacer» en la canción devuelve la de antes, con su tonalidad y su tempo.`,
+      );
+    });
   }
 
   return (
@@ -155,6 +162,7 @@ export function EnEsteNavegador() {
         El MIDI se abre en cualquier programa de música; la tab, en cualquier editor de texto; la
         copia, aquí.
       </p>
+      {capas.pregunta}
       <Aviso mensaje={error} />
       <Aviso mensaje={hecho} tono="hecho" />
     </section>

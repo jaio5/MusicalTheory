@@ -11,6 +11,7 @@ import {
   type ElLienzoDeQuienMira,
 } from './arrangement-store';
 import { useCapas } from './capas';
+import { CapasEnMemoria, lasCapasDeQuienMira } from './capas-guardadas';
 import {
   claveDelLienzo,
   CLAVE_SIN_CUENTA,
@@ -491,5 +492,89 @@ describe('las capas grabadas, al cambiar quién mira', () => {
     await yo.olvidar(ANA);
 
     expect(cuantas()).toBe(0);
+  });
+});
+
+/**
+ * Guardadas en el navegador (adr/0279), las capas esperan a su dueño bajo su
+ * clave, como la canción.
+ */
+describe('las capas guardadas, al cambiar quién mira', () => {
+  const grabar = () =>
+    useCapas.getState().acciones.anadir({
+      samples: new Float32Array([0.5]),
+      sampleRate: 48_000,
+      segundos: 1,
+      desfaseMs: 0,
+      bpm: 100,
+    });
+  const cuantas = () => useCapas.getState().capas.length;
+  let guardadas: CapasEnMemoria;
+
+  function empezarConCapas() {
+    guardadas = new CapasEnMemoria();
+    quienMira = guardarElLienzoDeQuienMira(
+      useArrangementStore,
+      lienzos,
+      null,
+      0,
+      lasCapasDeQuienMira(useCapas, guardadas),
+    );
+    return quienMira;
+  }
+
+  afterEach(() => {
+    useCapas.getState().acciones.vaciar();
+  });
+
+  it('las de una cuenta se quedan guardadas al salir y vuelven al entrar', async () => {
+    const yo = empezarConCapas();
+    await yo.cambiarDeDueno(ANA);
+    grabar();
+
+    await yo.cambiarDeDueno(null);
+    expect(cuantas()).toBe(0);
+    expect(await guardadas.leer((await claveDelLienzo(ANA))!)).toHaveLength(1);
+
+    await yo.cambiarDeDueno(ANA);
+    expect(cuantas()).toBe(1);
+  });
+
+  it('las de sin cuenta se van con la canción a la cuenta, y dejan de estar en sin cuenta', async () => {
+    const yo = empezarConCapas();
+    await yo.cambiarDeDueno(null);
+    acciones().addPart('A medias');
+    grabar();
+    await pasar();
+
+    await yo.cambiarDeDueno(ANA);
+
+    expect(cuantas()).toBe(1);
+    expect(await guardadas.leer((await claveDelLienzo(ANA))!)).toHaveLength(1);
+    expect(await guardadas.leer(CLAVE_SIN_CUENTA)).toEqual([]);
+  });
+
+  it('al borrar la cuenta se borran también las guardadas', async () => {
+    const yo = empezarConCapas();
+    await yo.cambiarDeDueno(ANA);
+    grabar();
+    await pasar();
+
+    await yo.olvidar(ANA);
+
+    expect(cuantas()).toBe(0);
+    expect(await guardadas.leer((await claveDelLienzo(ANA))!)).toEqual([]);
+  });
+
+  it('dejar de guardar el lienzo deja de guardar las capas', async () => {
+    const yo = empezarConCapas();
+    await yo.cambiarDeDueno(null);
+
+    yo.dejar();
+    await pasar();
+    grabar();
+    await pasar();
+
+    expect(await guardadas.leer(CLAVE_SIN_CUENTA)).toEqual([]);
   });
 });

@@ -213,10 +213,13 @@ const CANCION: Arrangement = {
 /** Escribe tal cual en el almacén del lienzo, para probar qué pasa con lo raro. */
 function escribirEnElLienzo(valor: unknown): Promise<void> {
   return new Promise((listo, fallo) => {
-    const abrir = indexedDB.open('caos-ordenado', 2);
+    // En la versión de hoy, con sus tres almacenes: abrirla en una anterior
+    // falla en cuanto la aplicación la ha abierto antes.
+    const abrir = indexedDB.open('caos-ordenado', 3);
     abrir.onupgradeneeded = () => {
       abrir.result.createObjectStore('sessions', { keyPath: 'id' });
       abrir.result.createObjectStore('lienzo');
+      abrir.result.createObjectStore('capas');
     };
     abrir.onsuccess = () => {
       const db = abrir.result;

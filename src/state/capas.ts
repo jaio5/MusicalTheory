@@ -9,10 +9,9 @@ import { acotarElAjuste, entradaDeLaCapa, MAX_CAPAS } from '@core/music';
  * Las capas de la canción que hay delante: tomas grabadas encima, cada una con
  * su volumen ([adr/0278](../../docs/adr/0278-las-capas-se-graban-encima-de-la-cancion.md)).
  *
- * **Viven en esta pestaña y en ningún otro sitio.** Son muestras en memoria: no
- * se guardan en el navegador, no viajan a la cuenta con la canción y no salen
- * del equipo (regla 4 de CLAUDE.md). Al recargar se pierden, y la pantalla lo
- * dice antes de grabar.
+ * **Aquí están las que suenan, en memoria.** Guardarlas en este navegador es de
+ * `capas-guardadas.ts`, que sigue a este almacén (adr/0279). No viajan a la
+ * cuenta con la canción y no salen del equipo (regla 4 de CLAUDE.md).
  *
  * Un almacén y no el estado de un componente porque las leen dos que no se
  * ven: el mando que las graba y las mezcla, y el reproductor que las hace sonar.
@@ -43,7 +42,15 @@ export type CapaGrabada = Pick<Capa, 'samples' | 'sampleRate' | 'segundos' | 'de
 
 export interface EstadoDeLasCapas {
   readonly capas: readonly Capa[];
+  /**
+   * El navegador no ha dejado guardarlas —sin sitio, o en privado—: siguen
+   * sonando, pero se perderán al recargar, y hay que decirlo (adr/0279).
+   */
+  readonly noSeGuardan: boolean;
   readonly acciones: {
+    /** Pone las guardadas de quien mira, en lugar de las que hubiera. */
+    poner(capas: readonly Capa[]): void;
+    avisarDeQueNoSeGuardan(noSeGuardan: boolean): void;
     /** La añade si cabe, y dice si cupo. */
     anadir(grabada: CapaGrabada): boolean;
     quitar(id: string): void;
@@ -71,7 +78,10 @@ export const useCapas = create<EstadoDeLasCapas>()((set, get) => {
 
   return {
     capas: [],
+    noSeGuardan: false,
     acciones: {
+      poner: (capas) => set({ capas: capas.slice(0, MAX_CAPAS) }),
+      avisarDeQueNoSeGuardan: (noSeGuardan) => set({ noSeGuardan }),
       anadir: (grabada) => {
         const { capas } = get();
         if (capas.length >= MAX_CAPAS) {
@@ -83,7 +93,9 @@ export const useCapas = create<EstadoDeLasCapas>()((set, get) => {
             ...capas,
             {
               ...grabada,
-              id: `capa-${siguiente}`,
+              // Con el instante delante: el contador vuelve a uno al recargar, y
+              // las guardadas de antes conservan su id.
+              id: `capa-${Date.now().toString(36)}-${siguiente}`,
               nombre: `Capa ${numeroLibre(capas)}`,
               ajusteMs: 0,
               volumen: 1,

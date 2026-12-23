@@ -103,3 +103,27 @@ export function conCompasDeEntrada(
 export function compasDeEntradaMs(beatsPerBar: number, msPorPulso: number): number {
   return Math.max(1, Math.round(beatsPerBar)) * msPorPulso;
 }
+
+/**
+ * Las muestras de una capa, en enteros de 16 bits para guardarlas (adr/0279).
+ *
+ * La mitad de sitio que en coma flotante, y es la resolución de un CD: lo que se
+ * pierde no se oye. Lo que pase de ±1 se recorta, que es lo que haría el altavoz.
+ */
+export function aPcm16(muestras: Float32Array): Int16Array<ArrayBuffer> {
+  const pcm = new Int16Array(muestras.length);
+  for (let i = 0; i < muestras.length; i += 1) {
+    const muestra = Math.max(-1, Math.min(1, muestras[i]!));
+    pcm[i] = Math.round(muestra * 32767);
+  }
+  return pcm;
+}
+
+/** Y de vuelta, para sonar. */
+export function dePcm16(pcm: Int16Array): Float32Array<ArrayBuffer> {
+  const muestras = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i += 1) {
+    muestras[i] = pcm[i]! / 32767;
+  }
+  return muestras;
+}

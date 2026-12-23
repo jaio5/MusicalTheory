@@ -78,6 +78,12 @@ import {
 } from './dueno-del-lienzo';
 import { useCapas } from './capas';
 import {
+  CapasEnMemoria,
+  createAlmacenDeCapas,
+  lasCapasDeQuienMira,
+  type LasCapasDeQuienMira,
+} from './capas-guardadas';
+import {
   claveDelLienzo,
   CLAVE_SIN_CUENTA,
   createLosLienzos,
@@ -1040,10 +1046,10 @@ export interface ElLienzoDeQuienMira {
  *   lo hace para no perderla, y se borra de sin cuenta para que no la vea el
  *   siguiente que entre sin cuenta.
  *
- * **Las capas grabadas se van con la canción** (adr/0278): son sonido de quien
- * las grabó, y cada vez que el lienzo deja de ser el suyo se vacían. Solo se
- * quedan cuando lo que se escribía sin cuenta se va con la cuenta: es la misma
- * persona y la misma canción.
+ * **Las capas grabadas van con la canción** (adr/0278, adr/0279): son sonido de
+ * quien las grabó. Cada vez que el lienzo cambia de dueño, las de memoria se
+ * cambian por las guardadas del que entra; solo se quedan cuando lo que se
+ * escribía sin cuenta se va con la cuenta, y entonces se guardan en ella.
  *
  * Hasta que la cuenta dice quién mira no se lee ni se guarda nada: leer antes
  * sería leer el de sin cuenta y enseñárselo a quien sí ha entrado.
@@ -1053,6 +1059,8 @@ export function guardarElLienzoDeQuienMira(
   lienzos: LosLienzos,
   canal: CanalEntrePestanas | null = null,
   retraso: number = RETRASO_DEL_GUARDADO,
+  /** Las capas grabadas, que cambian de dueño con la canción (adr/0279). */
+  capas: LasCapasDeQuienMira = lasCapasDeQuienMira(useCapas, new CapasEnMemoria()),
 ): ElLienzoDeQuienMira {
   /** Indefinido hasta que se sepa, o después de olvidarlo. */
   let dueno: DuenoDelLienzo | undefined;
@@ -1072,12 +1080,15 @@ export function guardarElLienzoDeQuienMira(
     dueno = nuevo;
     await guardando?.terminar(true);
     guardando = null;
+    // Lo pendiente de las capas del anterior, escrito en lo suyo antes de seguir.
+    await capas.soltar();
 
     const clave = await claveDelLienzo(nuevo);
+    // Las capas, como la canción: o se leen las de quien entra, o las que hay
+    // se van con él.
+    let conLasCapas: 'leer' | 'llevar' = 'leer';
     if (anterior !== undefined && anterior !== null) {
       montaje.setState(SIN_NADA_DE_NADIE);
-      // Y sus capas: son su sonido, y no pueden quedarse para el siguiente.
-      useCapas.getState().acciones.vaciar();
     } else if (anterior === null && clave !== null) {
       const elSuyo = lienzos.de(clave);
       const suyo = await elSuyo.leer().catch(() => null);
@@ -1085,13 +1096,17 @@ export function guardarElLienzoDeQuienMira(
         // Con su deshacer: si no, lo primero que se guardara lo dejaría vacío.
         const atras = await elSuyo.leerElDeshacer().catch(() => []);
         montaje.setState({ ...SIN_NADA_DE_NADIE, arrangement: suyo, past: atras, llegada: suyo });
-        // Las capas de sin cuenta se grabaron sobre otra canción.
-        useCapas.getState().acciones.vaciar();
       } else if (montaje.getState().arrangement.parts.length > 0) {
         // Se va con la cuenta: `guardarElLienzo` lo encuentra escrito y lo guarda en ella.
         await lienzos.borrar(CLAVE_SIN_CUENTA).catch(() => {});
+        conLasCapas = 'llevar';
       }
+    } else if (anterior === null) {
+      // Sin dónde guardar lo de la cuenta, la canción de sin cuenta se queda
+      // delante, y sus capas con ella.
+      conLasCapas = 'llevar';
     }
+    await capas.seguir(clave, conLasCapas, CLAVE_SIN_CUENTA);
     if (clave !== null) {
       guardando = guardarElLienzo(montaje, lienzos.de(clave), canal, retraso, clave);
     }
@@ -1108,11 +1123,12 @@ export function guardarElLienzoDeQuienMira(
         await guardando?.terminar(false);
         guardando = null;
         montaje.setState(SIN_NADA_DE_NADIE);
-        useCapas.getState().acciones.vaciar();
+        await capas.olvidar(await claveDelLienzo(correo));
       }),
     dejar: () => {
       guardando?.();
       guardando = null;
+      void capas.soltar();
     },
   };
 }
@@ -1138,7 +1154,13 @@ if (typeof window !== 'undefined') {
   // Sin comprobar si existe: lo traen todos los navegadores desde 2022, y esta
   // aplicación ya pide `popover`, que es de 2024.
   const canal = new BroadcastChannel(CANAL_DEL_LIENZO);
-  const lienzo = guardarElLienzoDeQuienMira(useArrangementStore, createLosLienzos(), canal);
+  const lienzo = guardarElLienzoDeQuienMira(
+    useArrangementStore,
+    createLosLienzos(),
+    canal,
+    RETRASO_DEL_GUARDADO,
+    lasCapasDeQuienMira(useCapas, createAlmacenDeCapas()),
+  );
   const dejarDeOirAlDueno = alCambiarElDuenoDelLienzo((dueno) => {
     void lienzo.cambiarDeDueno(dueno);
   });

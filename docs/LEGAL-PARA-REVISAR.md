@@ -630,6 +630,20 @@ aplicación** (iría en el aviso legal, y quizá en una línea junto a la frase)
 > Si eres titular de los derechos de alguna y quieres que la quitemos, escríbenos a
 > [COMPROBAR: correo del titular, `TITULAR_*`].
 
+### 1.11 bis. Las capas grabadas: sonido que se guarda en el navegador
+
+Desde el 23 de diciembre de 2026, lo que se graba encima de una canción —puede ser
+una voz— **se guarda en el navegador de quien lo graba**, en IndexedDB
+([adr/0279](./adr/0279-las-capas-se-guardan-en-el-navegador.md)). No se sube, tampoco
+con cuenta, y se borra al quitarlo, al abrir otra canción, al borrar los datos del
+sitio o al borrar la cuenta. La política de privacidad lo cuenta en «Lo que no sale
+de tu aparato». Para revisar, sin revisar aún:
+
+- Si un sonido que solo vive en el aparato del usuario, y que el titular no puede
+  leer, es un tratamiento del que haya que informar más de lo que ya se informa.
+- Si hace falta decir algo más para un navegador compartido: sin cuenta, las capas
+  las oye quien use ese navegador sin cuenta.
+
 ### 1.12. Las canciones para seguir: tablaturas de obras ajenas y un marco de YouTube
 
 `/tocar` ([adr/0207](./adr/0207-tocar-canciones-la-tablatura-corre-con-el-video.md))

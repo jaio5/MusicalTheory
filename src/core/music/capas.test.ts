@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { GOLPES } from './banda';
 import {
   acotarElAjuste,
+  aPcm16,
+  dePcm16,
   AJUSTE_MAX_MS,
   compasDeEntradaMs,
   conCompasDeEntrada,
@@ -101,5 +103,21 @@ describe('el compas de entrada', () => {
     expect(compasDeEntradaMs(3, 500)).toBe(1500);
     expect(compasDeEntradaMs(0, 500)).toBe(500);
     expect(conCompasDeEntrada([], 0, 500)).toHaveLength(1);
+  });
+});
+
+describe('las muestras, en 16 bits para guardarlas', () => {
+  it('van y vuelven sin que se oiga la diferencia', () => {
+    const muestras = new Float32Array([0, 0.5, -0.5, 1, -1, 0.123]);
+
+    const vuelta = dePcm16(aPcm16(muestras));
+
+    for (let i = 0; i < muestras.length; i += 1) {
+      expect(vuelta[i]).toBeCloseTo(muestras[i]!, 4);
+    }
+  });
+
+  it('lo que pasa de uno se recorta', () => {
+    expect(Array.from(aPcm16(new Float32Array([2, -3])))).toEqual([32767, -32767]);
   });
 });
