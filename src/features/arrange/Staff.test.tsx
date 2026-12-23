@@ -859,6 +859,20 @@ describe('Los sistemas', () => {
       expect(laNota(container).getAttribute('transform')).toMatch(/^translate\(0 \d+/);
     });
 
+    // adr/0286: el arco se parte, sale hasta el final del renglón y entra en el otro.
+    it('una nota ligada que cruza de renglón lleva medio arco en cada uno', () => {
+      const { container } = enUnTelefono({ notes: [{ id: 'n', start: 7, length: 2, offset: 0 }] });
+      const ligada = container.querySelector('[data-ligada="n"]')!;
+      const arcos = [...container.querySelectorAll('path')].filter((p) =>
+        / Q /.test(p.getAttribute('d') ?? ''),
+      );
+
+      expect(ligada.getAttribute('transform')).toMatch(/^translate\(0 \d+/);
+      expect(arcos).toHaveLength(2);
+      expect(arcos[0]!.closest('g')!.getAttribute('transform')).toBeNull();
+      expect(arcos[1]!.closest('g')).toBe(ligada);
+    });
+
     // Y pulsar en el segundo escribe en sus compases, no en los del primero.
     it('pulsar en el segundo sistema escribe en sus compases', () => {
       const { svg, onAdd } = enUnTelefono();
@@ -1328,5 +1342,82 @@ describe('Lo que no cabe en la guitarra, dicho', () => {
     expect(loQueNoCabe([{ grave: true }, { grave: false }], 0)).toBe(
       'Hay 2 notas que no caben en la guitarra: van con ↓ las graves y ↑ las agudas. Llévalas dentro del mástil.',
     );
+  });
+});
+
+/**
+ * adr/0286. Una blanca en el cuarto pulso se dibujaba entera donde empieza y el
+ * compás enseñaba cinco pulsos: ahora es una negra ligada a otra negra.
+ */
+describe('las ligaduras', () => {
+  const cabezas = (dentro: Element) => dentro.querySelectorAll('ellipse');
+  const arcos = (dentro: Element) =>
+    [...dentro.querySelectorAll('path')].filter((p) => / Q /.test(p.getAttribute('d') ?? ''));
+
+  it('una nota que cabe en su compás no lleva nada ligado', () => {
+    const { container } = pintar({ notes: [{ id: 'n', start: 2, length: 2, offset: 0 }] });
+
+    expect(container.querySelector('[data-ligada]')).toBeNull();
+  });
+
+  it('una blanca en el cuarto pulso es una negra ligada a otra negra', () => {
+    const { container } = pintar({ notes: [{ id: 'n', start: 3, length: 2, offset: 0 }] });
+    const nota = laNota(container);
+    const ligada = container.querySelector('[data-ligada="n"]')!;
+
+    // Las dos cabezas van llenas: una blanca la llevaría hueca.
+    expect(cabezas(nota)[0]!.getAttribute('fill')).toBe('currentColor');
+    expect(cabezas(ligada)[0]!.getAttribute('fill')).toBe('currentColor');
+    expect(arcos(ligada)).toHaveLength(1);
+    // La segunda cabeza cae al otro lado de la barra.
+    expect(Number(cabezas(ligada)[0]!.getAttribute('cx'))).toBeGreaterThan(
+      Number(cabezas(nota)[0]!.getAttribute('cx')),
+    );
+  });
+
+  it('lo que se nombra y se coge es la nota entera, y lo ligado es solo dibujo', () => {
+    const { container } = pintar({ notes: [{ id: 'n', start: 3, length: 2, offset: 0 }] });
+    const ligada = container.querySelector('[data-ligada="n"]')!;
+
+    expect(laNota(container).getAttribute('aria-label')).toContain('2 pulsos');
+    expect(ligada.getAttribute('aria-hidden')).toBe('true');
+    expect(ligada.getAttribute('class')).toContain('pointer-events-none');
+    expect(container.querySelectorAll('[data-nota]')).toHaveLength(1);
+  });
+
+  it('el arco va del lado contrario a la plica', () => {
+    // Grave: plica arriba, arco por debajo de la cabeza. Aguda: al revés.
+    const grave = pintar({ notes: [{ id: 'n', start: 3, length: 2, offset: -5 }] });
+    const aguda = pintar({ notes: [{ id: 'n', start: 3, length: 2, offset: 12 }] });
+    const lado = (container: HTMLElement) => {
+      const ligada = container.querySelector('[data-ligada="n"]')!;
+      const y = Number(/^M \S+ (\S+)/.exec(arcos(ligada)[0]!.getAttribute('d')!)![1]);
+      return y - Number(cabezas(ligada)[0]!.getAttribute('cy'));
+    };
+
+    expect(lado(grave.container)).toBeGreaterThan(0);
+    expect(lado(aguda.container)).toBeLessThan(0);
+  });
+
+  it('la cabeza ligada lleva el color de la nota elegida', () => {
+    const { container } = pintar({
+      notes: [{ id: 'n', start: 3, length: 2, offset: 0 }],
+      selectedNoteId: 'n',
+    });
+
+    expect(
+      cabezas(container.querySelector('[data-ligada="n"]')!)[0]!.getAttribute('class'),
+    ).toContain('text-brass-bright');
+  });
+
+  it('una nota que cruza dos barras lleva una cabeza en cada compás', () => {
+    const { container } = pintar({
+      bars: 3,
+      beatsPerBar: 2,
+      blocks: [writtenBlock('a', 'I', 6)],
+      notes: [{ id: 'n', start: 1, length: 4, offset: 0 }],
+    });
+
+    expect(container.querySelectorAll('[data-ligada="n"]')).toHaveLength(2);
   });
 });

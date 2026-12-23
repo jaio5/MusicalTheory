@@ -26,6 +26,7 @@ import {
   writeNote,
   type LeadNote,
   figuraDe,
+  trozosLigados,
   cuantizar,
   RETARDO_DEL_TONO_MS,
   transcribirPunteo,
@@ -287,6 +288,63 @@ describe('la figura de una duración', () => {
   // Los puntillos son los dos valores de la lista que no son potencia de dos.
   it('solo llevan puntillo la negra y la blanca con puntillo', () => {
     expect(NOTE_LENGTHS.filter((length) => figuraDe(length).punto)).toEqual([1.5, 3]);
+  });
+});
+
+// adr/0286: cómo se escribe una nota que no cabe en lo que le queda al compás.
+describe('los trozos ligados de una nota', () => {
+  it('una nota que cabe en su compás es un solo trozo', () => {
+    expect(trozosLigados(0, 4, 4)).toEqual([{ start: 0, length: 4 }]);
+    expect(trozosLigados(2, 2, 4)).toEqual([{ start: 2, length: 2 }]);
+    expect(trozosLigados(4.5, 0.25, 4)).toEqual([{ start: 4.5, length: 0.25 }]);
+  });
+
+  it('una blanca en el cuarto pulso son dos negras, una a cada lado de la barra', () => {
+    expect(trozosLigados(3, 2, 4)).toEqual([
+      { start: 3, length: 1 },
+      { start: 4, length: 1 },
+    ]);
+  });
+
+  it('una redonda a mitad de compás son dos blancas', () => {
+    expect(trozosLigados(2, 4, 4)).toEqual([
+      { start: 2, length: 2 },
+      { start: 4, length: 2 },
+    ]);
+  });
+
+  // Tres cuartos de pulso antes de la barra no son una figura de la lista.
+  it('lo que queda hasta la barra se escribe con las figuras que caben', () => {
+    expect(trozosLigados(3.25, 1.5, 4)).toEqual([
+      { start: 3.25, length: 0.5 },
+      { start: 3.75, length: 0.25 },
+      { start: 4, length: 0.5 },
+      { start: 4.5, length: 0.25 },
+    ]);
+  });
+
+  it('en tres por cuatro la barra cae cada tres pulsos', () => {
+    expect(trozosLigados(2, 4, 3)).toEqual([
+      { start: 2, length: 1 },
+      { start: 3, length: 3 },
+    ]);
+  });
+
+  it('una duración que no es una figura, venida de fuera, también se liga', () => {
+    expect(trozosLigados(0, 2.5, 4)).toEqual([
+      { start: 0, length: 2 },
+      { start: 2, length: 0.5 },
+    ]);
+  });
+
+  it('los trozos suman lo que dura la nota, con cualquier figura en cualquier sitio', () => {
+    for (const length of NOTE_LENGTHS) {
+      for (let start = 0; start < 8; start += GRID) {
+        const trozos = trozosLigados(start, length, 4);
+        expect(trozos.reduce((suma, trozo) => suma + trozo.length, 0)).toBe(length);
+        expect(trozos.every((trozo) => NOTE_LENGTHS.includes(trozo.length))).toBe(true);
+      }
+    }
   });
 });
 

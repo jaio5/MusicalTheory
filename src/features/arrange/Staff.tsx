@@ -1,7 +1,7 @@
 'use client';
 
 import { cifraCorta, enPulsos } from '@core/cifras';
-import { memo, useCallback, useMemo, useRef } from 'react';
+import { Fragment, memo, useCallback, useMemo, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 import {
@@ -19,6 +19,7 @@ import {
   keySignature,
   offsetMasGrave,
   offsetOfStep,
+  trozosLigados,
   blockChord,
   conOctava,
   writeNote,
@@ -80,14 +81,16 @@ import {
  * del pentagrama y no de píxeles probados a ojo**, y están juntas más abajo con el
  * porqué de cada una: la cabeza llena el espacio, la plica mide tres espacios y
  * medio y la adicional sobresale de la cabeza. Puestas a ojo, la partitura se leía
- * como cinco rayas con puntitos. **No hay ligaduras, ni tresillos, ni dos voces, ni
- * silencios escritos.** No es una renuncia de dibujo: es que el modelo no tiene
- * ninguna de esas cosas, y `melody.ts` limita las duraciones justo a las siete que
- * tienen figura para que nunca haya una nota que no se pueda escribir.
+ * como cinco rayas con puntitos. **No hay tresillos, ni dos voces, ni silencios
+ * escritos.** No es una renuncia de dibujo: es que el modelo no tiene ninguna de
+ * esas cosas, y `melody.ts` limita las duraciones justo a las siete que tienen
+ * figura para que nunca haya una nota que no se pueda escribir.
  *
- * Una nota que dura más de lo que le queda al compás se dibuja donde empieza y
- * cruza la barra. Con ligadura sería lo correcto; sin ella se lee igual de bien y
- * el modelo no sabría dónde partirla.
+ * **Una nota que dura más de lo que le queda al compás se liga** (adr/0286): se
+ * escribe hasta la barra con la figura que cabe y sigue al otro lado con otra
+ * cabeza, unidas por un arco. Dibujada entera donde empieza, una blanca en el
+ * cuarto pulso enseñaba un compás de cinco. Lo parte `trozosLigados`; la nota
+ * sigue siendo una: lo que se coge, se mueve y se nombra es la primera cabeza.
  *
  * ## Arrastrar por escalones, no por semitonos
  *
@@ -437,6 +440,115 @@ export interface StaffProps {
   readonly onGestureStart: () => void;
   readonly onGestureEnd: () => void;
 }
+
+/**
+ * Una figura puesta en el pentagrama: las líneas adicionales que le hagan falta,
+ * la cabeza, el puntillo, la plica y los corchetes.
+ *
+ * Aparte porque una nota ligada son varias figuras de la misma altura
+ * (adr/0286), y dibujadas con dos copias del mismo código acabarían diciendo
+ * cosas distintas, como les pasó al pentagrama y al selector de figuras con la
+ * semicorchea.
+ */
+function Grabada({
+  x,
+  step,
+  length,
+  clase,
+}: {
+  readonly x: number;
+  readonly step: number;
+  readonly length: number;
+  /** El color de la cabeza cuando no es el de la tinta: elegida o con propuesta. */
+  readonly clase: string;
+}) {
+  const y = yDeStep(step);
+  const { hueca, plica, corchetes, punto } = figuraDe(length);
+  const arriba = step < 6;
+  return (
+    <>
+      {/* Las líneas adicionales, para lo que se sale del pentagrama. */}
+      {step > 10 &&
+        Array.from({ length: Math.floor((step - 10) / 2) }, (_, i) => (
+          <line
+            key={`a${i}`}
+            x1={x - LARGO_ADICIONAL}
+            x2={x + LARGO_ADICIONAL}
+            y1={yDeStep(12 + i * 2)}
+            y2={yDeStep(12 + i * 2)}
+            stroke="currentColor"
+            strokeOpacity={0.7}
+          />
+        ))}
+      {step < 2 &&
+        Array.from({ length: Math.floor((2 - step) / 2) }, (_, i) => (
+          <line
+            key={`b${i}`}
+            x1={x - LARGO_ADICIONAL}
+            x2={x + LARGO_ADICIONAL}
+            y1={yDeStep(0 - i * 2)}
+            y2={yDeStep(0 - i * 2)}
+            stroke="currentColor"
+            strokeOpacity={0.7}
+          />
+        ))}
+      {/* La cabeza va inclinada, como en cualquier partitura: es lo que la
+          distingue de un punto y lo que la hace caber entre dos líneas que
+          están a cinco píxeles. */}
+      <ellipse
+        cx={x}
+        cy={y}
+        rx={CABEZA_RX}
+        ry={CABEZA_RY}
+        transform={`rotate(-${INCLINACION} ${x} ${y})`}
+        fill={hueca ? 'none' : 'currentColor'}
+        stroke="currentColor"
+        strokeWidth={hueca ? 1.6 : 1}
+        className={clase}
+      />
+      {/* El puntillo va detrás de la cabeza y **siempre en un espacio**: puesto
+          sobre una línea se confunde con ella. Si la nota está en línea —los
+          `step` pares—, sube al espacio de encima. */}
+      {punto && (
+        <circle
+          cx={x + CABEZA_MEDIO_ANCHO + 4}
+          cy={step % 2 === 0 ? y - PASO : y}
+          r={1.6}
+          fill="currentColor"
+        />
+      )}
+      {plica && (
+        <line
+          x1={arriba ? x + CABEZA_MEDIO_ANCHO : x - CABEZA_MEDIO_ANCHO}
+          x2={arriba ? x + CABEZA_MEDIO_ANCHO : x - CABEZA_MEDIO_ANCHO}
+          y1={y}
+          y2={arriba ? y - PLICA_LARGO : y + PLICA_LARGO}
+          stroke="currentColor"
+          strokeWidth={1.3}
+        />
+      )}
+      {/* Uno por corchete, separados por su hueco: es como se lee «esto dura la
+          mitad otra vez». El segundo baja por la plica, que es donde va en una
+          partitura de verdad. */}
+      {Array.from({ length: corchetes }, (_, cual) => (
+        <path
+          key={cual}
+          d={
+            arriba
+              ? `M ${x + CABEZA_MEDIO_ANCHO} ${y - PLICA_LARGO + cual * SEPARACION_CORCHETES} q 9 5 8 14`
+              : `M ${x - CABEZA_MEDIO_ANCHO} ${y + PLICA_LARGO - cual * SEPARACION_CORCHETES} q 9 -5 8 -14`
+          }
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.6}
+        />
+      ))}
+    </>
+  );
+}
+
+/** Lo que se aparta el arco de una ligadura de la cabeza, y lo que se comba. */
+const LIGADURA = { aire: CABEZA_RY + 2.5, comba: 4.5 } as const;
 
 export const Staff = memo(function Staff({
   notes,
@@ -1324,7 +1436,11 @@ export const Staff = memo(function Staff({
             const sitio = lugar(note.start);
             const x = sitio.x + 6;
             const y = yDeStep(escrita.step);
-            const { hueca, plica, corchetes, punto } = figuraDe(note.length);
+            // Una figura por trozo: la primera es la nota que se coge, y las
+            // demás, lo que sigue al otro lado de cada barra (adr/0286).
+            const trozos = trozosLigados(note.start, note.length, beatsPerBar);
+            const primero = trozos[0]!;
+            const { plica } = figuraDe(primero.length);
             const arriba = escrita.step < 6;
 
             /*
@@ -1361,150 +1477,87 @@ export const Staff = memo(function Staff({
                   : '';
             const seleccionada = selectedNoteId === note.id;
             const dudosa = isDoubtfulNote(note);
+            const claseDeLaCabeza = seleccionada
+              ? 'text-brass-bright'
+              : conPropuesta.has(note.id)
+                ? 'text-tube-bright'
+                : '';
+            // El arco va del lado contrario a la plica, pegado a las cabezas.
+            const yDelArco = arriba ? y + LIGADURA.aire : y - LIGADURA.aire;
+            const comba = arriba ? LIGADURA.comba : -LIGADURA.comba;
+            const arco = (desde: number, hasta: number) =>
+              `M ${desde} ${yDelArco} Q ${(desde + hasta) / 2} ${yDelArco + comba} ${hasta} ${yDelArco}`;
 
             return (
-              <g
-                key={note.id}
-                transform={bajada(sitio.s)}
-                role="button"
-                tabIndex={0}
-                data-nota={note.id}
-                aria-label={`${conOctava(`${suena.letter}${suena.accidental}`, suena.octave, numeracion)}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}${conPropuesta.has(note.id) ? CON_PROPUESTA : ''}`}
-                className="focus-visible:outline-brass-bright cursor-grab rounded-sm focus-visible:outline-2"
-                // Aquí sí `none`: una nota se mueve en las dos direcciones
-                // —de pulso y de altura— y no hay eje que cederle al
-                // navegador. Es una cabeza con su plica en una hoja que por
-                // lo demás se desplaza, no una tira tapada de notas.
-                style={{ touchAction: 'none' }}
-                onPointerDown={(event) => cogerNota(event, note)}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onSelect(note.id);
-                }}
-                onKeyDown={(event) => {
-                  if (activa(event)) {
+              <Fragment key={note.id}>
+                <g
+                  transform={bajada(sitio.s)}
+                  role="button"
+                  tabIndex={0}
+                  data-nota={note.id}
+                  aria-label={`${conOctava(`${suena.letter}${suena.accidental}`, suena.octave, numeracion)}, ${enPulsos(note.length)}, en el pulso ${cifraCorta(note.start)}${donde}${dudosa ? ', dudosa' : ''}${conPropuesta.has(note.id) ? CON_PROPUESTA : ''}`}
+                  className="focus-visible:outline-brass-bright cursor-grab rounded-sm focus-visible:outline-2"
+                  // Aquí sí `none`: una nota se mueve en las dos direcciones
+                  // —de pulso y de altura— y no hay eje que cederle al
+                  // navegador. Es una cabeza con su plica en una hoja que por
+                  // lo demás se desplaza, no una tira tapada de notas.
+                  style={{ touchAction: 'none' }}
+                  onPointerDown={(event) => cogerNota(event, note)}
+                  onClick={(event) => {
+                    event.stopPropagation();
                     onSelect(note.id);
-                  }
-                }}
-              >
-                {/* Las líneas adicionales, para lo que se sale del pentagrama. */}
-                {escrita.step > 10 &&
-                  Array.from({ length: Math.floor((escrita.step - 10) / 2) }, (_, i) => (
-                    <line
-                      key={`a${i}`}
-                      x1={x - LARGO_ADICIONAL}
-                      x2={x + LARGO_ADICIONAL}
-                      y1={yDeStep(12 + i * 2)}
-                      y2={yDeStep(12 + i * 2)}
-                      stroke="currentColor"
-                      strokeOpacity={0.7}
+                  }}
+                  onKeyDown={(event) => {
+                    if (activa(event)) {
+                      onSelect(note.id);
+                    }
+                  }}
+                >
+                  {alteracion !== '' && (
+                    <text
+                      x={x - CABEZA_MEDIO_ANCHO - 9}
+                      y={y + 5}
+                      fontSize={14}
+                      fill="currentColor"
+                    >
+                      {alteracion}
+                    </text>
+                  )}
+
+                  {seleccionada && (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={9}
+                      className="fill-brass-dim"
+                      fillOpacity={0.35}
+                      aria-hidden
                     />
-                  ))}
-                {escrita.step < 2 &&
-                  Array.from({ length: Math.floor((2 - escrita.step) / 2) }, (_, i) => (
-                    <line
-                      key={`b${i}`}
-                      x1={x - LARGO_ADICIONAL}
-                      x2={x + LARGO_ADICIONAL}
-                      y1={yDeStep(0 - i * 2)}
-                      y2={yDeStep(0 - i * 2)}
-                      stroke="currentColor"
-                      strokeOpacity={0.7}
-                    />
-                  ))}
-
-                {alteracion !== '' && (
-                  <text x={x - CABEZA_MEDIO_ANCHO - 9} y={y + 5} fontSize={14} fill="currentColor">
-                    {alteracion}
-                  </text>
-                )}
-
-                {/* La cabeza va inclinada, como en cualquier partitura: es lo que
-                  la distingue de un punto y lo que la hace caber entre dos
-                  líneas que están a cinco píxeles. */}
-                {seleccionada && (
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={9}
-                    className="fill-brass-dim"
-                    fillOpacity={0.35}
-                    aria-hidden
+                  )}
+                  <Grabada
+                    x={x}
+                    step={escrita.step}
+                    length={primero.length}
+                    clase={claseDeLaCabeza}
                   />
-                )}
-                <ellipse
-                  cx={x}
-                  cy={y}
-                  rx={CABEZA_RX}
-                  ry={CABEZA_RY}
-                  transform={`rotate(-${INCLINACION} ${x} ${y})`}
-                  fill={hueca ? 'none' : 'currentColor'}
-                  stroke="currentColor"
-                  strokeWidth={hueca ? 1.6 : 1}
-                  className={
-                    seleccionada
-                      ? 'text-brass-bright'
-                      : conPropuesta.has(note.id)
-                        ? 'text-tube-bright'
-                        : ''
-                  }
-                />
-                {/* El puntillo va detrás de la cabeza y **siempre en un espacio**:
-                  puesto sobre una línea se confunde con ella. Si la nota está en
-                  línea —los `step` pares—, sube al espacio de encima. */}
-                {punto && (
-                  <circle
-                    cx={x + CABEZA_MEDIO_ANCHO + 4}
-                    cy={escrita.step % 2 === 0 ? y - PASO : y}
-                    r={1.6}
-                    fill="currentColor"
-                  />
-                )}
 
-                {/* Una nota que llegó sucia se marca con un interrogante pequeño
+                  {/* Una nota que llegó sucia se marca con un interrogante pequeño
                   encima, igual que un acorde dudoso lo lleva al lado. No con
                   color: los colores de esta pantalla ya dicen otra cosa. */}
-                {dudosa && (
-                  <text
-                    x={x - 3}
-                    y={arriba ? y + 16 : y - 12}
-                    fontSize={11}
-                    fill="currentColor"
-                    fillOpacity={0.6}
-                    aria-hidden
-                  >
-                    ?
-                  </text>
-                )}
+                  {dudosa && (
+                    <text
+                      x={x - 3}
+                      y={arriba ? y + 16 : y - 12}
+                      fontSize={11}
+                      fill="currentColor"
+                      fillOpacity={0.6}
+                      aria-hidden
+                    >
+                      ?
+                    </text>
+                  )}
 
-                {plica && (
-                  <line
-                    x1={arriba ? x + CABEZA_MEDIO_ANCHO : x - CABEZA_MEDIO_ANCHO}
-                    x2={arriba ? x + CABEZA_MEDIO_ANCHO : x - CABEZA_MEDIO_ANCHO}
-                    y1={y}
-                    y2={arriba ? y - PLICA_LARGO : y + PLICA_LARGO}
-                    stroke="currentColor"
-                    strokeWidth={1.3}
-                  />
-                )}
-                {/* Uno por corchete, separados por su hueco: es como se lee «esto
-                    dura la mitad otra vez». El segundo baja por la plica, que es
-                    donde va en una partitura de verdad. */}
-                {Array.from({ length: corchetes }, (_, cual) => (
-                  <path
-                    key={cual}
-                    d={
-                      arriba
-                        ? `M ${x + CABEZA_MEDIO_ANCHO} ${y - PLICA_LARGO + cual * SEPARACION_CORCHETES} q 9 5 8 14`
-                        : `M ${x - CABEZA_MEDIO_ANCHO} ${y + PLICA_LARGO - cual * SEPARACION_CORCHETES} q 9 -5 8 -14`
-                    }
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.6}
-                  />
-                ))}
-
-                {/*
+                  {/*
                 La zona de agarre, en dos piezas: una sobre la cabeza y otra a lo
                 largo de la plica.
 
@@ -1513,23 +1566,71 @@ export const Staff = memo(function Staff({
                 mitad de la altura de la nota, y quien va a cogerla apunta a la
                 figura entera, no a la elipse de abajo.
               */}
-                <rect
-                  x={x - CABEZA_MEDIO_ANCHO - 3}
-                  y={y - CABEZA_RY - 3}
-                  width={Math.max(CABEZA_MEDIO_ANCHO * 2 + 6, note.length * porPulso)}
-                  height={CABEZA_RY * 2 + 6}
-                  fill="transparent"
-                />
-                {plica && (
                   <rect
-                    x={arriba ? x : x - CABEZA_MEDIO_ANCHO - 3}
-                    y={arriba ? y - PLICA_LARGO : y}
-                    width={CABEZA_MEDIO_ANCHO + 3}
-                    height={PLICA_LARGO}
+                    x={x - CABEZA_MEDIO_ANCHO - 3}
+                    y={y - CABEZA_RY - 3}
+                    width={Math.max(CABEZA_MEDIO_ANCHO * 2 + 6, note.length * porPulso)}
+                    height={CABEZA_RY * 2 + 6}
                     fill="transparent"
                   />
-                )}
-              </g>
+                  {plica && (
+                    <rect
+                      x={arriba ? x : x - CABEZA_MEDIO_ANCHO - 3}
+                      y={arriba ? y - PLICA_LARGO : y}
+                      width={CABEZA_MEDIO_ANCHO + 3}
+                      height={PLICA_LARGO}
+                      fill="transparent"
+                    />
+                  )}
+                </g>
+                {/* Lo que sigue al otro lado de cada barra: otra cabeza de la misma
+                  altura y el arco que las une. **Es dibujo y no otra nota**: no
+                  se nombra ni se coge, y lo que se pulse encima cae en lo de
+                  debajo, como antes de dibujarlo. Si el trozo cae en otro
+                  renglón, el arco se parte: sale hasta el final del suyo y
+                  entra por el principio del siguiente. */}
+                {trozos.slice(1).map((trozo, i) => {
+                  // `trozos[i]` es el anterior a este, que es el `i + 1`.
+                  const antes = lugar(trozos[i]!.start);
+                  const aqui = lugar(trozo.start);
+                  const xAntes = antes.x + 6 + CABEZA_MEDIO_ANCHO + 1.5;
+                  const xAqui = aqui.x + 6;
+                  const llega = xAqui - CABEZA_MEDIO_ANCHO - 1.5;
+                  return (
+                    <Fragment key={trozo.start}>
+                      {antes.s !== aqui.s && (
+                        <g transform={bajada(antes.s)} aria-hidden className="pointer-events-none">
+                          <path
+                            d={arco(xAntes, finDe(antes.s) - 2)}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.2}
+                          />
+                        </g>
+                      )}
+                      <g
+                        transform={bajada(aqui.s)}
+                        aria-hidden
+                        data-ligada={note.id}
+                        className="pointer-events-none"
+                      >
+                        <path
+                          d={arco(antes.s === aqui.s ? xAntes : margen - 4, llega)}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.2}
+                        />
+                        <Grabada
+                          x={xAqui}
+                          step={escrita.step}
+                          length={trozo.length}
+                          clase={claseDeLaCabeza}
+                        />
+                      </g>
+                    </Fragment>
+                  );
+                })}
+              </Fragment>
             );
           })}
 
