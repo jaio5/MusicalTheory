@@ -351,9 +351,38 @@ Se da por bueno dentro de un 4 %. El 20 de diciembre de 2026:
   el ciego se pasó una vez, después, y queda gastado para esta pregunta.
 - **Lo que no dice**: son tomas de veinte a cuarenta segundos tocadas contra un
   clic, con una acústica. Una nota de voz sin clic, que se acelera o se frena, no
-  está medida. Tampoco dónde cae el compás: solo cada cuánto.
+  está medida. Dónde cae el compás se mide aparte, abajo.
 - En un navegador, cuatro tomas subidas como fichero salieron a 142, 142, 132 y
   128; iban a 142, 142, 88 y 131.
+
+### Dónde cae la barra
+
+La hoja que «Tocar» saca de un sonido busca la primera barra en los cambios de
+acorde ([adr/0289](./adr/0289-la-barra-sale-de-donde-cambian-los-acordes.md)).
+Los acompañamientos de GuitarSet empiezan con el compás, así que cada uno se pasa
+entero y quitándole por delante uno, dos y tres pulsos, por el mismo camino que
+la aplicación, y se mira si la primera barra de la hoja cae en una de verdad:
+
+```bash
+pnpm medir:compas ~/tomas-de-guitarra/guitarset            # ajuste, U-87
+pnpm medir:compas ~/tomas-de-guitarra/guitarset --ciego    # guitarristas 04 y 05
+```
+
+El 23 de diciembre de 2026, con el tempo leído dentro de un 4 %:
+
+| Conjunto         | Sin quitar nada | Quitando 1 | Quitando 2 | Quitando 3 |
+| ---------------- | --------------- | ---------- | ---------- | ---------- |
+| Ajuste, antes    | 87 de 88        | 2 de 88    | 3 de 85    | 6 de 88    |
+| Ajuste, ahora    | 88 de 88        | 82 de 88   | 83 de 85   | 82 de 88   |
+| **Ciego, antes** | 36 de 42        | 4 de 39    | 6 de 41    | 4 de 40    |
+| **Ciego, ahora** | 38 de 42        | 26 de 39   | 31 de 41   | 27 de 40   |
+
+- «Antes» es la barra en el primer acorde. El guion da también la fila con todas
+  las tomas, donde un tempo a la mitad o al doble hace los compases de otro tamaño.
+- **Los ocho compases y la ventaja de dos se pusieron mirando el ajuste**; el
+  ciego se pasó una vez, después, y queda gastado para esta pregunta.
+- **Lo que no dice**: la anacrusa es un recorte del fichero, no una entrada
+  escrita así, y todo va a 4/4 contra un clic.
 
 ### Con Guitar-TECHS: una eléctrica, acorde a acorde
 

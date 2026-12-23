@@ -39,7 +39,6 @@ apartado.
 - **Tresillos en la hoja.**
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
-- **Que la hoja sacada de un sonido sepa dónde cae el compás.**
 - **Lo que el dominio de Ideas no sabe construir**, los arranques a tres por
   cuatro y la novena sobre la sexta o la séptima.
 - **Que las lecciones y las salidas ya recibidas lean el papel** de una parte.
@@ -180,9 +179,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   rasgueo o punteo y entra como una toma. **El tempo sale del audio** cuando la
   canción está vacía ([adr/0230](./adr/0230-el-tempo-de-una-grabacion-sale-del-audio.md)):
   a ciegas con GuitarSet, exacto en 79 de 120 tomas y un pariente —mitad, doble,
-  tresillo— en otras 32; se dice y lleva «La mitad» y «El doble». **Falta saber
-  dónde cae el compás** (el uno es el primer sonido) y el tempo de una toma en
-  vivo sin claqueta. Probado con tomas de GuitarSet como fichero, no con una nota
+  tresillo— en otras 32; se dice y lleva «La mitad» y «El doble». **La barra de la hoja de «Tocar» sale de dónde cambian
+  los acordes** ([adr/0289](./adr/0289-la-barra-sale-de-donde-cambian-los-acordes.md));
+  en una toma de componer el uno sigue siendo el primer sonido. **Falta** el tempo
+  de una toma en vivo sin claqueta. Probado con tomas de GuitarSet como fichero, no con una nota
   de voz de un teléfono ni con un MP3 de verdad.
 - **La toma se lee sola: hecho el 20 de diciembre de 2026**
   ([adr/0228](./adr/0228-la-toma-se-lee-sola.md)). No se elige rítmica o punteo:
@@ -551,7 +551,7 @@ y sin probar con un Guitar Pro de los que circulan, en un teléfono de verdad ni
 Safari. El trozo que se repite ya se elige por compases
 ([adr/0218](./adr/0218-el-trozo-que-se-repite-se-elige-por-compases.md)), y se cambia de pista con la canción abierta: a la cuenta suben las que caben ([adr/0240](./adr/0240-en-tocar-se-cambia-de-pista-y-se-guardan-las-que-caben.md)), sin probar con un fichero que no quepa entero. Quien no tiene tablatura saca una hoja de acordes de un vídeo o un sonido suyo ([adr/0242](./adr/0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)), probado con un vídeo, con una canción entera de casi cinco minutos y guardándola en una cuenta; sin probar en un teléfono de verdad ni en Safari. Falta:
 
-- **Que la hoja sacada de un sonido sepa dónde cae el compás.** El primer compás empieza donde entra el primer acorde ([adr/0246](./adr/0246-la-hoja-de-un-audio-empieza-en-el-primer-acorde.md)), que es una suposición: una anacrusa la descoloca y se mueve a mano en «Que coincidan». El tempo leído puede no ser el de la canción: se cambia a la mitad o al doble antes de abrirla ([adr/0245](./adr/0245-la-hoja-de-un-audio-se-escribe-a-la-mitad-o-al-doble.md)), no a un tresillo. Sin probar con una canción entera que abra con otros instrumentos.
+- **Que la hoja sacada de un sonido acierte más con el compás.** La primera barra sale de dónde cambian los acordes y, si lo oído entra a mitad de compás, la hoja abre con un compás corto ([adr/0289](./adr/0289-la-barra-sale-de-donde-cambian-los-acordes.md)): a ciegas con GuitarSet recortado, 84 de 120 en su sitio donde antes 14, y se vuelve a la barra en el primer acorde con un toque. Sigue escribiendo a cuatro un tres por cuatro. El tempo leído puede no ser el de la canción: se cambia a la mitad o al doble antes de abrirla ([adr/0245](./adr/0245-la-hoja-de-un-audio-se-escribe-a-la-mitad-o-al-doble.md)), no a un tresillo. Sin probar con una canción entera que abra con otros instrumentos.
 - **Sacarla de un enlace de YouTube** no se puede: su marco no deja leer el sonido.
 
 ## Lo que se decidió no hacer

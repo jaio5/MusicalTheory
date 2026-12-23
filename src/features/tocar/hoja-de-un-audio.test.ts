@@ -33,6 +33,7 @@ describe('sacar la hoja de un vídeo o un sonido', () => {
       titulo: 'mi ensayo',
       acordes: 2,
       bpm: 100,
+      anacrusa: 0,
       empiezaEnMs: 0,
       oido: { acordes: [DO, LA_MENOR], acabaEnMs: 4000 },
     });
@@ -114,6 +115,23 @@ describe('escribir la hoja a otro tempo', () => {
     const hoja = await escribirLaHoja(tarde, 'x', 120, escribir);
 
     expect(hoja!.empiezaEnMs).toBe(1300);
+    expect(hoja!.anacrusa).toBe(0);
+  });
+
+  it('si los acordes cambian a mitad de compás abre con un compás corto, salvo que se pida la barra en el primero', async () => {
+    const escribir = vi.fn().mockResolvedValue(new Uint8Array([1]));
+    // A 120: el primero dura dos pulsos y los demás cambian cada cuatro.
+    const aMitad = {
+      acordes: [DO, { ...LA_MENOR, at: 1000 }, { ...DO, at: 3000 }, { ...LA_MENOR, at: 5000 }],
+      acabaEnMs: 7000,
+    };
+
+    const leida = await escribirLaHoja(aMitad, 'x', 120, escribir);
+    const enElPrimero = await escribirLaHoja(aMitad, 'x', 120, escribir, 'primer-acorde');
+
+    expect(leida!.anacrusa).toBe(2);
+    expect(escribir.mock.calls[0]![0].anacrusa).toBe(2);
+    expect(enElPrimero!.anacrusa).toBe(0);
   });
 });
 

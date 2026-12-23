@@ -35,6 +35,7 @@ const SACADA = {
   titulo: 'ensayo',
   acordes: 4,
   bpm: 96,
+  anacrusa: 0,
   empiezaEnMs: 1300,
   oido: { acordes: [], acabaEnMs: 8000 },
 };
@@ -308,7 +309,7 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'La mitad' }));
 
     expect(await screen.findByText(/He escrito 3 acordes a 60 pulsos/)).toBeInTheDocument();
-    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 60);
+    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 60, undefined, 'leida');
     expect(sacarLaHoja).toHaveBeenCalledTimes(1);
     // A 60, la mitad ya se sale de lo que se escribe.
     expect(screen.getByRole('button', { name: 'La mitad' })).toBeDisabled();
@@ -326,9 +327,55 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'El doble' }));
 
     expect(await screen.findByText(/a 192 pulsos/)).toBeInTheDocument();
-    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 192);
+    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 192, undefined, 'leida');
     expect(screen.getByRole('button', { name: 'El doble' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'La mitad' })).toBeEnabled();
+  });
+
+  it('sin anacrusa dice que el compás empieza en el primer acorde, y no ofrece moverlo', async () => {
+    await oir(ensayo);
+
+    expect(screen.getByText(/El primer compás empieza donde entra el primer acorde/)).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Empezar el compás en el primer acorde' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('con anacrusa lo dice, y se puede volver a la barra en el primer acorde, que se queda al cambiar de tempo', async () => {
+    sacarLaHoja.mockResolvedValue({ ...SACADA, anacrusa: 2 });
+    escribirLaHoja.mockResolvedValue({ ...SACADA, fichero: new Uint8Array([5]) });
+    await oir(ensayo);
+
+    expect(screen.getByText(/abre con un compás corto de 2 pulsos/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar el compás en el primer acorde' }));
+
+    expect(await screen.findByText(/El primer compás empieza donde entra/)).toBeVisible();
+    expect(escribirLaHoja).toHaveBeenCalledWith(
+      SACADA.oido,
+      'ensayo',
+      96,
+      undefined,
+      'primer-acorde',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'El doble' }));
+    await waitFor(() =>
+      expect(escribirLaHoja).toHaveBeenLastCalledWith(
+        SACADA.oido,
+        'ensayo',
+        192,
+        undefined,
+        'primer-acorde',
+      ),
+    );
+  });
+
+  it('un compás corto de un pulso se dice en singular', async () => {
+    sacarLaHoja.mockResolvedValue({ ...SACADA, anacrusa: 1 });
+    await oir(ensayo);
+
+    expect(screen.getByText(/compás corto de 1 pulso\./)).toBeVisible();
   });
 
   it('si no se deja leer dice por qué y no monta nada', async () => {

@@ -20,7 +20,7 @@ import {
   type CapturedChord,
   type FotogramaDeTono,
 } from '@core/music';
-import { hojaDeLoOido, MAX_TITULO } from '@core/tutorial';
+import { hojaDeLoOido, MAX_TITULO, type BarraDeLaHoja } from '@core/tutorial';
 import { hojaDeAcordes } from '@media/hoja-importada';
 
 /** Lo que suena en el fichero. Lo dice quien lo sube: cada caso pide su ajuste (`PARA_UNA_MEZCLA`). */
@@ -40,6 +40,8 @@ export interface HojaEscrita {
   /** Cuántos acordes lleva y a qué tempo se ha escrito, para decirlo. */
   readonly acordes: number;
   readonly bpm: number;
+  /** Cuántos pulsos lleva el compás corto con el que abre; cero si la barra está en el primer acorde (adr/0289). */
+  readonly anacrusa: number;
   /** En qué milisegundo del fichero empieza la hoja: donde entra el primer acorde (adr/0246). */
   readonly empiezaEnMs: number;
   readonly oido: LoOido;
@@ -60,8 +62,9 @@ export async function escribirLaHoja(
   titulo: string,
   bpm: number | null,
   escribir: typeof hojaDeAcordes = hojaDeAcordes,
+  barra: BarraDeLaHoja = 'leida',
 ): Promise<HojaEscrita | null> {
-  const hoja = hojaDeLoOido(oido.acordes, oido.acabaEnMs, bpm);
+  const hoja = hojaDeLoOido(oido.acordes, oido.acabaEnMs, bpm, barra);
   if (hoja === null) {
     return null;
   }
@@ -71,6 +74,7 @@ export async function escribirLaHoja(
     titulo,
     acordes: hoja.acordes,
     bpm: hoja.bpm,
+    anacrusa: hoja.anacrusa,
     empiezaEnMs: hoja.empiezaEnMs,
     oido,
   };

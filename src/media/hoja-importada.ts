@@ -333,6 +333,8 @@ export interface ParaEscribirAcordes {
   readonly titulo: string;
   readonly bpm: number;
   readonly pulsosPorCompas: number;
+  /** Cuántos pulsos lleva el compás corto del principio, si lo oído entra a mitad de compás (adr/0289). */
+  readonly anacrusa?: number;
   /** Un pulso cada uno: los trastes de la sexta a la primera —nulo, la muda— o nulo si es silencio. */
   readonly pulsos: readonly {
     readonly trastes: readonly (number | null)[] | null;
@@ -363,8 +365,13 @@ function pulsoEnTex(pulso: ParaEscribirAcordes['pulsos'][number]): string {
  */
 export async function hojaDeAcordes(para: ParaEscribirAcordes): Promise<Uint8Array> {
   const alphaTab = await import('@coderline/alphatab');
+  const anacrusa = para.anacrusa ?? 0;
   const compases: string[] = [];
-  for (let i = 0; i < para.pulsos.length; i += para.pulsosPorCompas) {
+  if (anacrusa > 0) {
+    // `\ac` le dice a alphaTab que el primer compás es más corto que lo que marca.
+    compases.push(`\\ac ${para.pulsos.slice(0, anacrusa).map(pulsoEnTex).join(' ')}`);
+  }
+  for (let i = anacrusa; i < para.pulsos.length; i += para.pulsosPorCompas) {
     compases.push(
       para.pulsos
         .slice(i, i + para.pulsosPorCompas)
