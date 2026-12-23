@@ -59,7 +59,9 @@ Lo usan cuatro sitios:
 
 ## Consecuencias
 
-- Las lecciones y las salidas ya recibidas siguen sin leer el papel.
+- Las salidas ya recibidas lo dicen desde el
+  [adr/0296](./0296-ideas-nombra-cada-parte-con-su-papel.md); las lecciones no
+  nombran partes.
 - Las marcas del MIDI se han comprobado leyendo los bytes del fichero en las
   pruebas, no abriendo el fichero en un secuenciador.
 - En Ensayar el rótulo se ha visto en Chromium a 390 y a 1280 de ancho con el

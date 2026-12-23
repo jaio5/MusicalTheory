@@ -288,7 +288,9 @@ describe('la forma', () => {
 
     expect(fila('Que «Coro» haga de estribillo.')).toHaveTextContent('Ya está así.');
     expect(screen.getByText('Cambiar el papel de una parte que ya no está.')).toBeInTheDocument();
-    expect(fila('Repetir «Estrofa» detrás de «Coro».')).toHaveTextContent('No cabe otra parte.');
+    expect(fila('Repetir «Estrofa» detrás de «Estribillo: Coro».')).toHaveTextContent(
+      'No cabe otra parte.',
+    );
     expect(screen.getAllByText('Repetir una parte que ya no está.')).toHaveLength(2);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
