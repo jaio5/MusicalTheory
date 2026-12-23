@@ -41,8 +41,8 @@ ofrece en lo oído; en un acorde escrito a mano nadie ha confundido nada.
 
 ## Consecuencias
 
-- **Al revés no está**: cambiar una nota por un acorde pide partir el bloque que
-  suena debajo y decidir qué grado es, y queda sin hacer.
+- La vuelta —una nota que era un acorde— es el
+  [adr/0288](./0288-una-nota-oida-que-era-un-acorde.md).
 - Con el punteo lleno no hace nada, para no borrar el acorde sin escribir la nota.
 - Si el vecino ya dura dieciséis pulsos, se queda en su tope y lo de después se
   adelanta.

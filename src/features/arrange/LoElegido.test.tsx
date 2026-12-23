@@ -526,3 +526,67 @@ describe('Un acorde oído que era una nota suelta', () => {
     expect(onSoltar).toHaveBeenCalledOnce();
   });
 });
+
+// adr/0288: la vuelta. Una nota oída que era un acorde.
+describe('Una nota oída que era un acorde', () => {
+  function conLaNota(note: Partial<LeadNote>, bloques = [writtenBlock('a', 'I', 4)]) {
+    const { actions } = useArrangementStore.getState();
+    actions.replace({
+      parts: [
+        {
+          id: 'p',
+          name: 'Estrofa',
+          bars: 1,
+          blocks: bloques,
+          notes: [{ id: 'n', offset: 7, start: 2, length: 1, clarity: 0.9, ...note }],
+        },
+      ],
+    });
+    const onSoltar = vi.fn();
+    render(
+      <LoElegido
+        tonic={DO}
+        mode="major"
+        beatsPerBar={4}
+        selectedNoteId="n"
+        conTab={false}
+        onSoltar={onSoltar}
+        onLlevado={vi.fn()}
+      />,
+    );
+    return onSoltar;
+  }
+  const elBoton = () => screen.queryByRole('button', { name: /era el acorde/i });
+
+  it('en una nota escrita a mano no se ofrece', () => {
+    conLaNota({ clarity: undefined });
+
+    expect(elBoton()).not.toBeInTheDocument();
+  });
+
+  it('ni en una de fuera de la escala, ni en una que dejaría un hueco', () => {
+    conLaNota({ offset: 1 });
+    expect(elBoton()).not.toBeInTheDocument();
+    cleanup();
+
+    conLaNota({ start: 6 });
+    expect(elBoton()).not.toBeInTheDocument();
+  });
+
+  it('en una oída, quita la nota, parte el acorde de debajo y deja elegido el nuevo', () => {
+    const onSoltar = conLaNota({});
+
+    fireEvent.click(screen.getByRole('button', { name: /era el acorde G/ }));
+
+    const { arrangement, selectedBlockId } = useArrangementStore.getState();
+    const parte = arrangement.parts[0]!;
+    expect(parte.blocks.map((b) => [b.degree, b.beats])).toEqual([
+      ['I', 2],
+      ['V', 1],
+      ['I', 1],
+    ]);
+    expect(parte.notes).toEqual([]);
+    expect(onSoltar).toHaveBeenCalledOnce();
+    expect(parte.blocks[1]!.id).toBe(selectedBlockId);
+  });
+});

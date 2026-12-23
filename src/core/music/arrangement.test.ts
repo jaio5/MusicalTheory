@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   addBlock,
   blockAsNote,
+  gradoDeLaNota,
+  noteAsBlock,
   confirmNote,
   addNote,
   addPart,
@@ -279,6 +281,100 @@ describe('un acorde que era una nota suelta', () => {
     const antes = montaje();
 
     expect(blockAsNote(antes, 'nadie', 'major', 'n')).toBe(antes);
+  });
+});
+
+// adr/0288: la vuelta, lo que la toma leyó como nota y era un acorde.
+describe('una nota que era un acorde', () => {
+  const IDS = { bloque: 'nuevo', resto: 'resto' };
+  const conNota = (nota: Partial<LeadNote>): Arrangement =>
+    addNote(montaje(), 'estrofa', { id: 'n', offset: 7, start: 5, length: 2, ...nota });
+  const bloques = (a: Arrangement) => a.parts[0]!.blocks.map((b) => [b.id, b.degree, b.beats]);
+
+  it('el grado es el de la escala con esa fundamental, en cualquier octava', () => {
+    expect(gradoDeLaNota(7, 'major')).toBe('V');
+    expect(gradoDeLaNota(-3, 'major')).toBe('vi');
+    expect(gradoDeLaNota(15, 'minor')).toBe('III');
+    expect(gradoDeLaNota(1, 'major')).toBeNull();
+  });
+
+  it('parte el acorde de debajo en tres y lo de después no se mueve', () => {
+    const a = noteAsBlock(conNota({}), 'n', 'major', IDS);
+
+    expect(bloques(a)).toEqual([
+      ['a', 'I', 4],
+      ['b', 'vi', 1],
+      ['nuevo', 'V', 2],
+      ['resto', 'vi', 1],
+      ['c', 'IV', 4],
+    ]);
+    expect(a.parts[0]!.notes).toEqual([]);
+  });
+
+  it('al principio de un acorde, lo que queda de él conserva su identidad', () => {
+    expect(bloques(noteAsBlock(conNota({ start: 4 }), 'n', 'major', IDS))).toEqual([
+      ['a', 'I', 4],
+      ['nuevo', 'V', 2],
+      ['b', 'vi', 2],
+      ['c', 'IV', 4],
+    ]);
+  });
+
+  it('no pasa de donde acaba el acorde de debajo, y lo sustituye si lo llena', () => {
+    expect(bloques(noteAsBlock(conNota({ start: 7, length: 4 }), 'n', 'major', IDS))).toEqual([
+      ['a', 'I', 4],
+      ['b', 'vi', 3],
+      ['nuevo', 'V', 1],
+      ['c', 'IV', 4],
+    ]);
+    expect(bloques(noteAsBlock(conNota({ start: 4, length: 4 }), 'n', 'major', IDS))).toEqual([
+      ['a', 'I', 4],
+      ['nuevo', 'V', 4],
+      ['c', 'IV', 4],
+    ]);
+  });
+
+  it('entra en el pulso entero más cercano y dura al menos uno', () => {
+    expect(bloques(noteAsBlock(conNota({ start: 1.75, length: 0.25 }), 'n', 'major', IDS))).toEqual(
+      [
+        ['a', 'I', 2],
+        ['nuevo', 'V', 1],
+        ['resto', 'I', 1],
+        ['b', 'vi', 4],
+        ['c', 'IV', 4],
+      ],
+    );
+  });
+
+  it('justo al final de los acordes se añade detrás; más allá no, que dejaría un hueco', () => {
+    expect(bloques(noteAsBlock(conNota({ start: 12 }), 'n', 'major', IDS)).at(-1)).toEqual([
+      'nuevo',
+      'V',
+      2,
+    ]);
+    const lejos = conNota({ start: 14 });
+    expect(noteAsBlock(lejos, 'n', 'major', IDS)).toBe(lejos);
+  });
+
+  it('una nota de fuera de la escala no dice qué acorde era', () => {
+    const fuera = conNota({ offset: 1 });
+
+    expect(noteAsBlock(fuera, 'n', 'major', IDS)).toBe(fuera);
+  });
+
+  it('con la parte llena de acordes no toca nada', () => {
+    let llena = conNota({ start: 1, length: 1 });
+    while (llena.parts[0]!.blocks.length < MAX_PART_BLOCKS) {
+      llena = addBlock(llena, 'estrofa', bloque(`x${llena.parts[0]!.blocks.length}`, 'I', 1));
+    }
+
+    expect(noteAsBlock(llena, 'n', 'major', IDS)).toBe(llena);
+  });
+
+  it('una nota que no existe no cambia nada', () => {
+    const antes = montaje();
+
+    expect(noteAsBlock(antes, 'nadie', 'major', IDS)).toBe(antes);
   });
 });
 

@@ -28,6 +28,7 @@ import {
   bloquesSinTraduccion,
   addNote,
   blockAsNote,
+  noteAsBlock,
   addPart,
   EMPTY_ARRANGEMENT,
   findBlock,
@@ -131,6 +132,8 @@ export interface ArrangementActions {
    * queda la nota (adr/0287). Devuelve la nota, o nulo si no se pudo escribir.
    */
   blockAsNote(blockId: string, mode: KeyMode): string | null;
+  /** La nota era un acorde: la vuelta (adr/0288). Devuelve el bloque, o nulo. */
+  noteAsBlock(noteId: string, mode: KeyMode): string | null;
   /** Cambia el acorde de un bloque y lo da por bueno: es la corrección. */
   fixBlock(blockId: string, degree: DegreeSymbol): void;
   /** Deja el acorde como está y deja de preguntar por él. */
@@ -499,6 +502,11 @@ export const useArrangementStore = create<ArrangementState>((set, get) => {
         const id = nuevoId('nota');
         cambiar((actual) => blockAsNote(actual, blockId, mode, id));
         return findNote(get().arrangement, id) === null ? null : id;
+      },
+      noteAsBlock(noteId, mode) {
+        const ids = { bloque: nuevoId('bloque'), resto: nuevoId('bloque') };
+        cambiar((actual) => noteAsBlock(actual, noteId, mode, ids));
+        return findBlock(get().arrangement, ids.bloque) === null ? null : ids.bloque;
       },
       fixBlock(blockId, degree) {
         cambiar((actual) => fixBlock(actual, blockId, degree));

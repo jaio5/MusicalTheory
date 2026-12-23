@@ -14,6 +14,8 @@ import {
 import { useMemo } from 'react';
 
 import {
+  gradoDeLaNota,
+  noteAsBlock,
   MAX_BLOCK_BEATS,
   NOMBRE_DEL_BAJO,
   bajosPosibles,
@@ -292,6 +294,13 @@ export function LoElegido({
     const leida = { ...nota.note, offset: nota.note.offset + octava };
     const escrita = writeNote(leida, tonic, mode);
     const nombre = conOctava(`${escrita.letter}${escrita.accidental}`, escrita.octave, numeracion);
+    // Lo que el lienzo escribiría, preguntado al dominio: si no cambia nada, no
+    // hay acorde que ofrecer.
+    const grado = nota.note.clarity === undefined ? null : gradoDeLaNota(nota.note.offset, mode);
+    const cabe =
+      grado !== null &&
+      noteAsBlock(arrangement, nota.note.id, mode, { bloque: 'a', resto: 'b' }) !== arrangement;
+    const elAcorde = cabe ? blockChord(tonic, mode, { degree: grado }).symbol : null;
     return (
       <section aria-label="Lo elegido" className="superficie mb-4 flex flex-col gap-3 p-3">
         <Cabecera
@@ -324,6 +333,28 @@ export function LoElegido({
               acciones.endGesture();
             }}
           />
+        )}
+        {/* La vuelta de «Era una nota suelta» (adr/0288), y como ella solo en lo
+            oído. Sin acorde que ofrecer —la nota no es de la escala, o cae donde
+            dejaría un hueco— no sale. */}
+        {elAcorde !== null && (
+          <div className="flex flex-col gap-1">
+            <Chip
+              tamano="compacto"
+              className="w-fit"
+              ariaLabel={`${nombre} era el acorde ${elAcorde}`}
+              onClick={() => {
+                const bloque = acciones.noteAsBlock(nota.note.id, mode);
+                onSoltar();
+                // El botón solo sale si el acorde cabe; si aun así no entrara,
+                // esto deja sin elegir nada, que es lo que hay.
+                acciones.elegirBloque(bloque);
+              }}
+            >
+              Era el acorde {elAcorde}
+            </Chip>
+            <p className="text-text-muted">Quita la nota y escribe el acorde en su sitio.</p>
+          </div>
         )}
         {conTab && (
           <p className="text-text-muted hidden pointer-fine:block">

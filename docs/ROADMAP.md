@@ -36,7 +36,7 @@ apartado.
 - **Las capas, lo que les queda**: su tablatura.
 - **Una nota sola, escrita como nota** en la toma y en diferido, y los power
   chords en diferido.
-- **Tresillos en la hoja**, y cambiar una nota por un acorde en la partitura.
+- **Tresillos en la hoja.**
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
 - **Que la hoja sacada de un sonido sepa dónde cae el compás.**
@@ -194,8 +194,9 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   no está medido con una eléctrica, con el micro de un teléfono ni con arpegios
   que dejan sonar las cuerdas. Un acorde oído que era una nota
   suelta ya se cambia por ella
-  ([adr/0287](./adr/0287-un-acorde-oido-que-era-una-nota.md)); queda al revés,
-  cambiar una nota por un acorde. **Acertar qué acorde es** ha subido con el modelo de
+  ([adr/0287](./adr/0287-un-acorde-oido-que-era-una-nota.md)), y una nota oída que
+  era un acorde, por él
+  ([adr/0288](./adr/0288-una-nota-oida-que-era-un-acorde.md)). **Acertar qué acorde es** ha subido con el modelo de
   acordes (adr/0233); medirlo con quien la usa sí pide las grabaciones.
 - **El modelo de armónicos está cambiado**
   ([adr/0107](./adr/0107-los-armonicos-se-miden-en-su-serie.md)). Cada armónico se
