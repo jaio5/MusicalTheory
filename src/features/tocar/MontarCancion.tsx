@@ -296,6 +296,29 @@ export function MontarCancion({
               >
                 El doble
               </Button>
+              {/* A tres, el tempo leído sale también en tresillo: solo ahí se ofrecen (adr/0303). */}
+              {deUnAudio.hoja.pulsosPorCompas === 3 && (
+                <>
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    tamano="compacto"
+                    disabled={(deUnAudio.hoja.bpm * 2) / 3 < TEMPO_MINIMO}
+                    onClick={() => void aOtroTempo(Math.round((deUnAudio.hoja.bpm * 2) / 3))}
+                  >
+                    Dos tercios
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    tamano="compacto"
+                    disabled={deUnAudio.hoja.bpm * 1.5 > TEMPO_MAXIMO}
+                    onClick={() => void aOtroTempo(Math.round(deUnAudio.hoja.bpm * 1.5))}
+                  >
+                    Una vez y media
+                  </Button>
+                </>
+              )}
             </div>
             {/* El compás no se lee del sonido: a tres lo pone quien lo sabe (adr/0302). */}
             <div className="flex flex-wrap items-center gap-2">

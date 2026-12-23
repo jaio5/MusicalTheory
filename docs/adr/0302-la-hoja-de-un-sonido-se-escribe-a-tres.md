@@ -35,7 +35,9 @@ a tres por cuatro, y «Escribirla a cuatro» la devuelve.**
   fichero y el mando. Mirado en Chromium con un WAV de senos a tres.
 - No se ha probado con una canción de verdad a tres ni con oídos ajenos.
 - El tempo de una canción a tres puede salir en tresillo —dos tercios o una vez
-  y media (adr/0230)—, y eso sigue sin mando: solo hay mitad y doble.
+  y media (adr/0230)—: desde el
+  [ADR 0303](./0303-a-tres-el-tempo-se-cambia-tambien-en-tresillo.md) tiene sus
+  dos botones, solo a tres.
 - El seis por ocho no está: se escribe a tres o a cuatro.
 
 ## Alternativas descartadas
