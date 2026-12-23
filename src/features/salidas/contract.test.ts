@@ -782,8 +782,12 @@ describe('el porqué tiene que ser verdad', () => {
     expect(miente('Mete un Bb6 de bossa.')).toBe('nombra Bb6');
     expect(miente('Un Dadd9 abriría el color.')).toBe('nombra Dadd9');
     expect(miente('Acaba en Dm6, como una bossa.')).toBe('nombra Dm6');
+    // Y con la novena encima (adr/0294): entero, no como un `Bb6` con un 9 suelto.
+    expect(miente('Un Bb69 lo abriría.')).toBe('nombra Bb69');
+    expect(miente('Prueba un Dmaj9.')).toBe('nombra Dmaj9');
     // Como la séptima: lo añadido no cambia qué acorde es.
     expect(miente('El C6 del principio descansa y el Am6 lo oscurece.')).toBeNull();
+    expect(miente('El C69 del principio descansa, y un Cmaj9 también.')).toBeNull();
     // Y en su sitio: `G C6` vuelve a ser `V I`, que llega al 4 y no al 2.
     const conSexta: SalidasRequest = {
       ...EN_DO,

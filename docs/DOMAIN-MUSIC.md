@@ -214,7 +214,11 @@ esas notas, **cualquier cuatro notas con la tríada mayor dentro se leían
 (`Cadd9`: do, re, mi, sol). Un `C6` y un `Am7` son las mismas cuatro notas, y lo
 que los separa es la fundamental: se mira primero si es una séptima desde ella, y
 si no, si es una de estas tres. La sexta cuenta como cuatríada —es el reposo de
-una canción de séptimas— y la novena añadida es una tríada con un color.
+una canción de séptimas— y la novena añadida es una tríada con un color. **Con la
+novena sobre la sexta o sobre la séptima mayor son otras dos**
+([adr/0294](./adr/0294-la-novena-sobre-la-sexta-o-la-septima.md)): `seisNueve`
+(`C69`: do, re, mi, sol, la) y `major9` (`Cmaj9`: do, re, mi, sol, si), que
+cuentan como cuatríadas y son el reposo de una bossa.
 
 **Lo que no es ninguna de esas entra como su tríada**: un `C9` o un `C7b9` son el
 I a secas, porque el bloque no sabe guardar la novena con su séptima, y el

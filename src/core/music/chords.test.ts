@@ -544,7 +544,13 @@ describe('Las especies con una nota añadida', () => {
   });
 
   it('dicen las mismas notas y el mismo cifrado que el catalogo del buscador', () => {
-    const enElCatalogo = { sexta: '6', sextaMenor: 'm6', add9: 'add9' } as const;
+    const enElCatalogo = {
+      sexta: '6',
+      sextaMenor: 'm6',
+      add9: 'add9',
+      seisNueve: '69',
+      major9: 'maj9',
+    } as const;
     for (const [especie, sufijo] of Object.entries(enElCatalogo)) {
       const forma = CHORD_SHAPES[sufijo]!;
       expect(esEspecieAnadida(especie)).toBe(true);
@@ -570,6 +576,9 @@ describe('Las especies con una nota añadida', () => {
     expect(esCuatriada('sextaMenor')).toBe(true);
     expect(esCuatriada('major7')).toBe(true);
     expect(esCuatriada('add9')).toBe(false);
+    // Con la sexta o la séptima debajo, la novena ya habla en cuatríadas (adr/0294).
+    expect(esCuatriada('seisNueve')).toBe(true);
+    expect(esCuatriada('major9')).toBe(true);
     expect(esCuatriada('sus4')).toBe(false);
     expect(esCuatriada(null)).toBe(false);
   });

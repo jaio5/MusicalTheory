@@ -108,6 +108,9 @@ describe('cómo se escribe', () => {
   it('lo tecleado se parte por la barra', () => {
     expect(partirElBajoEscrito('C')).toEqual({ acorde: 'C', bajo: null });
     expect(partirElBajoEscrito('C/E')).toEqual({ acorde: 'C', bajo: 4 });
+    // La barra de la sexta con novena no es la del bajo (adr/0294).
+    expect(partirElBajoEscrito('G6/9')).toEqual({ acorde: 'G69', bajo: null });
+    expect(partirElBajoEscrito('G6/9/B')).toEqual({ acorde: 'G69', bajo: 11 });
     expect(partirElBajoEscrito('D/f#')).toEqual({ acorde: 'D', bajo: 6 });
     expect(partirElBajoEscrito('F/Bb')).toEqual({ acorde: 'F', bajo: 10 });
     // A medio escribir sigue siendo el acorde; lo que no es una nota no es un bajo.

@@ -303,18 +303,22 @@ const ESPECIE_SIMPLE: Readonly<Record<EspecieSimple, { semitonos: number[]; sufi
  * detrás de un romano es la primera inversión (`docs/DOMAIN-MUSIC.md`). El `C6`
  * del cifrado americano no tiene esa duda, y es lo que se ve en pantalla.
  */
-export type EspecieAnadida = 'sexta' | 'sextaMenor' | 'add9';
+export type EspecieAnadida = 'sexta' | 'sextaMenor' | 'add9' | 'seisNueve' | 'major9';
 
 const ESPECIE_ANADIDA: Readonly<Record<EspecieAnadida, { semitonos: number[]; sufijo: string }>> = {
   sexta: { semitonos: [0, 4, 7, 9], sufijo: '6' },
   sextaMenor: { semitonos: [0, 3, 7, 9], sufijo: 'm6' },
   add9: { semitonos: [0, 2, 4, 7], sufijo: 'add9' },
+  // La novena sobre la sexta y sobre la séptima mayor: el reposo de una bossa
+  // (adr/0294). Se escribe `C69`, sin barra, que en un cifrado es la del bajo.
+  seisNueve: { semitonos: [0, 2, 4, 7, 9], sufijo: '69' },
+  major9: { semitonos: [0, 2, 4, 7, 11], sufijo: 'maj9' },
 };
 
 /**
  * Lo que un bloque puede llevar encima de su grado.
  *
- * Una de las siete séptimas, una de las seis simples o una de las tres con nota
+ * Una de las siete séptimas, una de las seis simples o una de las cinco con nota
  * añadida. Una sola especie y no un campo por familia: al guardar la canción
  * viajan en una lista paralela a los grados, y dos listas que hay que mantener
  * alineadas son dos maneras de desalinearlas.
@@ -358,7 +362,7 @@ export function especieAnadidaDe(
  * color, el del pop, y no dice que la canción vaya en cuatríadas.
  */
 export function esCuatriada(value: unknown): boolean {
-  return esSeventhQuality(value) || value === 'sexta' || value === 'sextaMenor';
+  return esSeventhQuality(value) || (esEspecieAnadida(value) && value !== 'add9');
 }
 
 /** La forma de una especie que no es una séptima: sus semitonos y su sufijo. */

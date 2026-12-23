@@ -229,6 +229,9 @@ describe('lo que cumple cada etiqueta', () => {
       );
     expect(cierra('major', 'sexta')).toBe(true);
     expect(cierra('minor', 'sextaMenor')).toBe(true);
+    // Con la novena encima sigue siendo el reposo de una bossa (adr/0294).
+    expect(cierra('major', 'seisNueve')).toBe(true);
+    expect(cierra('major', 'major9')).toBe(true);
     expect(cierra('major', 'add9')).toBe(false);
     // Y sin el dos-cinco, la sexta sola tampoco.
     expect(

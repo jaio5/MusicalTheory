@@ -154,6 +154,27 @@ describe('la partitura en MusicXML', () => {
     );
   });
 
+  /** La novena sobre la séptima mayor tiene su `kind`; sobre la sexta, se suma (adr/0294). */
+  it('la novena sobre la sexta o la séptima sale con su especie', () => {
+    const [uno] = compases(
+      partituraEnMusicXml(
+        {
+          parts: [
+            parte({
+              bars: 1,
+              blocks: [writtenBlock('a', 'I', 2, 'major9'), writtenBlock('b', 'I', 2, 'seisNueve')],
+            }),
+          ],
+        },
+        cabecera(),
+      )!,
+    );
+    expect(uno).toContain('<kind text="maj9">major-ninth</kind></harmony>');
+    expect(uno).toContain(
+      '<kind text="69">major-sixth</kind><degree><degree-value>9</degree-value>',
+    );
+  });
+
   it('la especie del cifrado es la del bloque, no la de la tríada del grado', () => {
     const [uno, dos] = compases(
       partituraEnMusicXml(

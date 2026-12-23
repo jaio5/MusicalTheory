@@ -37,8 +37,8 @@ apartado.
   chords en diferido.
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
-- **Lo que el dominio de Ideas no sabe construir**, los arranques a tres por
-  cuatro y la novena sobre la sexta o la séptima.
+- **Lo que el dominio de Ideas no sabe construir**: los arranques a tres por
+  cuatro.
 - **Que las lecciones y las salidas ya recibidas lean el papel** de una parte.
 
 ## El objetivo
@@ -304,10 +304,11 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
     continuar: baja la andaluza de la relativa menor
     ([adr/0239](./adr/0239-flamenco-en-mayor-es-la-andaluza-de-la-relativa.md));
     al retocar no, y la pantalla lo dice con el aviso.
-  - **La novena sobre la sexta o la séptima** (`6/9`, `maj9`): un bloque guarda la
-    sexta y la novena añadida
-    ([adr/0238](./adr/0238-un-bloque-puede-llevar-sexta-o-novena-anadida.md)), no
-    las dos a la vez. Pedir bossa sobre una canción sin sensible ya trae su dos-cinco al continuar; al retocar rara vez hay una idea que lo sea (ninguna en nueve canciones de cuatro acordes probadas), y al continuar un vaivén de dos acordes tampoco. Y en una bossa en menor el motor no escribe el `im6` por su
+  - **La novena sobre la sexta o la séptima mayor** (`C69`, `Cmaj9`) ya la guarda un
+    bloque ([adr/0294](./adr/0294-la-novena-sobre-la-sexta-o-la-septima.md)): se
+    escribe en el buscador, cuenta como tónica de bossa y un arranque la trae. El
+    motor no la pone por su cuenta al continuar, y la IA no se ha examinado con
+    esas dos especies. Pedir bossa sobre una canción sin sensible ya trae su dos-cinco al continuar; al retocar rara vez hay una idea que lo sea (ninguna en nueve canciones de cuatro acordes probadas), y al continuar un vaivén de dos acordes tampoco. Y en una bossa en menor el motor no escribe el `im6` por su
     cuenta.
   - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
     sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.
