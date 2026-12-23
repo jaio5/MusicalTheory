@@ -466,13 +466,23 @@ describe('con capas grabadas encima (adr/0278)', () => {
     expect(player.capasDichas.at(-1)).toMatchObject([{ entraMs: -2400, nivel: 1 }]);
   });
 
-  it('una parte suelta suena sin ellas: se grabaron sobre la cancion entera', () => {
+  it('con una parte suelta, entran por donde esa parte cae en la cancion (adr/0280)', () => {
     useCapas.getState().acciones.anadir(grabada());
     const { player, vista } = montar();
 
     act(() => vista.result.current.toggle('estribillo'));
 
-    expect(player.capasDichas.at(-1)).toEqual([]);
+    // El estribillo empieza a los ocho pulsos: a 100, 4800 ms más adentro.
+    expect(player.capasDichas.at(-1)).toMatchObject([{ entraMs: -2400 - 4800 }]);
+  });
+
+  it('con la primera parte suelta, entran como con la cancion entera', () => {
+    useCapas.getState().acciones.anadir(grabada());
+    const { player, vista } = montar();
+
+    act(() => vista.result.current.toggle('estrofa'));
+
+    expect(player.capasDichas.at(-1)).toMatchObject([{ entraMs: -2400 }]);
   });
 
   it('la grabada a otro tempo no suena', () => {

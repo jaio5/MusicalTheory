@@ -131,8 +131,8 @@ export function MandoDeLasCapas({
             </p>
           )}
           <p className="text-text-muted">
-            Las capas suenan al escuchar la canción entera. Se guardan en este navegador, con la
-            canción que hay delante: no viajan a tu cuenta y el sonido no sale de este equipo.
+            Se guardan en este navegador, con la canción que hay delante: no viajan a tu cuenta y el
+            sonido no sale de este equipo.
           </p>
         </div>
       </div>
