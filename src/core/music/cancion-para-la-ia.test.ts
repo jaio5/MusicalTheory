@@ -197,6 +197,17 @@ describe('cancionParaLaIa', () => {
 
   // El lienzo no escribe ni hace sonar la séptima de una tríada (adr/0281):
   // decírsela al modelo sería contarle un acorde que no está.
+  it('un bajo de fuera del acorde no viaja: el modelo lee el acorde sin él', () => {
+    // adr/0299
+    const leida = cancionParaLaIa({
+      ...ENTRADA,
+      arrangement: {
+        parts: [{ ...ESTROFA, blocks: [bloque('b1', 'I', 4, { bajo: '+2' })] }],
+      },
+    });
+    expect('bajo' in leida.partes[0]!.acordes[0]!).toBe(false);
+  });
+
   it('un bajo que el acorde no lleva no viaja', () => {
     const leida = cancionParaLaIa({
       ...ENTRADA,

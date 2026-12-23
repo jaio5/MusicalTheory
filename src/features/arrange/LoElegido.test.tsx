@@ -471,6 +471,21 @@ describe('El bajo del acorde elegido', () => {
     expect(screen.getByRole('button', { name: 'F, la séptima' })).toBeInTheDocument();
   });
 
+  it('un bajo de fuera del acorde se ve puesto, y se quita eligiendo otro', () => {
+    // adr/0299
+    conAcorde({ bajo: '+2' });
+
+    expect(screen.getByRole('group', { name: 'El bajo de C/D' })).toBeInTheDocument();
+    const deFuera = screen.getByRole('button', { name: 'D, de fuera del acorde' });
+    expect(deFuera).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(deFuera);
+    expect(bajoGuardado()).toBe('+2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'C, la fundamental' }));
+    expect(bajoGuardado()).toBeUndefined();
+    expect(screen.queryByRole('button', { name: /de fuera del acorde/ })).toBeNull();
+  });
+
   it('cambiarlo por otro escrito con barra lo pone con su bajo', () => {
     conAcorde();
 

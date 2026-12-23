@@ -16,10 +16,12 @@ import {
 } from './arrangement';
 import {
   BAJOS,
+  bajoPara,
   bajoQueEs,
   bajosPosibles,
   cifradoConBajo,
   esBajoDelBloque,
+  esInversion,
   nombreDelBajo,
   notaDelBajo,
   partirElBajoEscrito,
@@ -89,10 +91,29 @@ describe('qué nota del acorde va abajo', () => {
     expect(bajoQueEs(DO, [0, 4, 7], 2)).toBeNull();
   });
 
-  it('solo reconoce los tres que hay', () => {
+  it('reconoce las tres inversiones y las once distancias', () => {
     expect(esBajoDelBloque('tercera')).toBe(true);
+    expect(esBajoDelBloque('+1')).toBe(true);
+    expect(esBajoDelBloque('+11')).toBe(true);
     expect(esBajoDelBloque('novena')).toBe(false);
+    expect(esBajoDelBloque('+0')).toBe(false);
+    expect(esBajoDelBloque('+12')).toBe(false);
     expect(esBajoDelBloque(3)).toBe(false);
+    expect(esInversion('quinta')).toBe(true);
+    expect(esInversion('+2')).toBe(false);
+  });
+
+  it('una altura se guarda como inversión si es del acorde y como distancia si no', () => {
+    expect(bajoPara(DO, [0, 4, 7], 4)).toBe('tercera');
+    expect(bajoPara(DO, [0, 4, 7], 2)).toBe('+2');
+    expect(bajoPara(DO, [0, 4, 7], 11)).toBe('+11');
+    expect(bajoPara(SOL, [7, 11, 2], 5)).toBe('+10');
+    expect(bajoPara(DO, [0, 4, 7], 0)).toBeNull();
+  });
+
+  it('el bajo de fuera está a su distancia, lleve el acorde lo que lleve', () => {
+    expect(notaDelBajo(DO, [0, 4, 7], '+2')).toBe(2);
+    expect(notaDelBajo(SOL, [7, 2], '+10')).toBe(5);
   });
 });
 
@@ -103,6 +124,15 @@ describe('cómo se escribe', () => {
     expect(cifradoConBajo('Cm', DO, [0, 3, 7], 3)).toBe('Cm/Eb');
     expect(cifradoConBajo('Ab', 8, [8, 0, 3], 0)).toBe('Ab/C');
     expect(nombreDelBajo('G7', SOL, [7, 11, 2, 5], 5)).toBe('F');
+  });
+
+  it('el bajo de fuera se escribe por su distancia a la fundamental', () => {
+    expect(cifradoConBajo('C', DO, [0, 4, 7], 2)).toBe('C/D');
+    expect(cifradoConBajo('C', DO, [0, 4, 7], 11)).toBe('C/B');
+    expect(cifradoConBajo('C', DO, [0, 4, 7], 10)).toBe('C/Bb');
+    expect(cifradoConBajo('C', DO, [0, 4, 7], 6)).toBe('C/F#');
+    expect(cifradoConBajo('Bb', 10, [10, 2, 5], 0)).toBe('Bb/C');
+    expect(cifradoConBajo('F#m', 6, [6, 9, 1], 4)).toBe('F#m/E');
   });
 
   it('lo tecleado se parte por la barra', () => {
@@ -136,6 +166,15 @@ describe('el bloque con su bajo', () => {
       blockChord(DO, 'major', con(writtenBlock('a', 'V', 4, 'dominant7'), { bajo: 'septima' }))
         .symbol,
     ).toBe('G7/F');
+  });
+
+  it('el bajo de fuera también sigue al acorde al cambiar de tonalidad', () => {
+    const conRe = con(writtenBlock('a', 'I', 4), { bajo: '+2' });
+    expect(blockChord(DO, 'major', conRe)).toMatchObject({ symbol: 'C/D', bass: 2 });
+    expect(blockChord(RE, 'major', conRe).symbol).toBe('D/E');
+    expect(
+      setBlockBass(cancion(writtenBlock('a', 'I', 4)), 'a', '+11').parts[0]!.blocks[0]!.bajo,
+    ).toBe('+11');
   });
 
   it('un bajo que el acorde no lleva lo deja en estado fundamental', () => {
@@ -177,8 +216,8 @@ describe('lo que suena', () => {
     expect(voiceForPlayback(DO, [0, 4, 7], 48, 7)).toEqual([55, 60, 64]);
   });
 
-  it('un bajo que no es del acorde no cuenta', () => {
-    expect(voiceForPlayback(DO, [0, 4, 7], 48, 2)).toEqual([48, 52, 55]);
+  it('un bajo que no es del acorde va debajo, con el acorde entero encima', () => {
+    expect(voiceForPlayback(DO, [0, 4, 7], 48, 2)).toEqual([50, 52, 55, 60]);
   });
 
   it('la canción suena con cada acorde sobre su bajo', () => {

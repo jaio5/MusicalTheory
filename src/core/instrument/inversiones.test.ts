@@ -32,11 +32,21 @@ describe('las formas de un acorde invertido', () => {
     }
   });
 
-  it('un bajo que no es del acorde no cuenta: salen las de siempre', () => {
+  it('un bajo que no es del acorde va solo en la cuerda más grave, con el acorde entero encima', () => {
+    // adr/0299: un C/D es Re abajo y Do, Mi y Sol encima, sin otro Re.
+    const formas = chordVoicings(DO, [0, 4, 7], { bajo: 2, limit: 6 });
+    expect(formas.map((forma) => voicingToText(forma))).toContain('xx0010');
+    for (const forma of formas) {
+      const notas = forma.frets.flatMap((traste, cuerda) =>
+        traste === null ? [] : [([40, 45, 50, 55, 59, 64][cuerda]! + traste) % 12],
+      );
+      expect(notas[0]).toBe(2);
+      expect(new Set(notas.slice(1))).toEqual(new Set([0, 4, 7]));
+    }
+  });
+
+  it('sin bajo salen las de siempre', () => {
     const deSiempre = chordVoicings(DO, [0, 4, 7]).map((forma) => voicingToText(forma));
-    expect(chordVoicings(DO, [0, 4, 7], { bajo: 2 }).map((forma) => voicingToText(forma))).toEqual(
-      deSiempre,
-    );
     expect(
       chordVoicings(DO, [0, 4, 7], { bajo: null }).map((forma) => voicingToText(forma)),
     ).toEqual(deSiempre);

@@ -53,21 +53,24 @@ describe('escribir un acorde con su bajo', () => {
     expect(screen.getByRole('button', { name: 'C' })).toBeInTheDocument();
   });
 
-  it('un bajo que no es del acorde no se ofrece, y se dice por qué', () => {
+  it('un bajo que no es del acorde se le pone al que se ha escrito, y solo a ese', () => {
+    // adr/0299
     const onPick = escribir('C/D');
 
-    expect(screen.queryByRole('button', { name: /^C/ })).toBeNull();
-    expect(screen.getByText(/Ese bajo no es una nota del acorde/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^C/ })).toHaveLength(1);
 
     fireEvent.keyDown(screen.getByLabelText('Escribe un acorde'), { key: 'Enter' });
-    expect(onPick).not.toHaveBeenCalled();
+    expect(onPick).toHaveBeenCalledWith('I', undefined, '+2');
   });
 
-  it('solo se quedan los acordes que llevan ese bajo', () => {
+  it('de los demás solo se quedan los que llevan ese bajo', () => {
     escribir('C/Bb');
 
-    // De los que empiezan por C, el Si bemol es la séptima de C7 y no está en C.
+    // El escrito, con el Si bemol de fuera, y el C7, del que es la séptima.
+    expect(screen.getByRole('button', { name: 'C/Bb' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'C7/Bb' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'C' })).toBeNull();
+    // Un Cm no lleva el Si bemol y no es el que se ha escrito.
+    expect(screen.queryByRole('button', { name: 'Cm/Bb' })).toBeNull();
   });
 });

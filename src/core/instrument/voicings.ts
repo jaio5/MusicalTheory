@@ -214,20 +214,26 @@ export function chordVoicings(
     search(index + 1, [...frets, null], window);
 
     const candidates: number[] = [];
-    if (fretPitchClass(string, 0) !== undefined && chordNotes.has(fretPitchClass(string, 0))) {
+    // La cuerda más grave que suena lleva el bajo, que puede no ser del acorde
+    // (adr/0299): ahí cabe esa nota y encima solo las del acorde.
+    const laPrimera = frets.every((value) => value === null);
+    const cabe = (fret: number): boolean => {
+      const nota = fretPitchClass(string, fret);
+      return chordNotes.has(nota) || (laPrimera && nota === abajo);
+    };
+    if (cabe(0)) {
       candidates.push(0);
     }
     for (let fret = window; fret < window + maxSpan; fret += 1) {
-      if (fret !== 0 && fret <= maxFret && chordNotes.has(fretPitchClass(string, fret))) {
+      if (fret !== 0 && fret <= maxFret && cabe(fret)) {
         candidates.push(fret);
       }
     }
 
     for (const fret of candidates) {
-      const sounding = frets.filter((value) => value !== null);
       // La primera cuerda que suena marca el bajo, y el bajo es la fundamental,
-      // o la nota que se pidió abajo en una inversión.
-      if (sounding.length === 0 && fretPitchClass(string, fret) !== abajo) {
+      // o la nota que se pidió abajo.
+      if (laPrimera && fretPitchClass(string, fret) !== abajo) {
         continue;
       }
       search(index + 1, [...frets, fret], window);
@@ -266,6 +272,8 @@ interface AcordeABuscar {
   readonly root: PitchClass;
   /** La nota que lleva la cuerda más grave que suena (adr/0281). */
   readonly abajo: PitchClass;
+  /** El bajo no es del acorde: va solo en la cuerda más grave (adr/0299). */
+  readonly ajeno: boolean;
   readonly notas: ReadonlySet<PitchClass>;
   readonly minimo: number;
   /**
@@ -285,8 +293,9 @@ function acordeABuscar(
   const quinta = normalizePitchClass(root + 7);
   return {
     root,
-    // La nota de abajo: la fundamental, o la que pide una inversión si es suya.
-    abajo: bajo != null && notas.has(bajo) ? bajo : root,
+    // La nota de abajo: la fundamental, o la que se pide.
+    abajo: bajo ?? root,
+    ajeno: bajo != null && !notas.has(bajo),
     notas,
     minimo: minimumSounding(notas.size),
     quintaQueSobra: notas.size >= 4 && notas.has(quinta) ? quinta : null,
@@ -325,8 +334,10 @@ function valorar(
   const notas = frets.flatMap((fret, cuerda) =>
     fret === null ? [] : [fretPitchClass(tuning[cuerda]!, fret)],
   );
-  const covered = new Set(notas);
-  if (notas[0] !== acorde.abajo || notas.some((nota) => !acorde.notas.has(nota))) {
+  // Con un bajo que no es del acorde, el acorde es lo que suena encima de él.
+  const delAcorde = acorde.ajeno ? notas.slice(1) : notas;
+  const covered = new Set(delAcorde);
+  if (notas[0] !== acorde.abajo || delAcorde.some((nota) => !acorde.notas.has(nota))) {
     return null;
   }
   const sinQuinta =

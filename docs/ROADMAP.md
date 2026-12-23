@@ -229,9 +229,12 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   desempata. **Escribirlas sí se puede**: un bloque guarda su bajo, se teclea
   `C/E` o se elige en el acorde, y suena, sale en la tablatura y se guarda
   ([adr/0281](./adr/0281-un-bloque-guarda-su-bajo.md)). **Y la IA las lee** al opinar de la
-  canción ([adr/0285](./adr/0285-la-ia-lee-el-bajo-de-una-inversion.md)). Falta que
-  la toma lo proponga con el bajo que ya detecta, que la IA las escriba en lo que
-  devuelve y un bajo que no sea del acorde (`C/D`).
+  canción ([adr/0285](./adr/0285-la-ia-lee-el-bajo-de-una-inversion.md)). **Un bajo
+  que no es del acorde —`C/D`, `C/B`— también se teclea y se guarda**, como su
+  distancia a la fundamental
+  ([adr/0299](./adr/0299-un-bajo-que-no-es-del-acorde.md)); ese la IA no lo lee.
+  Falta que la toma lo proponga con el bajo que ya detecta y que la IA las escriba
+  en lo que devuelve.
 - **Sigue sin medirse el análisis de la grabación entera en un aparato de gama
   media.** Es otra cosa, va en un worker, y los números salen de un Ryzen de
   sobremesa: el de dos minutos tarda 1,1 s aquí y allí serían diez.

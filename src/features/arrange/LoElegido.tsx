@@ -536,6 +536,10 @@ function ElBajo({
   const sinBajo = { ...acorde, symbol: acorde.symbol.split('/')[0]! };
   const posibles = bajosPosibles(sinBajo.root, sinBajo.notes);
   const fundamental = /^[A-G][#b]?/.exec(sinBajo.symbol)![0];
+  const deFuera =
+    puesto === null || sinBajo.notes.includes(puesto)
+      ? null
+      : nombreDelBajo(sinBajo.symbol, sinBajo.root, sinBajo.notes, puesto);
 
   return (
     <div role="group" aria-label={`El bajo de ${nombre}`} className="flex flex-col gap-2">
@@ -568,6 +572,19 @@ function ElBajo({
             </Chip>
           );
         })}
+        {deFuera !== null && (
+          // El que se tecleó y no es del acorde: se ve puesto, y se quita
+          // eligiendo cualquiera de los otros (adr/0299).
+          <Chip
+            tamano="compacto"
+            tone="opcion"
+            pressed
+            onClick={() => onBajo(block.bajo!)}
+            ariaLabel={`${deFuera}, de fuera del acorde`}
+          >
+            {deFuera}
+          </Chip>
+        )}
       </div>
     </div>
   );

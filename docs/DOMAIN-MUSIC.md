@@ -302,7 +302,9 @@ y se descartan las que no se pueden tocar. Las reglas:
 - La cuerda más grave que suena lleva la **fundamental**. Las inversiones son
   música válida, pero no es lo que se busca al aprender un acorde. Un bloque de
   la canción con su bajo puesto —`C/E`— sí las pide, y entonces esa cuerda lleva
-  el bajo ([adr/0281](./adr/0281-un-bloque-guarda-su-bajo.md)).
+  el bajo ([adr/0281](./adr/0281-un-bloque-guarda-su-bajo.md)). Si ese bajo no es
+  del acorde —`C/D`— va solo en esa cuerda, y encima las notas del acorde:
+  `xx0010` ([adr/0299](./adr/0299-un-bajo-que-no-es-del-acorde.md)).
 - La mano abarca **cuatro trastes**, contando solo lo que se pisa.
 - Hay **cuatro dedos**. Si se pisan más cuerdas, el índice hace **cejilla** en el
   traste más bajo, y una cejilla no puede tener debajo una cuerda al aire ni una
