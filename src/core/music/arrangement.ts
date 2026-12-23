@@ -40,6 +40,7 @@ import { voiceForPlayback, type PlaybackStep, type TimedEvent } from './playback
 import {
   degreeInMode,
   degreesFor,
+  gradosDeLaEscala,
   resolveDegree,
   type DegreeSymbol,
   type ResolvedChord,
@@ -1423,6 +1424,94 @@ export function blockAsNote(
     // `addNote` la deja en la figura más cercana: cinco pulsos, una redonda.
     length: block.beats,
   });
+}
+
+/**
+ * El grado de la escala cuya fundamental es esa nota, o nulo si la nota no es
+ * de la escala: una nota de fuera no dice qué acorde era.
+ */
+export function gradoDeLaNota(offset: number, mode: KeyMode): DegreeSymbol | null {
+  const altura = normalizePitchClass(offset);
+  return (
+    gradosDeLaEscala(mode).find((grado) => resolveDegree(0, mode, grado).root === altura) ?? null
+  );
+}
+
+/**
+ * Dónde entraría el acorde de una nota que era un acorde, o nulo si no cabe sin
+ * mover lo demás (adr/0288): en qué bloque cae, en qué pulso y cuánto dura.
+ */
+function sitioDelAcordeDeLaNota(
+  part: Part,
+  note: LeadNote,
+): { readonly index: number; readonly antes: number; readonly beats: number } | null {
+  const pulso = Math.round(note.start);
+  let desde = 0;
+  for (const [index, block] of part.blocks.entries()) {
+    const hasta = desde + block.beats;
+    if (pulso < hasta) {
+      // Dentro del bloque que suena debajo: nunca pasa de donde acaba.
+      const beats = Math.min(Math.max(MIN_BLOCK_BEATS, Math.round(note.length)), hasta - pulso);
+      return { index, antes: pulso - desde, beats };
+    }
+    desde = hasta;
+  }
+  // Justo al final de los acordes se añade detrás; más allá quedaría un hueco.
+  return pulso === desde
+    ? { index: part.blocks.length, antes: 0, beats: clampBeats(note.length) }
+    : null;
+}
+
+/**
+ * Una nota que era un acorde: la nota se va y en su sitio entra el acorde de la
+ * escala que tiene esa fundamental (adr/0288). Es la vuelta de `blockAsNote`.
+ *
+ * **El acorde que sonaba debajo se parte**: se queda con lo de antes, y lo que
+ * le quedaba después sigue en otro bloque igual, así que nada se corre de
+ * compás. Entra en el pulso entero más cercano, porque un acorde no empieza a
+ * medio pulso, y dura lo que la nota sin pasar de donde acababa el de debajo.
+ *
+ * No hace nada si la nota no es de la escala, si cae más allá de los acordes
+ * —quedaría un hueco— o si los bloques nuevos no caben en la parte.
+ */
+export function noteAsBlock(
+  arrangement: Arrangement,
+  noteId: string,
+  mode: KeyMode,
+  ids: { readonly bloque: string; readonly resto: string },
+): Arrangement {
+  const encontrada = findNote(arrangement, noteId);
+  if (encontrada === null) {
+    return arrangement;
+  }
+  const { part, note } = encontrada;
+  const grado = gradoDeLaNota(note.offset, mode);
+  const sitio = sitioDelAcordeDeLaNota(part, note);
+  if (grado === null || sitio === null) {
+    return arrangement;
+  }
+  const debajo = part.blocks[sitio.index];
+  const despues = debajo === undefined ? 0 : debajo.beats - sitio.antes - sitio.beats;
+  const piezas: Block[] = [
+    ...(debajo !== undefined && sitio.antes > 0 ? [{ ...debajo, beats: sitio.antes }] : []),
+    writtenBlock(ids.bloque, grado, sitio.beats),
+    ...(debajo !== undefined && despues > 0
+      ? [{ ...debajo, id: sitio.antes > 0 ? ids.resto : debajo.id, beats: despues }]
+      : []),
+  ];
+  const blocks = [
+    ...part.blocks.slice(0, sitio.index),
+    ...piezas,
+    ...part.blocks.slice(sitio.index + 1),
+  ];
+  if (blocks.length > MAX_PART_BLOCKS) {
+    return arrangement;
+  }
+  return mapPart(arrangement, part.id, (actual) => ({
+    ...actual,
+    blocks,
+    notes: actual.notes.filter((una) => una.id !== noteId),
+  }));
 }
 
 export function removeNote(arrangement: Arrangement, noteId: string): Arrangement {
