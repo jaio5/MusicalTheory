@@ -585,6 +585,13 @@ No es deuda, son decisiones, y están aquí para no volver a proponerlas:
   ([adr/0007](./adr/0007-elegir-por-donde-empezar.md)); el simulacro de acceso puntúa
   como práctica y no coloca
   ([adr/0167](./adr/0167-un-simulacro-de-la-prueba-de-acceso-puntua-y-no-coloca.md)).
+- **El IV mayor del menor —el color dórico— no es un grado del catálogo**
+  (decidido el 23 de diciembre de 2026, tras probarlo). El montaje conserva todo
+  grado que existe en el modo al que se cambia, así que con un `IV` en menor una
+  canción C–F–G pasada a Do menor quedaba Cm–F–G en vez de Cm–Fm–G; y añadirlo
+  movía 33 pruebas del motor de Ideas, entre ellas un caso del examen ciego. El
+  color se escribe sobre el `iv` con una especie que lleve la tercera mayor
+  —`F7`, `Fmaj7`, `F6`, `Fadd9` en Do menor—; la tríada `F` sola no se puede.
 - **Un instrumento por ahora**, con el mapa del segundo escrito
   ([adr/0012](./adr/0012-un-instrumento-por-ahora.md)).
 - **Más canales de texto libre de los que hay.** Son tres: la pregunta al
