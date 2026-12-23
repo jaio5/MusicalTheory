@@ -48,7 +48,8 @@ import {
   textoLibre,
   tokensEnElPeorCaso,
 } from '../marca';
-import { DUDOSO, repeatsOf, type Arrangement, type Part } from './arrangement';
+import { blockChord, DUDOSO, repeatsOf, type Arrangement, type Part } from './arrangement';
+import type { BajoDelBloque } from './bajo';
 import type { EspecieDeBloque } from './chords';
 import type { KeyMode } from './keys';
 import { NOTA_DUDOSA } from './melody';
@@ -116,6 +117,12 @@ export interface AcordeParaLaIa {
   readonly id: string;
   readonly grado: DegreeSymbol;
   readonly especie?: EspecieDeBloque;
+  /**
+   * La nota del acorde que va abajo, si no es la fundamental (adr/0281). Solo
+   * viaja la que el acorde lleva de verdad: la séptima de una tríada se queda
+   * en el lienzo, que tampoco la escribe ni la hace sonar.
+   */
+  readonly bajo?: BajoDelBloque;
   readonly pulsos: number;
   /**
    * Solo en lo oído: cuánto se despegó del segundo candidato, de 0 a 1, con dos
@@ -234,6 +241,10 @@ function parteEntera(part: Part, entrada: EntradaDeLaCancion): ParteParaLaIa {
         id: block.id,
         grado: block.degree,
         ...(block.especie === undefined ? {} : { especie: block.especie }),
+        ...(block.bajo !== undefined &&
+        blockChord(entrada.tonic, entrada.mode, block).bass !== undefined
+          ? { bajo: block.bajo }
+          : {}),
         pulsos: block.beats,
         ...(oido ? { margen } : {}),
         // Como `isDoubtful`, pero sobre el margen redondeado: así lo que se lee al
@@ -378,8 +389,23 @@ function numero(valor: number): string {
   return String(valor);
 }
 
+/**
+ * Cómo se escribe el bajo: el intervalo sobre la fundamental, tras una barra.
+ * `I/3` es la primera inversión. No el cifrado de conservatorio —`I6`, `I64`—,
+ * que se confunde con la especie de sexta, ni el nombre de la nota, que
+ * obligaría al modelo a deshacer la tonalidad para saber qué inversión es
+ * (adr/0285).
+ */
+const BAJO_EN_EL_TEXTO: Readonly<Record<BajoDelBloque, string>> = {
+  tercera: '/3',
+  quinta: '/5',
+  septima: '/7',
+};
+
 function textoDelAcorde(acorde: AcordeParaLaIa, referencia: number): string {
-  let texto = `${acorde.grado}${acorde.especie === undefined ? '' : `(${acorde.especie})`}:${numero(acorde.pulsos)}`;
+  let texto = `${acorde.grado}${acorde.especie === undefined ? '' : `(${acorde.especie})`}${
+    acorde.bajo === undefined ? '' : BAJO_EN_EL_TEXTO[acorde.bajo]
+  }:${numero(acorde.pulsos)}`;
   if (acorde.margen !== undefined) {
     texto += `~${numero(acorde.margen)}`;
   }
@@ -450,7 +476,7 @@ function lineasDeLaParte(parte: ParteParaLaIa, numeroDeParte: number, cuenta: Cu
  * explicarla en su prompt de sistema, y si cambia el formato cambia con él.
  */
 export const LEYENDA_DE_LA_CANCION =
-  'Leyenda: acorde = grado:pulsos, con su especie entre paréntesis; ~0.31 = oído por el micro, con su margen. ' +
+  'Leyenda: acorde = grado:pulsos, con su especie entre paréntesis; /3, /5 o /7 = con esa nota del acorde en el bajo; ~0.31 = oído por el micro, con su margen. ' +
   'Nota = altura@inicio+duración cuerda/traste, altura en semitonos sobre la tónica (0 = MIDI 60 + tónica), ' +
   'en pulsos; ~0.8 = su claridad; «-» = no cabe en el mástil. ' +
   '?A4 y ?N7 = dudoso, con su referencia; entre corchetes, lo que también pudo ser.';

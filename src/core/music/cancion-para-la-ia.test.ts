@@ -147,6 +147,40 @@ describe('cancionParaLaIa', () => {
     expect(leida.partes[0]!.acordes[0]).toEqual({ id: 'b', grado: 'I', pulsos: 4, margen: 0.01 });
     expect(acordeDudoso(leida.partes[0]!.acordes[0]!)).toBe(true);
   });
+
+  // adr/0285: una inversión escrita la lee la IA, no solo el lienzo.
+  it('el bajo de una inversión viaja con el acorde', () => {
+    const leida = cancionParaLaIa({
+      ...ENTRADA,
+      arrangement: {
+        parts: [
+          {
+            ...ESTROFA,
+            blocks: [
+              bloque('b1', 'I', 4, { bajo: 'tercera' }),
+              bloque('b2', 'V', 4, { especie: 'dominant7', bajo: 'septima' }),
+            ],
+          },
+        ],
+      },
+    });
+    expect(leida.partes[0]!.acordes).toEqual([
+      { id: 'b1', grado: 'I', bajo: 'tercera', pulsos: 4 },
+      { id: 'b2', grado: 'V', especie: 'dominant7', bajo: 'septima', pulsos: 4 },
+    ]);
+  });
+
+  // El lienzo no escribe ni hace sonar la séptima de una tríada (adr/0281):
+  // decírsela al modelo sería contarle un acorde que no está.
+  it('un bajo que el acorde no lleva no viaja', () => {
+    const leida = cancionParaLaIa({
+      ...ENTRADA,
+      arrangement: {
+        parts: [{ ...ESTROFA, blocks: [bloque('b1', 'I', 4, { bajo: 'septima' })] }],
+      },
+    });
+    expect(leida.partes[0]!.acordes).toEqual([{ id: 'b1', grado: 'I', pulsos: 4 }]);
+  });
 });
 
 describe('nombreParaLaIa', () => {
@@ -172,7 +206,7 @@ describe('cancionEnTexto', () => {
     expect(cancionEnTexto(cancionParaLaIa(ENTRADA), CLAVE)).toMatchInlineSnapshot(`
       "Canción (solo símbolos):
       Tonalidad C mayor, compás de 4 pulsos, tempo 96, afinación standard (40 45 50 55 59 64).
-      Leyenda: acorde = grado:pulsos, con su especie entre paréntesis; ~0.31 = oído por el micro, con su margen. Nota = altura@inicio+duración cuerda/traste, altura en semitonos sobre la tónica (0 = MIDI 60 + tónica), en pulsos; ~0.8 = su claridad; «-» = no cabe en el mástil. ?A4 y ?N7 = dudoso, con su referencia; entre corchetes, lo que también pudo ser.
+      Leyenda: acorde = grado:pulsos, con su especie entre paréntesis; /3, /5 o /7 = con esa nota del acorde en el bajo; ~0.31 = oído por el micro, con su margen. Nota = altura@inicio+duración cuerda/traste, altura en semitonos sobre la tónica (0 = MIDI 60 + tónica), en pulsos; ~0.8 = su claridad; «-» = no cabe en el mástil. ?A4 y ?N7 = dudoso, con su referencia; entre corchetes, lo que también pudo ser.
       P1 estrofa x2, 4 compases
        acordes: I:4 vi:4~0.42 IV(major7):4 V:4~0.03?A4[iii,bVII]
       P2 solo x1, 1 compás
@@ -210,6 +244,25 @@ describe('cancionEnTexto', () => {
     expect(texto).toContain('Tonalidad A menor, compás de 3 pulsos, tempo sin decidir');
     expect(texto).toContain('punteo: -35@0+1 -');
     expect(texto).not.toContain('NOMBRES');
+  });
+
+  it('el bajo va tras una barra, detrás de la especie y antes de los pulsos', () => {
+    const cancion = cancionParaLaIa({
+      ...ENTRADA,
+      arrangement: {
+        parts: [
+          {
+            ...ESTROFA,
+            blocks: [
+              bloque('b1', 'I', 4, { bajo: 'tercera' }),
+              bloque('b2', 'IV', 2, { bajo: 'quinta' }),
+              bloque('b3', 'V', 2, { especie: 'dominant7', bajo: 'septima' }),
+            ],
+          },
+        ],
+      },
+    });
+    expect(cancionEnTexto(cancion, CLAVE)).toContain(' acordes: I/3:4 IV/5:2 V(dominant7)/7:2');
   });
 
   it('con la clave al azar si no se da otra', () => {

@@ -27,6 +27,7 @@ import {
   BEATS_PER_BAR,
   degreesFor,
   DETALLES,
+  esBajoDelBloque,
   esEspecieDeBloque,
   GRID,
   isSectionRole,
@@ -114,12 +115,15 @@ function leerAcorde(crudo: unknown, modo: KeyMode, vistos: Set<string>): AcordeP
   exigir(isRecord(crudo));
   const especie = crudo['especie'];
   exigir(especie === undefined || esEspecieDeBloque(especie));
+  const bajo = crudo['bajo'];
+  exigir(bajo === undefined || esBajoDelBloque(bajo));
   const margen = crudo['margen'];
   const alternativas = crudo['alternativas'];
   return {
     id: identificador(crudo['id'], vistos),
     grado: grado(crudo['grado'], modo),
     ...(especie === undefined ? {} : { especie }),
+    ...(bajo === undefined ? {} : { bajo }),
     pulsos: entero(crudo['pulsos'], 1, MAX_BLOCK_BEATS),
     ...(margen === undefined ? {} : { margen: fraccion(margen) }),
     ...(alternativas === undefined

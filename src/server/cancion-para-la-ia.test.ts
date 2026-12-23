@@ -91,6 +91,12 @@ describe('leerCancionParaLaIa', () => {
     expect(leerCancionParaLaIa(porLaRed(BUENA))).toEqual(BUENA);
   });
 
+  it('el bajo de una inversión pasa con su acorde', () => {
+    const cuerpo = con((c) => (c.partes[0].acordes[0].bajo = 'tercera'));
+    const leida = leerCancionParaLaIa(cuerpo);
+    expect(leida?.partes[0]!.acordes[0]).toMatchObject({ id: 'b1', bajo: 'tercera' });
+  });
+
   it('una canción sin partes ni tempo también', () => {
     const vacia = cancionParaLaIa({ ...ENTRADA, tempo: null, arrangement: { parts: [] } });
     expect(leerCancionParaLaIa(porLaRed(vacia))).toEqual(vacia);
@@ -194,6 +200,7 @@ describe('leerCancionParaLaIa', () => {
     ['un grado de menor en mayor', (c) => (c.partes[0].acordes[0].grado = 'bVI7')],
     ['un grado escrito con letras', (c) => (c.partes[0].acordes[0].grado = 'C')],
     ['una especie inventada', (c) => (c.partes[0].acordes[0].especie = 'novena')],
+    ['un bajo inventado', (c) => (c.partes[0].acordes[0].bajo = 'novena')],
     ['diecisiete pulsos', (c) => (c.partes[0].acordes[0].pulsos = 17)],
     ['medio pulso de acorde', (c) => (c.partes[0].acordes[0].pulsos = 0.5)],
     ['margen de dos', (c) => (c.partes[0].acordes[1].margen = 2)],
