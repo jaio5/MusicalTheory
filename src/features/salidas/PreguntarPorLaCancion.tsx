@@ -7,6 +7,7 @@ import {
   afinacionDe,
   blockChord,
   cancionParaLaIa,
+  nombreConPapel,
   scheduleProgression,
   writtenBlock,
   type CancionParaLaIa,
@@ -245,7 +246,11 @@ export function PreguntarPorLaCancion({
     );
   }
 
-  const nombreDe = (id: string) => montaje.parts.find((parte) => parte.id === id)?.name ?? '';
+  // Con su papel delante, que aquí no hay selector que lo diga (adr/0296).
+  const nombreDe = (id: string) => {
+    const parte = montaje.parts.find((una) => una.id === id);
+    return parte === undefined ? '' : nombreConPapel(parte);
+  };
 
   return (
     <section aria-labelledby="pregunta-por-la-cancion" className="flex flex-col gap-3">

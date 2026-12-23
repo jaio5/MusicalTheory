@@ -10,6 +10,7 @@ import {
   normalizePitchClass,
   repeatsOf,
   roleInfo,
+  nombreConPapel,
   roleOf,
   writtenBlock,
   type DegreeSymbol,
@@ -58,7 +59,11 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
 
   const cifrar = (grado: DegreeSymbol, especie?: EspecieDeBloque) =>
     blockChord(tonic, mode, writtenBlock('', grado, 1, especie)).symbol;
-  const nombreDe = (id: string) => montaje.parts.find((parte) => parte.id === id)?.name;
+  // Con su papel delante, que aquí no hay selector que lo diga (adr/0296).
+  const nombreDe = (id: string) => {
+    const parte = montaje.parts.find((una) => una.id === id);
+    return parte === undefined ? undefined : nombreConPapel(parte);
+  };
 
   /** Lo que haría ese cambio ahora, o por qué ya no se puede hacer. */
   function leer(cambio: Cambio): {
@@ -130,8 +135,8 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
           : {
               frase:
                 cambio.veces === 1
-                  ? `Tocar «${parte.name}» una sola vez`
-                  : `Tocar «${parte.name}» ${cambio.veces} veces seguidas`,
+                  ? `Tocar «${nombreConPapel(parte)}» una sola vez`
+                  : `Tocar «${nombreConPapel(parte)}» ${cambio.veces} veces seguidas`,
               sePuede: repeatsOf(parte) !== cambio.veces,
             };
       }
@@ -177,8 +182,8 @@ export function CambiosEnLaCancion({ cambios }: CambiosEnLaCancionProps) {
         ].join(' y ');
         const frase =
           parte.blocks.length + parte.notes.length === 0
-            ? `Quitar «${parte.name}», que está vacía`
-            : `Quitar «${parte.name}» con ${lleva}`;
+            ? `Quitar «${nombreConPapel(parte)}», que está vacía`
+            : `Quitar «${nombreConPapel(parte)}» con ${lleva}`;
         return montaje.parts.length > 1
           ? { frase, sePuede: true }
           : { frase, sePuede: false, porQueNo: 'Es la única parte.' };

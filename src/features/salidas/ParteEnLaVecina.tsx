@@ -7,6 +7,7 @@ import {
   blockChord,
   keyName,
   modulaciones,
+  nombreConPapel,
   ponerParteEnLaVecina,
   subeDe,
   tonalidadDeLlegada,
@@ -87,7 +88,8 @@ export function ParteEnLaVecina({
           Un puente en otra tonalidad
         </h3>
         <p className="text-text">
-          Va detrás de «{parte.name}» y entra por un acorde que está en las dos tonalidades.
+          Va detrás de «{nombreConPapel(parte)}» y entra por un acorde que está en las dos
+          tonalidades.
         </p>
       </div>
 

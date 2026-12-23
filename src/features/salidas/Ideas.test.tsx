@@ -286,6 +286,19 @@ describe('pedir', () => {
     expect(screen.getByText(rock.getAttribute('title')!, { selector: 'p' })).toBeInTheDocument();
   });
 
+  it('el selector de parte dice el papel de la que no lo lleva en el nombre (adr/0296)', () => {
+    cancion(
+      parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV'], { role: 'estrofa' }),
+      parte('b', 'La de la playa', ['IV', 'V', 'I'], { role: 'estribillo' }),
+    );
+    pintar();
+    const opciones = within(screen.getByLabelText('De qué parte')).getAllByRole('option');
+    expect(opciones.map((opcion) => opcion.textContent)).toEqual([
+      'Estrofa',
+      'Estribillo: La de la playa',
+    ]);
+  });
+
   it('con dos partes se elige de cuál, y se manda esa con su papel', async () => {
     cancion(
       parte('a', 'Estrofa', ['I', 'V', 'vi', 'IV']),

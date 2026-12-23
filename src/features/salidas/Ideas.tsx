@@ -15,6 +15,7 @@ import {
   RUMBO_IDS,
   RUMBOS,
   scheduleProgression,
+  nombreConPapel,
   tonicaDe,
   writtenBlock,
   type Arrangement,
@@ -832,7 +833,7 @@ export function Ideas({
           >
             {conAcordes.map((part) => (
               <option key={part.id} value={part.id}>
-                {part.name}
+                {nombreConPapel(part)}
               </option>
             ))}
           </Field>

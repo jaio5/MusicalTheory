@@ -37,7 +37,6 @@ apartado.
   chords en diferido.
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
-- **Que las lecciones y las salidas ya recibidas lean el papel** de una parte.
 
 ## El objetivo
 
@@ -525,7 +524,9 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   En la hoja, el nombre de la parte hace de marca de ensayo: en su caja si tiene
   papel, y en latón si es el estribillo
   ([adr/0275](./adr/0275-el-nombre-de-una-parte-es-su-marca-de-ensayo.md)).
-  Las lecciones y las salidas ya recibidas siguen sin leerlo.
+  En Ideas, lo ya recibido y el selector de parte la nombran con su papel
+  ([adr/0296](./adr/0296-ideas-nombra-cada-parte-con-su-papel.md)); una idea
+  recibida no se rehace al cambiarlo, y las lecciones no nombran partes.
 
 ## 6. Que no estorbe
 
