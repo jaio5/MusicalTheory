@@ -80,6 +80,10 @@ export class OsciladorFalso {
   }
 
   stop(cuando?: number): void {
+    // Como el de verdad: parar lo que no ha empezado lanza.
+    if (this.empiezaEn === null) {
+      throw new Error('InvalidStateError: stop sin start');
+    }
     if (this.terminado) {
       // La carrera normal entre el temporizador del oscilador y la pulsación de
       // quien escucha. Hay código que cuenta con que esto lanza.
@@ -154,6 +158,12 @@ export class FuenteFalsa {
   }
 
   stop(cuando?: number): void {
+    // Como la de verdad: no se le dice cuándo parar sin haberle dicho cuándo
+    // empezar. Con el doble tragándoselo, una capa que hacía justo eso pasaba
+    // las pruebas y dejaba la canción colgada en el navegador (adr/0298).
+    if (this.empiezaEn === null) {
+      throw new Error('InvalidStateError: stop sin start');
+    }
     if (cuando === undefined) {
       this.cortes += 1;
     } else {
