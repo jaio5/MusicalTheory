@@ -14,6 +14,7 @@ import {
   esQuinta,
   esCuatriada,
   esEspecieAnadida,
+  conLasEspeciesComoSeCifran,
   esEspecieDeBloque,
   especieEscrita,
   esEspecieSimple,
@@ -592,6 +593,28 @@ describe('Las especies con una nota añadida', () => {
     expect(especieEscrita(7)).toBeNull();
     // Lo que no es una especie aunque sea una palabra de objeto.
     expect(especieEscrita('constructor')).toBeNull();
+  });
+
+  it('una frase dice las especies como se cifran, y no por su nombre de casa (adr/0305)', () => {
+    // Lo que contestó el modelo de pago, tal cual.
+    expect(
+      conLasEspeciesComoSeCifran(
+        'La estrofa empieza con I (C seisNueve) y termina con I (C major9).',
+      ),
+    ).toBe('La estrofa empieza con I (C69) y termina con I (Cmaj9).');
+    expect(
+      conLasEspeciesComoSeCifran('Con I(seisNueve), ii(minor7), V(dominant7) e I(major9).'),
+    ).toBe('Con I69, iim7, V7 e Imaj9.');
+    expect(conLasEspeciesComoSeCifran('Un Bb minorMajor7 y un F# halfDiminished7.')).toBe(
+      'Un BbmMaj7 y un F#m7b5.',
+    );
+    // Suelto, su sufijo.
+    expect(conLasEspeciesComoSeCifran('El color de seisNueve.')).toBe('El color de 69.');
+    // Lo que se dice hablando se queda: menor, sexta, quinta, y un sus4 ya es su cifrado.
+    const hablado = 'Una sexta sobre el acorde menor, una quinta, un Dsus4 y un Cadd9.';
+    expect(conLasEspeciesComoSeCifran(hablado)).toBe(hablado);
+    // Y no toca una palabra que solo lo contiene.
+    expect(conLasEspeciesComoSeCifran('major90 xmajor9')).toBe('major90 xmajor9');
   });
 
   /** La sexta habla en cuatríadas, como la séptima; la novena añadida es una tríada con color. */

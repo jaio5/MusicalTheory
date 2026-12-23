@@ -47,8 +47,11 @@ de cifrado** (`especieEscrita`, en `core/music/chords.ts`).
 - «Dame otra manera de tocar la estrofa sin perder el color» sobre la estrofa de
   bossa trajo una variante en 3 de 9 pasadas; en las demás no escribió ninguna o
   devolvió la misma estrofa, que el dominio tira por repetida.
-- **El consejo puede decir «C seisNueve»**: es el nombre con el que la especie
-  viaja en la canción, y el modelo lo copia. Se queda así.
+- **El consejo decía a veces «C seisNueve»**: es el nombre con el que la especie
+  viaja en la canción, y el modelo lo copia. Lo que se pinta pasa por
+  `conLasEspeciesComoSeCifran`, que lo deja en `C69`, y `V(dominant7)` en `V7`;
+  solo los nombres que no son palabras de músico —`menor` o `sexta` se quedan—.
+  Comprobado con las frases que contestó el modelo, no con una pasada nueva.
 - No lo ha leído ni oído un músico.
 
 ## Alternativas descartadas
@@ -61,8 +64,7 @@ de cifrado** (`especieEscrita`, en `core/music/chords.ts`).
 - **Tirar la variante si su especie no existe.** Se pierde una idea que casi
   siempre vale sin el adorno (adr/0208).
 - **Mandarle la canción con los sufijos** (`I(69)`, `ii(m7)`) en vez de con los
-  nombres. Leería y escribiría con las mismas palabras y el consejo no diría
-  «seisNueve», pero cambia lo que ve el modelo en todas las canciones, y con eso
+  nombres. Leería y escribiría con las mismas palabras pero cambia lo que ve el modelo en todas las canciones, y con eso
   lo ya medido de la forma, el hilo y el papel: pide volver a pasar esos
   exámenes.
 - **Comprobar el porqué contra los acordes**, buscando cifrados en la prosa. Es

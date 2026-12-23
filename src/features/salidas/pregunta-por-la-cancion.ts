@@ -36,6 +36,7 @@ import {
   blockChord,
   copyPart,
   degreesFor,
+  conLasEspeciesComoSeCifran,
   especieEscrita,
   isSectionRole,
   MAX_BLOCK_BEATS,
@@ -359,12 +360,18 @@ export function pulsosDeLaParte(parte: ParteParaLaIa, pulsosPorCompas: number): 
   return escritos > 0 ? escritos : parte.compases * pulsosPorCompas;
 }
 
-/** En una línea, sin trampas visuales y dentro de su tope. */
+/**
+ * En una línea, sin trampas visuales y dentro de su tope. Y con las especies
+ * como se cifran: el modelo copia a veces el nombre con el que viajan (adr/0305).
+ */
 function prosa(crudo: unknown, letras: number): string | null {
   if (typeof crudo !== 'string') {
     return null;
   }
-  const limpia = recortarALetras(textoVisible(crudo).replace(/\s+/gu, ' ').trim(), letras);
+  const limpia = recortarALetras(
+    conLasEspeciesComoSeCifran(textoVisible(crudo).replace(/\s+/gu, ' ').trim()),
+    letras,
+  );
   return limpia === '' ? null : limpia;
 }
 
