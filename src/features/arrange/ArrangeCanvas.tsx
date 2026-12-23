@@ -582,12 +582,14 @@ function Lienzo({
             que ya es una región con nombre, y axe lo marcaba como complementario
             anidado. Con la canción en blanco, apilado va ENCIMA: lo único que
             hay que hacer es pulsar un acorde de aquí, y debajo del vacío quedaba
-            bajo el pliegue de un teléfono (adr/0150). */}
+            bajo el pliegue de un teléfono (adr/0150). Cuando es columna y no
+            cabe entera —a 1024×600, cuatro acordes de seis—, `hay-mas-abajo`
+            funde el borde por el que sigue. */}
         <section
           aria-label="Qué poner ahora"
           data-tour="componer-que-poner"
           hidden={!conPanel}
-          className={`border-border bg-surface shrink-0 p-3 lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-b-0 lg:border-l ${
+          className={`hay-mas-abajo border-border bg-surface shrink-0 p-3 lg:w-80 lg:overflow-y-auto lg:border-t-0 lg:border-b-0 lg:border-l ${
             arrangement.parts.length === 0 ? 'border-b max-lg:order-first' : 'border-t'
           }`}
         >

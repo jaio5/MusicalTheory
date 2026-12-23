@@ -117,8 +117,14 @@ export function PathScreen() {
       </div>
 
       {/* En el camino no avisa de nada: está por si quieres preguntar algo antes
-          de meterte en una unidad. */}
-      <Tutor />
+          de meterte en una unidad. **Solo desde `lg`** (adr/0284): flotando sobre
+          una columna que ocupa el ancho entero tapaba el final de los títulos
+          —medido a 390: «El pentagrama y las claves»—, y reservarle sitio dejaba
+          82 px a los títulos del zigzag. Por debajo, al profesor se llega por su
+          pestaña de la barra, que está a un pulgar. */}
+      <div className="max-lg:hidden">
+        <Tutor />
+      </div>
     </div>
   );
 }

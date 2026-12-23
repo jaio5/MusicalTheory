@@ -670,6 +670,33 @@
   }
 
   /*
+   * La misma pista, de arriba abajo, para una columna que se desplaza: a
+   * 1024×600 «Qué poner ahora» enseñaba cuatro acordes de seis y nada decía
+   * que hubiera más. Se funde el borde por el que queda contenido y, sin nada
+   * que desplazar, no hay línea de tiempo y no se funde nada. Usa los dos
+   * anchos de la pista de al lado —«izquierda» es aquí arriba y «derecha»,
+   * abajo— para no registrar otras dos variables que harían lo mismo. Sin
+   * `animation-timeline`, o con menos movimiento pedido, no pinta nada: una
+   * tapa de color encima taparía la superficie de la columna, y ahí la pista
+   * es la fila que queda cortada por el borde.
+   */
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hay-mas-abajo {
+        mask-image: linear-gradient(
+          to bottom,
+          transparent,
+          var(--color-text) var(--hay-mas-izquierda),
+          var(--color-text) calc(100% - var(--hay-mas-derecha)),
+          transparent
+        );
+        animation: hay-mas-al-lado linear both;
+        animation-timeline: scroll(self block);
+      }
+    }
+  }
+
+  /*
    * Lo que se funde cada borde según por dónde va el desplazamiento: al
    * principio solo el de la derecha, al final solo el de la izquierda, y en
    * medio los dos. El tramo del 8 % es lo que tarda en aparecer o irse.
