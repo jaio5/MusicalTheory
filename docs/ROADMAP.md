@@ -388,7 +388,11 @@ con la canción en blanco Ideas y Ensayar esperan
 - **Los consejos de músicos y el MusicXML están hechos** (adr/0196, adr/0197): catorce
   frases curadas con su fuente en Ideas, y la partitura con la tab sale para MuseScore
   o Guitar Pro. **Falta** la revisión legal de las frases, consultar la obra
-  original de cada una y abrir un MusicXML real en MuseScore y en Guitar Pro.
+  original de cada una y abrir un MusicXML real en MuseScore y en Guitar Pro: el 23
+  de diciembre de 2026 los 29 que escriben los tests —tresillos, capo, otra
+  afinación, novenas y bajo de inversión— validaron contra el esquema oficial de
+  MusicXML 4.0, que dice que el fichero está bien formado, no cómo lo pinta cada
+  programa.
 - **Afinar guiado y los retos de componer están hechos**
   ([adr/0195](./adr/0195-los-retos-de-componer.md)): ocho retos en orden que se
   superan haciéndolos, y el afinador va cuerda a cuerda. **Aprender jugando**: el
