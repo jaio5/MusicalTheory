@@ -54,6 +54,7 @@ const boton = (name: string | RegExp) =>
 const capas = () => useCapas.getState().capas;
 
 beforeEach(() => {
+  vi.mocked(descargarBytes).mockClear();
   useSessionStore.getState().actions.setTempo(100, 4);
   useCapas.getState().acciones.vaciar();
 });
@@ -213,6 +214,54 @@ describe('lo movido, dicho', () => {
     [40, '40 ms después'],
   ])('%i es «%s»', (ajuste, frase) => {
     expect(loMovido(ajuste)).toBe(frase);
+  });
+});
+
+describe('llevarse las capas mezcladas (adr/0298)', () => {
+  const capaDe = (valor: number, muestras: number) => ({
+    samples: new Float32Array(muestras).fill(valor),
+    sampleRate: 1000,
+    segundos: muestras / 1000,
+    desfaseMs: 400,
+    bpm: 100,
+  });
+
+  it('con una sola que suene no se ofrece', () => {
+    useCapas.getState().acciones.anadir(capaDe(0.25, 1000));
+    pintar();
+    expect(screen.queryByRole('button', { name: 'Descargar la mezcla', hidden: true })).toBeNull();
+  });
+
+  it('con dos, las descarga en un fichero desde el compás uno, cada una a su volumen', () => {
+    const { acciones } = useCapas.getState();
+    acciones.anadir(capaDe(0.25, 1000));
+    acciones.anadir(capaDe(0.5, 800));
+    acciones.ponerVolumen(capas()[1]!.id, 0.5);
+    pintar();
+    expect(screen.getByText(/Las 2 capas que suenan, en un solo fichero/)).toBeInTheDocument();
+
+    fireEvent.click(boton('Descargar la mezcla'));
+
+    const [bytes, nombre, tipo] = vi.mocked(descargarBytes).mock.calls[0]!;
+    expect(nombre).toBe('mezcla-de-capas-100bpm.wav');
+    expect(tipo).toBe('audio/wav');
+    const leido = leerWav(bytes);
+    expect(leido.sampleRate).toBe(1000);
+    // La más larga, sin su compás de entrada: 1000 menos 400.
+    expect(leido.samples).toHaveLength(600);
+    // Donde suenan las dos, la suma; al final, solo la primera.
+    expect(leido.samples[0]).toBeCloseTo(0.5, 2);
+    expect(leido.samples[599]).toBeCloseTo(0.25, 2);
+  });
+
+  it('la callada y la de otro tempo no cuentan', () => {
+    const { acciones } = useCapas.getState();
+    acciones.anadir(capaDe(0.25, 1000));
+    acciones.anadir(capaDe(0.5, 1000));
+    acciones.anadir({ ...capaDe(0.5, 1000), bpm: 140 });
+    acciones.alternar(capas()[1]!.id);
+    pintar();
+    expect(screen.queryByRole('button', { name: 'Descargar la mezcla', hidden: true })).toBeNull();
   });
 });
 

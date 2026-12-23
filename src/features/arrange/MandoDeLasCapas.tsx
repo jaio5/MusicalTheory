@@ -6,6 +6,7 @@ import { oirLaGrabacionEntera } from '@audio/analyze-recording';
 import {
   AJUSTE_MAX_MS,
   capaDesdeElCompasUno,
+  mezclaDeLasCapas,
   clampBpm,
   MAX_CAPAS,
   PASO_DEL_AJUSTE_MS,
@@ -56,6 +57,28 @@ function llevarse(capa: Capa): void {
     capa.ajusteMs,
   );
   descargarBytes(escribirWav(muestras, capa.sampleRate), ficheroDeLaCapa(capa), TIPO_WAV);
+}
+
+/**
+ * Guarda en un solo fichero **las capas que suenan, mezcladas** como se oyen
+ * aquí: cada una en su sitio y a su volumen
+ * ([adr/0298](../../../docs/adr/0298-las-capas-se-llevan-mezcladas.md)). La
+ * canción que suena debajo no va: la toca el reproductor, y no se graba.
+ */
+function llevarseLaMezcla(capas: readonly Capa[], bpm: number): void {
+  const mezcla = mezclaDeLasCapas(
+    // Quien llama ya ha dejado solo las que suenan.
+    capas.map((capa) => ({ ...capa, nivel: capa.volumen })),
+  );
+  /* v8 ignore next 3 -- el boton solo se pinta con dos capas que suenan */
+  if (mezcla === null) {
+    return;
+  }
+  descargarBytes(
+    escribirWav(mezcla.muestras, mezcla.sampleRate),
+    `mezcla-de-capas-${Math.round(bpm)}bpm.wav`,
+    TIPO_WAV,
+  );
 }
 
 /**
@@ -116,6 +139,8 @@ export function MandoDeLasCapas({
   const panel = useId();
 
   const llenas = capas.length >= MAX_CAPAS;
+  // Lo que se lleva uno mezclado: lo que suena al escuchar, ni más ni menos.
+  const enLaMezcla = capas.filter((una) => una.suena && una.volumen > 0 && vaAlTempo(una, bpm));
   const ocupado = capa.fase !== 'quieto';
 
   return (
@@ -186,6 +211,23 @@ export function MandoDeLasCapas({
                 />
               ))}
             </ul>
+          )}
+
+          {enLaMezcla.length > 1 && (
+            <div className="flex flex-col gap-1">
+              <Button
+                variant="quiet"
+                className="self-start"
+                onClick={() => llevarseLaMezcla(enLaMezcla, bpm)}
+              >
+                <IconoDescargar />
+                Descargar la mezcla
+              </Button>
+              <p className="text-text-muted">
+                Las {enLaMezcla.length} capas que suenan, en un solo fichero y cada una a su
+                volumen. La canción de debajo no va.
+              </p>
+            </div>
           )}
 
           {noSeGuardan && (
