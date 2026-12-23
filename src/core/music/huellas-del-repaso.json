@@ -48,6 +48,7 @@
       "¿Qué nota es? → Sol (G)",
       "En clave de fa, ¿qué nota es? → Fa (F)"
     ],
+    "e1-leer-notas": ["practica: leer-notas"],
     "e1-ritmo": [
       "¿Cuántas blancas caben en una redonda? → 2",
       "¿Cuánto dura una redonda con puntillo? → Tres blancas",
@@ -64,6 +65,7 @@
       "rhythm: ritmo=dosCorcheas.dosCorcheas.negra.silencio → dos corcheas · dos corcheas · negra · silencio de negra",
       "rhythm: ritmo=puntillo.negra → negra con puntillo y corchea · negra"
     ],
+    "e1-leer-ritmo": ["practica: leer-ritmo"],
     "e2-sincopa": [
       "En 4/4, una nota empieza en la «y» del 1 y sigue sonando, ligada, por encima del 2. ¿Qué es? → Una síncopa",
       "En la parte 2 hay un silencio de corchea y la nota entra en la «y», sin ligarse a lo que viene. ¿Qué es? → Un contratiempo",
@@ -80,6 +82,8 @@
       "Un > pequeño encima de una sola nota, ¿qué pide? → Un acento: esa nota, más fuerte que las de alrededor",
       "Pone «rit.» y, unos compases después, «a tempo». ¿Qué se hace? → Frenar poco a poco y luego volver al tempo de antes"
     ],
+    "e1-cantar": ["practica: cantar"],
+    "e1-dictado": ["practica: dictado"],
     "e2-intervalos": [
       "Contando solo el número, ¿qué intervalo hay de C a E, subiendo? → Tercera",
       "¿Qué intervalo hay de C a G, subiendo? → Quinta justa",
@@ -125,6 +129,7 @@
       "syncopation: compuesto=true,ritmo=negraYCorchea.negraYCorchea → negra y corchea · negra y corchea",
       "syncopation: compuesto=true,ritmo=tresCorcheas.negraConPuntillo → tres corcheas · negra con puntillo"
     ],
+    "e2-leer-ritmo": ["practica: leer-ritmo"],
     "e2-motivo-y-frase": [
       "¿Cuánto suele durar un motivo? → Uno o dos compases",
       "Un motivo C–D–E vuelve empezando en D: D–E–F. ¿Qué se ha hecho? → Una progresión (o secuencia) melódica: el mismo dibujo a otra altura",
@@ -150,6 +155,9 @@
       "Entre C mayor y G mayor, ¿cuántas notas cambian? → Una",
       "¿De qué tonalidad menor es esta armadura? → A menor"
     ],
+    "e2-leer-notas": ["practica: leer-notas"],
+    "e2-cantar": ["practica: cantar"],
+    "e2-dictado": ["practica: dictado"],
     "e3-menores": [
       "¿Cuál es la relativa mayor de A menor? → C mayor",
       "¿Qué cambia la menor armónica de A respecto a la natural? → Sube el VII: G pasa a G#",
@@ -316,6 +324,10 @@
       "¿Qué nota es esta? → C",
       "¿Qué nota es esta? → G"
     ],
+    "e3-leer-notas": ["practica: leer-notas"],
+    "e3-leer-ritmo": ["practica: leer-ritmo"],
+    "e3-cantar": ["practica: cantar"],
+    "e3-dictado": ["practica: dictado"],
     "e2-calidades": [
       "¿De qué especie es la tríada Dm? → Menor",
       "¿Cuál de estas tríadas es disonante por sí misma, aunque suene sola? → Bdim",
@@ -431,6 +443,7 @@
       "¿Cómo se indica en la partitura que un grupo es artificial? → Con su número encima o debajo, a menudo con un corchete",
       "En 6/8, ¿qué grupo cabe justo en una parte, la negra con puntillo? → Un dosillo de corcheas"
     ],
+    "e4-leer-ritmo": ["practica: leer-ritmo"],
     "e4-enarmonias": [
       "¿Qué tonalidad suena igual que C mayor y se escribe con otras letras? → Dbb mayor",
       "C mayor no lleva alteraciones. ¿Cuántos bemoles llevaría Dbb mayor? → 12",
@@ -439,6 +452,9 @@
       "¿Por qué se escribe más B mayor que Cb mayor? → Porque lleva menos alteraciones: cinco frente a siete",
       "¿Qué nota natural suena igual que F##? → G"
     ],
+    "e4-leer-notas": ["practica: leer-notas"],
+    "e4-cantar": ["practica: cantar"],
+    "e4-dictado": ["practica: dictado"],
     "p6-cadencias": [
       "¿Cuál de estas cierra con más fuerza? → G → C",
       "¿Cómo se llama ir de G a Am en vez de a C? → Cadencia rota",
@@ -511,6 +527,10 @@
       "¿Cómo se escribe el trino? → Las letras tr, con una línea ondulada si dura",
       "¿En qué se distingue la acciacatura de la apoyatura? → Se toca muy rápida y apenas quita valor a la principal"
     ],
+    "p1-leer-ritmo": ["practica: leer-ritmo"],
+    "p1-leer-notas": ["practica: leer-notas"],
+    "p1-cantar": ["practica: cantar"],
+    "p1-dictado": ["practica: dictado"],
     "p3-mixolidio": [
       "C subiendo",
       "D subiendo",
@@ -593,6 +613,10 @@
       "Un clarinete en si bemol suena una segunda mayor más grave de lo que lee. Para que suene en C mayor, ¿en qué tonalidad se le escribe? → D mayor",
       "De C mayor a D mayor, ¿cuántas diferencias hay? → 2"
     ],
+    "p2-leer-ritmo": ["practica: leer-ritmo"],
+    "p2-leer-notas": ["practica: leer-notas"],
+    "p2-cantar": ["practica: cantar"],
+    "p2-dictado": ["practica: dictado"],
     "p1-funciones": [
       "¿Qué papel hace G en C mayor? → Dominante: aprieta y pide volver a la tónica",
       "¿Cuál de estos reposa igual que C? → Am",

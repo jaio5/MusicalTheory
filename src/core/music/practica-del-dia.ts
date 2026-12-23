@@ -13,7 +13,7 @@
  */
 
 import { barajada, semillaDe } from './baraja';
-import { COURSES, findUnit, type Unit } from './curriculum';
+import { COURSES, findUnit, type PracticaUnit, type Unit } from './curriculum';
 import { earExercises, type EarExercise, type EarKind } from './ear';
 import {
   deLaPregunta,
@@ -23,7 +23,11 @@ import {
   queDeLaUnidad,
   tocarUnTramo,
 } from './ejercicios/derivar';
-import { NIVELES_PRACTICOS, pasosDeLaPractica } from './ejercicios/practica-del-curso';
+import {
+  NIVELES_PRACTICOS,
+  POSICION_DE_LA_PRACTICA,
+  pasosDeLaPractica,
+} from './ejercicios/practica-del-curso';
 import { dictadoEscrito } from './ejercicios/practicos';
 import { MOMENTOS, type PasoDeEjercicio } from './ejercicios/tipos';
 import type { KeyMode } from './keys';
@@ -48,13 +52,24 @@ const DE_TOCAR = 1;
 const DE_LEER = 2;
 const COMO_MUCHO = 8;
 
+/**
+ * Un ejercicio de una unidad práctica, en el nivel de su curso: el que toca al
+ * número que se le da, que elige la lección y el ejercicio dentro de ella.
+ */
+function unoDeLaPractica(unit: PracticaUnit, numero: number): PasoDeEjercicio {
+  const nivel = NIVELES_PRACTICOS[findUnit(unit.id)!.course.id]!;
+  const pasos = pasosDeLaPractica(unit, nivel, MOMENTOS[numero % MOMENTOS.length]!);
+  return pasos[numero % pasos.length]!;
+}
+
 /** Una pregunta guardada, vuelta a generar en la tonalidad de hoy, o nula. */
 function pasoDe(
   unit: Unit,
-  index: number,
+  item: ReviewItem,
   tonic: PitchClass,
   mode: KeyMode,
 ): PasoDeEjercicio | null {
+  const { index } = item;
   const origen = { unitId: unit.id, index };
   if (unit.kind === 'theory') {
     const pregunta = lessonNotes(unit.lesson, tonic, mode).exercises[index];
@@ -64,9 +79,13 @@ function pasoDe(
     const oido = earExercises(unit.ear, tonic, mode)[index];
     return oido === undefined ? null : escuchar(origen, oido);
   }
-  // Lo práctico no guarda posiciones (adr/0169): nada que volver a generar.
+  // De lo práctico vuelve la destreza, con otro ejercicio de la unidad cada vez
+  // que se ve (adr/0282): el día en que se vio y los aciertos que lleva lo
+  // eligen, así que no es el que se falló ni el mismo dos veces seguidas.
   if (unit.kind === 'practica') {
-    return null;
+    return index === POSICION_DE_LA_PRACTICA
+      ? unoDeLaPractica(unit, semillaDe(`${unit.id}|${item.seenOn}|${item.hits}`))
+      : null;
   }
   // De lo que se toca vuelve la nota que costó, sola: es lo que guarda la cola.
   return index < posicionesDeLaUnidad(unit)
@@ -90,7 +109,7 @@ export function pasosDeLaCola(
   return cola
     .map((item) => {
       const unit = findUnit(item.unitId)?.unit;
-      return unit === undefined ? null : pasoDe(unit, item.index, tonic, mode);
+      return unit === undefined ? null : pasoDe(unit, item, tonic, mode);
     })
     .filter((paso): paso is PasoDeEjercicio => paso !== null);
 }
@@ -119,17 +138,12 @@ export function practicaCon(
 
   // **Lo práctico también vuelve**: un ejercicio de una unidad práctica hecha, en
   // el nivel de su curso. Otro cada día —la lección y el ejercicio salen del
-  // día—, y sin origen: no es una pregunta guardada, así que no va a la cola.
+  // día—. Fallarlo apunta su unidad en la cola del repaso (adr/0282).
   // Ocupa el sitio de uno de oído, para que la práctica siga en ocho pasos.
   const dePractica = unidades
-    .filter((unit) => unit.kind === 'practica')
+    .filter((unit): unit is PracticaUnit => unit.kind === 'practica')
     .slice(0, DE_PRACTICA)
-    .flatMap((unit) => {
-      const nivel = NIVELES_PRACTICOS[findUnit(unit.id)!.course.id]!;
-      const numero = deLaUnidad(unit);
-      const pasos = pasosDeLaPractica(unit, nivel, MOMENTOS[numero % MOMENTOS.length]!);
-      return [pasos[numero % pasos.length]!];
-    });
+    .map((unit) => unoDeLaPractica(unit, deLaUnidad(unit)));
 
   const deOido = unidades
     .filter((unit) => unit.kind === 'ear')

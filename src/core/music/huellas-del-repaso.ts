@@ -97,7 +97,8 @@ function notasDeTocar(unit: Extract<Unit, { kind: 'play' }>): readonly string[] 
  *   porque los grados solos no bastan: en los modos suena dos veces I–bVII–I, y
  *   se pregunta una cosa distinta cada vez.
  * - **Tocar**: la nota de cada posición, con su acorde o su sentido.
- * - **Práctica**: nada, porque no guarda posiciones (adr/0169).
+ * - **Práctica**: una sola, lo que se practica: la cola guarda la destreza de la
+ *   unidad y no un ejercicio (adr/0282).
  */
 export function huellasDeLaUnidad(unit: Unit): readonly string[] {
   if (unit.kind === 'theory') {
@@ -113,19 +114,19 @@ export function huellasDeLaUnidad(unit: Unit): readonly string[] {
     );
   }
   if (unit.kind === 'practica') {
-    return [];
+    return [`practica: ${unit.practica}`];
   }
   return notasDeTocar(unit);
 }
 
-/** Las huellas de todo el temario, solo de las unidades que tienen alguna. */
+/**
+ * Las huellas de todo el temario. Todas las unidades tienen alguna: desde que lo
+ * práctico guarda su posición (adr/0282) no queda ninguna fuera de la cola.
+ */
 export function huellasDelRepaso(): HuellasDelRepaso {
   const huellas: Record<string, readonly string[]> = {};
   for (const unit of COURSES.flatMap((course) => course.units)) {
-    const deLaUnidad = huellasDeLaUnidad(unit);
-    if (deLaUnidad.length > 0) {
-      huellas[unit.id] = deLaUnidad;
-    }
+    huellas[unit.id] = huellasDeLaUnidad(unit);
   }
   return huellas;
 }

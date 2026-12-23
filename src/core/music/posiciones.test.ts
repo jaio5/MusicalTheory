@@ -19,6 +19,11 @@ describe('cuántas posiciones tiene cada unidad para el repaso', () => {
     expect(posicionesDeLaUnidad(findUnit('p3-arpegio-ii-v-i')!.unit)).toBe(12);
   });
 
+  it('una práctica tiene una sola: la destreza de la unidad (adr/0282)', () => {
+    expect(posicionesDeLaUnidad(findUnit('e1-leer-ritmo')!.unit)).toBe(1);
+    expect(posicionesDeLaUnidad(findUnit('p2-dictado')!.unit)).toBe(1);
+  });
+
   it('una de teoría o de oído tiene las preguntas que genera, en cualquier tónica', () => {
     for (const id of UNIT_ORDER) {
       const { unit } = findUnit(id)!;

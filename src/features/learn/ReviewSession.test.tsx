@@ -127,3 +127,22 @@ describe('el repaso, como una lección', () => {
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ total: POR_TANDA }), false);
   });
 });
+
+describe('lo práctico en el repaso (adr/0282)', () => {
+  it('una práctica fallada vuelve en la tanda como un ejercicio de su unidad', () => {
+    const progress = missQuestion(EMPTY_PROGRESS, 'e1-leer-ritmo', 0, HOY);
+
+    const { pasos, quedan } = tandaDelRepaso(progress, HOY, 0, 'major');
+
+    expect(quedan).toBe(0);
+    expect(pasos).toHaveLength(1);
+    expect(pasos[0]!.ejercicio.tipo).toBe('leer-ritmo');
+    expect(pasos[0]!.origen).toEqual({ unitId: 'e1-leer-ritmo', index: 0 });
+  });
+
+  it('y se pinta como en su unidad, con su ritmo para pulsar', () => {
+    pintar(missQuestion(EMPTY_PROGRESS, 'e1-leer-ritmo', 0, HOY));
+
+    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument();
+  });
+});

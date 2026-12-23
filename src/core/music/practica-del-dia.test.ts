@@ -52,19 +52,21 @@ describe('la práctica del día', () => {
   describe('con una unidad práctica hecha', () => {
     const OIDO = ['e1-oido-ritmo', 'e2-oido-intervalos', 'e2-repaso', 'e1-oido'];
     const practicos = (done: readonly string[], dia = HOY) =>
-      practicaDelDia(conHecho(done), dia, 0, 'major')!.pasos.filter((paso) => paso.origen === null);
+      practicaDelDia(conHecho(done), dia, 0, 'major')!.pasos.filter(
+        (paso) => findUnit(unidadDe(paso))?.unit.kind === 'practica',
+      );
     const deOido = (done: readonly string[]) =>
       practicaDelDia(conHecho(done), HOY, 0, 'major')!.pasos.filter(
         (paso) => paso.ejercicio.tipo === 'escuchar-y-elegir',
       );
 
-    it('trae un ejercicio suyo, sin origen, y quita uno de oído', () => {
+    it('trae un ejercicio suyo, con su unidad por origen, y quita uno de oído', () => {
       expect(practicos(OIDO)).toEqual([]);
       expect(deOido(OIDO)).toHaveLength(3);
 
       const suyos = practicos([...OIDO, 'e1-leer-ritmo']);
       expect(suyos.map((paso) => paso.ejercicio.tipo)).toEqual(['leer-ritmo']);
-      expect(unidadDe(suyos[0]!)).toBe('e1-leer-ritmo');
+      expect(suyos[0]!.origen).toEqual({ unitId: 'e1-leer-ritmo', index: 0 });
       expect(deOido([...OIDO, 'e1-leer-ritmo'])).toHaveLength(2);
     });
 
@@ -250,14 +252,35 @@ describe('la cola como pasos', () => {
     ]);
   });
 
-  it('lo práctico no guarda posiciones, y una suya en la cola se salta (adr/0169)', () => {
+  it('lo práctico vuelve como un ejercicio de su unidad (adr/0282)', () => {
     const cola: ReviewItem[] = [
       { unitId: 'e1-cantar', index: 0, seenOn: HOY, hits: 0 },
       { unitId: 'e1-notas', index: 0, seenOn: HOY, hits: 0 },
     ];
-    expect(pasosDeLaCola(cola, 0, 'major').map((paso) => paso.origen)).toEqual([
+    const pasos = pasosDeLaCola(cola, 0, 'major');
+    expect(pasos.map((paso) => paso.origen)).toEqual([
+      { unitId: 'e1-cantar', index: 0 },
       { unitId: 'e1-notas', index: 0 },
     ]);
+    expect(pasos[0]!.ejercicio.tipo).toBe('cantar-melodia');
+  });
+
+  it('cada vez que se ve vuelve con otro ejercicio, y el mismo día sale igual', () => {
+    const visto = (seenOn: string, hits: number) =>
+      pasosDeLaCola([{ unitId: 'e1-leer-ritmo', index: 0, seenOn, hits }], 0, 'major')[0]!.id;
+
+    expect(visto(HOY, 0)).toBe(visto(HOY, 0));
+    const distintos = new Set(
+      Array.from({ length: 12 }, (_, i) =>
+        visto(`2026-11-${String(i + 1).padStart(2, '0')}`, i % 5),
+      ),
+    );
+    expect(distintos.size).toBeGreaterThan(1);
+  });
+
+  it('lo práctico solo tiene una posición: otra en la cola se salta', () => {
+    const cola: ReviewItem[] = [{ unitId: 'e1-cantar', index: 3, seenOn: HOY, hits: 0 }];
+    expect(pasosDeLaCola(cola, 0, 'major')).toEqual([]);
   });
 });
 

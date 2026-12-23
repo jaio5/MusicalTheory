@@ -1066,14 +1066,15 @@ describe('las lecciones de cada práctica', () => {
   };
 
   it.each(PRACTICAS.map((unit) => [unit.id, unit] as const))(
-    '%s: tres lecciones de su tipo, sin origen y con ids únicos',
+    '%s: tres lecciones de su tipo, con la unidad por origen y con ids únicos',
     (_, unit) => {
       const lecciones = leccionesDeLaUnidad(unit, 0, 'major', lessonNotes);
       for (const leccion of lecciones) {
         const pasos = leccion.pasos.filter((paso) => paso.clase === 'ejercicio');
         expect(pasos.length, leccion.momento).toBeGreaterThan(0);
         for (const paso of pasos) {
-          expect(paso.origen).toBeNull();
+          // La única posición de la unidad en la cola del repaso (adr/0282).
+          expect(paso.origen).toEqual({ unitId: unit.id, index: 0 });
           expect(DEL_TIPO[unit.practica]).toContain(paso.ejercicio.tipo);
         }
         const ids = leccion.pasos.map((paso) => paso.id);

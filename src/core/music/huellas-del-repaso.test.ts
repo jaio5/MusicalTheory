@@ -48,13 +48,13 @@ describe('las huellas de cada unidad', () => {
     }
   });
 
-  it('las de práctica no guardan nada y no entran', () => {
+  it('las de práctica guardan una sola: lo que se practica (adr/0282)', () => {
     const practica = COURSES.flatMap((course) => course.units).find(
       (unit) => unit.kind === 'practica',
     )!;
 
-    expect(huellasDeLaUnidad(practica)).toEqual([]);
-    expect(HOY[practica.id]).toBeUndefined();
+    expect(huellasDeLaUnidad(practica)).toEqual([`practica: ${practica.practica}`]);
+    expect(HOY[practica.id]).toHaveLength(1);
   });
 
   it('en menor las listas tienen las mismas preguntas que en mayor: basta con Do mayor', () => {
