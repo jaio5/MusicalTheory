@@ -243,7 +243,7 @@ services:
     # Versión fija, aunque sea una herramienta de desarrollo: `latest` es código
     # que entra en la máquina sin que nadie lo haya leído, y con la gráfica
     # montada. Los modelos nuevos piden Ollama nuevo, y para eso está Dependabot.
-    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     restart: unless-stopped
     environment:
       # **El modelo se queda cargado mientras el contenedor viva.**
@@ -296,7 +296,7 @@ services:
   # arranque de otro servicio.
   ia-modelo:
     profiles: ['ia']
-    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     environment:
       OLLAMA_HOST: http://ollama:11434
     entrypoint: ['/bin/ollama']
@@ -322,7 +322,7 @@ services:
   # carga entera.
   ia-calentar:
     profiles: ['ia']
-    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
     environment:
       OLLAMA_HOST: http://ollama:11434
       MODELO: ${OLLAMA_MODEL:-qwen3:8b}
