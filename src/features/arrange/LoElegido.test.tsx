@@ -387,3 +387,88 @@ describe('Lo elegido en una parte que sube de tono', () => {
     expect(screen.getByRole('region', { name: 'Lo elegido' })).toHaveTextContent('Db');
   });
 });
+
+/**
+ * El bajo del acorde elegido (adr/0281): la fundamental o una de sus otras
+ * notas, cada una con su nombre.
+ */
+describe('El bajo del acorde elegido', () => {
+  function conAcorde(bloque: Partial<ReturnType<typeof writtenBlock>> = {}) {
+    const { actions } = useArrangementStore.getState();
+    actions.replace({
+      parts: [
+        {
+          id: 'p',
+          name: 'Estrofa',
+          bars: 4,
+          blocks: [{ ...writtenBlock('a', 'I', 4), ...bloque }],
+          notes: [],
+        },
+      ],
+    });
+    actions.elegirBloque('a');
+    return render(
+      <LoElegido
+        tonic={DO}
+        mode="major"
+        beatsPerBar={4}
+        selectedNoteId={null}
+        conTab={false}
+        onSoltar={vi.fn()}
+        onLlevado={vi.fn()}
+      />,
+    );
+  }
+
+  const bajoGuardado = () => useArrangementStore.getState().arrangement.parts[0]!.blocks[0]!.bajo;
+
+  it('ofrece la fundamental y las notas del acorde, con la fundamental marcada', () => {
+    conAcorde();
+
+    const grupo = screen.getByRole('group', { name: 'El bajo de C' });
+    expect(grupo).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'C, la fundamental' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'E, la tercera' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'G, la quinta' })).toBeInTheDocument();
+    // Una tríada no tiene séptima que poner abajo.
+    expect(screen.queryByRole('button', { name: /la séptima/ })).toBeNull();
+  });
+
+  it('pulsar una nota la pone abajo y el acorde pasa a llamarse con ella', () => {
+    conAcorde();
+
+    fireEvent.click(screen.getByRole('button', { name: 'E, la tercera' }));
+
+    expect(bajoGuardado()).toBe('tercera');
+    expect(screen.getByRole('group', { name: 'El bajo de C/E' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'E, la tercera' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'C, la fundamental' }));
+    expect(bajoGuardado()).toBeUndefined();
+  });
+
+  it('un acorde con séptima ofrece también su séptima', () => {
+    conAcorde(writtenBlock('a', 'V', 4, 'dominant7'));
+    expect(screen.getByRole('button', { name: 'F, la séptima' })).toBeInTheDocument();
+  });
+
+  it('cambiarlo por otro escrito con barra lo pone con su bajo', () => {
+    conAcorde();
+
+    fireEvent.click(screen.getByText('Cambiar por…'));
+    fireEvent.change(screen.getByLabelText('Cambiar C por'), { target: { value: 'F/A' } });
+    fireEvent.click(screen.getByRole('button', { name: 'F/A' }));
+
+    const [bloque] = useArrangementStore.getState().arrangement.parts[0]!.blocks;
+    expect(bloque).toMatchObject({ degree: 'IV', bajo: 'tercera' });
+  });
+});

@@ -10,6 +10,7 @@ export * from './scales';
 export * from './spelling';
 export * from './pentagrama';
 export * from './acorde-escrito';
+export * from './bajo';
 export * from './arpegios';
 export * from './lessons';
 export { leccionYaPedida, pedirLaLeccion } from './lecciones/a-pedir';

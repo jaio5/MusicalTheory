@@ -3,11 +3,14 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 
 import {
+  bajoQueEs,
   blockChord,
   comoBloque,
   keyName,
+  partirElBajoEscrito,
   suggestChordSymbols,
   writtenBlock,
+  type BajoDelBloque,
   type DegreeSymbol,
   type EspecieDeBloque,
   type KeyMode,
@@ -35,7 +38,7 @@ import { TextField } from '@ui/TextField';
 export interface ChordEntryProps {
   readonly tonic: PitchClass;
   readonly mode: KeyMode;
-  readonly onPick: (degree: DegreeSymbol, especie?: EspecieDeBloque) => void;
+  readonly onPick: (degree: DegreeSymbol, especie?: EspecieDeBloque, bajo?: BajoDelBloque) => void;
   /**
    * El nombre del campo. Lo cambia «Cambiar por…», que usa este mismo buscador
    * para sustituir el acorde elegido en vez de meter uno detrás.
@@ -61,8 +64,14 @@ export function ChordEntry({
    * el mismo grado, y es esa tríada la que sabe localizarlo, como ya hacía la
    * pantalla de acordes.
    */
+  /**
+   * Lo escrito, partido por la barra: «C/E» es el acorde `C` con Mi abajo
+   * (adr/0281). El buscador busca el acorde, y el bajo se le pone al que lo lleva.
+   */
+  const escrito = useMemo(() => partirElBajoEscrito(texto), [texto]);
+
   const candidatos = useMemo(() => {
-    if (texto.trim() === '') {
+    if (escrito.acorde.trim() === '') {
       return [];
     }
     /**
@@ -78,7 +87,7 @@ export function ChordEntry({
      */
     const vistos = new Set<string>();
 
-    return suggestChordSymbols(texto, CUANTOS * 3)
+    return suggestChordSymbols(escrito.acorde, CUANTOS * 3)
       .map((chord) => {
         // La traducción la hace el dominio, en un solo sitio: el grado sale de
         // la tríada, y si no la hay —un `C5`— de la fundamental. Aquí se hacía a
@@ -88,9 +97,21 @@ export function ChordEntry({
         const puesto = comoBloque(tonic, mode, chord.root, chord.notes);
         const degree = puesto?.degree ?? null;
         const especie = puesto?.especie ?? null;
+        // El bajo solo se pone si es una nota del acorde **que va a quedar**: lo
+        // demás —un `C/D`— no es una inversión, y ese candidato no se ofrece. Del
+        // que queda y no del tecleado: un `C9` entra como `C`, que no lleva el Si
+        // bemol, y ofrecería un «C» que se pondría sin el bajo pedido.
+        const queda =
+          degree === null
+            ? chord
+            : blockChord(tonic, mode, writtenBlock('x', degree, 4, especie ?? undefined));
+        const bajo =
+          escrito.bajo === null ? null : bajoQueEs(queda.root, queda.notes, escrito.bajo);
         return {
           escrito: chord.symbol,
           especie,
+          bajo,
+          cabeElBajo: escrito.bajo === null || escrito.bajo === chord.root || bajo !== null,
           /*
             La clave de deduplicado: el grado **y su séptima**.
 
@@ -100,7 +121,7 @@ export function ChordEntry({
             `E7` son dos cosas que se pueden poner, porque el bloque sabe
             guardar las dos.
           */
-          clave: degree === null ? chord.symbol : `${degree}|${especie ?? ''}`,
+          clave: degree === null ? chord.symbol : `${degree}|${especie ?? ''}|${bajo ?? ''}`,
           // **Lo que se va a poner de verdad.** El montaje guarda grados y un grado
           // es una tríada, así que un `Am7` entra como `Am`. Se enseña el que va a
           // quedar, no el que se ha escrito: enterarse después, con el acorde ya
@@ -112,11 +133,19 @@ export function ChordEntry({
           symbol:
             degree === null
               ? chord.symbol
-              : blockChord(tonic, mode, writtenBlock('x', degree, 4, especie ?? undefined)).symbol,
+              : bajo === null
+                ? queda.symbol
+                : blockChord(tonic, mode, {
+                    ...writtenBlock('x', degree, 4, especie ?? undefined),
+                    bajo,
+                  }).symbol,
           degree,
         };
       })
       .filter((candidato) => {
+        if (!candidato.cabeElBajo) {
+          return false;
+        }
         if (vistos.has(candidato.clave)) {
           return false;
         }
@@ -124,7 +153,10 @@ export function ChordEntry({
         return true;
       })
       .slice(0, CUANTOS);
-  }, [mode, texto, tonic]);
+  }, [escrito, mode, tonic]);
+
+  /** Se pidió un bajo y ningún acorde de los escritos lo lleva. */
+  const elBajoNoEsSuyo = escrito.bajo !== null && candidatos.length === 0;
 
   const ningunoCabe = candidatos.length > 0 && candidatos.every((c) => c.degree === null);
 
@@ -144,8 +176,12 @@ export function ChordEntry({
    * nada, y es lo primero que prueba quien teclea un acorde —el campo parecía
    * roto, y había que soltar el teclado para ir a por el botón de debajo—.
    */
-  function poner(degree: DegreeSymbol, especie: EspecieDeBloque | null): void {
-    onPick(degree, especie ?? undefined);
+  function poner(
+    degree: DegreeSymbol,
+    especie: EspecieDeBloque | null,
+    bajo: BajoDelBloque | null,
+  ): void {
+    onPick(degree, especie ?? undefined, bajo ?? undefined);
     setTexto('');
   }
 
@@ -161,7 +197,7 @@ export function ChordEntry({
     event.preventDefault();
     const primero = candidatos.find((candidato) => candidato.degree !== null);
     if (primero?.degree != null) {
-      poner(primero.degree, primero.especie);
+      poner(primero.degree, primero.especie, primero.bajo);
     }
   }
 
@@ -171,7 +207,7 @@ export function ChordEntry({
         label={etiqueta}
         compact
         ancho="completo"
-        placeholder="Am7, F#, Bb…"
+        placeholder="Am7, F#, C/E…"
         value={texto}
         onChange={(event) => setTexto(event.target.value)}
         onKeyDown={alPulsarTecla}
@@ -181,14 +217,14 @@ export function ChordEntry({
       {candidatos.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1">
           {candidatos.map((candidato) => (
-            <li key={candidato.escrito}>
+            <li key={`${candidato.escrito}|${candidato.bajo ?? ''}`}>
               <button
                 type="button"
                 disabled={candidato.degree === null}
                 onClick={() => {
                   /* v8 ignore next 3 -- el boton va desactivado cuando no hay grado, asi que no se pulsa */
                   if (candidato.degree !== null) {
-                    poner(candidato.degree, candidato.especie);
+                    poner(candidato.degree, candidato.especie, candidato.bajo);
                   }
                 }}
                 title={
@@ -205,6 +241,13 @@ export function ChordEntry({
             </li>
           ))}
         </ul>
+      )}
+
+      {elBajoNoEsSuyo && (
+        <p className="text-text-muted mt-2">
+          Ese bajo no es una nota del acorde. Detrás de la barra va su tercera, su quinta o su
+          séptima: C/E, C/G.
+        </p>
       )}
 
       {ningunoCabe && (

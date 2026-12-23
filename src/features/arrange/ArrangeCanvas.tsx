@@ -16,6 +16,7 @@ import {
   type PropuestaDeTeoria as Propuesta,
   type Block,
   type DegreeSymbol,
+  type BajoDelBloque,
   type EspecieDeBloque,
   type KeyMode,
   type PitchClass,
@@ -273,7 +274,7 @@ function Lienzo({
    * **escribir no sustituye**: cambiar un acorde es «Cambiar por…», en lo
    * elegido (adr/0119).
    */
-  const ponerAcorde = (degree: DegreeSymbol, especie?: EspecieDeBloque) => {
+  const ponerAcorde = (degree: DegreeSymbol, especie?: EspecieDeBloque, bajo?: BajoDelBloque) => {
     const donde = selectedBlockId === null ? null : findBlock(arrangement, selectedBlockId);
     const partId = donde?.part.id ?? parteDestino?.id ?? acciones.addPart('Estrofa');
     elegirBloque(
@@ -283,6 +284,7 @@ function Lienzo({
         beatsPerBar,
         donde === null ? null : donde.index + 1,
         especie,
+        bajo,
       ),
     );
     setActivePartId(partId);

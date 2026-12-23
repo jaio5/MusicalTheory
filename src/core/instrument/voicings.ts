@@ -51,6 +51,11 @@ export interface VoicingOptions {
    * (`sobreElCapo`). Sin capo, cero.
    */
   readonly capo?: number;
+  /**
+   * La nota que tiene que llevar la cuerda más grave que suena, cuando no es la
+   * fundamental: las formas de un `C/E` (adr/0281). Si no es del acorde no cuenta.
+   */
+  readonly bajo?: PitchClass | null;
 }
 
 const DEFAULTS = { maxFret: 12, maxSpan: 4, limit: 4 } as const;
@@ -122,7 +127,8 @@ export function sobreElCapo(
 /**
  * El cifrado de la forma que coge la mano con el capo: la D con el capo en el 2
  * se coge con la forma de C. Es el mismo cifrado con la fundamental `capo`
- * semitonos más abajo; los cifrados de esta aplicación no llevan bajo aparte.
+ * semitonos más abajo, y su bajo también si lo lleva detrás de la barra: `D/F#`
+ * con el capo en el 2 es la forma de `C/E` (adr/0281).
  *
  * La alteración la decide quien llama, que sabe la tonalidad: con capo se toca
  * en la tonalidad que queda debajo —D mayor con capo en el 2 es C mayor—, y las
@@ -130,12 +136,15 @@ export function sobreElCapo(
  * lleva, sostenidos: F#m o C#m son como se llaman en cualquier cancionero.
  */
 export function cifradoDesdeElCapo(cifrado: string, capo: number, alteracion?: Accidental): string {
-  return cifrado.replace(/^([A-G])([#b]?)/, (_, letra: string, signo: string) => {
-    const altura = normalizePitchClass(
-      LETRAS.indexOf(letra) + (signo === '#' ? 1 : signo === 'b' ? -1 : 0) - capo,
-    );
-    return noteName(altura, alteracion ?? (signo === 'b' ? 'flat' : 'sharp'));
-  });
+  return cifrado.replace(
+    /(^|\/)([A-G])([#b]?)/g,
+    (_, barra: string, letra: string, signo: string) => {
+      const altura = normalizePitchClass(
+        LETRAS.indexOf(letra) + (signo === '#' ? 1 : signo === 'b' ? -1 : 0) - capo,
+      );
+      return `${barra}${noteName(altura, alteracion ?? (signo === 'b' ? 'flat' : 'sharp'))}`;
+    },
+  );
 }
 
 /**
@@ -184,8 +193,9 @@ export function chordVoicings(
   const tuning = sobreElCapo(afinacion, capo);
   const maxFret = Math.max(0, techo - capo);
 
-  const acorde = acordeABuscar(root, intervals);
+  const acorde = acordeABuscar(root, intervals, options.bajo);
   const chordNotes = acorde.notas;
+  const { abajo } = acorde;
   const found = new Map<string, Voicing>();
 
   for (let window = 0; window + maxSpan <= maxFret + 1; window += 1) {
@@ -215,8 +225,9 @@ export function chordVoicings(
 
     for (const fret of candidates) {
       const sounding = frets.filter((value) => value !== null);
-      // La primera cuerda que suena marca el bajo, y el bajo es la fundamental.
-      if (sounding.length === 0 && fretPitchClass(string, fret) !== root) {
+      // La primera cuerda que suena marca el bajo, y el bajo es la fundamental,
+      // o la nota que se pidió abajo en una inversión.
+      if (sounding.length === 0 && fretPitchClass(string, fret) !== abajo) {
         continue;
       }
       search(index + 1, [...frets, fret], window);
@@ -253,6 +264,8 @@ export function chordVoicings(
 /** Lo que se mira de un acorde en cada forma que se prueba: se calcula una vez. */
 interface AcordeABuscar {
   readonly root: PitchClass;
+  /** La nota que lleva la cuerda más grave que suena (adr/0281). */
+  readonly abajo: PitchClass;
   readonly notas: ReadonlySet<PitchClass>;
   readonly minimo: number;
   /**
@@ -263,11 +276,17 @@ interface AcordeABuscar {
   readonly quintaQueSobra: PitchClass | null;
 }
 
-function acordeABuscar(root: PitchClass, intervals: readonly number[]): AcordeABuscar {
+function acordeABuscar(
+  root: PitchClass,
+  intervals: readonly number[],
+  bajo?: PitchClass | null,
+): AcordeABuscar {
   const notas = new Set(intervals.map((interval) => normalizePitchClass(root + interval)));
   const quinta = normalizePitchClass(root + 7);
   return {
     root,
+    // La nota de abajo: la fundamental, o la que pide una inversión si es suya.
+    abajo: bajo != null && notas.has(bajo) ? bajo : root,
     notas,
     minimo: minimumSounding(notas.size),
     quintaQueSobra: notas.size >= 4 && notas.has(quinta) ? quinta : null,
@@ -307,7 +326,7 @@ function valorar(
     fret === null ? [] : [fretPitchClass(tuning[cuerda]!, fret)],
   );
   const covered = new Set(notas);
-  if (notas[0] !== acorde.root || notas.some((nota) => !acorde.notas.has(nota))) {
+  if (notas[0] !== acorde.abajo || notas.some((nota) => !acorde.notas.has(nota))) {
     return null;
   }
   const sinQuinta =
@@ -357,8 +376,11 @@ function valorar(
       span: top - position,
       chordSize: acorde.notas.size,
       sinQuinta,
-      barro: barroEnElGrave(frets, tuning),
-      dobladas: colorDoblado(frets, tuning, acorde.root),
+      // En una inversión el bajo es el que se pidió, así que ni embarra por ir
+      // donde va ni cuenta como color doblado: C/E es 032010, con tres Mi, y
+      // cobrándoselos ganaba xx2010, que nadie toca (adr/0281).
+      barro: acorde.abajo === acorde.root ? barroEnElGrave(frets, tuning) : 0,
+      dobladas: colorDoblado(frets, tuning, acorde.root, acorde.abajo),
     }),
   };
 }
@@ -514,6 +536,7 @@ function colorDoblado(
   frets: readonly (number | null)[],
   tuning: readonly GuitarString[],
   root: PitchClass,
+  abajo: PitchClass,
 ): number {
   const veces = new Map<PitchClass, number>();
   frets.forEach((fret, cuerda) => {
@@ -525,7 +548,7 @@ function colorDoblado(
   let dobladas = 0;
   for (const [nota, cuantas] of veces) {
     const intervalo = normalizePitchClass(nota - root);
-    if (intervalo !== 0 && intervalo !== 7) {
+    if (intervalo !== 0 && intervalo !== 7 && nota !== abajo) {
       dobladas += cuantas - 1;
     }
   }

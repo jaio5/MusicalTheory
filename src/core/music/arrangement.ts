@@ -81,6 +81,7 @@ import {
   type SongSection,
 } from './song';
 import { DEFAULT_BEATS_PER_BAR } from './tempo';
+import { cifradoConBajo, esBajoDelBloque, notaDelBajo, type BajoDelBloque } from './bajo';
 
 /**
  * De dónde salió un acorde del lienzo.
@@ -120,6 +121,11 @@ export interface Block {
    * Sin ella, la tablatura elige la que menos mueve la mano.
    */
   readonly forma?: FormaFijada;
+  /**
+   * Qué nota del acorde va en el bajo, si no es la fundamental: `C/E` es un `I`
+   * con la tercera abajo (adr/0281). Vale mientras el acorde lleve esa nota.
+   */
+  readonly bajo?: BajoDelBloque;
   /** Pulsos. Siempre uno o más. */
   readonly beats: number;
   readonly source: BlockSource;
@@ -198,6 +204,25 @@ export function writtenBlock(
  * hace que un montaje viejo no cambie en nada.
  */
 export function blockChord(
+  tonic: PitchClass,
+  mode: KeyMode,
+  block: Pick<Block, 'degree' | 'especie' | 'bajo'>,
+): ResolvedChord {
+  const chord = acordeSinBajo(tonic, mode, block);
+  const bass = block.bajo === undefined ? null : notaDelBajo(chord.root, chord.notes, block.bajo);
+  // El bajo que el acorde no lleva —la tercera de una quinta sola— no se
+  // escribe ni suena: el acorde se queda en estado fundamental (adr/0281).
+  if (bass === null) {
+    return chord;
+  }
+  return {
+    ...chord,
+    symbol: cifradoConBajo(chord.symbol, chord.root, chord.notes, bass),
+    bass,
+  };
+}
+
+function acordeSinBajo(
   tonic: PitchClass,
   mode: KeyMode,
   block: Pick<Block, 'degree' | 'especie'>,
@@ -1022,7 +1047,9 @@ export function fixBlock(
       ];
       // Corregido, lo que era en el otro modo ya no vale: al volver devolvería
       // el acorde de antes de la corrección y la desharía sin decirlo.
-      const base = degree === block.degree ? block : sinRecuerdo(block);
+      // Y el bajo tampoco: era de aquel acorde, y llevarlo al nuevo escribiría
+      // una inversión que nadie pidió (adr/0281).
+      const base = degree === block.degree ? block : sinBajo(sinRecuerdo(block));
       return { ...base, degree, source: 'fixed', confidence: 1, alternatives };
     }),
   );
@@ -1101,7 +1128,12 @@ export function playbackStepsOf(
   return recorrido(arrangement, partId).flatMap(({ part }) =>
     part.blocks.map((block) => {
       const chord = blockChord(tonicaDe(tonic, part), mode, block);
-      return { notes: chord.notes, root: chord.root, beats: block.beats };
+      return {
+        notes: chord.notes,
+        root: chord.root,
+        beats: block.beats,
+        ...(chord.bass === undefined ? {} : { bass: chord.bass }),
+      };
     }),
   );
 }
@@ -1163,6 +1195,8 @@ export interface AcordeEnElTiempo {
   readonly beats: number;
   readonly root: PitchClass;
   readonly notes: readonly PitchClass[];
+  /** La nota que va abajo, si el acorde está invertido (adr/0281). */
+  readonly bass?: PitchClass;
 }
 
 /**
@@ -1207,6 +1241,7 @@ export function tramosDe(
         beats: block.beats,
         root: chord.root,
         notes: chord.notes,
+        ...(chord.bass === undefined ? {} : { bass: chord.bass }),
       };
       enPulsos += block.beats;
       return acorde;
@@ -1236,7 +1271,7 @@ export function soundOf(
       events.push({
         startBeat: acorde.startBeat,
         beats: acorde.beats,
-        midis: voiceForPlayback(acorde.root, acorde.notes, baseMidi),
+        midis: voiceForPlayback(acorde.root, acorde.notes, baseMidi, acorde.bass),
       });
       owners.push(acorde.blockId);
     }
@@ -1506,6 +1541,42 @@ function mismaForma(una: FormaFijada | null, otra: FormaFijada | null): boolean 
   return una.every((traste, cuerda) => traste === otra[cuerda]);
 }
 
+/** El bloque sin su bajo: sin el campo, no con el campo vacío. */
+function sinBajo(block: Block): Block {
+  const nuevo: { -readonly [K in keyof Block]: Block[K] } = { ...block };
+  delete nuevo.bajo;
+  return nuevo;
+}
+
+/**
+ * Pone qué nota del acorde va en el bajo, o con `null` lo devuelve a su
+ * fundamental (adr/0281).
+ *
+ * Lo que no es un bajo no cambia nada. No se mira aquí si el acorde lleva esa
+ * nota: eso depende de la tonalidad, y `blockChord` ya deja en estado
+ * fundamental el que no la lleva.
+ */
+export function setBlockBass(
+  arrangement: Arrangement,
+  blockId: string,
+  bajo: BajoDelBloque | null,
+): Arrangement {
+  if (bajo !== null && !esBajoDelBloque(bajo)) {
+    return arrangement;
+  }
+  return mapParts(arrangement, (part) => {
+    const block = part.blocks.find((candidato) => candidato.id === blockId);
+    if (block === undefined || (block.bajo ?? null) === bajo) {
+      return part;
+    }
+    const nuevo = bajo === null ? sinBajo(block) : { ...block, bajo };
+    return {
+      ...part,
+      blocks: part.blocks.map((candidato) => (candidato.id === blockId ? nuevo : candidato)),
+    };
+  });
+}
+
 export function resizeNote(arrangement: Arrangement, noteId: string, length: number): Arrangement {
   const pulsos = snapLength(length);
   return mapParts(arrangement, (part) =>
@@ -1639,6 +1710,7 @@ export function arrangementFromSong(
         // de un bloque de dos se guardaron con la misma procedencia.
         source: section.sources?.[desde] ?? 'written',
         ...(esFormaFijada(section.formas?.[desde]) ? { forma: section.formas[desde] } : {}),
+        ...(esBajoDelBloque(section.bajos?.[desde]) ? { bajo: section.bajos[desde] } : {}),
       })),
       notes: (section.lead ?? [])
         .map(([offset, start, length, cuerda], nota) => ({
@@ -1694,6 +1766,7 @@ export function sectionsFromArrangement(
         const sources: BlockSource[] = [];
         const especies: (EspecieDeBloque | null)[] = [];
         const formas: (FormaFijada | null)[] = [];
+        const bajos: (BajoDelBloque | null)[] = [];
         const compasesPorBloque: number[] = [];
         for (const block of part.blocks) {
           // Al menos una vez: un bloque más corto que el compás sigue siendo un
@@ -1713,6 +1786,8 @@ export function sectionsFromArrangement(
             especies.push(block.especie ?? null);
             // Y la forma elegida, con el acorde: es de los dos compases.
             formas.push(block.forma ?? null);
+            // Y el bajo, que también es del acorde entero (adr/0281).
+            bajos.push(block.bajo ?? null);
           }
           if (degrees.length > antes) {
             compasesPorBloque.push(degrees.length - antes);
@@ -1748,6 +1823,7 @@ export function sectionsFromArrangement(
           ...(sources.some((source) => source !== 'written') ? { sources } : {}),
           ...(especies.some((especie) => especie !== null) ? { especies } : {}),
           ...(formas.some((forma) => forma !== null) ? { formas } : {}),
+          ...(bajos.some((bajo) => bajo !== null) ? { bajos } : {}),
           // Solo si agrupa: con todos los bloques de un compás no diría nada y
           // haría crecer el documento.
           ...(compasesPorBloque.some((cuantos) => cuantos > 1) ? { compasesPorBloque } : {}),
@@ -2069,12 +2145,14 @@ function leerBloque(raw: unknown): Block | null {
   const source = raw['source'];
   const especie = raw['especie'];
   const forma = raw['forma'];
+  const bajo = raw['bajo'];
   const recuerdo = leerRecuerdo(raw['delOtroModo']);
   return {
     id: raw['id'],
     degree: raw['degree'],
     ...(esEspecieDeBloque(especie) ? { especie } : {}),
     ...(esFormaFijada(forma) ? { forma } : {}),
+    ...(esBajoDelBloque(bajo) ? { bajo } : {}),
     beats: clampBeats(esNumero(raw['beats']) ? raw['beats'] : MIN_BLOCK_BEATS),
     // Lo que no se reconoce se lee como escrito a mano, igual que en una canción
     // guardada: es lo único que no inventa una duda que nadie tuvo.
