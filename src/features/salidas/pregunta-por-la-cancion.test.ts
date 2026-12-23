@@ -326,6 +326,19 @@ describe('lo que contesta el modelo', () => {
     expect(leida.variantes[1]!.acordes[0]).toEqual({ grado: 'I', pulsos: 4 });
   });
 
+  it('el consejo y el porqué dicen las especies como se cifran (adr/0305)', () => {
+    const leida = validarRespuesta(
+      {
+        ...BIEN,
+        consejo: 'La estrofa empieza con I (C seisNueve) y acaba en V(dominant7).',
+        variantes: [{ ...VARIANTE, porque: 'Cierra en un C major9.' }],
+      },
+      PETICION,
+    )!;
+    expect(leida.consejo).toBe('La estrofa empieza con I (C69) y acaba en V7.');
+    expect(leida.variantes[0]!.porque).toBe('Cierra en un Cmaj9.');
+  });
+
   it('la especie escrita como en un cifrado se lee: maj9, 6/9, 7 (adr/0305)', () => {
     const con = (especie: string) => ({
       ...VARIANTE,

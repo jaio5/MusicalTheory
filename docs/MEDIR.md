@@ -1231,7 +1231,7 @@ la forma (70 y 71 de 75); con la frase como estaba, 4 de 5. Unas 300 llamadas y
 **Las novenas, el 23 de diciembre de 2026**
 ([adr/0305](./adr/0305-la-especie-se-lee-tambien-como-en-un-cifrado.md)): cuatro
 casos más, con una estrofa de bossa que lleva `C69` y `Cmaj9`. Las lee: dice sus
-cinco notas en 6 de 6 pasadas, y en 3 las llama «C seisNueve» y «C major9». Al escribirlas ponía la especie como en un
+cinco notas en 6 de 6 pasadas; en 3 las llamaba «C seisNueve» y «C major9», y desde entonces lo que se pinta las dice `C69` y `Cmaj9`. Al escribirlas ponía la especie como en un
 cifrado (`maj9`, `6/9`) y el dominio la quitaba: en 5 pasadas de dos peticiones
 que pedían una novena, ninguna la trajo, y alguna variante pasó como tríadas con
 un porqué que prometía el `C6/9`. Desde que el dominio lee también el sufijo,

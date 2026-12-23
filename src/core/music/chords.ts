@@ -471,6 +471,38 @@ export function esQuinta(root: PitchClass, notes: readonly PitchClass[]): boolea
   return suyas.size === 2 && suyas.has(root) && suyas.has(normalizePitchClass(root + 7));
 }
 
+/**
+ * Los nombres de especie que no son palabras de músico: los que llevan dentro
+ * una mayúscula o una cifra pegada (`seisNueve`, `major9`, `dominant7`). `menor`,
+ * `sexta` o `quinta` se dicen así hablando, y `sus4` ya es su cifrado.
+ */
+const NOMBRES_DE_CASA = [
+  ...Object.entries(SEVENTH_SUFFIX),
+  ...Object.entries(ESPECIE_ANADIDA).map(([nombre, { sufijo }]) => [nombre, sufijo] as const),
+]
+  .filter(([nombre, sufijo]) => nombre !== sufijo && /[A-Z0-9]/u.test(nombre))
+  // El más largo primero: `minorMajor7` antes que `major7`.
+  .sort(([a], [b]) => b.length - a.length);
+
+/**
+ * Una frase con las especies dichas como en un cifrado, y no por el nombre con
+ * el que viajan (adr/0305).
+ *
+ * El modelo lee la canción como `I(seisNueve)` y a veces lo copia en lo que
+ * dice: «C seisNueve», «V(dominant7)». Pegado a una nota o a un grado se escribe
+ * como se lee en un cancionero —`C69`, `V7`—, y suelto, su sufijo.
+ */
+export function conLasEspeciesComoSeCifran(texto: string): string {
+  return NOMBRES_DE_CASA.reduce(
+    (frase, [nombre, sufijo]) =>
+      frase
+        .replaceAll(new RegExp(`\\b([A-G][#b]?) ${nombre}\\b`, 'gu'), `$1${sufijo}`)
+        .replaceAll(`(${nombre})`, sufijo)
+        .replaceAll(new RegExp(`\\b${nombre}\\b`, 'gu'), sufijo),
+    texto,
+  );
+}
+
 /** Si un valor cualquiera es una especie que un bloque sabe guardar. */
 export function esEspecieDeBloque(value: unknown): value is EspecieDeBloque {
   return esEspecieSimple(value) || esSeventhQuality(value) || esEspecieAnadida(value);
