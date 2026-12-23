@@ -433,7 +433,10 @@ Lo que queda, en el orden en que se hace:
   ([adr/0300](./adr/0300-la-cancion-se-lleva-como-sonido.md)); falta **oírlo con
   altavoces y un micro de verdad**: la colocación sale de dos latencias que el
   navegador estima y solo está comprobada la cuenta. Sin probar en Safari.
-  Encender la banda entera o cambiar de estilo sigue pidiendo volver a escuchar.
+  Encender la banda entera o cambiar de estilo mientras suena vuelve a programar
+  la canción desde donde va
+  ([adr/0304](./adr/0304-la-banda-se-enciende-mientras-suena.md)): se oye el
+  corte, y no se ha oído con altavoces.
 - **Fundir `path` con el arreglo, lo que le queda.** Ya no se ven dos listas de
   lo mismo —«a dónde ir» viene plegada y, abierta, **escribe en la canción**: lo
   que tiene grado entra como bloque con su séptima y lo que no lo tiene lleva al

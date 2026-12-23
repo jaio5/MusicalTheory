@@ -19,6 +19,7 @@ import {
   type Arrangement,
   type KeyMode,
   type PitchClass,
+  type ScheduledStep,
 } from '@core/music';
 import type { NivelesDeLaMezcla, ProgressionPlayer, SonidoHecho } from '@audio/progression-player';
 
@@ -41,8 +42,9 @@ import { crearCabezal, crearReloj, type Cabezal, type Reloj } from './cabezal';
  * Y la banda (adr/0170): si está encendida, suena debajo con el estilo de la
  * canción. **Se programan sus tres pistas, también las apagadas**, y lo que las
  * apaga es el volumen de su salida: así encender o apagar una a mitad se oye al
- * momento (adr/0227). Encender la banda entera o cambiar de estilo sí pide volver
- * a escuchar: lo programado es otra cosa.
+ * momento (adr/0227). Encender la banda entera o cambiar de estilo es otra cosa
+ * programada: **se vuelve a programar desde donde va**, sin volver al principio
+ * (adr/0304).
  *
  * Y las capas (adr/0278): suenan también las tomas grabadas encima, por el mismo
  * reproductor y contra el mismo reloj. Con una parte suelta entran por donde
@@ -90,12 +92,39 @@ export interface ArrangementPlayback {
 const TODO_SUENA: NivelesDeLaMezcla = { acordes: 1, bajo: 1, bateria: 1 };
 
 /**
+ * Lo que tiene que quedarle a un sonido ya empezado para volver a atacarlo al
+ * seguir desde la mitad: un acorde que sigue sonando sí, la cola de un golpe de
+ * batería no, que se oiría como un golpe de más.
+ */
+export const QUEDA_PARA_ATACAR_MS = 150;
+
+/**
+ * Los pasos desde un momento de la canción, corridos para que ese momento sea el
+ * cero. Lo que ya ha acabado se cae; lo que sigue sonando se ataca otra vez con
+ * lo que le queda, si es bastante. Cada paso conserva su `index`, que es por el
+ * que se sabe de qué bloque es.
+ */
+export function pasosDesde(pasos: readonly ScheduledStep[], desdeMs: number): ScheduledStep[] {
+  if (desdeMs <= 0) {
+    return [...pasos];
+  }
+  return pasos.flatMap((paso) => {
+    const queda = paso.startMs + paso.durationMs - desdeMs;
+    if (paso.startMs >= desdeMs) {
+      return [{ ...paso, startMs: paso.startMs - desdeMs }];
+    }
+    return queda >= QUEDA_PARA_ATACAR_MS ? [{ ...paso, startMs: 0, durationMs: queda }] : [];
+  });
+}
+
+/**
  * Cuánto suena cada instrumento de lo que hay programado.
  *
  * Sin banda programada no hay nada que apagar: los acordes son los de la canción.
  * Con ella, cada pista sigue a su interruptor; y si la banda se apaga a mitad, se
- * callan la batería y el bajo y el acompañamiento sigue, que es lo que queda de
- * la canción hasta volver a escuchar.
+ * callan la batería y el bajo y el acompañamiento sigue: es lo que suena el
+ * instante que tarda en volver a programarse sin ella (adr/0304), y lo que queda
+ * si se está grabando encima.
  */
 export function mezclaDe(banda: BandaGuardada, conBanda: boolean): NivelesDeLaMezcla {
   if (!conBanda) {
@@ -137,6 +166,29 @@ export function useArrangementPlayer(
   const conBanda = useRef(false);
   /** El reproductor de lo último que sonó y lo que duró su compás de entrada. */
   const sonado = useRef<{ player: ProgressionPlayer; entradaMs: number } | null>(null);
+  /**
+   * Lo que hay programado y desde dónde, para seguir por donde va si cambia la
+   * banda (adr/0304): la parte, con qué banda y estilo, en qué pulso de lo que
+   * suena empezó y cuándo.
+   */
+  const programado = useRef<{
+    partId: string | null;
+    encendida: boolean;
+    estilo: typeof estilo;
+    conEntrada: boolean;
+    desdePulso: number;
+    cuando: number;
+    msPorPulso: number;
+    // Hasta que algo suene no hay nada que seguir: como si se grabara encima.
+  }>({
+    partId: null,
+    encendida: false,
+    estilo,
+    conEntrada: true,
+    desdePulso: 0,
+    cuando: 0,
+    msPorPulso: 1,
+  });
 
   // Mover un interruptor de la banda mientras suena se oye al momento.
   useEffect(() => {
@@ -163,7 +215,7 @@ export function useArrangementPlayer(
   }, [cabezal, parar, reloj]);
 
   const sonar = useCallback(
-    (partId: string | null, conEntrada: boolean): boolean => {
+    (partId: string | null, conEntrada: boolean, desdePulso = 0): boolean => {
       // Lo anterior ya no vale para colocar nada: si esto no llega a sonar, que
       // no quede el arranque de otra escucha.
       sonado.current = null;
@@ -185,6 +237,13 @@ export function useArrangementPlayer(
       const msPorPulso = msPerBeat(clampBpm(bpm));
       const entradaMs = conEntrada ? compasDeEntradaMs(beatsPerBar, msPorPulso) : 0;
 
+      const pasos = scheduleEvents(events, bpm);
+      const desdeMs = desdePulso * msPorPulso;
+      const desdeAhi = pasosDesde(pasos, desdeMs);
+      if (desdeAhi.length === 0) {
+        return false;
+      }
+
       const player = pedir();
       conBanda.current = banda.encendida;
       player.mezclar?.(mezclaDe(banda, banda.encendida));
@@ -195,14 +254,25 @@ export function useArrangementPlayer(
           ? undefined
           : tramosDe(arrangement, tonic, mode).find((tramo) => tramo.part.id === partId);
       const dondeEmpiezaMs = (laParte?.startBeat ?? 0) * msPorPulso;
-      player.capas?.(capasQueSuenan(capas, clampBpm(bpm), entradaMs - dondeEmpiezaMs));
+      player.capas?.(capasQueSuenan(capas, clampBpm(bpm), entradaMs - dondeEmpiezaMs - desdeMs));
       sonado.current = { player, entradaMs };
+      programado.current = {
+        partId,
+        encendida: banda.encendida,
+        estilo,
+        conEntrada,
+        desdePulso,
+        cuando: performance.now(),
+        msPorPulso,
+      };
 
       setPlaying(true);
       setPlayingPartId(partId);
-      cabezal.cambiarA(owners.find((dueño) => dueño !== null) ?? null);
+      // Al seguir desde la mitad el bloque encendido ya es el que suena.
+      if (desdePulso === 0) {
+        cabezal.cambiarA(owners.find((dueño) => dueño !== null) ?? null);
+      }
 
-      const pasos = scheduleEvents(events, bpm);
       const tramos = tramosDe(arrangement, tonic, mode, partId).map((tramo) => ({
         partId: tramo.part.id,
         desde: tramo.startBeat,
@@ -210,7 +280,7 @@ export function useArrangementPlayer(
       }));
 
       void player.play(
-        conEntrada ? conCompasDeEntrada(pasos, beatsPerBar, msPorPulso) : pasos,
+        conEntrada ? conCompasDeEntrada(desdeAhi, beatsPerBar, msPorPulso) : desdeAhi,
         (step) => {
           if (step === null) {
             setPlaying(false);
@@ -232,7 +302,8 @@ export function useArrangementPlayer(
             return;
           }
           reloj.cambiarA({
-            pulso: paso.startMs / msPorPulso,
+            // Un sonido que ya venía sonando no devuelve la raya a donde empezó.
+            pulso: Math.max(paso.startMs, desdeMs) / msPorPulso,
             cuando: performance.now(),
             msPorPulso,
             tramos,
@@ -256,6 +327,25 @@ export function useArrangementPlayer(
       withMelody,
     ],
   );
+
+  // Encender o apagar la banda, o cambiarle el estilo, mientras suena: lo
+  // programado es otra cosa, así que se vuelve a programar desde donde va
+  // (adr/0304). Grabando encima no: movería el arranque con el que se coloca la
+  // capa, y ahí la banda se queda como empezó.
+  useEffect(() => {
+    const hay = programado.current;
+    if (!playing || hay.conEntrada) {
+      return;
+    }
+    if (hay.encendida === banda.encendida && (!banda.encendida || hay.estilo === estilo)) {
+      return;
+    }
+    const empezo = sonado.current?.player.arranque?.()?.empezoEn ?? hay.cuando;
+    const va = hay.desdePulso + Math.max(0, performance.now() - empezo) / hay.msPorPulso;
+    if (!sonar(hay.partId, false, va)) {
+      stop();
+    }
+  }, [banda.encendida, estilo, playing, sonar, stop]);
 
   const toggle = useCallback(
     (partId: string | null) => {
