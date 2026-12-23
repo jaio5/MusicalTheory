@@ -44,7 +44,6 @@ apartado.
 - **Lo que el dominio de Ideas no sabe construir**, los arranques a tres por
   cuatro y la novena sobre la sexta o la séptima.
 - **Que las lecciones y las salidas ya recibidas lean el papel** de una parte.
-- **Cabos de interfaz**: regenerar la escena y la mascota con la paleta.
 
 ## El objetivo
 
@@ -539,9 +538,6 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
     ventana de más de 700 px de alto para tener los dos holgados.
   - **Safari/iOS sin probar el toque**: todo se sintetizó en Chromium. Y con cuenta
     y micro, sin medir.
-- **Regenerar la escena y la mascota con la paleta del
-  [adr/0070](./adr/0070-la-sala-encendida.md)**: `arte/portada/build.py` y
-  `arte/mascota/build.py`.
 
 ## Lo que le falta a tocar canciones
 
