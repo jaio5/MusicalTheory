@@ -47,7 +47,8 @@ esas.
 ## Consecuencias
 
 - Solo el tresillo de corcheas, como en la hoja.
-- La tab en texto sigue llevándolo a semicorcheas, y la IA lo lee así.
+- La IA lo sigue leyendo en semicorcheas; la tab en texto lo escribe en tres
+  columnas (adr/0293).
 - Comprobado leyendo el fichero con alphaTab, que es quien lo abre en `/tocar`:
   un compás con tres corcheas de tresillo, una suelta y una corchea normal sale
   con sus figuras de tres en dos de 320 ticks cada una, los silencios de tresillo
