@@ -49,7 +49,7 @@ import {
   tokensEnElPeorCaso,
 } from '../marca';
 import { blockChord, DUDOSO, repeatsOf, type Arrangement, type Part } from './arrangement';
-import type { BajoDelBloque } from './bajo';
+import { esInversion, type Inversion } from './bajo';
 import type { EspecieDeBloque } from './chords';
 import type { KeyMode } from './keys';
 import { esDeTresillo, GRID, NOTA_DUDOSA, snapToGrid } from './melody';
@@ -122,7 +122,7 @@ export interface AcordeParaLaIa {
    * viaja la que el acorde lleva de verdad: la séptima de una tríada se queda
    * en el lienzo, que tampoco la escribe ni la hace sonar.
    */
-  readonly bajo?: BajoDelBloque;
+  readonly bajo?: Inversion;
   readonly pulsos: number;
   /**
    * Solo en lo oído: cuánto se despegó del segundo candidato, de 0 a 1, con dos
@@ -241,7 +241,9 @@ function parteEntera(part: Part, entrada: EntradaDeLaCancion): ParteParaLaIa {
         id: block.id,
         grado: block.degree,
         ...(block.especie === undefined ? {} : { especie: block.especie }),
-        ...(block.bajo !== undefined &&
+        // Solo las inversiones: un bajo que no es del acorde no tiene letra en
+        // la leyenda, y el modelo lee ese acorde en estado fundamental (adr/0299).
+        ...(esInversion(block.bajo) &&
         blockChord(entrada.tonic, entrada.mode, block).bass !== undefined
           ? { bajo: block.bajo }
           : {}),
@@ -398,7 +400,7 @@ function numero(valor: number): string {
  * obligaría al modelo a deshacer la tonalidad para saber qué inversión es
  * (adr/0285).
  */
-const BAJO_EN_EL_TEXTO: Readonly<Record<BajoDelBloque, string>> = {
+const BAJO_EN_EL_TEXTO: Readonly<Record<Inversion, string>> = {
   tercera: '/3',
   quinta: '/5',
   septima: '/7',

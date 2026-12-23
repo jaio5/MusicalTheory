@@ -1173,7 +1173,7 @@ dice que la de un estribillo acaba en la tónica y la de una estrofa o un puente
 `anterior` (más abajo). La canción la construye
 `cancionParaLaIa` (`core/music/cancion-para-la-ia.ts`) en el navegador: tonalidad,
 modo, compás, tempo y afinación; las partes en orden con su papel, sus vueltas y sus
-compases; los acordes en grados con sus pulsos, el bajo de una inversión (`I/3`, adr/0285), el margen de lo oído y lo que también
+compases; los acordes en grados con sus pulsos, el bajo de una inversión (`I/3`, adr/0285; el que no es del acorde no viaja, adr/0299), el margen de lo oído y lo que también
 pudo ser un dudoso (hasta cuatro); y las notas del punteo como semitonos sobre la
 tónica, con inicio, duración, cuerda y traste y su claridad. `leerCancionParaLaIa`
 (`server/cancion-para-la-ia.ts`) la vuelve a leer sin creerse nada y **estricta**: un

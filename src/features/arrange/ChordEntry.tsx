@@ -3,7 +3,8 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 
 import {
-  bajoQueEs,
+  bajoPara,
+  esInversion,
   blockChord,
   comoBloque,
   keyName,
@@ -88,7 +89,7 @@ export function ChordEntry({
     const vistos = new Set<string>();
 
     return suggestChordSymbols(escrito.acorde, CUANTOS * 3)
-      .map((chord) => {
+      .map((chord, lugar) => {
         // La traducción la hace el dominio, en un solo sitio: el grado sale de
         // la tríada, y si no la hay —un `C5`— de la fundamental. Aquí se hacía a
         // mano, así que el buscador ofrecía `C5` **apagado** mientras la lista de
@@ -97,21 +98,24 @@ export function ChordEntry({
         const puesto = comoBloque(tonic, mode, chord.root, chord.notes);
         const degree = puesto?.degree ?? null;
         const especie = puesto?.especie ?? null;
-        // El bajo solo se pone si es una nota del acorde **que va a quedar**: lo
-        // demás —un `C/D`— no es una inversión, y ese candidato no se ofrece. Del
-        // que queda y no del tecleado: un `C9` entra como `C`, que no lleva el Si
-        // bemol, y ofrecería un «C» que se pondría sin el bajo pedido.
+        // El bajo se le pone al acorde **que va a quedar**, y no al tecleado: un
+        // `C9` entra como `C`, que no lleva el Si bemol, y ahí ese bajo es otra
+        // cosa. Si la nota es suya es una inversión; si no, un bajo de fuera
+        // (adr/0299), que solo se le pone al primero —el que se ha escrito—:
+        // con «C/D» nadie pide un `Cm/D` ni un `Cmaj7/D`.
         const queda =
           degree === null
             ? chord
             : blockChord(tonic, mode, writtenBlock('x', degree, 4, especie ?? undefined));
-        const bajo =
-          escrito.bajo === null ? null : bajoQueEs(queda.root, queda.notes, escrito.bajo);
+        const pedido =
+          escrito.bajo === null ? null : bajoPara(queda.root, queda.notes, escrito.bajo);
+        const cabeElBajo = pedido === null || esInversion(pedido) || lugar === 0;
+        const bajo = cabeElBajo ? pedido : null;
         return {
           escrito: chord.symbol,
           especie,
           bajo,
-          cabeElBajo: escrito.bajo === null || escrito.bajo === chord.root || bajo !== null,
+          cabeElBajo,
           /*
             La clave de deduplicado: el grado **y su séptima**.
 
@@ -154,9 +158,6 @@ export function ChordEntry({
       })
       .slice(0, CUANTOS);
   }, [escrito, mode, tonic]);
-
-  /** Se pidió un bajo y ningún acorde de los escritos lo lleva. */
-  const elBajoNoEsSuyo = escrito.bajo !== null && candidatos.length === 0;
 
   const ningunoCabe = candidatos.length > 0 && candidatos.every((c) => c.degree === null);
 
@@ -241,13 +242,6 @@ export function ChordEntry({
             </li>
           ))}
         </ul>
-      )}
-
-      {elBajoNoEsSuyo && (
-        <p className="text-text-muted mt-2">
-          Ese bajo no es una nota del acorde. Detrás de la barra va su tercera, su quinta o su
-          séptima: C/E, C/G.
-        </p>
       )}
 
       {ningunoCabe && (

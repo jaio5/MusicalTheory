@@ -41,18 +41,20 @@ export function voiceForPlayback(
   baseMidi: number = PLAYBACK_BASE_MIDI,
   /**
    * La nota que va abajo, si no es la fundamental (adr/0281). Las demás suben
-   * desde ella: un `C/E` suena Mi, Sol, Do. Si no es del acorde no cuenta.
+   * desde ella: un `C/E` suena Mi, Sol, Do. Si no es del acorde va debajo
+   * igual, con el acorde entero encima: un `C/D` suena Re, Mi, Sol, Do
+   * (adr/0299).
    */
   bass?: PitchClass,
 ): number[] {
   if (notes.length === 0) {
     return [];
   }
-  const abajo = bass !== undefined && notes.includes(bass) ? bass : root;
+  const abajo = bass ?? root;
 
   // La fundamental primero y el resto en el orden en que suben desde ella: el
   // croma devuelve las notas en el orden del vector, no en el de la partitura.
-  const desdeLaRaiz = [...new Set(notes)].sort(
+  const desdeLaRaiz = [...new Set([abajo, ...notes])].sort(
     (a, b) => normalizePitchClass(a - abajo) - normalizePitchClass(b - abajo),
   );
 

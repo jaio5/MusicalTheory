@@ -27,7 +27,7 @@ import {
   BEATS_PER_BAR,
   degreesFor,
   DETALLES,
-  esBajoDelBloque,
+  esInversion,
   esEspecieDeBloque,
   GRID,
   isSectionRole,
@@ -116,7 +116,7 @@ function leerAcorde(crudo: unknown, modo: KeyMode, vistos: Set<string>): AcordeP
   const especie = crudo['especie'];
   exigir(especie === undefined || esEspecieDeBloque(especie));
   const bajo = crudo['bajo'];
-  exigir(bajo === undefined || esBajoDelBloque(bajo));
+  exigir(bajo === undefined || esInversion(bajo));
   const margen = crudo['margen'];
   const alternativas = crudo['alternativas'];
   return {

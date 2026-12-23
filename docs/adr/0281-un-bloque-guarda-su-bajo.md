@@ -53,7 +53,8 @@ fundamental y el campo se conserva, como la forma fijada que ya no da su acorde
   del acorde, y obliga a decidir qué es el grado 3 de un acorde prestado.
 - **Admitir cualquier bajo** (`C/D`, `F/G`). No son inversiones: son otro acorde
   con otro nombre, y piden que las formas, la banda y el deletreo sepan qué hacer
-  con una nota de fuera. Queda sin hacer.
+  con una nota de fuera. Se hizo después, guardando su distancia a la fundamental
+  ([adr/0299](./0299-un-bajo-que-no-es-del-acorde.md)).
 - **Una especie por inversión** (`mayorConTerceraAbajo`). Multiplica las
   especies por tres y cada sitio que las recorre —las salidas, el juez, el
   MusicXML— tendría que conocerlas.
