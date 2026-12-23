@@ -36,7 +36,7 @@ apartado.
 - **Las capas, lo que les queda**: su tablatura.
 - **Una nota sola, escrita como nota** en la toma y en diferido, y los power
   chords en diferido.
-- **Tresillos y ligaduras en la hoja**, y cambiar un acorde por una nota y al
+- **Tresillos en la hoja**, y cambiar un acorde por una nota y al
   revés en la partitura.
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
@@ -160,8 +160,10 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   al [0053](./adr/0053-la-claqueta-cuenta-y-se-calla.md)). **Lo que queda es
   tocar con una guitarra de verdad**: el acierto de los acordes está medido con
   grabaciones ajenas, no tocando con la claqueta; los retrasos de 40 y 520 ms están calibrados con una guitarra sintética; la latencia
-  de entrada del micro no se descuenta; y no hay tresillos ni ligaduras
-  (`LeadNote`, `Staff` y el reproductor no los tienen).
+  de entrada del micro no se descuenta; y no hay tresillos
+  (`LeadNote`, `Staff` y el reproductor no los tienen). Una nota que cruza la
+  barra ya se liga en la hoja
+  ([adr/0286](./adr/0286-una-nota-que-cruza-la-barra-se-liga.md)).
 - **«Traer punteo» de la hoja ya lee cada análisis**, como la toma de `Tocando`
   (`state/oir-lo-apuntado.ts`): salen los ataques y los silencios. **Sin probar
   con un micro**, y sigue sin cuenta ni claqueta: el compás uno es el instante en

@@ -919,9 +919,10 @@ apoyatura, una dominante secundaria, el napolitano, un prestado del menor— por
   `melody.ts` guarda cada nota en pulsos sobre una rejilla de un cuarto de pulso
   —la semicorchea— y limita su duración a las siete figuras que tienen dibujo, `arrangement.ts` cuenta
   compases y `capture.ts` convierte en compases lo que tocas. Lo que **no** tiene:
-  silencios, ligaduras, grupos irregulares, dos voces y anacrusa. Por eso una nota
-  que dura más de lo que le queda al compás se escribe donde empieza y cruza la
-  barra, en vez de partirse con una ligadura.
+  silencios, grupos irregulares, dos voces y anacrusa. **Las ligaduras son de la
+  escritura y no del modelo**: una nota que dura más de lo que le queda al compás
+  se guarda entera y la hoja la parte en la barra y la liga (`trozosLigados`,
+  [adr/0286](adr/0286-una-nota-que-cruza-la-barra-se-liga.md)).
 - **Intervalos: se enseñan y se oyen, pero el resto del dominio no los usa.** Hay
   unidad de teoría, dictado de oído (`interval`) y `spelling.ts` sabe nombrarlos,
   pero ni `suggestions.ts` ni la detección razonan con ellos: siguen pensando en

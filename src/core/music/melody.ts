@@ -336,6 +336,41 @@ function figuraQueCabe(beats: number): number {
   return mejor;
 }
 
+/** Un trozo de una nota tal como se escribe: una figura, y dónde empieza. */
+export interface TrozoLigado {
+  readonly start: number;
+  /** Una de `NOTE_LENGTHS`: lo que tiene figura. */
+  readonly length: number;
+}
+
+/**
+ * Las figuras con que se escribe una nota, ligadas entre sí (adr/0286).
+ *
+ * **Una nota se parte en cada barra de compás que cruza**, que es lo que hace
+ * una partitura: una blanca que empieza en el cuarto pulso es una negra ligada
+ * a otra negra, y dibujada entera donde empieza enseña un compás con cinco
+ * pulsos. Dentro del compás, cada trozo es la figura más larga que cabe; lo que
+ * sobra —una nota de dos pulsos y medio venida de fuera— sigue en otra figura
+ * ligada.
+ *
+ * **Es cómo se escribe, no lo que se guarda**: la nota sigue siendo una, con su
+ * `start` y su `length`, y se mueve, suena y se borra entera. Lo mismo hace ya
+ * el MusicXML (`instrument/musicxml.ts`).
+ */
+export function trozosLigados(start: number, length: number, beatsPerBar: number): TrozoLigado[] {
+  const trozos: TrozoLigado[] = [];
+  const fin = start + length;
+  let desde = start;
+  // Medio paso de rejilla de margen: una resta de decimales no abre un trozo de más.
+  while (fin - desde > GRID / 2) {
+    const barra = (Math.floor(desde / beatsPerBar) + 1) * beatsPerBar;
+    const figura = figuraQueCabe(Math.min(fin, barra) - desde);
+    trozos.push({ start: desde, length: figura });
+    desde += figura;
+  }
+  return trozos;
+}
+
 export function clampStart(beats: number): number {
   if (Number.isNaN(beats)) {
     return 0;
@@ -479,7 +514,7 @@ export interface MelodyCapture {
  * sonó. Es hermana de la limitación del croma con las inversiones: se asume y se
  * dice.
  *
- * Lo demás que se pierde: no hay dinámica, no hay ligaduras, los silencios no se
+ * Lo demás que se pierde: no hay dinámica, los silencios no se
  * escriben —salen del hueco entre dos notas— y la altura viene de un motor
  * monofónico, así que dos cuerdas a la vez dan una nota o ninguna.
  */
@@ -734,7 +769,8 @@ interface Tramo {
  *
  * Lo que no hace, y hay que decir: **no escribe tresillos** —la partitura no tiene
  * con qué— y una nota de más de cuatro pulsos sale partida en dos iguales
- * seguidas, porque la partitura tampoco tiene ligaduras.
+ * seguidas: la hoja liga lo que cruza una barra (`trozosLigados`), pero el
+ * modelo no guarda una nota más larga que la redonda.
  */
 export function transcribirPunteo(
   fotogramas: readonly FotogramaDeTono[],
