@@ -205,8 +205,9 @@ mano, y `target/` no aparece nunca en el repositorio. El procedimiento entero, e
   fila de arriba lleva solo los espacios, el metrónomo y el cupo
   ([adr/0150](adr/0150-el-marco-de-componer-en-un-solo-sitio.md)).
 - **El muñeco del profesor flota encima de la columna que se desplaza**, y lo
-  último de ella queda debajo: quien lo monte reserva `HUECO_DEL_TUTOR`
-  (`learn/Tutor.tsx`) al pie de esa columna.
+  que pasa por debajo queda tapado: solo se monta donde la columna le deja sitio
+  al lado —el camino, desde `lg`—, y quien lo monte en otra reserva su ancho y su
+  alto ([adr/0284](adr/0284-el-muneco-flota-solo-donde-cabe-al-lado.md)).
 - **«Se ve» no es `top >= 0`**, y por eso `traerLaCancionALaVista` pregunta quién hay
   en el borde de la canción: encima flotan la tonalidad y las tiras de área, así que
   la parte puede estar en el píxel 116 y estar tapada. Se reserva hueco con

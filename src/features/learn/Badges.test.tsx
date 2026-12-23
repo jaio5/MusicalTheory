@@ -52,12 +52,11 @@ describe('la lista de medallas', () => {
     expect(screen.getByText(BADGES[1]!.how)).toBeInTheDocument();
   });
 
-  // Apiladas van al final de la columna que se desplaza, y el muñeco flota abajo
-  // a la derecha: a 390 tapaba el final de los renglones. Lleva el mismo apartado
-  // que los resúmenes del camino, y solo por debajo de `lg`.
-  it('por debajo de lg deja sitio al muñeco a la derecha', () => {
+  // Le dejaban 72 px al muñeco por debajo de `lg`; ahí ya no flota (adr/0284) y
+  // ese ancho vuelve a los renglones.
+  it('no aparta nada para el muñeco', () => {
     const { container } = render(<Badges progress={EMPTY_PROGRESS} />);
 
-    expect(container.querySelector('ul')!.className.split(' ')).toContain('max-lg:pr-[4.5rem]');
+    expect(container.querySelector('ul')!.className).not.toMatch(/\bpr-|:pr-/);
   });
 });

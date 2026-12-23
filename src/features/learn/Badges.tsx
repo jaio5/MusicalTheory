@@ -33,10 +33,7 @@ export function Badges({ progress }: { readonly progress: Progress }) {
         </>
       }
     >
-      {/* **El apartado del muñeco por debajo de `lg`**: en un teléfono la lista va
-          al final de la hoja y el muñeco flota abajo a la derecha. Desde `lg` va
-          en la columna de la izquierda y él flota sobre el camino. */}
-      <ul className="mt-3 grid gap-x-4 gap-y-4 pb-3 max-lg:pr-[4.5rem] sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <ul className="mt-3 grid gap-x-4 gap-y-4 pb-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {BADGES.map((badge) => {
           const tenida = ganadas.has(badge.id);
           return (

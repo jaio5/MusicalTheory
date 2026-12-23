@@ -43,6 +43,20 @@ describe('El profesor dentro del camino', () => {
     expect(screen.getByRole('button', { name: /cerrar el profesor/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/pregunta lo que quieras/i)).toBeInTheDocument();
   });
+
+  // A 390 tapaba el final de «El pentagrama y las claves». Por debajo de `lg`
+  // no flota sobre el camino: al profesor se llega por la barra (adr/0284).
+  it('solo flota desde lg', () => {
+    render(
+      <AccountProvider account={PRO} accounts>
+        <PathScreen />
+      </AccountProvider>,
+    );
+
+    const muñeco = screen.getByRole('button', { name: /preguntarle al profesor/i });
+
+    expect(muñeco.closest('.max-lg\\:hidden')).not.toBeNull();
+  });
 });
 
 /**

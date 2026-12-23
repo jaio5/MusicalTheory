@@ -85,28 +85,6 @@ function cabeElGlobo(): boolean {
   return typeof window !== 'undefined' && window.innerWidth >= 1024;
 }
 
-/**
- * El hueco que hay que dejar al final de la columna que se desplaza, y a su
- * lado, para que el muñeco no tape lo último ni los finales de línea.
- *
- * Flota (`fixed`) a la altura guardada —de fábrica, el 10 % de abajo— y es del
- * tamaño de un pulgar. Sin reserva, el final de la columna quedaba justo debajo de
- * él: en la unidad a 390 de ancho tapaba la esquina del aviso de fallo, y no había
- * forma de desplazarlo fuera. Se reserva el mismo diez por ciento más su alto,
- * que son los 64 px de `ui/Mascota` (`4rem`): si el muñeco cambia de tamaño, esto
- * cambia con él, y también los dos huecos que `PathScreen` escribe a mano.
- * Va como clase entera para que Tailwind la vea escrita; quien la use en otro
- * punto de corte la escribe con su prefijo, como hace `PathScreen`.
- */
-/*
-  **Y a la derecha, por debajo de `lg`.** Con el hueco de abajo solo, lo que
-  quedaba a su altura mientras se leía seguía tapado: a 390 la presentación de
-  una unidad perdía tres finales de línea al llegar, sin haber desplazado nada.
-  Son los 64 px del muñeco más los 12 de `right-3` y un respiro, en vez del
-  relleno de la columna. Desde `lg` la columna va centrada y él cabe al lado.
-*/
-export const HUECO_DEL_TUTOR = 'pb-[calc(10dvh+4rem)] pr-[calc(4rem+1.25rem)] lg:pr-4';
-
 export function Tutor({
   unitId,
   aviso = null,

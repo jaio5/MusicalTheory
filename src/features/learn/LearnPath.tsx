@@ -270,7 +270,7 @@ export function LearnPath({
   return (
     <div
       ref={raiz}
-      className="@container min-h-0 grow overflow-y-auto pb-[calc(10dvh+4rem)] lg:pr-[calc(4rem+1.25rem)]"
+      className="@container min-h-0 grow overflow-y-auto pb-8 lg:pr-[calc(4rem+1.25rem)] lg:pb-[calc(10dvh+4rem)]"
       onKeyDown={conLasFlechas}
     >
       {/* El camino es **uno y vertical**. Llegó a partirse en dos columnas para
@@ -366,13 +366,11 @@ export function LearnPath({
 
                         <div className="min-w-0 pt-2.5">
                           <h3 className="text-text text-base">{enLetra(course.title)}</h3>
-                          {/* Apartado del muñeco por debajo de `lg`: flota abajo a
-                              la derecha y, a 390, tapaba el final de cada renglón
-                              del resumen al llegar. */}
+                          {/* Sin hueco para el muñeco: por debajo de `lg` no
+                              flota sobre el camino (adr/0284), y desde `lg` lo
+                              aparta la columna entera. */}
                           {abierto && (
-                            <p className="text-text-muted mt-1 max-lg:pr-[4.5rem]">
-                              {enLetra(course.summary)}
-                            </p>
+                            <p className="text-text-muted mt-1">{enLetra(course.summary)}</p>
                           )}
                         </div>
                       </div>

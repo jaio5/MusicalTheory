@@ -10,6 +10,12 @@
  * acento de los botones. Es lo mismo que ya hacía la mascota, que lleva su
  * paleta en `globals.css`.
  *
+ * **La escena de la portada y la mascota no pintan con esta**: llevan la suya
+ * (`arte/portada/build.py`, treinta colores; `--mascota-*` en `globals.css`).
+ * Traerlas aquí por el color más cercano deja en el mismo `hielo` el cristal
+ * encendido y el apagado del profesor, que es como dice que escucha, y junta
+ * dos escalones de la rampa de la pared.
+ *
  * Espejo de `PALETA` en `arte/aprender/build.py`, que es quien pinta. Lo vigila
  * `arte.test.tsx`: cada píxel de las tres hojas sale de aquí.
  */

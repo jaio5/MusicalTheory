@@ -44,8 +44,6 @@ apartado.
 - **Lo que el dominio de Ideas no sabe construir**, los arranques a tres por
   cuatro y la novena sobre la sexta o la séptima.
 - **Que las lecciones y las salidas ya recibidas lean el papel** de una parte.
-- **Cabos de interfaz**: el muñeco del profesor a 390, la pista de que la columna
-  de tonalidad se desplaza y regenerar la escena y la mascota con la paleta.
 
 ## El objetivo
 
@@ -534,19 +532,12 @@ falta es lo que devuelve el modelo y lo que sabe una parte:
   a 320 de ventana no se puede pasar de 41.
 - **Lo que dejó la tanda de interfaz**
   ([adr/0102](./adr/0102-lo-que-se-lee-a-un-metro-se-ve-y-lo-que-se-pulsa-se-sujeta.md)):
-  - **El muñeco del profesor a 390 sigue tapando el final de una línea**: no cabe a
-    48 px por el píxel entero de la mascota.
   - **Con las cinco áreas abiertas a 1024×600 el Arreglo se queda en 96 px**: el
     mástil tiene suelo de 14 rem para que sus notas no bajen de 12 px, y lo que
     cede es el Arreglo, que de todos modos solo enseñaba su barra. Hace falta una
     ventana de más de 700 px de alto para tener los dos holgados.
-  - **La columna de tonalidad a 1024×600** pide una pista vertical de que se
-    desplaza.
   - **Safari/iOS sin probar el toque**: todo se sintetizó en Chromium. Y con cuenta
     y micro, sin medir.
-- **Regenerar la escena y la mascota con la paleta del
-  [adr/0070](./adr/0070-la-sala-encendida.md)**: `arte/portada/build.py` y
-  `arte/mascota/build.py`.
 
 ## Lo que le falta a tocar canciones
 

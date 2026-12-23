@@ -136,11 +136,14 @@ la rueda / 260`: llega a 44 con una rueda de 318 px, así que **las columnas don
   compás se leen, no se comparan dígito a dígito. El cuerpo es `CIFRADO_PX / escala`
   para que una hoja ancha no los convierta en carteles
   ([adr/0119](adr/0119-la-partitura-llena-su-hueco-y-el-lienzo-se-parte.md)).
-- **El muñeco del profesor tapa una esquina**, y lo que se lee se aparta de ella con
-  `HUECO_DEL_TUTOR` (`features/learn/Tutor.tsx`): hueco debajo y, por debajo de `lg`,
-  también **a la derecha**; desde `lg` la columna va centrada y él cabe al lado. Lo
-  lleva el camino; **en la lección no flota**: se sienta en la hoja de respuesta, y
-  «¿Te lo explico?» trae al profesor debajo del paso.
+- **El muñeco del profesor flota solo desde `lg`**, sobre el camino, que le deja su
+  ancho a la derecha y su alto abajo (`features/learn/LearnPath.tsx`). Por debajo no
+  flota: tapaba el final de los títulos, y al profesor se llega por la barra
+  ([adr/0284](adr/0284-el-muneco-flota-solo-donde-cabe-al-lado.md)). **En la lección
+  no flota**: se sienta en la hoja de respuesta, y «¿Te lo explico?» trae al
+  profesor debajo del paso.
+- **Una columna que se desplaza lo dice fundiendo el borde por el que sigue**
+  (`hay-mas-abajo`, hermana de `hay-mas-al-lado`): la lleva «Qué poner ahora».
 - **Fallar dice cuál era la buena, entre comillas**: «La buena era «X».»
   (`ui/HojaDeRespuesta`).
   La buena puede ser una nota, un acorde o una frase entera, y pegada a «Era» salía

@@ -143,6 +143,16 @@ describe('las piezas de la hoja', () => {
     );
   });
 
+  // A 1024×600 «Qué poner ahora» enseñaba cuatro acordes de seis sin decir que
+  // seguía. La misma máscara, de arriba abajo; y sin tapas de color, que
+  // taparían la superficie de la columna.
+  it('una columna que se desplaza funde el borde por el que sigue', () => {
+    expect(CSS).toMatch(
+      /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.hay-mas-abajo\s*\{[^}]*mask-image: linear-gradient\(\s*to bottom[^}]*animation-timeline: scroll\(self block\)/,
+    );
+    expect(/\.hay-mas-abajo\s*\{([^}]*)\}/.exec(CSS)![1]).not.toMatch(/background/);
+  });
+
   it('la sombra del muñeco sale de la noche, no del negro de Tailwind', () => {
     expect(CSS).toMatch(/\.sombra-pixel\s*\{\s*filter: drop-shadow\([^)]*var\(--color-night\)/);
   });

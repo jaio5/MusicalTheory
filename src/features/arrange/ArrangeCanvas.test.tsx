@@ -2880,6 +2880,18 @@ describe('la columna de al lado y la barra vacía', () => {
     );
   });
 
+  // A 1024×600 la columna enseña cuatro acordes de seis: el borde por el que
+  // sigue se funde (`hay-mas-abajo`, en `globals.css`).
+  it('la columna de lo que poner ahora avisa de que se desplaza', () => {
+    conTonalidad();
+    render(<ArrangeCanvas />);
+
+    expect(screen.getByRole('region', { name: 'Qué poner ahora' })).toHaveClass(
+      'hay-mas-abajo',
+      'lg:overflow-y-auto',
+    );
+  });
+
   /**
    * **Con canción, «Qué poner ahora» se abre al pedirlo** (adr/0202). Iba
    * siempre abierta y se llevaba un tercio del ancho de la hoja. Sigue abierta
