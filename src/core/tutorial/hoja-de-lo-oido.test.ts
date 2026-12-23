@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { CapturedChord } from '@core/music';
 
-import { hojaDeLoOido, PULSOS_POR_COMPAS, TEMPO_POR_DEFECTO } from './hoja-de-lo-oido';
+import {
+  anacrusaDe,
+  hojaDeLoOido,
+  PULSOS_PARA_LA_BARRA,
+  PULSOS_POR_COMPAS,
+  TEMPO_POR_DEFECTO,
+} from './hoja-de-lo-oido';
 
 function oido(root: number, notes: number[], at: number, mas: Partial<CapturedChord> = {}) {
   return { root, notes, at, score: 0.9, margin: 0.4, ...mas } as CapturedChord;
@@ -96,5 +102,57 @@ describe('la hoja de lo oído', () => {
 
     expect(pulso.trastes).toBeNull();
     expect(pulso.cifrado).toBeDefined();
+  });
+});
+
+describe('dónde cae la barra', () => {
+  // A 120, un pulso cada medio segundo.
+  const PULSO = 500;
+  const enLosPulsos = (...pulsos: number[]) =>
+    pulsos.map((pulso, i) => (i % 2 === 0 ? DO : LA_MENOR)(pulso * PULSO));
+
+  it('con los cambios cada cuatro pulsos desde el primero, la barra está en el primero', () => {
+    expect(anacrusaDe(enLosPulsos(0, 4, 8, 12), PULSO)).toBe(0);
+  });
+
+  it('un acorde solo, o dos, no mueven la barra', () => {
+    expect(anacrusaDe(enLosPulsos(0), PULSO)).toBe(0);
+    expect(anacrusaDe(enLosPulsos(0, 2), PULSO)).toBe(0);
+  });
+
+  it('si los cambios caen dos pulsos después, lo oído entró a mitad de compás', () => {
+    expect(anacrusaDe(enLosPulsos(0, 2, 6, 10), PULSO)).toBe(2);
+    expect(anacrusaDe(enLosPulsos(0, 3, 7), PULSO)).toBe(3);
+  });
+
+  it('hace falta ventaja sobre el primer pulso, y un empate entre otros dos no mueve nada', () => {
+    // Dos en el pulso dos y uno en el cero: falta ventaja.
+    expect(anacrusaDe(enLosPulsos(0, 2, 4, 6), PULSO)).toBe(0);
+    // Dos en el uno y dos en el tres.
+    expect(anacrusaDe(enLosPulsos(0, 1, 3, 5, 7), PULSO)).toBe(0);
+  });
+
+  it('dos acordes que entran en el mismo pulso cuentan una vez', () => {
+    expect(anacrusaDe([DO(0), LA_MENOR(520), DO(600)], PULSO)).toBe(0);
+  });
+
+  it('no mira más allá de ocho compases, donde un tempo algo errado ya ha corrido los cambios', () => {
+    const lejos = PULSOS_PARA_LA_BARRA + 2;
+    expect(anacrusaDe(enLosPulsos(0, lejos, lejos + 4, lejos + 8), PULSO)).toBe(0);
+  });
+
+  it('la hoja abre con un compás corto de esos pulsos, y nombra el acorde en cada barra', () => {
+    const hoja = hojaDeLoOido([DO(1000), LA_MENOR(2000), DO(4000), LA_MENOR(6000)], 8000, 120)!;
+
+    expect(hoja.anacrusa).toBe(2);
+    // Sigue empezando en el primer acorde: lo que se mueve es la barra.
+    expect(hoja.empiezaEnMs).toBe(1000);
+    expect(enLinea(hoja)).toBe('C . Am . . . C . . . Am . . .');
+    // Dos pulsos y tres compases enteros.
+    expect(hoja.pulsos).toHaveLength(2 + 3 * PULSOS_POR_COMPAS);
+  });
+
+  it('sin anacrusa la hoja lo dice con un cero', () => {
+    expect(hojaDeLoOido([DO(0), LA_MENOR(2000)], 4000, 120)!.anacrusa).toBe(0);
   });
 });

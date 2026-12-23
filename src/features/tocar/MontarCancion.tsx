@@ -66,6 +66,8 @@ export function MontarCancion({
   const idDelAudio = useId();
   const [queSuena, setQueSuena] = useState<QueSuena>('guitarra');
   const [deUnAudio, setDeUnAudio] = useState<DeUnAudio | null>(null);
+  // Quien pide la barra en el primer acorde la conserva al cambiar de tempo (adr/0289).
+  const [barraEnElPrimero, setBarraEnElPrimero] = useState(false);
   const [oyendo, setOyendo] = useState(false);
   const [fichero, setFichero] = useState<Uint8Array | null>(null);
   const [trae, setTrae] = useState<LoQueTraeElFichero | null>(null);
@@ -85,6 +87,7 @@ export function MontarCancion({
     setTrae(null);
     setFichero(null);
     setDeUnAudio(null);
+    setBarraEnElPrimero(false);
     setPropio(null);
   }
 
@@ -114,22 +117,30 @@ export function MontarCancion({
   }
 
   /**
-   * La misma hoja a otro tempo (adr/0245): el que sale del audio es a veces la
-   * mitad o el doble del de la canción. No se vuelve a oír, solo a escribir.
+   * La misma hoja a otro tempo (adr/0245) —el que sale del audio es a veces la
+   * mitad o el doble del de la canción— o con la barra en el primer acorde
+   * (adr/0289), que una vez pedida se queda así. No se vuelve a oír, solo a escribir.
    */
-  async function aOtroTempo(bpm: number): Promise<void> {
+  async function aOtroTempo(bpm: number, enElPrimero = barraEnElPrimero): Promise<void> {
     /* v8 ignore next 3 -- los botones solo existen con una hoja sacada de un audio */
     if (deUnAudio === null) {
       return;
     }
     const { escribirLaHoja } = await import('./hoja-de-un-audio');
-    const hoja = await escribirLaHoja(deUnAudio.hoja.oido, deUnAudio.hoja.titulo, bpm);
+    const hoja = await escribirLaHoja(
+      deUnAudio.hoja.oido,
+      deUnAudio.hoja.titulo,
+      bpm,
+      undefined,
+      enElPrimero ? 'primer-acorde' : 'leida',
+    );
     /* v8 ignore next 3 -- lo oído ya dio una hoja: a otro tempo también la da */
     if (hoja === null) {
       return;
     }
     setFichero(hoja.fichero);
     setDeUnAudio({ nombre: deUnAudio.nombre, hoja });
+    setBarraEnElPrimero(enElPrimero);
   }
 
   async function elegir(elegido: File | undefined): Promise<void> {
@@ -229,10 +240,27 @@ export function MontarCancion({
               {deUnAudio.hoja.acordes === 1
                 ? 'He escrito 1 acorde'
                 : `He escrito ${deUnAudio.hoja.acordes} acordes`}{' '}
-              a {deUnAudio.hoja.bpm} pulsos por minuto. Los que oí con duda llevan «?». El primer
-              compás empieza donde entra el primer acorde: si la canción no entra ahí, muévelo
-              después en «Que coincidan». Se toca con «{deUnAudio.nombre}».
+              a {deUnAudio.hoja.bpm} pulsos por minuto. Los que oí con duda llevan «?».{' '}
+              {deUnAudio.hoja.anacrusa === 0
+                ? 'El primer compás empieza donde entra el primer acorde: si la canción no entra ahí, muévelo después en «Que coincidan».'
+                : `Por dónde cambian los acordes, entra a mitad de compás: la hoja abre con un compás corto de ${
+                    deUnAudio.hoja.anacrusa === 1 ? '1 pulso' : `${deUnAudio.hoja.anacrusa} pulsos`
+                  }.`}{' '}
+              Se toca con «{deUnAudio.nombre}».
             </p>
+            {deUnAudio.hoja.anacrusa > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-text-muted">¿No entra a mitad de compás?</span>
+                <Button
+                  type="button"
+                  variant="quiet"
+                  tamano="compacto"
+                  onClick={() => void aOtroTempo(deUnAudio.hoja.bpm, true)}
+                >
+                  Empezar el compás en el primer acorde
+                </Button>
+              </div>
+            )}
             {/* El tempo leído es a veces la mitad o el doble: se cambia a un toque. */}
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-text-muted">¿Va a otro tempo?</span>

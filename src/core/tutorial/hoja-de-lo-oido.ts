@@ -7,9 +7,14 @@
  * los pulsos al tempo que se le da: lo de antes —silencio, alguien hablando, una
  * cuenta— no se escribe, y quien la toca arranca la tablatura en ese momento del
  * fichero (`empiezaEnMs`, que es el `inicioMs` de la sincronía). Así el uno del
- * primer compás es un acorde y no el principio del fichero. Sigue siendo una
- * suposición: si la canción entra en anacrusa, las barras van corridas, y se
- * mueven con el ajuste del principio.
+ * primer compás es un acorde y no el principio del fichero.
+ *
+ * **Dónde cae la barra se saca de dónde cambian los acordes** (adr/0289): un
+ * acorde suele entrar con el compás, así que si los cambios caen casi todos uno,
+ * dos o tres pulsos después de donde irían las barras contando desde el primer
+ * acorde, lo oído empezó a mitad de compás y la hoja abre con un compás corto
+ * —una anacrusa— de esos pulsos. Con pocos cambios, o repartidos, se queda como
+ * estaba: la barra en el primer acorde.
  */
 
 import { chordVoicings, relativeIntervals } from '@core/instrument';
@@ -21,6 +26,16 @@ export const TEMPO_POR_DEFECTO = 120;
 
 /** Los pulsos de un compás de la hoja: no se sabe el de la canción, y cuatro es lo que más hay. */
 export const PULSOS_POR_COMPAS = 4;
+
+/**
+ * Hasta qué pulso se miran los cambios para buscar la barra: ocho compases. Más
+ * allá, un tempo leído con un pulso de error por cada veinticinco ya ha corrido
+ * los cambios un pulso entero y dicen otra cosa.
+ */
+export const PULSOS_PARA_LA_BARRA = 8 * PULSOS_POR_COMPAS;
+
+/** Cuántos cambios más que en el primer pulso hacen falta para mover la barra. */
+export const VENTAJA_PARA_MOVER_LA_BARRA = 2;
 
 /** Entre qué tempos se escribe: los que sabe sacar el motor (`audio/tempo-de-una-grabacion`). */
 export const TEMPO_MINIMO = 50;
@@ -45,27 +60,67 @@ export interface PulsoDeLaHoja {
   readonly cifrado?: string;
 }
 
+/** De dónde sale la primera barra: de dónde cambian los acordes, o del primero sin más. */
+export type BarraDeLaHoja = 'leida' | 'primer-acorde';
+
 export interface HojaDeLoOido {
   readonly bpm: number;
   readonly pulsosPorCompas: number;
+  /**
+   * Cuántos pulsos lleva el compás corto con el que abre, antes de la primera
+   * barra. Cero si el primer acorde entra con el compás, que es lo que se supone
+   * mientras los cambios no digan otra cosa.
+   */
+  readonly anacrusa: number;
   /** En qué milisegundo del fichero suena el primer pulso de la hoja: donde entra el primer acorde. */
   readonly empiezaEnMs: number;
-  /** Compases enteros: el último se completa con lo que sonaba. */
+  /** La anacrusa y, detrás, compases enteros: el último se completa con lo que sonaba. */
   readonly pulsos: readonly PulsoDeLaHoja[];
   /** Cuántos acordes distintos seguidos lleva, para decirlo. */
   readonly acordes: number;
 }
 
 /**
+ * Cuántos pulsos hay del primer acorde a la primera barra, de cero a uno menos
+ * que el compás, mirando en qué pulsos entra un acorde después del primero.
+ *
+ * Cero es la barra en el primer acorde. Solo se mueve si en otro pulso entran al
+ * menos `VENTAJA_PARA_MOVER_LA_BARRA` acordes más que en ese y más que en
+ * cualquier otro: un empate no mueve nada.
+ */
+export function anacrusaDe(acordes: readonly CapturedChord[], pulsoMs: number): number {
+  const primero = acordes[0];
+  // Cada pulso cuenta una vez: dos acordes que entran en el mismo son un parpadeo, no dos cambios.
+  const pulsos = new Set(
+    acordes
+      .slice(1)
+      // `primero` existe si hay un segundo.
+      .map((acorde) => Math.round((acorde.at - primero!.at) / pulsoMs))
+      .filter((pulso) => pulso > 0 && pulso <= PULSOS_PARA_LA_BARRA),
+  );
+  const entran = new Array<number>(PULSOS_POR_COMPAS).fill(0);
+  for (const pulso of pulsos) {
+    entran[pulso % PULSOS_POR_COMPAS]! += 1;
+  }
+  const mas = Math.max(...entran);
+  const donde = entran.indexOf(mas);
+  const unico = entran.filter((cuantos) => cuantos === mas).length === 1;
+  return unico && mas - entran[0]! >= VENTAJA_PARA_MOVER_LA_BARRA ? donde : 0;
+}
+
+/**
  * Lo oído, escrito pulso a pulso. Nulo si no se oyó ningún acorde.
  *
  * `acordes` va en el orden en que sonaron, con su `at` en milisegundos desde el
- * principio del fichero, y `acabaEnMs` es lo que dura.
+ * principio del fichero, y `acabaEnMs` es lo que dura. Con `barra` en
+ * `'primer-acorde'` no se busca la barra: es la salida de quien ve que la leída
+ * no es.
  */
 export function hojaDeLoOido(
   acordes: readonly CapturedChord[],
   acabaEnMs: number,
   bpm: number | null,
+  barra: BarraDeLaHoja = 'leida',
 ): HojaDeLoOido | null {
   if (acordes.length === 0) {
     return null;
@@ -76,7 +131,8 @@ export function hojaDeLoOido(
   const pulsoMs = 60_000 / tempo;
   const empiezaEnMs = Math.round(acordes[0]!.at);
   const hasta = Math.max(acabaEnMs, acordes.at(-1)!.at + pulsoMs) - empiezaEnMs;
-  const compases = Math.ceil(hasta / pulsoMs / PULSOS_POR_COMPAS);
+  const anacrusa = barra === 'leida' ? anacrusaDe(acordes, pulsoMs) : 0;
+  const compases = Math.ceil((hasta / pulsoMs - anacrusa) / PULSOS_POR_COMPAS);
 
   const accidental = acordes.some((uno) => DELATAN_BEMOLES.has(uno.root)) ? 'flat' : 'sharp';
 
@@ -84,7 +140,7 @@ export function hojaDeLoOido(
   // El primero suena desde el primer pulso: la hoja empieza en él.
   let sonando = 0;
   let escritos = 0;
-  for (let i = 0; i < compases * PULSOS_POR_COMPAS; i += 1) {
+  for (let i = 0; i < anacrusa + compases * PULSOS_POR_COMPAS; i += 1) {
     // Lo que suena a mitad del pulso: un cambio se va al pulso que más ocupa.
     const medio = empiezaEnMs + (i + 0.5) * pulsoMs;
     let ahora = sonando;
@@ -98,7 +154,7 @@ export function hojaDeLoOido(
     escritos += entra ? 1 : 0;
     pulsos.push({
       trastes: forma?.frets ?? null,
-      ...((entra || i % PULSOS_POR_COMPAS === 0) && {
+      ...((entra || (i - anacrusa) % PULSOS_POR_COMPAS === 0) && {
         cifrado: cifradoConDuda(acorde, accidental),
       }),
     });
@@ -106,6 +162,7 @@ export function hojaDeLoOido(
   return {
     bpm: tempo,
     pulsosPorCompas: PULSOS_POR_COMPAS,
+    anacrusa,
     empiezaEnMs,
     pulsos,
     acordes: escritos,

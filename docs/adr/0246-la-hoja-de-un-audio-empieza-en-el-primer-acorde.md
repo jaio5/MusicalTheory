@@ -1,7 +1,8 @@
 # ADR 0246 — La hoja sacada de un sonido empieza en el primer acorde
 
 Fecha: 2026-12-21 · Estado: aceptada · Ajusta:
-[ADR 0242](./0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md)
+[ADR 0242](./0242-tocar-saca-los-acordes-de-un-video-o-un-sonido-propio.md) ·
+Ajustada por: [ADR 0289](./0289-la-barra-sale-de-donde-cambian-los-acordes.md)
 
 ## Contexto
 

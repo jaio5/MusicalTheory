@@ -502,4 +502,25 @@ describe('escribir una hoja de acordes', () => {
     expect((estado.exportado as { title: string }).title).toBe('Mi "ensayo"');
     expect(bytes).toHaveLength(3);
   });
+
+  it('abre con un compás corto si lo oído entra a mitad de compás', async () => {
+    await hojaDeAcordes({
+      titulo: 'Con anacrusa',
+      bpm: 120,
+      pulsosPorCompas: 4,
+      anacrusa: 2,
+      pulsos: [
+        { trastes: DO, cifrado: 'C' },
+        { trastes: DO },
+        { trastes: null },
+        { trastes: null },
+        { trastes: null },
+        { trastes: null },
+      ],
+    });
+
+    expect(String(estado.tex).split('\n')[3]).toBe(
+      '\\ac (3.5 2.4 0.3 1.2 0.1).4 {ch "C"} (3.5 2.4 0.3 1.2 0.1).4 | r.4 r.4 r.4 r.4',
+    );
+  });
 });

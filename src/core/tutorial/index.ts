@@ -37,6 +37,7 @@ export {
   TEMPO_MAXIMO,
   TEMPO_MINIMO,
   TEMPO_POR_DEFECTO,
+  type BarraDeLaHoja,
   type HojaDeLoOido,
   type PulsoDeLaHoja,
 } from './hoja-de-lo-oido';
