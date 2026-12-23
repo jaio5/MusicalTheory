@@ -62,6 +62,8 @@ Decisiones dentro del formato:
   repetición cada parte quedaría en su sitio solo si sus vueltas fueran seguidas.
 - **La rejilla es la semicorchea.** El punteo de la aplicación ya va por
   semicorcheas (`GRID` de `melody.ts`), así que hoy no se mueve nada al escribirlo.
+  La corchea de tresillo va en sus tercios, con doce divisiones por negra
+  ([adr/0292](./0292-el-tresillo-sale-escrito-en-el-musicxml.md)).
 - **El punteo es una sola voz**: si dos notas se pisan, la primera se corta donde
   empieza la segunda, como en una cuerda.
 - **El traste se cuenta desde el capo**, como en la tab de la aplicación y en la
