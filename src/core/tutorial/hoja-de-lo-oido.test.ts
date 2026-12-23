@@ -152,6 +152,23 @@ describe('dónde cae la barra', () => {
     expect(hoja.pulsos).toHaveLength(2 + 3 * PULSOS_POR_COMPAS);
   });
 
+  it('a tres por cuatro, la barra se busca cada tres pulsos y en ocho compases de tres', () => {
+    // Cada tres desde el primero: a tres no hay anacrusa; a cuatro tampoco, repartidos.
+    expect(anacrusaDe(enLosPulsos(0, 3, 6, 9), PULSO, 3)).toBe(0);
+    // Dos pulsos después, y luego cada tres.
+    expect(anacrusaDe(enLosPulsos(0, 2, 5, 8), PULSO, 3)).toBe(2);
+    // Más allá de ocho compases de tres ya no se mira.
+    expect(anacrusaDe(enLosPulsos(0, 26, 29, 32), PULSO, 3)).toBe(0);
+  });
+
+  it('pedida a tres, la hoja lleva compases de tres y nombra el acorde en cada barra', () => {
+    const hoja = hojaDeLoOido([DO(0), LA_MENOR(3000)], 4500, 120, 'leida', 3)!;
+
+    expect(hoja.pulsosPorCompas).toBe(3);
+    expect(hoja.pulsos).toHaveLength(9);
+    expect(enLinea(hoja)).toBe('C . . C . . Am . .');
+  });
+
   it('sin anacrusa la hoja lo dice con un cero', () => {
     expect(hojaDeLoOido([DO(0), LA_MENOR(2000)], 4000, 120)!.anacrusa).toBe(0);
   });

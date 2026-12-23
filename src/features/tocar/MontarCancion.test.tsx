@@ -35,6 +35,7 @@ const SACADA = {
   titulo: 'ensayo',
   acordes: 4,
   bpm: 96,
+  pulsosPorCompas: 4,
   anacrusa: 0,
   empiezaEnMs: 1300,
   oido: { acordes: [], acabaEnMs: 8000 },
@@ -309,7 +310,7 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'La mitad' }));
 
     expect(await screen.findByText(/He escrito 3 acordes a 60 pulsos/)).toBeInTheDocument();
-    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 60, undefined, 'leida');
+    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 60, undefined, 'leida', 4);
     expect(sacarLaHoja).toHaveBeenCalledTimes(1);
     // A 60, la mitad ya se sale de lo que se escribe.
     expect(screen.getByRole('button', { name: 'La mitad' })).toBeDisabled();
@@ -327,7 +328,7 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'El doble' }));
 
     expect(await screen.findByText(/a 192 pulsos/)).toBeInTheDocument();
-    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 192, undefined, 'leida');
+    expect(escribirLaHoja).toHaveBeenCalledWith(SACADA.oido, 'ensayo', 192, undefined, 'leida', 4);
     expect(screen.getByRole('button', { name: 'El doble' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'La mitad' })).toBeEnabled();
   });
@@ -357,6 +358,7 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
       96,
       undefined,
       'primer-acorde',
+      4,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'El doble' }));
@@ -367,7 +369,53 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
         192,
         undefined,
         'primer-acorde',
+        4,
       ),
+    );
+  });
+
+  it('«Escribirla a tres» la vuelve a escribir a tres por cuatro, lo dice y se queda al cambiar de tempo', async () => {
+    escribirLaHoja.mockResolvedValue({ ...SACADA, pulsosPorCompas: 3 });
+    await oir(ensayo);
+    expect(screen.queryByText(/a tres por cuatro/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Escribirla a tres' }));
+
+    expect(await screen.findByText(/a 96 pulsos por minuto, a tres por cuatro\./)).toBeVisible();
+    expect(escribirLaHoja).toHaveBeenLastCalledWith(
+      SACADA.oido,
+      'ensayo',
+      96,
+      undefined,
+      'leida',
+      3,
+    );
+    expect(sacarLaHoja).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'El doble' }));
+    await waitFor(() =>
+      expect(escribirLaHoja).toHaveBeenLastCalledWith(
+        SACADA.oido,
+        'ensayo',
+        192,
+        undefined,
+        'leida',
+        3,
+      ),
+    );
+
+    escribirLaHoja.mockResolvedValue(SACADA);
+    fireEvent.click(screen.getByRole('button', { name: 'Escribirla a cuatro' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Escribirla a tres' })).toBeVisible(),
+    );
+    expect(escribirLaHoja).toHaveBeenLastCalledWith(
+      SACADA.oido,
+      'ensayo',
+      96,
+      undefined,
+      'leida',
+      4,
     );
   });
 

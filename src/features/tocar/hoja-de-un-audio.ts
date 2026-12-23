@@ -20,7 +20,7 @@ import {
   type CapturedChord,
   type FotogramaDeTono,
 } from '@core/music';
-import { hojaDeLoOido, MAX_TITULO, type BarraDeLaHoja } from '@core/tutorial';
+import { hojaDeLoOido, MAX_TITULO, type BarraDeLaHoja, type CompasDeLaHoja } from '@core/tutorial';
 import { hojaDeAcordes } from '@media/hoja-importada';
 
 /** Lo que suena en el fichero. Lo dice quien lo sube: cada caso pide su ajuste (`PARA_UNA_MEZCLA`). */
@@ -40,6 +40,8 @@ export interface HojaEscrita {
   /** Cuántos acordes lleva y a qué tempo se ha escrito, para decirlo. */
   readonly acordes: number;
   readonly bpm: number;
+  /** A cuántos pulsos por compás: cuatro, o tres si lo pide quien la mira (adr/0302). */
+  readonly pulsosPorCompas: CompasDeLaHoja;
   /** Cuántos pulsos lleva el compás corto con el que abre; cero si la barra está en el primer acorde (adr/0289). */
   readonly anacrusa: number;
   /** En qué milisegundo del fichero empieza la hoja: donde entra el primer acorde (adr/0246). */
@@ -55,7 +57,8 @@ export type HojaSacada = HojaEscrita | { readonly ok: false; readonly porQue: st
  * Aparte de oír, que es lo caro: el tempo que sale del audio es a veces la mitad o
  * el doble del de la canción (adr/0230), y cambiarlo solo pide volver a escribir.
  * La hoja corre igual con el sonido a cualquier tempo; lo que cambia es cuántos
- * golpes lleva cada acorde y dónde caen las barras.
+ * golpes lleva cada acorde y dónde caen las barras. Lo mismo con el compás: a
+ * tres por cuatro se escribe cuando lo pide quien la mira (adr/0302).
  */
 export async function escribirLaHoja(
   oido: LoOido,
@@ -63,8 +66,9 @@ export async function escribirLaHoja(
   bpm: number | null,
   escribir: typeof hojaDeAcordes = hojaDeAcordes,
   barra: BarraDeLaHoja = 'leida',
+  porCompas: CompasDeLaHoja = 4,
 ): Promise<HojaEscrita | null> {
-  const hoja = hojaDeLoOido(oido.acordes, oido.acabaEnMs, bpm, barra);
+  const hoja = hojaDeLoOido(oido.acordes, oido.acabaEnMs, bpm, barra, porCompas);
   if (hoja === null) {
     return null;
   }
@@ -74,6 +78,7 @@ export async function escribirLaHoja(
     titulo,
     acordes: hoja.acordes,
     bpm: hoja.bpm,
+    pulsosPorCompas: hoja.pulsosPorCompas,
     anacrusa: hoja.anacrusa,
     empiezaEnMs: hoja.empiezaEnMs,
     oido,
