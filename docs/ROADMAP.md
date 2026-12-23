@@ -31,9 +31,12 @@ apartado.
   un sexto corpus escrito por un músico ajeno, preguntas nuevas para el profesor
   y una definición citable de la escala menor mixta.
 
-**Lo que se puede hacer aquí, sin esperar a nadie:**
+**Lo que queda escrito aquí y no se cierra sin medir:** las dos piden
+grabaciones que el motor no haya visto, y el conjunto ciego de GuitarSet ya está
+gastado (adr/0228, adr/0289).
 
-- **Una nota sola, escrita como nota** en la toma y en diferido.
+- **Una nota sola, escrita como nota** sin que nadie lo diga, en la toma y en
+  diferido. A mano ya se cambia, con «Era una nota suelta».
 - **La tablatura del punteo** donde falla lo previsible: arpegios, anclas y
   deslizar por una cuerda.
 
