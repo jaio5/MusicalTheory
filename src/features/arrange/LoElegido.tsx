@@ -210,6 +210,29 @@ export function LoElegido({
           onBajo={(bajo) => acciones.setBlockBass(block.id, bajo)}
         />
 
+        {/* **Solo en lo oído** (adr/0287): es la corrección de una toma, que no
+            distingue una nota sola de su quinta. En un acorde escrito a mano
+            sería un mando más para algo que nadie ha confundido. */}
+        {block.source === 'heard' && (
+          <div className="flex flex-col gap-1">
+            {/* Con su borde, como «Quitar»: en silencio se leía como un rótulo. */}
+            <Chip
+              tamano="compacto"
+              className="w-fit"
+              ariaLabel={`${nombre} era una nota suelta`}
+              onClick={() => {
+                acciones.blockAsNote(block.id, mode);
+                onSoltar();
+              }}
+            >
+              Era una nota suelta
+            </Chip>
+            <p className="text-text-muted">
+              Quita el acorde y escribe su fundamental en el punteo.
+            </p>
+          </div>
+        )}
+
         {/* Solo donde se ve: con punteo, la tab enseña las notas y no la forma
             del acorde, y sin tab a la vista nadie pregunta por trastes. */}
         {conTab && part.notes.length === 0 && (

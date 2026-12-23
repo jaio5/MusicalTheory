@@ -49,6 +49,26 @@ describe('montar', () => {
     expect(montaje().parts[0]?.blocks.map((b) => b.degree)).toEqual(['I', 'V']);
   });
 
+  // adr/0287
+  it('un acorde que era una nota: devuelve la nota, y deshacer lo trae de vuelta de una vez', () => {
+    const parte = acciones().addPart('Estrofa');
+    acciones().addBlock(parte, 'I', 4);
+    const quinta = acciones().addBlock(parte, 'V', 2);
+
+    const nota = acciones().blockAsNote(quinta, 'major');
+
+    expect(montaje().parts[0]?.blocks.map((b) => [b.degree, b.beats])).toEqual([['I', 6]]);
+    expect(findNote(montaje(), nota!)?.note).toMatchObject({ offset: 7, start: 4, length: 2 });
+
+    acciones().undo();
+    expect(montaje().parts[0]?.blocks.map((b) => b.degree)).toEqual(['I', 'V']);
+    expect(montaje().parts[0]?.notes).toEqual([]);
+  });
+
+  it('un acorde que no existe no devuelve ninguna nota', () => {
+    expect(acciones().blockAsNote('nadie', 'major')).toBeNull();
+  });
+
   it('devuelve el identificador de lo que crea, para poder seguir usándolo', () => {
     const parte = acciones().addPart();
     const bloque = acciones().addBlock(parte, 'I', 4);

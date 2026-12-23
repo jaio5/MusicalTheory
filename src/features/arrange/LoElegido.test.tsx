@@ -472,3 +472,57 @@ describe('El bajo del acorde elegido', () => {
     expect(bloque).toMatchObject({ degree: 'IV', bajo: 'tercera' });
   });
 });
+
+// adr/0287: la toma no distingue una nota sola de su quinta, y se corrige aquí.
+describe('Un acorde oído que era una nota suelta', () => {
+  function conAcordes(oido: boolean) {
+    const { actions } = useArrangementStore.getState();
+    const quinta = writtenBlock('b', 'V', 2);
+    actions.replace({
+      parts: [
+        {
+          id: 'p',
+          name: 'Estrofa',
+          bars: 2,
+          blocks: [
+            writtenBlock('a', 'I', 4),
+            oido ? { ...quinta, source: 'heard', confidence: 0.4 } : quinta,
+          ],
+          notes: [],
+        },
+      ],
+    });
+    actions.elegirBloque('b');
+    const onSoltar = vi.fn();
+    render(
+      <LoElegido
+        tonic={DO}
+        mode="major"
+        beatsPerBar={4}
+        selectedNoteId={null}
+        conTab={false}
+        onSoltar={onSoltar}
+        onLlevado={vi.fn()}
+      />,
+    );
+    return onSoltar;
+  }
+
+  it('en un acorde escrito a mano no se ofrece', () => {
+    conAcordes(false);
+
+    expect(screen.queryByRole('button', { name: /era una nota suelta/i })).not.toBeInTheDocument();
+  });
+
+  it('en uno oído, quita el acorde, escribe su fundamental y suelta lo elegido', () => {
+    const onSoltar = conAcordes(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'G era una nota suelta' }));
+
+    const parte = useArrangementStore.getState().arrangement.parts[0]!;
+    expect(parte.blocks.map((b) => [b.id, b.beats])).toEqual([['a', 6]]);
+    expect(parte.notes).toHaveLength(1);
+    expect(parte.notes[0]).toMatchObject({ offset: 7, start: 4, length: 2 });
+    expect(onSoltar).toHaveBeenCalledOnce();
+  });
+});

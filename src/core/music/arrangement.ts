@@ -1374,6 +1374,57 @@ export function addNote(arrangement: Arrangement, partId: string, note: LeadNote
   });
 }
 
+/**
+ * Un acorde que era una nota suelta: el bloque se va y en su sitio queda una nota
+ * del punteo con su fundamental (adr/0287).
+ *
+ * Es la corrección de lo que la toma no distingue: una nota sola, leída con las
+ * plantillas, sale como su quinta (`C5`), y un acorde de paso entre dos puede
+ * ser la nota que los une. Quien tocó lo dice, y aquí se escribe:
+ *
+ * - **La nota** empieza donde empezaba el bloque y dura lo que duraba, hasta la
+ *   redonda, que es lo más que dura una nota. Va en la octava central: de un
+ *   acorde no se sabe en cuál sonó, y se mueve como cualquier otra.
+ * - **Su tiempo pasa al acorde de antes**, que es el que seguía sonando debajo; si
+ *   era el primero, al siguiente. Así lo de después no se corre de compás. Si el
+ *   vecino ya dura lo más que puede, se queda en su tope.
+ *
+ * Con el punteo lleno no hace nada: quitar el acorde sin poder poner la nota
+ * sería borrar lo tocado.
+ */
+export function blockAsNote(
+  arrangement: Arrangement,
+  blockId: string,
+  mode: KeyMode,
+  noteId: string,
+): Arrangement {
+  const encontrado = findBlock(arrangement, blockId);
+  if (encontrado === null || encontrado.part.notes.length >= MAX_LEAD_NOTES) {
+    return arrangement;
+  }
+  const { part, block, index } = encontrado;
+  const start = part.blocks.slice(0, index).reduce((suma, uno) => suma + uno.beats, 0);
+  // Con la tónica en cero, la fundamental ya es los semitonos sobre la tónica:
+  // el acorde y la nota suben juntos si la parte sube (adr/0253).
+  const offset = blockChord(0, mode, block).root;
+  const vecino = part.blocks[index === 0 ? 1 : index - 1];
+  const sinElBloque = mapPart(arrangement, part.id, (actual) => ({
+    ...actual,
+    blocks: actual.blocks
+      .filter((uno) => uno.id !== blockId)
+      .map((uno) =>
+        uno.id === vecino?.id ? { ...uno, beats: clampBeats(uno.beats + block.beats) } : uno,
+      ),
+  }));
+  return addNote(sinElBloque, part.id, {
+    id: noteId,
+    offset,
+    start,
+    // `addNote` la deja en la figura más cercana: cinco pulsos, una redonda.
+    length: block.beats,
+  });
+}
+
 export function removeNote(arrangement: Arrangement, noteId: string): Arrangement {
   return mapParts(arrangement, (part) => {
     const notes = part.notes.filter((note) => note.id !== noteId);
