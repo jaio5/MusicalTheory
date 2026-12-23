@@ -14,6 +14,11 @@ import type { CapaEncima } from './use-capa-encima';
 
 vi.mock('@media/descargar', () => ({ descargarBytes: vi.fn(), TIPO_WAV: 'audio/wav' }));
 
+const escribirUnaGrabacion = vi.fn();
+vi.mock('@state/escribir-una-grabacion', () => ({
+  escribirUnaGrabacion: (...a: unknown[]) => escribirUnaGrabacion(...a),
+}));
+
 /**
  * El mando de las capas: grabar una, y de cada una el interruptor, el volumen,
  * moverla a mano y quitarla.
@@ -30,6 +35,8 @@ const grabada = (bpm = 100) => ({
   bpm,
 });
 
+const oir = vi.fn();
+
 function pintar(cambios: Partial<CapaEncima> = {}) {
   const capa: CapaEncima = {
     fase: 'quieto',
@@ -38,7 +45,7 @@ function pintar(cambios: Partial<CapaEncima> = {}) {
     ...cambios,
   };
   const onGrabando = vi.fn();
-  render(<MandoDeLasCapas capa={capa} onGrabando={onGrabando} />);
+  render(<MandoDeLasCapas capa={capa} onGrabando={onGrabando} oir={oir} />);
   return { capa, onGrabando };
 }
 
@@ -234,5 +241,75 @@ describe('llevarse una capa en un fichero (adr/0283)', () => {
 
   it('el fichero se llama como la capa, sin nada que un disco no admita', () => {
     expect(ficheroDeLaCapa({ nombre: 'Capa 3', bpm: 92.4 })).toBe('capa-3-92bpm.wav');
+  });
+});
+
+describe('escribir una capa en la hoja (adr/0290)', () => {
+  const OIDA = { chords: [{ root: 0, notes: [0, 4, 7], at: 2400 }], fotogramas: [], bpm: 100 };
+
+  beforeEach(() => {
+    oir.mockReset();
+    oir.mockResolvedValue(OIDA);
+    escribirUnaGrabacion.mockReset();
+    escribirUnaGrabacion.mockReturnValue({ partId: 'p1', partIds: ['p1'], papel: 'ritmica' });
+    useCapas.getState().acciones.anadir(grabada());
+  });
+
+  it('la oye entera y la escribe con el compás uno donde lo marcó la cuenta, movido lo que se movió', async () => {
+    useCapas.getState().acciones.ajustar(capas()[0]!.id, 20);
+    pintar();
+
+    fireEvent.click(boton('Escribir Capa 1 en la hoja'));
+    expect(screen.getByText('Leyéndola…')).toBeInTheDocument();
+    expect(boton('Escribir Capa 1 en la hoja')).toBeDisabled();
+
+    expect(await screen.findByText(/Escrita al final de la hoja como acordes/)).toBeInTheDocument();
+    expect(oir).toHaveBeenCalledWith({ samples: capas()[0]!.samples, sampleRate: 48_000 });
+    expect(escribirUnaGrabacion).toHaveBeenCalledWith(
+      { chords: OIDA.chords, fotogramas: [], dura: 75_000 },
+      { nombre: 'Capa 1', bpm: 100, empiezaEn: 2380 },
+    );
+    expect(boton('Escribir Capa 1 en la hoja')).toBeEnabled();
+  });
+
+  it('un punteo lo dice como punteo', async () => {
+    escribirUnaGrabacion.mockReturnValue({ partId: 'p1', partIds: ['p1'], papel: 'punteo' });
+    pintar();
+
+    fireEvent.click(boton('Escribir Capa 1 en la hoja'));
+
+    expect(await screen.findByText(/como punteo: la parte «Capa 1»/)).toBeInTheDocument();
+  });
+
+  it('si no se lee nada dice por qué', async () => {
+    escribirUnaGrabacion.mockReturnValue({
+      partId: null,
+      partIds: [],
+      papel: 'ritmica',
+      aviso: 'No he podido leer ni un acorde de la grabación.',
+    });
+    pintar();
+
+    fireEvent.click(boton('Escribir Capa 1 en la hoja'));
+
+    expect(await screen.findByText(/ni un acorde de la grabación/)).toBeInTheDocument();
+  });
+
+  it('si el análisis falla lo dice en vez de quedarse leyendo', async () => {
+    oir.mockRejectedValue(new Error('sin worker'));
+    pintar();
+
+    fireEvent.click(boton('Escribir Capa 1 en la hoja'));
+
+    expect(await screen.findByText('No he podido leer esta capa.')).toBeInTheDocument();
+  });
+
+  it('a otro tempo no se ofrece: sus compases no son los de la canción', () => {
+    useSessionStore.getState().actions.setTempo(120, 4);
+    pintar();
+
+    expect(
+      screen.queryByRole('button', { name: 'Escribir Capa 1 en la hoja', hidden: true }),
+    ).not.toBeInTheDocument();
   });
 });

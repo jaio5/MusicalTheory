@@ -26,6 +26,9 @@ import { useSessionStore, type SessionKey } from './session-store';
  * **No hay cuenta, así que el compás uno es el primer sonido.** El tempo es el
  * que se le diga —el que salió del audio, adr/0230—, y entonces pasa a ser el de
  * la canción; sin decirlo, el que hay puesto.
+ *
+ * **Una capa sí tiene cuenta** (adr/0290): se grabó encima de la canción, así que
+ * se sabe en qué milisegundo suyo cae el compás uno, y se dice con `empiezaEn`.
  */
 
 /** Lo que se oyó en el fichero. */
@@ -61,12 +64,15 @@ export function escribirUnaGrabacion(
     nombre,
     papel: dicho = 'lo-que-toques',
     bpm: pedido,
+    empiezaEn: compasUno,
   }: {
     readonly nombre: string;
     /** Para leerla como lo otro cuando no acertó; sin decirlo sale de lo oído. */
     readonly papel?: 'lo-que-toques' | 'ritmica' | 'punteo';
     /** El tempo contra el que se escribe. Si entra algo, se queda como el de la canción. */
     readonly bpm?: number;
+    /** En qué milisegundo de la grabación cae el compás uno, si se sabe: el de una capa. */
+    readonly empiezaEn?: number;
   },
 ): GrabacionEscrita {
   const sesion = useSessionStore.getState();
@@ -99,9 +105,10 @@ export function escribirUnaGrabacion(
   // que suena, con el retardo del motor ya descontado.
   const primerSonido = oida.fotogramas.find((fotograma) => fotograma.rms >= SUENA_DESDE)?.at;
   const empiezaEn =
-    papel === 'punteo'
+    compasUno ??
+    (papel === 'punteo'
       ? Math.max(0, (primerSonido ?? 0) - RETARDO_DEL_TONO_MS)
-      : (oida.chords[0]?.at ?? 0);
+      : (oida.chords[0]?.at ?? 0));
 
   const apuntado = apuntarLoTocado({
     tonic: clave.tonic,
