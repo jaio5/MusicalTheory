@@ -315,8 +315,10 @@ El corazón de la aplicación, y lo único que no se puede comprobar con un test
   - **La novena sobre la sexta o la séptima mayor** (`C69`, `Cmaj9`) ya la guarda un
     bloque ([adr/0294](./adr/0294-la-novena-sobre-la-sexta-o-la-septima.md)): se
     escribe en el buscador, cuenta como tónica de bossa y un arranque la trae. El
-    motor no la pone por su cuenta al continuar, y la IA no se ha examinado con
-    esas dos especies. Pedir bossa sobre una canción sin sensible ya trae su dos-cinco al continuar; al retocar rara vez hay una idea que lo sea (ninguna en nueve canciones de cuatro acordes probadas), y al continuar un vaivén de dos acordes tampoco. Y en una bossa en menor el motor no escribe el `im6` por su
+    motor no la pone por su cuenta al continuar. La IA las lee y, desde que el
+    dominio lee la especie también como en un cifrado, las escribe en 7 de 8
+    pasadas ([adr/0305](./adr/0305-la-especie-se-lee-tambien-como-en-un-cifrado.md));
+    en el consejo a veces las llama «C seisNueve». Pedir bossa sobre una canción sin sensible ya trae su dos-cinco al continuar; al retocar rara vez hay una idea que lo sea (ninguna en nueve canciones de cuatro acordes probadas), y al continuar un vaivén de dos acordes tampoco. Y en una bossa en menor el motor no escribe el `im6` por su
     cuenta.
   - **El `reggae` fuera del catálogo**: lo que lo distingue es el ritmo, y la armonía
     sola no permite comprobarlo. El texto que lo pide se lee como `ninguna`.

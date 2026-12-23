@@ -476,6 +476,47 @@ export function esEspecieDeBloque(value: unknown): value is EspecieDeBloque {
   return esEspecieSimple(value) || esSeventhQuality(value) || esEspecieAnadida(value);
 }
 
+/**
+ * Cómo se escribe también una especie, además de con su sufijo: lo que se ve en
+ * los cancioneros y no es lo que escribe la aplicación.
+ */
+const OTRO_SUFIJO: Readonly<Record<string, EspecieDeBloque>> = {
+  '6/9': 'seisNueve',
+  M7: 'major7',
+  M9: 'major9',
+  min7: 'minor7',
+  min: 'menor',
+  '+': 'aug',
+};
+
+/**
+ * La especie que alguien quiso escribir, por su nombre o por su sufijo de
+ * cifrado. Nulo si no es ninguna.
+ *
+ * Un modelo que escribe una variante pone la especie como la ve en un cifrado
+ * —`maj9`, `6/9`, `m7`— aunque la lea por su nombre (`major9`): medido contra el
+ * modelo de pago, la escribió así casi siempre (adr/0305). Los sufijos salen de
+ * las mismas tablas con las que se escribe el cifrado, para que no haya dos.
+ */
+export function especieEscrita(value: unknown): EspecieDeBloque | null {
+  if (esEspecieDeBloque(value)) {
+    return value;
+  }
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const sufijo = value.trim();
+  const porSufijo = [
+    ...Object.entries(SEVENTH_SUFFIX),
+    ...Object.entries(ESPECIE_SIMPLE).map(([especie, { sufijo: suyo }]) => [especie, suyo]),
+    ...Object.entries(ESPECIE_ANADIDA).map(([especie, { sufijo: suyo }]) => [especie, suyo]),
+  ].find(([, suyo]) => suyo === sufijo)?.[0];
+  if (porSufijo !== undefined) {
+    return porSufijo as EspecieDeBloque;
+  }
+  return Object.hasOwn(OTRO_SUFIJO, sufijo) ? OTRO_SUFIJO[sufijo]! : null;
+}
+
 export function esSeventhQuality(value: unknown): value is SeventhQuality {
   return typeof value === 'string' && Object.hasOwn(SEVENTH_SUFFIX, value);
 }

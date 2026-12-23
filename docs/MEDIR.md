@@ -1228,8 +1228,20 @@ palabras de otras frases: con «ordenar con orden, todas en el orden nuevo»,
 la forma (70 y 71 de 75); con la frase como estaba, 4 de 5. Unas 300 llamadas y
 0,06 $. Un solo modelo.
 
+**Las novenas, el 23 de diciembre de 2026**
+([adr/0305](./adr/0305-la-especie-se-lee-tambien-como-en-un-cifrado.md)): cuatro
+casos más, con una estrofa de bossa que lleva `C69` y `Cmaj9`. Las lee: dice sus
+cinco notas en 6 de 6 pasadas, y en 3 las llama «C seisNueve» y «C major9». Al escribirlas ponía la especie como en un
+cifrado (`maj9`, `6/9`) y el dominio la quitaba: en 5 pasadas de dos peticiones
+que pedían una novena, ninguna la trajo, y alguna variante pasó como tríadas con
+un porqué que prometía el `C6/9`. Desde que el dominio lee también el sufijo,
+7 de 8 (3 de 4 y 4 de 4), y el examen general, ya con veinticinco casos, 24 de
+25 en una pasada. «Otra manera de tocar la estrofa sin perder el color» trajo
+una variante en 3 de 9; en las demás, ninguna o la misma estrofa, que el dominio
+tira. Unas 55 llamadas y 0,011 $. Un solo modelo; no lo ha leído un músico.
+
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>] [--papel <veces>]`
-pasa veintiuna preguntas sobre cinco canciones escritas en el propio guion, por el
+pasa veinticinco preguntas sobre seis canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
 `validarRespuesta`—, sin sesión ni cupo. Cuenta:
 

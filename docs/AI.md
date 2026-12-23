@@ -1224,6 +1224,9 @@ sin eso se tomaba a veces por fuera de tema.
   filtros. **La que no pasa se tira sola.** Un acorde puede traer `bajo` —`3`, `5`
   o `7`, la nota suya que va abajo—, y el que el acorde no lleva se quita sin
   tirar nada ([adr/0301](./adr/0301-la-ia-escribe-el-bajo-de-una-inversion.md)).
+  La `especie` vale por su nombre o por su sufijo de cifrado —`maj9`, `6/9`,
+  `7`—, que es como la escribe el modelo
+  ([adr/0305](./adr/0305-la-especie-se-lee-tambien-como-en-un-cifrado.md)).
   Lo que sale lleva el `id` de la parte, para ponerla. **Si `parte` es `nueva`, es una parte que la canción no tiene**
   ([adr/0215](./adr/0215-la-ia-propone-una-parte-nueva-como-una-variante-mas.md)):
   sus pulsos llenan compases enteros, de dos a ocho; no es igual que una que ya

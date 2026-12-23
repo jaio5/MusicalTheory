@@ -36,7 +36,7 @@ import {
   blockChord,
   copyPart,
   degreesFor,
-  esEspecieDeBloque,
+  especieEscrita,
   isSectionRole,
   MAX_BLOCK_BEATS,
   MAX_CAPO,
@@ -378,7 +378,8 @@ function leerAcorde(crudo: unknown, cancion: CancionParaLaIa): AcordeDeLaVariant
   }
   const grado = crudo['grado'];
   const pulsos = crudo['pulsos'];
-  const especie = crudo['especie'];
+  // Por su nombre o como en un cifrado, `maj9`: así la escribe el modelo (adr/0305).
+  const especie = especieEscrita(crudo['especie']);
   if (
     typeof grado !== 'string' ||
     !(degreesFor(cancion.modo) as readonly string[]).includes(grado) ||
@@ -394,7 +395,7 @@ function leerAcorde(crudo: unknown, cancion: CancionParaLaIa): AcordeDeLaVariant
   const acorde: AcordeDeLaVariante = {
     grado: grado as DegreeSymbol,
     pulsos,
-    ...(esEspecieDeBloque(especie) ? { especie } : {}),
+    ...(especie === null ? {} : { especie }),
   };
   // Y el bajo, lo mismo: el que ese acorde no lleva —la séptima de una tríada—
   // se quita, y queda en estado fundamental (adr/0301).
@@ -499,7 +500,7 @@ function leerCambio(crudo: unknown, cancion: CancionParaLaIa): Cambio | null {
         : null;
     case 'sustituir': {
       const { de, a } = crudo;
-      const especie = esEspecieDeBloque(crudo['especie']) ? crudo['especie'] : undefined;
+      const especie = especieEscrita(crudo['especie']) ?? undefined;
       if (!esGrado(de, cancion) || !esGrado(a, cancion)) {
         return null;
       }

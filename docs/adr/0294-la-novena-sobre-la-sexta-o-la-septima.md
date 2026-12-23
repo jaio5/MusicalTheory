@@ -47,8 +47,10 @@ justa es la que sobra (`quintaQueSobra`, `core/instrument/voicings.ts`).
 
 - En la guitarra salen sin quinta cuando no cabe: `C69` como `x32230` y `Cmaj9`
   como `x30000`, que son formas de cancionero.
-- **La IA no se ha examinado con estas dos especies**: ve `I(seisNueve)` e
-  `I(major9)` en la canción sin que el prompt las explique.
+- **La IA no se había examinado con estas dos especies**: ve `I(seisNueve)` e
+  `I(major9)` en la canción sin que el prompt las explique. Examinada después
+  ([ADR 0305](./0305-la-especie-se-lee-tambien-como-en-un-cifrado.md)): las lee,
+  y las escribe desde que el dominio lee la especie como en un cifrado.
 - El micro no las oye: cinco notas exactas no salen de un croma, y una toma las
   escribe como su tríada.
 - No se han oído en altavoces.

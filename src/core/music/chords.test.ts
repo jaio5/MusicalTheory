@@ -15,6 +15,7 @@ import {
   esCuatriada,
   esEspecieAnadida,
   esEspecieDeBloque,
+  especieEscrita,
   esEspecieSimple,
   especieAnadidaDe,
   especieSimpleDe,
@@ -568,6 +569,29 @@ describe('Las especies con una nota añadida', () => {
     expect(esEspecieAnadida('sus4')).toBe(false);
     expect(esEspecieAnadida(6)).toBe(false);
     expect(esEspecieDeBloque('6')).toBe(false);
+  });
+
+  it('una especie se lee por su nombre o como en un cifrado (adr/0305)', () => {
+    expect(especieEscrita('major9')).toBe('major9');
+    // Los sufijos con los que se escribe cada familia.
+    expect(especieEscrita('maj9')).toBe('major9');
+    expect(especieEscrita('69')).toBe('seisNueve');
+    expect(especieEscrita('7')).toBe('dominant7');
+    expect(especieEscrita('m7b5')).toBe('halfDiminished7');
+    expect(especieEscrita(' sus4 ')).toBe('sus4');
+    expect(especieEscrita('m')).toBe('menor');
+    expect(especieEscrita('6')).toBe('sexta');
+    // Y los de cancionero que la aplicación no escribe.
+    expect(especieEscrita('6/9')).toBe('seisNueve');
+    expect(especieEscrita('M7')).toBe('major7');
+    // La mayúscula cuenta: `M7` no es `m7`.
+    expect(especieEscrita('m7')).toBe('minor7');
+    expect(especieEscrita('gorda')).toBeNull();
+    expect(especieEscrita('')).toBeNull();
+    expect(especieEscrita(null)).toBeNull();
+    expect(especieEscrita(7)).toBeNull();
+    // Lo que no es una especie aunque sea una palabra de objeto.
+    expect(especieEscrita('constructor')).toBeNull();
   });
 
   /** La sexta habla en cuatríadas, como la séptima; la novena añadida es una tríada con color. */
