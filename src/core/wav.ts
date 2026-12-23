@@ -130,3 +130,38 @@ function decodificar(
   }
   return { sampleRate, samples };
 }
+
+/**
+ * Un WAV de un canal y 16 bits con esas muestras: lo que abre cualquier
+ * programa de sonido. Es el camino de vuelta de `leerWav`, y lo usa llevarse una
+ * capa en un fichero (adr/0283). Lo que pase de ±1 se recorta.
+ */
+export function escribirWav(samples: Float32Array, sampleRate: number): Uint8Array<ArrayBuffer> {
+  const CABECERA = 44;
+  const bytes = new Uint8Array(CABECERA + samples.length * 2);
+  const vista = new DataView(bytes.buffer);
+  const escribir = (desde: number, letras: string) => {
+    for (let i = 0; i < letras.length; i += 1) {
+      vista.setUint8(desde + i, letras.charCodeAt(i));
+    }
+  };
+  escribir(0, 'RIFF');
+  vista.setUint32(4, bytes.length - 8, true);
+  escribir(8, 'WAVE');
+  escribir(12, 'fmt ');
+  vista.setUint32(16, 16, true);
+  vista.setUint16(20, PCM, true);
+  vista.setUint16(22, 1, true);
+  vista.setUint32(24, sampleRate, true);
+  // Bytes por segundo y por muestra: un canal de dos bytes.
+  vista.setUint32(28, sampleRate * 2, true);
+  vista.setUint16(32, 2, true);
+  vista.setUint16(34, 16, true);
+  escribir(36, 'data');
+  vista.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i += 1) {
+    const muestra = Math.max(-1, Math.min(1, samples[i]!));
+    vista.setInt16(CABECERA + i * 2, Math.round(muestra * 32_767), true);
+  }
+  return bytes;
+}

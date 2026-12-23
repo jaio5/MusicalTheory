@@ -2,12 +2,20 @@
 
 import { useId } from 'react';
 
-import { AJUSTE_MAX_MS, clampBpm, MAX_CAPAS, PASO_DEL_AJUSTE_MS } from '@core/music';
+import {
+  AJUSTE_MAX_MS,
+  capaDesdeElCompasUno,
+  clampBpm,
+  MAX_CAPAS,
+  PASO_DEL_AJUSTE_MS,
+} from '@core/music';
+import { escribirWav } from '@core/wav';
+import { descargarBytes, TIPO_WAV } from '@media/descargar';
 import { useCapas, vaAlTempo, type Capa } from '@state/capas';
 import { useSessionStore } from '@state/session-store';
 import { Button } from '@ui/Button';
 import { Chip } from '@ui/Chip';
-import { IconoMicro, IconoPapelera } from '@ui/icons';
+import { IconoDescargar, IconoMicro, IconoPapelera } from '@ui/icons';
 import { cerrarAlSalirElFoco } from '@ui/cerrar-al-salir-el-foco';
 
 import type { CapaEncima } from './use-capa-encima';
@@ -24,6 +32,28 @@ export function loMovido(ajusteMs: number): string {
 function duracion(segundos: number): string {
   const entero = Math.round(segundos);
   return `${Math.floor(entero / 60)}:${String(entero % 60).padStart(2, '0')}`;
+}
+
+/** El nombre del fichero de una capa: «capa-1-100bpm.wav». */
+export function ficheroDeLaCapa(capa: Pick<Capa, 'nombre' | 'bpm'>): string {
+  const nombre = capa.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return `${nombre}-${Math.round(capa.bpm)}bpm.wav`;
+}
+
+/**
+ * Guarda una capa en el disco de quien la grabó, desde el compás uno de la
+ * canción y con lo que se haya movido a mano
+ * ([adr/0283](../../../docs/adr/0283-una-capa-se-lleva-en-un-wav.md)). No sale
+ * del equipo: el navegador la escribe en la carpeta de descargas.
+ */
+function llevarse(capa: Capa): void {
+  const muestras = capaDesdeElCompasUno(
+    capa.samples,
+    capa.sampleRate,
+    capa.desfaseMs,
+    capa.ajusteMs,
+  );
+  descargarBytes(escribirWav(muestras, capa.sampleRate), ficheroDeLaCapa(capa), TIPO_WAV);
 }
 
 /**
@@ -193,35 +223,53 @@ function FilaDeCapa({
         </Button>
       </div>
 
-      {alTempo ? (
-        <div role="group" aria-label={`Mover ${capa.nombre}`} className="flex items-center gap-2">
-          <Chip
-            onClick={() => onAjustar(capa.ajusteMs - PASO_DEL_AJUSTE_MS)}
-            disabled={capa.ajusteMs <= -AJUSTE_MAX_MS}
-            tone="quiet"
-            tamano="compacto"
-            ariaLabel={`Adelantar ${capa.nombre}`}
+      {/* Descargar va abajo y a la derecha: arriba, con el nombre, el volumen y
+          quitar, a 390 de ancho el volumen se quedaba en 68 px. */}
+      <div className="flex items-center gap-2">
+        {alTempo ? (
+          <div
+            role="group"
+            aria-label={`Mover ${capa.nombre}`}
+            className="flex min-w-0 flex-1 items-center gap-2"
           >
-            Antes
-          </Chip>
-          <Chip
-            onClick={() => onAjustar(capa.ajusteMs + PASO_DEL_AJUSTE_MS)}
-            disabled={capa.ajusteMs >= AJUSTE_MAX_MS}
-            tone="quiet"
-            tamano="compacto"
-            ariaLabel={`Atrasar ${capa.nombre}`}
-          >
-            Después
-          </Chip>
-          <span className="text-text-muted" aria-live="polite">
-            {loMovido(capa.ajusteMs)}
-          </span>
-        </div>
-      ) : (
-        <p className="text-text-muted">
-          Grabada a {Math.round(capa.bpm)}: con la canción a otro tempo no suena.
-        </p>
-      )}
+            <Chip
+              onClick={() => onAjustar(capa.ajusteMs - PASO_DEL_AJUSTE_MS)}
+              disabled={capa.ajusteMs <= -AJUSTE_MAX_MS}
+              tone="quiet"
+              tamano="compacto"
+              ariaLabel={`Adelantar ${capa.nombre}`}
+            >
+              Antes
+            </Chip>
+            <Chip
+              onClick={() => onAjustar(capa.ajusteMs + PASO_DEL_AJUSTE_MS)}
+              disabled={capa.ajusteMs >= AJUSTE_MAX_MS}
+              tone="quiet"
+              tamano="compacto"
+              ariaLabel={`Atrasar ${capa.nombre}`}
+            >
+              Después
+            </Chip>
+            <span className="text-text-muted" aria-live="polite">
+              {loMovido(capa.ajusteMs)}
+            </span>
+          </div>
+        ) : (
+          <p className="text-text-muted min-w-0 flex-1">
+            Grabada a {Math.round(capa.bpm)}: con la canción a otro tempo no suena.
+          </p>
+        )}
+        <Button
+          variant="quiet"
+          tamano="compacto"
+          onClick={() => llevarse(capa)}
+          aria-label={`Descargar ${capa.nombre}`}
+          title="Guardarla en este equipo como un WAV, desde el compás uno de la canción"
+          className="shrink-0"
+        >
+          <IconoDescargar />
+        </Button>
+      </div>
     </li>
   );
 }

@@ -236,6 +236,10 @@ suena al escuchar la canción, con su volumen y su interruptor
 - Una capa grabada a otro tempo no suena. Al escuchar una parte suelta entra por
   donde esa parte cae en la canción, y se apaga con ella
   ([adr/0280](./adr/0280-las-capas-suenan-con-una-parte-suelta.md)).
+- **Cada una se descarga** como un WAV de un canal y 16 bits que empieza en el
+  compás uno de la canción, con lo que se haya movido a mano dentro
+  ([adr/0283](./adr/0283-una-capa-se-lleva-en-un-wav.md)). Lo escribe el
+  navegador en el equipo; no viaja a ningún sitio.
 
 ## Coste y límites
 

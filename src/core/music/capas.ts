@@ -127,3 +127,26 @@ export function dePcm16(pcm: Int16Array): Float32Array<ArrayBuffer> {
   }
   return muestras;
 }
+
+/**
+ * Las muestras de una capa **desde el compás uno de la canción**, que es como se
+ * la lleva uno en un fichero (adr/0283): lo grabado durante el compás de entrada
+ * se quita, y si la capa se movió a mano hasta empezar después, se rellena con
+ * silencio. Puesta en el segundo cero de otro programa, al mismo tempo, cae
+ * donde cae aquí.
+ */
+export function capaDesdeElCompasUno(
+  muestras: Float32Array,
+  sampleRate: number,
+  desfaseMs: number,
+  ajusteMs: number,
+): Float32Array<ArrayBuffer> {
+  // Lo que hay que saltarse de la grabación; negativo, el silencio de delante.
+  const salto = Math.round(((desfaseMs - ajusteMs) / 1000) * sampleRate);
+  if (salto >= 0) {
+    return muestras.slice(Math.min(salto, muestras.length)) as Float32Array<ArrayBuffer>;
+  }
+  const corrida = new Float32Array(muestras.length - salto);
+  corrida.set(muestras, -salto);
+  return corrida;
+}

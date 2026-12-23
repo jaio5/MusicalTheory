@@ -34,6 +34,9 @@ export function descargarBytes(bytes: Uint8Array, nombre: string, tipo: string):
   }
 }
 
+/** Lo que dice un WAV que es: una capa que se lleva en un fichero (adr/0283). */
+export const TIPO_WAV = 'audio/wav';
+
 /** Lo que dice un fichero MIDI que es. */
 export const TIPO_MIDI = 'audio/midi';
 
