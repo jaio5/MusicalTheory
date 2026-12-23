@@ -31,9 +31,9 @@ y la nota que la lleva vive en los tercios del pulso.**
   y las plicas hacia el lado de la mayoría; una suelta lleva su corchete y su
   «3». La etiqueta de cada nota dice «corchea de tresillo».
 - **Suena y se exporta a MIDI exacta.** A la IA viaja en semicorcheas —la rejilla
-  que conoce y que el servidor comprueba—, y la tab en texto la lleva a la
-  semicorchea más cercana. Al MusicXML sale escrita
-  ([adr/0292](./0292-el-tresillo-sale-escrito-en-el-musicxml.md)).
+  que conoce y que el servidor comprueba—. Al MusicXML sale escrita
+  ([adr/0292](./0292-el-tresillo-sale-escrito-en-el-musicxml.md)) y a la tab en
+  texto, en tres columnas ([adr/0293](./0293-el-tresillo-en-la-tab-en-texto.md)).
 
 ## Alternativas descartadas
 
@@ -59,8 +59,8 @@ y la nota que la lleva vive en los tercios del pulso.**
   tresillo se arregla a mano.
 - Un tresillo con huecos se dibuja con las notas que tenga: no hay silencios
   escritos, así que no se completa.
-- En la tab en texto sale como semicorcheas, y la IA lo lee así; en el MusicXML
-  sale escrito (adr/0292).
+- La IA lo lee en semicorcheas; en el MusicXML sale escrito (adr/0292) y en la
+  tab en texto, en tres columnas con su «3» (adr/0293).
 - Comprobado en Chromium a 1280: tres corcheas de tresillo escritas pulsando
   caen en 1, 1,33 y 1,67, salen barradas con su «3», la flecha mueve una un
   tercio y la tablatura las enseña; sin errores en la consola. No se ha oído, ni

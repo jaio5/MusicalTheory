@@ -161,8 +161,9 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   ([adr/0286](./adr/0286-una-nota-que-cruza-la-barra-se-liga.md)), y **el
   tresillo de corcheas se escribe a mano**
   ([adr/0291](./adr/0291-el-tresillo-de-corcheas-se-escribe.md)): la toma no lo
-  reconoce, la tab en texto lo saca como semicorcheas, la IA lo
-  lee en semicorcheas —al MusicXML sale escrito, con su corchete
+  reconoce, la IA lo
+  lee en semicorcheas —en la tab en texto va en tres columnas con su «3»
+  ([adr/0293](./adr/0293-el-tresillo-en-la-tab-en-texto.md)) y al MusicXML sale escrito, con su corchete
   ([adr/0292](./adr/0292-el-tresillo-sale-escrito-en-el-musicxml.md)), leído con alphaTab y sin abrir en otro programa— y no hay tresillo de negras ni de semicorcheas.
 - **«Traer punteo» de la hoja ya lee cada análisis**, como la toma de `Tocando`
   (`state/oir-lo-apuntado.ts`): salen los ataques y los silencios. **Sin probar

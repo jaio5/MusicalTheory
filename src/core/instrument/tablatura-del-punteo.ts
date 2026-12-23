@@ -58,7 +58,7 @@
  * (`voicings.ts`). El capo es la pieza que se pone en el mástil, y se llama así.
  */
 
-import { midiOf } from '../music/melody';
+import { esDeTresillo, midiOf } from '../music/melody';
 import { capoEnSuSitio } from '../music/song';
 import { midiToPitchClass, noteName, type PitchClass } from '../music/notes';
 import { STANDARD_TUNING, type GuitarString } from './guitar';
@@ -479,7 +479,8 @@ function nombresDeLasCuerdas(cuerdas: readonly GuitarString[]): string[] {
  * línea por cuerda de la primera a la sexta, con barras de compás.
  *
  * Cada pulso ocupa `columnasPorPulso` guiones y cada nota se escribe en la
- * columna de su `start`, así que el ritmo se ve en las distancias. Un traste de
+ * columna de su `start`, así que el ritmo se ve en las distancias. **Un pulso con corcheas de tresillo
+ * va en tres columnas, con un «3» debajo** (adr/0293). Un traste de
  * dos cifras ensancha su columna **en todas las cuerdas**, para que las barras y
  * las notas sigan en vertical. Cada compás empieza con un guion para que el
  * número no se pegue a la barra. Si dos notas caen en la misma columna de la
@@ -487,30 +488,48 @@ function nombresDeLasCuerdas(cuerdas: readonly GuitarString[]): string[] {
  * rejilla—, queda la última.
  */
 export function tabEnTexto(tab: TabDelPunteo, opciones: OpcionesDelTexto): string {
-  const pulsosPorCompas = Math.max(1, opciones.pulsosPorCompas);
+  const pulsosPorCompas = Math.max(1, Math.round(opciones.pulsosPorCompas));
   const columnasPorPulso = Math.max(1, Math.round(opciones.columnasPorPulso ?? 4));
   const compasesPorLinea = Math.max(1, Math.round(opciones.compasesPorLinea ?? 4));
-  const columnasPorCompas = Math.round(pulsosPorCompas * columnasPorPulso);
 
   const cuerdas = [...tab.afinacion].sort((a, b) => a.number - b.number);
   const nombres = nombresDeLasCuerdas(cuerdas);
   const filaDe = new Map(cuerdas.map((cuerda, fila) => [cuerda.number, fila]));
 
-  // celdas[columna][fila]: lo que se escribe en esa columna de esa cuerda.
-  const celdas = new Map<number, Map<number, string>>();
+  // Un pulso con corcheas de tresillo se escribe en tres columnas, no en las de
+  // la rejilla: sus notas caen en tercios y en semicorcheas saldrían torcidas
+  // (adr/0293). Lo que comparta pulso con ellas va al tercio más cercano.
+  const deTresillo = new Set(
+    tab.notas
+      .filter((nota) => filaDe.has(nota.cuerda) && esDeTresillo(nota.length))
+      .map((nota) => Math.floor(nota.start + 1e-6)),
+  );
+  // celdas[pulso][columna del pulso][fila]: lo que se escribe ahí en esa cuerda.
+  const celdas = new Map<number, Map<number, Map<number, string>>>();
   let fin = 0;
   for (const nota of tab.notas) {
     const fila = filaDe.get(nota.cuerda);
     if (fila === undefined) {
       continue;
     }
-    const columna = Math.max(0, Math.round(nota.start * columnasPorPulso));
-    const enLaColumna = celdas.get(columna) ?? new Map<number, string>();
+    const enRejilla = Math.max(0, Math.round(nota.start * columnasPorPulso));
+    const enTercios = Math.max(0, Math.round(nota.start * 3));
+    const suPulso = Math.floor(enTercios / 3);
+    const [pulso, columna, acaba] = deTresillo.has(suPulso)
+      ? [suPulso, enTercios % 3, (enTercios + 1) / 3]
+      : [
+          Math.floor(enRejilla / columnasPorPulso),
+          enRejilla % columnasPorPulso,
+          (enRejilla + 1) / columnasPorPulso,
+        ];
+    const delPulso = celdas.get(pulso) ?? new Map<number, Map<number, string>>();
+    const enLaColumna = delPulso.get(columna) ?? new Map<number, string>();
     enLaColumna.set(fila, String(nota.traste));
-    celdas.set(columna, enLaColumna);
-    fin = Math.max(fin, (nota.start + nota.length) * columnasPorPulso, columna + 1);
+    delPulso.set(columna, enLaColumna);
+    celdas.set(pulso, delPulso);
+    fin = Math.max(fin, nota.start + nota.length, acaba);
   }
-  const compases = Math.max(1, Math.ceil(fin / columnasPorCompas));
+  const compases = Math.max(1, Math.ceil((fin - 1e-6) / pulsosPorCompas));
 
   const lineas: string[] = [];
   if (opciones.titulo) {
@@ -526,16 +545,29 @@ export function tabEnTexto(tab: TabDelPunteo, opciones: OpcionesDelTexto): strin
   for (let primero = 0; primero < compases; primero += compasesPorLinea) {
     const ultimo = Math.min(compases, primero + compasesPorLinea);
     const filas = nombres.map((nombre) => `${nombre}|`);
+    // Debajo de las cuerdas, un «3» donde empieza cada pulso de tresillo.
+    let marcas = ' '.repeat(filas[0]!.length);
     for (let compas = primero; compas < ultimo; compas += 1) {
       filas.forEach((_, fila) => (filas[fila] += '-'));
-      for (let local = 0; local < columnasPorCompas; local += 1) {
-        const enLaColumna = celdas.get(compas * columnasPorCompas + local);
-        const ancho = Math.max(1, ...[...(enLaColumna?.values() ?? [])].map((t) => t.length));
-        filas.forEach((_, fila) => {
-          filas[fila] += (enLaColumna?.get(fila) ?? '').padEnd(ancho, '-');
-        });
+      marcas += ' ';
+      for (let local = 0; local < pulsosPorCompas; local += 1) {
+        const pulso = compas * pulsosPorCompas + local;
+        const tresillo = deTresillo.has(pulso);
+        const antes = filas[0]!.length;
+        for (let columna = 0; columna < (tresillo ? 3 : columnasPorPulso); columna += 1) {
+          const enLaColumna = celdas.get(pulso)?.get(columna);
+          const ancho = Math.max(1, ...[...(enLaColumna?.values() ?? [])].map((t) => t.length));
+          filas.forEach((_, fila) => {
+            filas[fila] += (enLaColumna?.get(fila) ?? '').padEnd(ancho, '-');
+          });
+        }
+        marcas += (tresillo ? '3' : '').padEnd(filas[0]!.length - antes);
       }
       filas.forEach((_, fila) => (filas[fila] += '|'));
+      marcas += ' ';
+    }
+    if (marcas.trim() !== '') {
+      filas.push(marcas.trimEnd());
     }
     if (primero > 0) {
       lineas.push('');

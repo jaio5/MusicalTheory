@@ -326,6 +326,85 @@ describe('notasDelPunteo', () => {
 });
 
 describe('tabEnTexto', () => {
+  describe('con corcheas de tresillo (adr/0293)', () => {
+    const T = 1 / 3;
+    const nota = (id: string, start: number, length: number, cuerda: number, traste: number) => ({
+      id,
+      start,
+      length,
+      cuerda,
+      traste,
+      pedida: false,
+    });
+    const con = (notas: TabDelPunteo['notas']): TabDelPunteo => ({
+      afinacion: STANDARD_TUNING,
+      capo: 0,
+      notas,
+      fuera: [],
+      graves: [],
+    });
+
+    it('el pulso de tresillo va en tres columnas y lleva un «3» debajo; los demás, en su rejilla', () => {
+      const texto = tabEnTexto(
+        con([
+          nota('a', 0, 1, 1, 5),
+          nota('b', 1, T, 1, 5),
+          nota('c', 1 + T, T, 1, 7),
+          nota('d', 1 + 2 * T, T, 1, 8),
+          nota('e', 2, 0.5, 2, 10),
+          nota('f', 3.75, 0.25, 6, 3),
+        ]),
+        { pulsosPorCompas: 4 },
+      );
+      expect(texto).toBe(
+        [
+          'e|-5---578---------|',
+          'B|--------10-------|',
+          'G|-----------------|',
+          'D|-----------------|',
+          'A|-----------------|',
+          'E|----------------3|',
+          '       3',
+        ].join('\n'),
+      );
+    });
+
+    it('una línea sin tresillos no lleva la fila de debajo, y la que los tiene sí', () => {
+      const lineas = tabEnTexto(
+        con([nota('a', 0, 1, 1, 0), nota('b', 4 + 2 * T, T, 1, 2), nota('c', 4 + T, 0.25, 3, 4)]),
+        { pulsosPorCompas: 4, compasesPorLinea: 1 },
+      ).split('\n');
+      // Seis cuerdas, la línea en blanco, seis cuerdas y la fila del «3».
+      expect(lineas).toHaveLength(14);
+      expect(lineas[7]).toBe('e|---2------------|');
+      // La que comparte pulso con el tresillo va a su tercio más cercano.
+      expect(lineas[9]).toBe('G|--4-------------|');
+      expect(lineas[13]).toBe('   3');
+    });
+
+    it('un tresillo que acaba justo en la barra no abre un compás de más', () => {
+      const texto = tabEnTexto(
+        con([nota('a', 3, T, 1, 1), nota('b', 3 + T, T, 1, 2), nota('c', 3 + 2 * T, T, 1, 3)]),
+        { pulsosPorCompas: 4 },
+      );
+      expect(texto.split('\n')[0]).toBe('e|-------------123|');
+    });
+
+    it('una de tresillo en una cuerda que la afinación no tiene no cambia el pulso', () => {
+      const texto = tabEnTexto(con([nota('a', 0, T, 9, 1), nota('b', 0.5, 0.5, 1, 2)]), {
+        pulsosPorCompas: 1,
+      });
+      expect(texto.split('\n')).toEqual([
+        'e|---2-|',
+        'B|-----|',
+        'G|-----|',
+        'D|-----|',
+        'A|-----|',
+        'E|-----|',
+      ]);
+    });
+  });
+
   it('escribe un ejemplo pequeño exacto, con un traste de dos cifras', () => {
     const tab: TabDelPunteo = {
       afinacion: STANDARD_TUNING,
