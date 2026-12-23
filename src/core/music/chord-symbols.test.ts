@@ -30,6 +30,9 @@ describe('leer un cifrado', () => {
     expect(parseChordSymbol('Bø')?.symbol).toBe('Bm7b5');
     expect(parseChordSymbol('C+')?.symbol).toBe('Caug');
     expect(parseChordSymbol('Dsus')?.symbol).toBe('Dsus4');
+    // La sexta con novena se guarda sin barra, que en un cifrado es la del bajo.
+    expect(parseChordSymbol('C6/9')?.symbol).toBe('C69');
+    expect(parseChordSymbol('C69')?.notes).toEqual([0, 2, 4, 7, 9]);
   });
 
   it('distingue M7 de m7, que es lo único donde importa la mayúscula', () => {

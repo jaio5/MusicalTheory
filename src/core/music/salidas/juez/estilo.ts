@@ -62,6 +62,9 @@ const FAMILIA_DE_ESPECIE: Readonly<Record<EspecieDeBloque, ChordFamily>> = {
   sexta: 'seventh',
   sextaMenor: 'seventh',
   add9: 'added',
+  // Con su sexta o su séptima debajo, la novena es de una cuatríada (adr/0294).
+  seisNueve: 'seventh',
+  major9: 'seventh',
   major7: 'seventh',
   dominant7: 'seventh',
   minor7: 'seventh',

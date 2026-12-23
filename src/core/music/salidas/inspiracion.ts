@@ -113,10 +113,11 @@ const SEPTIMAS = new Set([
 
 /**
  * Con qué suena la tónica de una bossa: la séptima mayor o la sexta en mayor, y
- * la séptima menor o la sexta en menor. La novena añadida no entra: sin séptima ni
+ * la séptima menor o la sexta en menor, y en mayor también con la novena encima
+ * (`I69`, `Imaj9`, adr/0294). La novena añadida a secas no entra: sin séptima ni
  * sexta debajo es el color de una balada de pop, no el reposo de una bossa.
  */
-const TONICA_DE_BOSSA = new Set(['major7', 'minor7', 'sexta', 'sextaMenor']);
+const TONICA_DE_BOSSA = new Set(['major7', 'minor7', 'sexta', 'sextaMenor', 'seisNueve', 'major9']);
 
 const grados = (pasos: readonly PasoPosible[]) => pasos.map((paso) => paso.degree);
 

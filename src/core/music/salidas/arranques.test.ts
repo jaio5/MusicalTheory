@@ -86,7 +86,7 @@ describe('arranquesDeUnaIdea', () => {
 
   /**
    * Los de la bossa descansan en la sexta (adr/0238): los tres la llevan en la
-   * tónica, mayor o menor, y se escriben con su cifrado de cancionero.
+   * tónica, mayor o menor —el tercero con su novena encima (adr/0294)—, y se escriben con su cifrado de cancionero.
    */
   it('los de la bossa llevan la tonica con sexta', () => {
     const cifrados = arranquesDeUnaIdea('bossa').map((arranque) =>
@@ -102,7 +102,7 @@ describe('arranquesDeUnaIdea', () => {
     expect(cifrados).toEqual([
       ['Dmaj7', 'D6', 'Em7', 'A7'],
       ['Am7', 'Bm7b5', 'E7', 'Am6'],
-      ['G6', 'E7', 'Am7', 'D7'],
+      ['G69', 'E7', 'Am7', 'D7'],
     ]);
   });
 

@@ -88,7 +88,8 @@ cumplía nunca: la tónica nueva hereda la especie de la tuya, que era ninguna.
   la novena **sobre** la sexta o la séptima (`6/9`, `maj9`), que un bloque no
   guarda; sola sobre la tríada es el color de una balada de pop.
 - **Una especie `6/9`.** Cinco notas, y en la guitarra se toca casi siempre sin
-  quinta: pide decidir qué nota se cae. Queda fuera.
+  quinta: pide decidir qué nota se cae. Quedó fuera hasta el
+  [adr/0294](./0294-la-novena-sobre-la-sexta-o-la-septima.md).
 - **Sexta en toda tónica de bossa, también sobre tu `Imaj7`.** Cambiaría lo
   tuyo sin que lo pidas, y `Imaj7` ya es bossa.
 - **Pesar la sexta como «nota añadida» en el juez.** En jazz esa familia pesa

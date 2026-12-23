@@ -124,12 +124,20 @@ export const NOMBRE_DEL_BAJO: Readonly<Record<BajoDelBloque, string>> = {
  * «C/E» es el acorde `C` con Mi abajo; «C/» sigue siendo `C` mientras se
  * termina de escribir. El bajo se devuelve como altura y sin comprobar: si es
  * del acorde lo dice `bajoQueEs` con el acorde ya leído.
+ *
+ * **La barra de «C6/9» no es la del bajo**: es la sexta con novena como viene en
+ * los cancioneros, y se lee como `C69` antes de partir (adr/0294). «C6/9/E»
+ * sigue siendo ese acorde con Mi abajo.
  */
 export function partirElBajoEscrito(texto: string): {
   readonly acorde: string;
   /** La altura escrita detrás de la barra, o nula si no hay ninguna que se lea. */
   readonly bajo: PitchClass | null;
 } {
+  return partirPorLaBarra(texto.replace('6/9', '69'));
+}
+
+function partirPorLaBarra(texto: string): { acorde: string; bajo: PitchClass | null } {
   const barra = texto.indexOf('/');
   if (barra < 0) {
     return { acorde: texto, bajo: null };

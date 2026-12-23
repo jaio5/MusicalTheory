@@ -44,6 +44,7 @@ export const CHORD_SHAPES: Readonly<Record<string, ChordShape>> = {
   '9': { intervals: [0, 2, 4, 7, 10], name: 'novena', suffix: '9' },
   m9: { intervals: [0, 2, 3, 7, 10], name: 'menor novena', suffix: 'm9' },
   maj9: { intervals: [0, 2, 4, 7, 11], name: 'con novena mayor', suffix: 'maj9' },
+  '69': { intervals: [0, 2, 4, 7, 9], name: 'con sexta y novena', suffix: '69' },
 };
 
 /** Otras formas de escribir lo mismo. */
@@ -63,7 +64,7 @@ const ALIASES: Readonly<Record<string, string>> = {
   '+': 'aug',
   '#5': 'aug',
   add2: 'add9',
-  '69': '6',
+  '6/9': '69',
 };
 
 export interface ParsedChord {
@@ -93,6 +94,7 @@ const BY_USE: readonly string[] = [
   '9',
   'm9',
   'maj9',
+  '69',
   'dim',
   'dim7',
   'm7b5',
