@@ -29,7 +29,8 @@ import {
   type PitchClass,
   type Song,
 } from '@core/music';
-import { descargarBytes, TIPO_MIDI, TIPO_MUSICXML, TIPO_TEXTO } from '@media/descargar';
+import { escribirWav } from '@core/wav';
+import { descargarBytes, TIPO_MIDI, TIPO_MUSICXML, TIPO_TEXTO, TIPO_WAV } from '@media/descargar';
 
 import { useArrangementStore } from './arrangement-store';
 import { selectActiveKey, useSessionStore } from './session-store';
@@ -89,6 +90,23 @@ export function descargarLaCancion(): boolean {
     TIPO_MIDI,
   );
   return true;
+}
+
+/**
+ * La canción hecha sonido, en un WAV con el nombre de los demás ficheros
+ * (adr/0300). El sonido lo hace el reproductor, que es quien sabe cómo suena;
+ * aquí solo se le pone nombre y se baja. Se queda en el equipo: no se sube.
+ */
+export function descargarElSonido(sonido: {
+  readonly muestras: Float32Array;
+  readonly sampleRate: number;
+}): void {
+  const titulo = tituloDeLaCancion(useArrangementStore.getState().arrangement);
+  descargarBytes(
+    escribirWav(sonido.muestras, sonido.sampleRate),
+    nombreDeFichero(titulo ?? '', 'wav'),
+    TIPO_WAV,
+  );
 }
 
 /**

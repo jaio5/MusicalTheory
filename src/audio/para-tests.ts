@@ -281,3 +281,46 @@ export function ponerAudioFalso(): ContextoDeAudioFalso {
 export function quitarAudioFalso(): void {
   delete (globalThis as { AudioContext?: unknown }).AudioContext;
 }
+
+/**
+ * El contexto que hace el sonido de una vez, sin sonar (adr/0300): se le programa
+ * lo mismo que al otro, y `startRendering` devuelve las muestras que se le digan.
+ */
+export class ContextoFueraDeTiempo extends ContextoDeAudioFalso {
+  constructor(
+    readonly canales: number,
+    readonly length: number,
+    readonly frecuencia: number,
+    private readonly hecho: Float32Array,
+  ) {
+    super();
+  }
+
+  async startRendering(): Promise<{ getChannelData(canal: number): Float32Array }> {
+    return { getChannelData: () => this.hecho };
+  }
+}
+
+/**
+ * Pone un `OfflineAudioContext` de mentira que devuelve esas muestras, y da
+ * dónde mirar los que se creen.
+ */
+export function ponerAudioFueraDeTiempo(hecho: Float32Array = new Float32Array(4)): {
+  readonly creados: ContextoFueraDeTiempo[];
+} {
+  const creados: ContextoFueraDeTiempo[] = [];
+  (globalThis as { OfflineAudioContext?: unknown }).OfflineAudioContext = function Falso(
+    canales: number,
+    largo: number,
+    frecuencia: number,
+  ) {
+    const contexto = new ContextoFueraDeTiempo(canales, largo, frecuencia, hecho);
+    creados.push(contexto);
+    return contexto;
+  };
+  return { creados };
+}
+
+export function quitarAudioFueraDeTiempo(): void {
+  delete (globalThis as { OfflineAudioContext?: unknown }).OfflineAudioContext;
+}

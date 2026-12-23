@@ -25,6 +25,7 @@ function reproductor(cambios: Partial<ArrangementPlayback> = {}): ArrangementPla
     toggle: vi.fn(),
     grabarEncima: vi.fn(() => true),
     arranque: vi.fn(() => ({ empezoEn: 1040, salidaMs: 20, entradaMs: 2400 })),
+    enUnFichero: vi.fn(async () => null),
     stop: vi.fn(),
     ...cambios,
   };

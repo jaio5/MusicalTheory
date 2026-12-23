@@ -30,10 +30,12 @@ configure({ defaultHidden: true });
 
 const descargarLaTab = vi.hoisted(() => vi.fn(() => true));
 const descargarLaPartitura = vi.hoisted(() => vi.fn(() => true));
+const descargarElSonido = vi.hoisted(() => vi.fn());
 vi.mock('@state/descargar-la-cancion', async (original) => ({
   ...(await original<typeof Descargas>()),
   descargarLaTab,
   descargarLaPartitura,
+  descargarElSonido,
 }));
 
 const PLAYER = {
@@ -44,8 +46,13 @@ const PLAYER = {
   toggle: vi.fn(),
   grabarEncima: vi.fn(() => true),
   arranque: vi.fn(() => null),
+  enUnFichero: vi.fn<
+    () => Promise<{ muestras: Float32Array<ArrayBuffer>; sampleRate: number } | null>
+  >(async () => null),
   stop: vi.fn(),
 };
+
+const onAviso = vi.fn();
 
 function pintar(pie?: ReactNode, escucha?: ListeningDeps) {
   return render(
@@ -60,7 +67,7 @@ function pintar(pie?: ReactNode, escucha?: ListeningDeps) {
       figura={1}
       onFigura={vi.fn()}
       onAnadirParte={vi.fn()}
-      onAviso={vi.fn()}
+      onAviso={onAviso}
       onTraido={vi.fn()}
     />,
   );
@@ -87,6 +94,8 @@ beforeEach(() => {
   useSessionStore.setState({ pinnedKey: { tonic: 0, mode: 'major' } });
   useArrangementStore.setState({ arrangement: EMPTY_ARRANGEMENT, past: [] });
   descargarLaTab.mockClear();
+  descargarElSonido.mockClear();
+  onAviso.mockClear();
 });
 
 afterEach(() => {
@@ -112,6 +121,34 @@ describe('la tab en la barra del lienzo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'MusicXML' }));
     expect(descargarLaPartitura).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'Capo 4' })).toBeInTheDocument();
+  });
+
+  it('«Sonido» hace el fichero de lo que suena y lo baja, diciéndolo mientras (adr/0300)', async () => {
+    useArrangementStore.setState({ arrangement: cancion(false) });
+    const hecho = { muestras: new Float32Array(2), sampleRate: 44_100 };
+    let acabar: (sonido: typeof hecho) => void = () => {};
+    PLAYER.enUnFichero.mockReturnValueOnce(new Promise((resolver) => (acabar = resolver)));
+    pintar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sonido' }));
+    expect(screen.getByRole('button', { name: 'Haciendo el sonido…' })).toBeDisabled();
+
+    await act(async () => acabar(hecho));
+
+    expect(descargarElSonido).toHaveBeenCalledWith(hecho);
+    expect(screen.getByRole('button', { name: 'Sonido' })).toBeEnabled();
+  });
+
+  it('si el navegador no sabe hacerlo, lo dice y no baja nada', async () => {
+    useArrangementStore.setState({ arrangement: cancion(false) });
+    pintar();
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sonido' })));
+
+    expect(onAviso).toHaveBeenCalledWith(
+      'No se ha podido hacer el sonido de la canción en este navegador.',
+    );
+    expect(descargarElSonido).not.toHaveBeenCalled();
   });
 
   it('con punteo, «Tab en texto» la baja y el capo dice que no hay', () => {

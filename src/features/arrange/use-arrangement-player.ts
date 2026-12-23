@@ -20,7 +20,7 @@ import {
   type KeyMode,
   type PitchClass,
 } from '@core/music';
-import type { NivelesDeLaMezcla, ProgressionPlayer } from '@audio/progression-player';
+import type { NivelesDeLaMezcla, ProgressionPlayer, SonidoHecho } from '@audio/progression-player';
 
 import { crearCabezal, crearReloj, type Cabezal, type Reloj } from './cabezal';
 
@@ -77,6 +77,13 @@ export interface ArrangementPlayback {
    * no llegó a arrancar. Se pregunta al acabar, no al pintar.
    */
   arranque(): ArranqueDeLaCancion | null;
+  /**
+   * La canción entera hecha sonido, como sonaría ahora: con la banda si está
+   * encendida, cada pista a su volumen y las capas que suenan (adr/0300). No
+   * suena ni corta lo que suene. Nulo sin tonalidad, sin nada escrito o si el
+   * navegador no sabe hacerlo.
+   */
+  enUnFichero(): Promise<SonidoHecho | null>;
   stop(): void;
 }
 
@@ -273,5 +280,34 @@ export function useArrangementPlayer(
       : { ...arrancado, entradaMs: ultimo.entradaMs };
   }, []);
 
-  return { playing, playingPartId, cabezal, reloj, toggle, grabarEncima, arranque, stop };
+  const enUnFichero = useCallback(async (): Promise<SonidoHecho | null> => {
+    if (tonic === null) {
+      return null;
+    }
+    const { events } = loQueSuena(
+      arrangement,
+      tonic,
+      mode,
+      banda.encendida ? { estilo, beatsPerBar, pistas: TODAS_LAS_PISTAS } : null,
+      null,
+      withMelody,
+    );
+    const hecho = await pedir().enUnFichero?.(scheduleEvents(events, bpm), {
+      niveles: mezclaDe(banda, banda.encendida),
+      capas: capasQueSuenan(capas, clampBpm(bpm), 0),
+    });
+    return hecho ?? null;
+  }, [arrangement, banda, beatsPerBar, bpm, capas, estilo, mode, pedir, tonic, withMelody]);
+
+  return {
+    playing,
+    playingPartId,
+    cabezal,
+    reloj,
+    toggle,
+    grabarEncima,
+    arranque,
+    enUnFichero,
+    stop,
+  };
 }

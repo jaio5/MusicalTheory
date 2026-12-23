@@ -4,7 +4,9 @@ import { midiToFrequency, type ScheduledStep } from '@core/music';
 
 import {
   ponerAudioFalso,
+  ponerAudioFueraDeTiempo,
   quitarAudioFalso,
+  quitarAudioFueraDeTiempo,
   type ContextoDeAudioFalso,
   type GananciaConValor,
   FuenteFalsa,
@@ -547,6 +549,62 @@ describe('el clic del compas de entrada', () => {
  * `stop` sin `start`, una capa que hacía justo eso pasaba todas las pruebas y
  * dejaba la canción colgada.
  */
+describe('la canción hecha fichero (adr/0300)', () => {
+  afterEach(quitarAudioFueraDeTiempo);
+
+  it('sin el contexto fuera de tiempo real, o sin nada que sonar, no hay fichero', async () => {
+    await expect(new WebAudioProgressionPlayer().enUnFichero(PROGRESION)).resolves.toBeNull();
+    ponerAudioFueraDeTiempo();
+    await expect(new WebAudioProgressionPlayer().enUnFichero([])).resolves.toBeNull();
+  });
+
+  it('programa lo mismo que al sonar, desde el segundo cero y sin tocar lo que suena', async () => {
+    const { creados } = ponerAudioFueraDeTiempo(new Float32Array([0.5, -0.25]));
+    const reproductor = new WebAudioProgressionPlayer();
+
+    const hecho = await reproductor.enUnFichero(PROGRESION);
+
+    const [fuera] = creados;
+    // Tres segundos de canción y la cola de las capas, a la frecuencia de un disco.
+    expect(fuera!.canales).toBe(1);
+    expect(fuera!.frecuencia).toBe(44_100);
+    expect(fuera!.length).toBe(Math.ceil((3 + FUNDIDO_DE_LA_CAPA_S) * 44_100));
+    expect(fuera!.osciladores).toHaveLength(9);
+    expect(fuera!.osciladores[0]!.empiezaEn).toBe(0);
+    expect(fuera!.osciladores[3]!.empiezaEn).toBe(1);
+    // El contexto de lo que suena ni se entera.
+    expect(contexto.osciladores).toHaveLength(0);
+    expect(hecho).toEqual({ muestras: new Float32Array([0.5, -0.25]), sampleRate: 44_100 });
+  });
+
+  it('lleva la mezcla y las capas que se le dicen, no las de lo que suena', async () => {
+    const { creados } = ponerAudioFueraDeTiempo();
+    const reproductor = new WebAudioProgressionPlayer();
+    reproductor.mezclar({ acordes: 1 });
+
+    await reproductor.enUnFichero(PROGRESION, {
+      niveles: { acordes: 0.25 },
+      capas: [
+        { id: 'a', samples: new Float32Array(100), sampleRate: 48_000, entraMs: 500, nivel: 1 },
+      ],
+    });
+
+    const [fuera] = creados;
+    // La salida de los acordes, a su volumen; y la capa, en su sitio.
+    expect(fuera!.salidas.some((salida) => salida.gain.value === 0.25)).toBe(true);
+    expect(fuera!.fuentes).toHaveLength(1);
+    expect(fuera!.fuentes[0]!.empiezaEn).toBe(0.5);
+  });
+
+  it('si la suma se pasa del tope, baja entera en vez de recortar', async () => {
+    ponerAudioFueraDeTiempo(new Float32Array([2, -1, 0.5]));
+
+    const hecho = await new WebAudioProgressionPlayer().enUnFichero(PROGRESION);
+
+    expect([...hecho!.muestras]).toEqual([1, -0.5, 0.25]);
+  });
+});
+
 describe('los dobles de audio', () => {
   it('parar lo que no ha empezado lanza, como en el navegador', () => {
     expect(() => new FuenteFalsa().stop(1)).toThrow(/stop sin start/);

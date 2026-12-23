@@ -244,6 +244,11 @@ suena al escuchar la canción, con su volumen y su interruptor
   su volumen y sin la canción de debajo
   ([adr/0298](./adr/0298-las-capas-se-llevan-mezcladas.md)). Si la suma se pasa,
   baja entera.
+- **La canción entera se descarga como sonido**, con «Sonido» en «Hoja»: un WAV
+  de lo que se oye al escuchar, con la banda, el punteo y las capas que suenan
+  ([adr/0300](./adr/0300-la-cancion-se-lleva-como-sonido.md)). Lo hace el
+  navegador fuera de tiempo real y se queda en el equipo. Es el sonido del
+  reproductor, no una grabación.
 
 ## Coste y límites
 
