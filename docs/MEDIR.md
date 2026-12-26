@@ -1308,3 +1308,22 @@ ciegas aquí, y pide otras grabaciones con la cuerda anotada. No hay una sola
 digitación buena, así que la cifra compara un ajuste con otro y no es una nota.
 Son solos de guitarristas con oficio: de una melodía de quien empieza no dice
 nada.
+
+**Los costes están en un llano** (26 de diciembre de 2026). Con los seis
+guitarristas juntos la tab acierta el 64,3 % de 16 861 notas, y se barrieron uno
+a uno, con los costes de solo, diez ajustes: lo que cuesta cada traste, una
+preferencia por el centro del mástil, el cambio de posición y su recorrido, la
+cuerda al aire, el salto de cuerda, pisar, lo de pasado el doce, abaratar el
+cambio de posición cuando hay un silencio antes y cobrar el cambio de cuerda en
+un intervalo de segunda. **El mejor sube 0,6 puntos**, y lo que gana con un
+guitarrista lo pierde con otro: es ruido, y no se ha tocado nada. Lo que pesa es
+la regla de la primera posición (adr/0247): el guitarrista 02, al que se le
+acierta el 33 %, toca en el 6 de media solos que caben abajo, y la tab se los
+escribe en el 3 con 380 cuerdas al aire donde él puso 96.
+
+**Queda un conjunto sin mirar**: los doce fragmentos musicales de Guitar-TECHS
+(`P3_music`, CC BY 4.0, 130 MB), un tercer guitarrista con una eléctrica y la
+cuerda de cada nota en el canal de su MIDI —1948 notas—. Están bajados en
+`~/tomas-de-guitarra/guitar-techs/P3_music/` y **no se les ha pasado la tab**:
+`medir-la-tab.ts` solo lee los `.jams` de GuitarSet. Son el ciego del próximo
+cambio de modelo, no de otro barrido de constantes.
