@@ -431,6 +431,11 @@ una nota del acorde que no es la fundamental. Solo con conjuntos de ajuste:
   del acorde.
 - **No se ha escrito**: una toma que pusiera inversiones se equivocaría en más de la mitad. El cálculo se hizo con un guion temporal que no se guarda; lo
   que haría falta es otro detector del bajo, no otro umbral.
+- **Tampoco lo arregla votar de otra manera**, probado el mismo día con los
+  acompañamientos de 00 a 03: el bajo de las tres primeras ventanas del acorde
+  acierta el 49 %; el pico más grave que se sostiene en el 30 o el 50 % de las
+  ventanas, el 34 y el 41 %; y el más grave de todo el acorde, el 17 %. Ninguna
+  pasa del 30 % de propuestas buenas. Lo que falla es el bajo de cada ventana.
 
 ### El modelo de acordes: entrenarlo y medirlo
 
