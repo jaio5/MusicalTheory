@@ -219,14 +219,12 @@ async function hacerUnaLeccion(pagina) {
  */
 function microfonoDeUnWav(enBase64) {
   const bytes = Uint8Array.from(atob(enBase64), (letra) => letra.charCodeAt(0));
-  const dispositivos = navigator.mediaDevices ?? {};
-  if (navigator.mediaDevices === undefined) {
-    Object.defineProperty(navigator, 'mediaDevices', { value: dispositivos });
-  }
   // El contexto se crea ya y se despierta lo primero al pedir el micrófono,
   // todavía dentro del gesto de quien pulsa: tras un `await` WebKit ya no deja.
   const contexto = new AudioContext();
-  dispositivos.getUserMedia = async () => {
+  // En el prototipo y no en el objeto: WebKit puede rehacer el envoltorio de
+  // `navigator.mediaDevices`, y lo que se le colgó al anterior se pierde.
+  MediaDevices.prototype.getUserMedia = async () => {
     try {
       const despierto = contexto.resume();
       const sonido = await contexto.decodeAudioData(bytes.buffer.slice(0));
@@ -244,7 +242,6 @@ function microfonoDeUnWav(enBase64) {
       throw error;
     }
   };
-  console.error(`[micro] puesto: ${navigator.mediaDevices.getUserMedia === dispositivos.getUserMedia}`);
 }
 
 /**
