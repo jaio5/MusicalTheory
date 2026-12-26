@@ -24,13 +24,19 @@
  *     HUMO_URL=http://127.0.0.1:3000 node scripts/recorridos.mjs
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const BASE = process.env['HUMO_URL'] ?? 'http://127.0.0.1:3000';
+
+/**
+ * Con qué motor se hacen. Chromium por defecto; `HUMO_NAVEGADOR=webkit` los
+ * repite con el motor de Safari (adr/0308).
+ */
+const EN_WEBKIT = process.env['HUMO_NAVEGADOR'] === 'webkit';
 const MUESTRAS_POR_SEGUNDO = 44100;
 
 /** Lo que tarda como mucho en llegar algo que depende de leer sonido. */
@@ -204,27 +210,61 @@ async function hacerUnaLeccion(pagina) {
 }
 
 /**
- * Un navegador por recorrido: el WAV del micrófono se dice al arrancarlo, y cada
- * uno empieza sin nada guardado del anterior.
+ * El micrófono de WebKit: no tiene dispositivo falso ni deja dar el permiso
+ * desde fuera, así que se cambia `getUserMedia` por uno que devuelve el WAV
+ * sonando en bucle por un `AudioContext`. De ahí en adelante todo es lo que
+ * corre de verdad en ese motor: el worklet, el análisis y la grabadora.
+ *
+ * Viaja a la página con `toString()`: no nombra nada de fuera.
+ */
+function microfonoDeUnWav(enBase64) {
+  const bytes = Uint8Array.from(atob(enBase64), (letra) => letra.charCodeAt(0));
+  const dispositivos = navigator.mediaDevices ?? {};
+  if (navigator.mediaDevices === undefined) {
+    Object.defineProperty(navigator, 'mediaDevices', { value: dispositivos });
+  }
+  dispositivos.getUserMedia = async () => {
+    const contexto = new AudioContext();
+    const sonido = await contexto.decodeAudioData(bytes.buffer.slice(0));
+    const fuente = contexto.createBufferSource();
+    fuente.buffer = sonido;
+    fuente.loop = true;
+    const salida = contexto.createMediaStreamDestination();
+    fuente.connect(salida);
+    fuente.start();
+    await contexto.resume();
+    return salida.stream;
+  };
+}
+
+/**
+ * Un navegador por recorrido: en Chromium el WAV del micrófono se dice al
+ * arrancarlo, y cada uno empieza sin nada guardado del anterior.
  */
 async function correr(nombre, microfono, recorrido) {
-  const navegador = await chromium.launch({
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-      '--autoplay-policy=no-user-gesture-required',
-      ...(microfono === null ? [] : [`--use-file-for-fake-audio-capture=${microfono}`]),
-    ],
-  });
+  const navegador = EN_WEBKIT
+    ? await webkit.launch()
+    : await chromium.launch({
+        args: [
+          '--use-fake-device-for-media-stream',
+          '--use-fake-ui-for-media-stream',
+          '--autoplay-policy=no-user-gesture-required',
+          ...(microfono === null ? [] : [`--use-file-for-fake-audio-capture=${microfono}`]),
+        ],
+      });
   const errores = [];
   try {
     const contexto = await navegador.newContext({
       viewport: { width: 1280, height: 800 },
-      permissions: ['microphone'],
+      // WebKit no conoce ese permiso y falla al pedírselo.
+      ...(EN_WEBKIT ? {} : { permissions: ['microphone'] }),
     });
     // El recorrido de la primera visita sale encima en un contexto nuevo y tapa
     // lo que hay que pulsar (adr/0108).
     await contexto.addInitScript(() => localStorage.setItem('caos-ordenado:recorrido', 'visto'));
+    if (EN_WEBKIT && microfono !== null) {
+      await contexto.addInitScript(microfonoDeUnWav, readFileSync(microfono).toString('base64'));
+    }
     const pagina = await contexto.newPage();
     pagina.on('console', (mensaje) => {
       if (mensaje.type() === 'error') {
@@ -277,4 +317,6 @@ if (fallos.length > 0) {
   }
   process.exit(1);
 }
-console.log(`Los recorridos: ${RECORRIDOS.length} hechos de principio a fin, sin fallos.`);
+console.log(
+  `Los recorridos en ${EN_WEBKIT ? 'WebKit' : 'Chromium'}: ${RECORRIDOS.length} hechos de principio a fin, sin fallos.`,
+);

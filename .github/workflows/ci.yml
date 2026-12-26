@@ -196,22 +196,23 @@ jobs:
       - name: Compilación de producción
         run: pnpm build
 
-      # Solo el Chromium sin ventana: es lo que usa el humo, y pesa la mitad. El
-      # binario se guarda con la versión de Playwright; las bibliotecas del sistema
-      # no caben en la caché y se instalan cada vez, que es lo rápido.
+      # El Chromium sin ventana, que pesa la mitad, y WebKit, el motor de Safari
+      # (adr/0308). Los binarios se guardan con la versión de Playwright; las
+      # bibliotecas del sistema no caben en la caché y se instalan cada vez, que es
+      # lo rápido.
       - id: navegador
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.preparar.outputs.playwright }}-chromium-headless-shell
+          key: playwright-${{ steps.preparar.outputs.playwright }}-chromium-headless-shell-webkit
 
       - name: Navegador
         if: steps.navegador.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium webkit
 
       - name: Bibliotecas del navegador
         if: steps.navegador.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
+        run: pnpm exec playwright install-deps chromium webkit
 
       # Sin base de datos, como cualquier copia recién clonada: así se prueba
       # también que la aplicación funciona sin ella. Y con el servidor que se
@@ -223,7 +224,8 @@ jobs:
       # Detrás del humo, que abre cada ruta y no pulsa nada, van los recorridos:
       # tocar y que salga escrito, afinar una cuerda, sacar la hoja de un sonido y
       # hacer una lección, con un WAV por micrófono (`scripts/recorridos.mjs`).
-      - name: Cada ruta, en tres anchos, y los cuatro recorridos
+      # Y las dos cosas otra vez en WebKit.
+      - name: Cada ruta, en tres anchos, y los cuatro recorridos, en Chromium y en WebKit
         run: |
           export AUTH_SECRET="$(openssl rand -base64 33)"
           cp -r .next/static .next/standalone/.next/static
@@ -235,3 +237,5 @@ jobs:
           done
           HUMO_URL=http://127.0.0.1:3000 node scripts/humo.mjs
           HUMO_URL=http://127.0.0.1:3000 node scripts/recorridos.mjs
+          HUMO_NAVEGADOR=webkit HUMO_URL=http://127.0.0.1:3000 node scripts/humo.mjs
+          HUMO_NAVEGADOR=webkit HUMO_URL=http://127.0.0.1:3000 node scripts/recorridos.mjs
