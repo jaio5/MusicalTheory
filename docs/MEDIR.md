@@ -1266,6 +1266,17 @@ un porqué que prometía el `C6/9`. Desde que el dominio lee también el sufijo,
 una variante en 3 de 9; en las demás, ninguna o la misma estrofa, que el dominio
 tira. Unas 55 llamadas y 0,011 $. Un solo modelo; no lo ha leído un músico.
 
+**El prompt no lo arregla** (26 de diciembre de 2026): cinco redacciones de la
+regla de las variantes, sin pasar del tope, con esa misma pregunta: 3 de 9, 5
+de 9, 4 de 9, 0 de 9 y 2 de 12 —48 llamadas, unos 0,01 $—. El modelo lee «otra
+manera de tocar» como tocar **los mismos acordes** de otra forma: cuando se le
+obliga a escribir una variante devuelve la estrofa tal cual y en el porqué
+propone un arpegio, otro rasgueo u otros voicings, que una variante no puede
+escribir y el dominio tira por repetida. La diferencia entre redacciones cabe en
+el ruido de nueve pasadas, así que **el prompt se queda como estaba** y los
+otros exámenes no se han vuelto a pasar. Lo que llega a la pantalla en esos
+casos es el consejo, sin variante.
+
 `pnpm examen:cancion [--api] [--detalle] [--solo <id|tipo>] [--json <fichero>] [--hilo <veces>] [--forma <veces>] [--papel <veces>]`
 pasa veinticinco preguntas sobre seis canciones escritas en el propio guion, por el
 mismo camino que la ruta —`leerPeticion`, el prompt, el esquema, el reintento y
