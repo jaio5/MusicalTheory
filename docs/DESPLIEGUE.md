@@ -379,6 +379,12 @@ El `Dockerfile` de la raíz construye la salida `standalone` de Next, que trae
 solo lo que hace falta para correr: ni `node_modules` entero ni el código
 fuente.
 
+Esa salida no trae `public/` ni los estáticos: el `Dockerfile` copia las dos
+cosas a su lado. En `public/` van la letra con la que se pinta la tablatura de
+`/tocar` y los pesos del modelo de acordes, y sin ella ninguna de las dos
+funciona; lo comprueban los recorridos de la CI
+([adr/0307](./adr/0307-los-recorridos-se-hacen-en-la-ci.md)).
+
 ```bash
 docker build -t caos-ordenado .
 docker run -p 127.0.0.1:3000:3000 --env-file /etc/caos/produccion.env caos-ordenado
