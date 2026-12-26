@@ -72,6 +72,14 @@ jobs:
       - name: Pruebas de reloj
         run: pnpm vitest run --project reloj
 
+      # Siete grabaciones de guitarra de verdad pasan por el motor de acordes, y lo
+      # que acierta no puede bajar de lo apuntado (adr/0309). Están en FLAC y las
+      # descomprime `ffmpeg`, que la imagen puede no traer.
+      - name: Candado de precisión de los acordes
+        run: |
+          command -v ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg)
+          pnpm candado
+
   cobertura:
     runs-on: ubuntu-24.04
     strategy:

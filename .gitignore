@@ -47,6 +47,10 @@ tomas/
 *.opus
 *.caf
 *.3gp
+# La excepción: las siete tomas de GuitarSet del candado de precisión. No son de
+# nadie que use la aplicación: son un banco público con licencia CC BY 4.0
+# (`scripts/candado-de-precision/grabaciones/LICENCIA.md`, adr/0309).
+!scripts/candado-de-precision/grabaciones/*.flac
 
 # Un script que escriba en `${sinDefinir}/` crea esta carpeta; ya se coló una vez
 # en un commit con capturas.
