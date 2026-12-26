@@ -10,7 +10,8 @@
  * falla también si la consola escribe un error por el camino.
  *
  * El micrófono es un WAV: Chromium lo acepta como dispositivo falso, y es la
- * única manera de probar lo que escucha. Los WAV se escriben aquí, con senos y
+ * única manera de probar lo que escucha. Con `HUMO_NAVEGADOR=webkit` se hacen en
+ * el motor de Safari, con el WAV puesto en lugar de `getUserMedia` (adr/0308). Los WAV se escriben aquí, con senos y
  * dos armónicos, para no guardar sonido en el repositorio. **El fichero se
  * repite en bucle**, así que la toma graba algo más que la vuelta entera y se
  * pide que estén los cuatro acordes, no su orden: no se sabe por cuál empieza.
@@ -124,18 +125,12 @@ async function tocarYQueSalgaEscrito(pagina) {
     .getByRole('list', { name: 'Lo que ya llevas' })
     .getByRole('listitem')
     .allTextContents();
-  // DIAGNOSTICO TEMPORAL
-  console.error(
-    '[toma] ' +
-      (await pagina.evaluate(async () => {
-        const tipos = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/ogg;codecs=opus'];
-        const graba = typeof MediaRecorder === 'undefined' ? 'no hay MediaRecorder' : tipos.filter((t) => MediaRecorder.isTypeSupported(t)).join(',');
-        const pesos = await fetch('/modelo-de-acordes.bin').then((r) => `${r.status} ${r.headers.get('content-length')}`).catch((e) => String(e));
-        const cola = document.querySelector('main').innerText.replace(/\s+/g, ' ').slice(-700);
-        return `graba: ${graba} | pesos: ${pesos} | ${cola}`;
-      })),
-  );
-  const faltan = Object.keys(ACORDES).filter((acorde) => !escritos.includes(acorde));
+  // El WebKit de Playwright para Linux no trae `MediaRecorder`: no graba la toma,
+  // así que no se relee (adr/0234) y queda lo oído en vivo, que marca con «?» lo
+  // que no tiene claro. Ahí se pide el acorde aunque lleve la duda; en Chromium,
+  // que relee con el modelo, tiene que salir limpio.
+  const leidos = EN_WEBKIT ? escritos.map((acorde) => acorde.replace(/\?$/, '')) : escritos;
+  const faltan = Object.keys(ACORDES).filter((acorde) => !leidos.includes(acorde));
   exigir(
     faltan.length === 0,
     `sonaron ${Object.keys(ACORDES).join(' ')} y quedó escrito ${escritos.join(' ') || 'nada'}`,
@@ -236,22 +231,16 @@ function microfonoDeUnWav(enBase64) {
   // En el prototipo y no en el objeto: WebKit puede rehacer el envoltorio de
   // `navigator.mediaDevices`, y lo que se le colgó al anterior se pierde.
   MediaDevices.prototype.getUserMedia = async () => {
-    try {
-      const despierto = contexto.resume();
-      const sonido = await contexto.decodeAudioData(bytes.buffer.slice(0));
-      const fuente = contexto.createBufferSource();
-      fuente.buffer = sonido;
-      fuente.loop = true;
-      const salida = contexto.createMediaStreamDestination();
-      fuente.connect(salida);
-      fuente.start();
-      await despierto;
-      console.error(`[micro] contexto ${contexto.state}`);
-      return salida.stream;
-    } catch (error) {
-      console.error(`[micro] ${error?.name}: ${error?.message} (contexto ${contexto.state})`);
-      throw error;
-    }
+    const despierto = contexto.resume();
+    const sonido = await contexto.decodeAudioData(bytes.buffer.slice(0));
+    const fuente = contexto.createBufferSource();
+    fuente.buffer = sonido;
+    fuente.loop = true;
+    const salida = contexto.createMediaStreamDestination();
+    fuente.connect(salida);
+    fuente.start();
+    await despierto;
+    return salida.stream;
   };
 }
 
