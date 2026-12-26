@@ -510,6 +510,38 @@ acústica**: quita el «?» de tres cuartas partes de lo escrito y afirma en fal
 teléfono, una eléctrica con distorsión. Y ya no queda conjunto ciego anotado para
 el siguiente ajuste: se mide con tomas propias.
 
+### El candado: siete tomas que van con el código
+
+Todo lo de arriba se mide a mano y con bancos que viven fuera del repositorio. Para
+que un cambio que empeore los acordes no pase sin que nadie lo mida, siete tomas
+de GuitarSet van dentro, en `scripts/candado-de-precision/grabaciones/`, y la CI
+las pasa en cada empujón
+([adr/0309](./adr/0309-la-precision-de-los-acordes-tiene-candado.md)):
+
+```bash
+pnpm candado            # mide y compara con lo apuntado
+pnpm candado --apuntar  # escribe el suelo nuevo, cuando el cambio lo vale
+```
+
+Son seis acompañamientos y un punteo de los guitarristas 04 y 05, por el micro de
+aire: 2,8 minutos. Pide `ffmpeg`, que las descomprime de FLAC a un WAV con sus
+mismas muestras. Lo apuntado el 26 de diciembre de 2026, en
+`scripts/candado-de-precision/suelo.json`:
+
+| Cifra                            | Apuntado | Falla si             |
+| -------------------------------- | -------- | -------------------- |
+| Acorde exacto, por tiempo        | 48,8 %   | baja más de 2 puntos |
+| Tríada, por tiempo               | 54,4 %   | baja más de 2 puntos |
+| Seguro y falso, por minuto       | 1,62     | sube más de 0,4      |
+| Escrito en el punteo, por minuto | 0        | sube más de 0,4      |
+
+Sin los pesos del modelo dan 42,9 y 47,1 %, y el candado falla: así se calibró.
+
+**No es la precisión de la aplicación.** Estas siete salen más difíciles que la
+media —el banco ciego entero da 63 y 70 %—, y son de dos guitarristas que ya se
+gastaron como conjunto ciego. Sirve para saber que algo se ha movido; cuánto, lo
+dice el banco entero.
+
 ### Con canciones grabadas: la mezcla entera, anotada por otros
 
 Lo de arriba mide **una guitarra sola**, que es lo que la aplicación escucha. Lo que
