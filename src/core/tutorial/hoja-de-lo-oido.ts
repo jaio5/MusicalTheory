@@ -28,10 +28,15 @@ export const TEMPO_POR_DEFECTO = 120;
 export const PULSOS_POR_COMPAS = 4;
 
 /**
- * Los compases en que se escribe la hoja. El de tres no se lee del sonido: lo
- * dice quien la mira, como dice que el tempo es la mitad o el doble (adr/0302).
+ * Los compases en que se escribe la hoja, en pulsos. El de tres no se lee del
+ * sonido: lo dice quien la mira, como dice que el tempo es la mitad o el doble
+ * (adr/0302). **Dos es el seis por ocho** (adr/0306): el pulso es la negra con
+ * puntillo, que es lo que se marca con el pie y lo que sigue quien saca el tempo.
  */
-export type CompasDeLaHoja = 3 | 4;
+export type CompasDeLaHoja = 2 | 3 | 4;
+
+/** Los pulsos del seis por ocho: dos negras con puntillo. */
+export const PULSOS_DEL_SEIS_POR_OCHO = 2;
 
 /**
  * Hasta qué compás se miran los cambios para buscar la barra. Más allá, un tempo
@@ -128,6 +133,11 @@ export function anacrusaDe(
  * principio del fichero, y `acabaEnMs` es lo que dura. Con `barra` en
  * `'primer-acorde'` no se busca la barra: es la salida de quien ve que la leída
  * no es. Y con `porCompas` en tres se escribe a tres por cuatro (adr/0302).
+ *
+ * Con dos, a seis por ocho, **el tempo va de dos en dos** (adr/0306): el fichero
+ * guarda negras por minuto y en números enteros, y una negra con puntillo es
+ * negra y media, así que solo un tempo par se escribe sin que la hoja se vaya
+ * corriendo respecto al sonido.
  */
 export function hojaDeLoOido(
   acordes: readonly CapturedChord[],
@@ -139,9 +149,10 @@ export function hojaDeLoOido(
   if (acordes.length === 0) {
     return null;
   }
-  const tempo = Math.round(
-    Math.min(TEMPO_MAXIMO, Math.max(TEMPO_MINIMO, bpm ?? TEMPO_POR_DEFECTO)),
-  );
+  const paso = porCompas === PULSOS_DEL_SEIS_POR_OCHO ? 2 : 1;
+  const tempo =
+    Math.round(Math.min(TEMPO_MAXIMO, Math.max(TEMPO_MINIMO, bpm ?? TEMPO_POR_DEFECTO)) / paso) *
+    paso;
   const pulsoMs = 60_000 / tempo;
   const empiezaEnMs = Math.round(acordes[0]!.at);
   const hasta = Math.max(acabaEnMs, acordes.at(-1)!.at + pulsoMs) - empiezaEnMs;

@@ -536,4 +536,22 @@ describe('escribir una hoja de acordes', () => {
     expect(lineas[2]).toBe('\\ts (3 4)');
     expect(lineas[3]).toBe('r.4 r.4 r.4 | r.4');
   });
+
+  it('a seis por ocho pone su cifra, el tempo en negras y cada pulso con puntillo (adr/0306)', async () => {
+    await hojaDeAcordes({
+      titulo: 'Una balada',
+      bpm: 80,
+      pulsosPorCompas: 2,
+      compuesto: true,
+      anacrusa: 1,
+      pulsos: [{ trastes: null }, { trastes: DO, cifrado: 'C' }, { trastes: DO }],
+    });
+
+    const lineas = String(estado.tex).split('\n');
+    expect(lineas[0]).toBe('\\tempo 120');
+    expect(lineas[2]).toBe('\\ts (6 8)');
+    expect(lineas[3]).toBe(
+      '\\ac r.4 {d} | (3.5 2.4 0.3 1.2 0.1).4 {d ch "C"} (3.5 2.4 0.3 1.2 0.1).4 {d}',
+    );
+  });
 });

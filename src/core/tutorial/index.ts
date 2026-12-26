@@ -33,6 +33,7 @@ export {
 } from './tutorial';
 export {
   hojaDeLoOido,
+  PULSOS_DEL_SEIS_POR_OCHO,
   PULSOS_POR_COMPAS,
   TEMPO_MAXIMO,
   TEMPO_MINIMO,

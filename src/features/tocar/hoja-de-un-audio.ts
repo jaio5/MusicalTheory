@@ -20,7 +20,13 @@ import {
   type CapturedChord,
   type FotogramaDeTono,
 } from '@core/music';
-import { hojaDeLoOido, MAX_TITULO, type BarraDeLaHoja, type CompasDeLaHoja } from '@core/tutorial';
+import {
+  hojaDeLoOido,
+  MAX_TITULO,
+  PULSOS_DEL_SEIS_POR_OCHO,
+  type BarraDeLaHoja,
+  type CompasDeLaHoja,
+} from '@core/tutorial';
 import { hojaDeAcordes } from '@media/hoja-importada';
 
 /** Lo que suena en el fichero. Lo dice quien lo sube: cada caso pide su ajuste (`PARA_UNA_MEZCLA`). */
@@ -40,7 +46,7 @@ export interface HojaEscrita {
   /** Cuántos acordes lleva y a qué tempo se ha escrito, para decirlo. */
   readonly acordes: number;
   readonly bpm: number;
-  /** A cuántos pulsos por compás: cuatro, o tres si lo pide quien la mira (adr/0302). */
+  /** A cuántos pulsos por compás: cuatro, o tres si lo pide quien la mira (adr/0302), o dos, que es el seis por ocho (adr/0306). */
   readonly pulsosPorCompas: CompasDeLaHoja;
   /** Cuántos pulsos lleva el compás corto con el que abre; cero si la barra está en el primer acorde (adr/0289). */
   readonly anacrusa: number;
@@ -58,7 +64,8 @@ export type HojaSacada = HojaEscrita | { readonly ok: false; readonly porQue: st
  * el doble del de la canción (adr/0230), y cambiarlo solo pide volver a escribir.
  * La hoja corre igual con el sonido a cualquier tempo; lo que cambia es cuántos
  * golpes lleva cada acorde y dónde caen las barras. Lo mismo con el compás: a
- * tres por cuatro se escribe cuando lo pide quien la mira (adr/0302).
+ * tres por cuatro o a seis por ocho se escribe cuando lo pide quien la mira
+ * (adr/0302, adr/0306).
  */
 export async function escribirLaHoja(
   oido: LoOido,
@@ -74,7 +81,11 @@ export async function escribirLaHoja(
   }
   return {
     ok: true,
-    fichero: await escribir({ titulo, ...hoja }),
+    fichero: await escribir({
+      titulo,
+      ...hoja,
+      compuesto: hoja.pulsosPorCompas === PULSOS_DEL_SEIS_POR_OCHO,
+    }),
     titulo,
     acordes: hoja.acordes,
     bpm: hoja.bpm,

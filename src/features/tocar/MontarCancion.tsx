@@ -33,6 +33,20 @@ import type { HojaEscrita, QueSuena } from './hoja-de-un-audio';
 /** Diez megas: ningún Guitar Pro pesa eso, y un vídeo arrastrado por error sí. */
 const MAX_FICHERO_ELEGIDO = 10 * 1024 * 1024;
 
+/** Los compases en que se escribe una hoja sacada de un sonido, en pulsos: dos es el seis por ocho (adr/0306). */
+const COMPASES_DE_LA_HOJA: readonly CompasDeLaHoja[] = [4, 3, 2];
+const ESCRIBIRLA_A: Record<CompasDeLaHoja, string> = {
+  4: 'Escribirla a cuatro',
+  3: 'Escribirla a tres',
+  2: 'Escribirla a seis por ocho',
+};
+/** Cómo lo dice la frase: el de cuatro no se nombra, que es el de casi todas. */
+const A_QUE_COMPAS: Record<CompasDeLaHoja, string> = {
+  4: '',
+  3: ', a tres por cuatro',
+  2: ', a seis por ocho, con el pulso en la negra con puntillo',
+};
+
 export interface CancionMontada {
   readonly titulo: string;
   /** El identificador de YouTube. Vacío si suena un fichero propio. */
@@ -125,8 +139,8 @@ export function MontarCancion({
   /**
    * La misma hoja a otro tempo (adr/0245) —el que sale del audio es a veces la
    * mitad o el doble del de la canción— o con la barra en el primer acorde
-   * (adr/0289), que una vez pedida se queda así, o a tres por cuatro (adr/0302),
-   * que también se queda. No se vuelve a oír, solo a escribir.
+   * (adr/0289), que una vez pedida se queda así, o a tres por cuatro (adr/0302) o
+   * a seis por ocho (adr/0306), que también se quedan. No se vuelve a oír, solo a escribir.
    */
   async function aOtroTempo(
     bpm: number,
@@ -253,8 +267,7 @@ export function MontarCancion({
                 ? 'He escrito 1 acorde'
                 : `He escrito ${deUnAudio.hoja.acordes} acordes`}{' '}
               a {deUnAudio.hoja.bpm} pulsos por minuto
-              {deUnAudio.hoja.pulsosPorCompas === 3 ? ', a tres por cuatro' : ''}. Los que oí con
-              duda llevan «?».{' '}
+              {A_QUE_COMPAS[deUnAudio.hoja.pulsosPorCompas]}. Los que oí con duda llevan «?».{' '}
               {deUnAudio.hoja.anacrusa === 0
                 ? 'El primer compás empieza donde entra el primer acorde: si la canción no entra ahí, muévelo después en «Que coincidan».'
                 : `Por dónde cambian los acordes, entra a mitad de compás: la hoja abre con un compás corto de ${
@@ -296,8 +309,8 @@ export function MontarCancion({
               >
                 El doble
               </Button>
-              {/* A tres, el tempo leído sale también en tresillo: solo ahí se ofrecen (adr/0303). */}
-              {deUnAudio.hoja.pulsosPorCompas === 3 && (
+              {/* A tres y a seis por ocho, el tempo leído sale también en tresillo: solo ahí se ofrecen (adr/0303, adr/0306). */}
+              {deUnAudio.hoja.pulsosPorCompas !== 4 && (
                 <>
                   <Button
                     type="button"
@@ -320,27 +333,22 @@ export function MontarCancion({
                 </>
               )}
             </div>
-            {/* El compás no se lee del sonido: a tres lo pone quien lo sabe (adr/0302). */}
+            {/* El compás no se lee del sonido: lo pone quien lo sabe (adr/0302, adr/0306). */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-text-muted">
-                {deUnAudio.hoja.pulsosPorCompas === 3
-                  ? '¿No va a tres?'
-                  : '¿Va a tres, como un vals?'}
-              </span>
-              <Button
-                type="button"
-                variant="quiet"
-                tamano="compacto"
-                onClick={() =>
-                  void aOtroTempo(
-                    deUnAudio.hoja.bpm,
-                    barraEnElPrimero,
-                    deUnAudio.hoja.pulsosPorCompas === 3 ? 4 : 3,
-                  )
-                }
-              >
-                {deUnAudio.hoja.pulsosPorCompas === 3 ? 'Escribirla a cuatro' : 'Escribirla a tres'}
-              </Button>
+              <span className="text-text-muted">¿Va a otro compás?</span>
+              {COMPASES_DE_LA_HOJA.filter(
+                (compas) => compas !== deUnAudio.hoja.pulsosPorCompas,
+              ).map((compas) => (
+                <Button
+                  key={compas}
+                  type="button"
+                  variant="quiet"
+                  tamano="compacto"
+                  onClick={() => void aOtroTempo(deUnAudio.hoja.bpm, barraEnElPrimero, compas)}
+                >
+                  {ESCRIBIRLA_A[compas]}
+                </Button>
+              ))}
             </div>
           </>
         )}
