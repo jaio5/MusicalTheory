@@ -59,11 +59,13 @@ RUN addgroup -g 1001 nodejs && adduser -u 1001 -G nodejs -S nextjs
 # `--chown`. Lo único escribible es la caché de Next, que la pide al arrancar.
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+# La salida standalone no trae `public/` y el servidor la sirve si la tiene al
+# lado. Ahí viven la letra con la que alphaTab pinta la tablatura de `/tocar`
+# (adr/0207) y los pesos del modelo de acordes (adr/0233): sin la primera la
+# hoja no se pinta, y sin los segundos leen las plantillas, que aciertan menos.
+# Lo vigilan los recorridos de la CI (`scripts/recorridos.mjs`).
+COPY --from=build /app/public ./public
 RUN chmod -R a-w,a+rX /app && mkdir -p /app/.next/cache && chown nextjs:nodejs /app/.next/cache
-# No hay `public/`: lo único que vivía ahí era el vídeo de la portada, y la escena
-# que lo sustituye llega por `.next/static` con huella en el nombre (adr/0069).
-# Si vuelve a haber una carpeta pública, se copia aquí a `./public`; sin ella, el
-# `COPY` falla y la imagen no se construye.
 USER nextjs
 EXPOSE 3000
 # Si contesta. Se pregunta por el icono y no por la portada a propósito: la

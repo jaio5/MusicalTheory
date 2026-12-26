@@ -16,6 +16,7 @@
  * datos: la aplicación funciona sin ella y así se prueba también eso.
  *
  *     pnpm build && cp -r .next/static .next/standalone/.next/static
+ *     cp -r public .next/standalone/public
  *     HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js &
  *     HUMO_URL=http://127.0.0.1:3000 node scripts/humo.mjs
  */

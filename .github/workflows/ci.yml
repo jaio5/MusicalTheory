@@ -216,15 +216,22 @@ jobs:
       # Sin base de datos, como cualquier copia recién clonada: así se prueba
       # también que la aplicación funciona sin ella. Y con el servidor que se
       # publica, el de `output: 'standalone'`: `next start` avisa de que con esa
-      # salida no sirve, y probaría otra cosa. Los estáticos se copian a su lado
-      # como en el `Dockerfile`, que es lo que no trae la carpeta standalone.
-      - name: Cada ruta, en tres anchos
+      # salida no sirve, y probaría otra cosa. Los estáticos y `public/` se copian
+      # a su lado como en el `Dockerfile`, que es lo que no trae la carpeta
+      # standalone.
+      #
+      # Detrás del humo, que abre cada ruta y no pulsa nada, van los recorridos:
+      # tocar y que salga escrito, afinar una cuerda, sacar la hoja de un sonido y
+      # hacer una lección, con un WAV por micrófono (`scripts/recorridos.mjs`).
+      - name: Cada ruta, en tres anchos, y los cuatro recorridos
         run: |
           export AUTH_SECRET="$(openssl rand -base64 33)"
           cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
           HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js &
           for _ in $(seq 1 30); do
             curl -sf -o /dev/null http://127.0.0.1:3000/ && break
             sleep 1
           done
           HUMO_URL=http://127.0.0.1:3000 node scripts/humo.mjs
+          HUMO_URL=http://127.0.0.1:3000 node scripts/recorridos.mjs

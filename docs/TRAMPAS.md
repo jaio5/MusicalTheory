@@ -400,6 +400,10 @@ Cada una cuesta media hora de mirar el sitio equivocado. Las decisiones están e
   cada arranque; migrar con la URL de la aplicación no es su trabajo.
 - **`pnpm build` copia `.env` a `.next/standalone/`**: arrancar esa salida lee el
   `.env` de ahí y no el de la raíz; si cambias el de la raíz, construye otra vez.
+- **La salida `standalone` no trae `public/`**: sin copiarla al lado, la tablatura
+  de `/tocar` no se pinta —le falta su letra— y los acordes los leen las
+  plantillas. La copian el `Dockerfile` y la CI, y lo vigilan los recorridos
+  ([adr/0307](./adr/0307-los-recorridos-se-hacen-en-la-ci.md)).
 - **`sslmode=require` se endurece a `verify-full`** (`tlsPara`, `server/db/client.ts`)
   porque el de postgres.js cifra sin comprobar el certificado. **Una IP privada sin
   TLS necesita `sslmode=disable`** dicho a propósito; solo lo local va sin TLS solo.
