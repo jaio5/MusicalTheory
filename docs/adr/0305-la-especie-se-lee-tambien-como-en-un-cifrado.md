@@ -46,7 +46,10 @@ de cifrado** (`especieEscrita`, en `core/music/chords.ts`).
   comprueba contra los acordes.
 - «Dame otra manera de tocar la estrofa sin perder el color» sobre la estrofa de
   bossa trajo una variante en 3 de 9 pasadas; en las demás no escribió ninguna o
-  devolvió la misma estrofa, que el dominio tira por repetida.
+  devolvió la misma estrofa, que el dominio tira por repetida. Cinco
+  redacciones del prompt, probadas el 26 de diciembre de 2026, no lo mueven
+  (de 0 de 9 a 5 de 9): lo lee como tocar los mismos acordes de otra forma, y
+  el prompt se queda como estaba ([MEDIR.md](../MEDIR.md), «4 bis»).
 - **El consejo decía a veces «C seisNueve»**: es el nombre con el que la especie
   viaja en la canción, y el modelo lo copia. Lo que se pinta pasa por
   `conLasEspeciesComoSeCifran`, que lo deja en `C69`, y `V(dominant7)` en `V7`;
