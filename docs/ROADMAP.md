@@ -235,8 +235,13 @@ lecciones corrigen mal y las salidas se construyen sobre una semilla falsa.
   ([adr/0299](./adr/0299-un-bajo-que-no-es-del-acorde.md)); ese la IA no lo lee.
   **Y la IA las escribe en sus variantes**
   ([adr/0301](./adr/0301-la-ia-escribe-el-bajo-de-una-inversion.md)): pedida una
-  concreta la pone; un bajo que baje por grados no le sale. Falta que la
-  toma lo proponga con el bajo que ya detecta.
+  concreta la pone; un bajo que baje por grados no le sale. Que la
+  toma la proponga con el bajo que ya detecta **se midió el 26 de diciembre de
+  2026 y no da**: acorde a acorde, con una eléctrica, una inversión propuesta es
+  buena el 96 % de las veces; en los acompañamientos rasgueados de GuitarSet,
+  entre el 31 y el 41 %, y recupera menos del 14 % de las que hay
+  ([MEDIR.md](./MEDIR.md), «El bajo de una toma»). Pide otro detector del bajo,
+  no otro umbral.
 - **Sigue sin medirse el análisis de la grabación entera en un aparato de gama
   media.** Es otra cosa, va en un worker, y los números salen de un Ryzen de
   sobremesa: el de dos minutos tarda 1,1 s aquí y allí serían diez.
