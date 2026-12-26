@@ -21,11 +21,17 @@
  *     HUMO_URL=http://127.0.0.1:3000 node scripts/humo.mjs
  */
 
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 import { SONDA } from '../.claude/skills/arrancar/sonda-de-medidas.mjs';
 
 const BASE = process.env['HUMO_URL'] ?? 'http://127.0.0.1:3000';
+
+/**
+ * Con qué motor se mira. Chromium por defecto; `HUMO_NAVEGADOR=webkit` lo repite
+ * con el motor de Safari, que es el de todo navegador de un iPhone (adr/0308).
+ */
+const MOTOR = process.env['HUMO_NAVEGADOR'] === 'webkit' ? webkit : chromium;
 
 const RUTAS = [
   '/',
@@ -101,7 +107,7 @@ async function recorrer(navegador, tamano) {
   return fallos;
 }
 
-const navegador = await chromium.launch();
+const navegador = await MOTOR.launch();
 let fallos;
 try {
   // Un contexto por ancho y los tres a la vez; cada uno devuelve sus fallos y se

@@ -10,7 +10,8 @@
  * falla también si la consola escribe un error por el camino.
  *
  * El micrófono es un WAV: Chromium lo acepta como dispositivo falso, y es la
- * única manera de probar lo que escucha. Los WAV se escriben aquí, con senos y
+ * única manera de probar lo que escucha. Con `HUMO_NAVEGADOR=webkit` se hacen en
+ * el motor de Safari, con el WAV puesto en lugar de `getUserMedia` (adr/0308). Los WAV se escriben aquí, con senos y
  * dos armónicos, para no guardar sonido en el repositorio. **El fichero se
  * repite en bucle**, así que la toma graba algo más que la vuelta entera y se
  * pide que estén los cuatro acordes, no su orden: no se sabe por cuál empieza.
@@ -24,13 +25,19 @@
  *     HUMO_URL=http://127.0.0.1:3000 node scripts/recorridos.mjs
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const BASE = process.env['HUMO_URL'] ?? 'http://127.0.0.1:3000';
+
+/**
+ * Con qué motor se hacen. Chromium por defecto; `HUMO_NAVEGADOR=webkit` los
+ * repite con el motor de Safari (adr/0308).
+ */
+const EN_WEBKIT = process.env['HUMO_NAVEGADOR'] === 'webkit';
 const MUESTRAS_POR_SEGUNDO = 44100;
 
 /** Lo que tarda como mucho en llegar algo que depende de leer sonido. */
@@ -118,7 +125,12 @@ async function tocarYQueSalgaEscrito(pagina) {
     .getByRole('list', { name: 'Lo que ya llevas' })
     .getByRole('listitem')
     .allTextContents();
-  const faltan = Object.keys(ACORDES).filter((acorde) => !escritos.includes(acorde));
+  // El WebKit de Playwright para Linux no trae `MediaRecorder`: no graba la toma,
+  // así que no se relee (adr/0234) y queda lo oído en vivo, que marca con «?» lo
+  // que no tiene claro. Ahí se pide el acorde aunque lleve la duda; en Chromium,
+  // que relee con el modelo, tiene que salir limpio.
+  const leidos = EN_WEBKIT ? escritos.map((acorde) => acorde.replace(/\?$/, '')) : escritos;
+  const faltan = Object.keys(ACORDES).filter((acorde) => !leidos.includes(acorde));
   exigir(
     faltan.length === 0,
     `sonaron ${Object.keys(ACORDES).join(' ')} y quedó escrito ${escritos.join(' ') || 'nada'}`,
@@ -204,27 +216,62 @@ async function hacerUnaLeccion(pagina) {
 }
 
 /**
- * Un navegador por recorrido: el WAV del micrófono se dice al arrancarlo, y cada
- * uno empieza sin nada guardado del anterior.
+ * El micrófono de WebKit: no tiene dispositivo falso ni deja dar el permiso
+ * desde fuera, así que se cambia `getUserMedia` por uno que devuelve el WAV
+ * sonando en bucle por un `AudioContext`. De ahí en adelante todo es lo que
+ * corre de verdad en ese motor: el worklet, el análisis y la grabadora.
+ *
+ * Viaja a la página con `toString()`: no nombra nada de fuera.
+ */
+function microfonoDeUnWav(enBase64) {
+  const bytes = Uint8Array.from(atob(enBase64), (letra) => letra.charCodeAt(0));
+  // El contexto se crea ya y se despierta lo primero al pedir el micrófono,
+  // todavía dentro del gesto de quien pulsa: tras un `await` WebKit ya no deja.
+  const contexto = new AudioContext();
+  // En el prototipo y no en el objeto: WebKit puede rehacer el envoltorio de
+  // `navigator.mediaDevices`, y lo que se le colgó al anterior se pierde.
+  MediaDevices.prototype.getUserMedia = async () => {
+    const despierto = contexto.resume();
+    const sonido = await contexto.decodeAudioData(bytes.buffer.slice(0));
+    const fuente = contexto.createBufferSource();
+    fuente.buffer = sonido;
+    fuente.loop = true;
+    const salida = contexto.createMediaStreamDestination();
+    fuente.connect(salida);
+    fuente.start();
+    await despierto;
+    return salida.stream;
+  };
+}
+
+/**
+ * Un navegador por recorrido: en Chromium el WAV del micrófono se dice al
+ * arrancarlo, y cada uno empieza sin nada guardado del anterior.
  */
 async function correr(nombre, microfono, recorrido) {
-  const navegador = await chromium.launch({
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-      '--autoplay-policy=no-user-gesture-required',
-      ...(microfono === null ? [] : [`--use-file-for-fake-audio-capture=${microfono}`]),
-    ],
-  });
+  const navegador = EN_WEBKIT
+    ? await webkit.launch()
+    : await chromium.launch({
+        args: [
+          '--use-fake-device-for-media-stream',
+          '--use-fake-ui-for-media-stream',
+          '--autoplay-policy=no-user-gesture-required',
+          ...(microfono === null ? [] : [`--use-file-for-fake-audio-capture=${microfono}`]),
+        ],
+      });
   const errores = [];
   try {
     const contexto = await navegador.newContext({
       viewport: { width: 1280, height: 800 },
-      permissions: ['microphone'],
+      // WebKit no conoce ese permiso y falla al pedírselo.
+      ...(EN_WEBKIT ? {} : { permissions: ['microphone'] }),
     });
     // El recorrido de la primera visita sale encima en un contexto nuevo y tapa
     // lo que hay que pulsar (adr/0108).
     await contexto.addInitScript(() => localStorage.setItem('caos-ordenado:recorrido', 'visto'));
+    if (EN_WEBKIT && microfono !== null) {
+      await contexto.addInitScript(microfonoDeUnWav, readFileSync(microfono).toString('base64'));
+    }
     const pagina = await contexto.newPage();
     pagina.on('console', (mensaje) => {
       if (mensaje.type() === 'error') {
@@ -232,7 +279,18 @@ async function correr(nombre, microfono, recorrido) {
       }
     });
     pagina.on('pageerror', (error) => errores.push(error.message));
-    await recorrido(pagina);
+    try {
+      await recorrido(pagina);
+    } catch (error) {
+      // Lo que había en pantalla al fallar: sin eso, un «no llegó» no dice dónde
+      // se quedó, y WebKit solo se puede mirar en la CI.
+      const visto = await pagina
+        .locator('main')
+        .innerText({ timeout: 2000 })
+        .catch(() => 'no se pudo leer la pantalla');
+      errores.push(`en pantalla: ${visto.replace(/\s+/g, ' ').slice(0, 600)}`);
+      throw error;
+    }
   } catch (error) {
     errores.unshift(error instanceof Error ? error.message.split('\n')[0] : String(error));
   } finally {
@@ -277,4 +335,6 @@ if (fallos.length > 0) {
   }
   process.exit(1);
 }
-console.log(`Los recorridos: ${RECORRIDOS.length} hechos de principio a fin, sin fallos.`);
+console.log(
+  `Los recorridos en ${EN_WEBKIT ? 'WebKit' : 'Chromium'}: ${RECORRIDOS.length} hechos de principio a fin, sin fallos.`,
+);
