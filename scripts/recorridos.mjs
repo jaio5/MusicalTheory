@@ -223,18 +223,28 @@ function microfonoDeUnWav(enBase64) {
   if (navigator.mediaDevices === undefined) {
     Object.defineProperty(navigator, 'mediaDevices', { value: dispositivos });
   }
+  // El contexto se crea ya y se despierta lo primero al pedir el micrófono,
+  // todavía dentro del gesto de quien pulsa: tras un `await` WebKit ya no deja.
+  const contexto = new AudioContext();
   dispositivos.getUserMedia = async () => {
-    const contexto = new AudioContext();
-    const sonido = await contexto.decodeAudioData(bytes.buffer.slice(0));
-    const fuente = contexto.createBufferSource();
-    fuente.buffer = sonido;
-    fuente.loop = true;
-    const salida = contexto.createMediaStreamDestination();
-    fuente.connect(salida);
-    fuente.start();
-    await contexto.resume();
-    return salida.stream;
+    try {
+      const despierto = contexto.resume();
+      const sonido = await contexto.decodeAudioData(bytes.buffer.slice(0));
+      const fuente = contexto.createBufferSource();
+      fuente.buffer = sonido;
+      fuente.loop = true;
+      const salida = contexto.createMediaStreamDestination();
+      fuente.connect(salida);
+      fuente.start();
+      await despierto;
+      console.error(`[micro] contexto ${contexto.state}`);
+      return salida.stream;
+    } catch (error) {
+      console.error(`[micro] ${error?.name}: ${error?.message} (contexto ${contexto.state})`);
+      throw error;
+    }
   };
+  console.error(`[micro] puesto: ${navigator.mediaDevices.getUserMedia === dispositivos.getUserMedia}`);
 }
 
 /**
