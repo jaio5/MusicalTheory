@@ -124,6 +124,17 @@ async function tocarYQueSalgaEscrito(pagina) {
     .getByRole('list', { name: 'Lo que ya llevas' })
     .getByRole('listitem')
     .allTextContents();
+  // DIAGNOSTICO TEMPORAL
+  console.error(
+    '[toma] ' +
+      (await pagina.evaluate(async () => {
+        const tipos = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/ogg;codecs=opus'];
+        const graba = typeof MediaRecorder === 'undefined' ? 'no hay MediaRecorder' : tipos.filter((t) => MediaRecorder.isTypeSupported(t)).join(',');
+        const pesos = await fetch('/modelo-de-acordes.bin').then((r) => `${r.status} ${r.headers.get('content-length')}`).catch((e) => String(e));
+        const cola = document.querySelector('main').innerText.replace(/\s+/g, ' ').slice(-700);
+        return `graba: ${graba} | pesos: ${pesos} | ${cola}`;
+      })),
+  );
   const faltan = Object.keys(ACORDES).filter((acorde) => !escritos.includes(acorde));
   exigir(
     faltan.length === 0,
