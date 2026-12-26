@@ -411,6 +411,27 @@ Desde el 20 de diciembre de 2026 el modelo de acordes se entrena con estas tanda
 menos las «Set2», así que para él solo esas ocho por micro dicen algo, y con
 reserva: son la misma guitarra y el mismo guitarrista.
 
+### El bajo de una toma, para proponer una inversión
+
+Medido el 26 de diciembre de 2026, sin cambiar nada: si el bajo que ya detecta
+`leerEspectro` da para que la toma escriba sola un `C/E`. En cada acorde anotado
+se vota el bajo de sus ventanas y se propone una inversión cuando el que gana es
+una nota del acorde que no es la fundamental. Solo con conjuntos de ajuste:
+
+| Conjunto                                    | Acordes | El voto es el bajo de verdad | Con mayoría de 0,5        | Con mayoría de 0,8        |
+| ------------------------------------------- | ------- | ---------------------------- | ------------------------- | ------------------------- |
+| Guitar-TECHS `P1_chords`, por el ampli      | 959     | 89 %                         | 680 propuestas, 90 % bien | 570 propuestas, 96 % bien |
+| GuitarSet, acompañamientos de 00 a 03, U-87 | 1437    | 44 %                         | 169 propuestas, 31 % bien | 27 propuestas, 41 % bien  |
+
+- En Guitar-TECHS la verdad es la nota más grave del MIDI de la pastilla; en
+  GuitarSet, el bajo de la transcripción revisada (`maj/5`, `min/b7`).
+- **Acorde a acorde y limpio, da; rasgueando, no**: en GuitarSet, de 396 acordes
+  invertidos recupera 53 con la mayoría de 0,5 y 11 con la de 0,8, y cerca de la mitad de lo que propone cae sobre un acorde en estado fundamental. Un rasgueo
+  alterna bajos y no pisa siempre la sexta, y el bajo de una ventana no es el
+  del acorde.
+- **No se ha escrito**: una toma que pusiera inversiones se equivocaría en más de la mitad. El cálculo se hizo con un guion temporal que no se guarda; lo
+  que haría falta es otro detector del bajo, no otro umbral.
+
 ### El modelo de acordes: entrenarlo y medirlo
 
 Los acordes de una grabación los lee una red entrenada aquí
