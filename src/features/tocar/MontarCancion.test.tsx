@@ -451,6 +451,32 @@ describe('sacar los acordes de un vídeo o un sonido tuyo', () => {
     );
   });
 
+  it('«Escribirla a seis por ocho» la escribe con dos pulsos, lo dice y ofrece los otros dos compases (adr/0306)', async () => {
+    await oir(ensayo);
+    escribirLaHoja.mockResolvedValue({ ...SACADA, pulsosPorCompas: 2 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Escribirla a seis por ocho' }));
+
+    expect(
+      await screen.findByText(/a seis por ocho, con el pulso en la negra con puntillo\./),
+    ).toBeVisible();
+    expect(escribirLaHoja).toHaveBeenLastCalledWith(
+      SACADA.oido,
+      'ensayo',
+      96,
+      undefined,
+      'leida',
+      2,
+    );
+    expect(screen.getByRole('button', { name: 'Escribirla a cuatro' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Escribirla a tres' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Escribirla a seis por ocho' }),
+    ).not.toBeInTheDocument();
+    // El tempo leído puede ser el de la negra: también aquí se ofrece el tresillo.
+    expect(screen.getByRole('button', { name: 'Dos tercios' })).toBeVisible();
+  });
+
   it('el tresillo no se ofrece si se sale de lo que se escribe', async () => {
     sacarLaHoja.mockResolvedValue({ ...SACADA, bpm: 60, pulsosPorCompas: 3 });
     await oir(ensayo);

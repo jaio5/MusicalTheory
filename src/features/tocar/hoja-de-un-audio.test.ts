@@ -146,6 +146,17 @@ describe('escribir la hoja a otro tempo', () => {
     // Cuatro segundos a 120 son ocho pulsos: tres compases de tres.
     expect(escribir.mock.calls[1]![0]).toMatchObject({ pulsosPorCompas: 3 });
     expect(escribir.mock.calls[1]![0].pulsos).toHaveLength(9);
+    expect(escribir.mock.calls[1]![0].compuesto).toBe(false);
+  });
+
+  it('a seis por ocho le dice al fichero que el pulso es la negra con puntillo', async () => {
+    const escribir = vi.fn().mockResolvedValue(new Uint8Array([1]));
+
+    const aSeis = await escribirLaHoja(oido, 'x', 81, escribir, 'leida', 2);
+
+    expect(aSeis!.pulsosPorCompas).toBe(2);
+    expect(aSeis!.bpm).toBe(82);
+    expect(escribir.mock.calls[0]![0]).toMatchObject({ pulsosPorCompas: 2, compuesto: true });
   });
 });
 

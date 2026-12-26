@@ -169,6 +169,23 @@ describe('dónde cae la barra', () => {
     expect(enLinea(hoja)).toBe('C . . C . . Am . .');
   });
 
+  it('a seis por ocho lleva compases de dos pulsos y el tempo va de dos en dos (adr/0306)', () => {
+    // A 80 el pulso dura 750 ms: dos compases de Do y uno de La menor.
+    const hoja = hojaDeLoOido([DO(0), LA_MENOR(3000)], 4500, 80, 'leida', 2)!;
+
+    expect(hoja.pulsosPorCompas).toBe(2);
+    expect(hoja.bpm).toBe(80);
+    expect(enLinea(hoja)).toBe('C . C . Am .');
+    // Un tempo impar no se puede guardar en negras enteras: se va al par de al lado.
+    expect(hojaDeLoOido([DO(0)], 4000, 77, 'leida', 2)!.bpm).toBe(78);
+    expect(hojaDeLoOido([DO(0)], 4000, 77, 'leida', 3)!.bpm).toBe(77);
+  });
+
+  it('a seis por ocho la barra solo puede caer en el otro pulso', () => {
+    expect(anacrusaDe(enLosPulsos(0, 1, 3, 5), PULSO, 2)).toBe(1);
+    expect(anacrusaDe(enLosPulsos(0, 2, 4, 6), PULSO, 2)).toBe(0);
+  });
+
   it('sin anacrusa la hoja lo dice con un cero', () => {
     expect(hojaDeLoOido([DO(0), LA_MENOR(2000)], 4000, 120)!.anacrusa).toBe(0);
   });

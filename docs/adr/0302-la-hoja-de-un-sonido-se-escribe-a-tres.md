@@ -38,7 +38,9 @@ a tres por cuatro, y «Escribirla a cuatro» la devuelve.**
   y media (adr/0230)—: desde el
   [ADR 0303](./0303-a-tres-el-tempo-se-cambia-tambien-en-tresillo.md) tiene sus
   dos botones, solo a tres.
-- El seis por ocho no está: se escribe a tres o a cuatro.
+- El seis por ocho no estaba: desde el
+  [ADR 0306](./0306-la-hoja-de-un-sonido-se-escribe-a-seis-por-ocho.md) se
+  escribe con dos pulsos de negra con puntillo.
 
 ## Alternativas descartadas
 

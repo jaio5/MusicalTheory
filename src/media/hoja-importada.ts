@@ -333,6 +333,12 @@ export interface ParaEscribirAcordes {
   readonly titulo: string;
   readonly bpm: number;
   readonly pulsosPorCompas: number;
+  /**
+   * El pulso es una negra con puntillo y el compás se cifra en corcheas: con dos
+   * pulsos, un seis por ocho (adr/0306). `bpm` cuenta esos pulsos y tiene que ser
+   * par: el fichero guarda negras enteras, y cada pulso es negra y media.
+   */
+  readonly compuesto?: boolean;
   /** Cuántos pulsos lleva el compás corto del principio, si lo oído entra a mitad de compás (adr/0289). */
   readonly anacrusa?: number;
   /** Un pulso cada uno: los trastes de la sexta a la primera —nulo, la muda— o nulo si es silencio. */
@@ -342,16 +348,18 @@ export interface ParaEscribirAcordes {
   }[];
 }
 
-/** Un pulso en alphaTex: negra, con las cuerdas contadas desde la primera. */
-function pulsoEnTex(pulso: ParaEscribirAcordes['pulsos'][number]): string {
+/** Un pulso en alphaTex: negra —con puntillo en compás compuesto—, con las cuerdas contadas desde la primera. */
+function pulsoEnTex(pulso: ParaEscribirAcordes['pulsos'][number], compuesto: boolean): string {
   const notas = (pulso.trastes ?? []).flatMap((traste, cuerda, todas) =>
     traste === null ? [] : [`${traste}.${todas.length - cuerda}`],
   );
   const golpe = notas.length === 0 ? 'r.4' : `(${notas.join(' ')}).4`;
   // Las comillas no caben en un cifrado; se quitan por si acaso, que cerrarían el texto.
-  return pulso.cifrado === undefined
-    ? golpe
-    : `${golpe} {ch "${pulso.cifrado.replace(/["\\]/g, '')}"}`;
+  const efectos = [
+    ...(compuesto ? ['d'] : []),
+    ...(pulso.cifrado === undefined ? [] : [`ch "${pulso.cifrado.replace(/["\\]/g, '')}"`]),
+  ];
+  return efectos.length === 0 ? golpe : `${golpe} {${efectos.join(' ')}}`;
 }
 
 /**
@@ -366,23 +374,27 @@ function pulsoEnTex(pulso: ParaEscribirAcordes['pulsos'][number]): string {
 export async function hojaDeAcordes(para: ParaEscribirAcordes): Promise<Uint8Array> {
   const alphaTab = await import('@coderline/alphatab');
   const anacrusa = para.anacrusa ?? 0;
+  const compuesto = para.compuesto === true;
+  const enTex = (pulso: ParaEscribirAcordes['pulsos'][number]): string =>
+    pulsoEnTex(pulso, compuesto);
   const compases: string[] = [];
   if (anacrusa > 0) {
     // `\ac` le dice a alphaTab que el primer compás es más corto que lo que marca.
-    compases.push(`\\ac ${para.pulsos.slice(0, anacrusa).map(pulsoEnTex).join(' ')}`);
+    compases.push(`\\ac ${para.pulsos.slice(0, anacrusa).map(enTex).join(' ')}`);
   }
   for (let i = anacrusa; i < para.pulsos.length; i += para.pulsosPorCompas) {
     compases.push(
       para.pulsos
         .slice(i, i + para.pulsosPorCompas)
-        .map(pulsoEnTex)
+        .map(enTex)
         .join(' '),
     );
   }
   const tex = [
-    `\\tempo ${para.bpm}`,
+    // El tempo del fichero cuenta negras: una negra con puntillo es negra y media.
+    `\\tempo ${compuesto ? para.bpm * 1.5 : para.bpm}`,
     `\\track "Acordes" \\staff {tabs} \\tuning (E4 B3 G3 D3 A2 E2)`,
-    `\\ts (${para.pulsosPorCompas} 4)`,
+    compuesto ? `\\ts (${para.pulsosPorCompas * 3} 8)` : `\\ts (${para.pulsosPorCompas} 4)`,
     compases.join(' | '),
   ].join('\n');
   const lector = new alphaTab.importer.AlphaTexImporter();
