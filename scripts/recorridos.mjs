@@ -272,7 +272,18 @@ async function correr(nombre, microfono, recorrido) {
       }
     });
     pagina.on('pageerror', (error) => errores.push(error.message));
-    await recorrido(pagina);
+    try {
+      await recorrido(pagina);
+    } catch (error) {
+      // Lo que había en pantalla al fallar: sin eso, un «no llegó» no dice dónde
+      // se quedó, y WebKit solo se puede mirar en la CI.
+      const visto = await pagina
+        .locator('main')
+        .innerText({ timeout: 2000 })
+        .catch(() => 'no se pudo leer la pantalla');
+      errores.push(`en pantalla: ${visto.replace(/\s+/g, ' ').slice(0, 600)}`);
+      throw error;
+    }
   } catch (error) {
     errores.unshift(error instanceof Error ? error.message.split('\n')[0] : String(error));
   } finally {
